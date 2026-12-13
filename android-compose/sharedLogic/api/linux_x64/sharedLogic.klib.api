@@ -1707,6 +1707,34 @@ final enum class com.letta.mobile.data.lens/WorkPlayMode : kotlin/Enum<com.letta
     final fun values(): kotlin/Array<com.letta.mobile.data.lens/WorkPlayMode> // com.letta.mobile.data.lens/WorkPlayMode.values|values#static(){}[0]
 }
 
+final enum class com.letta.mobile.data.mailbox.client/MailboxFolder : kotlin/Enum<com.letta.mobile.data.mailbox.client/MailboxFolder> { // com.letta.mobile.data.mailbox.client/MailboxFolder|null[0]
+    enum entry AWAITING // com.letta.mobile.data.mailbox.client/MailboxFolder.AWAITING|null[0]
+    enum entry INBOX // com.letta.mobile.data.mailbox.client/MailboxFolder.INBOX|null[0]
+    enum entry SENT // com.letta.mobile.data.mailbox.client/MailboxFolder.SENT|null[0]
+
+    final val entries // com.letta.mobile.data.mailbox.client/MailboxFolder.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.mailbox.client/MailboxFolder> // com.letta.mobile.data.mailbox.client/MailboxFolder.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val wire // com.letta.mobile.data.mailbox.client/MailboxFolder.wire|{}wire[0]
+        final fun <get-wire>(): kotlin/String // com.letta.mobile.data.mailbox.client/MailboxFolder.wire.<get-wire>|<get-wire>(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.mailbox.client/MailboxFolder // com.letta.mobile.data.mailbox.client/MailboxFolder.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.mailbox.client/MailboxFolder> // com.letta.mobile.data.mailbox.client/MailboxFolder.values|values#static(){}[0]
+}
+
+final enum class com.letta.mobile.data.mailbox/MailboxWakeResult : kotlin/Enum<com.letta.mobile.data.mailbox/MailboxWakeResult> { // com.letta.mobile.data.mailbox/MailboxWakeResult|null[0]
+    enum entry ALREADY_NOTIFIED // com.letta.mobile.data.mailbox/MailboxWakeResult.ALREADY_NOTIFIED|null[0]
+    enum entry BUSY // com.letta.mobile.data.mailbox/MailboxWakeResult.BUSY|null[0]
+    enum entry NO_CONTEXT // com.letta.mobile.data.mailbox/MailboxWakeResult.NO_CONTEXT|null[0]
+    enum entry UNAUTHORIZED // com.letta.mobile.data.mailbox/MailboxWakeResult.UNAUTHORIZED|null[0]
+    enum entry WOKEN // com.letta.mobile.data.mailbox/MailboxWakeResult.WOKEN|null[0]
+
+    final val entries // com.letta.mobile.data.mailbox/MailboxWakeResult.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.mailbox/MailboxWakeResult> // com.letta.mobile.data.mailbox/MailboxWakeResult.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.mailbox/MailboxWakeResult // com.letta.mobile.data.mailbox/MailboxWakeResult.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.mailbox/MailboxWakeResult> // com.letta.mobile.data.mailbox/MailboxWakeResult.values|values#static(){}[0]
+}
+
 final enum class com.letta.mobile.data.media/MediaEngineFailure : kotlin/Enum<com.letta.mobile.data.media/MediaEngineFailure> { // com.letta.mobile.data.media/MediaEngineFailure|null[0]
     enum entry Failed // com.letta.mobile.data.media/MediaEngineFailure.Failed|null[0]
     enum entry Unsupported // com.letta.mobile.data.media/MediaEngineFailure.Unsupported|null[0]
@@ -7023,6 +7051,12 @@ abstract interface com.letta.mobile.data.controller.channels/ChannelAccountCache
     abstract fun record(kotlin.collections/List<com.letta.mobile.data.controller.channels/ChannelAccountRef>) // com.letta.mobile.data.controller.channels/ChannelAccountCache.record|record(kotlin.collections.List<com.letta.mobile.data.controller.channels.ChannelAccountRef>){}[0]
 }
 
+abstract interface com.letta.mobile.data.controller.extras/AuthorizedMailboxPort { // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort|null[0]
+    abstract suspend fun claim(kotlin/String, kotlin/String, kotlin/String, kotlin/String): kotlin/Boolean // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.claim|claim(kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
+    abstract suspend fun list(kotlin/String, kotlin/String, kotlin/Long?, kotlin/Int): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.list|list(kotlin.String;kotlin.String;kotlin.Long?;kotlin.Int){}[0]
+    abstract suspend fun read(kotlin/String, kotlin/String, kotlin/String): com.letta.mobile.data.mailbox/MailItem? // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.read|read(kotlin.String;kotlin.String;kotlin.String){}[0]
+}
+
 abstract interface com.letta.mobile.data.controller.extras/ExternalTool { // com.letta.mobile.data.controller.extras/ExternalTool|null[0]
     abstract val capability // com.letta.mobile.data.controller.extras/ExternalTool.capability|{}capability[0]
         abstract fun <get-capability>(): com.letta.mobile.data.controller.capability/Capability // com.letta.mobile.data.controller.extras/ExternalTool.capability.<get-capability>|<get-capability>(){}[0]
@@ -7234,6 +7268,20 @@ abstract interface com.letta.mobile.data.home/HomePinStore { // com.letta.mobile
 
     abstract fun setOrder(kotlin.collections/List<kotlin/String>) // com.letta.mobile.data.home/HomePinStore.setOrder|setOrder(kotlin.collections.List<kotlin.String>){}[0]
     abstract fun setPinned(kotlin/String, kotlin/Boolean) // com.letta.mobile.data.home/HomePinStore.setPinned|setPinned(kotlin.String;kotlin.Boolean){}[0]
+}
+
+abstract interface com.letta.mobile.data.mailbox/AgentMailboxStore { // com.letta.mobile.data.mailbox/AgentMailboxStore|null[0]
+    abstract fun claim(kotlin/String, kotlin/String, kotlin/String, kotlin/String): kotlin/Boolean // com.letta.mobile.data.mailbox/AgentMailboxStore.claim|claim(kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
+    abstract fun list(kotlin/String, kotlin/String, kotlin/Long? = ..., kotlin/Int = ...): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.data.mailbox/AgentMailboxStore.list|list(kotlin.String;kotlin.String;kotlin.Long?;kotlin.Int){}[0]
+    abstract fun matchesStored(com.letta.mobile.data.mailbox/MailboxInboundMessage): kotlin/Boolean // com.letta.mobile.data.mailbox/AgentMailboxStore.matchesStored|matchesStored(com.letta.mobile.data.mailbox.MailboxInboundMessage){}[0]
+    abstract fun read(kotlin/String, kotlin/String, kotlin/String): com.letta.mobile.data.mailbox/MailItem? // com.letta.mobile.data.mailbox/AgentMailboxStore.read|read(kotlin.String;kotlin.String;kotlin.String){}[0]
+    abstract fun recipientOf(kotlin/String, kotlin/String): kotlin/String? // com.letta.mobile.data.mailbox/AgentMailboxStore.recipientOf|recipientOf(kotlin.String;kotlin.String){}[0]
+    abstract fun reply(com.letta.mobile.data.mailbox/MailboxInboundMessage, kotlin/String): kotlin/Boolean // com.letta.mobile.data.mailbox/AgentMailboxStore.reply|reply(com.letta.mobile.data.mailbox.MailboxInboundMessage;kotlin.String){}[0]
+    abstract fun store(com.letta.mobile.data.mailbox/MailboxInboundMessage): kotlin/Boolean // com.letta.mobile.data.mailbox/AgentMailboxStore.store|store(com.letta.mobile.data.mailbox.MailboxInboundMessage){}[0]
+}
+
+abstract interface com.letta.mobile.data.mailbox/MailboxWakePort { // com.letta.mobile.data.mailbox/MailboxWakePort|null[0]
+    abstract suspend fun wakeAuthorizedExistingContext(com.letta.mobile.data.mailbox/MailboxMessageKey): com.letta.mobile.data.mailbox/MailboxWakeResult // com.letta.mobile.data.mailbox/MailboxWakePort.wakeAuthorizedExistingContext|wakeAuthorizedExistingContext(com.letta.mobile.data.mailbox.MailboxMessageKey){}[0]
 }
 
 abstract interface com.letta.mobile.data.media/MediaEngine { // com.letta.mobile.data.media/MediaEngine|null[0]
@@ -13786,6 +13834,32 @@ sealed interface com.letta.mobile.data.home/HomePinnedItem { // com.letta.mobile
         final fun parseAgentKey(kotlin/String): kotlin/String? // com.letta.mobile.data.home/HomePinnedItem.Companion.parseAgentKey|parseAgentKey(kotlin.String){}[0]
         final fun parseShortcutKey(kotlin/String): com.letta.mobile.data.home.shortcut/HomeShortcut? // com.letta.mobile.data.home/HomePinnedItem.Companion.parseShortcutKey|parseShortcutKey(kotlin.String){}[0]
         final fun shortcutKey(com.letta.mobile.data.home.shortcut/HomeShortcut): kotlin/String // com.letta.mobile.data.home/HomePinnedItem.Companion.shortcutKey|shortcutKey(com.letta.mobile.data.home.shortcut.HomeShortcut){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.mailbox/MailboxDispatchOutcome { // com.letta.mobile.data.mailbox/MailboxDispatchOutcome|null[0]
+    final object COALESCED : com.letta.mobile.data.mailbox/MailboxDispatchOutcome { // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.COALESCED|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.COALESCED.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.COALESCED.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.COALESCED.toString|toString(){}[0]
+    }
+
+    final object PENDING_BUSY : com.letta.mobile.data.mailbox/MailboxDispatchOutcome { // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.PENDING_BUSY|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.PENDING_BUSY.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.PENDING_BUSY.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.PENDING_BUSY.toString|toString(){}[0]
+    }
+
+    final object PENDING_NO_AUTHORIZED_CONTEXT : com.letta.mobile.data.mailbox/MailboxDispatchOutcome { // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.PENDING_NO_AUTHORIZED_CONTEXT|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.PENDING_NO_AUTHORIZED_CONTEXT.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.PENDING_NO_AUTHORIZED_CONTEXT.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.PENDING_NO_AUTHORIZED_CONTEXT.toString|toString(){}[0]
+    }
+
+    final object WOKEN : com.letta.mobile.data.mailbox/MailboxDispatchOutcome { // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.WOKEN|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.WOKEN.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.WOKEN.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.mailbox/MailboxDispatchOutcome.WOKEN.toString|toString(){}[0]
     }
 }
 
@@ -43088,7 +43162,7 @@ final class com.letta.mobile.data.controller.extras.identity/ToolCallScope { // 
 }
 
 final class com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions { // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions|null[0]
-    constructor <init>(kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/Map<kotlin/String, kotlin/String>? = ..., kotlin/String? = ...) // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.<init>|<init>(kotlin.String?;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.String>?;kotlin.String?){}[0]
+    constructor <init>(kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/Map<kotlin/String, kotlin/String>? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ...) // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.<init>|<init>(kotlin.String?;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.String>?;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
 
     final val conversationId // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.conversationId|{}conversationId[0]
         final fun <get-conversationId>(): kotlin/String? // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
@@ -43098,12 +43172,18 @@ final class com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions
         final fun <get-lane>(): kotlin/String? // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.lane.<get-lane>|<get-lane>(){}[0]
     final val msgId // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.msgId|{}msgId[0]
         final fun <get-msgId>(): kotlin/String? // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.msgId.<get-msgId>|<get-msgId>(){}[0]
+    final val replyTo // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.replyTo|{}replyTo[0]
+        final fun <get-replyTo>(): kotlin/String? // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.replyTo.<get-replyTo>|<get-replyTo>(){}[0]
+    final val threadId // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.threadId|{}threadId[0]
+        final fun <get-threadId>(): kotlin/String? // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.threadId.<get-threadId>|<get-threadId>(){}[0]
 
     final fun component1(): kotlin/String? // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.component1|component1(){}[0]
     final fun component2(): kotlin/String? // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.component2|component2(){}[0]
     final fun component3(): kotlin.collections/Map<kotlin/String, kotlin/String>? // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.component3|component3(){}[0]
     final fun component4(): kotlin/String? // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.component4|component4(){}[0]
-    final fun copy(kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/Map<kotlin/String, kotlin/String>? = ..., kotlin/String? = ...): com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.copy|copy(kotlin.String?;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.String>?;kotlin.String?){}[0]
+    final fun component5(): kotlin/String? // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.component5|component5(){}[0]
+    final fun component6(): kotlin/String? // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.component6|component6(){}[0]
+    final fun copy(kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/Map<kotlin/String, kotlin/String>? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ...): com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.copy|copy(kotlin.String?;kotlin.String?;kotlin.collections.Map<kotlin.String,kotlin.String>?;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.controller.extras.messaging/IrohMessageOptions.toString|toString(){}[0]
@@ -43233,7 +43313,7 @@ final class com.letta.mobile.data.controller.extras/AgentDiscoveryTool : com.let
 }
 
 final class com.letta.mobile.data.controller.extras/CustomIrohMessagingTool : com.letta.mobile.data.controller.extras/ExternalTool { // com.letta.mobile.data.controller.extras/CustomIrohMessagingTool|null[0]
-    constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/String? = ..., com.letta.mobile.data.controller.extras/IrohCliRunner? = ...) // com.letta.mobile.data.controller.extras/CustomIrohMessagingTool.<init>|<init>(kotlin.String;kotlin.String?;kotlin.String?;com.letta.mobile.data.controller.extras.IrohCliRunner?){}[0]
+    constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/String? = ..., com.letta.mobile.data.controller.extras/IrohCliRunner? = ..., com.letta.mobile.data.controller.extras/AuthorizedMailboxPort? = ...) // com.letta.mobile.data.controller.extras/CustomIrohMessagingTool.<init>|<init>(kotlin.String;kotlin.String?;kotlin.String?;com.letta.mobile.data.controller.extras.IrohCliRunner?;com.letta.mobile.data.controller.extras.AuthorizedMailboxPort?){}[0]
 
     final val capability // com.letta.mobile.data.controller.extras/CustomIrohMessagingTool.capability|{}capability[0]
         final fun <get-capability>(): com.letta.mobile.data.controller.capability/Capability // com.letta.mobile.data.controller.extras/CustomIrohMessagingTool.capability.<get-capability>|<get-capability>(){}[0]
@@ -46315,6 +46395,127 @@ final class com.letta.mobile.data.lanes/LaneArrival { // com.letta.mobile.data.l
     final fun toString(): kotlin/String // com.letta.mobile.data.lanes/LaneArrival.toString|toString(){}[0]
 }
 
+final class com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient { // com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient|null[0]
+    constructor <init>(com.letta.mobile.data.repository.modelcontrol/AdminRpcInvoker, kotlinx.serialization.json/Json = ...) // com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient.<init>|<init>(com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker;kotlinx.serialization.json.Json){}[0]
+
+    final suspend fun claim(kotlin/String, kotlin/String, kotlin/String, kotlin/String): kotlin/Boolean // com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient.claim|claim(kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
+    final suspend fun list(kotlin/String, com.letta.mobile.data.mailbox.client/MailboxFolder, kotlin/Long? = ..., kotlin/Int? = ...): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient.list|list(kotlin.String;com.letta.mobile.data.mailbox.client.MailboxFolder;kotlin.Long?;kotlin.Int?){}[0]
+    final suspend fun read(kotlin/String, kotlin/String, kotlin/String): com.letta.mobile.data.mailbox/MailItem // com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient.read|read(kotlin.String;kotlin.String;kotlin.String){}[0]
+}
+
+final class com.letta.mobile.data.mailbox/MailItem { // com.letta.mobile.data.mailbox/MailItem|null[0]
+    constructor <init>(kotlin/Long, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/Long, kotlin/String, kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ...) // com.letta.mobile.data.mailbox/MailItem.<init>|<init>(kotlin.Long;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Long;kotlin.String;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
+
+    final val body // com.letta.mobile.data.mailbox/MailItem.body|{}body[0]
+        final fun <get-body>(): kotlin/String // com.letta.mobile.data.mailbox/MailItem.body.<get-body>|<get-body>(){}[0]
+    final val fromAgentId // com.letta.mobile.data.mailbox/MailItem.fromAgentId|{}fromAgentId[0]
+        final fun <get-fromAgentId>(): kotlin/String // com.letta.mobile.data.mailbox/MailItem.fromAgentId.<get-fromAgentId>|<get-fromAgentId>(){}[0]
+    final val handlingConversationId // com.letta.mobile.data.mailbox/MailItem.handlingConversationId|{}handlingConversationId[0]
+        final fun <get-handlingConversationId>(): kotlin/String? // com.letta.mobile.data.mailbox/MailItem.handlingConversationId.<get-handlingConversationId>|<get-handlingConversationId>(){}[0]
+    final val msgId // com.letta.mobile.data.mailbox/MailItem.msgId|{}msgId[0]
+        final fun <get-msgId>(): kotlin/String // com.letta.mobile.data.mailbox/MailItem.msgId.<get-msgId>|<get-msgId>(){}[0]
+    final val originConversationId // com.letta.mobile.data.mailbox/MailItem.originConversationId|{}originConversationId[0]
+        final fun <get-originConversationId>(): kotlin/String? // com.letta.mobile.data.mailbox/MailItem.originConversationId.<get-originConversationId>|<get-originConversationId>(){}[0]
+    final val replyTo // com.letta.mobile.data.mailbox/MailItem.replyTo|{}replyTo[0]
+        final fun <get-replyTo>(): kotlin/String? // com.letta.mobile.data.mailbox/MailItem.replyTo.<get-replyTo>|<get-replyTo>(){}[0]
+    final val seq // com.letta.mobile.data.mailbox/MailItem.seq|{}seq[0]
+        final fun <get-seq>(): kotlin/Long // com.letta.mobile.data.mailbox/MailItem.seq.<get-seq>|<get-seq>(){}[0]
+    final val state // com.letta.mobile.data.mailbox/MailItem.state|{}state[0]
+        final fun <get-state>(): kotlin/String // com.letta.mobile.data.mailbox/MailItem.state.<get-state>|<get-state>(){}[0]
+    final val threadId // com.letta.mobile.data.mailbox/MailItem.threadId|{}threadId[0]
+        final fun <get-threadId>(): kotlin/String // com.letta.mobile.data.mailbox/MailItem.threadId.<get-threadId>|<get-threadId>(){}[0]
+    final val toAgentId // com.letta.mobile.data.mailbox/MailItem.toAgentId|{}toAgentId[0]
+        final fun <get-toAgentId>(): kotlin/String // com.letta.mobile.data.mailbox/MailItem.toAgentId.<get-toAgentId>|<get-toAgentId>(){}[0]
+    final val ts // com.letta.mobile.data.mailbox/MailItem.ts|{}ts[0]
+        final fun <get-ts>(): kotlin/Long // com.letta.mobile.data.mailbox/MailItem.ts.<get-ts>|<get-ts>(){}[0]
+
+    final fun component1(): kotlin/Long // com.letta.mobile.data.mailbox/MailItem.component1|component1(){}[0]
+    final fun component10(): kotlin/String? // com.letta.mobile.data.mailbox/MailItem.component10|component10(){}[0]
+    final fun component11(): kotlin/String? // com.letta.mobile.data.mailbox/MailItem.component11|component11(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.mailbox/MailItem.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.letta.mobile.data.mailbox/MailItem.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.letta.mobile.data.mailbox/MailItem.component4|component4(){}[0]
+    final fun component5(): kotlin/String // com.letta.mobile.data.mailbox/MailItem.component5|component5(){}[0]
+    final fun component6(): kotlin/String // com.letta.mobile.data.mailbox/MailItem.component6|component6(){}[0]
+    final fun component7(): kotlin/Long // com.letta.mobile.data.mailbox/MailItem.component7|component7(){}[0]
+    final fun component8(): kotlin/String // com.letta.mobile.data.mailbox/MailItem.component8|component8(){}[0]
+    final fun component9(): kotlin/String? // com.letta.mobile.data.mailbox/MailItem.component9|component9(){}[0]
+    final fun copy(kotlin/Long = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Long = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ...): com.letta.mobile.data.mailbox/MailItem // com.letta.mobile.data.mailbox/MailItem.copy|copy(kotlin.Long;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Long;kotlin.String;kotlin.String?;kotlin.String?;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.mailbox/MailItem.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.mailbox/MailItem.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.mailbox/MailItem.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.letta.mobile.data.mailbox/MailItem> { // com.letta.mobile.data.mailbox/MailItem.$serializer|null[0]
+        final val descriptor // com.letta.mobile.data.mailbox/MailItem.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.letta.mobile.data.mailbox/MailItem.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.letta.mobile.data.mailbox/MailItem.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.letta.mobile.data.mailbox/MailItem // com.letta.mobile.data.mailbox/MailItem.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.letta.mobile.data.mailbox/MailItem) // com.letta.mobile.data.mailbox/MailItem.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.letta.mobile.data.mailbox.MailItem){}[0]
+    }
+
+    final object Companion { // com.letta.mobile.data.mailbox/MailItem.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.data.mailbox/MailItem.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class com.letta.mobile.data.mailbox/MailboxDispatchPolicy { // com.letta.mobile.data.mailbox/MailboxDispatchPolicy|null[0]
+    constructor <init>(com.letta.mobile.data.mailbox/MailboxWakePort) // com.letta.mobile.data.mailbox/MailboxDispatchPolicy.<init>|<init>(com.letta.mobile.data.mailbox.MailboxWakePort){}[0]
+
+    final suspend fun onSafeBoundary(com.letta.mobile.data.mailbox/MailboxMessageKey): com.letta.mobile.data.mailbox/MailboxDispatchOutcome // com.letta.mobile.data.mailbox/MailboxDispatchPolicy.onSafeBoundary|onSafeBoundary(com.letta.mobile.data.mailbox.MailboxMessageKey){}[0]
+    final suspend fun onStored(com.letta.mobile.data.mailbox/MailboxMessageKey): com.letta.mobile.data.mailbox/MailboxDispatchOutcome // com.letta.mobile.data.mailbox/MailboxDispatchPolicy.onStored|onStored(com.letta.mobile.data.mailbox.MailboxMessageKey){}[0]
+}
+
+final class com.letta.mobile.data.mailbox/MailboxInboundMessage { // com.letta.mobile.data.mailbox/MailboxInboundMessage|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/Long, kotlin/String? = ..., kotlin/String? = ...) // com.letta.mobile.data.mailbox/MailboxInboundMessage.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Long;kotlin.String?;kotlin.String?){}[0]
+
+    final val body // com.letta.mobile.data.mailbox/MailboxInboundMessage.body|{}body[0]
+        final fun <get-body>(): kotlin/String // com.letta.mobile.data.mailbox/MailboxInboundMessage.body.<get-body>|<get-body>(){}[0]
+    final val fromAgentId // com.letta.mobile.data.mailbox/MailboxInboundMessage.fromAgentId|{}fromAgentId[0]
+        final fun <get-fromAgentId>(): kotlin/String // com.letta.mobile.data.mailbox/MailboxInboundMessage.fromAgentId.<get-fromAgentId>|<get-fromAgentId>(){}[0]
+    final val msgId // com.letta.mobile.data.mailbox/MailboxInboundMessage.msgId|{}msgId[0]
+        final fun <get-msgId>(): kotlin/String // com.letta.mobile.data.mailbox/MailboxInboundMessage.msgId.<get-msgId>|<get-msgId>(){}[0]
+    final val replyTo // com.letta.mobile.data.mailbox/MailboxInboundMessage.replyTo|{}replyTo[0]
+        final fun <get-replyTo>(): kotlin/String? // com.letta.mobile.data.mailbox/MailboxInboundMessage.replyTo.<get-replyTo>|<get-replyTo>(){}[0]
+    final val threadId // com.letta.mobile.data.mailbox/MailboxInboundMessage.threadId|{}threadId[0]
+        final fun <get-threadId>(): kotlin/String? // com.letta.mobile.data.mailbox/MailboxInboundMessage.threadId.<get-threadId>|<get-threadId>(){}[0]
+    final val toAgentId // com.letta.mobile.data.mailbox/MailboxInboundMessage.toAgentId|{}toAgentId[0]
+        final fun <get-toAgentId>(): kotlin/String // com.letta.mobile.data.mailbox/MailboxInboundMessage.toAgentId.<get-toAgentId>|<get-toAgentId>(){}[0]
+    final val ts // com.letta.mobile.data.mailbox/MailboxInboundMessage.ts|{}ts[0]
+        final fun <get-ts>(): kotlin/Long // com.letta.mobile.data.mailbox/MailboxInboundMessage.ts.<get-ts>|<get-ts>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.mailbox/MailboxInboundMessage.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.mailbox/MailboxInboundMessage.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.letta.mobile.data.mailbox/MailboxInboundMessage.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.letta.mobile.data.mailbox/MailboxInboundMessage.component4|component4(){}[0]
+    final fun component5(): kotlin/Long // com.letta.mobile.data.mailbox/MailboxInboundMessage.component5|component5(){}[0]
+    final fun component6(): kotlin/String? // com.letta.mobile.data.mailbox/MailboxInboundMessage.component6|component6(){}[0]
+    final fun component7(): kotlin/String? // com.letta.mobile.data.mailbox/MailboxInboundMessage.component7|component7(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Long = ..., kotlin/String? = ..., kotlin/String? = ...): com.letta.mobile.data.mailbox/MailboxInboundMessage // com.letta.mobile.data.mailbox/MailboxInboundMessage.copy|copy(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Long;kotlin.String?;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.mailbox/MailboxInboundMessage.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.mailbox/MailboxInboundMessage.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.mailbox/MailboxInboundMessage.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.mailbox/MailboxMessageKey { // com.letta.mobile.data.mailbox/MailboxMessageKey|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String) // com.letta.mobile.data.mailbox/MailboxMessageKey.<init>|<init>(kotlin.String;kotlin.String;kotlin.String){}[0]
+
+    final val msgId // com.letta.mobile.data.mailbox/MailboxMessageKey.msgId|{}msgId[0]
+        final fun <get-msgId>(): kotlin/String // com.letta.mobile.data.mailbox/MailboxMessageKey.msgId.<get-msgId>|<get-msgId>(){}[0]
+    final val recipientAgentId // com.letta.mobile.data.mailbox/MailboxMessageKey.recipientAgentId|{}recipientAgentId[0]
+        final fun <get-recipientAgentId>(): kotlin/String // com.letta.mobile.data.mailbox/MailboxMessageKey.recipientAgentId.<get-recipientAgentId>|<get-recipientAgentId>(){}[0]
+    final val senderAgentId // com.letta.mobile.data.mailbox/MailboxMessageKey.senderAgentId|{}senderAgentId[0]
+        final fun <get-senderAgentId>(): kotlin/String // com.letta.mobile.data.mailbox/MailboxMessageKey.senderAgentId.<get-senderAgentId>|<get-senderAgentId>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.mailbox/MailboxMessageKey.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.mailbox/MailboxMessageKey.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.letta.mobile.data.mailbox/MailboxMessageKey.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ...): com.letta.mobile.data.mailbox/MailboxMessageKey // com.letta.mobile.data.mailbox/MailboxMessageKey.copy|copy(kotlin.String;kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.mailbox/MailboxMessageKey.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.mailbox/MailboxMessageKey.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.mailbox/MailboxMessageKey.toString|toString(){}[0]
+}
+
 final class com.letta.mobile.data.media/EngineMediaPlayer : com.letta.mobile.data.media/MediaPlayer { // com.letta.mobile.data.media/EngineMediaPlayer|null[0]
     constructor <init>(com.letta.mobile.data.media/MediaEngine, kotlinx.coroutines/CoroutineScope, kotlin/Long = ...) // com.letta.mobile.data.media/EngineMediaPlayer.<init>|<init>(com.letta.mobile.data.media.MediaEngine;kotlinx.coroutines.CoroutineScope;kotlin.Long){}[0]
 
@@ -48362,8 +48563,10 @@ final class com.letta.mobile.data.meridian/AgentToolsModePolicy : com.letta.mobi
 }
 
 final class com.letta.mobile.data.meridian/MeridianCommand { // com.letta.mobile.data.meridian/MeridianCommand|null[0]
-    constructor <init>(kotlin.collections/List<kotlin/String>, com.letta.mobile.data.controller.extras/ExternalTool, kotlin.collections/List<kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin/Boolean = ...) // com.letta.mobile.data.meridian/MeridianCommand.<init>|<init>(kotlin.collections.List<kotlin.String>;com.letta.mobile.data.controller.extras.ExternalTool;kotlin.collections.List<kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.Boolean){}[0]
+    constructor <init>(kotlin.collections/List<kotlin/String>, com.letta.mobile.data.controller.extras/ExternalTool, kotlin.collections/List<kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ...) // com.letta.mobile.data.meridian/MeridianCommand.<init>|<init>(kotlin.collections.List<kotlin.String>;com.letta.mobile.data.controller.extras.ExternalTool;kotlin.collections.List<kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
 
+    final val defaults // com.letta.mobile.data.meridian/MeridianCommand.defaults|{}defaults[0]
+        final fun <get-defaults>(): kotlin.collections/Map<kotlin/String, kotlin/String> // com.letta.mobile.data.meridian/MeridianCommand.defaults.<get-defaults>|<get-defaults>(){}[0]
     final val display // com.letta.mobile.data.meridian/MeridianCommand.display|{}display[0]
         final fun <get-display>(): kotlin/String // com.letta.mobile.data.meridian/MeridianCommand.display.<get-display>|<get-display>(){}[0]
     final val flagAliases // com.letta.mobile.data.meridian/MeridianCommand.flagAliases|{}flagAliases[0]
@@ -48384,7 +48587,8 @@ final class com.letta.mobile.data.meridian/MeridianCommand { // com.letta.mobile
     final fun component3(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.meridian/MeridianCommand.component3|component3(){}[0]
     final fun component4(): kotlin.collections/Map<kotlin/String, kotlin/String> // com.letta.mobile.data.meridian/MeridianCommand.component4|component4(){}[0]
     final fun component5(): kotlin/Boolean // com.letta.mobile.data.meridian/MeridianCommand.component5|component5(){}[0]
-    final fun copy(kotlin.collections/List<kotlin/String> = ..., com.letta.mobile.data.controller.extras/ExternalTool = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin/Boolean = ...): com.letta.mobile.data.meridian/MeridianCommand // com.letta.mobile.data.meridian/MeridianCommand.copy|copy(kotlin.collections.List<kotlin.String>;com.letta.mobile.data.controller.extras.ExternalTool;kotlin.collections.List<kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.Boolean){}[0]
+    final fun component6(): kotlin.collections/Map<kotlin/String, kotlin/String> // com.letta.mobile.data.meridian/MeridianCommand.component6|component6(){}[0]
+    final fun copy(kotlin.collections/List<kotlin/String> = ..., com.letta.mobile.data.controller.extras/ExternalTool = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ..., kotlin/Boolean = ..., kotlin.collections/Map<kotlin/String, kotlin/String> = ...): com.letta.mobile.data.meridian/MeridianCommand // com.letta.mobile.data.meridian/MeridianCommand.copy|copy(kotlin.collections.List<kotlin.String>;com.letta.mobile.data.controller.extras.ExternalTool;kotlin.collections.List<kotlin.String>;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.Boolean;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.meridian/MeridianCommand.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.meridian/MeridianCommand.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.meridian/MeridianCommand.toString|toString(){}[0]
@@ -48691,6 +48895,12 @@ final class com.letta.mobile.data.messaging/IrohAgentMessageRouter { // com.lett
             final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.messaging/IrohAgentMessageRouter.RoutingDecision.CreateAndDeliver.equals|equals(kotlin.Any?){}[0]
             final fun hashCode(): kotlin/Int // com.letta.mobile.data.messaging/IrohAgentMessageRouter.RoutingDecision.CreateAndDeliver.hashCode|hashCode(){}[0]
             final fun toString(): kotlin/String // com.letta.mobile.data.messaging/IrohAgentMessageRouter.RoutingDecision.CreateAndDeliver.toString|toString(){}[0]
+        }
+
+        final object MailboxStore : com.letta.mobile.data.messaging/IrohAgentMessageRouter.RoutingDecision { // com.letta.mobile.data.messaging/IrohAgentMessageRouter.RoutingDecision.MailboxStore|null[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.messaging/IrohAgentMessageRouter.RoutingDecision.MailboxStore.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // com.letta.mobile.data.messaging/IrohAgentMessageRouter.RoutingDecision.MailboxStore.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // com.letta.mobile.data.messaging/IrohAgentMessageRouter.RoutingDecision.MailboxStore.toString|toString(){}[0]
         }
     }
 
@@ -87437,6 +87647,15 @@ final object com.letta.mobile.data.lens/WorkPlayLens { // com.letta.mobile.data.
     final fun newConversationLabel(com.letta.mobile.data.lens/WorkPlayMode): kotlin/String // com.letta.mobile.data.lens/WorkPlayLens.newConversationLabel|newConversationLabel(com.letta.mobile.data.lens.WorkPlayMode){}[0]
 }
 
+final object com.letta.mobile.data.mailbox.client/MailboxRpc { // com.letta.mobile.data.mailbox.client/MailboxRpc|null[0]
+    final const val CLAIM // com.letta.mobile.data.mailbox.client/MailboxRpc.CLAIM|{}CLAIM[0]
+        final fun <get-CLAIM>(): kotlin/String // com.letta.mobile.data.mailbox.client/MailboxRpc.CLAIM.<get-CLAIM>|<get-CLAIM>(){}[0]
+    final const val LIST // com.letta.mobile.data.mailbox.client/MailboxRpc.LIST|{}LIST[0]
+        final fun <get-LIST>(): kotlin/String // com.letta.mobile.data.mailbox.client/MailboxRpc.LIST.<get-LIST>|<get-LIST>(){}[0]
+    final const val READ // com.letta.mobile.data.mailbox.client/MailboxRpc.READ|{}READ[0]
+        final fun <get-READ>(): kotlin/String // com.letta.mobile.data.mailbox.client/MailboxRpc.READ.<get-READ>|<get-READ>(){}[0]
+}
+
 final object com.letta.mobile.data.media/MediaLimits { // com.letta.mobile.data.media/MediaLimits|null[0]
     final const val MAX_BUFFERED_REMOTE_BYTES // com.letta.mobile.data.media/MediaLimits.MAX_BUFFERED_REMOTE_BYTES|{}MAX_BUFFERED_REMOTE_BYTES[0]
         final fun <get-MAX_BUFFERED_REMOTE_BYTES>(): kotlin/Long // com.letta.mobile.data.media/MediaLimits.MAX_BUFFERED_REMOTE_BYTES.<get-MAX_BUFFERED_REMOTE_BYTES>|<get-MAX_BUFFERED_REMOTE_BYTES>(){}[0]
@@ -89319,6 +89538,8 @@ final object com.letta.mobile.data.shell.layout/ShellViews { // com.letta.mobile
         final fun <get-DOCUMENT>(): com.letta.mobile.data.model.view/RuntimeViewId // com.letta.mobile.data.shell.layout/ShellViews.DOCUMENT.<get-DOCUMENT>|<get-DOCUMENT>(){}[0]
     final val HostOwned // com.letta.mobile.data.shell.layout/ShellViews.HostOwned|{}HostOwned[0]
         final fun <get-HostOwned>(): kotlin.collections/Set<com.letta.mobile.data.model.view/RuntimeViewId> // com.letta.mobile.data.shell.layout/ShellViews.HostOwned.<get-HostOwned>|<get-HostOwned>(){}[0]
+    final val MAILBOX // com.letta.mobile.data.shell.layout/ShellViews.MAILBOX|{}MAILBOX[0]
+        final fun <get-MAILBOX>(): com.letta.mobile.data.model.view/RuntimeViewId // com.letta.mobile.data.shell.layout/ShellViews.MAILBOX.<get-MAILBOX>|<get-MAILBOX>(){}[0]
     final val NOTE // com.letta.mobile.data.shell.layout/ShellViews.NOTE|{}NOTE[0]
         final fun <get-NOTE>(): com.letta.mobile.data.model.view/RuntimeViewId // com.letta.mobile.data.shell.layout/ShellViews.NOTE.<get-NOTE>|<get-NOTE>(){}[0]
     final val PAGE // com.letta.mobile.data.shell.layout/ShellViews.PAGE|{}PAGE[0]
