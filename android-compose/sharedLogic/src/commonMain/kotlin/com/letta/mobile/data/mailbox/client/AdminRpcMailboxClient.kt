@@ -2,6 +2,7 @@ package com.letta.mobile.data.mailbox.client
 
 import com.letta.mobile.data.mailbox.MailItem
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
+import com.letta.mobile.data.serialization.LettaJson
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -12,7 +13,7 @@ import kotlinx.serialization.json.put
 /** Shared client for the host's `mailbox.list/read/claim` RPCs. */
 class AdminRpcMailboxClient(
     private val rpc: AdminRpcInvoker,
-    private val json: Json = Json { ignoreUnknownKeys = true },
+    private val json: Json = LettaJson.adminRpc,
 ) {
     suspend fun list(agentId: String, folder: MailboxFolder, beforeSeq: Long? = null, limit: Int? = null): List<MailItem> {
         require(limit == null || limit in 1..100) { "limit must be between 1 and 100" }

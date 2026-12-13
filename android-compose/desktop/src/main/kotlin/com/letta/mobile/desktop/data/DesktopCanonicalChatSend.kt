@@ -1,6 +1,7 @@
 package com.letta.mobile.desktop.data
 
 import com.letta.mobile.data.chat.send.ChatSendCoordinator
+import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.repository.api.IConversationRepository
 import com.letta.mobile.data.timeline.TimelineTransport
@@ -61,7 +62,7 @@ internal class DesktopCanonicalChatSend(
             setActiveConversationId = bindings.setActiveConversationId,
             startTimelineObserver = bindings.startTimelineObserver,
             clientVersion = bindings.clientVersion,
-            otidGenerator = { "cm-desktop-${UUID.randomUUID()}" },
+            otidGenerator = { "${IdFormats.COMPOSER_MESSAGE_PREFIX}desktop-${UUID.randomUUID()}" },
         )
     }
 

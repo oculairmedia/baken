@@ -80,6 +80,7 @@ sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/controller/DefaultAppSer
 sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/controller/DeviceStatusRepository.kt 2
 sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/controller/channels/ChannelRestoreCoordinator.kt 1
 sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/controller/extras/AgentDiscoveryTool.kt 1
+sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/controller/extras/AuthorizedMailboxPort.kt 8
 sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/controller/extras/CustomIrohMessagingTool.kt 4
 sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/controller/extras/DynamicToolSet.kt 1
 sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/controller/extras/ExternalTool.kt 1
@@ -99,6 +100,8 @@ sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/dreaming/DreamNotificati
 sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/home/FleetModels.kt 3
 sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/home/HomeDashboard.kt 2
 sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/home/HomePageController.kt 3
+sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/mailbox/AgentMailboxStore.kt 10
+sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/mailbox/client/AdminRpcMailboxClient.kt 8
 sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/memory/MemoryParityController.kt 4
 sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/memory/MemoryParityModels.kt 1
 sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/memory/graph/MemoryBlockContentPort.kt 3
@@ -310,6 +313,7 @@ sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/LocalBackendMessageReader.kt 11
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/LocalBackendRunReader.kt 3
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/LocalBackendStoreSupport.kt 4
+sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/MailboxAdminHandlers.kt 1
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/MessageListIdentity.kt 1
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/MessageListWireProjection.kt 6
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/ModelControlParams.kt 2
@@ -344,6 +348,8 @@ sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/IrohSu
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/IrohTransportSupport.kt 3
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/IrohTurnDispatcher.kt 4
 sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/ui/chat/render/RenderDiagnostics.kt 16
+sharedLogic/src/jvmMain/kotlin/com/letta/mobile/data/mailbox/storage/FileAgentMailboxStore.kt 11
+sharedLogic/src/jvmMain/kotlin/com/letta/mobile/data/node/host/InProcessAgentMessageRunner.kt 8
 sharedLogic/src/jvmMain/kotlin/com/letta/mobile/data/plugin/host/PlacementCompiler.kt 3
 sharedLogic/src/jvmMain/kotlin/com/letta/mobile/data/plugin/host/PluginViewCalls.kt 1
 sharedLogic/src/jvmMain/kotlin/com/letta/mobile/data/plugin/wire/LcpAssetUploads.kt 2
@@ -380,6 +386,7 @@ sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/chat/surface/timeline/rows/Ch
 sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/chat/surface/timeline/rows/ChatRowApprovals.kt 3
 sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/chat/surface/timeline/rows/ChatRowContext.kt 1
 sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/chat/surface/timeline/rows/ChatRowSubagent.kt 1
+sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/mailbox/MailboxModule.kt 4
 sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/mascot/AgentAvatar.kt 1
 sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/mascot/MascotAvatar.kt 8
 sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/mascot/MascotEntry.kt 1
