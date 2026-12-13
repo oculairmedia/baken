@@ -1,5 +1,10 @@
 package com.letta.mobile.ui.shell.pages.memory
 
+import com.letta.mobile.ui.memory.EXTERNAL_PREFIX
+import com.letta.mobile.ui.memory.TOPIC_PREFIX
+import com.letta.mobile.ui.memory.externalPaths
+import com.letta.mobile.ui.memory.withExternalMemory
+
 import com.letta.mobile.ui.memory.MemoryViewSwitch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize

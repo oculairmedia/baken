@@ -1,5 +1,7 @@
 package com.letta.mobile.ui.mascot
 
+import com.letta.mobile.ui.mascot.motion.MascotFlourish
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

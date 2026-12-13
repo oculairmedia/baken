@@ -1,5 +1,7 @@
 package com.letta.mobile.ui.mascot
 
+import com.letta.mobile.ui.mascot.motion.MascotFlourish
+
 import com.letta.mobile.avatar.core.model.AvatarReaction
 import kotlin.test.Test
 import kotlin.test.assertEquals

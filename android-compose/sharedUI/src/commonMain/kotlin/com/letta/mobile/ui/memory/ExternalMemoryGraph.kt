@@ -1,4 +1,4 @@
-package com.letta.mobile.ui.shell.pages.memory
+package com.letta.mobile.ui.memory
 
 import com.letta.mobile.data.memory.MemoryGraphEdge
 import com.letta.mobile.data.memory.MemoryGraphEdgeKind

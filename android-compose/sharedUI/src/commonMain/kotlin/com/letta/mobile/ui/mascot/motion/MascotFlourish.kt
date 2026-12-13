@@ -1,4 +1,4 @@
-package com.letta.mobile.ui.mascot
+package com.letta.mobile.ui.mascot.motion
 
 import com.letta.mobile.avatar.core.model.AvatarReaction
 import kotlin.math.PI

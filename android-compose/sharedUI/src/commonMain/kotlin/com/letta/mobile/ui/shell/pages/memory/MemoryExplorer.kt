@@ -1,5 +1,8 @@
 package com.letta.mobile.ui.shell.pages.memory
 
+import com.letta.mobile.ui.memory.EXTERNAL_PREFIX
+import com.letta.mobile.ui.memory.externalPaths
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
