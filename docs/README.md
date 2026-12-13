@@ -321,6 +321,18 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 - [Agent mailbox v1](reference/contracts/mailbox/mailbox-v1.md)
 - [Mailbox notification routing v1](reference/contracts/mailbox/mailbox-wake-v1.md)
 
+### reference/contracts/mailbox.claim
+
+- [mailbox.claim v1](reference/contracts/mailbox.claim/agent-mailbox-v1.md)
+
+### reference/contracts/mailbox.list
+
+- [mailbox.list v1](reference/contracts/mailbox.list/agent-mailbox-v1.md)
+
+### reference/contracts/mailbox.read
+
+- [mailbox.read v1](reference/contracts/mailbox.read/agent-mailbox-v1.md)
+
 ### reference/contracts/membership
 
 - [Membership v1 \(M1\): the constellation's signed op DAG](reference/contracts/membership/membership-v1.md)
