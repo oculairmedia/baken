@@ -20,8 +20,11 @@ data class MeridianCommand(
     val positional: List<String> = emptyList(),
     val flagAliases: Map<String, String> = emptyMap(),
     val hidden: Boolean = false,
-    /** Input properties the command always sets, e.g. `agent-message send` is `operation: send`. */
-    val fixed: Map<String, String> = emptyMap(),
+    /**
+     * Input properties the command sets when the call leaves them out, e.g. `agent-message send` is
+     * `operation: send` unless stdin names another mailbox operation.
+     */
+    val defaults: Map<String, String> = emptyMap(),
 ) {
     val toolName: String get() = tool.name
     val display: String get() = path.joinToString(" ")
@@ -58,7 +61,7 @@ object MeridianCommandCatalog {
         val positional: List<String> = emptyList(),
         val aliases: Map<String, String> = emptyMap(),
         val hidden: Boolean = false,
-        val fixed: Map<String, String> = emptyMap(),
+        val defaults: Map<String, String> = emptyMap(),
     )
 
     private val curated: List<Curated> = listOf(
@@ -79,7 +82,7 @@ object MeridianCommandCatalog {
             listOf(AGENT_MESSAGE, "send"),
             CustomIrohMessagingTool.TOOL_NAME,
             positional = listOf("to"),
-            fixed = mapOf("operation" to "send"),
+            defaults = mapOf("operation" to "send"),
         ),
     )
 
@@ -97,7 +100,7 @@ object MeridianCommandCatalog {
         val reachable = tools.filter { it.name != META_TOOL_NAME }
         val byName = reachable.associateBy { it.name }
         val curatedCommands = curated.mapNotNull { entry ->
-            byName[entry.toolName]?.let { MeridianCommand(entry.path, it, entry.positional, entry.aliases, entry.hidden, entry.fixed) }
+            byName[entry.toolName]?.let { MeridianCommand(entry.path, it, entry.positional, entry.aliases, entry.hidden, entry.defaults) }
         }
         val pluginCommands = reachable.filterIsInstance<PluginActionTool>().map { tool ->
             MeridianCommand(listOf(PLUGIN, tool.definition.pluginId, tool.definition.action), tool)

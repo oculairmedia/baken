@@ -110,4 +110,12 @@ class MeridianParityTest {
         assertEquals(MeridianExit.OK, compose.exitCode, compose.stdout)
         assertEquals(json(composeInput), host.calls.last().input)
     }
+
+    @Test
+    fun agentMessageSendDefaultsTheOperationButKeepsOtherMailboxOperations() = runTest {
+        val host = MeridianTestHost()
+        val list = host.router().execute("agent-message send", json("""{"operation":"list","folder":"inbox"}"""), MeridianTestHost.CALLER)
+        assertEquals(MeridianExit.OK, list.exitCode, list.stdout)
+        assertEquals(json("""{"operation":"list","folder":"inbox"}"""), host.calls.last().input)
+    }
 }
