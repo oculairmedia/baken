@@ -46,8 +46,10 @@ function parentArgs(source: string) {
     extract(source, "function buildSubagentArgs("),
   ];
   if (source.includes("function subagentToolsArgs(")) fns.push(extract(source, "function subagentToolsArgs("));
+  const platform = fns[3]!.match(/options\.platform \?\? (platform\d+)\(\)/)?.[1];
+  assert.ok(platform);
   return new Function(
-    "platform8", "cliPermissions", "sessionPermissions", "NO_BASE_TOOL_SUBAGENT_TYPES", "buildSubagentPrompt",
+    platform, "cliPermissions", "sessionPermissions", "NO_BASE_TOOL_SUBAGENT_TYPES", "buildSubagentPrompt",
     `${fns.join("\n")}\nreturn { parseTools, buildSubagentArgs };`,
   )(
     () => "linux",
@@ -59,10 +61,21 @@ function parentArgs(source: string) {
 }
 
 /** The settings-side include resolver (clientPreferences.toolset.include), with a bundled set. */
+function aliases(source: string) {
+  if (!source.includes("function subagentToolName(")) return "";
+  const names = ["AGENT_TOOL_NAMES", "HANDOFF_TOOL_NAMES"].map(name => {
+    const assignment = source.match(new RegExp(`${name} = (\\[[^;]+\\]);`));
+    assert.ok(assignment);
+    return `const ${name} = ${assignment[1]};`;
+  });
+  return [...names, extract(source, "function subagentToolName(")].join("\n");
+}
+
 function settingsInclude(source: string) {
   const mapping = source.match(/TOOL_NAME_MAPPINGS = (\{[^;]*?\});/);
   assert.ok(mapping, "missing TOOL_NAME_MAPPINGS");
   const body = [
+    aliases(source),
     `var TOOL_NAME_MAPPINGS = ${mapping[1]};`,
     extract(source, "function getInternalToolName("),
     extract(source, "function resolveIncludedToolNames("),
@@ -84,6 +97,7 @@ function childComposition(source: string) {
   const mapping = source.match(/TOOL_NAME_MAPPINGS = (\{[^;]*?\});/);
   assert.ok(mapping, "missing TOOL_NAME_MAPPINGS");
   const parts = [
+    aliases(source),
     `var TOOL_NAME_MAPPINGS = ${mapping[1]};`,
     extract(source, "function getServerToolName("),
     extract(source, "function getInternalToolName("),
@@ -96,7 +110,8 @@ function childComposition(source: string) {
     extract(source, "function serializeFunctionOnlyToolPayload("),
     extract(source, "function selectModelFacingExternalTools("),
     extract(source, "function serializeClientTools("),
-    extract(source, "function buildClientToolsFromSnapshot("),
+    ...(extract(source, "function capturePreparedToolExecutionContext(").includes("buildClientToolsFromSnapshot(")
+      ? [extract(source, "function buildClientToolsFromSnapshot(")] : []),
     "var MAX_SUBAGENT_DEPTH = 2;",
     extract(source, "function canLaunchSubagentsAtDepth("),
     extract(source, "function applySubagentToolPolicy("),
@@ -134,7 +149,7 @@ function childComposition(source: string) {
     (state: unknown) => state ?? permissionMode,
     permissionMode,
   );
-  return api;
+  return { ...api, hasHandoff: source.includes("function subagentToolName(") };
 }
 
 // --- fixtures: one tool per source, listed and unlisted ------------------------------------------
@@ -147,12 +162,12 @@ const external = (name: string) => ({ name, description: `d ${name}`, parameters
 const mod = (name: string) => ({ name, description: `d ${name}`, parameters: { type: "object" } });
 
 /** Registry snapshot: built-ins (incl. both harness tools), MCP/external tools, mod tools. */
-function snapshot() {
+function snapshot(hasHandoff: boolean) {
   return {
     toolRegistry: new Map([
       ["Read", builtIn("Read")],
       ["Bash", builtIn("Bash")],
-      ["Task", builtIn("Task")], // harness; the model faces it as "Agent"
+      ...(hasHandoff ? ["Agent", "Handoff"] : ["Task"]).map(name => [name, builtIn(name)] as const),
       ["SendAgentMessage", builtIn("SendAgentMessage")], // harness
     ]),
     externalTools: new Map([
@@ -180,7 +195,7 @@ function compose(child: ReturnType<typeof childComposition>, toolsFlag: string |
   if (toolsFlag !== undefined) child.toolFilter.setEnabledTools(toolsFlag);
   const options: Record<string, unknown> = { workingDirectory: "/tmp" };
   if (clientToolAllowlist !== undefined) options.clientToolAllowlist = clientToolAllowlist;
-  const result = child.capturePreparedToolExecutionContext(snapshot(), options);
+  const result = child.capturePreparedToolExecutionContext(snapshot(child.hasHandoff), options);
   return result.clientTools.map((tool: { name: string }) => tool.name).sort();
 }
 
@@ -240,7 +255,8 @@ test("an explicit named list is an exact allowlist over the child's final compos
 
 test("no list means every tool; tools: none composes zero, harness tools included", () => {
   const child = childComposition(patched());
-  assert.deepEqual(compose(child, undefined), ALL_TOOLS, "omitted tools still means every tool");
+  const expected = child.hasHandoff ? [...ALL_TOOLS, "Handoff"].sort() : ALL_TOOLS;
+  assert.deepEqual(compose(child, undefined), expected, "omitted tools still means every tool");
   assert.deepEqual(compose(child, ""), [], 'the child applies --tools "" to every source');
   // End to end: lcp-subagent-no-tools makes the parent pass --tools "" for tools: none, and the
   // child's composition of that flag is zero tools — built-ins, MCP, mod and harness together.
@@ -255,7 +271,7 @@ test("harness tools can be named by their model-facing name", () => {
   // TOOL_NAME_MAPPINGS maps the built-in Task to the model-facing "Agent"; the allowlist matches
   // either form, so a parent list that names "Agent" keeps the subagent-launching tool.
   assert.deepEqual(compose(child, "Read,Agent,SendAgentMessage"), ["Agent", "Read", "SendAgentMessage"]);
-  assert.deepEqual(compose(child, "Read,Task"), ["Agent", "Read"]);
+  assert.deepEqual(compose(child, "Read,Task"), [child.hasHandoff ? "Handoff" : "Agent", "Read"]);
 });
 
 test("the per-input parent allowlist filters the composed registry the same way", () => {

@@ -7,12 +7,23 @@ export function retryFixtureRuntime(
   local: boolean,
   validateHead: (path: string, headBytes: number) => void = () => {},
 ): RetryFixtureRuntime {
-  const factory = new Function("getBackend", "randomUUID9", "crypto", "validateUnreadTranscriptHead", `
+  const refresh = retrySourceBetween(source, {
+    start: "function refreshInputOtidsForNewRequest(", end: "function rebuildInputWithFreshDenials(",
+  });
+  const uuidBinding = refresh.match(/otid: (randomUUID\d+)\(\)/)?.[1];
+  assert.ok(uuidBinding, "expected a UUID generator in the deployed retry helper");
+  const retryPolicy = source.includes("function getProviderRetryLimit(")
+    ? ["isProviderStreamTimeoutDetail", "getProviderRetryLimit"].map(name =>
+        retrySourceBetween(source, { start: `function ${name}(`, end: "\n}" }) + "\n}",
+      ).join("\n")
+    : "";
+  const factory = new Function("getBackend", uuidBinding, "crypto", "validateUnreadTranscriptHead", `
     ${retrySourceBetween(source, { start: "function optionalString3(", end: "function currentIsoTimestamp2(" })}
     ${retrySourceBetween(source, { start: "function textContent(", end: "function localImageContentFromLegacyImage(" })}
     ${retrySourceBetween(source, { start: "function timestampFromIso(", end: "\nfunction " })}
-    ${retrySourceBetween(source, { start: "function refreshInputOtidsForNewRequest(", end: "function rebuildInputWithFreshDenials(" })}
+    ${refresh}
     ${retrySourceBetween(source, { start: "function ensureTurnInputMessageOtids(", end: "var init_turn_input_state =" })}
+    ${retryPolicy}
     ${retrySourceBetween(source, { start: "async function prepareProviderRetryInput(", end: "async function shouldRetryPostStopTurn(" })}
     ${retrySourceBetween(source, { start: "function residentCoversIds(", end: "\nfunction " })}
     ${retrySourceBetween(source, { start: "function overlayResidentLocalMessageTail(", end: "\nfunction " })}
@@ -26,6 +37,8 @@ export function retryFixtureRuntime(
       update: updateTurnInputMessagesPreservingOtids,
       providerRetry: prepareProviderRetryInput,
       storeMethods: {
+        // Window eviction is outside this single-conversation fixture.
+        touchResidentWindow() {},
         ${retrySourceBetween(source, { start: "  appendTurnInput(", end: "  appendStreamChunk(" })},
         ${retryAnchors(source).persist},
         ${retrySourceBetween(source, { start: "  localMessagesForConversation(", end: "  residentLocalMessagesForConversation(" })},

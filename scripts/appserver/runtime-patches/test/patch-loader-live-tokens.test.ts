@@ -28,12 +28,13 @@ export async function load(url, context, nextLoad) {
   if (!TARGET || url !== pathToFileURL(TARGET).href) return result;
   const source = typeof result.source === "string" ? result.source : Buffer.from(result.source).toString("utf8");
   if (source.split(ENTRY).length !== 2) throw new Error("live-tokens export hook: CLI entry not found exactly once");
+  const current = source.includes("function newExecutionState(agentId, conversationId, parentAgentId) {");
   return {
     ...result,
     source: source.replace(ENTRY, () => "init_subagent_state();\\n" +
       "export { registerSubagent, updateSubagent, completeSubagent, clearCompletedSubagents, " +
-      "processStreamEvent, store2, completedSubagentCleanupTimers, cachedSnapshot, " +
-      "cachedLifecycleItems, stores4, streamEventListeners };"),
+      "processStreamEvent, completedSubagentCleanupTimers, cachedSnapshot, cachedLifecycleItems, " +
+      (current ? "store as store2, stores as stores4, " : "store2, stores4, ") + "streamEventListeners };"),
     shortCircuit: true,
   };
 }
@@ -76,14 +77,15 @@ type Sizes = { agents: number; cleanupTimers: number; eventStores: number; liste
 /** Runs `body` against the real patched bundle in a child process and returns its RESULT object. */
 function childResult({ bundlePath, patchedSource, body }: Harness): Record<string, unknown> {
   const literal = STATE_LITERAL_PATTERN.exec(patchedSource);
-  assert.ok(literal, "the per-subagent state literal is not in the patched bundle");
+  const factory = /function newExecutionState\(agentId, conversationId, parentAgentId\) \{\s+return (\{[\s\S]*?\n  \});\n\}/.exec(patchedSource);
+  assert.ok(literal || factory, "the per-subagent state is not in the patched bundle");
   const register = `import { register } from "node:module";\n` +
     `register(${JSON.stringify(LOADER_URL)});\n` +
     `register(${JSON.stringify(EXPORT_HOOK_URL)});\n`;
   const script = `
     import { pathToFileURL } from "node:url";
     const bundle = await import(pathToFileURL(process.env.LETTA_CLI_PATH_REAL).href);
-    const makeState = new Function("existingAgentId", "existingConversationId",
+    const makeState = new Function(...JSON.parse(process.env.LCP_STATE_ARGS),
       "return " + process.env.LCP_STATE_LITERAL);
     const out = {};
     const usageLine = (total, content) => JSON.stringify({
@@ -111,7 +113,8 @@ function childResult({ bundlePath, patchedSource, body }: Harness): Record<strin
     env: {
       ...env,
       LETTA_CLI_PATH_REAL: resolve(bundlePath),
-      LCP_STATE_LITERAL: literal[0].slice("const state2 = ".length),
+      LCP_STATE_ARGS: JSON.stringify(factory ? ["agentId", "conversationId", "parentAgentId"] : ["existingAgentId", "existingConversationId"]),
+      LCP_STATE_LITERAL: factory ? factory[1]! : literal![0].slice("const state2 = ".length),
     },
     timeout: 120_000,
   });
@@ -311,6 +314,12 @@ test("live tokens: three unique anchors, one counted patch, atomic on drift", (t
     "          flushPendingProgressText(state2, subagentId);",
     "processStreamEvent(line, state2, subagentId)",
   ];
+  if (bundle.includes("function newExecutionState(agentId, conversationId, parentAgentId) {")) {
+    anchors[0] = "    resultStats: null,\n    displayedToolCalls: new Set,";
+    anchors[2] = "function processStreamEvent(line, state2, subagentId, publishInit = true) {";
+    drifts[0] = "    resultStats: null,";
+    drifts[2] = "processStreamEvent(line, state2, subagentId, publishInit = true)";
+  }
   for (const anchor of anchors) {
     assert.equal(count(bundle, anchor), 1, "each anchor is unique in the deployed bundle");
   }

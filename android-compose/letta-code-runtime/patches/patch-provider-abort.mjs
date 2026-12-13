@@ -21,32 +21,62 @@ function replaceOnce(token, replacement, what) {
   src = src.replace(token, replacement);
 }
 
-replaceOnce(
-  [
-    '  async execute(input) {',
-    '    const providerInput = buildProviderTurnInput(input);',
-    '    const events = await this.adapter.stream(providerInput);',
-    '    return createProviderLettaStream(events, estimateProviderContextTokens(providerInput));',
-    '  }',
-  ].join('\n'),
-  [
-    '  async execute(input) {',
-    '    const providerInput = buildProviderTurnInput(input);',
-    '    const lettaMobileAbort = new AbortController;',
-    '    providerInput.abortSignal = lettaMobileAbort.signal;',
-    '    const events = await this.adapter.stream(providerInput);',
-    '    const lettaMobileStream = createProviderLettaStream(events, estimateProviderContextTokens(providerInput));',
-    '    lettaMobileStream.controller.signal.addEventListener("abort", () => lettaMobileAbort.abort(), { once: true });',
-    '    return lettaMobileStream;',
-    '  }',
-  ].join('\n'),
-  'ProviderTurnExecutor.execute',
+const providerTurnExecutorVariants = [
+  {
+    token: [
+      '  async execute(input) {',
+      '    const providerInput = buildProviderTurnInput(input);',
+      '    const events = await this.adapter.stream(providerInput);',
+      '    return createProviderLettaStream(events, estimateProviderContextTokens(providerInput));',
+      '  }',
+    ].join('\n'),
+    replacement: [
+      '  async execute(input) {',
+      '    const providerInput = buildProviderTurnInput(input);',
+      '    const lettaMobileAbort = new AbortController;',
+      '    providerInput.abortSignal = lettaMobileAbort.signal;',
+      '    const events = await this.adapter.stream(providerInput);',
+      '    const lettaMobileStream = createProviderLettaStream(events, estimateProviderContextTokens(providerInput));',
+      '    lettaMobileStream.controller.signal.addEventListener("abort", () => lettaMobileAbort.abort(), { once: true });',
+      '    return lettaMobileStream;',
+      '  }',
+    ].join('\n'),
+  },
+  {
+    token: [
+      '  async execute(input2) {',
+      '    const providerInput = buildProviderTurnInput(input2);',
+      '    const events = await this.adapter.stream(providerInput);',
+      '    return createProviderLettaStream(events, estimateProviderContextTokens(providerInput));',
+      '  }',
+    ].join('\n'),
+    replacement: [
+      '  async execute(input2) {',
+      '    const providerInput = buildProviderTurnInput(input2);',
+      '    const lettaMobileAbort = new AbortController;',
+      '    providerInput.abortSignal = lettaMobileAbort.signal;',
+      '    const events = await this.adapter.stream(providerInput);',
+      '    const lettaMobileStream = createProviderLettaStream(events, estimateProviderContextTokens(providerInput));',
+      '    lettaMobileStream.controller.signal.addEventListener("abort", () => lettaMobileAbort.abort(), { once: true });',
+      '    return lettaMobileStream;',
+      '  }',
+    ].join('\n'),
+  },
+];
+const matchingProviderTurnExecutorVariants = providerTurnExecutorVariants.filter(({ token }) => src.split(token).length - 1 === 1);
+if (matchingProviderTurnExecutorVariants.length !== 1 || providerTurnExecutorVariants.some(({ token }) => src.split(token).length - 1 > 1)) {
+  throw new Error(`patch-provider-abort: expected exactly one ProviderTurnExecutor.execute variant, found ${matchingProviderTurnExecutorVariants.length} — letta.js shape changed`);
+}
+src = src.replace(
+  matchingProviderTurnExecutorVariants[0].token,
+  matchingProviderTurnExecutorVariants[0].replacement,
 );
 
-// Every read of the adapter's signal (7, in 4 places) sits in a method whose turn argument is named `input`
-// (compactBeforeProviderCall, streamOnce, the stream() retry loop); the assignment stays.
+// Every adapter signal read is in a method whose turn argument is named `input2` in
+// 0.34.98 (and `input` in older bundles); preserve the constructor assignment.
 const assignment = 'this.abortSignal = options.abortSignal;';
 const reads = src.split('this.abortSignal').length - 1;
+const inputName = src.includes('...this.abortSignal ? { abortSignal: this.abortSignal } : {}') ? 'input2' : 'input';
 if (reads !== 8 || src.split(assignment).length - 1 !== 1) {
   throw new Error(`patch-provider-abort: expected 8 this.abortSignal tokens (1 assignment), found ${reads} — letta.js shape changed`);
 }
@@ -54,7 +84,7 @@ const placeholder = '__LETTA_MOBILE_ABORT_ASSIGNMENT__';
 src = src
   .replace(assignment, placeholder)
   .split('this.abortSignal')
-  .join('(input.abortSignal ?? this.abortSignal)')
+  .join(`(${inputName}.abortSignal ?? this.abortSignal)`)
   .replace(placeholder, assignment);
 
 writeFileSync(file, src);

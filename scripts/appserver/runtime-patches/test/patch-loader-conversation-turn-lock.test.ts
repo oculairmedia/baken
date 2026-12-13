@@ -14,14 +14,14 @@ const HELPER_END = "\n})();\n";
 
 // The stock lines the eight sites rewrite. Each must occur exactly once in the bundle.
 const SITES = {
-  appServerTry: "  try {\n    runtime.lastTerminalLoopErrorMessage = null;\n    runtime.lastTerminalLoopErrorRunId = null;\n",
+  appServerTry: "    runtime.lastTerminalLoopErrorMessage = null;\n    runtime.lastTerminalLoopErrorRunId = null;\n",
   appServerWait: "    telemetry.setCurrentAgentId(agentId ?? null);\n    let turnToolContextId = null;\n    const setup = await prepareListenerTurn({\n",
   appServerRelease: "      releaseListenerTurnContext({ runtime, agentId, conversationId });\n    }\n    evictConversationRuntimeIfIdle(runtime);\n  }\n}\nvar init_turn = __esm(() => {\n",
   headlessStart: '  markMilestone("HEADLESS_CONVERSATION_READY");\n  setConversationId(conversationId);\n',
   backendTurn: "      throw new Error(`Conversation ${conversationId} already has an active run (${activeRun.id})`);\n    }\n",
   backendCancel: "    } else {\n      this.store.settleInterruptedToolCalls(conversationIdOrAgentId);\n    }\n    if (runId) {\n",
   syncRecovery: '  if (sameActiveScope && runtime.turnLifecycle.kind !== "idle") {\n    clearRecoveredApprovalState(runtime);\n    return;\n  }\n',
-  sendReceipt: '      (deps.spawnLocal ?? spawnDetached)(launcher.command, launcher.args);\n      return {\n        content: JSON.stringify({\n          status: "spawned",\n',
+  sendReceipt: '      (deps.spawnLocal ?? spawnDetached)(launcher.command, launcher.args, ...files.length ? [files.map((file2) => file2.source)] : []);\n      return {\n        content: JSON.stringify({\n          status: "spawned",\n',
 };
 
 /** What a child process runs and the temp dir that holds its lock directory. */
@@ -165,12 +165,15 @@ function appServerTurn(patched: string, deps: {
   let current = true;
   const names: Record<string, unknown> = {
     normalizeCwdAgentId: (id: string) => id || null,
+    bindTurnDeliveryOwner: () => {},
+    listenerWorkBudget: { enter: () => null },
     getConversationWorkingDirectory: () => "/tmp",
     getOrCreateConversationPermissionModeStateRef: () => ({}),
     createTurnCorrelation: () => ({ clientMessageIds: [] }),
     createTurnDurabilityOwnership: () => ({ record: () => ({}), recordInput: () => {}, durableInputIdentities: [], terminalConsumerIds: [] }),
     createBuffers: () => ({}),
     createTurnFinalizer: () => ({
+      close: async () => {},
       finalized: false,
       finishClaimedTurn: () => {},
       finishIfInterrupted: () => false,
@@ -211,7 +214,16 @@ function appServerTurn(patched: string, deps: {
 test("lcp-conversation-turn-lock: one counted patch on the deployed bundle, every site rewritten once", (t) => {
   const bundle = bundleOrSkip(t);
   if (!bundle) return;
-  for (const [name, token] of Object.entries(SITES)) {
+  const current = bundle.includes("function newExecutionState(agentId, conversationId, parentAgentId) {");
+  const sites = current ? {
+    ...SITES,
+    appServerWait: SITES.appServerWait.replace('const setup = await prepareListenerTurn', 'const queuedConsumer = () => createQueuedTurnConsumer'),
+    appServerRelease: '  } finally {\n    await finalizer2.close(connectionId, msgRunIds.at(-1));\n  }\n}\nvar init_turn = __esm(() => {\n',
+  } : {
+    ...SITES,
+    sendReceipt: SITES.sendReceipt.replace(', ...files.length ? [files.map((file2) => file2.source)] : []', ''),
+  };
+  for (const [name, token] of Object.entries(sites)) {
     assert.equal(bundle.split(token).length - 1, 1, `stock anchor ${name} is unique`);
   }
   const patched = patchLettaCodeSourceResultForTest(bundle);
@@ -232,12 +244,16 @@ test("lcp-conversation-turn-lock: the receipt says queued for a busy target and 
   if (!s) return;
   const holder = await startHolder(s);
   try {
-    const from = s.patched.indexOf("    if (!backend3.capabilities.environmentRouting) {\n      const launcher = resolveSubagentLauncher(");
+    const current = s.patched.includes("function newExecutionState(agentId, conversationId, parentAgentId) {");
+    const backend = current ? "backend" : "backend3";
+    const launcher = current ? "resolveLettaCliLauncher" : "resolveSubagentLauncher";
+    const from = s.patched.indexOf(`    if (!${backend}.capabilities.environmentRouting) {\n      const launcher = ${launcher}(buildLocalSendArgs(`);
     assert.notEqual(from, -1);
-    const to = s.patched.indexOf("    const receipt = await (deps.enqueue ?? enqueueConversationMessage)(", from);
+    const to = s.patched.indexOf("\n    }", from);
+    assert.ok(to > from);
     const spawned: string[][] = [];
-    const run = new Function("backend3", "destination", "deps", "resolveSubagentLauncher", "buildLocalSendArgs", "buildAgentSendReminder", "sender", "args",
-      `${s.patched.slice(from, to)}\n return null;`);
+    const run = new Function(backend, "destination", "deps", launcher, "buildLocalSendArgs", "buildAgentSendReminder", "sender", "args",
+      `const files = []; let submissionAttempted = false;\n${s.patched.slice(from, to)}\n    }\n return null;`);
     const receipt = (agentId: string, conversationId: string) => JSON.parse(run(
       { ...s.backend, capabilities: { environmentRouting: false } },
       { agentId, conversationId },

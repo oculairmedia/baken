@@ -116,17 +116,28 @@ test("no settings env means no update", async () => {
 
 test("settings land after the turn lock and before the child's first turn", () => {
   const source = patched();
-  const lock = source.indexOf("// lcp-conversation-turn-lock\n  await applySubagentModelSettings(agent.id, conversationId);");
-  assert.ok(lock > 0, "applied right after the headless turn-lock acquire");
-  const ready = source.lastIndexOf('markMilestone("HEADLESS_CONVERSATION_READY");', lock);
-  assert.ok(ready > 0 && lock - ready < 400, "inside the conversation-ready block, before setConversationId");
+  const apply = source.indexOf("await applySubagentModelSettings(");
+  assert.ok(apply > 0, "applied after the headless turn-lock acquire");
+  const lock = source.lastIndexOf("__lcpTurnLock.acquireForHeadless(", apply);
+  assert.ok(lock > 0 && apply - lock < 600, "applied immediately after the headless turn-lock acquire");
+  const ready = source.lastIndexOf('markMilestone("HEADLESS_CONVERSATION_READY");', apply);
+  const setConversation = source.indexOf("setConversationId(conversationId);", apply);
+  assert.ok(ready > 0 && ready < lock, "inside the conversation-ready block");
+  assert.ok(setConversation > apply, "before the child records its first conversation id");
 });
 
 test("the parent passes settings to the child and clears stale ones", () => {
   const source = patched();
-  const block = slice(source, ENV_ANCHOR, "const sandbox = wrapSubagentLauncher(");
+  const start = source.indexOf(ENV_ANCHOR);
+  assert.ok(start >= 0, `missing ${ENV_ANCHOR}`);
+  const end = source.indexOf("wrapSubagentLauncher({", start);
+  assert.ok(end > start, "the parent configures env before launching the sandbox");
+  const block = source.slice(start, end);
   assert.ok(block.includes("delete childEnv[SUBAGENT_MODEL_SETTINGS_ENV];"));
-  assert.ok(block.includes("if (config2.modelSettings)\n      childEnv[SUBAGENT_MODEL_SETTINGS_ENV] = JSON.stringify(config2.modelSettings);"));
+  assert.match(
+    block,
+    /if \(config\d+\.modelSettings\)\n      childEnv\[SUBAGENT_MODEL_SETTINGS_ENV\] = JSON\.stringify\(config\d+\.modelSettings\)/,
+  );
 });
 
 test("the patch applies once against the pinned bundle and is atomic on drift", () => {

@@ -35,9 +35,12 @@ const renamed = (text: string) => Object.entries(RENAMES).reduce((out, [from, to
 
 /** The anchor list and local names of the release `raw` was built from. */
 function releaseOf(raw: string) {
+  const current: Record<string, string> = { ...RENAMES, base2: "base", raw2: "raw", error5: "error65" };
+  const local = (name: string) => current[name] ?? name;
   const releases = [
     { anchors: REFLECTION_CONTROLS_ANCHORS, local: (name: string) => name },
     { anchors: REFLECTION_CONTROLS_ANCHORS.map(renamed), local: (name: string) => RENAMES[name] ?? name },
+    { anchors: REFLECTION_CONTROLS_ANCHORS.map(text => text.replace(/\b\w+\b/g, local)), local },
   ].filter(({ anchors }) => anchors.every((anchor) => occurrences(raw, anchor) === 1));
   assert.equal(releases.length, 1, "the bundle must match exactly one known release shape");
   return releases[0]!;

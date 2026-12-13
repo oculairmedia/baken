@@ -22,12 +22,29 @@ const releases = [
       stop,
     ],
   },
+  // 0.34.98 moved the result handling and task-stop sites into different surrounding code.
+  { catchBinding: null, anchors: [
+    common[0]!,
+    '    bgTask.status = terminal.status === "stopped" ? "failed" : terminal.status;\n    if (outcome.error) {',
+    '          task.status = "failed";\n          markStopped();\n          scheduleBackgroundTaskCleanup(task_id);\n          return {',
+    '          task.status = "failed";\n          scheduleBackgroundTaskCleanup(task_id);\n          markStopped();\n          task.cancelPendingWakes',
+    '      task.status = "failed";\n      scheduleBackgroundTaskCleanup(task_id);\n      markStopped();',
+  ] },
 ];
 
 function release(source: string) {
+  // The loader's full release shape is broader than this focused transition test.
   const matching = releases.filter(({ anchors }) => anchors.every((anchor) => source.split(anchor).length - 1 === 1));
   assert.equal(matching.length, 1, "the bundle must match exactly one known release shape");
   return matching[0]!;
+}
+
+function notifier(source: string, listeners: Set<(value: unknown) => void>) {
+  const body = source.match(/function notifyBackgroundProcessStateChanged\(scope\) \{[\s\S]*?\n\}/);
+  assert.ok(body);
+  const groups = { touch() {} };
+  return new Function('backgroundProcessStateListeners', 'processGroups', 'backgroundProcesses', 'backgroundTasks',
+    `${body[0]}; return notifyBackgroundProcessStateChanged;`)(listeners, () => ['parent'], groups, groups);
 }
 
 function bundle(t: { skip: (reason: string) => void }): string | null {
@@ -44,9 +61,7 @@ test("agent task status transitions notify listeners with the task scope", (t) =
   const scope = { agentId: "parent", conversationId: "conversation" };
   const task = { status: "running", runtimeScope: scope };
   const listeners = new Set([(value: unknown) => events.push(value)]);
-  const notifier = source.match(/function notifyBackgroundProcessStateChanged\(scope\) \{[\s\S]*?\n\}/);
-  assert.ok(notifier);
-  const notify = new Function("backgroundProcessStateListeners", `${notifier[0]}; return notifyBackgroundProcessStateChanged;`)(listeners);
+  const notify = notifier(source, listeners);
   const run = ({ start, end, args, values }: { start: string; end: string; args: string[]; values: unknown[] }) => {
     const from = patched.indexOf(start);
     assert.notEqual(from, -1);
@@ -57,16 +72,24 @@ test("agent task status transitions notify listeners with the task scope", (t) =
   run({ start: 'backgroundTasks.set(taskId, bgTask);', end: 'registerSubagentAbortHook',
     args: ['backgroundTasks', 'taskId', 'bgTask', 'notifyBackgroundProcessStateChanged'],
     values: [new Map(), 'id', task, notify] });
+  const { catchBinding, anchors } = release(source);
   for (const success of [true, false]) {
     task.status = 'running';
-    run({ start: 'bgTask.status = result3.success ?', end: 'if (result3.error)',
+    if (catchBinding === null) {
+      run({ start: 'bgTask.status = terminal.status', end: 'if (outcome.error)',
+        args: ['bgTask', 'terminal', 'notifyBackgroundProcessStateChanged'],
+        values: [task, { status: success ? 'completed' : 'failed' }, notify] });
+    } else run({ start: 'bgTask.status = result3.success ?', end: 'if (result3.error)',
       args: ['bgTask', 'result3', 'notifyBackgroundProcessStateChanged'], values: [task, { success }, notify] });
     assert.equal(task.status, success ? 'completed' : 'failed');
   }
-  const { catchBinding, anchors } = release(source);
   task.status = 'running';
-  run({ start: 'bgTask.status = "failed";', end: `bgTask.error = ${catchBinding};`,
+  if (catchBinding === null) {
+    run({ start: 'bgTask.status = terminal.status', end: 'if (outcome.error)',
+      args: ['bgTask', 'terminal', 'notifyBackgroundProcessStateChanged'], values: [task, { status: 'stopped' }, notify] });
+  } else run({ start: 'bgTask.status = "failed";', end: `bgTask.error = ${catchBinding};`,
     args: ['bgTask', 'notifyBackgroundProcessStateChanged'], values: [task, notify] });
+  assert.equal(task.status, 'failed');
   // Every task-stop failure transition, each located by its whole patched text (first line, the
   // inserted notification with its marker, then the rest of the anchor): 0.34.70's stop sites share
   // their first line, so a first-line lookup would run one site twice and miss another.
@@ -79,7 +102,7 @@ test("agent task status transitions notify listeners with the task scope", (t) =
     assert.equal(patched.split(patchedSite).length - 1, 1, `stop site must notify exactly once: ${anchor.slice(newline + 1, newline + 80)}`);
     const at = patched.indexOf(patchedSite);
     const body = patched.slice(at, patched.indexOf("scheduleBackgroundTaskCleanup(task_id);", at));
-    new Function('task', 'notifyBackgroundProcessStateChanged', body)(task, notify);
+    new Function('task', 'notifyBackgroundProcessStateChanged', 'markStopped', body)(task, notify, () => {});
     assert.equal(task.status, 'failed');
   }
   assert.deepEqual(events, Array(3 + 1 + stopSites.length).fill(scope));
@@ -103,8 +126,9 @@ test("agent task patch matches every unique real bundle anchor and skips atomica
 
 test("agent task patch skips, untouched, a source that matches both release shapes", () => {
   // Every anchor of both variants exactly once: an ambiguous bundle must not be patched as either.
-  const both = [...new Set(releases.flatMap(({ anchors }) => anchors))].join("\n// separator\n");
-  for (const { anchors } of releases) {
+  const legacy = releases.filter(({ catchBinding }) => catchBinding !== null);
+  const both = [...new Set(legacy.flatMap(({ anchors }) => anchors))].join("\n// separator\n");
+  for (const { anchors } of legacy) {
     for (const anchor of anchors) assert.equal(both.split(anchor).length - 1, 1, "fixture holds each anchor once");
   }
   const result = patchLettaCodeSourceResultForTest(both);
