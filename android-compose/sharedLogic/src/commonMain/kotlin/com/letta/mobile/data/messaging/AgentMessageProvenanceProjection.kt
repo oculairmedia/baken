@@ -66,11 +66,9 @@ object AgentMessageProvenanceProjection {
         isError: Boolean,
         fromAgentId: String?,
     ): AgentMessageProvenance? {
-        if (toolName != CustomIrohMessagingTool.TOOL_NAME && toolName != LEGACY_SEND_TOOL_NAME) return null
         val from = fromAgentId?.takeIf { it.isNotBlank() } ?: return null
         val args = argumentsJson?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
-        // agent_mailbox also lists, reads and claims; only send and reply carry an outbound message.
-        if (toolName == CustomIrohMessagingTool.TOOL_NAME && args?.string("operation") !in OUTBOUND_OPERATIONS) return null
+        if (!carriesOutboundMessage(toolName, args)) return null
         val to = args?.string("to")?.takeIf { it.isNotBlank() } ?: return null
 
         val result = resultJson?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
@@ -100,6 +98,13 @@ object AgentMessageProvenanceProjection {
             deliveryState = deliveryState,
             failureReason = failureReason,
         )
+    }
+
+    /** agent_mailbox also lists, reads and claims; only send and reply carry an outbound message. */
+    private fun carriesOutboundMessage(toolName: String?, args: JsonObject?): Boolean = when (toolName) {
+        LEGACY_SEND_TOOL_NAME -> true
+        CustomIrohMessagingTool.TOOL_NAME -> args?.string("operation") in OUTBOUND_OPERATIONS
+        else -> false
     }
 
     /** Pre-mailbox tool name; older timelines still carry these calls. */
