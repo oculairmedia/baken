@@ -37,7 +37,9 @@ internal class JournalReplyPreview(private val fallbackMessageId: MessageId) {
     }
 
     fun settled(): SettledJournalReply? {
-        if (filesVoiceCall && !acted && VoiceCallAcknowledgement.isBare(replyText.values.joinToString(" ") { it.trim() })) return null
+        if (filesVoiceCall && !acted) {
+            if (VoiceCallAcknowledgement.isBare(replyText.values.joinToString(" ") { it.trim() })) return null
+        }
         return assistant?.let { reply ->
             if (reply.runId == null && runId != null) reply.withRunId(checkNotNull(runId)) else reply
         }

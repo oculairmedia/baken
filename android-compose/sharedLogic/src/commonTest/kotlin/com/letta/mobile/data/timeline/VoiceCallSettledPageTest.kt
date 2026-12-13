@@ -18,11 +18,11 @@ class VoiceCallSettledPageTest {
     @Test
     fun aSettledPageShowsTheCallAndDropsItsAcknowledgement() = runTest {
         val store = InMemoryTimelineStore()
-        seed(store, 1, "user_message", "Hi", otid = "prompt-1")
-        seed(store, 2, "assistant_message", "Hello!")
-        seed(store, 3, "user_message", VoiceCallFixtures.entry(), otid = "voice-call-${VoiceCallFixtures.CALL_ID}")
-        seed(store, 4, "reasoning_message", "File it; answer Noted.")
-        seed(store, 5, "assistant_message", "Noted.")
+        store.seed(1, "user_message", "Hi", otid = "prompt-1")
+        store.seed(2, "assistant_message", "Hello!")
+        store.seed(3, "user_message", VoiceCallFixtures.entry(), otid = "voice-call-${VoiceCallFixtures.CALL_ID}")
+        store.seed(4, "reasoning_message", "File it; answer Noted.")
+        store.seed(5, "assistant_message", "Noted.")
 
         val shown = page(store).flatMap { it.messagesInOrder() }
 
@@ -34,8 +34,8 @@ class VoiceCallSettledPageTest {
     @Test
     fun aSubstantiveAnswerStaysOnTheSettledPage() = runTest {
         val store = InMemoryTimelineStore()
-        seed(store, 1, "user_message", VoiceCallFixtures.entry(), otid = "voice-call-x")
-        seed(store, 2, "assistant_message", "Noted, and I moved your dentist reminder to noon tomorrow as you asked.")
+        store.seed(1, "user_message", VoiceCallFixtures.entry(), otid = "voice-call-x")
+        store.seed(2, "assistant_message", "Noted, and I moved your dentist reminder to noon tomorrow as you asked.")
 
         val shown = page(store).flatMap { it.messagesInOrder() }
 
@@ -45,9 +45,9 @@ class VoiceCallSettledPageTest {
     @Test
     fun anUndecodedRecordIsNeverHiddenAndEndsTheHideRule() = runTest {
         val store = InMemoryTimelineStore()
-        seed(store, 1, "user_message", VoiceCallFixtures.entry(), otid = "voice-call-x")
-        seed(store, 2, "user_message", "a very long prompt ".repeat(16_000), otid = "long-prompt")
-        seed(store, 3, "assistant_message", "Yes.")
+        store.seed(1, "user_message", VoiceCallFixtures.entry(), otid = "voice-call-x")
+        store.seed(2, "user_message", "a very long prompt ".repeat(16_000), otid = "long-prompt")
+        store.seed(3, "assistant_message", "Yes.")
 
         val records = preparedPage(store, TimelineReadPosition.Tail, 16).records
 
@@ -62,9 +62,9 @@ class VoiceCallSettledPageTest {
     @Test
     fun aTurnThatRunsIntoAnUndecodedRecordIsNotJudged() = runTest {
         val store = InMemoryTimelineStore()
-        seed(store, 1, "user_message", VoiceCallFixtures.entry(), otid = "voice-call-x")
-        seed(store, 2, "assistant_message", "Noted.")
-        seed(store, 3, "assistant_message", "a long reply that goes on ".repeat(16_000))
+        store.seed(1, "user_message", VoiceCallFixtures.entry(), otid = "voice-call-x")
+        store.seed(2, "assistant_message", "Noted.")
+        store.seed(3, "assistant_message", "a long reply that goes on ".repeat(16_000))
 
         val records = preparedPage(store, TimelineReadPosition.Tail, 16).records
 
@@ -83,9 +83,9 @@ class VoiceCallSettledPageTest {
     @Test
     fun aTurnCutByAPageBoundaryStaysVisibleOnBothSides() = runTest {
         val store = InMemoryTimelineStore()
-        seed(store, 1, "user_message", VoiceCallFixtures.entry(), otid = "voice-call-x")
-        seed(store, 2, "reasoning_message", "File it; answer Noted.")
-        seed(store, 3, "assistant_message", "Noted.")
+        store.seed(1, "user_message", VoiceCallFixtures.entry(), otid = "voice-call-x")
+        store.seed(2, "reasoning_message", "File it; answer Noted.")
+        store.seed(3, "assistant_message", "Noted.")
 
         val newest = preparedPage(store, TimelineReadPosition.Tail, 1)
         val older = preparedPage(store, TimelineReadPosition.Before(checkNotNull(newest.metadata.older)), 2)
@@ -112,10 +112,10 @@ class VoiceCallSettledPageTest {
         return page.records.mapNotNull { (it.preparedPresentation as? TimelineSettledPresentation.Render)?.item }
     }
 
-    private fun seed(store: InMemoryTimelineStore, id: Int, type: String, content: String, otid: String = "") {
+    private fun InMemoryTimelineStore.seed(id: Int, type: String, content: String, otid: String = "") {
         val key = TimelinePageKey(id.toLong(), TimelineMessageId("id-$id"))
         val event = StoredTimelineEvent(id.toDouble(), otid, content, "id-$id", type, "2026-12-10T23:32:0${id}Z")
-        store.rows[key] = TimelineStoredRecord(
+        rows[key] = TimelineStoredRecord(
             key, TIMELINE_EVENT_CONTENT_TYPE,
             TimelineSnapshotCodec.json.encodeToString(StoredTimelineEvent.serializer(), event).encodeToByteArray(),
         )

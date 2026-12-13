@@ -48,9 +48,9 @@ class VoiceCallJournalEntryTest {
         val malformed = listOf(
             "Noted.",
             VoiceCallFixtures.entry(lines = VoiceCallFixtures.LINES + "an unexpected line"),
-            VoiceCallFixtures.entry(started = "yesterday"),
-            VoiceCallFixtures.entry(ended = "2026-12-10T23:00:00Z"),
-            VoiceCallFixtures.entry(callId = ""),
+            VoiceCallFixtures.entry().replace(VoiceCallFixtures.STARTED, "yesterday"),
+            VoiceCallFixtures.entry().replace(VoiceCallFixtures.ENDED, "2026-12-10T23:00:00Z"),
+            VoiceCallFixtures.entry().replace(VoiceCallFixtures.CALL_ID, ""),
             VoiceCallFixtures.entry(lines = emptyList()),
             VoiceCallFixtures.entry(instruction = null),
             VoiceCallFixtures.entry(instruction = null, omitted = true),

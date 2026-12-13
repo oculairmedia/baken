@@ -21,13 +21,10 @@ internal object VoiceCallFixtures {
 
     fun entry(
         lines: List<String> = LINES,
-        callId: String = CALL_ID,
-        started: String = STARTED,
-        ended: String = ENDED,
         omitted: Boolean = false,
         instruction: String? = INSTRUCTION,
     ): String = (
-        listOfNotNull("<voice_call call=\"$callId\" started=\"$started\" ended=\"$ended\">", instruction) +
+        listOfNotNull("<voice_call call=\"$CALL_ID\" started=\"$STARTED\" ended=\"$ENDED\">", instruction) +
             (if (omitted) listOf("[the start of the call is omitted]") else emptyList()) +
             lines + "</voice_call>"
         ).joinToString("\n")

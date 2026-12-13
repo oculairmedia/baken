@@ -27,23 +27,21 @@ class VoiceCallProjectionTest {
         content: String,
         id: String,
         runId: String? = null,
-        otid: String = "",
-        toolCalls: List<ToolCall> = emptyList(),
     ) = TimelineEvent.Confirmed(
         position = ++position,
-        otid = otid,
+        otid = "",
         content = content,
         serverId = id,
         messageType = type,
         date = parseTimelineInstant("2026-12-10T23:32:06Z"),
         runId = runId,
         stepId = null,
-        toolCalls = persistentListOf(*toolCalls.toTypedArray()),
+        toolCalls = persistentListOf(),
     )
 
     private fun entry(id: String = "entry") = event(
-        TimelineMessageType.USER, VoiceCallFixtures.entry(), id, otid = "voice-call-${VoiceCallFixtures.CALL_ID}",
-    )
+        TimelineMessageType.USER, VoiceCallFixtures.entry(), id,
+    ).copy(otid = "voice-call-${VoiceCallFixtures.CALL_ID}")
 
     private fun project(vararg events: TimelineEvent.Confirmed): List<UiMessage> = events.mapNotNull { timelineEventToUiMessage(it) }
 
@@ -70,7 +68,7 @@ class VoiceCallProjectionTest {
     @Test
     fun theBareAcknowledgementAndItsThoughtsAreHidden() {
         val messages = shown(
-            event(TimelineMessageType.USER, "Hi", "prompt-1", otid = "prompt-1"),
+            event(TimelineMessageType.USER, "Hi", "prompt-1").copy(otid = "prompt-1"),
             event(TimelineMessageType.ASSISTANT, "Hello! How can I help?", "reply-1", runId = "run-1"),
             entry(),
             event(TimelineMessageType.REASONING, "The call is filed; I answer only Noted.", "think-2", runId = "run-2"),
@@ -87,7 +85,7 @@ class VoiceCallProjectionTest {
         val messages = shown(
             entry(),
             event(TimelineMessageType.ASSISTANT, "Noted.", "reply-2", runId = "run-2"),
-            event(TimelineMessageType.USER, "And another thing", "prompt-3", otid = "prompt-3"),
+            event(TimelineMessageType.USER, "And another thing", "prompt-3").copy(otid = "prompt-3"),
             event(TimelineMessageType.ASSISTANT, "Noted.", "reply-3", runId = "run-3"),
         )
         assertEquals(listOf("entry", "prompt-3", "reply-3"), messages.map { it.id }, "the rule follows the turn, not the words")
@@ -102,9 +100,8 @@ class VoiceCallProjectionTest {
         )
         val acted = shown(
             entry(),
-            event(
-                TimelineMessageType.TOOL_CALL, "", "tool-2", runId = "run-2",
-                toolCalls = listOf(ToolCall(id = "c1", name = "Bash", arguments = "{}")),
+            event(TimelineMessageType.TOOL_CALL, "", "tool-2", runId = "run-2").copy(
+                toolCalls = persistentListOf(ToolCall(id = "c1", name = "Bash", arguments = "{}")),
             ),
             event(TimelineMessageType.ASSISTANT, "Noted.", "reply-2", runId = "run-2"),
         )

@@ -3387,8 +3387,15 @@ function mailboxChatReceipts(state) {
     ['    this.persistConversationState(conversation.id, agentId);\n    return conversation;', 'created', 'body'],
     ['    this.pushLocalMessage(conversation.id, agentId, localMessage);\n    return localMessage;', 'sent', 'localMessage.otid'],
   ];
+  const counts = receipts.map(([anchor]) => countOccurrences(state.patched, anchor));
+  if (counts.some(count => count !== 1)) {
+    state.skippedPatches += 1;
+    if (state.warn) process.stderr.write(
+      `[letta-code-patch] WARN: lcp-mailbox-chat-receipts anchors matched ${counts.join(',')} (expected 1 each) in ${state.path} — mailbox routing receipts unavailable\n`,
+    );
+    return;
+  }
   for (const [anchor, operation, argument] of receipts) {
-    if (countOccurrences(state.patched, anchor) !== 1) { state.skippedPatches += 1; continue; }
     state.patched = state.patched.replace(anchor, () => anchor.replace('    return ',
       `    globalThis.__mailboxChatReceipt?.("${operation}", conversation, ${argument});\n    return `));
   }
