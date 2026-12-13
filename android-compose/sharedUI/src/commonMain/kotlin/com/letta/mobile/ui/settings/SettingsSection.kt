@@ -402,19 +402,19 @@ object SettingsScope {
             row.label?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
+}
 
-    /** A code to scan from another device, centred, as wide as the row allows up to the QR width. */
-    @Composable
-    fun QrRow(row: SettingsRow.Qr) {
-        Box(
-            modifier = Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs).testTag(SettingsSectionTags.ROW_PREFIX + row.key),
-            contentAlignment = Alignment.Center,
-        ) {
-            LettaQrCode(
-                LettaQrModules(row.size, row.isDark),
-                Modifier.widthIn(max = LettaDimens.Pane.qrCodeMaxWidth).semantics { contentDescription = row.description },
-            )
-        }
+/** A code to scan from another device, centred, as wide as the row allows up to the QR width. */
+@Composable
+internal fun QrRow(row: SettingsRow.Qr) {
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs).testTag(SettingsSectionTags.ROW_PREFIX + row.key),
+        contentAlignment = Alignment.Center,
+    ) {
+        LettaQrCode(
+            LettaQrModules(row.size, row.isDark),
+            Modifier.widthIn(max = LettaDimens.Pane.qrCodeMaxWidth).semantics { contentDescription = row.description },
+        )
     }
 }
 

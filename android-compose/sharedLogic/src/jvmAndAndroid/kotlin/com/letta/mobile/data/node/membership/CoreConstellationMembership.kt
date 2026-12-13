@@ -76,14 +76,25 @@ class CoreConstellationMembership(
         if (before.members.any { it.nodeId == subject.hex && it.status == status }) {
             throw CoreException.Refused("the member already has the requested status")
         }
-        val at = OpPosition(before.constellation, node.membershipHeads(), nowMs().toULong())
-        node.addMembershipOps(listOf(sign(signingKey(), at).envelope))
-        node.membership().requireStatus(subject, status)
+        // Sign the same snapshot we checked. A separate heads read could include another admin's add.
+        val at = OpPosition(before.constellation, before.heads, nowMs().toULong())
+        val op = sign(signingKey(), at)
+        val inserted = node.addMembershipOps(listOf(op.envelope))
+        val after = node.membership()
+        // Only a single new head over that snapshot attributes the transition to this operation.
+        if (!inserted || after.heads.singleOrNull() != op.opId) {
+            throw CoreException.Refused("membership changed concurrently, check the current roster")
+        }
+        after.requireStatus(subject, status)
     }
 
     /** The key from [keys], once it is checked to be the key [node] runs with: an op signed by another key is no admin's. */
     private suspend fun signingKey(): ByteArray {
-        val key = keys.loadOrCreate()
+        val key = try {
+            keys.loadOrCreate()
+        } catch (_: IllegalArgumentException) {
+            throw CoreException.Refused("the signing key could not be validated")
+        }
         if (nodeIdOfSecretKey(key) != node.address().nodeId) throw CoreException.Refused("the signing key is not this node's key")
         return key
     }

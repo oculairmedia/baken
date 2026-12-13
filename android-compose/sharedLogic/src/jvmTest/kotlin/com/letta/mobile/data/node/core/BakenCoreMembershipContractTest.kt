@@ -25,6 +25,7 @@ import com.letta.mobile.core.ffi.signRevoke
 import com.letta.mobile.core.ffi.signRotate
 import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
 import com.letta.mobile.data.controller.node.iroh.IrohNodeIdentity
+import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
 import java.io.File
 import java.nio.file.Path
 import kotlin.test.AfterTest
@@ -231,6 +232,40 @@ class BakenCoreMembershipContractTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun aConcurrentAdmissionCannotConfirmOurRequestedRole(): Unit = runBlocking {
+        val genesis = signGenesisOp(seed("N1"), GenesisRequest("desk", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
+        InProcessNetwork().use { network ->
+            node("N1", genesis, network).use { admin ->
+                try {
+                    admin.start()
+                    val target = CoreNodeId(publicKey("N2"))
+                    val unreadable = IrohSecretKeyStore { throw IllegalArgumentException("invalid vault") }
+                    val invalid = CoreConstellationMembership(admin, unreadable)
+                    assertIs<CoreException.Refused>(invalid.admit(target, null, MemberRole.PHONE).exceptionOrNull())
+                    assertNull(admin.membership().statusOf(target))
+                    val result = raceAdmission(admin, target)
+                    assertIs<CoreException.Refused>(result.exceptionOrNull())
+                    assertEquals(MemberStatus.ACTIVE, admin.membership().statusOf(target))
+                } finally {
+                    admin.stop()
+                }
+            }
+        }
+    }
+
+    private suspend fun raceAdmission(admin: CoreNodeHandle, target: CoreNodeId): Result<Unit> {
+        val keys = FixedIrohSecretKeyStore(seed("N1"))
+        val other = CoreConstellationMembership(admin, keys)
+        val interleaved = object : CoreNodeHandle by admin {
+            override suspend fun addMembershipOps(envelopes: List<ByteArray>): Boolean {
+                other.admit(target, "desktop", MemberRole.DESKTOP).getOrThrow()
+                return admin.addMembershipOps(envelopes)
+            }
+        }
+        return CoreConstellationMembership(interleaved, keys).admit(target, "reader", MemberRole.READ_ONLY)
     }
 
     private suspend fun joinAndRevoke(a: CoreNodeHandle, b: CoreNodeHandle, genesis: SignedMembershipOp) {

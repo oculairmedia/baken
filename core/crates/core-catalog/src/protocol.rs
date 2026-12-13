@@ -37,6 +37,7 @@ use crate::error::CatalogError;
 use crate::gate::{DocGate, GateAccess, QuarantineReason, Verdict};
 use crate::ids::{DocClass, DocUrl, doc_id_of, samod_id};
 use crate::policy::{Access, CatalogPolicy, DocPolicy, Standing, closures, standing_change};
+use crate::runtime::CatalogTasks;
 use crate::storage::KvSamodStorage;
 use crate::view::{CatalogView, ViewContext, view};
 use crate::wire::MAX_FRAME;
@@ -95,6 +96,7 @@ fn genesis_doc(
 struct Shared<S> {
     ours: NodeId,
     repo: Repo,
+    tasks: CatalogTasks,
     store: Arc<S>,
     policy: watch::Sender<Arc<CatalogPolicy>>,
     events: broadcast::Sender<CatalogEvent>,
@@ -142,7 +144,9 @@ impl<S: Store + 'static> CatalogNode<S> {
     /// id hex.
     pub async fn start(ours: NodeId, store: Arc<S>, policy: CatalogPolicy, clock: Clock) -> Self {
         let (policy, receiver) = watch::channel(Arc::new(policy));
+        let tasks = CatalogTasks::default();
         let repo = Repo::build_tokio()
+            .with_runtime(tasks.runtime())
             .with_storage(KvSamodStorage::new(Arc::clone(&store)))
             .with_peer_id(PeerId::from(ours.to_hex()))
             .with_announce_policy(Announce(receiver))
@@ -153,6 +157,7 @@ impl<S: Store + 'static> CatalogNode<S> {
             shared: Arc::new(Shared {
                 ours,
                 repo,
+                tasks,
                 store,
                 policy,
                 events,
@@ -474,6 +479,7 @@ impl<S: Store + 'static> CatalogNode<S> {
             link.close(AppClose::closed());
         }
         self.shared.repo.stop().await;
+        self.shared.tasks.shutdown().await;
     }
 
     /// Runs the gate between `link` and samod: returns samod's transport for the link and spawns
