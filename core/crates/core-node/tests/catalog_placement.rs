@@ -33,6 +33,7 @@ impl RuntimeHost for IdleHost {
         RuntimeInfo {
             letta_code_version: Some("0.34.70".into()),
             patch_ids: Some(vec!["lcp-memory-lf".into()]),
+            patch_ids_sha256: None,
             patches_applied: Some((1, 0)),
             models: vec!["profile/main".into()],
         }
