@@ -28,6 +28,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -167,7 +168,7 @@ class BakenCoreMembershipContractTest {
             watchDebounceMs = 250uL,
         )
         return InProcessNetwork().use { network ->
-            val hooks = CorePlatformHooks(FixedIrohSecretKeyStore(seed("N1")), PlatformSignals(), this)
+            val hooks = CorePlatformHooks(FixedIrohSecretKeyStore(seed("N1")), PlatformSignals(emptyFlow(), emptyFlow()), this)
             UniffiCoreNode.create(opts, Transport.InProcess(network), NoRuntimeHost(), hooks).use { node ->
                 try {
                     node.start()

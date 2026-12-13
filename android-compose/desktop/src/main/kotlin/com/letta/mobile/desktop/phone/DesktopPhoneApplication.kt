@@ -22,6 +22,7 @@ import com.letta.mobile.ui.mascot.LocalMascotTransport
 import com.letta.mobile.ui.mascot.MascotIdentityRegistry
 import com.letta.mobile.ui.mascot.MascotTransport
 import com.letta.mobile.ui.markdown.LocalMermaidDiagramRenderer
+import com.letta.mobile.ui.window.desktop.rememberPresenceTrackedWindow
 import dev.nucleusframework.application.nucleusApplication
 import dev.nucleusframework.darkmodedetector.isSystemInDarkMode
 import dev.nucleusframework.window.tao.LocalWindowExceptionHandlerFactory
@@ -32,10 +33,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * boards over the configured transport - in a phone-sized window, with the shared chat page in the
  * Touch idiom and the desktop shell folded into a phone's (see LettaDesktopApp's [LocalDesktopPhone]
  * branches). No tray, quick-query window, jump list or single-instance lock: it is a preview, and it
- * runs beside a normal desktop instance.
+ * runs beside a normal desktop instance. Its window is the one [platform]'s foreground follows.
  */
 @OptIn(ExperimentalComposeUiApi::class)
-internal fun runDesktopPhoneApplication(args: Array<String>) {
+internal fun runDesktopPhoneApplication(args: Array<String>, platform: com.letta.mobile.data.node.core.DesktopPlatformSignals) {
     println("PHONE: launching $DESKTOP_APP_NAME as a phone ($PHONE_ENV_VARIABLE). Press F1 in the window for the shortcuts.")
     val deepLinks = MutableStateFlow<DesktopDeepLinkRequest?>(null)
     val quickQuery = DesktopQuickQueryCoordinator()
@@ -48,7 +49,8 @@ internal fun runDesktopPhoneApplication(args: Array<String>) {
         val mascotTransport = remember { MascotTransport() }
         CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides CrashReportingExceptionHandlerFactory) {
             val titlePrefix = "${DisplayNames.PRODUCT} Phone"
-            DesktopPhoneWindow(state, titlePrefix = titlePrefix, onCloseRequest = nucleusScope::exitApplication) { window ->
+            DesktopPhoneWindow(state, titlePrefix = titlePrefix, onCloseRequest = nucleusScope::exitApplication) { nativeWindow ->
+                val window = rememberPresenceTrackedWindow(nativeWindow, visible = true, platform)
                 CompositionLocalProvider(
                     LocalMermaidDiagramRenderer provides DesktopMermaidDiagramRenderer,
                     LocalMascotHost provides DesktopMascotHost,

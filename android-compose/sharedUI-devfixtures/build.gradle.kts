@@ -28,6 +28,8 @@ kotlin {
         jvmMain {
             dependencies {
                 api(project(":sharedUI"))
+                // FakeNucleusWindow: the desktop window tests' stand-in for a native window.
+                implementation(libs.nucleus.application)
             }
         }
     }

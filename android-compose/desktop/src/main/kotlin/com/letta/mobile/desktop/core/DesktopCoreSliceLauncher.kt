@@ -5,6 +5,7 @@ import com.letta.mobile.core.ffi.RuntimeInfo
 import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
 import com.letta.mobile.data.node.core.CoreSliceLauncher
 import com.letta.mobile.data.node.core.LocalAppServerRuntimeHost
+import com.letta.mobile.data.node.core.PlatformSignals
 import com.letta.mobile.data.node.core.TrackedRuntimeTurnControl
 import com.letta.mobile.desktop.runtime.DesktopLocalAppServerClientRegistry
 import com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost
@@ -13,9 +14,9 @@ import java.io.File
 
 /**
  * The desktop's bindings for the core slice: its Iroh identity, the bundled App Server with its
- * tracked turns, and a store under the home directory.
+ * tracked turns, the desktop's [signals], and a store under the home directory.
  */
-internal object DesktopCoreSliceLauncher : CoreSliceLauncher() {
+internal class DesktopCoreSliceLauncher(private val signals: PlatformSignals) : CoreSliceLauncher() {
     override fun keys(): IrohSecretKeyStore = IrohSecretKeyStore { DesktopIrohIdentity.loadOrCreate() }
 
     override fun host(): RuntimeHost = LocalAppServerRuntimeHost(
@@ -23,6 +24,8 @@ internal object DesktopCoreSliceLauncher : CoreSliceLauncher() {
         runtimeInfo = { RuntimeInfo(null, null, null, null, emptyList()) },
         turns = TrackedRuntimeTurnControl(DesktopLocalAppServerClientRegistry.turns),
     )
+
+    override fun signals(): PlatformSignals = signals
 
     override fun dataDir(): File = File(System.getProperty("user.home"), ".letta-mobile/core-slice")
 }
