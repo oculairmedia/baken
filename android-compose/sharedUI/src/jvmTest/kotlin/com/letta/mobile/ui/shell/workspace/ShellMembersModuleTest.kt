@@ -32,11 +32,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import com.letta.mobile.data.model.LettaConfig
-import com.letta.mobile.data.node.core.ConstellationInvite
-import com.letta.mobile.data.node.core.ConstellationMember
-import com.letta.mobile.data.node.core.ConstellationMembersSection
-import com.letta.mobile.data.node.core.ConstellationMembership
-import com.letta.mobile.data.node.core.ConstellationRoster
+import com.letta.mobile.data.node.membership.ConstellationInvite
+import com.letta.mobile.data.node.membership.ConstellationMember
+import com.letta.mobile.data.node.membership.ConstellationMembersSection
+import com.letta.mobile.data.node.membership.ConstellationMembership
+import com.letta.mobile.data.node.membership.ConstellationRoster
 import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.settings.SettingsSectionModel
 import com.letta.mobile.data.shell.layout.ModuleSlot

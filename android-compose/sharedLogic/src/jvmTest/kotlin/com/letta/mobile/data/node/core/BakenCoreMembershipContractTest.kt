@@ -1,5 +1,6 @@
 package com.letta.mobile.data.node.core
 
+import com.letta.mobile.data.node.membership.CoreConstellationMembership
 import com.letta.mobile.data.node.membership.MemberRole
 import com.letta.mobile.data.node.membership.MemberState
 import com.letta.mobile.core.ffi.AddMemberRequest
@@ -45,6 +46,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -85,11 +87,13 @@ class BakenCoreMembershipContractTest {
         // The Rust runtime finishes shutdown in the background. Windows can hold its files
         // briefly after stop() and close(), so wait for release before @TempDir deletes the root.
         val root = directory.toFile()
-        withTimeout(5.seconds) {
+        val released = withTimeoutOrNull(5.seconds) {
             while (root.listFiles().orEmpty().any { !it.deleteRecursively() }) {
                 delay(50.milliseconds)
             }
+            true
         }
+        assertTrue(released == true, "the stopped core still holds its test store")
     }
 
     @Test
@@ -249,6 +253,11 @@ class BakenCoreMembershipContractTest {
         assertNull(b.membership().statusOf(joiner))
         members.admit(joiner, "phone", MemberRole.PHONE).getOrThrow()
         withTimeout(JOIN_TIMEOUT) { b.membershipViews().first { it.statusOf(joiner) == MemberStatus.ACTIVE } }
+
+        val heads = a.membershipHeads()
+        val repeated = members.admit(joiner, "renamed", MemberRole.DESKTOP)
+        assertIs<CoreException.Refused>(repeated.exceptionOrNull())
+        assertEquals(heads, a.membershipHeads(), "an existing member must not generate another add")
 
         members.revoke(joiner).getOrThrow()
         val roster = withTimeout(JOIN_TIMEOUT) {

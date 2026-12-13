@@ -1,7 +1,10 @@
-package com.letta.mobile.data.node.core
+package com.letta.mobile.data.node.membership
 
-import com.letta.mobile.data.node.membership.MemberRole
-import com.letta.mobile.data.node.membership.MemberState
+import com.letta.mobile.data.node.core.CoreNodeId
+import com.letta.mobile.data.node.core.CoreNodeHandle
+import com.letta.mobile.data.node.core.parsePeerAddress
+import com.letta.mobile.data.node.core.toShareText
+
 import com.letta.mobile.core.ffi.AddMemberRequest
 import com.letta.mobile.core.ffi.CoreException
 import com.letta.mobile.core.ffi.MemberPreset
@@ -69,7 +72,11 @@ class CoreConstellationMembership(
      * `Refused` unless the node's view then gives [subject] the [status] the op sets.
      */
     private suspend fun change(subject: CoreNodeId, status: MemberStatus, sign: (ByteArray, OpPosition) -> SignedMembershipOp) {
-        val at = OpPosition(node.membership().constellation, node.membershipHeads(), nowMs().toULong())
+        val before = node.membership()
+        if (before.members.any { it.nodeId == subject.hex && it.status == status }) {
+            throw CoreException.Refused("the member already has the requested status")
+        }
+        val at = OpPosition(before.constellation, node.membershipHeads(), nowMs().toULong())
         node.addMembershipOps(listOf(sign(signingKey(), at).envelope))
         node.membership().requireStatus(subject, status)
     }

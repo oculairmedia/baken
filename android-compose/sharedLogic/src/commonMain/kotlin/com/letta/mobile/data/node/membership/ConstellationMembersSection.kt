@@ -1,9 +1,8 @@
-package com.letta.mobile.data.node.core
+package com.letta.mobile.data.node.membership
 
+import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.membership.MemberCopy as Copy
-import com.letta.mobile.data.node.membership.MemberRole
 import com.letta.mobile.data.node.membership.MemberRowKeys as Keys
-import com.letta.mobile.data.node.membership.MemberState
 import com.letta.mobile.data.settings.SettingsAction
 import com.letta.mobile.data.settings.SettingsConfirmText
 import com.letta.mobile.data.settings.SettingsContribution

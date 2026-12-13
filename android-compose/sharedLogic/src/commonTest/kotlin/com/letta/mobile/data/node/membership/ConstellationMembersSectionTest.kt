@@ -1,8 +1,7 @@
-package com.letta.mobile.data.node.core
+package com.letta.mobile.data.node.membership
 
-import com.letta.mobile.data.node.membership.MemberRole
+import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.membership.MemberRowKeys as Keys
-import com.letta.mobile.data.node.membership.MemberState
 import com.letta.mobile.data.settings.SettingsDrafts
 import com.letta.mobile.data.settings.SettingsRow
 import com.letta.mobile.data.settings.SettingsTone

@@ -1,7 +1,6 @@
-package com.letta.mobile.data.node.core
+package com.letta.mobile.data.node.membership
 
-import com.letta.mobile.data.node.membership.MemberRole
-import com.letta.mobile.data.node.membership.MemberState
+import com.letta.mobile.data.node.core.CoreNodeId
 import kotlinx.coroutines.flow.Flow
 
 /** One node the membership view names, with the capabilities it holds while active. */

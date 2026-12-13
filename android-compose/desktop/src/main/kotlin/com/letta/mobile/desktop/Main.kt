@@ -25,6 +25,7 @@ import com.letta.mobile.data.memory.graph.MemoryGraphTunings
 import com.letta.mobile.data.node.core.CoreIdentityProcess
 import com.letta.mobile.data.node.core.DesktopPlatformSignals
 import com.letta.mobile.data.node.core.withCoreIdentity
+import com.letta.mobile.data.node.membership.memberSections
 import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
 import com.letta.mobile.desktop.security.DesktopIrohIdentity
 import com.letta.mobile.desktop.touch.DesktopTouchKeyboardHost
@@ -194,12 +195,13 @@ private fun DesktopWindowContent(
     // One mascot per agent, moved between the seats the surfaces declare.
     val mascotTransport = remember { MascotTransport() }
     val graphTunings = remember { MemoryGraphTunings() }
+    val members = remember(coreIdentity) { coreIdentity?.memberSections(DesktopIrohIdentity::loadOrCreate) }
     DesktopApplicationMenu(DESKTOP_APP_NAME) {
         val highContrast = remember { HighContrastPreference(DesktopPreferences.store) }
         CompositionLocalProvider(
             LocalDensity provides rememberDesktopDensity(),
             LocalDesktopCoreIdentity provides coreIdentity,
-            LocalShellMembers provides coreIdentity?.members?.collectAsState()?.value?.model,
+            LocalShellMembers provides members?.collectAsState(initial = null)?.value,
             LocalMemoryGraphTunings provides graphTunings,
             LocalWindowExceptionHandlerFactory provides CrashReportingExceptionHandlerFactory,
             LocalMermaidDiagramRenderer provides DesktopMermaidDiagramRenderer,

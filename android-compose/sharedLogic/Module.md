@@ -553,7 +553,7 @@ Runtime bindings for the shared core node. The host supplies the backend directo
 
 # Package com.letta.mobile.data.node.membership
 
-Device roles, membership states, and the row keys and labels shared by the settings and shell join flows.
+The shared join flow owns the roster, invites, signed membership changes, and device roles. Settings and the shell collect one section for the active node.
 
 # Package com.letta.mobile.data.node.placement
 
