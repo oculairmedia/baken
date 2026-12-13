@@ -55,8 +55,9 @@ class VoiceCallFilings(
             if (presentation.isFeedBacked) {
                 presentation.live.collect { rows -> observe(conversationId, chronologicalMessages(rows)) }
             } else {
-                presentation.filingDecision.collect { filing ->
-                    if (filing != null) record(conversationId, filing, presentation.filingRecheck())
+                presentation.filingDecision.collect { decision ->
+                    val (fence, filing) = decision ?: return@collect
+                    record(conversationId, filing, presentation.filingRecheck(fence))
                 }
             }
         }

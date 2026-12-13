@@ -118,6 +118,34 @@ class MailboxModuleTest {
     }
 
     @Test
+    fun failedRefreshPreservesMailAndRetryLoadsTheNewPage() = runComposeUiTest {
+        var request = 0
+        val client = AdminRpcMailboxClient(AdminRpcInvoker { _, _ ->
+            request++
+            if (request == 1 || request == 6) error("disconnected")
+            val id = if (request <= 4) "original" else "updated"
+            Json.parseToJsonElement("""{"items":[${itemJson(id)}]}""")
+        })
+        setContent {
+            MaterialTheme {
+                ProvideAdminRpcMailboxModule(agentId = AgentId("recipient"), client = client) {
+                    LocalMailboxModule.current?.let { MailboxModule(it, LocalMailboxModuleActions.current) }
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithText("Retry mail").performClick()
+        waitForIdle()
+        onNodeWithText("Refresh mail").performClick()
+        waitForIdle()
+        onNodeWithText("original").assertIsDisplayed()
+        onNodeWithText("updated").assertDoesNotExist()
+        onNodeWithText("Retry mail").performClick()
+        waitForIdle()
+        onNodeWithText("updated").assertIsDisplayed()
+    }
+
+    @Test
     fun rpcProviderLoadsEachBoundedFolderForTheSelectedAgent() = runComposeUiTest {
         val calls = mutableListOf<Pair<String, String>>()
         val client = AdminRpcMailboxClient(AdminRpcInvoker { method, params ->

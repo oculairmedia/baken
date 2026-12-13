@@ -214,13 +214,12 @@ class CanonicalTimelinePresentation private constructor(
 
     private val mutableLive = MutableStateFlow<List<ChatRenderItem>>(emptyList())
     // A resident tool may be absent from the overlay even though it belongs to this turn.
-    internal val filingDecision = MutableStateFlow<Boolean?>(null)
+    internal val filingDecision = MutableStateFlow<Pair<TimelineLiveFence?, Boolean>?>(null)
 
     // Read the session, not this presentation's frozen overlay, after navigation.
-    internal fun filingRecheck(): () -> Boolean {
+    internal fun filingRecheck(fence: TimelineLiveFence?): () -> Boolean {
         val active = owner.session.live
         val settling = owner.session.settling
-        val fence = active.value?.fence ?: settling.value.lastOrNull()?.fence
         val agent = owner.selection.scope.agentId
         return check@{
             val turn = active.value ?: settling.value.lastOrNull() ?: return@check false
@@ -301,7 +300,7 @@ class CanonicalTimelinePresentation private constructor(
         val optimistic = shownPending.filterNot { it.otid in echoedOtids || it.otid in residentState.otids }
             .map { it.toRenderItem(owner.selection.scope.agentId) }
         val activeMessages = projectLiveMessages(publications, events)
-        if (optimistic.isNotEmpty()) filingDecision.value = false
+        if (optimistic.isNotEmpty()) filingDecision.value = null to false
         // The voice-call acknowledgement rule already ran, once, over each whole turn (projectLiveMessages): running it
         // again here, on the rows left after resident ones were removed, would judge a turn that lost its tool call as bare.
         val active = buildFoldedChatRenderModel(
@@ -336,7 +335,7 @@ class CanonicalTimelinePresentation private constructor(
             val owned = messages.map { it.second }.withPromptOwnedRunIds()
             val acknowledgements = voiceCallAcknowledgementIndices(owned)
             if (publication === publications.last() && owned.isNotEmpty()) {
-                filingDecision.value = owned.last().voiceCall != null || owned.lastIndex in acknowledgements
+                filingDecision.value = publication.fence to (owned.last().voiceCall != null || owned.lastIndex in acknowledgements)
             }
             owned.filterIndexed { index, _ -> messages[index].first in activeKeys && index !in acknowledgements }
         }

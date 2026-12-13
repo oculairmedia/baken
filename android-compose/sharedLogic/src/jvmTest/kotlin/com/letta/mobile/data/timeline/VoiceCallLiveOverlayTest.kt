@@ -54,9 +54,29 @@ class VoiceCallLiveOverlayTest {
         presentation.onResidentRows(settledBeforeReading.map(::settledRow))
         runCurrent()
         val live = presentation.live.value
-        assertEquals(expectedFiling, presentation.filingDecision.value, "Notification classification must retain the complete turn")
+        assertEquals(
+            fence to expectedFiling,
+            presentation.filingDecision.value,
+            "Notification classification must retain the complete turn",
+        )
         presentation.close()
         return live
+    }
+
+    @Test
+    fun consecutiveCallsKeepDistinctFilingDecisions() = runTest {
+        val coordinator = CanonicalTimelineCoordinator(InMemoryTimelineStore(), unexpectedTimelineTransport())
+        val owner = coordinator.acquire(TimelineScope("backend", "conversation"))
+        val presentation = CanonicalTimelinePresentation.open(coordinator, owner, backgroundScope)
+        repeat(2) { index ->
+            val fence = coordinator.beginLive(owner)
+            val frame = TimelineStreamFrame.Message(hostStamped(entry.copy(id = "entry-$index", otid = "voice-call-$index")))
+            assertTrue(coordinator.ingest(owner, fence, frame))
+            runCurrent()
+            assertEquals(fence to true, presentation.filingDecision.value)
+            assertTrue(presentation.filingRecheck(fence)())
+        }
+        presentation.close()
     }
 
     @Test
@@ -67,7 +87,7 @@ class VoiceCallLiveOverlayTest {
         val fence = coordinator.beginLive(owner)
         assertTrue(coordinator.ingest(owner, fence, TimelineStreamFrame.Message(hostStamped(entry))))
         runCurrent()
-        val recheck = presentation.filingRecheck()
+        val recheck = presentation.filingRecheck(fence)
         assertTrue(recheck())
         presentation.close()
         val answer = reply("I booked your appointment for tomorrow and sent you the confirmation.")

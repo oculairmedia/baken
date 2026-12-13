@@ -93,7 +93,7 @@ fun MailboxModule(state: MailboxModuleState, actions: MailboxModuleActions, modi
         if (thread == null) {
             FolderBar(folder) { folder = it; selected = null }
             LocalMailboxRefresh.current?.let { refresh ->
-                TextButton(onClick = refresh) { Text("Refresh mail") }
+                TextButton(onClick = refresh) { Text(if (LocalMailboxLoadFailed.current) "Retry mail" else "Refresh mail") }
             }
             MailboxList(items) { selected = it }
         } else {
@@ -205,6 +205,7 @@ private fun ContextLinks(item: MailItem, authorizedContexts: Set<String>, action
 val LocalMailboxModule = staticCompositionLocalOf<MailboxModuleState?> { null }
 val LocalMailboxModuleActions = staticCompositionLocalOf { MailboxModuleActions() }
 private val LocalMailboxRefresh = staticCompositionLocalOf<(() -> Unit)?> { null }
+private val LocalMailboxLoadFailed = staticCompositionLocalOf { false }
 
 @Composable
 fun ProvideMailboxModule(
@@ -235,16 +236,25 @@ fun ProvideAdminRpcMailboxModule(
         mutableStateOf<MailboxModuleState?>(null)
     }
     var revision by remember(agentId, client, authorizedContexts) { mutableStateOf(0) }
+    var failed by remember(agentId, client, authorizedContexts) { mutableStateOf(false) }
     LaunchedEffect(agentId, client, authorizedContexts, revision) {
         if (agentId == null || client == null) return@LaunchedEffect
-        val items = MailboxFolder.entries.flatMap { folder ->
-            client.list(agentId, folder.toRpcFolder(), limit = 100)
-        }.distinctBy { item ->
-            listOf(item.seq, item.msgId, item.fromAgentId, item.toAgentId)
+        try {
+            val items = MailboxFolder.entries.flatMap { folder ->
+                client.list(agentId, folder.toRpcFolder(), limit = 100)
+            }.distinctBy { item ->
+                listOf(item.seq, item.msgId, item.fromAgentId, item.toAgentId)
+            }
+            state = MailboxModuleState(agentId.value, items, authorizedContexts)
+            failed = false
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            failed = true
+            if (state == null) state = MailboxModuleState(agentId.value, emptyList(), authorizedContexts)
         }
-        state = MailboxModuleState(agentId.value, items, authorizedContexts)
     }
-    CompositionLocalProvider(LocalMailboxRefresh provides { revision++ }) {
+    CompositionLocalProvider(LocalMailboxRefresh provides { revision++ }, LocalMailboxLoadFailed provides failed) {
         ProvideMailboxModule(state, actions, content)
     }
 }
