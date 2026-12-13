@@ -24,6 +24,9 @@ internal object KotlinSourcePolicy {
         "/ksp/",
     )
 
+    /** Directories no production source set lives under; dot-directories are skipped too. */
+    private val prunedDirectories = setOf("build", "generated", "ksp", "node_modules")
+
     /**
      * Every non-test source set directly under a module's `src/`: KMP `*Main` sets, intermediate
      * sets that do not end in `Main` (sharedLogic's `jvmAndAndroid`), Android/JVM `main`, Android
@@ -31,17 +34,21 @@ internal object KotlinSourcePolicy {
      * desktop's `phonePlayground` (letta-mobile-by4vm.27). Matching only `*Main` used to skip all
      * of those.
      */
-    fun productionScope(projectRoot: Path): KoScope {
-        val roots = projectRoot.resolve("android-compose")
-            .toFile()
-            .walkTopDown()
-            .filter(::isProductionSourceSet)
-            .map { it.absolutePath }
-            .toList()
-
-        return Konsist.scopeFromExternalDirectories(roots)
+    fun productionScope(projectRoot: Path): KoScope =
+        Konsist.scopeFromExternalDirectories(productionSourceRoots(projectRoot).map { it.absolutePath })
             .slice { !isGenerated(Path.of(it.path)) }
-    }
+
+    /**
+     * The source-set directories [productionScope] reads; generated files inside them are still the caller's to skip.
+     * The walk never enters build output, Gradle/Kotlin state or node_modules, none of which holds a production source
+     * set, so it reads source trees rather than every intermediate file.
+     */
+    fun productionSourceRoots(projectRoot: Path): List<File> = projectRoot.resolve("android-compose")
+        .toFile()
+        .walkTopDown()
+        .onEnter { dir -> dir.name !in prunedDirectories && !dir.name.startsWith(".") }
+        .filter(::isProductionSourceSet)
+        .toList()
 
     fun violations(scope: KoScope): List<String> = buildList {
         scope.files.forEach { file ->
@@ -73,7 +80,8 @@ internal object KotlinSourcePolicy {
         return path.contains("/commonMain/") || file.sourceSetName == "commonMain"
     }
 
-    private fun isGenerated(path: Path): Boolean {
+    /** Whether [path] is generated output (build, generated or KSP directories), which no source policy covers. */
+    fun isGenerated(path: Path): Boolean {
         val normalized = "/${path.toAbsolutePath().normalize().invariantSeparatorsPathString}/"
         return generatedPathSegments.any(normalized::contains)
     }

@@ -17,6 +17,9 @@ dependencies {
     testImplementation(libs.konsist)
     testImplementation(libs.archunit)
     testImplementation(libs.pmd.kotlin)
+    // The Kotlin compiler's PSI parser (kotlin-compiler-embeddable 2.0.21, the version Konsist already runs on), for
+    // checks that read declarations without resolving them; detekt-api is how the catalog exposes it to compile against.
+    testImplementation(libs.detekt.api)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
@@ -33,6 +36,7 @@ val productionScanTests = listOf(
     "*SharedLayeringTest",
     "*DuplicateCodeRatchetTest",
     "*JvmCioFactoryIsolationTest",
+    "*CarrierIsolationTest",
 )
 
 tasks.test {
@@ -53,6 +57,9 @@ val architectureTest = tasks.register<Test>("architectureTest") {
     filter {
         productionScanTests.forEach { includeTestsMatching(it) }
     }
+    // CarrierIsolationTest reads the shells' JVM bytecode as well as sharedLogic's. Kotlin compilation only: the
+    // desktop's `classes` would also stage its native resources, which no check reads.
+    dependsOn(":sharedUI:compileKotlinJvm", ":desktop:compileKotlin")
     // The scans read source and baselines straight off disk; declare them so an up-to-date or
     // cached result is never reused after a baseline or scanned source changes.
     inputs.files(
