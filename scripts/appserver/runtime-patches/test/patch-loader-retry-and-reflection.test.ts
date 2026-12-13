@@ -257,6 +257,15 @@ test("patch-loader: deployed letta.js lazy-loads agents created after start (lcp
     "    const existing = this.agents.get(agentId);\n" +
     "    if (!this.storageDir || !existing)\n" +
     "      return existing;";
+  if (bundle.includes("  loadAgentRecord(agentId) {")) {
+    const result = patchLettaCodeSourceResultForTest(bundle);
+    assert.equal(result.skippedPatches, 0, "all required patches must still apply");
+    assert.ok(!result.appliedIds.includes("agentLazyload"));
+    assert.match(result.source, /!conversation\?\.agent_free && !this\.loadAgentRecord\(agentId\)/);
+    assert.match(result.source, /listAgentMessages\(agentId, body\) \{\s+if \(this\.strictAgentAccess && !this\.loadAgentRecord\(agentId\)\)/);
+    assert.match(result.source, /if \(mtimeMs === undefined\)\s+return existing;/);
+    return;
+  }
   assert.equal(bundle.split(refreshAnchor).length - 1, 1, "refresh anchor must be unique");
   const { source: patched, skippedPatches } = patchLettaCodeSourceResultForTest(bundle);
   assert.equal(skippedPatches, 0, "no patch may fail-open against the deployed bundle");

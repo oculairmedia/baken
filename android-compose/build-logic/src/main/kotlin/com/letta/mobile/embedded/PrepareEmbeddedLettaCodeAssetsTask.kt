@@ -277,7 +277,10 @@ private val SHARP_PACKAGE_JSON_PATHS = listOf(
  *    Nothing on android executes a `.bin` shim; the runtime invokes its entrypoints directly.
  *  - the orphan `letta-code/node_modules/@letta-ai/letta-code` tree the 0.34 shrinkwrap leaves
  *    (no package.json, nothing resolves into it).
- *  - TypeScript declaration files and source maps, which the runtime never reads.
+ *  - Node 18 runs the compiled JS, not TypeScript sources, declarations or source maps.
+ *  - Package readmes, change logs and npm's offline manuals are not runtime inputs.
+ *  - GenAI resolves both import and require through its node condition on nodejs-mobile;
+ *    the browser and generic fallback bundles duplicate the Node distribution.
  */
 internal val HOST_ONLY_NODE_MODULES: List<String> = listOf(
     "**/node-pty/prebuilds/**",
@@ -298,8 +301,17 @@ internal val HOST_ONLY_NODE_MODULES: List<String> = listOf(
     "**/@vscode/ripgrep-*/**",
     "**/node_modules/.bin/**",
     "**/@letta-ai/letta-code/node_modules/@letta-ai/letta-code/**",
-    "**/*.d.ts",
-    "**/*.d.mts",
-    "**/*.d.cts",
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.mts",
+    "**/*.cts",
+    "**/README.md",
+    "**/readme.md",
+    "**/CHANGELOG.md",
+    "npm/docs/**",
+    "npm/man/**",
+    "**/@google/genai/dist/web/**",
+    "**/@google/genai/dist/index.cjs",
+    "**/@google/genai/dist/index.mjs",
     "**/*.map",
 )

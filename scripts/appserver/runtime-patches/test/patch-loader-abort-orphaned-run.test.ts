@@ -70,8 +70,15 @@ test("pinned anchors apply once and drift is atomic", () => {
   const raw = readFileSync(path, "utf8");
   assert.equal(raw.split(anchor).length, 2);
   const result = patchLettaCodeSourceResultForTest(raw);
-  assert.equal(result.appliedPatches, 46); assert.equal(result.skippedPatches, 0);
+  // 0.34.98 loads new agents natively; only the older bundle needs agentLazyload.
+  const nativeLoading = raw.includes("  loadAgentRecord(agentId) {");
+  const expected = nativeLoading ? 45 : 46;
+  assert.equal(result.appliedIds.includes("agentLazyload"), !nativeLoading);
+  assert.equal(result.appliedPatches, expected);
+  assert.equal(result.skippedPatches, 0);
   const drift = patchLettaCodeSourceResultForTest(raw.replace(anchor, anchor.replace("return false;", "return  false;")));
-  assert.equal(drift.appliedPatches, 45); assert.equal(drift.skippedPatches, 1);
+  assert.equal(drift.appliedPatches, expected - 1);
+  assert.equal(drift.skippedPatches, 1);
+  assert.deepEqual(drift.appliedIds, result.appliedIds.filter(id => id !== "abortOrphanedRun"));
   assert.ok(!drift.source.includes("lcp-abort-orphaned-run"));
 });

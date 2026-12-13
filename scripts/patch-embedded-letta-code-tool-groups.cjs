@@ -74,19 +74,23 @@ function normalizeSlidingWindowCutoffForToolGroups(messages, cutoffIndex) {
 
 function applyPatch(source) {
   let patched = source;
-  const helperNeedle = `function hasPendingLocalToolCall(message) {\n  return message.role === "assistant" && message.content.some(part => part.type === "toolCall");\n}\n`;
+  // Babel removes the single arrow parameter's parentheses during Android staging.
+  const helperNeedles = ['message', 'message2'].flatMap(name => ['part', '(part)'].map(param =>
+    `function hasPendingLocalToolCall(${name}) {\n  return ${name}.role === "assistant" && ${name}.content.some(${param} => part.type === "toolCall");\n}\n`
+  ));
   const helperReplacement = `function messageContentParts(message) {\n  const content = message?.content;\n  return Array.isArray(content) ? content : [];\n}\nfunction hasToolCallArray(message) {\n  return Array.isArray(message?.tool_calls) && message.tool_calls.length > 0 || Array.isArray(message?.toolCalls) && message.toolCalls.length > 0;\n}\nfunction hasToolCallContentPart(message) {\n  return messageContentParts(message).some(part => part && (part.type === "toolCall" || part.type === "tool_call" || part.type === "tool_use"));\n}\nfunction isAssistantToolCallMessage(message) {\n  return message?.role === "assistant" && (hasToolCallArray(message) || hasToolCallContentPart(message));\n}\nfunction hasToolResultContentPart(message) {\n  return messageContentParts(message).some(part => part && (part.type === "toolResult" || part.type === "tool_result"));\n}\nfunction isToolResultMessage(message) {\n  return !!message && (message.role === "tool" || message.role === "toolResult" || message.role === "tool_result" || hasToolResultContentPart(message));\n}\nfunction findToolCallGroupStart(messages, index) {\n  if (!Array.isArray(messages) || index < 0 || index >= messages.length || !isToolResultMessage(messages[index])) return index;\n  let cursor = index;\n  while (cursor > 0 && isToolResultMessage(messages[cursor])) cursor -= 1;\n  return isAssistantToolCallMessage(messages[cursor]) ? cursor : index;\n}\nfunction findToolCallGroupEnd(messages, index) {\n  if (!Array.isArray(messages) || index < 0 || index >= messages.length || !isAssistantToolCallMessage(messages[index])) return index + 1;\n  let cursor = index + 1;\n  while (cursor < messages.length && isToolResultMessage(messages[cursor])) cursor += 1;\n  return cursor;\n}\nfunction normalizeSlidingWindowCutoffForToolGroups(messages, cutoffIndex) {\n  if (cutoffIndex === undefined) return undefined;\n  const groupStart = findToolCallGroupStart(messages, cutoffIndex);\n  if (groupStart !== cutoffIndex) return groupStart;\n  const previousStart = findToolCallGroupStart(messages, cutoffIndex - 1);\n  if (previousStart >= 0 && previousStart < cutoffIndex) {\n    const previousEnd = findToolCallGroupEnd(messages, previousStart);\n    if (cutoffIndex > previousStart && cutoffIndex < previousEnd) return previousStart;\n  }\n  return cutoffIndex;\n}\nfunction hasPendingLocalToolCall(message) {\n  return isAssistantToolCallMessage(message);\n}\n`;
-  patched = patched.replace(helperNeedle, helperReplacement);
-  if (patched === source) {
-    throw new Error('Failed to patch letta.js tool-call helper block.');
+  const matchedHelperNeedles = helperNeedles.filter(needle => source.split(needle).length - 1 === 1);
+  if (matchedHelperNeedles.length !== 1 || helperNeedles.some(needle => source.split(needle).length - 1 > 1)) {
+    throw new Error(`Failed to patch letta.js tool-call helper block: expected exactly one known variant, found ${matchedHelperNeedles.length}.`);
   }
+  patched = patched.replace(matchedHelperNeedles[0], helperReplacement);
 
   const normalizeNeedle = `  if (cutoffIndex === undefined || evictionPercentage >= 1) {\n`;
   const normalizeReplacement = `  if (cutoffIndex !== undefined) {\n    cutoffIndex = normalizeSlidingWindowCutoffForToolGroups(messages, cutoffIndex);\n  }\n  if (cutoffIndex === undefined || evictionPercentage >= 1) {\n`;
-  patched = patched.replace(normalizeNeedle, normalizeReplacement);
-  if (!patched.includes(normalizeReplacement)) {
-    throw new Error('Failed to patch letta.js sliding-window cutoff normalization.');
+  if (patched.split(normalizeNeedle).length - 1 !== 1) {
+    throw new Error('Failed to patch letta.js sliding-window cutoff normalization: expected exactly one anchor.');
   }
+  patched = patched.replace(normalizeNeedle, normalizeReplacement);
   return patched;
 }
 

@@ -35,8 +35,11 @@ function helpers() {
 function buildArgs(source: string) {
   const fns = [extract(source, "function buildSubagentArgs(")];
   if (source.includes("function subagentToolsArgs(")) fns.push(extract(source, "function subagentToolsArgs("));
+  const platformIdentifier = source.match(/options\.platform \?\? (platform\d+)\(\)/)?.[1];
+  assert.ok(platformIdentifier, "buildSubagentArgs keeps a platform helper");
   return new Function(
-    "platform8", "cliPermissions", "sessionPermissions", "NO_BASE_TOOL_SUBAGENT_TYPES", "buildSubagentPrompt",
+    platformIdentifier,
+    "cliPermissions", "sessionPermissions", "NO_BASE_TOOL_SUBAGENT_TYPES", "buildSubagentPrompt",
     `${fns.join("\n")}\nreturn buildSubagentArgs;`,
   )(
     () => "linux",

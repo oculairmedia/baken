@@ -119,6 +119,7 @@ const REFLECTION_CONTROLS_PATCHES_0_34_39 = [
 const REFLECTION_CONTROLS_BINDINGS = [
   {},
   { settings3: "settings", merge4: "merge3", dependencies4: "dependencies", error5: "error4" },
+  { base2: "base", raw2: "raw", settings3: "settings", merge4: "merge3", dependencies4: "dependencies", error5: "error65" },
 ];
 function renameBindings(text, renames) {
   return Object.entries(renames).reduce((out, [from, to]) => out.replace(new RegExp(`\\b${from}\\b`, "g"), to), text);
@@ -230,20 +231,24 @@ const RETRY_OTID_REFRESH_REPLACEMENT =
   `      : refreshInputOtidsForNewRequest([message2])[0]);\n` +
   `  return createTurnInputState(refreshedMessages, remapImageFailureModesByPosition(state2.messages, refreshedMessages, state2.imageFailureModesByMessageOtid));\n` +
   `}`;
-const RETRY_OTID_PERSIST_TOKEN =
-  `  appendUserLocalMessage(conversationId, agentId, message) {\n` +
-  `    const conversation = this.ensureConversation(conversationId, agentId);\n` +
-  `    const date = this.currentLocalMessageDate();`;
-const RETRY_OTID_PERSIST_REPLACEMENT =
-  `  appendUserLocalMessage(conversationId, agentId, message) {\n` +
-  `    const conversation = this.ensureConversation(conversationId, agentId);\n` +
-  `    const otid = optionalString3(message.otid ?? message.client_message_id);\n` +
-  `    if (otid) {\n` +
-  `      const existing = this.residentLocalMessagesForConversation(conversation.id, agentId)\n` +
-  `        .find((stored) => stored.role === "user" && stored.otid === otid);\n` +
-  `      if (existing) return existing;\n` +
-  `    }\n` +
-  `    const date = this.currentLocalMessageDate();`;
+const RETRY_OTID_PERSIST_VARIANTS = ["message", "message2"].map((binding) => ({
+  pattern: new RegExp(
+    String.raw`  appendUserLocalMessage\(conversationId, agentId, ${binding}\) \{\n` +
+    String.raw`    const conversation = this\.ensureConversation\(conversationId, agentId\);\n` +
+    String.raw`    const (date[0-9]*) = this\.currentLocalMessageDate\(\);`,
+    "g",
+  ),
+  replacement: (date) =>
+    `  appendUserLocalMessage(conversationId, agentId, ${binding}) {\n` +
+    `    const conversation = this.ensureConversation(conversationId, agentId);\n` +
+    `    const otid = optionalString3(${binding}.otid ?? ${binding}.client_message_id);\n` +
+    `    if (otid) {\n` +
+    `      const existing = this.residentLocalMessagesForConversation(conversation.id, agentId)\n` +
+    `        .find((stored) => stored.role === "user" && stored.otid === otid);\n` +
+    `      if (existing) return existing;\n` +
+    `    }\n` +
+    `    const ${date} = this.currentLocalMessageDate();`,
+}));
 
 // lcp-agent-lazyload (letta-mobile-gxooq): LocalStore fills this.agents once, at App
 // Server start (loadFromStorage), and afterwards only with agents THIS process creates.
@@ -687,9 +692,10 @@ const LOCAL_VISION_INPUT_HELPER_DEFINITION =
   `  return Array.isArray(input) ? input : ["text"];\n` +
   `};\n`;
 
-const LOCAL_VISION_INPUT_TOKEN = `input: input.model.input,`;
-const LOCAL_VISION_INPUT_REPLACEMENT =
-  `input: globalThis.__lcpFixLocalVisionInput(input.providerName, input.model.id, input.model.input),`;
+const LOCAL_VISION_INPUT_VARIANTS = [
+  { token: `input: input.model.input,`, replacement: `input: globalThis.__lcpFixLocalVisionInput(input.providerName, input.model.id, input.model.input),` },
+  { token: `input: input2.model.input,`, replacement: `input: globalThis.__lcpFixLocalVisionInput(input2.providerName, input2.model.id, input2.model.input),` },
+];
 
 // lcp-qi2f: the INBOUND user-image gate. toChatMessages(messages, supportsImages)
 // computes supportsImages = `model.input.includes("image")` at the request-build
@@ -779,17 +785,28 @@ const TOOL_RETURN_CONTENT_HELPER_DEFINITION =
   `  return isToolReturnContent(value) ? value : normalizeToolReturnText(value);\n` +
   `};\n`;
 
-const TOOL_RETURN_CONTENT_TOKEN =
-  `function coerceToolReturnContent(value) {\n` +
-  `  if (isToolReturnContent(value))\n` +
-  `    return value;\n` +
-  `  return normalizeToolReturnText(value);\n` +
-  `}`;
-
-const TOOL_RETURN_CONTENT_REPLACEMENT =
-  `function coerceToolReturnContent(value) {\n` +
-  `  return globalThis.__lcpCoerceToolReturnContent(value);\n` +
-  `}`;
+const TOOL_RETURN_CONTENT_VARIANTS = [
+  {
+    token: `function coerceToolReturnContent(value) {
+  if (isToolReturnContent(value))
+    return value;
+  return normalizeToolReturnText(value);
+}`,
+    replacement: `function coerceToolReturnContent(value) {
+  return globalThis.__lcpCoerceToolReturnContent(value);
+}`,
+  },
+  {
+    token: `function coerceToolReturnContent(value) {
+  if (isToolReturnContent2(value))
+    return value;
+  return normalizeToolReturnText(value);
+}`,
+    replacement: `function coerceToolReturnContent(value) {
+  return globalThis.__lcpCoerceToolReturnContent(value);
+}`,
+  },
+];
 
 // lcp-8e41: restore the native image generation tool clobbered by divergent
 // patch-loader history. Patch the bundled local tool registry and model default
@@ -950,7 +967,7 @@ const SYS_PROMPT_MEMO_HELPER_DEFINITION =
 // The three fs bindings are numbered by the minifier and renumber on most releases, so they
 // are captured rather than spelled. Everything else here is the behaviour being replaced.
 const SYS_PROMPT_PERSIST_PATTERN =
-  /  persistCompiledSystemPrompt\(conversationId, agentId\) \{\n    if \(!this\.storageDir\)\n      return;\n    const key = this\.conversationKey\(conversationId, agentId\);\n    const prompt = this\.compiledSystemPromptByConversationKey\.get\(key\);\n    if \(!prompt\)\n      return;\n    const conversationDir = (join\d+)\(this\.storageDir, "conversations", encodePathSegment\(key\)\);\n    (mkdirSync\d+)\(conversationDir, \{ recursive: true \}\);\n    (writeFileSync\d+)\(\1\(conversationDir, "system-prompt\.json"\), `\$\{JSON\.stringify\(prompt, null, 2\)\}\n`\);\n  \}/g;
+  /  persistCompiledSystemPrompt\(conversationId, agentId\) \{\n    if \(!this\.storageDir\)\n      return;\n    const (key[A-Za-z0-9]*) = this\.conversationKey\(conversationId, agentId\);\n    const prompt = this\.compiledSystemPromptByConversationKey\.get\(\1\);\n    if \(!prompt\)\n      return;\n    const conversationDir = (join\d+)\(this\.storageDir, "conversations", encodePathSegment\(\1\)\);\n    (mkdirSync\d+)\(conversationDir, \{ recursive: true \}\);\n    (writeFileSync\d+)\(\2\(conversationDir, "system-prompt\.json"\), `\$\{JSON\.stringify\(prompt, null, 2\)\}\n`\);\n  \}/g;
 
 /**
  * @param {string} join
@@ -958,22 +975,22 @@ const SYS_PROMPT_PERSIST_PATTERN =
  * @param {string} writeFileSync
  * @returns {string}
  */
-function sysPromptPersistReplacement(join, mkdirSync, writeFileSync) {
+function sysPromptPersistReplacement(key, join, mkdirSync, writeFileSync) {
   return (
     "  persistCompiledSystemPrompt(conversationId, agentId) {\n" +
     "    if (!this.storageDir)\n" +
     "      return;\n" +
-    "    const key = this.conversationKey(conversationId, agentId);\n" +
-    "    const prompt = this.compiledSystemPromptByConversationKey.get(key);\n" +
+    `    const ${key} = this.conversationKey(conversationId, agentId);\n` +
+    `    const prompt = this.compiledSystemPromptByConversationKey.get(${key});\n` +
     "    if (!prompt)\n" +
     "      return;\n" +
     "    const json = JSON.stringify(prompt, null, 2);\n" +
-    "    if (globalThis.__lcpSysPromptJson.get(key) === json)\n" +
+    `    if (globalThis.__lcpSysPromptJson.get(${key}) === json)\n` +
     "      return;\n" +
-    `    const conversationDir = ${join}(this.storageDir, "conversations", encodePathSegment(key));\n` +
+    `    const conversationDir = ${join}(this.storageDir, "conversations", encodePathSegment(${key}));\n` +
     `    ${mkdirSync}(conversationDir, { recursive: true });\n` +
     `    ${writeFileSync}(${join}(conversationDir, "system-prompt.json"), json + "\\n");\n` +
-    "    globalThis.__lcpSysPromptJson.set(key, json);\n" +
+    `    globalThis.__lcpSysPromptJson.set(${key}, json);\n` +
     "  }"
   );
 }
@@ -1011,6 +1028,7 @@ const CLONE_MAP_BULK_REPLACEMENT =
 // site, same shape; the apply block accepts whichever variant matches once.
 const CLONE_MAP_BULK_TOKEN_V2 = CLONE_MAP_BULK_TOKEN.replaceAll("transcript.messageById", "transcript2.messageById");
 const CLONE_MAP_BULK_REPLACEMENT_V2 = CLONE_MAP_BULK_REPLACEMENT.replaceAll("transcript.messageById", "transcript2.messageById");
+const renamedBulkBindings = (source) => source.replace("set(key,", "set(key3,").replace(/\bmessage\b/g, "message2");
 
 const CLONE_MAP_APPEND_TOKEN =
   ".set(entry.message.id, cloneLocalMessage(entry.message));";
@@ -1018,11 +1036,10 @@ const CLONE_MAP_APPEND_TOKEN =
 const CLONE_MAP_APPEND_REPLACEMENT =
   ".set(entry.message.id, JSON.stringify(entry.message));";
 
-const CLONE_MAP_COMPARE_TOKEN =
-  "localMessagesHaveSameSnapshot(persistedMessage, message)";
-
-const CLONE_MAP_COMPARE_REPLACEMENT =
-  "persistedMessage === JSON.stringify(message)";
+const CLONE_MAP_COMPARE_VARIANTS = [
+  ["localMessagesHaveSameSnapshot(persistedMessage, message)", "persistedMessage === JSON.stringify(message)"],
+  ["localMessagesHaveSameSnapshot(persistedMessage, message2)", "persistedMessage === JSON.stringify(message2)"],
+];
 
 // lcp-oaiap: the OpenAI-compatible API (/v1/chat/completions and /v1/responses)
 // aborts a turn the moment the runtime reports WAITING_ON_APPROVAL, replacing
@@ -1089,11 +1106,11 @@ const OTID_STAMP_VARIANTS = ["event", "event2"].map((binding) => ({
 
 // toLocalAssistantMessage names every field it keeps, so a stamped otid has to
 // be named here too or the durable write drops it again.
-const OTID_PERSIST_TOKEN =
-  `    usage: message.usage ?? emptyLocalUsage(),`;
-const OTID_PERSIST_REPLACEMENT =
-  `    ...message.otid ? { otid: message.otid } : {},\n` +
-  `    usage: message.usage ?? emptyLocalUsage(),`;
+const OTID_PERSIST_VARIANTS = ["message", "message2"].map((binding) => ({
+  token: `    usage: ${binding}.usage ?? emptyLocalUsage(),`,
+  replacement: `    ...${binding}.otid ? { otid: ${binding}.otid } : {},\n` +
+    `    usage: ${binding}.usage ?? emptyLocalUsage(),`,
+}));
 
 const OTID_HELPER =
   `globalThis.__lcpStampAssistantOtids = globalThis.__lcpStampAssistantOtids || function (message, otids) {\n` +
@@ -1421,10 +1438,14 @@ function retryOtid(state) {
   // and dedupe alone cannot recognize the refreshed identities of a retry.
   {
     const refreshCount = countOccurrences(patched, RETRY_OTID_REFRESH_TOKEN);
-    const persistCount = countOccurrences(patched, RETRY_OTID_PERSIST_TOKEN);
+    const persistMatches = RETRY_OTID_PERSIST_VARIANTS.flatMap((variant) => {
+      return [...patched.matchAll(variant.pattern)].map((match) => ({ variant, token: match[0], date: match[1] }));
+    });
+    const persistCount = persistMatches.length;
     if (refreshCount === 1 && persistCount === 1) {
+      const persist = persistMatches[0];
       patched = patched.replace(RETRY_OTID_REFRESH_TOKEN, RETRY_OTID_REFRESH_REPLACEMENT);
-      patched = patched.replace(RETRY_OTID_PERSIST_TOKEN, RETRY_OTID_PERSIST_REPLACEMENT);
+      patched = patched.replace(persist.token, persist.variant.replacement(persist.date));
       appliedPatches += 1;
     } else {
       skippedPatches += 1;
@@ -1438,7 +1459,25 @@ function retryOtid(state) {
   Object.assign(state, { patched, appliedPatches, skippedPatches });
 }
 
+// Newer stores load unknown records on demand. Require both strict read paths and
+// the cold-load implementation before retiring the old transform for this bundle.
+function hasNativeAgentLoading(source) {
+  const start = source.indexOf("  loadAgentRecord(agentId) {");
+  if (start < 0) return false;
+  const end = source.indexOf("\n  }", start);
+  const body = source.slice(start, end);
+  return end > start &&
+    body.includes("if (!this.storageDir)\n      return existing;") &&
+    body.includes("if (mtimeMs === undefined)\n      return existing;") &&
+    body.includes('"agents", `${encodePathSegment(agentId)}.json`') &&
+    body.includes("normalizeAgentRecord(raw, this.defaultAgentModel)") &&
+    body.includes(".id !== agentId)") && body.includes("this.agents.set(agentId,") &&
+    source.includes("!conversation?.agent_free && !this.loadAgentRecord(agentId)") &&
+    source.includes("listAgentMessages(agentId, body) {\n    if (this.strictAgentAccess && !this.loadAgentRecord(agentId))");
+}
+
 function agentLazyload(state) {
+  if (hasNativeAgentLoading(state.patched)) return;
   let { patched, appliedPatches, skippedPatches } = state;
   const { path, warn } = state;
 
@@ -1475,6 +1514,15 @@ const CONVERSATION_LIST_MTIME_VARIANTS = ["id2", "id"].map((binding) => {
     replacement: CONVERSATION_LIST_MTIME_REPLACEMENT.replaceAll(CONVERSATION_LIST_MTIME_CALLBACK, callback),
   };
 });
+
+function currentConversationBindings(source) {
+  return source.replaceAll("readFileSync9", "readFileSync26").replaceAll("join22", "join81")
+    .replaceAll("statSync5", "statSync14").replaceAll("existsSync15", "existsSync32")
+    .replaceAll("readdirSync3", "readdirSync13").replace(/\bentries\b/g, "entries2")
+    .replace(/        this\.evictResidentHeadMessages\(key,[\s\S]+?this\.unreadTranscriptHeadBytesByKey\.delete\(key\);/, "        this.releaseResidentWindow(key);")
+    .replace(/\bkey\b/g, "key3");
+}
+CONVERSATION_LIST_MTIME_VARIANTS.push(mapSite(CONVERSATION_LIST_MTIME_VARIANTS[1], currentConversationBindings));
 
 function conversationListMtime(state) {
   let { patched, appliedPatches, skippedPatches } = state;
@@ -1604,12 +1652,20 @@ function modelSettings(state) {
   Object.assign(state, { patched, appliedPatches, skippedPatches });
 }
 
-const localVisionInput = simplePatch({
-  token: LOCAL_VISION_INPUT_TOKEN, replacement: LOCAL_VISION_INPUT_REPLACEMENT,
-  replaceAll: false, helper: LOCAL_VISION_INPUT_HELPER_DEFINITION,
-  warning: (path) => `[letta-code-patch] WARN: local vision input token not found in ${path} — ` +
+function localVisionInput(state) {
+  const variant = uniqueVariant(state.patched, LOCAL_VISION_INPUT_VARIANTS);
+  if (!variant) {
+    state.skippedPatches += 1;
+    if (state.warn) process.stderr.write(
+      `[letta-code-patch] WARN: local vision input token not found exactly once in ${state.path} — ` +
       `Read(image) may still be placeholdered by model.input gates\n`,
-});
+    );
+    return;
+  }
+  state.patched = state.patched.replace(variant.token, variant.replacement);
+  state.appliedPatches += 1;
+  state.patched = injectHelperAfterShebang(state.patched, LOCAL_VISION_INPUT_HELPER_DEFINITION);
+}
 function visionGate(state) {
   let { patched, appliedPatches, skippedPatches } = state;
   const { path, warn } = state;
@@ -1673,12 +1729,20 @@ function multimodalToolReturn(state) {
   Object.assign(state, { patched, appliedPatches, skippedPatches });
 }
 
-const toolReturnContent = simplePatch({
-  token: TOOL_RETURN_CONTENT_TOKEN, replacement: TOOL_RETURN_CONTENT_REPLACEMENT,
-  replaceAll: false, helper: TOOL_RETURN_CONTENT_HELPER_DEFINITION,
-  warning: (path) => `[letta-code-patch] WARN: tool-return content coercion token not found in ${path} — ` +
+function toolReturnContent(state) {
+  const variant = uniqueVariant(state.patched, TOOL_RETURN_CONTENT_VARIANTS);
+  if (!variant) {
+    state.skippedPatches += 1;
+    if (state.warn) process.stderr.write(
+      `[letta-code-patch] WARN: tool-return content coercion token not found exactly once in ${state.path} — ` +
       `Read(image) approval turns may still be normalized to text only\n`,
-});
+    );
+    return;
+  }
+  state.patched = state.patched.replace(variant.token, variant.replacement);
+  state.appliedPatches += 1;
+  state.patched = injectHelperAfterShebang(state.patched, TOOL_RETURN_CONTENT_HELPER_DEFINITION);
+}
 function patchToolsetCatalog(patched) {
   let appliedCount = 0;
   // letta-code >= 0.32.17 toolset catalog (see TOOLSET_CATALOG_*_TOKEN).
@@ -1754,10 +1818,10 @@ function systemPrompt(state) {
   {
     const persist = matchOnce(patched, SYS_PROMPT_PERSIST_PATTERN);
     if (persist) {
-      const [token, join, mkdirSync, writeFileSync] = persist;
+      const [token, key, join, mkdirSync, writeFileSync] = persist;
       patched = patched.replace(
         token,
-        sysPromptPersistReplacement(join ?? "", mkdirSync ?? "", writeFileSync ?? ""),
+        sysPromptPersistReplacement(key ?? "", join ?? "", mkdirSync ?? "", writeFileSync ?? ""),
       );
       patched = injectHelperAfterShebang(patched, SYS_PROMPT_MEMO_HELPER_DEFINITION);
       appliedPatches += 1;
@@ -1786,16 +1850,19 @@ function cloneMap(state) {
     const bulkVariants = [
       [CLONE_MAP_BULK_TOKEN, CLONE_MAP_BULK_REPLACEMENT],
       [CLONE_MAP_BULK_TOKEN_V2, CLONE_MAP_BULK_REPLACEMENT_V2],
+      [renamedBulkBindings(CLONE_MAP_BULK_TOKEN_V2), renamedBulkBindings(CLONE_MAP_BULK_REPLACEMENT_V2)],
     ];
     const bulkOccurrences = bulkVariants.reduce((n, [token]) => n + countOccurrences(patched, token), 0);
     const bulkVariant = bulkVariants.find(([token]) => countOccurrences(patched, token) === 1);
     const appendOccurrences = countOccurrences(patched, CLONE_MAP_APPEND_TOKEN);
-    const compareOccurrences = countOccurrences(patched, CLONE_MAP_COMPARE_TOKEN);
-    if (bulkVariant && [bulkOccurrences, appendOccurrences, compareOccurrences].every((count) => count === 1)) {
+    const compareVariants = CLONE_MAP_COMPARE_VARIANTS.filter(([token]) => countOccurrences(patched, token) === 1);
+    const compareOccurrences = CLONE_MAP_COMPARE_VARIANTS.reduce((n, [token]) => n + countOccurrences(patched, token), 0);
+    if (bulkVariant && compareVariants.length === 1 && [bulkOccurrences, appendOccurrences, compareOccurrences].every((count) => count === 1)) {
       const [bulkToken, bulkReplacement] = bulkVariant;
+      const [compareToken, compareReplacement] = compareVariants[0];
       patched = patched.replace(bulkToken, bulkReplacement);
       patched = patched.replace(CLONE_MAP_APPEND_TOKEN, CLONE_MAP_APPEND_REPLACEMENT);
-      patched = patched.replace(CLONE_MAP_COMPARE_TOKEN, CLONE_MAP_COMPARE_REPLACEMENT);
+      patched = patched.replace(compareToken, compareReplacement);
       appliedPatches += 1;
     } else {
       skippedPatches += 1;
@@ -1848,12 +1915,19 @@ function assistantOtid(state) {
       (variant) => countOccurrences(patched, variant.token) === 1,
     );
     const stampOccurrences = stamp ? 1 : 0;
-    const persistOccurrences = countOccurrences(patched, OTID_PERSIST_TOKEN);
-    const projectOccurrences = countOccurrences(patched, OTID_PROJECT_TOKEN);
-    if (stamp && [persistOccurrences, projectOccurrences].every((count) => count === 1)) {
+    const persistVariants = OTID_PERSIST_VARIANTS.filter((variant) => countOccurrences(patched, variant.token) === 1);
+    const persistOccurrences = OTID_PERSIST_VARIANTS.reduce((n, variant) => n + countOccurrences(patched, variant.token), 0);
+    const renamedProjection = (text) => text.replace(/\bmessage\b/g, "message2").replace("      date,", "      date: date9,");
+    const projections = [
+      [OTID_PROJECT_TOKEN, OTID_PROJECT_REPLACEMENT],
+      [renamedProjection(OTID_PROJECT_TOKEN), renamedProjection(OTID_PROJECT_REPLACEMENT)],
+    ];
+    const projectOccurrences = projections.reduce((n, [token]) => n + countOccurrences(patched, token), 0);
+    const project = projections.find(([token]) => patched.includes(token));
+    if (stamp && project && persistVariants.length === 1 && [persistOccurrences, projectOccurrences].every((count) => count === 1)) {
       patched = patched.replace(stamp.token, stamp.replacement);
-      patched = patched.replace(OTID_PERSIST_TOKEN, OTID_PERSIST_REPLACEMENT);
-      patched = patched.replace(OTID_PROJECT_TOKEN, OTID_PROJECT_REPLACEMENT);
+      patched = patched.replace(persistVariants[0].token, persistVariants[0].replacement);
+      patched = patched.replace(project[0], project[1]);
       patched = injectHelperAfterShebang(patched, OTID_HELPER);
       patched = injectHelperAfterShebang(patched, OTID_PROJECT_HELPER);
       appliedPatches += 1;
@@ -2090,6 +2164,14 @@ const AGENT_TASK_STATUS_VARIANTS = [
     ['          task.status = "failed";\n          scheduleBackgroundTaskCleanup(task_id);\n          task.cancelPendingWakes', 'task'],
     AGENT_TASK_STATUS_STOP,
   ],
+  // 0.34.98 settles through the lifecycle and replaces result3/errorMessage6.
+  [
+    ['  backgroundTasks.set(taskId, bgTask);\n  registerSubagentAbortHook(subagentId, buildBackgroundTaskAbortHook(taskId, abortController));', 'bgTask'],
+    ['    bgTask.status = terminal.status === "stopped" ? "failed" : terminal.status;\n    if (outcome.error) {', 'bgTask'],
+    ['          task.status = "failed";\n          markStopped();\n          scheduleBackgroundTaskCleanup(task_id);\n          return {', 'task'],
+    ['          task.status = "failed";\n          scheduleBackgroundTaskCleanup(task_id);\n          markStopped();\n          task.cancelPendingWakes', 'task'],
+    ['      task.status = "failed";\n      scheduleBackgroundTaskCleanup(task_id);\n      markStopped();', 'task'],
+  ],
 ];
 function agentTaskStatus(state) {
   const token = "// lcp-agent-task-status";
@@ -2309,13 +2391,13 @@ const USER_CAP_AGENT_UPDATE_REPLACEMENT =
   `    if (bodyRecord.${USER_CAP_FIELD} === null || updated.${USER_CAP_FIELD} !== updated.model_settings.context_window_limit) delete updated.${USER_CAP_FIELD};\n` +
   "    this.agents.set(agentId, updated);\n";
 const USER_CAP_CONVERSATION_UPDATE_TOKEN =
-  "  if (isStringArray2(bodyRecord.tags)) {\n" +
+  "  if (isStringArray4(bodyRecord.tags)) {\n" +
   "    next.tags = bodyRecord.tags;\n" +
   "  }\n" +
   "  return next;\n" +
   "}";
 const USER_CAP_CONVERSATION_UPDATE_REPLACEMENT =
-  "  if (isStringArray2(bodyRecord.tags)) {\n" +
+  "  if (isStringArray4(bodyRecord.tags)) {\n" +
   "    next.tags = bodyRecord.tags;\n" +
   "  }\n" +
   `  if (typeof bodyRecord.${USER_CAP_FIELD} === "number") next.${USER_CAP_FIELD} = bodyRecord.${USER_CAP_FIELD}; ${USER_CAP_MARKER}\n` +
@@ -2372,7 +2454,7 @@ const USER_CAP_SET_CONVERSATION_REPLACEMENT =
 // it now fills MEMORY_DIR and LETTA_MEMORY_DIR with the scoped memory root of the agent whose tool
 // is running, the same root the shell exports, when the environment does not already carry them.
 const MEMORY_DIR_EXPAND_TOKEN =
-  "function expandPathArgs(toolName2, toolArgs, workingDirectory, env6 = process.env, homeDir) {\n" +
+  "function expandPathArgs(toolName2, toolArgs, workingDirectory, env4 = process.env, homeDir) {\n" +
   "  if (!CWD_FILE_PATH_TOOLS.has(canonicalToolName(toolName2)))\n" +
   "    return toolArgs;\n";
 const MEMORY_DIR_EXPAND_MARKER = "// lcp-memory-dir-expand";
@@ -2391,7 +2473,7 @@ const MEMORY_DIR_EXPAND_REPLACEMENT =
   "  return memoryDir ? { ...env, MEMORY_DIR: memoryDir, LETTA_MEMORY_DIR: memoryDir } : env;\n" +
   "}\n" +
   MEMORY_DIR_EXPAND_TOKEN +
-  "  env6 = __lcpWithMemoryDirEnv(env6); // lcp-memory-dir-expand\n";
+  "  env4 = __lcpWithMemoryDirEnv(env4); // lcp-memory-dir-expand\n";
 
 // lcp-skill-dir: renderSkillContent substituted the absolute skill dir for <SKILL_DIR> and
 // ${CLAUDE_SKILL_DIR} and printed it as "Skill directory:", and the result is persisted in the
@@ -2447,7 +2529,7 @@ const SYSTEM_PROMPT_TRACKING_HELPERS =
   "  try {\n" +
   "    if (!isLocalBackendEnvEnabled()) return null;\n" +
   "    const store = getBackend()?.store;\n" +
-  '    return store && typeof store.refreshAgentRecordFromStorage === "function" && typeof store.persistAgent === "function" && store.agents instanceof Map ? store : null;\n' +
+  '    return store && typeof (store.loadAgentRecord ?? store.refreshAgentRecordFromStorage) === "function" && typeof store.persistAgent === "function" && store.agents instanceof Map ? store : null;\n' +
   "  } catch {\n" +
   "    return null;\n" +
   "  }\n" +
@@ -2458,7 +2540,7 @@ const SYSTEM_PROMPT_TRACKING_HELPERS =
   "  let previous;\n" +
   "  let next;\n" +
   "  try {\n" +
-  "    const record = store.refreshAgentRecordFromStorage(agentId);\n" +
+  "    const record = (store.loadAgentRecord ?? store.refreshAgentRecordFromStorage).call(store, agentId);\n" +
   "    if (!record) return;\n" +
   "    if (onlyIfUntracked && record.system_prompt_tracking !== undefined) return;\n" +
   "    const tracking = {\n" +
@@ -2481,7 +2563,7 @@ const SYSTEM_PROMPT_TRACKING_HELPERS =
   "  const store = __lcpLocalAgentStore();\n" +
   "  let record;\n" +
   "  try {\n" +
-  "    record = store?.refreshAgentRecordFromStorage(agentId);\n" +
+  "    record = store && (store.loadAgentRecord ?? store.refreshAgentRecordFromStorage).call(store, agentId);\n" +
   "  } catch {\n" +
   "    record = undefined;\n" +
   "  }\n" +
@@ -2599,9 +2681,21 @@ const SYSTEM_PROMPT_TRACKING_NORMALIZE_REPLACEMENT =
  * @param {{ token: string; replacement: string }[]} sites
  * @param {string} consequence what running without the patch means
  */
+// Select a coherent release shape even where individual tokens are shared.
+function releaseSites(legacy, current) {
+  return { legacy, current };
+}
+
+function mapSite(site, rename) {
+  return { token: rename(site.token), replacement: rename(site.replacement) };
+}
+
 function exactOncePatch(id, sites, consequence) {
   return (state) => {
-    const counts = sites.map(({ token }) => countOccurrences(state.patched, token));
+    const release = Array.isArray(sites) ? sites :
+      (state.patched.includes("function newExecutionState(agentId, conversationId, parentAgentId) {") ? sites.current : sites.legacy);
+    const choices = release.map(site => Array.isArray(site) ? site : [site]);
+    const counts = choices.map(group => group.reduce((n, site) => n + countOccurrences(state.patched, site.token), 0));
     if (!counts.every((count) => count === 1)) {
       state.skippedPatches += 1;
       if (state.warn) process.stderr.write(
@@ -2610,7 +2704,8 @@ function exactOncePatch(id, sites, consequence) {
       );
       return;
     }
-    for (const { token, replacement } of sites) state.patched = state.patched.replace(token, () => replacement);
+    const selected = choices.map(group => group.find(site => state.patched.includes(site.token)));
+    for (const { token, replacement } of selected) state.patched = state.patched.replace(token, () => replacement);
     state.appliedPatches += 1;
   };
 }
@@ -2629,7 +2724,7 @@ const uiMsgUuid = exactOncePatch(
 
 const sessionCwd = exactOncePatch(
   "lcp-session-cwd",
-  SESSION_CWD_SITES,
+  [SESSION_CWD_SITES[0], [SESSION_CWD_SITES[1], mapSite(SESSION_CWD_SITES[1], s => s.replace("input.createdAt", "input2.createdAt"))]],
   "messages.jsonl session lines keep the App Server's absolute cwd",
 );
 
@@ -2649,11 +2744,11 @@ const modelProfile = exactOncePatch(
   "lcp-model-profile",
   [
     { token: MODEL_PROFILE_TOKEN, replacement: MODEL_PROFILE_REPLACEMENT },
-    { token: USER_CAP_EFFECTIVE_TOKEN, replacement: USER_CAP_EFFECTIVE_REPLACEMENT },
+    [{ token: USER_CAP_EFFECTIVE_TOKEN, replacement: USER_CAP_EFFECTIVE_REPLACEMENT }, mapSite({ token: USER_CAP_EFFECTIVE_TOKEN, replacement: USER_CAP_EFFECTIVE_REPLACEMENT }, s => s.replace(/\bagent\b/g, "agent2"))],
     { token: USER_CAP_CLAMP_TOKEN, replacement: USER_CAP_CLAMP_REPLACEMENT },
     { token: USER_CAP_NORMALIZE_TOKEN, replacement: USER_CAP_NORMALIZE_REPLACEMENT },
     { token: USER_CAP_AGENT_UPDATE_TOKEN, replacement: USER_CAP_AGENT_UPDATE_REPLACEMENT },
-    { token: USER_CAP_CONVERSATION_UPDATE_TOKEN, replacement: USER_CAP_CONVERSATION_UPDATE_REPLACEMENT },
+    [{ token: USER_CAP_CONVERSATION_UPDATE_TOKEN, replacement: USER_CAP_CONVERSATION_UPDATE_REPLACEMENT }, mapSite({ token: USER_CAP_CONVERSATION_UPDATE_TOKEN, replacement: USER_CAP_CONVERSATION_UPDATE_REPLACEMENT }, s => s.replace("isStringArray4", "isStringArray2"))],
     { token: USER_CAP_SET_AGENT_TOKEN, replacement: USER_CAP_SET_AGENT_REPLACEMENT },
     { token: USER_CAP_SET_CONVERSATION_TOKEN, replacement: USER_CAP_SET_CONVERSATION_REPLACEMENT },
   ],
@@ -2662,7 +2757,7 @@ const modelProfile = exactOncePatch(
 
 const memoryDirExpand = exactOncePatch(
   "lcp-memory-dir-expand",
-  [{ token: MEMORY_DIR_EXPAND_TOKEN, replacement: MEMORY_DIR_EXPAND_REPLACEMENT }],
+  [[{ token: MEMORY_DIR_EXPAND_TOKEN, replacement: MEMORY_DIR_EXPAND_REPLACEMENT }, mapSite({ token: MEMORY_DIR_EXPAND_TOKEN, replacement: MEMORY_DIR_EXPAND_REPLACEMENT }, s => s.replaceAll("env4", "env6"))]],
   "file tools resolve a literal $MEMORY_DIR path against the cwd instead of the agent's memory root",
 );
 
@@ -3174,9 +3269,103 @@ const TURN_LOCK_SITES = [
   },
 ];
 
+const TURN_LOCK_CURRENT_ENTRY = "  try {\n" +
+      "    const nextSlice = listenerWorkBudget.enter();\n" +
+      "    if (nextSlice) {\n" +
+      "      await nextSlice;\n" +
+      "      if (finishIfInterrupted())\n" +
+      "        return;\n" +
+      "    }\n" +
+      "    runtime.lastTerminalLoopErrorMessage = null;\n" +
+      "    runtime.lastTerminalLoopErrorRunId = null;\n";
+const TURN_LOCK_CURRENT = [
+  {
+    // App Server: the release slot, declared before the turn body's try.
+    token: TURN_LOCK_CURRENT_ENTRY,
+    replacement:
+      '  let lcpReleaseTurnLock = () => {}; // lcp-conversation-turn-lock\n' +
+      TURN_LOCK_CURRENT_ENTRY,
+  },
+  {
+    // App Server: wait inside the turn, after its lease began and its state went out, before the
+    // turn touches the store. Stop aborts turnAbortSignal; the catch below finishes it as cancelled.
+    token:
+      "    telemetry.setCurrentAgentId(agentId ?? null);\n" +
+      "    let turnToolContextId = null;\n" +
+      "    const queuedConsumer = () => createQueuedTurnConsumer({\n",
+    replacement:
+      "    telemetry.setCurrentAgentId(agentId ?? null);\n" +
+      "    lcpReleaseTurnLock = await globalThis.__lcpTurnLock.acquire(getBackend(), agentId, conversationId, \"app-server pid \" + process.pid, {\n" +
+      "      signal: turnAbortSignal,\n" +
+      `      onWait: (lcpOwner) => emitStatusDelta(socket, runtime, { message: ${TURN_LOCK_WAIT_NOTICE}, level: "info", agentId: agentId ?? undefined, conversationId })\n` +
+      `    }); ${TURN_LOCK_MARK}\n` +
+      "    let turnToolContextId = null;\n" +
+      "    const queuedConsumer = () => createQueuedTurnConsumer({\n",
+  },
+  {
+    // App Server: release in the turn's last finally, after its terminal and cleanup ran.
+    token:
+      "  } finally {\n" +
+      "    await finalizer2.close(connectionId, msgRunIds.at(-1));\n" +
+      "  }\n" +
+      "}\n" +
+      "var init_turn = __esm(() => {\n",
+    replacement:
+      "  } finally {\n" +
+      "    try { await finalizer2.close(connectionId, msgRunIds.at(-1)); } finally { lcpReleaseTurnLock(); } // lcp-conversation-turn-lock\n" +
+      "  }\n" +
+      "}\n" +
+      "var init_turn = __esm(() => {\n",
+  },
+  {
+    // letta -p: the conversation is known here and nothing has touched its transcript yet; the
+    // stale-approval recovery and the turn come after.
+    token:
+      '  markMilestone("HEADLESS_CONVERSATION_READY");\n' +
+      "  setConversationId(conversationId);\n",
+    replacement:
+      '  markMilestone("HEADLESS_CONVERSATION_READY");\n' +
+      `  await globalThis.__lcpTurnLock.acquireForHeadless(backend3, agent2.id, conversationId, { remote: usesRemoteEnvironment, bidirectional: isBidirectionalMode }); ${TURN_LOCK_MARK}\n` +
+      "  setConversationId(conversationId);\n",
+  },
+  {
+    ...TURN_LOCK_SITES[4],
+  },
+  {
+    ...TURN_LOCK_SITES[5],
+  },
+  {
+    ...TURN_LOCK_SITES[6],
+  },
+  {
+    // SendAgentMessage on the local backend: say the message is queued when the target is busy.
+    token:
+      "      (deps.spawnLocal ?? spawnDetached)(launcher.command, launcher.args, ...files.length ? [files.map((file2) => file2.source)] : []);\n" +
+      "      return {\n" +
+      "        content: JSON.stringify({\n" +
+      '          status: "spawned",\n' +
+      "          conversation_id: destination.conversationId\n" +
+      "        }),\n",
+    replacement:
+      `      const lcpBusyTurn = globalThis.__lcpTurnLock.holder(backend, destination.agentId, destination.conversationId); ${TURN_LOCK_MARK}\n` +
+      "      (deps.spawnLocal ?? spawnDetached)(launcher.command, launcher.args, ...files.length ? [files.map((file2) => file2.source)] : []);\n" +
+      "      return {\n" +
+      "        content: JSON.stringify(lcpBusyTurn ? {\n" +
+      '          status: "queued",\n' +
+      "          conversation_id: destination.conversationId,\n" +
+      '          delivery: "after_current_turn",\n' +
+      "          note: \"The recipient had a turn in progress when you sent this. Your message waits and runs as one of the recipient's next turns, in order; don't resend it.\"\n" +
+      "        } : {\n" +
+      '          status: "spawned",\n' +
+      "          conversation_id: destination.conversationId\n" +
+      "        }),\n",
+  },
+];
+
 function conversationTurnLock(state) {
   if (state.patched.includes(TURN_LOCK_MARK)) return;
-  const counts = TURN_LOCK_SITES.map(({ token }) => countOccurrences(state.patched, token));
+  const sites = state.patched.includes("function newExecutionState(agentId, conversationId, parentAgentId) {") ? TURN_LOCK_CURRENT : TURN_LOCK_SITES;
+  const counts = sites.map(({ token }) => countOccurrences(state.patched, token));
   if (!counts.every((count) => count === 1)) {
     state.skippedPatches += 1;
     if (state.warn) process.stderr.write(
@@ -3185,7 +3374,7 @@ function conversationTurnLock(state) {
     );
     return;
   }
-  for (const { token, replacement } of TURN_LOCK_SITES) state.patched = state.patched.replace(token, () => replacement);
+  for (const { token, replacement } of sites) state.patched = state.patched.replace(token, () => replacement);
   state.patched = injectHelperAfterShebang(state.patched, TURN_LOCK_HELPER);
   state.appliedPatches += 1;
 }
@@ -3196,11 +3385,15 @@ function conversationTurnLock(state) {
 // 1), so the running total is their sum and the cumulative result envelope still wins at
 // completion. The total lives on state2 (per subagent, dropped when the child exits), only the
 // number is read, and the write never goes below the reported total (a retry reuses the id).
-const liveTokens = exactOncePatch("lcp-live-tokens", [
+const liveTokens = exactOncePatch("lcp-live-tokens", releaseSites([
   { token: "    const state2 = {\n      agentId: existingAgentId || null,\n      conversationId: existingConversationId || null,\n      finalResult: null,\n      finalError: null,\n      enqueueReceipt: null,\n      resultStats: null,\n      displayedToolCalls: new Set,\n      toolCallStatuses: new Map\n    };", replacement: "    const state2 = {\n      agentId: existingAgentId || null,\n      conversationId: existingConversationId || null,\n      finalResult: null,\n      finalError: null,\n      enqueueReceipt: null,\n      resultStats: null,\n      usageTokens: 0, // lcp-live-tokens\n      displayedToolCalls: new Set,\n      toolCallStatuses: new Map\n    };" },
   { token: '        if (event.message_type === "assistant_message" || event.message_type === "reasoning_message") {\n          handleTextChunk(event, state2, subagentId);\n        } else if (event.message_type !== "usage_statistics") {\n          flushPendingProgressText(state2, subagentId);\n        }', replacement: '        if (event.message_type === "assistant_message" || event.message_type === "reasoning_message") {\n          handleTextChunk(event, state2, subagentId);\n        } else if (event.message_type === "usage_statistics") { // lcp-live-tokens\n          recordLiveUsageStatistics(event, state2, subagentId);\n        } else {\n          flushPendingProgressText(state2, subagentId);\n        }' },
   { token: "function processStreamEvent(line, state2, subagentId) {", replacement: "// lcp-live-tokens: sum the per-step usage_statistics chunks into the per-subagent state\n// and publish the running total the way the external coding-agent path does. The guard\n// keeps the store's reported total monotonic; the final result envelope overwrites it.\nfunction recordLiveUsageStatistics(event, state2, subagentId) {\n  const stepTokens = event.total_tokens;\n  if (typeof stepTokens !== \"number\" || !Number.isFinite(stepTokens) || stepTokens <= 0) {\n    return;\n  }\n  state2.usageTokens += stepTokens;\n  const agent = store2.agents.get(subagentId);\n  if (agent && state2.usageTokens >= agent.totalTokens) {\n    updateSubagent(subagentId, { totalTokens: state2.usageTokens });\n  }\n}\nfunction processStreamEvent(line, state2, subagentId) {" },
-], "running local subagents keep reporting no tokens until they finish");
+], [
+  { token: "    resultStats: null,\n    displayedToolCalls: new Set,", replacement: "    resultStats: null,\n    usageTokens: 0, // lcp-live-tokens\n    displayedToolCalls: new Set," },
+  { token: '        if (event.message_type === "assistant_message" || event.message_type === "reasoning_message") {\n          handleTextChunk(event, state2, subagentId);\n        } else if (event.message_type !== "usage_statistics") {\n          flushPendingProgressText(state2, subagentId);\n        }', replacement: '        if (event.message_type === "assistant_message" || event.message_type === "reasoning_message") {\n          handleTextChunk(event, state2, subagentId);\n        } else if (event.message_type === "usage_statistics") { // lcp-live-tokens\n          recordLiveUsageStatistics(event, state2, subagentId);\n        } else {\n          flushPendingProgressText(state2, subagentId);\n        }' },
+  { token: "function processStreamEvent(line, state2, subagentId, publishInit = true) {", replacement: "// lcp-live-tokens: sum the per-step usage_statistics chunks into the per-subagent state\n// and publish the running total the way the external coding-agent path does. The guard\n// keeps the store's reported total monotonic; the final result envelope overwrites it.\nfunction recordLiveUsageStatistics(event, state2, subagentId) {\n  const stepTokens = event.total_tokens;\n  if (typeof stepTokens !== \"number\" || !Number.isFinite(stepTokens) || stepTokens <= 0) {\n    return;\n  }\n  state2.usageTokens += stepTokens;\n  const agent = store.agents.get(subagentId);\n  if (agent && state2.usageTokens >= agent.totalTokens) {\n    updateSubagent(subagentId, { totalTokens: state2.usageTokens });\n  }\n}\nfunction processStreamEvent(line, state2, subagentId, publishInit = true) {" },
+]), "running local subagents keep reporting no tokens until they finish");
 
 // Recover backend runs left behind when the listener loses its turn lifecycle.
 const abortOrphanedRun = exactOncePatch("lcp-abort-orphaned-run", [{
@@ -3229,7 +3422,7 @@ const abortOrphanedRun = exactOncePatch("lcp-abort-orphaned-run", [{
   }`,
 }], "orphaned backend runs cannot be aborted after the listener loses its turn");
 
-const leanSubagent = exactOncePatch("lcp-lean-subagent", [
+const leanSubagentSites = [
   {
     "token": "    skills: parseSkills(getStringField(frontmatter, \"skills\")),",
     "replacement": "    disableSkills: getStringField(frontmatter, \"skills\") === \"none\",\n    harnessTools: getStringField(frontmatter, \"harnessTools\"),\n    skills: getStringField(frontmatter, \"skills\") === \"none\" ? [] : parseSkills(getStringField(frontmatter, \"skills\")),"
@@ -3246,7 +3439,11 @@ const leanSubagent = exactOncePatch("lcp-lean-subagent", [
     "token": "function resolveSubagentHarnessTools(type, config2, childDepth = getCurrentSubagentDepth() + 1) {",
     "replacement": "function resolveSubagentHarnessTools(type, config2, childDepth = getCurrentSubagentDepth() + 1) {\n  if (config2.harnessTools === \"none\") return [];"
   }
-], "lean subagent controls unavailable");
+];
+const leanSubagent = exactOncePatch("lcp-lean-subagent", releaseSites(
+  leanSubagentSites,
+  leanSubagentSites.map(site => mapSite(site, text => text.replace("config2.disableSkills", "config3.disableSkills"))),
+), "lean subagent controls unavailable");
 
 // lcp-subagent-model-settings: a custom subagent's frontmatter can set its context window,
 // output limit and reasoning effort. The parent passes them in LETTA_SUBAGENT_MODEL_SETTINGS; the
@@ -3345,7 +3542,7 @@ async function resolveConversationModelHandle(conversationId) {
   return typeof agentId === "string" ? resolveAgentModelHandle(getBackend(), agentId) : null;
 }
 `;
-const subagentModelSettings = exactOncePatch("lcp-subagent-model-settings", [
+const subagentModelSettings = exactOncePatch("lcp-subagent-model-settings", releaseSites([
   {
     token: '    launchProfile: parseLaunchProfile(getStringField(frontmatter, "launchProfile"))\n  };',
     replacement: '    launchProfile: parseLaunchProfile(getStringField(frontmatter, "launchProfile")),\n    modelSettings: parseSubagentModelSettings(frontmatter) // lcp-subagent-model-settings\n  };',
@@ -3368,7 +3565,30 @@ const subagentModelSettings = exactOncePatch("lcp-subagent-model-settings", [
     token: "function takeSubagentCloudOptions() {",
     replacement: SUBAGENT_MODEL_SETTINGS_HELPERS + "function takeSubagentCloudOptions() {",
   },
-], "custom subagents cannot set their context window, output limit or reasoning effort");
+], [
+  {
+    token: '    launchProfile,\n    sandbox: parseSandboxProfile(getStringField(frontmatter, "sandbox"), launchProfile)\n  };',
+    replacement: '    launchProfile,\n    modelSettings: parseSubagentModelSettings(frontmatter), // lcp-subagent-model-settings\n    sandbox: parseSandboxProfile(getStringField(frontmatter, "sandbox"), launchProfile)\n  };',
+  },
+  {
+    token: '    launchProfile: nextLaunchProfile,\n    sandbox: resolveOverlaySandbox(inherited, frontmatter, nextLaunchProfile)',
+    replacement: '    launchProfile: nextLaunchProfile,\n    modelSettings: overlaySubagentModelSettings(frontmatter, inherited), // lcp-subagent-model-settings\n    sandbox: resolveOverlaySandbox(inherited, frontmatter, nextLaunchProfile)',
+  },
+  {
+    token: '    delete childEnv[SUBAGENT_CLOUD_OPTIONS_ENV];\n    if (cloudOptions)\n      childEnv[SUBAGENT_CLOUD_OPTIONS_ENV] = JSON.stringify(cloudOptions);',
+    replacement: '    delete childEnv[SUBAGENT_CLOUD_OPTIONS_ENV];\n    if (cloudOptions)\n      childEnv[SUBAGENT_CLOUD_OPTIONS_ENV] = JSON.stringify(cloudOptions);\n    delete childEnv[SUBAGENT_MODEL_SETTINGS_ENV];\n    if (config3.modelSettings)\n      childEnv[SUBAGENT_MODEL_SETTINGS_ENV] = JSON.stringify(config3.modelSettings); // lcp-subagent-model-settings',
+  },
+  // After lcp-conversation-turn-lock's acquire, which already follows HEADLESS_CONVERSATION_READY:
+  // the settings land while this child holds the conversation, before its first turn.
+  {
+    token: '  markMilestone("HEADLESS_CONVERSATION_READY");\n  await globalThis.__lcpTurnLock.acquireForHeadless(backend3, agent2.id, conversationId, { remote: usesRemoteEnvironment, bidirectional: isBidirectionalMode }); // lcp-conversation-turn-lock\n  setConversationId(conversationId);',
+    replacement: '  markMilestone("HEADLESS_CONVERSATION_READY");\n  await globalThis.__lcpTurnLock.acquireForHeadless(backend3, agent2.id, conversationId, { remote: usesRemoteEnvironment, bidirectional: isBidirectionalMode }); // lcp-conversation-turn-lock\n  await applySubagentModelSettings(agent2.id, conversationId); // lcp-subagent-model-settings\n  setConversationId(conversationId);',
+  },
+  {
+    token: "function takeSubagentCloudOptions() {",
+    replacement: SUBAGENT_MODEL_SETTINGS_HELPERS + "function takeSubagentCloudOptions() {",
+  },
+]), "custom subagents cannot set their context window, output limit or reasoning effort");
 
 // lcp-subagent-no-tools: `tools: none` gives a custom subagent zero tools. Stock parseTools maps an
 // empty tool list to "all", and buildSubagentArgs only emits --tools for a non-empty list, so there
@@ -3379,13 +3599,13 @@ function parseSubagentTools(frontmatter) {
   const raw = getStringField(frontmatter, "tools");
   return typeof raw === "string" && raw.trim().toLowerCase() === "none" ? [] : parseTools(raw);
 }
-function subagentToolsArgs(config2, extraTools) {
-  if (!Array.isArray(config2.allowedTools)) return undefined;
-  if (config2.allowedTools.length === 0) return ""; // lcp-subagent-no-tools: none at all
-  return Array.from(new Set([...config2.allowedTools, ...extraTools ?? []])).join(",");
+function subagentToolsArgs(config3, extraTools) {
+  if (!Array.isArray(config3.allowedTools)) return undefined;
+  if (config3.allowedTools.length === 0) return ""; // lcp-subagent-no-tools: none at all
+  return Array.from(new Set([...config3.allowedTools, ...extraTools ?? []])).join(",");
 }
 `;
-const subagentNoTools = exactOncePatch("lcp-subagent-no-tools", [
+const subagentNoTools = exactOncePatch("lcp-subagent-no-tools", releaseSites([
   {
     token: '    allowedTools: parseTools(getStringField(frontmatter, "tools")),',
     replacement: '    allowedTools: parseSubagentTools(frontmatter), // lcp-subagent-no-tools',
@@ -3402,13 +3622,31 @@ const subagentNoTools = exactOncePatch("lcp-subagent-no-tools", [
     token: "function cloneAllowedTools(allowedTools) {",
     replacement: SUBAGENT_NO_TOOLS_HELPERS + "function cloneAllowedTools(allowedTools) {",
   },
-], "a custom subagent cannot be given zero tools; tools: none falls back to every tool");
+], [
+  {
+    token: '    allowedTools: parseTools(getStringField(frontmatter, "tools")),',
+    replacement: '    allowedTools: parseSubagentTools(frontmatter), // lcp-subagent-no-tools',
+  },
+  {
+    token: '    allowedTools: hasFrontmatterField(frontmatter, "tools") ? parseTools(getStringField(frontmatter, "tools")) : cloneAllowedTools(inherited.allowedTools),',
+    replacement: '    allowedTools: hasFrontmatterField(frontmatter, "tools") ? parseSubagentTools(frontmatter) : cloneAllowedTools(inherited.allowedTools), // lcp-subagent-no-tools',
+  },
+  {
+    token: '  if (!config3.fork && config3.allowedTools !== "all" && Array.isArray(config3.allowedTools) && config3.allowedTools.length > 0) {\n    const scopedTools = Array.from(new Set([...config3.allowedTools ?? [], ...options.extraTools ?? []]));\n    args.push("--tools", scopedTools.join(","));\n  }',
+    replacement: '  const scopedToolsArg = subagentToolsArgs(config3, options.extraTools); // lcp-subagent-no-tools\n  if ((!config3.fork || scopedToolsArg === "") && scopedToolsArg !== undefined) {\n    args.push("--tools", scopedToolsArg);\n  }',
+  },
+  {
+    token: "function cloneAllowedTools(allowedTools) {",
+    replacement: SUBAGENT_NO_TOOLS_HELPERS + "function cloneAllowedTools(allowedTools) {",
+  },
+]), "a custom subagent cannot be given zero tools; tools: none falls back to every tool");
 
 // Patch order is significant: each step receives the previous step's output. Each key is the
 // step's patch id, the name its applied units are reported under in the boot summary digest.
 const PATCH_STEPS = {
   agentTaskStatus,
   retryOtid,
+  // 0.34.98 has native loadAgentRecord lazy loading; this transform remains old-release-only.
   agentLazyload,
   conversationListMtime,
   settle,

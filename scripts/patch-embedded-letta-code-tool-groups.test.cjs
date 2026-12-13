@@ -2,10 +2,23 @@
 
 const assert = require('assert');
 const {
+  applyPatch,
   isAssistantToolCallMessage,
   isToolResultMessage,
   normalizeSlidingWindowCutoffForToolGroups,
 } = require('./patch-embedded-letta-code-tool-groups.cjs');
+
+const cutoff = '  if (cutoffIndex === undefined || evictionPercentage >= 1) {\n';
+for (const name of ['message', 'message2']) {
+  const helpers = ['part', '(part)'].map(param =>
+    `function hasPendingLocalToolCall(${name}) {\n  return ${name}.role === "assistant" && ${name}.content.some(${param} => part.type === "toolCall");\n}\n`
+  );
+  for (const helper of helpers) {
+    assert.match(applyPatch(helper + cutoff), /cutoffIndex = normalizeSlidingWindowCutoffForToolGroups/);
+    assert.throws(() => applyPatch(helper + helper + cutoff), /exactly one known variant/);
+  }
+  assert.throws(() => applyPatch(helpers.join('') + cutoff), /exactly one known variant/);
+}
 
 function assistantToolCall(id = 'call-1') {
   return {

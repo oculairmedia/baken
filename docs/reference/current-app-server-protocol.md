@@ -11,23 +11,23 @@ Regenerate with `node scripts/appserver/generate-protocol-reference.mjs --write`
 | Field | Pinned value |
 | --- | --- |
 | Package | @letta-ai/letta-code |
-| Version | 0.34.70 |
+| Version | 0.34.98 |
 | Node | v24.18.0 |
 | Upstream source Git SHA | Unavailable: the inventory fixture does not record an upstream source Git SHA. |
-| Capture date (contract baseline) | 2026-11-26 |
+| Capture date (contract baseline) | 2026-12-12 |
 | Public declaration export | dist/types/types/app-server-protocol.d.ts |
 | Protocol declaration | dist/types/types/protocol&#95;v2.d.ts |
-| Protocol SHA-256 | 2568073ad0f1f18e3bb4b1635b065f0a75d5dcb62a5fca493d3cae8a7725f2f9 |
-| Declaration corpus SHA-256 | f13642da6979e4ec2e6d65c8e3dbb20c4676df5127895b80bb766b497363c658 |
+| Protocol SHA-256 | 2029c3d77037766b07a6b83fab664adb2147fb355912ed3685679c2e7dcf94ff |
+| Declaration corpus SHA-256 | 94e22d7cef4b1b44233309f667421118599e02361601e040e35bd4b5c285d388 |
 | Upstream recapture command | scripts/appserver/verify-contract-baseline.mjs --package-root &lt;installed-package-root-or-npm-prefix&gt; |
 
 The upstream source commit is distinct from the Git blob identities below. Hashes use UTF-8 fixture bytes with CRLF normalized to LF, matching Git text normalization, so Windows and CI render identical provenance. They include historical notes but do not identify the upstream package commit or a deployed release. SHA-256 fingerprints the normalized bytes. The SHA-1 column preserves compatibility with historical Git blob IDs. No current checkout HEAD is embedded, so regeneration remains deterministic across commits.
 
 | Authoritative fixture | SHA-256 (LF-normalized bytes) | Git blob SHA-1 (LF-normalized bytes) |
 | --- | --- | --- |
-| android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | 63528bef8639a3ce3aace2a6b83177ef2a35258d7bc7d7b6459f9c098584dbd9 | 6037b48e26e5e4a5583e3337dbb6c396b962d813 |
+| android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | 613338eb1b6586e81f0329a270d8e53d9456871c9772fb77fb436cae4e56a770 | 0d63396d2714fbd0b2281de90e069528b2344c24 |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | 1810edb5684a793611c88144c93a7d79d3f85cac0363b5a2e610498c9f85b0b9 | afc563dee22a296d962e8149a657e0a4d13bbf0a |
-| android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json | 8b56983a48cf380cd51e7a54d3c852d3ac70b93300468170af6037a2bdc6179b | 0e17045be62c5513c09d719781721d382d5f2bba |
+| android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json | 34123df102c49b80ee8fa064983101b833b114736f2aeabdc403e35812847553 | 92a37eec0e6f87125843c59dffa4e4c5b6132e19 |
 
 Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json), [admin ownership matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json) and [contract matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json). These source files may contain dated annotations; this generator does not upgrade their evidence dates.
 

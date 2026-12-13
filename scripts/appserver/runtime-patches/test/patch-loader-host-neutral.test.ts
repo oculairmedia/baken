@@ -93,6 +93,12 @@ const SITES: Site[] = [
   },
 ];
 
+function sitesFor(bundle: string): Site[] {
+  if (!bundle.includes("timestamp: input2.createdAt")) return SITES;
+  const adapt = (text: string) => text.replaceAll("input.createdAt", "input2.createdAt");
+  return SITES.map(site => ({ ...site, stock: site.stock.map(adapt), patched: site.patched.map(adapt) }));
+}
+
 const count = (source: string, token: string) => source.split(token).length - 1;
 
 function deployedBundleOrSkip(t: { skip: (reason: string) => void }): string | null {
@@ -110,7 +116,7 @@ test("host-neutral patches: each applies exactly once and replaces the stock for
   const bundle = readFileSync(bundlePath, "utf8");
   const result = patchLettaCodeSourceResultForTest(bundle);
   assert.equal(result.skippedPatches, 0, "no patch may fail-open against the deployed bundle");
-  for (const site of SITES) {
+  for (const site of sitesFor(bundle)) {
     for (const stock of site.stock) {
       assert.equal(count(bundle, stock), 1, `${site.id}: stock form is unique in the bundle`);
       assert.equal(count(result.source, stock), 0, `${site.id}: stock form is gone after patching`);
@@ -128,7 +134,7 @@ test("host-neutral patches: each is one counted patch and fails open alone on dr
   if (!bundlePath) return;
   const bundle = readFileSync(bundlePath, "utf8");
   const baseline = patchLettaCodeSourceResultForTest(bundle);
-  for (const site of SITES) {
+  for (const site of sitesFor(bundle)) {
     const drifted = bundle.replace(site.stock[0], () => site.stock[0].replace(site.drift, (match) => `${match} /*drift*/`));
     assert.notEqual(drifted, bundle, `${site.id}: the drift applies`);
     const result = patchLettaCodeSourceResultForTest(drifted);
@@ -145,7 +151,7 @@ test("host-neutral patches: a duplicated anchor is refused, not patched twice", 
   if (!bundlePath) return;
   const bundle = readFileSync(bundlePath, "utf8");
   const baseline = patchLettaCodeSourceResultForTest(bundle);
-  for (const site of SITES) {
+  for (const site of sitesFor(bundle)) {
     // Duplicate a window around the site so the whole anchor, not just its stock line, repeats.
     const at = bundle.indexOf(site.stock[0]);
     const window = bundle.slice(Math.max(0, at - 200), at + site.stock[0].length + 200);

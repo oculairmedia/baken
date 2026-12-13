@@ -1,12 +1,12 @@
 {
   "source": {
     "package": "@letta-ai/letta-code",
-    "version": "0.34.70",
+    "version": "0.34.98",
     "node_version": "v24.18.0",
     "public_export": "dist/types/types/app-server-protocol.d.ts",
     "protocol_declaration": "dist/types/types/protocol_v2.d.ts",
-    "protocol_sha256": "2568073ad0f1f18e3bb4b1635b065f0a75d5dcb62a5fca493d3cae8a7725f2f9",
-    "protocol_corpus_sha256": "f13642da6979e4ec2e6d65c8e3dbb20c4676df5127895b80bb766b497363c658",
+    "protocol_sha256": "2029c3d77037766b07a6b83fab664adb2147fb355912ed3685679c2e7dcf94ff",
+    "protocol_corpus_sha256": "94e22d7cef4b1b44233309f667421118599e02361601e040e35bd4b5c285d388",
     "protocol_corpus_files": [
       "dist/types/backend/api/ephemeral-conversations.d.ts",
       "dist/types/experiments/types.d.ts",

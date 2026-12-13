@@ -39,8 +39,20 @@ class EmbeddedAssetExclusionsTest {
             "$nested/.bin/pi-ai",
             ".bin/letta",
             "@babel/core/lib/index.js",
+            "$nested/openai/src/client.ts",
+            "$nested/openai/client.d.mts",
+            "$nested/openai/CHANGELOG.md",
+            "npm/docs/content/index.md",
+            "npm/man/man1/npm.1",
+            "$nested/@google/genai/dist/web/index.mjs",
+            "$nested/@google/genai/dist/index.cjs",
+            "$nested/@google/genai/dist/index.mjs",
         )
-        val kept = listOf("@img/sharp-wasm32/sharp.wasm", "@letta-ai/letta-code/letta.js")
+        val kept = listOf(
+            "@img/sharp-wasm32/sharp.wasm", "@letta-ai/letta-code/letta.js",
+            "$nested/@google/genai/dist/node/index.cjs", "$nested/@google/genai/dist/node/index.mjs",
+            "$nested/openai/client.js", "$nested/openai/LICENSE.md", "npm/bin/npm-cli.js",
+        )
         val npmWorkDir = root.resolve("work")
         (excluded + kept).forEach { path ->
             npmWorkDir.resolve("node_modules/$path").apply { parentFile.mkdirs(); writeText("fixture") }

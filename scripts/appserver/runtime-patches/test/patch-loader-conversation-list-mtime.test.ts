@@ -112,13 +112,16 @@ test("lcp-conversation-list-mtime: applies exactly once on the deployed bundle a
   const bundlePath = deployedBundleOrSkip(t);
   if (!bundlePath) return;
   const bundle = readFileSync(bundlePath, "utf8");
-  assert.equal(bundle.split(REFRESH_READ).length - 1, 1, "the stock refresh read is unique in the bundle");
+  const read = bundle.includes("refreshConversationRecordFromStorage(key3) {")
+    ? REFRESH_READ.replace("readFileSync9(join22", "readFileSync26(join81")
+    : REFRESH_READ;
+  assert.equal(bundle.split(read).length - 1, 1, "the stock refresh read is unique in the bundle");
   const patched = patchLettaCodeSourceResultForTest(bundle);
   assert.equal(patched.skippedPatches, 0, "no patch may fail-open against the deployed bundle");
   assert.equal(patched.source.split(PATCH_METHOD).length - 1, 1);
-  assert.equal(patched.source.includes(REFRESH_READ), false, "the unconditional refresh read is gone");
+  assert.equal(patched.source.includes(read), false, "the unconditional refresh read is gone");
 
-  const drifted = patchLettaCodeSourceResultForTest(bundle.replace(REFRESH_READ, REFRESH_READ.replace("readFileSync9", "readFileSync10")));
+  const drifted = patchLettaCodeSourceResultForTest(bundle.replace(read, read.replace("readFileSync", "driftedRead")));
   assert.equal(patched.appliedPatches, drifted.appliedPatches + 1, "this patch is exactly one counted patch");
   assert.equal(drifted.skippedPatches, 1);
 
@@ -247,13 +250,15 @@ test("lcp-conversation-list-mtime: a drifted or duplicated anchor is skipped, ne
   if (!bundlePath) return;
   const bundle = readFileSync(bundlePath, "utf8");
   const start = bundle.indexOf("  loadConversationRecordFromDir(conversationDir) {");
-  const end = bundle.indexOf("        if (!statSync5(conversationDir).isDirectory())", start);
+  const stat = bundle.includes("refreshConversationRecordFromStorage(key3) {") ? "statSync14" : "statSync5";
+  const last = `        if (!${stat}(conversationDir).isDirectory())`;
+  const end = bundle.indexOf(last, start);
   assert.ok(start > 0 && end > start);
-  const anchor = bundle.slice(start, end + "        if (!statSync5(conversationDir).isDirectory())".length);
+  const anchor = bundle.slice(start, end + last.length);
   const baseline = patchLettaCodeSourceResultForTest(anchor);
   assert.equal(baseline.appliedPatches, 1);
   for (const input of [
-    anchor.replace("statSync5(conversationDir)", "statSync6(conversationDir)"),
+    anchor.replace(`${stat}(conversationDir)`, "driftedStat(conversationDir)"),
     anchor.replace("      if (existing && cachedJson === recordJson)\n", "      if (cachedJson === recordJson)\n"),
     anchor + "\n" + anchor,
   ]) {

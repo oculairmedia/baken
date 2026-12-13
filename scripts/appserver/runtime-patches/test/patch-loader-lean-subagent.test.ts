@@ -24,8 +24,10 @@ function buildArgs(source: string) {
   // lcp-subagent-no-tools moves the --tools decision into a helper buildSubagentArgs calls.
   const helper = source.includes("function subagentToolsArgs(") ? extract(source, "function subagentToolsArgs(") : "";
   const body = `${extract(source, "function buildSubagentArgs(")}\n${helper}`;
+  const platform = body.match(/options\.platform \?\? (platform\d+)\(\)/)?.[1];
+  assert.ok(platform, "expected a platform helper in buildSubagentArgs");
   const make = new Function(
-    "platform8", "cliPermissions", "sessionPermissions", "NO_BASE_TOOL_SUBAGENT_TYPES", "buildSubagentPrompt",
+    platform, "cliPermissions", "sessionPermissions", "NO_BASE_TOOL_SUBAGENT_TYPES", "buildSubagentPrompt",
     `${body}\nreturn buildSubagentArgs;`,
   );
   return make(
@@ -71,7 +73,10 @@ test("builtin subagents keep their arguments", () => {
 test("harnessTools none drops the injected tools; omitted keeps them", () => {
   const resolve = harnessTools(patchedSource());
   assert.deepEqual(resolve("lean-worker", config({ harnessTools: "none" })), []);
-  assert.deepEqual(resolve("general-purpose", config({})), ["SendAgentMessage", "Agent"]);
+  const stock = harnessTools(readFileSync(path!, "utf8"));
+  const expected = stock("general-purpose", config({}));
+  assert.ok(expected.includes("SendAgentMessage") && expected.includes("Agent"));
+  assert.deepEqual(resolve("general-purpose", config({})), expected);
   assert.deepEqual(resolve("lean-worker", config({ allowedTools: ["Read"] })), ["SendAgentMessage"]);
 });
 

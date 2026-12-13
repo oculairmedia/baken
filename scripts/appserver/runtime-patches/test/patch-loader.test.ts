@@ -243,10 +243,10 @@ test("patch-loader: normalizes persisted model_settings thinking", () => {
 test("patch-loader: adds local vision input for discovered Claude-style models", () => {
   const previousExperimental = process.env["LETTA_LOCAL_BACKEND_EXPERIMENTAL"];
   const input = [
-    "function registeredModelToPiModel(input) {",
+    "function registrationModelToPiModel(input2) {",
     "  return {",
-    "    id: input.model.id,",
-    "    input: input.model.input,",
+    "    id: input2.model.id,",
+    "    input: input2.model.input,",
     "  };",
     "}",
   ].join("\n");
@@ -258,11 +258,11 @@ test("patch-loader: adds local vision input for discovered Claude-style models",
     assert.match(patched, /globalThis\.__lcpFixLocalVisionInput =/);
     assert.match(
       patched,
-      /input: globalThis\.__lcpFixLocalVisionInput\(input\.providerName, input\.model\.id, input\.model\.input\),/,
+      /input: globalThis\.__lcpFixLocalVisionInput\(input2\.providerName, input2\.model\.id, input2\.model\.input\),/,
     );
 
     const helperStart = patched.indexOf("globalThis.__lcpFixLocalVisionInput =");
-    const helperEnd = patched.indexOf("\nfunction registeredModelToPiModel", helperStart);
+    const helperEnd = patched.indexOf("\nfunction registrationModelToPiModel", helperStart);
     assert.notEqual(helperStart, -1);
     assert.notEqual(helperEnd, -1);
 
@@ -467,7 +467,7 @@ test("patch-loader: converts legacy Read image tool returns before approval norm
     "  return value.every((part) => !!part && typeof part === \"object\" && (\"type\" in part) && (part.type === \"text\" && (\"text\" in part) && typeof part.text === \"string\" || part.type === \"image\" && (\"data\" in part) && typeof part.data === \"string\" && (\"mimeType\" in part) && typeof part.mimeType === \"string\"));",
     "}",
     "function coerceToolReturnContent(value) {",
-    "  if (isToolReturnContent(value))",
+    "  if (isToolReturnContent2(value))",
     "    return value;",
     "  return normalizeToolReturnText(value);",
     "}",

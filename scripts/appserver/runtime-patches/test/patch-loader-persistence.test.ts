@@ -57,19 +57,24 @@ test("patch-loader: deployed letta.js bundle receives dirty-check + clone-map de
   // letta-code >= 0.32.17 renamed the local `transcript` -> `transcript2`; the
   // loader accepts either variant, so the drift alarm counts both.
   const bulkAnchorV2 = CLONE_MAP_BULK_ANCHOR.replaceAll("transcript.messageById", "transcript2.messageById");
+  const bulkAnchorV3 = bulkAnchorV2.replace("set(key,", "set(key3,").replace(/\bmessage\b/g, "message2");
+  const bulkAnchors = [CLONE_MAP_BULK_ANCHOR, bulkAnchorV2, bulkAnchorV3];
+  const current = bundle.includes(bulkAnchorV3);
+  const message = current ? "message2" : "message";
   assert.equal(
-    bundle.split(CLONE_MAP_BULK_ANCHOR).length - 1 + bundle.split(bulkAnchorV2).length - 1,
+    bulkAnchors.reduce((n, anchor) => n + bundle.split(anchor).length - 1, 0),
     1,
     "P2 bulk anchor must be unique",
   );
   assert.equal(bundle.split(CLONE_MAP_APPEND_ANCHOR).length - 1, 1, "P2 append anchor must be unique");
-  assert.equal(bundle.split(CLONE_MAP_COMPARE_ANCHOR).length - 1, 1, "P2 compare anchor must be unique");
+  const compare = CLONE_MAP_COMPARE_ANCHOR.replace(", message)", `, ${message})`);
+  assert.equal(bundle.split(compare).length - 1, 1, "P2 compare anchor must be unique");
 
   const { source: patched, skippedPatches } = patchLettaCodeSourceResultForTest(bundle);
   assert.equal(skippedPatches, 0, "no patch may fail-open against the pinned bundle");
 
   // P1: dirty-check in place, memo helper injected, unconditional write gone.
-  assert.ok(patched.includes("if (globalThis.__lcpSysPromptJson.get(key) === json)"));
+  assert.ok(patched.includes(`if (globalThis.__lcpSysPromptJson.get(${current ? "key3" : "key"}) === json)`));
   assert.ok(patched.includes("globalThis.__lcpSysPromptJson = globalThis.__lcpSysPromptJson || new Map();"));
   // Shape, not binding numbers: the minifier renumbers those on most releases and the anchor
   // is built to tolerate it, so freezing them here would fail the next upgrade for no reason.
@@ -84,8 +89,8 @@ test("patch-loader: deployed letta.js bundle receives dirty-check + clone-map de
 
   // P2: all three sites dehydrated atomically.
   assert.ok(patched.includes(".set(entry.message.id, JSON.stringify(entry.message));"));
-  assert.ok(patched.includes("persistedMessage === JSON.stringify(message)"));
-  assert.ok(!patched.includes(CLONE_MAP_BULK_ANCHOR));
+  assert.ok(patched.includes(`persistedMessage === JSON.stringify(${message})`));
+  for (const anchor of bulkAnchors) assert.ok(!patched.includes(anchor));
   assert.ok(!patched.includes("cloneLocalMessage(entry.message)"));
   // The other cloneLocalMessage call sites (non-anchored) must be untouched.
   assert.ok(patched.includes("cloneLocalMessage("));
