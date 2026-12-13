@@ -1,6 +1,8 @@
 package com.letta.mobile.data.node.core
 
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -18,3 +20,10 @@ fun foregroundSignals(started: Flow<Boolean>): Flow<Boolean> = started.distinctU
  * network, null while there is none; desktop: whether it is connected, unknown readings left out).
  */
 fun <T> networkChangesAfterFirstReading(readings: Flow<T>): Flow<Unit> = readings.distinctUntilChanged().drop(1).map { }
+
+/** Collect a platform listener from its initial reading until the collector leaves. */
+internal fun <T> networkChangeSignals(register: (emit: (T) -> Unit) -> (() -> Unit)): Flow<Unit> =
+    networkChangesAfterFirstReading(callbackFlow<T> {
+        val unregister = register { value -> trySend(value) }
+        awaitClose { unregister() }
+    })

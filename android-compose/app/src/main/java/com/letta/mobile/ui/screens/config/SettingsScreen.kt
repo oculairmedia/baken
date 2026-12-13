@@ -35,6 +35,7 @@ import com.letta.mobile.ui.settings.BackendSettingsActions
 import com.letta.mobile.ui.settings.SavedBackends
 import com.letta.mobile.ui.settings.SettingsPageServices
 import com.letta.mobile.ui.settings.SettingsPageState
+import com.letta.mobile.ui.settings.rememberCoreNodeSettings
 import com.letta.mobile.ui.shell.ShellPageContent
 import com.letta.mobile.ui.shell.shellSettingsPage
 import com.letta.mobile.util.Telemetry
@@ -73,7 +74,7 @@ internal fun androidSettingsPage(onBack: () -> Unit, destinations: SettingsDesti
         onOpenProviders = destinations.onProviders,
         contributions = androidSettingsContributions(uiState, inputs) + pushSettingsContributions(context.backgroundPushController()) {
             backgroundDeliverySection(inputs.battery.exempt, inputs.battery.requestExemption)
-        },
+        } + rememberCoreNodeSettings(viewModel.coreNodeSettings),
     )
     val backends by viewModel.backends.collectAsStateWithLifecycle()
     val saved = SavedBackends(
@@ -127,5 +128,4 @@ private fun rememberBatteryOptimizationState(context: Context): BatteryOptimizat
         requestBatteryOptimizationExemption(context, launcher, exempt) { snackbar.dispatch(it) }
     }
 }
-
 private const val CONFIG_SAVED = "Configuration saved"

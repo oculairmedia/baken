@@ -14,6 +14,7 @@ import com.letta.mobile.data.repository.api.ISettingsRepository
 import com.letta.mobile.data.runtime.PermissionModeSettings
 import com.letta.mobile.data.settings.AppearanceSettings
 import com.letta.mobile.data.settings.ChatSettings
+import com.letta.mobile.data.settings.CoreNodeSettings
 import com.letta.mobile.data.settings.SettingValue
 import com.letta.mobile.data.settings.SettingsStatus
 import com.letta.mobile.data.settings.toSettingsStatus
@@ -99,6 +100,8 @@ class ConfigViewModel @Inject constructor(
     private val localAppServerHost: LocalAppServerHost,
     /** The default permission mode new conversations start in, for the Chat section. */
     val permissionModeSettings: PermissionModeSettings,
+    /** This device's opt-in core node: its switch and, while it runs, its diagnostics. */
+    val coreNodeSettings: CoreNodeSettings? = null,
 ) : ViewModel() {
 
     companion object {
