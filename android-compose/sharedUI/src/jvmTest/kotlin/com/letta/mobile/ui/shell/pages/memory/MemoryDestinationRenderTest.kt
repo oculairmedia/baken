@@ -45,10 +45,11 @@ class MemoryDestinationRenderTest {
     @Test
     fun externalNodesUseOnlyTheSelectedAgentsOnDemandFiles() {
         val memory = graph.pageState(MemoryGraphRenderTest.HUMAN_BLOCK)
-        val paths = externalPaths("agent-1", FILES.copy(query = "unrelated"))
+        val paths = memory.externalPaths(FILES.copy(query = "unrelated"))
         kotlin.test.assertEquals(listOf("reference/pm/checkpoint.md", "reference/pm/routing.md"), paths)
-        assertTrue(externalPaths("other", FILES).isEmpty())
-        assertTrue(externalPaths(null, FILES).isEmpty())
+        assertTrue(memory.externalPaths(FILES.copy(agentId = "other")).isEmpty())
+        assertTrue(MemoryPageState().externalPaths(FILES).isEmpty())
+        assertTrue(memory.externalPaths(FILES.copy(memfsEnabled = false)).isEmpty())
         val expanded = memory.withExternalMemory(paths)
         for (path in paths) {
             assertTrue(expanded.layout[EXTERNAL_PREFIX + path] != null)
@@ -79,7 +80,7 @@ class MemoryDestinationRenderTest {
             onViewChange = { views += it },
         )
         val explorer = MemoryExplorer()
-        val actions = binding.graphActions(externalPaths("agent-1", FILES), explorer)
+        val actions = binding.graphActions(binding.memory.externalPaths(FILES), explorer)
         actions.selectNode(EXTERNAL_PREFIX + "system/persona.md")
         assertTrue(explorer.path == null)
         actions.selectNode(EXTERNAL_PREFIX + "reference/pm/routing.md")

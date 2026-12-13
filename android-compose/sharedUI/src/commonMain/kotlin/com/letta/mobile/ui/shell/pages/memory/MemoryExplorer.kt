@@ -43,7 +43,7 @@ internal class MemoryExplorer {
 
     fun edit(binding: MemoryWorkspaceBinding) {
         val selected = path ?: return
-        if (selected !in externalPaths(binding.memory.parity.memory.selectedAgentId, binding.files)) return
+        if (selected !in binding.memory.externalPaths(binding.files)) return
         showing = false
         binding.filesActions.selectTab(MemfsTab.Files)
         binding.filesActions.openFile(selected)

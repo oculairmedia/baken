@@ -9370,15 +9370,15 @@ public final class com/letta/mobile/ui/shell/pages/memfs/MemfsPageTags {
 
 public final class com/letta/mobile/ui/shell/pages/memory/MemoryWorkspaceBinding {
 	public static final field $stable I
-	public fun <init> (Lcom/letta/mobile/data/memory/graph/MemoryPageState;Lcom/letta/mobile/data/memory/graph/MemoryPageActions;Lcom/letta/mobile/data/memory/memfs/MemfsPageState;Lcom/letta/mobile/data/memory/memfs/MemfsPageActions;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/shell/pages/memory/MemoryWorkspaceView;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/memory/MemoryPageOptions;Lcom/letta/mobile/ui/shell/pages/memfs/MemfsPageOptions;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/memory/graph/MemoryPageState;Lcom/letta/mobile/data/memory/graph/MemoryPageActions;Lcom/letta/mobile/data/memory/memfs/MemfsPageState;Lcom/letta/mobile/data/memory/memfs/MemfsPageActions;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/shell/pages/memory/MemoryWorkspaceView;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/memory/MemoryPageOptions;Lcom/letta/mobile/ui/shell/pages/memfs/MemfsPageOptions;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/memory/graph/MemoryPageState;Lcom/letta/mobile/data/memory/graph/MemoryPageActions;Lcom/letta/mobile/data/memory/memfs/MemfsPageState;Lcom/letta/mobile/data/memory/memfs/MemfsPageActions;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/ui/shell/pages/memory/MemoryWorkspaceView;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/memory/MemoryPageOptions;Lcom/letta/mobile/ui/shell/pages/memfs/MemfsPageOptions;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/memory/graph/MemoryPageState;Lcom/letta/mobile/data/memory/graph/MemoryPageActions;Lcom/letta/mobile/data/memory/memfs/MemfsPageState;Lcom/letta/mobile/data/memory/memfs/MemfsPageActions;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/ui/shell/pages/memory/MemoryWorkspaceView;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/memory/MemoryPageOptions;Lcom/letta/mobile/ui/shell/pages/memfs/MemfsPageOptions;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getFiles ()Lcom/letta/mobile/data/memory/memfs/MemfsPageState;
 	public final fun getFilesActions ()Lcom/letta/mobile/data/memory/memfs/MemfsPageActions;
 	public final fun getFilesOptions ()Lcom/letta/mobile/ui/shell/pages/memfs/MemfsPageOptions;
 	public final fun getMemory ()Lcom/letta/mobile/data/memory/graph/MemoryPageState;
 	public final fun getMemoryActions ()Lcom/letta/mobile/data/memory/graph/MemoryPageActions;
 	public final fun getMemoryOptions ()Lcom/letta/mobile/ui/memory/MemoryPageOptions;
-	public final fun getOnFilesAgentChange ()Lkotlin/jvm/functions/Function1;
+	public final fun getOnFilesAgentChange ()Lkotlin/jvm/functions/Function0;
 	public final fun getOnViewChange ()Lkotlin/jvm/functions/Function1;
 	public final fun getView ()Lcom/letta/mobile/ui/shell/pages/memory/MemoryWorkspaceView;
 }
