@@ -1,7 +1,5 @@
 package com.letta.mobile.web
 
-import com.letta.mobile.data.mailbox.client.AdminRpcMailboxClient
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -44,7 +42,6 @@ import kotlinx.coroutines.launch
 fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
     val scope = rememberCoroutineScope()
     val app = remember { WebApp(scope).also { com.letta.mobile.util.flight.recordFlightInMemory(telemetry, scope, "web") } }
-    val highContrastPreference = remember(app) { HighContrastPreference(app.storage.settings) }
     val backend = app.backend
     val workspace = rememberShellWorkspaceState(ShellDestination.Chat())
     val config = backend.config.value
@@ -74,7 +71,7 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
     val page = WebPageInputs(chat, connection, app.canvas, settings, WebPagesSession(graph, controllers, app.services, onRosterChanged))
     val header = rememberShellWorkspaceHeader(ShellWorkspaceHeaderBinding(shell.navigator, layout, webSearch(shell, page), chat.list::tab))
     val host = rememberShellWorkspaceHost(page, Triple(shell, chat.owner, chat.list.state)) { webWorkspaceHost(shell, it) }
-    CompositionLocalProvider(LocalHighContrastPreference provides highContrastPreference) {
+    CompositionLocalProvider(LocalHighContrastPreference provides remember(app) { HighContrastPreference(app.storage.settings) }) {
         HostAppearanceTheme(app.gateway.hostAppearance) {
             // letta-mobile-ckmub.17.36: the root reports the browser's pointer; the workspace turns it into the idiom.
             val pointer = rememberPrimaryPointer()
@@ -83,11 +80,8 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
                 ProvideFrameMascots(remember { RiveCanvasRenderer() }, rememberMascotRegistry(backend.agents.value)) {
                     ReportCompositionPasses("workspace root", enabled = pagePerfRequested)
                     BrowserSignInGate(config.serverUrl, hosts, WebSignInBinding) {
-                        LettaShellWorkspace(
-                            shell.workspaceState(page, header, rememberCoarseNow().value, layout.workspaceLayout()),
-                            host,
-                            mailboxClient = remember(app.gateway.adminRpc) { AdminRpcMailboxClient(app.gateway.adminRpc) },
-                        )
+                        val state = shell.workspaceState(page, header, rememberCoarseNow().value, layout.workspaceLayout())
+                        LettaShellWorkspace(state, host, mailboxClient = app.gateway.mailbox)
                     }
                 }
             }

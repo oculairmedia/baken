@@ -5,6 +5,7 @@ import com.letta.mobile.data.canvas.CanvasRelayDial
 import com.letta.mobile.data.chat.conversations.TimelineConversationChat
 import com.letta.mobile.data.chat.runtime.ChatGateway
 import com.letta.mobile.data.context.limit.AgentContextRoutes
+import com.letta.mobile.data.mailbox.client.AdminRpcMailboxClient
 import com.letta.mobile.data.memory.memfs.AppServerMemfsSource
 import com.letta.mobile.data.memory.memfs.MemfsSource
 import com.letta.mobile.data.model.Agent
@@ -99,6 +100,7 @@ class WasmAppServerClientGateway(
 
     /** The live session's `admin_rpc`. */
     val adminRpc: AdminRpcInvoker = AdminRpcInvoker.overTransport(liveTransport)
+    val mailbox: AdminRpcMailboxClient = AdminRpcMailboxClient(adminRpc)
 
     /** The provider and model catalog over the live session's `admin_rpc`, as desktop's Providers reads them; recents in the browser. */
     val modelControl: ModelControlSession = com.letta.mobile.data.repository.modelcontrol.modelControlSession(

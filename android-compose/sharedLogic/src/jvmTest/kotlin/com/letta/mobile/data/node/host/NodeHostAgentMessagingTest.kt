@@ -48,11 +48,10 @@ class NodeHostAgentMessagingTest {
 
         val result = tool.invoke(
             buildJsonObject {
+                put("operation", "send")
                 put("to", "agent-b")
                 put("body", "line one\nline \"two\"")
                 put("msg_id", "msg-fixed")
-                put("conversation_id", "conv-b")
-                put("lane", "home")
             },
             "agent-a",
         )
@@ -61,7 +60,7 @@ class NodeHostAgentMessagingTest {
         assertIs<ExternalToolResult.Success>(result)
         assertTrue(result.content.contains("\"delivered\":true"), result.content)
         assertEquals(
-            IrohAgentMessage("agent-a", "agent-b", "line one\nline \"two\"", "msg-fixed", 1_234L, conversationId = "conv-b"),
+            IrohAgentMessage("agent-a", "agent-b", "line one\nline \"two\"", "msg-fixed", 1_234L),
             message,
         )
         assertEquals("ids", paths.identityDir)

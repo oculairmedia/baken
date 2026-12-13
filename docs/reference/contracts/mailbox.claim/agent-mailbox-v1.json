@@ -1,0 +1,25 @@
+{
+  "method": "mailbox.claim",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/MailboxAdminHandlers.kt",
+  "cases": [
+    {
+      "name": "missing-handling-conversation",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {
+        "agentId": "agent-a"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "handlingConversationId required"
+      }
+    }
+  ]
+}

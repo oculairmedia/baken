@@ -66,9 +66,12 @@ internal object IrohAdminOwnershipMatrix {
      * Owners whose service the gate does not inject. letta-mobile-cdgpr.7: `plugin_host` is the JVM
      * wrapper's plugin runtime (`--plugins=on`); without it `plugins.*` answer capability_unavailable.
      */
-    val BOUNDED_SERVICE_OWNERS: Set<String> = setOf("admin_rest_service", "vibesync_service", PLUGIN_HOST_OWNER)
+    val BOUNDED_SERVICE_OWNERS: Set<String> = setOf("admin_rest_service", "vibesync_service", PLUGIN_HOST_OWNER, MAILBOX_STORE_OWNER)
 
     const val PLUGIN_HOST_OWNER: String = "plugin_host"
+
+    /** The host mailbox store (#2986); without one, mailbox.* answer capability_unavailable. */
+    const val MAILBOX_STORE_OWNER: String = "mailbox_store"
 
     /** letta-mobile-cdgpr.7: the methods the plugin host serves when one is injected. */
     fun pluginHostMethods(): List<String> = operations

@@ -1,6 +1,7 @@
 package com.letta.mobile.data.meridian
 
 import com.letta.mobile.data.canvas.CanvasToolContract
+import com.letta.mobile.data.controller.extras.CustomIrohMessagingTool
 import com.letta.mobile.data.controller.extras.ExternalToolResult
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -49,7 +50,12 @@ class MeridianParityTest {
             """{"width_px":393,"height_px":852,"density":3.0}""",
         ),
         Case(listOf("agents", "find", "Bob"), null, "agent_discover", """{"query":"Bob"}"""),
-        Case(listOf("agent-message", "send", "agent-bob", "--body", "hi there"), null, "agent_message_send", """{"to":"agent-bob","body":"hi there"}"""),
+        Case(
+            listOf("agent-message", "send", "agent-bob", "--body", "hi there"),
+            null,
+            CustomIrohMessagingTool.TOOL_NAME,
+            """{"operation":"send","to":"agent-bob","body":"hi there"}""",
+        ),
         Case(listOf("plugin", "letta.example", "start"), """{"label":"x"}""", "example_start", """{"label":"x"}"""),
         Case(listOf("tool", "device_action"), """{"action":"device.catalog"}""", "device_action", """{"action":"device.catalog"}"""),
     )

@@ -30,7 +30,9 @@ class InterAgentConversationPickerTest {
             Conversation(ConversationId("inbox"), agent, lastMessageAt = "2020-01-01", tags = listOf("lane:inbox")),
         )
         val states = rows.map { IrohAgentMessageRouter.ConversationState(it, false) }
-        val decision = IrohAgentMessageRouter("target").route("sender", "m", states)
+        // Default sends now go to the mailbox; the picker mirrors the explicit inbox lane.
+        val inboxLane = IrohAgentMessageRouter.InboundAddress(lane = "inbox")
+        val decision = IrohAgentMessageRouter("target").route("sender", "m", states, inboxLane)
         assertEquals(
             (decision as IrohAgentMessageRouter.RoutingDecision.Deliver).conversationId,
             pickOtherAgentConversation(Repo(rows), agent),

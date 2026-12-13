@@ -93,8 +93,7 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
             ShellPluginViews(context.core.bootstrap.dataBindings.pluginViews) {
             LettaShellWorkspace(
                 state = LettaShellWorkspaceState(
-                    header = header.state,
-                    navigation = desktopWorkspaceNavigation(context, frame),
+                    header = header.state, navigation = desktopWorkspaceNavigation(context, frame),
                     layout = layout.controller.workspaceLayout(layout.reducedMotion, forceCompact = phone != null),
                 ),
                 mailboxClient = context.core.bootstrap.dataBindings.modelControlRpc?.let(::AdminRpcMailboxClient),
@@ -108,8 +107,7 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
                     val chatOptions = context.desktopChatOptionsActions(dialogs) { fontScaleSetter.value(it) }
                     LettaShellWorkspaceHost(
                         desktopWorkspaceActions(context, currentFrame, deleteBehaviorState, chatOptions),
-                        desktopWorkspaceSlots(context, currentFrame),
-                        ShellWindowChrome.Hoisted { hoistedHeader.value(it) },
+                        desktopWorkspaceSlots(context, currentFrame), ShellWindowChrome.Hoisted { hoistedHeader.value(it) },
                         drawer, ShellWorkspaceEvents(onWindowWidthChanged, shortcuts),
                         conversationLanes = context.core.sessionGraph.value.conversationLanes,
                         objectPins = context.panels.libraries.home.objectPins,

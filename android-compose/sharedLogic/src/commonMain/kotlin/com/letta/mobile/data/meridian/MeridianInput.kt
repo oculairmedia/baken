@@ -117,6 +117,7 @@ internal class MeridianInputBuilder(private val command: MeridianCommand) {
             if (existing != null && existing != value) throw MeridianProblemException(MeridianInputProblem.GivenTwice(property))
             merged[property.name] = value
         }
+        command.fixed.forEach { (name, value) -> merged[name] = JsonPrimitive(value) }
         JsonObject(merged)
     }
 

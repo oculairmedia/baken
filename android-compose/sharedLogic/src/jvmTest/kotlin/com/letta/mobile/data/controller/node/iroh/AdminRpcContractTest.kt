@@ -61,7 +61,11 @@ class AdminRpcContractTest {
                 toolMethods() +
                 miscMethods() +
                 workspaceMethods() +
-                pluginMethods()
+                pluginMethods() +
+                mailboxMethods()
+
+        /** Durable agent mailbox routes, capability_unavailable without a host mailbox store. */
+        fun mailboxMethods() = setOf("mailbox.list", "mailbox.read", "mailbox.claim")
 
         /** letta-mobile-cdgpr.7: the plugin host's routes, capability_unavailable without one. */
         fun pluginMethods() = setOf(

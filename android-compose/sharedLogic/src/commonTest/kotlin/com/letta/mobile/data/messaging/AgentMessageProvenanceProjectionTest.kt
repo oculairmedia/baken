@@ -86,6 +86,17 @@ class AgentMessageProvenanceProjectionTest {
     }
 
     @Test
+    fun `projectOutbound reads agent_mailbox sends and skips its other operations`() {
+        val send = projectOutbound(
+            toolName = "agent_mailbox",
+            argumentsJson = """{"operation":"send","to":"agent-b","body":"hi"}""",
+            resultJson = deliveredResult("msg-1", "agent-b"),
+        )
+        assertEquals(AgentMessageDeliveryState.RECEIVER_CONFIRMED, send?.deliveryState)
+        assertNull(projectOutbound(toolName = "agent_mailbox", argumentsJson = """{"operation":"list","to":"agent-b"}"""))
+    }
+
+    @Test
     fun `projectOutbound returns null when fromAgentId is unknown`() {
         val provenance = projectOutbound(
             fromAgentId = null,

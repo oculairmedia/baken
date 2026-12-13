@@ -190,6 +190,7 @@ class WireContractsTest {
             ),
             AdminRpcNativeSources::class.java to setOf(
                 "nativeClient", "localBackendDir", "skillsListing", "slashCommands", "modelExposureFile", "wrapperRecords",
+                "mailboxStore",
             ),
             AdminRpcPairing::class.java to setOf("pairingService", "pairingQr"),
             AdminRpcNotifications::class.java to setOf("agentChanges", "conversationChanges", "turnIdentity", "permissionModes"),
@@ -443,6 +444,7 @@ class WireContractsTest {
                     wrapperRecords = com.letta.mobile.data.controller.node.iroh.records.FileWrapperRecordStore(
                         File(dir, "wrapper-records.json").toPath(),
                     ),
+                    mailboxStore = com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore(File(dir, "mailbox")),
                 ),
                 notifications = AdminRpcNotifications(
                     agentChanges = AgentChangeNotifier(plugins.scope),

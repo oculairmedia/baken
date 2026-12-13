@@ -95,7 +95,8 @@ class MeridianHelpTest {
     fun agentMessageSchemaListsAddressingAndCorrelation() = runTest {
         val response = run("schema", "agent-message", "send")
         assertEquals(MeridianExit.OK, response.exitCode)
-        listOf("lane", "conversation_id", "correlation").forEach { assertTrue("\"$it\"" in response.stdout) }
+        // Mailbox sends address agents only: no lane or conversation_id since the agent_mailbox tool.
+        listOf("to", "msg_id", "correlation").forEach { assertTrue("\"$it\"" in response.stdout) }
     }
 
     @Test

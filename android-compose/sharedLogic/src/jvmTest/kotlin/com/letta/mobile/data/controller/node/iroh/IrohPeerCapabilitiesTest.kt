@@ -55,6 +55,8 @@ class IrohPeerCapabilitiesTest {
             "pair.peer.set_capabilities", "pair.peer.set_agents", "pair.peer.revoke",
             "plugins.list", "plugins.inspect", "plugins.install", "plugins.consent",
             "plugins.enable", "plugins.disable", "plugins.remove", "plugins.disableAll",
+            // Mailbox routes check agent scope themselves; no narrower peer tier is granted yet.
+            "mailbox.list", "mailbox.read", "mailbox.claim",
         )
         assertEquals(
             intentionalAdmin,

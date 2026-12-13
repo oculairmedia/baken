@@ -38,7 +38,8 @@
       "obsolete",
       "local_backend_store",
       "plugin_host",
-      "beads_service"
+      "beads_service",
+      "mailbox_store"
     ],
     "authorization_classes": [
       "admin_read",
@@ -75,7 +76,8 @@
       "controller_native",
       "capability_unavailable",
       "plugin_host",
-      "beads_http"
+      "beads_http",
+      "mailbox_store"
     ],
     "post_shim_fallbacks": [
       "none",
@@ -3419,7 +3421,10 @@
       "production_first_route": "controller_native",
       "post_shim_owner": "controller_native",
       "post_shim_fallback": "deny_fail_closed"
-    }
+    },
+    {"method": "mailbox.list", "handler": "MailboxAdminHandlers.kt", "current_backend": "host-owned durable agent mailbox (AgentMailboxStore); capability_unavailable without a host mailbox store", "owner": "mailbox_store", "public_contract": "docs/reference/contracts/mailbox/mailbox-v1.md", "authorization_class": "admin_read", "data_store": "controller_state_file", "fallback": "none", "migration_slice": "none", "notes": "Durable agent mailbox (#2986): one folder (inbox, sent, awaiting) of an authorized agent's mailbox. No letta-code writer; admin.full until a narrower peer tier is decided.", "production_first_route": "mailbox_store", "post_shim_owner": "mailbox_store", "post_shim_fallback": "none"},
+    {"method": "mailbox.read", "handler": "MailboxAdminHandlers.kt", "current_backend": "host-owned durable agent mailbox (AgentMailboxStore); capability_unavailable without a host mailbox store", "owner": "mailbox_store", "public_contract": "docs/reference/contracts/mailbox/mailbox-v1.md", "authorization_class": "admin_read", "data_store": "controller_state_file", "fallback": "none", "migration_slice": "none", "notes": "Durable agent mailbox (#2986): one item by msgId and sender, agent-scoped. No letta-code writer; admin.full until a narrower peer tier is decided.", "production_first_route": "mailbox_store", "post_shim_owner": "mailbox_store", "post_shim_fallback": "none"},
+    {"method": "mailbox.claim", "handler": "MailboxAdminHandlers.kt", "current_backend": "host-owned durable agent mailbox (AgentMailboxStore); capability_unavailable without a host mailbox store", "owner": "mailbox_store", "public_contract": "docs/reference/contracts/mailbox/mailbox-v1.md", "authorization_class": "admin_write", "data_store": "controller_state_file", "fallback": "none", "migration_slice": "none", "notes": "Durable agent mailbox (#2986): the recipient binds an item to a handling conversation it owns. No letta-code writer; admin.full until a narrower peer tier is decided.", "production_first_route": "mailbox_store", "post_shim_owner": "mailbox_store", "post_shim_fallback": "none"}
   ],
   "unsupported_native_operations": [
     {
