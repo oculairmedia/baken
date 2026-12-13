@@ -13,6 +13,8 @@ import com.letta.mobile.ui.components.LocalObjectVerbs
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import com.letta.mobile.ui.theme.tokens.LocalLettaReducedMotion
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -256,8 +258,9 @@ private fun ColumnScope.ShellRailOrbList(entries: List<ShellRailEntry>, actions:
 /** Fades whichever edge of the rail list has more to scroll to (about one orb's worth). */
 @Composable
 fun Modifier.railScrollFades(listState: LazyListState): Modifier {
-    val top by animateFloatAsState(if (listState.canScrollBackward) 1f else 0f, tween(FADE_MS), label = "railTopFade")
-    val bottom by animateFloatAsState(if (listState.canScrollForward) 1f else 0f, tween(FADE_MS), label = "railBottomFade")
+    val fade = if (LocalLettaReducedMotion.current) snap<Float>() else tween<Float>(FADE_MS)
+    val top by animateFloatAsState(if (listState.canScrollBackward) 1f else 0f, fade, label = "railTopFade")
+    val bottom by animateFloatAsState(if (listState.canScrollForward) 1f else 0f, fade, label = "railBottomFade")
     return lettaFadingEdges(top, bottom, LettaDimens.Space.xxl, LettaDimens.Space.xxl)
 }
 

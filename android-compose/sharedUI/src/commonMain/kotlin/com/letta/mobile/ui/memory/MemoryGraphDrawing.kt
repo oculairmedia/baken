@@ -110,7 +110,9 @@ private fun edgeLook(frame: GraphFrame, edge: MemoryGraphEdge): EdgeLook {
         return EdgeLook(far.copy(alpha = GraphDimens.FOCUSED_EDGE_ALPHA), 1f, GraphDimens.edgeFocused)
     }
     val alpha = if (frame.focusId != null) GraphDimens.DIMMED_EDGE_ALPHA else 1f
-    return EdgeLook(palette.edge, alpha, GraphDimens.edge)
+    return if (edge.toId.startsWith("external-memory:")) {
+        EdgeLook(palette.edge, alpha * 0.65f, GraphDimens.edge * 0.7f)
+    } else EdgeLook(palette.edge, alpha, GraphDimens.edge)
 }
 
 private fun bowControl(from: Offset, to: Offset): Offset {
