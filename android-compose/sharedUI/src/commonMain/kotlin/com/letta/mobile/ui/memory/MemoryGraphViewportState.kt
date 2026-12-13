@@ -44,6 +44,19 @@ class MemoryGraphViewportState internal constructor(
     internal var compact: Boolean = false
 
     private var userMoved = false
+    internal var showDetails by mutableStateOf(false)
+        private set
+    private var fitScale = limits.fitMaxScale
+    private var beforeSelection: MemoryGraphViewport? = null
+
+    internal fun rememberSelectionOrigin() {
+        if (beforeSelection == null) beforeSelection = viewport
+    }
+
+    internal fun restoreSelectionOrigin() {
+        beforeSelection?.let { viewport = it }
+        beforeSelection = null
+    }
     private var fittedLayout: MemoryGraphLayout? = null
 
     /** Refit when the layout or the canvas size changes, unless the user has taken over. */
@@ -51,7 +64,8 @@ class MemoryGraphViewportState internal constructor(
         val newLayout = layout !== fittedLayout
         val resized = canvasSize != size
         size = canvasSize
-        if (newLayout) userMoved = false
+        if (newLayout && !showDetails && !preserveZoom) userMoved = false
+        if (newLayout) preserveZoom = false
         if (shouldRefit(newLayout, resized)) fit(layout)
     }
 
@@ -61,11 +75,20 @@ class MemoryGraphViewportState internal constructor(
         return changed && !userMoved
     }
 
+    internal fun fitIfUntouched(live: MemoryGraphLayout) {
+        if (!userMoved && !live.isEmpty) {
+            viewport = framing(live.bounds)
+            fitScale = viewport.scale
+        }
+    }
+
     fun fit(layout: MemoryGraphLayout) {
         fittedLayout = layout
         userMoved = false
         if (layout.isEmpty) return
         viewport = framing(layout.bounds)
+        fitScale = viewport.scale
+        showDetails = false
     }
 
     /** The viewport that fits [bounds] (layout space) in the canvas minus [insets]. */
@@ -81,11 +104,22 @@ class MemoryGraphViewportState internal constructor(
     fun transform(centroid: Offset, pan: Offset, zoom: Float) {
         userMoved = true
         viewport = viewport.zoomAbout(centroid.toPoint(), zoom, limits).panBy(pan.x, pan.y)
+        updateDetailLevel()
     }
 
     fun zoomBy(factor: Float) {
         userMoved = true
         viewport = viewport.zoomAbout(MemoryGraphPoint(size.width / 2f, size.height / 2f), factor, limits)
+        updateDetailLevel()
+    }
+
+    private var preserveZoom = false
+
+    private fun updateDetailLevel() {
+        // Hysteresis prevents small pinch corrections from repeatedly rebuilding the graph.
+        val next = viewport.scale >= fitScale * (if (showDetails) 1.25f else 1.7f)
+        if (next != showDetails) preserveZoom = true
+        showDetails = next
     }
 
     /**
@@ -122,6 +156,15 @@ internal fun Offset.toPoint(): MemoryGraphPoint = MemoryGraphPoint(x, y)
 
 @Composable
 fun rememberMemoryGraphViewportState(): MemoryGraphViewportState {
+    LocalGraphSession.current?.let { return it.viewport }
+    return rememberStandaloneViewport()
+}
+
+internal class GraphSession(val viewport: MemoryGraphViewportState, val live: MemoryGraphLiveLayout = MemoryGraphLiveLayout())
+internal val LocalGraphSession = androidx.compose.runtime.staticCompositionLocalOf<GraphSession?> { null }
+
+@Composable
+internal fun rememberStandaloneViewport(): MemoryGraphViewportState {
     val density = LocalDensity.current
     return remember(density.density) {
         MemoryGraphViewportState(

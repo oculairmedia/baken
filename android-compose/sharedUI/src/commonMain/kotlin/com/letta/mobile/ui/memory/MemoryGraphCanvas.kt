@@ -82,10 +82,15 @@ internal fun MemoryGraphCanvas(
     val minTouchPx = MemoryGraphNodeMetrics.MIN_TOUCH_RADIUS * density.density
     var hoveredId by remember { mutableStateOf<String?>(null) }
     val current by rememberUpdatedState(params)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val hit = remember(viewportState) {
         { point: Offset -> current.nodeAt(point, viewportState.viewport, minTouchPx) }
     }
-    LaunchedEffect(params.layout) { viewportState.sync(params.layout, viewportState.size) }
+    val settled = params.live.settledLayout
+    LaunchedEffect(params.layout, settled) {
+        viewportState.sync(params.layout, viewportState.size)
+        if (settled != null) viewportState.fitIfUntouched(settled)
+    }
     Canvas(
         modifier = modifier
             .clipToBounds()
@@ -94,7 +99,15 @@ internal fun MemoryGraphCanvas(
             .nodeDrag(viewportState, hit) { current.live }
             // Keyed on the viewport holder and reading [current]: a reload must not restart
             // (and drop) an in-flight tap. No onDoubleTap: it would hold every tap for the timeout.
-            .pointerInput(viewportState) { detectTapGestures { offset -> current.onNodeTap(hit(offset)) } }
+            .pointerInput(viewportState, haptics) {
+                detectTapGestures { offset ->
+                    val id = hit(offset)
+                    if (id != null && current.compact) {
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    }
+                    current.onNodeTap(id)
+                }
+            }
             .pointerHoverIcon(if (hoveredId != null) PointerIcon.Hand else PointerIcon.Default)
             .semantics { contentDescription = "Memory graph, ${params.view.nodes.size} nodes" },
     ) {

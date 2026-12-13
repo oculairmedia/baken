@@ -4,6 +4,8 @@ import com.letta.mobile.ui.components.LocalObjectVerbs
 import com.letta.mobile.ui.components.ObjectVerbMenus
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -30,6 +32,7 @@ import com.letta.mobile.ui.components.choice.LettaSegmentedChoice
 import com.letta.mobile.ui.components.choice.LettaSegmentedControl
 import com.letta.mobile.ui.components.foundation.LettaMenuItem
 import com.letta.mobile.ui.components.motion.LettaPanelMotion
+import com.letta.mobile.ui.theme.tokens.LocalLettaReducedMotion
 import com.letta.mobile.ui.components.list.RosterActions
 import com.letta.mobile.ui.components.list.RosterLayout
 import com.letta.mobile.ui.components.list.RosterList
@@ -124,7 +127,12 @@ internal fun canvasesLine(sections: List<RosterSection<ShellPanelItem>>): Int =
 @Composable
 internal fun ShellPanelLibrarySlot(state: ShellAgentPanelState, actions: ShellAgentPanelActions, modifier: Modifier = Modifier) {
     Box(modifier) {
-        AnimatedVisibility(visible = !state.home, enter = LibraryEnter, exit = LibraryExit) {
+        val reduced = LocalLettaReducedMotion.current
+        AnimatedVisibility(
+            visible = !state.home,
+            enter = if (reduced) EnterTransition.None else LibraryEnter,
+            exit = if (reduced) ExitTransition.None else LibraryExit,
+        ) {
             Column(Modifier.fillMaxSize()) { ShellPanelLibrary(state, actions) }
         }
     }
@@ -180,7 +188,12 @@ internal fun ColumnScope.ShellPanelLibrary(state: ShellAgentPanelState, actions:
  */
 @Composable
 private fun ColumnScope.ShellLibraryFilter(state: ShellAgentPanelState, actions: ShellAgentPanelActions) {
-    AnimatedVisibility(visible = !state.conversationsPage, enter = FilterEnter, exit = FilterExit) {
+    val reduced = LocalLettaReducedMotion.current
+    AnimatedVisibility(
+        visible = !state.conversationsPage,
+        enter = if (reduced) EnterTransition.None else FilterEnter,
+        exit = if (reduced) ExitTransition.None else FilterExit,
+    ) {
         LettaSegmentedControl(
             choice = LettaSegmentedChoice(
                 segments = ShellArchiveFilter.entries.map { LettaSegment(key = it.name, label = it.label) },

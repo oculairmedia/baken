@@ -7,10 +7,15 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import com.letta.mobile.data.shell.ShellPageKind
+import com.letta.mobile.data.shell.ShellSettingsSection
+import com.letta.mobile.ui.settings.SettingsAnchors
+import com.letta.mobile.ui.settings.SettingsPageTags
 import java.io.File
 import javax.imageio.ImageIO
 import kotlinx.serialization.json.Json
@@ -84,6 +89,13 @@ class UiAuditCaptureTest {
             }
             repeat(SETTLE_FRAMES) { mainClock.advanceTimeBy(FRAME_MILLIS) }
             if (screen.settleMillis > 0) mainClock.advanceTimeBy(screen.settleMillis)
+            if (screen.route == "settings") {
+                ShellSettingsSection.entries.find { it.name.lowercase() == screen.state }?.let { section ->
+                    val tag = if (section == ShellSettingsSection.Pairing) SettingsPageTags.PAIRING
+                    else SettingsPageTags.GROUP_PREFIX + SettingsAnchors.groupOf(section).name
+                    onNodeWithTag(tag).assertIsDisplayed()
+                }
+            }
             val name = "${screen.route}__${screen.state}__${viewport.name}.png"
             ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", pngDir.resolve(name))
             val (actions, texts) = readSemantics(

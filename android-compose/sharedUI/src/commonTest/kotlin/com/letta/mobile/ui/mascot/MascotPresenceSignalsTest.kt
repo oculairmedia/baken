@@ -94,20 +94,37 @@ class MascotPresenceSignalsTest {
         rig.publish(assistant())
         rig.publish(lifecycle(RuntimeRunStatus.Completed))
         assertEquals(
-            listOf(AvatarReaction.SENT, AvatarReaction.TOOL_START, AvatarReaction.TOOL_DONE, AvatarReaction.RUN_DONE),
+            listOf(AvatarReaction.SENT, AvatarReaction.TOOL_START, AvatarReaction.RUN_DONE),
             rig.runtime.reactions,
         )
         assertEquals(
             listOf(
                 AvatarState.THINKING,
                 AvatarState.WORKING,
-                AvatarState.THINKING,
                 AvatarState.SPEAKING,
                 AvatarState.IDLE,
                 AvatarState.SUCCESS,
             ),
             rig.entered,
         )
+    }
+
+    @Test
+    fun spacedCommandsStayInOneWorkingPoseUntilTheReply() {
+        val rig = rig()
+        rig.publish(send(), lifecycle(RuntimeRunStatus.Started))
+        repeat(6) { index ->
+            val id = ToolCallId("command-$index")
+            rig.publish(toolCall(id))
+            rig.director.tick(2f)
+            rig.publish(toolReturn(id))
+            rig.director.tick(3f)
+            assertEquals(AvatarState.WORKING, rig.director.state)
+        }
+        assertEquals(listOf(AvatarState.THINKING, AvatarState.WORKING), rig.entered)
+        assertEquals(listOf(AvatarReaction.SENT, AvatarReaction.TOOL_START), rig.runtime.reactions)
+        rig.publish(assistant())
+        assertEquals(AvatarState.SPEAKING, rig.director.state)
     }
 
     @Test

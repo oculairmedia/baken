@@ -90,7 +90,7 @@ class MemoryWorkspacePageTest {
     fun onAPhoneFilesSaysFilesOnceWithTheFilterUnderTheModeSwitchAndNoRefreshButton() = runComposeUiTest {
         show(MemoryWorkspaceView.Files)
 
-        onAllNodesWithText("Files").assertCountEquals(1)
+        onAllNodesWithText("List").assertCountEquals(1)
         onNodeWithText("Current").assertExists()
         onNodeWithText("History").assertExists()
         onAllNodesWithContentDescription("Refresh").assertCountEquals(0)

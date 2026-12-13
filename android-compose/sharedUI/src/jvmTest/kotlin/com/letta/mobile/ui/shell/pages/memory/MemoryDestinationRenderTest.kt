@@ -2,6 +2,10 @@
 
 package com.letta.mobile.ui.shell.pages.memory
 
+import com.letta.mobile.ui.memory.EXTERNAL_PREFIX
+import com.letta.mobile.ui.memory.TOPIC_PREFIX
+import com.letta.mobile.ui.memory.withExternalMemory
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,6 +41,54 @@ import kotlin.test.assertTrue
  */
 class MemoryDestinationRenderTest {
     private val graph = MemoryGraphRenderTest()
+
+    @Test
+    fun externalNodesUseOnlyTheSelectedAgentsOnDemandFiles() {
+        val memory = graph.pageState(MemoryGraphRenderTest.HUMAN_BLOCK)
+        val paths = externalPaths("agent-1", FILES.copy(query = "unrelated"))
+        kotlin.test.assertEquals(listOf("reference/pm/checkpoint.md", "reference/pm/routing.md"), paths)
+        assertTrue(externalPaths("other", FILES).isEmpty())
+        assertTrue(externalPaths(null, FILES).isEmpty())
+        val expanded = memory.withExternalMemory(paths)
+        for (path in paths) {
+            assertTrue(expanded.layout[EXTERNAL_PREFIX + path] != null)
+            assertTrue(expanded.view.edges.any { it.fromId == "agent:agent-1" && it.toId == EXTERNAL_PREFIX + path })
+        }
+        val large = memory.withExternalMemory(List(500) { "reference/$it.md" })
+        kotlin.test.assertEquals(memory.view.nodes.size + 1, large.view.nodes.size)
+        assertTrue(large.view.nodes.last().id == TOPIC_PREFIX + "reference/")
+        val zoomed = memory.withExternalMemory(List(500) { "reference/$it.md" }, detail = true)
+        kotlin.test.assertEquals(memory.view.nodes.size + 33, zoomed.view.nodes.size)
+        assertTrue(zoomed.view.node(EXTERNAL_PREFIX + "reference/0.md") != null)
+        assertTrue(zoomed.view.node(EXTERNAL_PREFIX) != null)
+    }
+
+    @Test
+    fun selectingExternalMemoryOpensOnlyTheListedPath() {
+        val opened = mutableListOf<String>()
+        val views = mutableListOf<MemoryWorkspaceView>()
+        val binding = MemoryWorkspaceBinding(
+            memory = graph.pageState(MemoryGraphRenderTest.HUMAN_BLOCK),
+            memoryActions = graph.actions(),
+            files = FILES,
+            filesActions = object : MemfsPageActions by filesActions() {
+                override fun openFile(path: String) { opened += path }
+            },
+            onFilesAgentChange = {},
+            view = MemoryWorkspaceView.Blocks,
+            onViewChange = { views += it },
+        )
+        val explorer = MemoryExplorer()
+        val actions = binding.graphActions(externalPaths("agent-1", FILES), explorer)
+        actions.selectNode(EXTERNAL_PREFIX + "system/persona.md")
+        assertTrue(explorer.path == null)
+        actions.selectNode(EXTERNAL_PREFIX + "reference/pm/routing.md")
+        assertTrue(views.isEmpty() && opened.isEmpty())
+        kotlin.test.assertEquals("reference/pm/routing.md", explorer.path)
+        explorer.edit(binding)
+        kotlin.test.assertEquals(listOf("reference/pm/routing.md"), opened)
+        kotlin.test.assertEquals(listOf(MemoryWorkspaceView.Files), views)
+    }
 
     @Test
     fun rendersBlocksAndFilesAtEveryWidth() {

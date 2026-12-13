@@ -59,6 +59,16 @@ import kotlin.time.Instant
  * bottom-left corner; a dragged mascot goes back to the sim when let go; a tap shows its stats.
  */
 class HomeGreetingTest {
+    @Test
+    fun runningFleetIsNotQuietEvenOutsideTheVisibleCast() {
+        val planner = FleetAgentStat("p", "Planner", null, 1, null, true, emptyList())
+        val cast = GreetingCast(listOf(HomeAgentRef("p", "Planner")), fleet = listOf(planner))
+        assertEquals(GreetingMood.WORKING, cast.statusAgents { GreetingMood.IDLE }.single().mood)
+        assertEquals(GreetingMood.WAITING, cast.statusAgents { GreetingMood.WAITING }.single().mood)
+        val hidden = cast.copy(agents = emptyList()).statusAgents { GreetingMood.IDLE }
+        assertEquals("Planner is on it", com.letta.mobile.data.home.greeting.greetingStatusLine(hidden))
+    }
+
     private val pool = (1..GREETING_POOL).map { HomeAgentRef("agent-$it", "Agent $it") }
     private val updates = pool.withIndex().associate { (index, agent) -> agent.id to (index * UPDATE_SPREAD) % GREETING_POOL }
 

@@ -154,7 +154,13 @@ internal fun rememberSettingsPageModel(state: SettingsPageState, services: Setti
     val anchors = remember { mutableStateMapOf<SettingsGroup, Int>() }
     val anchor = remember { BringIntoViewRequester() }
     val afterFirstFrame = rememberAfterFirstFrame()
-    LaunchedEffect(state.section, afterFirstFrame) { state.section?.takeIf { afterFirstFrame }?.let { anchor.bringIntoView() } }
+    LaunchedEffect(state.section, afterFirstFrame) {
+        if (state.section != null && afterFirstFrame) {
+            // The deferred groups need a layout pass before their bounds are available.
+            withFrameNanos { }
+            anchor.bringIntoView()
+        }
+    }
     val target = pending?.let { anchors[it] }
     LaunchedEffect(pending, target) {
         target?.let {
