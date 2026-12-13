@@ -14,6 +14,8 @@
 //! - one actor per agent log ([`actor`]): the holder's exporter and checkpoints, the feed
 //!   journal, the move pipeline on both sides, failover through placement's evaluator, fencing
 //!   (F4) and the fenced report, and the projection's materialize-and-install on takeover;
+//! - the catalog placement copy: the holder writes its `epoch_open` record into the agent's
+//!   catalog document, and [`Node::catalog_placements`] lists agents with their verified holders;
 //! - the [`RuntimeHost`] that supervises letta-code, implemented outside the core.
 //!
 //! [`info`] builds node.info and the I6 runtime parity string.
@@ -21,6 +23,7 @@
 pub mod actor;
 mod backend_lease;
 mod blob;
+mod catalog_copy;
 pub mod clock;
 pub mod host;
 pub mod info;

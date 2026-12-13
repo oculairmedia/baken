@@ -13,7 +13,7 @@ use core_proto::{ConversationId, Epoch};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use crate::canonical::{bytes_json, write_map};
+use crate::canonical::{bytes_json, canonical_view, write_map};
 use crate::error::CatalogError;
 use crate::ids::{DocClass, DocUrl};
 use crate::model::{
@@ -453,6 +453,33 @@ pub fn put_placement<T: Transactable>(
     value.insert("copiedBy".into(), json!(copy.copied_by));
     put_atomic(doc, &automerge::ROOT, "", "placement", &value)?;
     Ok(())
+}
+
+/// Writes `copy` unless the document already holds a verified copy at or above the epoch `copy`
+/// proves (§6.1: a writer never writes below the verified copy it holds). The check reads the
+/// document in the same transaction, so two writers on one replica cannot pass it on a stale view.
+/// Returns whether it wrote.
+///
+/// # Errors
+///
+/// [`CatalogError::Schema`] when the document has no `agentId` or `copy` does not verify for it;
+/// a refused value or an Automerge error.
+pub fn advance_placement<T: Transactable>(
+    doc: &mut T,
+    copy: &PlacementCopy,
+) -> Result<bool, CatalogError> {
+    let root = canonical_view(doc);
+    let agent = root["agentId"]
+        .as_str()
+        .ok_or_else(|| CatalogError::Schema("an agent document has an agentId".into()))?;
+    let ours = copy.verify(agent).ok_or_else(|| {
+        CatalogError::Schema(format!("placement copy for {agent} does not verify"))
+    })?;
+    if crate::view::verified_placement(&root).is_some_and(|held| held >= ours) {
+        return Ok(false);
+    }
+    put_placement(doc, copy)?;
+    Ok(true)
 }
 
 /// Creates a session-tree node. Its `forkPoint` and `createdBy` are atomic sub-objects; the other
