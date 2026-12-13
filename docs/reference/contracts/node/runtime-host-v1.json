@@ -1,0 +1,135 @@
+{
+  "contract": "runtime-host-v1",
+  "runtime_info": [
+    {
+      "name": "boot_summary_with_digest",
+      "host": {
+        "letta_code_version": "0.34.70",
+        "boot_summary": "[letta-code-patch] lcp-patches applied=2 skipped=0 ids_sha256=95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+        "models": ["profile/fast", "profile/main"]
+      },
+      "runtime_info": {
+        "letta_code_version": "0.34.70",
+        "patch_ids": null,
+        "patches_applied": 2,
+        "patches_skipped": 0,
+        "patch_ids_sha256": "95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+        "models": ["profile/fast", "profile/main"]
+      },
+      "parity": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "runtime_patches": {
+        "source": "boot_line",
+        "applied": 2,
+        "skipped": 0,
+        "patch_ids_sha256": "95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5"
+      }
+    },
+    {
+      "name": "loader_without_digest",
+      "host": {
+        "letta_code_version": "0.34.70",
+        "boot_summary": "lcp-patches applied=36 skipped=1",
+        "models": []
+      },
+      "runtime_info": {
+        "letta_code_version": "0.34.70",
+        "patch_ids": null,
+        "patches_applied": 36,
+        "patches_skipped": 1,
+        "patch_ids_sha256": null,
+        "models": []
+      },
+      "parity": "letta-code@0.34.70+lcp:unknown",
+      "runtime_patches": {"source": "boot_line", "applied": 36, "skipped": 1, "patch_ids_sha256": null}
+    },
+    {
+      "name": "no_loader",
+      "host": {"letta_code_version": "0.34.70", "boot_summary": null, "models": []},
+      "runtime_info": {
+        "letta_code_version": "0.34.70",
+        "patch_ids": null,
+        "patches_applied": null,
+        "patches_skipped": null,
+        "patch_ids_sha256": null,
+        "models": []
+      },
+      "parity": "letta-code@0.34.70+lcp:unknown",
+      "runtime_patches": {"source": "unknown", "applied": null, "skipped": null, "patch_ids_sha256": null}
+    },
+    {
+      "name": "nothing_seen",
+      "host": {"letta_code_version": null, "boot_summary": null, "models": []},
+      "runtime_info": {
+        "letta_code_version": null,
+        "patch_ids": null,
+        "patches_applied": null,
+        "patches_skipped": null,
+        "patch_ids_sha256": null,
+        "models": []
+      },
+      "parity": "letta-code@unknown+lcp:unknown",
+      "runtime_patches": {"source": "unknown", "applied": null, "skipped": null, "patch_ids_sha256": null}
+    },
+    {
+      "name": "patch_ids_win_over_a_reported_digest",
+      "runtime_info": {
+        "letta_code_version": "0.34.70",
+        "patch_ids": ["lcp-b", "lcp-a"],
+        "patches_applied": 2,
+        "patches_skipped": 0,
+        "patch_ids_sha256": "95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+        "models": []
+      },
+      "parity": "letta-code@0.34.70+lcp:9e061871930f5c2d32c1ea664e5313c3d8d15bb8ad027b249ab74d3d9d0e6b37",
+      "runtime_patches": {
+        "source": "boot_line",
+        "applied": 2,
+        "skipped": 0,
+        "patch_ids_sha256": "9e061871930f5c2d32c1ea664e5313c3d8d15bb8ad027b249ab74d3d9d0e6b37"
+      }
+    }
+  ],
+  "runtime_env": [
+    {
+      "name": "no_bindings",
+      "backend_dir": "/var/lib/baken/backend",
+      "bindings": [],
+      "env": {"LETTA_LOCAL_BACKEND_DIR": "/var/lib/baken/backend"}
+    },
+    {
+      "name": "profiles_workspaces_and_hooks",
+      "backend_dir": "/var/lib/baken/backend",
+      "bindings": [
+        {"key": "model_profile:profile/main", "value": "lmstudio/x-main"},
+        {"key": "model_profile:profile/fast", "value": "openai/gpt-5.3-codex"},
+        {"key": "workspace_path:ws-2", "value": "/srv/b"},
+        {"key": "workspace_path:ws-1", "value": "/home/me/src"},
+        {"key": "hooks_dir", "value": "/home/me/.hooks"}
+      ],
+      "env": {
+        "LETTA_LOCAL_BACKEND_DIR": "/var/lib/baken/backend",
+        "BAKEN_MODEL_PROFILE_BINDINGS": "{\"fast\":{\"handle\":\"openai/gpt-5.3-codex\"},\"main\":{\"handle\":\"lmstudio/x-main\"}}",
+        "BAKEN_WORKSPACE_PATHS": "{\"ws-1\":\"/home/me/src\",\"ws-2\":\"/srv/b\"}"
+      }
+    },
+    {
+      "name": "profile_name_without_prefix",
+      "backend_dir": "/var/lib/baken/backend",
+      "bindings": [{"key": "model_profile:legacy", "value": "lmstudio/x-legacy"}],
+      "env": {
+        "LETTA_LOCAL_BACKEND_DIR": "/var/lib/baken/backend",
+        "BAKEN_MODEL_PROFILE_BINDINGS": "{\"legacy\":{\"handle\":\"lmstudio/x-legacy\"}}"
+      }
+    }
+  ],
+  "checkpoint": [
+    {"name": "idle", "in_flight": [], "ok": true, "error": null},
+    {"name": "one_turn_in_flight", "in_flight": ["conv-b"], "ok": false, "error": "turn_in_flight: conv-b"},
+    {
+      "name": "turns_listed_sorted",
+      "in_flight": ["conv-b", "conv-a"],
+      "ok": false,
+      "error": "turn_in_flight: conv-a, conv-b"
+    }
+  ]
+}

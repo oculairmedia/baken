@@ -6913,6 +6913,12 @@ data class RuntimeInfo (
      * The model handles `model.list` shows by default.
      */
     var `models`: List<kotlin.String>
+    , 
+    /**
+     * The patch loader's boot-summary digest (`ids_sha256`), for a host that sees it but not the
+     * ids (runtime-host-v1 RH-9).
+     */
+    var `patchIdsSha256`: kotlin.String?
     
 ){
     
@@ -6934,6 +6940,7 @@ public object FfiConverterTypeRuntimeInfo: FfiConverterRustBuffer<RuntimeInfo> {
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalUInt.read(buf),
             FfiConverterSequenceString.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -6942,7 +6949,8 @@ public object FfiConverterTypeRuntimeInfo: FfiConverterRustBuffer<RuntimeInfo> {
             FfiConverterOptionalSequenceString.allocationSize(value.`patchIds`) +
             FfiConverterOptionalUInt.allocationSize(value.`patchesApplied`) +
             FfiConverterOptionalUInt.allocationSize(value.`patchesSkipped`) +
-            FfiConverterSequenceString.allocationSize(value.`models`)
+            FfiConverterSequenceString.allocationSize(value.`models`) +
+            FfiConverterOptionalString.allocationSize(value.`patchIdsSha256`)
     )
 
     override fun write(value: RuntimeInfo, buf: ByteBuffer) {
@@ -6951,6 +6959,7 @@ public object FfiConverterTypeRuntimeInfo: FfiConverterRustBuffer<RuntimeInfo> {
             FfiConverterOptionalUInt.write(value.`patchesApplied`, buf)
             FfiConverterOptionalUInt.write(value.`patchesSkipped`, buf)
             FfiConverterSequenceString.write(value.`models`, buf)
+            FfiConverterOptionalString.write(value.`patchIdsSha256`, buf)
     }
 }
 

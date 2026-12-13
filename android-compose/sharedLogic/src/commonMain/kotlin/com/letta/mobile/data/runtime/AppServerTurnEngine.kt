@@ -189,6 +189,9 @@ class AppServerTurnEngine(
      */
     internal val leases = TurnLeaseRegistry()
     private val leaseTokenSeq = atomic(0L)
+
+    /** Installed before publishing a local engine. A checkpoint can see the lease before admission runs. */
+    internal var beforeRuntimeStart: suspend (String) -> Unit = {}
     private val inboundSource = TurnInboundSource(client, eventRouter)
     internal val deviceState = DeviceStateChanger(client, inboundSource)
 
@@ -877,6 +880,7 @@ class AppServerTurnEngine(
     private suspend fun CoroutineScope.startRuntimeOrFail(run: TurnRun): AppServerRuntimeScope? {
         val command = run.command
         return try {
+            beforeRuntimeStart(command.agentId.value)
             startRuntime(command, run.lease)
         } catch (error: Throwable) {
             if (error is CancellationException && !isActive) throw error

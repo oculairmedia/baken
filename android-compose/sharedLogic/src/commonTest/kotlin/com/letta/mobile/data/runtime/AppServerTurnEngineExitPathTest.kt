@@ -50,6 +50,27 @@ class AppServerTurnEngineExitPathTest {
 
 
     @Test
+    fun placementRefusalRunsInsideTheLeaseAndPreventsRuntimeStart() = runTest {
+        Telemetry.clear()
+        val client = ExitPathClient()
+        val engine = AppServerTurnEngine(client = client)
+        var observed = false
+        engine.beforeRuntimeStart = { id ->
+            observed = id == COMMAND.agentId.value && engine.isBusy(AGENT, CONVERSATION)
+            error("moving")
+        }
+
+        val drafts = engine.runTurn(COMMAND).toList()
+
+        assertTrue(observed)
+        assertEquals(RuntimeRunStatus.Failed, drafts.single().lifecycle().status)
+        assertTrue(client.runtimeStarts.isEmpty())
+        assertTrue(client.inputs.isEmpty())
+        assertEquals(TurnReleaseReason.START_FAILED, releaseReason())
+        assertFalse(engine.isBusy(AGENT, CONVERSATION))
+    }
+
+    @Test
     fun refusedRuntimeStartFailsTheTurnAndReleasesAsStartFailed() = runTest {
         Telemetry.clear()
         val client = ExitPathClient(runtimeStart = { command -> refused(command, "agent not found") })

@@ -19,9 +19,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   or timed-out orphan abort keeps the agent busy rather than reporting it idle.
  * - [abortTurn] asks the App Server to abort each of the agent's in-flight turns and fails (an
  *   [IllegalStateException], which the host reports to the core) when any abort is not confirmed.
- * - [checkpoint] does nothing: the App Server protocol has no checkpoint or flush command, and
- *   letta-code commits each memory write as it makes it, so once [quiesce] has returned idle there
- *   is nothing pending that the host could flush.
+ * - [checkpoint] issues nothing to letta-code, whose App Server has no checkpoint or flush command
+ *   and writes its files while a turn runs (runtime-host-v1 RH-7a). It reads the ledger once more
+ *   and fails (an [IllegalStateException], which the host reports to the core) naming every turn
+ *   still in flight, so a turn admitted after [quiesce] returned idle stops the core from
+ *   checkpointing a half-written turn.
  */
 class TrackedRuntimeTurnControl(
     private val ledger: AppServerTurnLedger,
@@ -35,7 +37,10 @@ class TrackedRuntimeTurnControl(
         } ?: false
     }
 
-    override suspend fun checkpoint(agent: AgentId) = Unit
+    override suspend fun checkpoint(agent: AgentId) {
+        val inFlight = ledger.inFlight(agent)
+        check(inFlight.isEmpty()) { "$TURN_IN_FLIGHT: ${inFlight.map { it.value }.sorted().joinToString(", ")}" }
+    }
 
     override suspend fun abortTurn(agent: AgentId) {
         val unconfirmed = ledger.inFlight(agent).filterNot { abortConfirmed(agent, it) }
@@ -55,5 +60,6 @@ class TrackedRuntimeTurnControl(
 
     private companion object {
         val DEFAULT_POLL_INTERVAL = 50.milliseconds
+        const val TURN_IN_FLIGHT = "turn_in_flight"
     }
 }

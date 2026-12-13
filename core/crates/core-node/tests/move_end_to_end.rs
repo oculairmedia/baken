@@ -34,6 +34,9 @@ use serde_json::Value;
 #[derive(Default)]
 struct FakeHost {
     calls: Mutex<Vec<String>>,
+    specs: Mutex<Vec<AgentRuntime>>,
+    // Simulates a new turn starting after quiesce but before checkpoint.
+    checkpoint_busy: AtomicBool,
     turn_in_flight: AtomicBool,
     turn_finished: tokio::sync::Notify,
 }
@@ -41,6 +44,13 @@ struct FakeHost {
 impl FakeHost {
     fn calls(&self) -> Vec<String> {
         self.calls
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn specs(&self) -> Vec<AgentRuntime> {
+        self.specs
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
@@ -112,6 +122,7 @@ impl RuntimeHost for FakeHost {
         RuntimeInfo {
             letta_code_version: Some("0.34.70".into()),
             patch_ids: Some(vec!["lcp-memory-lf".into(), "lcp-model-profile".into()]),
+            patch_ids_sha256: None,
             patches_applied: Some((2, 0)),
             models: vec!["profile/main".into(), "profile/fast".into()],
         }
@@ -119,6 +130,10 @@ impl RuntimeHost for FakeHost {
 
     async fn start(&self, spec: &AgentRuntime) -> Result<AppServerEndpoint, RuntimeError> {
         self.note(format!("start {}", spec.agent_id.as_str()));
+        self.specs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(spec.clone());
         Ok(AppServerEndpoint {
             url: "ws://127.0.0.1:0".into(),
         })
@@ -143,6 +158,9 @@ impl RuntimeHost for FakeHost {
 
     async fn checkpoint(&self, agent: &AgentId) -> Result<(), RuntimeError> {
         self.note(format!("checkpoint {}", agent.as_str()));
+        if self.checkpoint_busy.load(Ordering::SeqCst) {
+            return Err(RuntimeError::Failed("turn_in_flight: default".into()));
+        }
         Ok(())
     }
 
@@ -710,6 +728,115 @@ async fn an_aborted_move_reopens_the_holder_gate() {
         Err(NodeError::MoveAborted("quiesce_timeout".into()))
     );
     assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+fn store_fixture() -> FixtureStore {
+    let fixture: Value = serde_json::from_str(
+        &std::fs::read_to_string(contract_path("projection/projection-v1-store.json"))
+            .expect("fixture"),
+    )
+    .expect("json");
+    FixtureStore::from_json(&fixture)
+}
+
+/// runtime-host-v1 RH-12: the runtime starts with the node's backend directory, its model-profile
+/// bindings in letta-code's bindings-file format and its workspace paths in `env`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_runtime_starts_with_the_backend_dir_and_the_node_bindings_in_env() {
+    let store = store_fixture();
+    let agent = AgentId::new(store.agent.clone());
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let (constellation, ops) = membership(None);
+    let a = start_node(1, temp.path(), &network, constellation, &ops).await;
+    store.write(&Gitoxide, &a.backend).expect("fixture store");
+    let bindings = a.node.store().bindings();
+    bindings
+        .set_binding(&BindingKey::WorkspacePath("ws-1".into()), "/srv/ws-1")
+        .expect("workspace binding");
+    bindings
+        .set_binding(&BindingKey::HooksDir, "/srv/hooks")
+        .expect("hooks binding");
+    a.node.create_agent(&agent).await.expect("create agent");
+
+    let specs = a.host.specs();
+    let spec = specs.first().expect("the runtime was started");
+    assert_eq!(spec.agent_id, agent);
+    assert_eq!(
+        spec.env,
+        BTreeMap::from([
+            (
+                "LETTA_LOCAL_BACKEND_DIR".to_owned(),
+                a.backend.to_string_lossy().into_owned()
+            ),
+            (
+                "BAKEN_MODEL_PROFILE_BINDINGS".to_owned(),
+                r#"{"fast":{"handle":"lmstudio/x-fast-1"},"main":{"handle":"lmstudio/x-main-1"}}"#
+                    .to_owned()
+            ),
+            (
+                "BAKEN_WORKSPACE_PATHS".to_owned(),
+                r#"{"ws-1":"/srv/ws-1"}"#.to_owned()
+            ),
+        ])
+    );
+    a.node.shutdown().await;
+}
+
+/// runtime-host-v1 RH-7c: a turn the host still sees in flight at its checkpoint keeps the source
+/// from writing the move's checkpoint; the move aborts at its quiesce deadline and the source keeps
+/// the agent.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_turn_in_flight_at_the_host_checkpoint_keeps_the_move_from_checkpointing() {
+    let store = store_fixture();
+    let agent = AgentId::new(store.agent.clone());
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let (constellation, ops) = membership(None);
+    let a = start_node(1, temp.path(), &network, constellation, &ops).await;
+    let b = start_node(2, temp.path(), &network, constellation, &ops).await;
+    store.write(&Gitoxide, &a.backend).expect("fixture store");
+    a.node.create_agent(&agent).await.expect("create agent");
+    a.node
+        .connect(NodeAddr::new(b.node.id()))
+        .await
+        .expect("connect");
+    eventually("B to replicate A's line", || {
+        tip(&b.node, &agent).is_some() && tip(&b.node, &agent) == tip(&a.node, &agent)
+    })
+    .await;
+    let before = tip(&a.node, &agent);
+
+    a.host.checkpoint_busy.store(true, Ordering::SeqCst);
+    let moved = a
+        .node
+        .agent(&agent)
+        .move_to(
+            b.node.id(),
+            MoveOptions {
+                quiesce_timeout_ms: 500,
+                stop_turn: false,
+            },
+        )
+        .await;
+
+    assert!(
+        matches!(&moved, Err(core_node::NodeError::MoveAborted(reason)) if reason.contains("quiesce_timeout")),
+        "the move must abort at its quiesce deadline, got {moved:?}"
+    );
+    assert!(a.host.calls().iter().any(|c| c.starts_with("checkpoint")));
+    assert_eq!(
+        tip(&a.node, &agent),
+        before,
+        "no checkpoint and no seal were written"
+    );
+    eventually("A to reopen its gate", || {
+        a.node.gate(&agent).ok() == Some(Gate::Active)
+    })
+    .await;
+    assert_eq!(b.node.gate(&agent).expect("gate"), Gate::NotHolder);
     a.node.shutdown().await;
     b.node.shutdown().await;
 }

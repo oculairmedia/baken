@@ -108,7 +108,7 @@ gate (N-14a) before it admits input (node-protocol-v1 N-4.6a).
 - N-13 **Feed journal.** The holder appends `feed_append` with `feed_seq = journal head + 1` and indexes the row in the same
   transaction. Replicas index every canonical `feed_append` when their log changes.
 - N-14 **Move, source.** `check_request`, then placement's `MoveSource`: `prepare` to the target; on `prepared`, quiesce
-  through the runtime host (then `RuntimeHost::checkpoint` so letta-code commits memory), flush and write the checkpoint;
+  through the runtime host (then `RuntimeHost::checkpoint`, runtime-host-v1 RH-7), flush and write the checkpoint;
   the tail reaches the target over the live `baken/log/1` session; on `verified`, write the seal and send `commit` (resent
   every 5 s until the target's `epoch_open` is canonical); then stop the runtime and the exporter.
 - N-14a **Gate while moving.** `Node::gate` reads `moving` for the agent from the moment the source sets its gate to
@@ -145,18 +145,20 @@ gate (N-14a) before it admits input (node-protocol-v1 N-4.6a).
 
 ## 6. The runtime host and node.info
 
-- N-19 `RuntimeHost`: `info()` (letta-code version, patch ids, boot-line counts, models), `start(agent, backend dir, hooks
-  dir, env)`, `stop`, `quiesce(timeout) -> idle | busy`, `checkpoint` (let letta-code commit memory and flush files),
-  `abort_turn`, `endpoint()`. Kotlin implements it on phones and the desktop; a Rust process supervisor may implement it
-  on headless nodes.
+- N-19 `RuntimeHost`: `info()` (letta-code version, patch ids or their digest, boot-line counts, models), `start(agent,
+  backend dir, hooks dir, env)`, `stop`, `quiesce(timeout) -> idle | busy`, `checkpoint`, `abort_turn`, `endpoint()`.
+  Kotlin implements it on phones and the desktop; a Rust process supervisor may implement it on headless nodes. What
+  each call means against App Server turns, who writes the agent log, the exact `env` and the composition are
+  `runtime-host-v1.md` (amends this section).
 - N-20 node.info is the N7 shape (`docs/reference/contracts/node.info/info-v1.md` on the N7 work): `schema 1`, `os`,
   `app_version` and `letta_code_version` reduced to a version token (`unknown` when absent), `store_format {major: 1,
   minor: 0}`, capabilities mapped from the node's membership capabilities (`ui`, `catalog`, `approve`, `node.execute` as
   `execute`, `store`) plus `always-on` for the always-on class, `models`, and `runtime_patches {source, applied, skipped,
   patch_ids_sha256}`.
 - N-21 I6 parity is `letta-code@<version>+lcp:<sha256 hex of the sorted patch ids joined by "\n">`, with `unknown` for
-  either part the host cannot see: no version or a blank one, or no patch-id list (an empty list is known and digests
-  the empty string). Parities match only under placement-v1 P-31a: equal and known, so a parity with an `unknown` part
+  either part the host cannot see: no version or a blank one, or neither patch ids nor a digest.
+  The loader digest stands for the ids (runtime-host-v1 N-21). An empty list digests the empty string.
+  Parities match only under placement-v1 P-31a: equal and known, so a parity with an `unknown` part
   matches nothing, itself included. Move prepare (N-15) and failover (N-18) apply that rule; node.info's client
   compatibility rule (info-v1) is a separate, advisory check.
 
