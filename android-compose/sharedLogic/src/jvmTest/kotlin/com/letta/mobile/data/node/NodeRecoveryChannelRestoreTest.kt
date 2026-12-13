@@ -12,7 +12,7 @@ import com.letta.mobile.data.transport.appserver.DefaultAppServerClient
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.TelemetryRecorder
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
@@ -281,8 +281,7 @@ class NodeRecoveryChannelRestoreTest {
                 events += "write $write end"
             }
         }
-        val nodeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        try {
+        withRestoreScope(releaseFirstWrite) { nodeScope ->
             val servers = listOf("matrix", "slack").map {
                 ListenModeAppServer(channelServiceRunning = true, channels = listOf(it))
             }
@@ -325,9 +324,24 @@ class NodeRecoveryChannelRestoreTest {
             assertTrue(!overlapped, "the next restore started while the previous one was still writing: $events")
             assertEquals(listOf("write 1 start", "write 1 end", "read 2", "write 2 start", "write 2 end"), events.toList())
             assertTrue("slack/slack-bot" in servers[1].startedAccounts, "${servers[1].startedAccounts}")
+        }
+    }
+
+    // A blocked cache writer must leave capacity for reconnect even on a busy test worker.
+    private suspend fun withRestoreScope(releaseFirstWrite: CountDownLatch, test: suspend (CoroutineScope) -> Unit) {
+        val dispatcher = java.util.concurrent.Executors.newFixedThreadPool(3) { task ->
+            Thread(task, "channel-restore-test").apply { isDaemon = true }
+        }.asCoroutineDispatcher()
+        val node = SupervisorJob()
+        try {
+            test(CoroutineScope(node + dispatcher))
         } finally {
             releaseFirstWrite.countDown()
-            nodeScope.coroutineContext[Job]?.cancelAndJoin()
+            try {
+                withTimeout(STUCK_WRITE_BOUND_S.seconds) { node.cancelAndJoin() }
+            } finally {
+                dispatcher.close()
+            }
         }
     }
 
