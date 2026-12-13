@@ -8,8 +8,6 @@ import com.letta.mobile.data.memory.graph.MemoryGraphBounds
 import com.letta.mobile.data.memory.graph.MemoryGraphLayout
 import com.letta.mobile.data.memory.graph.MemoryGraphPoint
 import com.letta.mobile.data.memory.graph.MemoryPageState
-import com.letta.mobile.data.memory.memfs.MemfsFileKind
-import com.letta.mobile.data.memory.memfs.MemfsPageState
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -18,13 +16,6 @@ private const val MAX_LEAVES = 8
 private const val OUTER_GAP = 110f
 internal const val EXTERNAL_PREFIX = "external-memory:"
 internal const val TOPIC_PREFIX = "external-memory:topic:"
-
-/** Project references only. Never feed file bodies into the context or block editor. */
-internal fun externalPaths(agentId: String?, files: MemfsPageState): List<String> {
-    if (agentId == null || files.agentId != agentId || !files.memfsEnabled) return emptyList()
-    return files.files.asSequence().filter { !it.isSystem && it.kind == MemfsFileKind.Markdown }
-        .map { it.path }.distinct().sorted().toList()
-}
 
 internal fun MemoryPageState.withExternalMemory(paths: List<String>, detail: Boolean = false): MemoryPageState {
     val root = "agent:${parity.memory.selectedAgentId}"

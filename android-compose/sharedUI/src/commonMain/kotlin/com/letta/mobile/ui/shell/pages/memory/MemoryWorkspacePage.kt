@@ -2,7 +2,7 @@ package com.letta.mobile.ui.shell.pages.memory
 
 import com.letta.mobile.ui.memory.EXTERNAL_PREFIX
 import com.letta.mobile.ui.memory.TOPIC_PREFIX
-import com.letta.mobile.ui.memory.externalPaths
+import com.letta.mobile.data.memory.memfs.MemfsFileKind
 import com.letta.mobile.ui.memory.withExternalMemory
 
 import com.letta.mobile.ui.memory.MemoryViewSwitch
@@ -138,3 +138,10 @@ private fun MemoryWorkspaceSwitch(view: MemoryWorkspaceView, onSelect: (MemoryWo
 }
 
 private const val PAGE_TITLE = "Memory"
+
+/** Project references only. Never feed file bodies into the context or block editor. */
+internal fun externalPaths(agentId: String?, files: MemfsPageState): List<String> {
+    if (agentId == null || files.agentId != agentId || !files.memfsEnabled) return emptyList()
+    return files.files.asSequence().filter { !it.isSystem && it.kind == MemfsFileKind.Markdown }
+        .map { it.path }.distinct().sorted().toList()
+}
