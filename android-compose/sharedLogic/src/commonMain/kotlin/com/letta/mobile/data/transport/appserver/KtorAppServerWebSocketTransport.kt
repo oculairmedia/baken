@@ -1,5 +1,6 @@
 package com.letta.mobile.data.transport.appserver
 
+import com.letta.mobile.data.timeline.timelineIoDispatcher
 import com.letta.mobile.data.transport.delivery.AppServerDeliveryDrainTimeoutException
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
@@ -78,7 +79,8 @@ class KtorAppServerWebSocketTransport(
     override val isConnected: Flow<Boolean> = coordinator.state.map { it.isReady }
 
     init {
-        genScope.launch {
+        // Ktor's JVM nonce generation blocks during upgrade. Leave CPU workers free to supply it.
+        genScope.launch(timelineIoDispatcher) {
             coordinator.markConnecting()
             runSession()
         }

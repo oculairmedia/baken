@@ -56,6 +56,24 @@ class KtorAppServerWebSocketTransportLifecycleTest {
     }
 
     @Test
+    fun handshakeDoesNotRequireTheCallersDispatcherToMakeProgress() = runBlocking {
+        val hold = CompletableDeferred<Unit>()
+        val port = startServer { hold.await() }
+        val client = HttpClient(ClientCIO) { install(ClientWebSockets) }
+        // Leave the caller's dispatcher parked, as when all CPU workers are occupied.
+        val caller = CoroutineScope(scope.coroutineContext + kotlinx.coroutines.test.StandardTestDispatcher())
+        val transport = KtorAppServerWebSocketTransport(client, "ws://127.0.0.1:$port", caller)
+        try {
+            withTimeout(5.seconds) { transport.connectionState.first { it.isReady } }
+            assertTrue(transport.connectionState.value.isReady)
+        } finally {
+            hold.complete(Unit)
+            caller.cancel()
+            client.close()
+        }
+    }
+
+    @Test
     fun sessionOpenReachesReadyAndDemuxesControlAndStreamEvents() = runBlocking {
         val received = Channel<String>(Channel.UNLIMITED)
         val port = startServer {
