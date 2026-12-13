@@ -109,6 +109,9 @@ public final class com/letta/mobile/core/ffi/Baken_coreKt {
 	public static final fun peerAddressToString (Lcom/letta/mobile/core/ffi/PeerAddress;)Ljava/lang/String;
 	public static final fun signAddMemberOp ([BLcom/letta/mobile/core/ffi/AddMemberRequest;)Lcom/letta/mobile/core/ffi/SignedMembershipOp;
 	public static final fun signGenesisOp ([BLcom/letta/mobile/core/ffi/GenesisRequest;)Lcom/letta/mobile/core/ffi/SignedMembershipOp;
+	public static final fun signGrant ([BLcom/letta/mobile/core/ffi/GrantRequest;)Lcom/letta/mobile/core/ffi/SignedMembershipOp;
+	public static final fun signRevoke ([BLcom/letta/mobile/core/ffi/RevokeRequest;)Lcom/letta/mobile/core/ffi/SignedMembershipOp;
+	public static final fun signRotate ([B[BLcom/letta/mobile/core/ffi/RotateRequest;)Lcom/letta/mobile/core/ffi/SignedMembershipOp;
 	public static final fun uniffiEnsureInitialized ()V
 	public static final fun uniffiForeignFutureHandleCount ()I
 	public static final fun use (Lcom/letta/mobile/core/ffi/Disposable;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
@@ -857,6 +860,26 @@ public final class com/letta/mobile/core/ffi/FfiConverterTypeGenesisRequest : co
 	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
 }
 
+public final class com/letta/mobile/core/ffi/FfiConverterTypeGrantRequest : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterTypeGrantRequest;
+	public fun allocationSize-I7RO_PI (Lcom/letta/mobile/core/ffi/GrantRequest;)J
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/GrantRequest;
+	public synthetic fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/GrantRequest;
+	public synthetic fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lower (Lcom/letta/mobile/core/ffi/GrantRequest;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lowerIntoRustBuffer (Lcom/letta/mobile/core/ffi/GrantRequest;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public fun read (Ljava/nio/ByteBuffer;)Lcom/letta/mobile/core/ffi/GrantRequest;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun write (Lcom/letta/mobile/core/ffi/GrantRequest;Ljava/nio/ByteBuffer;)V
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+}
+
 public final class com/letta/mobile/core/ffi/FfiConverterTypeHostError : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
 	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterTypeHostError;
 	public fun allocationSize-I7RO_PI (Lcom/letta/mobile/core/ffi/HostException;)J
@@ -1187,6 +1210,46 @@ public final class com/letta/mobile/core/ffi/FfiConverterTypeQuiesceOutcome : co
 	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
 }
 
+public final class com/letta/mobile/core/ffi/FfiConverterTypeRevokeRequest : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterTypeRevokeRequest;
+	public fun allocationSize-I7RO_PI (Lcom/letta/mobile/core/ffi/RevokeRequest;)J
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/RevokeRequest;
+	public synthetic fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/RevokeRequest;
+	public synthetic fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lower (Lcom/letta/mobile/core/ffi/RevokeRequest;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lowerIntoRustBuffer (Lcom/letta/mobile/core/ffi/RevokeRequest;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public fun read (Ljava/nio/ByteBuffer;)Lcom/letta/mobile/core/ffi/RevokeRequest;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun write (Lcom/letta/mobile/core/ffi/RevokeRequest;Ljava/nio/ByteBuffer;)V
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+}
+
+public final class com/letta/mobile/core/ffi/FfiConverterTypeRotateRequest : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterTypeRotateRequest;
+	public fun allocationSize-I7RO_PI (Lcom/letta/mobile/core/ffi/RotateRequest;)J
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/RotateRequest;
+	public synthetic fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/RotateRequest;
+	public synthetic fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lower (Lcom/letta/mobile/core/ffi/RotateRequest;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lowerIntoRustBuffer (Lcom/letta/mobile/core/ffi/RotateRequest;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public fun read (Ljava/nio/ByteBuffer;)Lcom/letta/mobile/core/ffi/RotateRequest;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun write (Lcom/letta/mobile/core/ffi/RotateRequest;Ljava/nio/ByteBuffer;)V
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+}
+
 public final class com/letta/mobile/core/ffi/FfiConverterTypeRuntimeHost : com/letta/mobile/core/ffi/FfiConverter {
 	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterTypeRuntimeHost;
 	public fun allocationSize-I7RO_PI (Lcom/letta/mobile/core/ffi/RuntimeHost;)J
@@ -1382,6 +1445,37 @@ public final class com/letta/mobile/core/ffi/GenesisRequest {
 }
 
 public final class com/letta/mobile/core/ffi/GenesisRequest$Companion {
+}
+
+public final class com/letta/mobile/core/ffi/GrantRequest {
+	public static final field Companion Lcom/letta/mobile/core/ffi/GrantRequest$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;Ljava/util/List;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6-s-VKNKU ()J
+	public final fun copy-CoGd6hE (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;Ljava/util/List;J)Lcom/letta/mobile/core/ffi/GrantRequest;
+	public static synthetic fun copy-CoGd6hE$default (Lcom/letta/mobile/core/ffi/GrantRequest;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/List;Ljava/util/List;JILjava/lang/Object;)Lcom/letta/mobile/core/ffi/GrantRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCapsAdd ()Ljava/util/List;
+	public final fun getCapsRemove ()Ljava/util/List;
+	public final fun getConstellation ()Ljava/lang/String;
+	public final fun getParents ()Ljava/util/List;
+	public final fun getSubject ()Ljava/lang/String;
+	public final fun getTsMs-s-VKNKU ()J
+	public fun hashCode ()I
+	public final fun setCapsAdd (Ljava/util/List;)V
+	public final fun setCapsRemove (Ljava/util/List;)V
+	public final fun setConstellation (Ljava/lang/String;)V
+	public final fun setParents (Ljava/util/List;)V
+	public final fun setSubject (Ljava/lang/String;)V
+	public final fun setTsMs-VKZWuLQ (J)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/core/ffi/GrantRequest$Companion {
 }
 
 public abstract class com/letta/mobile/core/ffi/HostException : java/lang/Exception {
@@ -1829,6 +1923,56 @@ public final class com/letta/mobile/core/ffi/QuiesceOutcome : java/lang/Enum {
 }
 
 public final class com/letta/mobile/core/ffi/QuiesceOutcome$Companion {
+}
+
+public final class com/letta/mobile/core/ffi/RevokeRequest {
+	public static final field Companion Lcom/letta/mobile/core/ffi/RevokeRequest$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5-s-VKNKU ()J
+	public final fun copy-WQ083AA (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;J)Lcom/letta/mobile/core/ffi/RevokeRequest;
+	public static synthetic fun copy-WQ083AA$default (Lcom/letta/mobile/core/ffi/RevokeRequest;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;JILjava/lang/Object;)Lcom/letta/mobile/core/ffi/RevokeRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConstellation ()Ljava/lang/String;
+	public final fun getParents ()Ljava/util/List;
+	public final fun getReason ()Ljava/lang/String;
+	public final fun getSubject ()Ljava/lang/String;
+	public final fun getTsMs-s-VKNKU ()J
+	public fun hashCode ()I
+	public final fun setConstellation (Ljava/lang/String;)V
+	public final fun setParents (Ljava/util/List;)V
+	public final fun setReason (Ljava/lang/String;)V
+	public final fun setSubject (Ljava/lang/String;)V
+	public final fun setTsMs-VKZWuLQ (J)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/core/ffi/RevokeRequest$Companion {
+}
+
+public final class com/letta/mobile/core/ffi/RotateRequest {
+	public static final field Companion Lcom/letta/mobile/core/ffi/RotateRequest$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3-s-VKNKU ()J
+	public final fun copy-aPcrCvc (Ljava/lang/String;Ljava/util/List;J)Lcom/letta/mobile/core/ffi/RotateRequest;
+	public static synthetic fun copy-aPcrCvc$default (Lcom/letta/mobile/core/ffi/RotateRequest;Ljava/lang/String;Ljava/util/List;JILjava/lang/Object;)Lcom/letta/mobile/core/ffi/RotateRequest;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConstellation ()Ljava/lang/String;
+	public final fun getParents ()Ljava/util/List;
+	public final fun getTsMs-s-VKNKU ()J
+	public fun hashCode ()I
+	public final fun setConstellation (Ljava/lang/String;)V
+	public final fun setParents (Ljava/util/List;)V
+	public final fun setTsMs-VKZWuLQ (J)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/core/ffi/RotateRequest$Companion {
 }
 
 public abstract interface class com/letta/mobile/core/ffi/RuntimeHost {

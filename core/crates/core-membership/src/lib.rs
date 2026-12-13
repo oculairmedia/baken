@@ -31,7 +31,7 @@ pub use crypto::{NodeKey, OpId, Signature};
 pub use eval::{Evaluation, Reason, Rejection, evaluate};
 pub use log::{InsertError, Inserted, MembershipLog};
 pub use op::{CatalogRoot, Op, OpError, OpHeader, OpKind, OpPayload, SignedOp};
-pub use proof::{PushBudget, PushError, PushLimits, proof_bundle};
+pub use proof::{PushBudget, PushError, PushLimits, PushRefusal, proof_bundle, verify_push};
 pub use store::{PersistError, PersistentLog};
 pub use view::{Admission, MemberStatus, MembershipView};
 

@@ -1,0 +1,64 @@
+{
+  "contract": "ffi/signers",
+  "version": "1",
+  "notes": "The membership signers core-ffi exports (ffi-v1 section 3.1). Each call names the signer, the test key that issues it (N<k>: the Ed25519 seed is the byte k repeated 32 times; sign_rotate also takes new_key's seed) and its request in FFI terms. Node ids are the public keys of the named test keys, the constellation is the genesis vector's op id, and parents name earlier vectors. Called this way, a signer MUST return exactly the op id and envelope of the membership/membership-ops-v1.json vector named by `vector`, and the five ops together MUST evaluate with no rejection.",
+  "ops_fixture": "membership/membership-ops-v1.json",
+  "calls": [
+    {
+      "signer": "sign_genesis_op",
+      "issuer": "N1",
+      "request": {
+        "node_name": "desk",
+        "label": "home",
+        "catalog_root": "000102030405060708090a0b0c0d0e0f",
+        "ts_ms": 1764158400000
+      },
+      "vector": "genesis"
+    },
+    {
+      "signer": "sign_add_member_op",
+      "issuer": "N1",
+      "request": {
+        "parents": ["genesis"],
+        "subject": "N2",
+        "preset": "phone",
+        "name": "phone",
+        "ts_ms": 1764158400001
+      },
+      "vector": "add"
+    },
+    {
+      "signer": "sign_grant",
+      "issuer": "N1",
+      "request": {
+        "parents": ["add"],
+        "subject": "N2",
+        "caps_add": ["node.execute"],
+        "caps_remove": ["approve"],
+        "ts_ms": 1764158400002
+      },
+      "vector": "grant"
+    },
+    {
+      "signer": "sign_revoke",
+      "issuer": "N1",
+      "request": {
+        "parents": ["grant"],
+        "subject": "N3",
+        "reason": "lost",
+        "ts_ms": 1764158400003
+      },
+      "vector": "revoke"
+    },
+    {
+      "signer": "sign_rotate",
+      "issuer": "N2",
+      "new_key": "N4",
+      "request": {
+        "parents": ["revoke"],
+        "ts_ms": 1764158400004
+      },
+      "vector": "rotate"
+    }
+  ]
+}

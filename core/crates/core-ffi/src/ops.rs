@@ -1,10 +1,14 @@
-//! Membership bootstrap: signing the two ops a first device and a newly admitted device need
-//! (genesis and add). The ops, their encoding and their validity are core-membership's; this only
-//! fills in the op and signs it with the given key.
+//! Membership signing: the two ops a first device and a newly admitted device need (genesis and
+//! add), and the ops that change membership later (revoke, grant and rotate). The ops, their
+//! encoding and their validity are core-membership's; this only fills in the op and signs it with
+//! the given key.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use core_membership::{CatalogRoot, Op, OpHeader, OpId, OpPayload, Preset, SignedOp};
+use core_membership::op::rotate_proof;
+use core_membership::{
+    CapSet, Capability, CatalogRoot, Op, OpHeader, OpId, OpPayload, Preset, SignedOp,
+};
 use core_proto::crypto::NodeKey;
 
 use crate::error::CoreError;
@@ -46,6 +50,49 @@ pub struct AddMemberRequest {
     pub preset: MemberPreset,
     /// Its display name.
     pub name: Option<String>,
+    /// The op's timestamp (informational).
+    pub ts_ms: u64,
+}
+
+/// An op revoking a node for good (it can never be a member again).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct RevokeRequest {
+    /// The constellation id, hex.
+    pub constellation: String,
+    /// The issuer's current op DAG heads, hex (a running node's `CoreNode.membership_heads`).
+    pub parents: Vec<String>,
+    /// The node revoked, hex.
+    pub subject: String,
+    /// Why, for display (at most 256 bytes).
+    pub reason: Option<String>,
+    /// The op's timestamp (informational).
+    pub ts_ms: u64,
+}
+
+/// An op changing an active member's capabilities.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct GrantRequest {
+    /// The constellation id, hex.
+    pub constellation: String,
+    /// The issuer's current op DAG heads, hex (a running node's `CoreNode.membership_heads`).
+    pub parents: Vec<String>,
+    /// The member, hex.
+    pub subject: String,
+    /// Capabilities to add (for example `node.execute`).
+    pub caps_add: Vec<String>,
+    /// Capabilities to remove.
+    pub caps_remove: Vec<String>,
+    /// The op's timestamp (informational).
+    pub ts_ms: u64,
+}
+
+/// An op moving the issuer to a new key; the new key keeps the issuer's capabilities and name.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct RotateRequest {
+    /// The constellation id, hex.
+    pub constellation: String,
+    /// The issuer's current op DAG heads, hex (a running node's `CoreNode.membership_heads`).
+    pub parents: Vec<String>,
     /// The op's timestamp (informational).
     pub ts_ms: u64,
 }
@@ -136,26 +183,138 @@ pub fn sign_add_member_op(
     issuer_secret_key: Vec<u8>,
     request: AddMemberRequest,
 ) -> Result<SignedMembershipOp, CoreError> {
-    let key = key_of(&issuer_secret_key)?;
-    let constellation = OpId::from_bytes(parse_hex32("constellation", &request.constellation)?);
-    let parents = request
+    let at = OpPosition::new(&request.constellation, &request.parents, request.ts_ms);
+    sign_member_op(&issuer_secret_key, at, |_, _| {
+        Ok(OpPayload::Add {
+            subject: parse_node_id(&request.subject)?,
+            caps: Preset::from(request.preset).capabilities(),
+            name: request.name,
+        })
+    })
+}
+
+/// Revokes a node: a revoke op issued by the admin whose key is `issuer_secret_key`. The core
+/// accepts it only from an active `admin.full` holder, never for the last admin
+/// (membership-v1 5.2).
+///
+/// # Errors
+///
+/// [`CoreError::InvalidArgument`] when a key, id or parent does not parse, or the reason is longer
+/// than 256 bytes.
+#[uniffi::export]
+pub fn sign_revoke(
+    issuer_secret_key: Vec<u8>,
+    request: RevokeRequest,
+) -> Result<SignedMembershipOp, CoreError> {
+    let at = OpPosition::new(&request.constellation, &request.parents, request.ts_ms);
+    sign_member_op(&issuer_secret_key, at, |_, _| {
+        Ok(OpPayload::Revoke {
+            subject: parse_node_id(&request.subject)?,
+            reason: request.reason,
+        })
+    })
+}
+
+/// Changes a member's capabilities: a grant op issued by the admin whose key is
+/// `issuer_secret_key`.
+///
+/// # Errors
+///
+/// [`CoreError::InvalidArgument`] when a key, id or parent does not parse, or a capability is not
+/// a capability string.
+#[uniffi::export]
+pub fn sign_grant(
+    issuer_secret_key: Vec<u8>,
+    request: GrantRequest,
+) -> Result<SignedMembershipOp, CoreError> {
+    let at = OpPosition::new(&request.constellation, &request.parents, request.ts_ms);
+    sign_member_op(&issuer_secret_key, at, |_, _| {
+        Ok(OpPayload::Grant {
+            subject: parse_node_id(&request.subject)?,
+            caps_add: capabilities(&request.caps_add)?,
+            caps_remove: capabilities(&request.caps_remove)?,
+        })
+    })
+}
+
+/// Moves a member to a new key: a rotate op issued by the member whose key is
+/// `issuer_secret_key`, carrying the proof of possession `new_secret_key` signs.
+///
+/// # Errors
+///
+/// [`CoreError::InvalidArgument`] when a key, id or parent does not parse.
+#[uniffi::export]
+pub fn sign_rotate(
+    issuer_secret_key: Vec<u8>,
+    new_secret_key: Vec<u8>,
+    request: RotateRequest,
+) -> Result<SignedMembershipOp, CoreError> {
+    let at = OpPosition::new(&request.constellation, &request.parents, request.ts_ms);
+    sign_member_op(&issuer_secret_key, at, |key, constellation| {
+        let new_key = key_of(&new_secret_key)?;
+        Ok(OpPayload::Rotate {
+            new_key: new_key.node_id(),
+            new_key_sig: rotate_proof(&new_key, &key.node_id(), constellation),
+        })
+    })
+}
+
+fn op_id(what: &str, text: &str) -> Result<OpId, CoreError> {
+    parse_hex32(what, text).map(OpId::from_bytes)
+}
+
+/// Where a non-genesis op goes: its constellation and the issuer's heads (both hex), and its
+/// timestamp.
+struct OpPosition<'a> {
+    constellation: &'a str,
+    parents: &'a [String],
+    ts_ms: u64,
+}
+
+impl<'a> OpPosition<'a> {
+    const fn new(constellation: &'a str, parents: &'a [String], ts_ms: u64) -> Self {
+        Self {
+            constellation,
+            parents,
+            ts_ms,
+        }
+    }
+}
+
+/// Signs a non-genesis op at `at` with the key `issuer_secret_key`; `payload` builds the op's
+/// payload from that key and the constellation id. The key, the constellation and the parents are
+/// checked first, then the payload's own fields.
+fn sign_member_op(
+    issuer_secret_key: &[u8],
+    at: OpPosition<'_>,
+    payload: impl FnOnce(&NodeKey, &OpId) -> Result<OpPayload, CoreError>,
+) -> Result<SignedMembershipOp, CoreError> {
+    let key = key_of(issuer_secret_key)?;
+    let constellation = op_id("constellation", at.constellation)?;
+    let parents = at
         .parents
         .iter()
-        .map(|parent| parse_hex32("parent", parent).map(OpId::from_bytes))
+        .map(|parent| op_id("parent", parent))
         .collect::<Result<BTreeSet<_>, _>>()?;
     let op = Op {
         header: OpHeader {
             constellation: Some(constellation),
             issuer: key.node_id(),
             parents,
-            ts_ms: request.ts_ms,
+            ts_ms: at.ts_ms,
         },
-        payload: OpPayload::Add {
-            subject: parse_node_id(&request.subject)?,
-            caps: Preset::from(request.preset).capabilities(),
-            name: request.name,
-        },
+        payload: payload(&key, &constellation)?,
         extensions: BTreeMap::new(),
     };
     signed(&op, &key)
+}
+
+fn capabilities(names: &[String]) -> Result<CapSet, CoreError> {
+    names
+        .iter()
+        .map(|name| {
+            Capability::new(name)
+                .map_err(|_| CoreError::invalid(format!("not a capability: {name}")))
+        })
+        .collect()
 }

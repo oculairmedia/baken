@@ -30,6 +30,8 @@ mod hooks;
 mod node;
 mod ops;
 mod records;
+#[cfg(test)]
+mod signer_tests;
 mod stream;
 mod transport;
 
@@ -38,8 +40,9 @@ pub use error::{CoreError, HostError};
 pub use hooks::{PlatformEvents, PlatformHooks, RuntimeHost};
 pub use node::CoreNode;
 pub use ops::{
-    AddMemberRequest, GenesisRequest, SignedMembershipOp, node_id_of_secret_key,
-    sign_add_member_op, sign_genesis_op,
+    AddMemberRequest, GenesisRequest, GrantRequest, RevokeRequest, RotateRequest,
+    SignedMembershipOp, node_id_of_secret_key, sign_add_member_op, sign_genesis_op, sign_grant,
+    sign_revoke, sign_rotate,
 };
 pub use records::{
     AgentRuntimeSpec, CatalogDocument, Member, MemberPreset, MemberStatus, MembershipView,

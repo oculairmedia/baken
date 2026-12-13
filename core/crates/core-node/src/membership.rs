@@ -7,12 +7,18 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 use core_carrier::MembershipQuery;
 use core_log::{ClaimContext, ClaimJudge};
+use core_membership::proof::ProofError;
 use core_membership::store::{PersistError, load, write_stored};
-use core_membership::{Inserted, MembershipLog, MembershipView, OpId, SignedOp};
+use core_membership::{
+    Inserted, MembershipLog, MembershipView, OpId, PushLimits, PushRefusal, SignedOp, proof_bundle,
+    verify_push,
+};
 use core_placement::MembershipJudge;
 use core_proto::{AgentId, NodeId};
 use core_store::Store;
 use tokio::sync::watch;
+
+use crate::wire::MemberPush;
 
 /// Writes the ops one insert stored; on failure it puts the log back as it was before the insert.
 type Persist = Box<dyn Fn(&mut MembershipLog, &[OpId]) -> Result<(), PersistError> + Send + Sync>;
@@ -211,6 +217,35 @@ impl Membership {
                 reply: PushReply::Later,
             },
         }
+    }
+
+    /// Takes `push` from `pusher`, which this node does not hold as an active member
+    /// (membership-v1 7.4): its envelopes are checked on a copy of the log under the default push
+    /// limits, and the ops they add are inserted only when they make the pusher active. The answer
+    /// is then as for a member's push.
+    ///
+    /// # Errors
+    ///
+    /// [`PushRefusal`] when the push does not admit its pusher; nothing it carried is kept.
+    pub fn receive_proof(
+        &self,
+        pusher: NodeId,
+        push: &MemberPush,
+    ) -> Result<Received, PushRefusal> {
+        let envelopes = push.envelopes.iter().map(Vec::as_slice);
+        let ops = verify_push(&self.log(), pusher, envelopes, PushLimits::default())?;
+        Ok(self.receive(ops, &push.heads))
+    }
+
+    /// The envelopes that prove `node`'s membership to a peer that lacks its admission, parents
+    /// first, within `limits` (membership-v1 7.4).
+    ///
+    /// # Errors
+    ///
+    /// [`ProofError::NotMember`] when `node` is not active here, [`ProofError::TooLarge`] when the
+    /// proof exceeds `limits`.
+    pub fn proof_of(&self, node: &NodeId, limits: PushLimits) -> Result<Vec<Vec<u8>>, ProofError> {
+        proof_bundle(&self.log(), node, limits)
     }
 }
 
