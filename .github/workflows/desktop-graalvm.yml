@@ -36,6 +36,10 @@ on:
         default: ""
   workflow_dispatch:
     inputs:
+      core_identity_runs:
+        description: Launches per mode (0 uses the default below). Choose an even count for balanced ordering.
+        type: number
+        default: 0
       core_identity_ab:
         description: Measure two native launches per core identity mode instead of one.
         type: boolean
@@ -81,6 +85,7 @@ permissions:
   contents: read
 
 env:
+  CORE_IDENTITY_RUNS: ${{ inputs.core_identity_runs > 0 && inputs.core_identity_runs || (inputs.core_identity_ab && 2 || 1) }}
   GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: gh-v3
   LINUX_NATIVE_PREP_JVM_ARGS: >-
     -Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseZGC -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED
@@ -389,14 +394,14 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           python "$GITHUB_WORKSPACE/scripts/desktop/native-perf.py" '${{ steps.native.outputs.exe }}' \
-            "$RUNNER_TEMP/native-perf" --core-identity-ab --runs ${{ inputs.core_identity_ab && 2 || 1 }}
+            "$RUNNER_TEMP/native-perf" --core-identity-ab --runs "$CORE_IDENTITY_RUNS"
 
       - name: Compare core identity off and on (Linux)
         if: runner.os == 'Linux'
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- \
             python3 ../scripts/desktop/native-perf.py '${{ steps.native.outputs.exe }}' \
-            "$RUNNER_TEMP/native-perf" --core-identity-ab --runs ${{ inputs.core_identity_ab && 2 || 1 }}
+            "$RUNNER_TEMP/native-perf" --core-identity-ab --runs "$CORE_IDENTITY_RUNS"
 
       - name: Gate the measurements against the perf ratchet
         run: |
