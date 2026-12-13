@@ -4,6 +4,9 @@ import com.letta.mobile.data.controller.extras.IrohCliPaths
 import com.letta.mobile.data.controller.extras.IrohCliRunner
 import com.letta.mobile.data.controller.extras.IrohCliSendResult
 import com.letta.mobile.data.transport.iroh.AgentSendResult
+import com.letta.mobile.data.controller.extras.AuthorizedMailboxPort
+import com.letta.mobile.data.mailbox.AgentMailboxStore
+import com.letta.mobile.data.mailbox.MailItem
 import com.letta.mobile.data.transport.iroh.IrohAgentMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +54,8 @@ internal class InProcessAgentMessageRunner(
         conversationId = options.conversationId,
         lane = options.lane.takeIf { options.conversationId == null },
         correlation = options.correlation,
+        replyTo = options.replyTo,
+        threadId = options.threadId,
     )
 
     private suspend fun sendMessage(message: IrohAgentMessage, paths: IrohCliPaths): IrohCliSendResult =
@@ -62,6 +67,20 @@ internal class InProcessAgentMessageRunner(
 }
 
 /** The CLI runner's typed outcome for this delivery result, one for one. */
+/** Local authorized adapter; callers must provide a host store scoped to this node. */
+class StoreAuthorizedMailboxPort(
+    private val store: AgentMailboxStore,
+) : AuthorizedMailboxPort {
+    override suspend fun list(agentId: String, folder: String, beforeSeq: Long?, limit: Int): List<MailItem> =
+        store.list(agentId, folder, beforeSeq, limit)
+
+    override suspend fun read(agentId: String, msgId: String, fromAgentId: String): MailItem? =
+        store.read(agentId, msgId, fromAgentId)
+
+    override suspend fun claim(agentId: String, msgId: String, fromAgentId: String, handlingConversationId: String): Boolean =
+        store.claim(agentId, msgId, fromAgentId, handlingConversationId)
+}
+
 internal fun AgentSendResult.toCliResult(): IrohCliSendResult = when (this) {
     is AgentSendResult.Delivered -> IrohCliSendResult.Delivered(msgId)
     is AgentSendResult.Accepted -> IrohCliSendResult.Accepted(msgId, toAgentId, reason)

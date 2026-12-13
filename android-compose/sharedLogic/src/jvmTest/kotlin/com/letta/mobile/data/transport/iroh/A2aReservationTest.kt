@@ -14,7 +14,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class A2aReservationTest {
-    private val message = IrohAgentMessage("sender", "recipient", "body", "stable", 1)
+    // These cases exercise the conversation dispatch callback, not mailbox storage.
+    private val message = IrohAgentMessage("sender", "recipient", "body", "stable", 1, lane = "inbox")
 
     // Execute the same behavioural assertions against the pre-clock constructor on revert.
     private fun timedRouter(clock: () -> Long): IrohAgentMessageRouter {
@@ -50,16 +51,16 @@ class A2aReservationTest {
     fun rollingWindowSurvivesSnapshotRestore() {
         var now = 10_000L
         val router = timedRouter { now }
-        assertEquals(IrohAgentMessageRouter.RoutingDecision.CreateAndDeliver, router.route("sender", "first", emptyList()))
+        assertEquals(IrohAgentMessageRouter.RoutingDecision.MailboxStore, router.route("sender", "first", emptyList()))
         now += 1_800_000L
         repeat(63) { index ->
-            assertEquals(IrohAgentMessageRouter.RoutingDecision.CreateAndDeliver, router.route("sender", "message-$index", emptyList()))
+            assertEquals(IrohAgentMessageRouter.RoutingDecision.MailboxStore, router.route("sender", "message-$index", emptyList()))
         }
         val restored = timedRouter { now }.apply { restore(router.snapshot()) }
         assertEquals(IrohAgentMessageRouter.RoutingDecision.Dropped("per_sender_cap_exceeded"),
             restored.route("sender", "next", emptyList()))
         now += 1_800_001L
-        assertEquals(IrohAgentMessageRouter.RoutingDecision.CreateAndDeliver, restored.route("sender", "next", emptyList()))
+        assertEquals(IrohAgentMessageRouter.RoutingDecision.MailboxStore, restored.route("sender", "next", emptyList()))
         assertEquals(IrohAgentMessageRouter.RoutingDecision.Dropped("per_sender_cap_exceeded"),
             restored.route("sender", "overflow", emptyList()))
         val encoded = com.letta.mobile.data.serialization.LettaJson.persisted.encodeToString(

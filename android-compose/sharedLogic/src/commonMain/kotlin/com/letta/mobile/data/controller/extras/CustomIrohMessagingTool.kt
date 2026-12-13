@@ -1,7 +1,15 @@
 package com.letta.mobile.data.controller.extras
 
+import com.letta.mobile.data.controller.extras.messaging.SendRequest
+import com.letta.mobile.data.controller.extras.messaging.ListRequest
+import com.letta.mobile.data.controller.extras.messaging.MessageReference
+import com.letta.mobile.data.controller.extras.messaging.ReplyRequest
+import com.letta.mobile.data.controller.extras.messaging.ClaimRequest
 import com.letta.mobile.data.controller.capability.Capability
 import com.letta.mobile.data.controller.extras.messaging.IrohMessageOptions
+import com.letta.mobile.data.mailbox.MailItem
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -11,271 +19,219 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
-/**
- * The agent-visible Iroh agent-to-agent messaging tool, distinct from
- * letta-code's `matrix_agent_message`:
- *
- *   - **matrix_agent_message** (letta-code upstream): agent ↔ HUMAN surface
- *     via Matrix / Facebook Messenger. Stays unchanged — this bead is
- *     explicitly NOT a re-point of that tool. See the handoff design
- *     "Architecture distinction".
- *
- *   - **agent_message_send** (this tool): agent ↔ AGENT surface via the
- *     `meridian agent-message send` CLI binary, which itself uses the Iroh
- *     a2a ALPN (direct messaging substrate). Injected into every agent's
- *     runtime_start `external_tools` so the model sees it without operator
- *     intervention.
- *
- * The tool is wired via [ExternalToolRegistry] (the existing controller
- * mechanism) and gated behind a new capability so it lights up only when
- * the controller wants it (the production wrapper always wants it; the
- * factory-default Android controller does not — it has no CLI binary to
- * call).
- *
- * ## Multi-line bodies
- * The body is supplied to the CLI binary via `--body-file -` (stdin). This
- * is the load-bearing choice — using `--body "<...>"` here would re-create
- * the Meridian→Lester regression in multi-line message forwarding, where
- * a multi-line body collapsed to "". The pinned regression test
- * `multiLineBodyRoundTripsViaStdin` exercises the full stdin path with a
- * body containing newlines, quotes, ampersands, and a URL.
- *
- * ## Host integration
- * Shared controller code validates arguments and dispatches through [IrohCliRunner].
- * The host supplies the deployed `meridian` binary path and the runner's platform
- * implementation. Message bodies travel through stdin, preserving the same
- * `a2a.create_and_deliver` wire path as an operator invocation of the CLI.
- *
- * ## Code health
- * The validation chain and the runner dispatch are extracted into private
- * helpers ([validateInputs], [dispatchValidated]) so [invoke] stays a
- * thin dispatcher — CodeScene flags a guard-chain of 5+ early returns
- * inside a single suspend fun as Complex Method.
- */
+/** One agent-facing mailbox surface. Discovery remains a separate tool. */
 class CustomIrohMessagingTool(
-    /**
-     * Absolute path or PATH-relative name of the `meridian` binary. Wired in
-     * by the controller (`AppServerServeIrohCommand`) so test fixtures can
-     * pass a stub script and production uses the operator-deployed binary.
-     */
     private val binary: String,
-    /**
-     * Per-agent Iroh identity directory. Optional — the CLI defaults to
-     * `~/.letta/iroh/identities` when unset.
-     */
     private val identityDir: String? = null,
-    /**
-     * Agent-address kv file path. Optional — the CLI defaults to
-     * `~/.letta/iroh/agent-addresses.kv` when unset.
-     */
     private val addressStore: String? = null,
-    /**
-     * The runner that actually spawns the CLI. The default (`null`) is
-     * resolved by [resolveRunner] at invoke time, which the JVM/Android
-     * source sets fill with [DefaultIrohCliRunner]. Tests inject a stub
-     * that captures the argv and stdin bytes without spawning a process —
-     * that's how `multiLineBodyRoundTripsViaStdin` and the regression test
-     * for the Meridian→Lester bug both stay hermetic.
-     */
     private val runner: IrohCliRunner? = null,
+    private val mailbox: AuthorizedMailboxPort? = null,
 ) : ExternalTool {
-
     override val name: String = TOOL_NAME
-
     override val description: String =
-        "Send a direct message to another agent over Iroh. delivered=true is returned " +
-            "only after recipient application acceptance; accepted=true, delivered=false " +
-            "means transport receipt without application confirmation. Distinct from " +
-            "matrix_agent_message, which is the agent↔human surface."
-
+        "Agent mailbox: send, list, read, reply, or claim durable Iroh messages. " +
+            "Mailbox access is authorized per calling agent. Use matrix_agent_message for human recipients."
     override val capability: Capability = Capability.AgentMessaging
 
     override val inputSchema: JsonObject = buildJsonObject {
         put("type", "object")
         put("properties", buildJsonObject {
-            put("to", buildJsonObject {
-                put("type", "string")
-                put("description", "Recipient agentId (the `to` field on the a2a envelope).")
-            })
-            put("body", buildJsonObject {
-                put("type", "string")
-                put("description", "Message body. Multi-line content round-trips exactly " +
-                    "(the wrapper pipes this through stdin to avoid shell-quoting collapse).")
-            })
-            put("msg_id", buildJsonObject {
-                put("type", "string")
-                put("description", "Idempotency ID; reuse the same ID when retrying the same message.")
-            })
-            put("lane", buildJsonObject {
-                put("type", "string")
-                put("description", "Destination lane; omitted means inbox. Ignored when conversation_id is supplied.")
-            })
-            put("conversation_id", buildJsonObject {
-                put("type", "string")
-                put("description", "Explicit recipient conversation; takes precedence over lane.")
-            })
-            put("correlation", buildJsonObject {
-                put("type", "object")
-                put("description", "Task correlation as a string-to-string map.")
-                put("additionalProperties", buildJsonObject { put("type", "string") })
-            })
+            put("operation", schema("string", "One of send, list, read, reply, claim."))
+            put("to", schema("string", "Recipient agent ID for send or reply."))
+            put("body", schema("string", "Exact public message body for send or reply."))
+            put("msg_id", schema("string", "Idempotency ID for send, or target message ID for read, reply, and claim."))
+            put("from_agent_id", schema("string", "Original sender ID for read, reply, and claim."))
+            put("folder", schema("string", "Mailbox folder: inbox, sent, or awaiting."))
+            put("before_seq", schema("integer", "Return records before this sequence."))
+            put("limit", schema("integer", "List limit from 1 through 100."))
+            put("handling_conversation_id", schema("string", "Explicit authorized handling conversation for claim."))
+            put("correlation", schema("object", "Task correlation as a string-to-string map."))
+            put("reply_msg_id", schema("string", "Idempotency ID for a reply."))
         })
-        put("required", buildJsonArray { add("to"); add("body") })
+        put("required", buildJsonArray { add("operation") })
     }
 
     override suspend fun invoke(input: JsonObject, agentId: String?): ExternalToolResult {
-        // Validation lives in a helper; the call site just dispatches on
-        // the result. The helper extracts the CodeScene complex-method
-        // guard-chain into a separate function and returns a sealed result
-        // so we don't need a parallel error channel or nullable return.
-        return when (val v = validateInputs(agentId, input)) {
-            is Validated.Error -> ExternalToolResult.Error(
-                "agent_message_send: ${v.reason}",
-            )
-            is Validated.Ok -> dispatchValidated(v.fromAgentId, v.toAgentId, v.body, v.options)
-        }
+        val caller = agentId ?: return error("cannot determine calling agentId")
+        return dispatch(caller, input)
     }
 
-    /**
-     * Sealed result of the validation chain. Replaces the prior "nullable
-     * triple + parallel mutable error channel" anti-pattern with a single
-     * return value that's both typesafe and side-effect-free.
-     */
-    private sealed interface Validated {
-        data class Ok(
-            val fromAgentId: String,
-            val toAgentId: String,
-            val body: String,
-            val options: IrohMessageOptions,
-        ) : Validated
-        data class Error(val reason: String) : Validated
+    private suspend fun dispatch(caller: String, input: JsonObject): ExternalToolResult = when (string(input, "operation")) {
+        "send" -> send(caller, input)
+        "list" -> list(caller, input)
+        "read" -> read(caller, input)
+        "reply" -> reply(caller, input)
+        "claim" -> claim(caller, input)
+        else -> error("'operation' must be one of send, list, read, reply, claim")
     }
 
-    /**
-     * Validate the call surface against the schema and runtime constraints.
-     * Returns the first failure as [Validated.Error] or the parsed triple
-     * as [Validated.Ok]. Order of checks matters for the error message:
-     * runtime-context (caller identity) first, then schema, then semantic.
-     */
-    private fun validateInputs(agentId: String?, input: JsonObject): Validated {
-        // Runtime context: cannot function without knowing who is sending.
-        val fromAgentId = agentId ?: return Validated.Error(
-            "cannot determine calling agentId " +
-                "(inbound frame has no runtime scope); refusing to send.",
+    private suspend fun send(caller: String, input: JsonObject): ExternalToolResult =
+        parseSendRequest(caller, input).fold(
+            onFailure = { error(it.message ?: "invalid send request") },
+            onSuccess = { request -> runSend(caller, request) },
         )
-        // Schema marks both required, but the App Server may still hand us
-        // a partial payload (or an LLM may omit/rename a field); validate
-        // here rather than relying on schema enforcement alone.
-        val toAgentId = input["to"]?.jsonPrimitive?.contentOrNull
-            ?: return Validated.Error("missing required input field 'to'")
-        val body = input["body"]?.jsonPrimitive?.contentOrNull
-            ?: return Validated.Error("missing required input field 'body'")
-        if (toAgentId.isBlank()) {
-            return Validated.Error("'to' must not be blank")
-        }
-        if (fromAgentId == toAgentId) {
-            // Self-echo guard (letta-mobile-hj69d sibling): the receiver's
-            // a2a-recv handler also filters this, but failing fast here
-            // saves a round trip and surfaces a clearer error to the agent.
-            return Validated.Error("refusing to send to self (from == to: $fromAgentId)")
-        }
-        val options = runCatching { parseMessageOptions(input) }.getOrElse {
-            return Validated.Error(it.message ?: "invalid message options")
-        }
-        return Validated.Ok(fromAgentId, toAgentId, body, options)
-    }
 
-    /**
-     * Resolve the runner, dispatch the CLI subprocess invocation, and map
-     * the typed result to [ExternalToolResult]. Split out of [invoke] for
-     * the same code-health reason as [validateInputs].
-     */
-    private suspend fun dispatchValidated(
-        fromAgentId: String,
-        toAgentId: String,
-        body: String,
-        options: IrohMessageOptions,
-    ): ExternalToolResult {
-        // Tests pass an explicit runner; production relies on the
-        // platform-specific `DefaultIrohCliRunner` resolved at invoke time.
-        // If no runner is available (e.g. iOS/js targets without a
-        // ProcessBuilder equivalent), surface a clear error rather than
-        // crashing.
-        val effectiveRunner = runner ?: resolveDefaultRunner()
-            ?: return ExternalToolResult.Error(
-                "agent_message_send: no IrohCliRunner available on this platform; " +
-                    "the controller is not configured for agent-to-agent messaging.",
-            )
-
+    private suspend fun runSend(caller: String, request: SendRequest): ExternalToolResult {
+        val effectiveRunner = runner ?: return error("no IrohCliRunner available on this platform")
         val result = effectiveRunner.send(
-            binary = binary,
-            fromAgentId = fromAgentId,
-            toAgentId = toAgentId,
-            body = body,
-            paths = IrohCliPaths(identityDir = identityDir, addressStore = addressStore, message = options),
+            binary,
+            caller,
+            request.to,
+            request.body,
+            IrohCliPaths(identityDir, addressStore, request.options),
         )
-        return when (result) {
-            is IrohCliSendResult.Delivered -> ExternalToolResult.Success(
-                """{"ok":true,"delivered":true,"msgId":"${result.msgId}","to":"$toAgentId"}""",
-            )
-            is IrohCliSendResult.Accepted -> ExternalToolResult.Success(
-                buildJsonObject {
-                    put("ok", true)
-                    put("accepted", true)
-                    put("delivered", false)
-                    put("msgId", result.msgId)
-                    put("to", result.toAgentId)
-                    result.reason?.let { put("reason", it) }
-                }.toString(),
-            )
-            is IrohCliSendResult.Unaddressable -> ExternalToolResult.Error(
-                "agent_message_send: target '$toAgentId' is unaddressable (msgId unavailable at resolution): ${result.reason}",
-            )
-            is IrohCliSendResult.Failed -> ExternalToolResult.Error(
-                "agent_message_send: send to '$toAgentId' failed: ${result.reason}",
-            )
-        }
+        return sendResult(request.to, result)
     }
 
-    /**
-     * Resolved at invoke time by the platform-specific source set:
-     *  - JVM / Android (jvmAndAndroid source set): returns a singleton
-     *    [DefaultIrohCliRunner] that uses ProcessBuilder.
-     *  - Other platforms: returns null (the tool surfaces "not configured"
-     *    to the agent rather than crashing).
-     *
-     * Lives in the same file as the JVM implementation so the common
-     * source has a single symbol to call; `expect`/`actual` would also work
-     * but adds a source-set for a one-line override, which is more weight
-     * than the call site needs.
-     */
-    private fun resolveDefaultRunner(): IrohCliRunner? = defaultIrohCliRunnerOrNull()
+    private fun sendResult(to: String, result: IrohCliSendResult): ExternalToolResult = when (result) {
+        is IrohCliSendResult.Delivered -> success(buildJsonObject {
+            put("ok", true)
+            put("delivered", true)
+            put("msgId", result.msgId)
+            put("to", to)
+        })
+        is IrohCliSendResult.Accepted -> success(buildJsonObject {
+            put("ok", true)
+            put("accepted", true)
+            put("delivered", false)
+            put("msgId", result.msgId)
+            put("to", result.toAgentId)
+            result.reason?.let { put("reason", it) }
+        })
+        is IrohCliSendResult.Unaddressable -> error("target '$to' is unaddressable: ${result.reason}")
+        is IrohCliSendResult.Failed -> error("send to '$to' failed: ${result.reason}")
+    }
+
+    private suspend fun list(caller: String, input: JsonObject): ExternalToolResult {
+        val port = mailbox ?: return unavailable()
+        return parseListRequest(input).fold(
+            onFailure = { error(it.message ?: "invalid list request") },
+            onSuccess = { request ->
+                val items = port.list(caller, request.folder, request.beforeSeq, request.limit)
+                success(buildJsonObject { put("items", Json.parseToJsonElement(Json.encodeToString(items))) })
+            },
+        )
+    }
+
+    private suspend fun read(caller: String, input: JsonObject): ExternalToolResult {
+        val port = mailbox ?: return unavailable()
+        return parseMessageReference(input).fold(
+            onFailure = { error(it.message ?: "invalid message reference") },
+            onSuccess = onSuccess@{ message ->
+                val mailboxItem = port.read(caller, message.msgId, message.fromAgentId)
+                    ?: return@onSuccess error("mailbox item not found or not authorized")
+                item(mailboxItem)
+            },
+        )
+    }
+
+    private suspend fun reply(caller: String, input: JsonObject): ExternalToolResult {
+        val port = mailbox ?: return unavailable()
+        return parseReplyRequest(input).fold(
+            onFailure = { error(it.message ?: "invalid reply request") },
+            onSuccess = onSuccess@{ request ->
+                val original = port.read(caller, request.message.msgId, request.message.fromAgentId)
+                    ?: return@onSuccess error("mailbox item not found or not authorized")
+                if (original.toAgentId != caller) return@onSuccess error("only the recipient can reply")
+                runSend(caller, request.toSendRequest(original))
+            },
+        )
+    }
+
+    private suspend fun claim(caller: String, input: JsonObject): ExternalToolResult {
+        val port = mailbox ?: return unavailable()
+        return parseClaimRequest(input).fold(
+            onFailure = { error(it.message ?: "invalid claim request") },
+            onSuccess = { request ->
+                if (port.claim(caller, request.message.msgId, request.message.fromAgentId, request.handlingConversationId)) {
+                    success(buildJsonObject {
+                        put("ok", true)
+                        put("claimed", true)
+                    })
+                } else {
+                    error("mailbox item could not be claimed")
+                }
+            },
+        )
+    }
+
+    private fun item(item: MailItem): ExternalToolResult = success(
+        Json.parseToJsonElement(Json.encodeToString(item)) as JsonObject,
+    )
+
+    private fun unavailable(): ExternalToolResult = error("mailbox capability is unavailable on this host")
+    private fun error(reason: String): ExternalToolResult = ExternalToolResult.Error("agent_mailbox: $reason")
+    private fun success(value: JsonObject): ExternalToolResult = ExternalToolResult.Success(value.toString())
 
     companion object {
-        /**
-         * The tool name agents see in their tool list. Picked to be
-         * unambiguous alongside `matrix_agent_message` — agents picking the
-         * Iroh tool for Iroh traffic is the whole point of this injection.
-         */
-        const val TOOL_NAME: String = "agent_message_send"
+        const val TOOL_NAME: String = "agent_mailbox"
+        private fun schema(type: String, description: String) = buildJsonObject {
+            put("type", type)
+            put("description", description)
+        }
     }
 }
 
+private fun parseSendRequest(caller: String, input: JsonObject): Result<SendRequest> = runCatching {
+    val to = requiredString(input, "to")
+    require(to != caller) { "refusing to send to self (from == to: $caller)" }
+    SendRequest(to, requiredString(input, "body"), parseMessageOptions(input))
+}
+
+private fun parseListRequest(input: JsonObject): Result<ListRequest> = runCatching {
+    val folder = string(input, "folder") ?: "inbox"
+    require(folder in setOf("inbox", "sent", "awaiting")) { "'folder' must be inbox, sent, or awaiting" }
+    val limit = int(input, "limit") ?: 100
+    require(limit in 1..100) { "'limit' must be between 1 and 100" }
+    ListRequest(folder, long(input, "before_seq"), limit)
+}
+
+private fun parseMessageReference(input: JsonObject): Result<MessageReference> = runCatching {
+    MessageReference(
+        msgId = requiredString(input, "msg_id"),
+        fromAgentId = requiredString(input, "from_agent_id"),
+    )
+}
+
+private fun parseReplyRequest(input: JsonObject): Result<ReplyRequest> = runCatching {
+    ReplyRequest(
+        message = parseMessageReference(input).getOrThrow(),
+        body = requiredString(input, "body"),
+        replyMsgId = string(input, "reply_msg_id")?.also { require(it.isNotBlank()) { "'reply_msg_id' must be a non-empty string" } },
+    )
+}
+
+private fun parseClaimRequest(input: JsonObject): Result<ClaimRequest> = runCatching {
+    ClaimRequest(
+        message = parseMessageReference(input).getOrThrow(),
+        handlingConversationId = requiredString(input, "handling_conversation_id"),
+    )
+}
+
+private fun requiredString(input: JsonObject, name: String): String {
+    val value = string(input, name) ?: error("missing required input field '$name'")
+    require(value.isNotBlank()) { "'$name' must not be blank" }
+    return value
+}
+
+private fun string(input: JsonObject, name: String): String? = input[name]?.jsonPrimitive?.contentOrNull
+private fun long(input: JsonObject, name: String): Long? = input[name]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
+private fun int(input: JsonObject, name: String): Int? = input[name]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+
 private fun parseMessageOptions(input: JsonObject): IrohMessageOptions {
-    fun optionalString(name: String): String? = input[name]?.let {
-        require(it is JsonPrimitive && it.isString && it.content.isNotBlank()) { "'$name' must be a non-empty string" }
-        it.content
+    fun optionalString(name: String): String? = input[name]?.let { element ->
+        require(element is JsonPrimitive && element.isString && element.content.isNotBlank()) {
+            "'$name' must be a non-empty string"
+        }
+        element.content
     }
-    val conversationId = optionalString("conversation_id")
-    val lane = optionalString("lane")
+    require("conversation_id" !in input && "lane" !in input) { "Mailbox destinations are agents, not conversations or lanes" }
     val correlation = input["correlation"]?.let { element ->
         require(element is JsonObject) { "'correlation' must be an object of strings" }
         element.mapValues { (_, value) ->
-            require(value is JsonPrimitive && value.isString) {
-                "'correlation' requires string values"
-            }
+            require(value is JsonPrimitive && value.isString) { "'correlation' requires string values" }
             value.content
         }
     }
-    return IrohMessageOptions(conversationId, if (conversationId == null) lane else null, correlation, optionalString("msg_id"))
+    return IrohMessageOptions(correlation = correlation, msgId = optionalString("msg_id"))
 }

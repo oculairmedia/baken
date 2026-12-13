@@ -4,6 +4,8 @@ import com.letta.mobile.data.controller.extras.ExternalToolRegistry
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRegistry
 import com.letta.mobile.data.controller.node.iroh.ControllerSubagentRegistrySource
 import com.letta.mobile.data.controller.node.iroh.SubagentRegistryPublisher
+import com.letta.mobile.data.mailbox.AgentMailboxStore
+import com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,11 +36,12 @@ class NodeCompositionTest {
         },
     )
 
-    private fun node() = NodeComposition(
+    private fun node(mailboxStore: AgentMailboxStore? = null) = NodeComposition(
         config = NodeConfig(
             modelExposureFile = File(stateDir, "model-exposure.json").path,
             requestTimeoutMs = 1_000,
             endpoint = NodeEndpointConfig(bindAddr = "127.0.0.1:0"),
+            admin = NodeAdminConfig(mailboxStore = mailboxStore),
         ),
         ports = ports,
         scope = scope,
@@ -60,6 +63,29 @@ class NodeCompositionTest {
     fun aNodeWithoutAnAppServerHasAControllerButNoClient() {
         val connection = node().connect(appServer = null, tools = ExternalToolRegistry.factoryDefault())
         assertNull(connection.client, "Iroh-only stub mode relays through no App Server client")
+    }
+
+    @Test
+    fun adminRouterPassesTheConfiguredMailboxStoreToNativeSources() {
+        val mailboxStore = FileAgentMailboxStore(Files.createTempDirectory("node-mailbox").toFile())
+        val node = node(mailboxStore)
+        val controller = node.connect(appServer = null, tools = ExternalToolRegistry.factoryDefault()).controller
+
+        val router = NodeAdminRouterSpec(controller = controller, eventScope = scope, mailboxStore = mailboxStore).build()
+
+        assertTrue("mailbox.list" in router.registeredMethods)
+    }
+
+    @Test
+    fun adminRouterRegistersFailClosedMailboxRoutesWhenStoreIsAbsent() {
+        val node = node()
+        val controller = node.connect(appServer = null, tools = ExternalToolRegistry.factoryDefault()).controller
+
+        val router = NodeAdminRouterSpec(controller = controller, eventScope = scope).build()
+
+        assertTrue("mailbox.list" in router.registeredMethods)
+        assertTrue("mailbox.read" in router.registeredMethods)
+        assertTrue("mailbox.claim" in router.registeredMethods)
     }
 
     @Test

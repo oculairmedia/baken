@@ -20,8 +20,12 @@ data class IrohAgentMessage(
     val conversationId: String? = null,
     /** Optional destination lane. */
     val lane: String? = null,
-    /** Task correlation carried with the message. */
+    /** Task correlation carried with the message. It is never routing authority. */
     val correlation: Map<String, String>? = null,
+    /** Original mailbox message this reply answers. */
+    val replyTo: String? = null,
+    /** Existing mailbox thread retained by replies. */
+    val threadId: String? = null,
 ) {
     fun encode(): String = wireJson.encodeToString(serializer(), this)
 

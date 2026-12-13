@@ -1,5 +1,7 @@
 package com.letta.mobile.web
 
+import com.letta.mobile.data.mailbox.client.AdminRpcMailboxClient
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -81,7 +83,11 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
                 ProvideFrameMascots(remember { RiveCanvasRenderer() }, rememberMascotRegistry(backend.agents.value)) {
                     ReportCompositionPasses("workspace root", enabled = pagePerfRequested)
                     BrowserSignInGate(config.serverUrl, hosts, WebSignInBinding) {
-                        LettaShellWorkspace(shell.workspaceState(page, header, rememberCoarseNow().value, layout.workspaceLayout()), host)
+                        LettaShellWorkspace(
+                            shell.workspaceState(page, header, rememberCoarseNow().value, layout.workspaceLayout()),
+                            host,
+                            mailboxClient = remember(app.gateway.adminRpc) { AdminRpcMailboxClient(app.gateway.adminRpc) },
+                        )
                     }
                 }
             }

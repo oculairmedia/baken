@@ -89,6 +89,7 @@ class DefaultIrohCliRunnerTest {
             """.trimIndent())
             val tool = CustomIrohMessagingTool(binary = script.absolutePath, runner = DefaultIrohCliRunner())
             val input = kotlinx.serialization.json.buildJsonObject {
+                put("operation", kotlinx.serialization.json.JsonPrimitive("send"))
                 put("to", kotlinx.serialization.json.JsonPrimitive("to"))
                 put("body", kotlinx.serialization.json.JsonPrimitive("hello"))
                 put("msg_id", kotlinx.serialization.json.JsonPrimitive("retry-1"))

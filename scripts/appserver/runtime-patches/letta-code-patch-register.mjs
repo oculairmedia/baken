@@ -8,5 +8,19 @@
  * application. See letta-code-patch-loader.mjs for the patch itself.
  */
 import { register } from "node:module";
+import { isMainThread } from "node:worker_threads";
+import { realpathSync } from "node:fs";
 
 register("./letta-code-patch-loader.mjs", import.meta.url);
+
+// The loader worker cannot see the queue global in the App Server's JS realm.
+if (isMainThread && process.argv[2] === "server" && process.env.LETTA_MAILBOX_WAKE_SOCKET) {
+  try {
+    if (realpathSync(process.argv[1]) === process.env.LETTA_CLI_PATH_REAL) {
+      const { startMailboxWakeSocket } = await import("./mailbox-wake-socket.mjs");
+      startMailboxWakeSocket();
+    }
+  } catch {
+    process.stderr.write("[letta-code-patch] mailbox wake socket unavailable\n");
+  }
+}

@@ -84,6 +84,9 @@ object ShellViews {
      */
     val TASKS = RuntimeViewId("shell.tasks")
 
+    /** An agent mailbox, placed by a host after it provides an authorized mailbox port. */
+    val MAILBOX = RuntimeViewId("shell.mailbox")
+
     /**
      * The pending secret request card: an agent asks for a secret and the person answers it in the
      * secure form this card opens. The shell mounts it itself, in a reserved place above the main

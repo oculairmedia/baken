@@ -4,6 +4,8 @@ import com.letta.mobile.data.controller.capability.Capability
 import com.letta.mobile.data.controller.capability.RemoteCapabilities
 import com.letta.mobile.data.controller.extras.CustomIrohMessagingTool
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
+import com.letta.mobile.data.controller.extras.ToolAudience
+import com.letta.mobile.data.meridian.AgentToolsModePolicy
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -27,7 +29,7 @@ import org.junit.jupiter.api.Test
  *      a) When `--meridian-binary` is empty, the registry advertises no
  *         extras (preserving the pre-bead behavior — no regression).
  *      b) When `--meridian-binary` is set, the registry advertises the
- *         `agent_message_send` tool to every agent via the standard
+ *         `agent_mailbox` tool to every agent via the standard
  *         `advertisedToolsCommandGroups` API.
  *  - "No regression: matrix_agent_message behavior unchanged in upstream;
  *    we just stop relying on it for new agents." ✓ (matrix_agent_message
@@ -36,6 +38,39 @@ import org.junit.jupiter.api.Test
  *    bead.)
  */
 class ProductionIrohToolRegistryWiringTest {
+    @Test
+    fun binaryOnlyMailboxActuallySendsThroughCli() = kotlinx.coroutines.runBlocking {
+        org.junit.jupiter.api.Assumptions.assumeTrue(java.io.File.separatorChar == '/')
+        val cli = kotlin.io.path.createTempFile("mailbox-runner", ".sh").toFile()
+        try {
+            cli.writeText(
+                """
+                #!/bin/sh
+                test "${'$'}1 ${'$'}2" = 'agent-message send' || exit 1
+                test "${'$'}(cat)" = 'hello' || exit 1
+                echo '{"ok":true,"accepted":true,"applicationDelivered":true,"msgId":"test-send"}'
+                """.trimIndent(),
+            )
+            assertTrue(cli.setExecutable(true))
+            val registry = buildProductionExternalToolRegistryForTesting(cli.absolutePath, null, null)
+            val input = kotlinx.serialization.json.Json.parseToJsonElement(
+                """{"operation":"send","to":"agent-b","body":"hello","msg_id":"test-send"}""",
+            ) as kotlinx.serialization.json.JsonObject
+            val result = registry.invoke(CustomIrohMessagingTool.TOOL_NAME, input, agentId = "agent-a")
+            assertTrue(result is com.letta.mobile.data.controller.extras.ExternalToolResult.Success, result.toString())
+        } finally {
+            cli.delete()
+        }
+    }
+
+
+    @Test
+    fun cliRecipientGetsOnlyMailboxWhileNativeSenderKeepsFullToolset() {
+        val registry = buildProductionExternalToolRegistryForTesting("meridian", null, null)
+        val offered = AgentToolsModePolicy.parse("cli", "sender=native").getOrThrow().apply(registry)
+        assertEquals(listOf("agent_mailbox"), offered.offeredTools(ToolAudience("recipient")).map { it.name })
+        assertEquals(registry.listAdvertisedTools(), offered.offeredTools(ToolAudience("sender")))
+    }
 
     @Test
     fun emptyBinaryProducesFactoryDefaultRegistry() {
@@ -74,6 +109,9 @@ class ProductionIrohToolRegistryWiringTest {
             identityDir = null,
             addressStore = null,
             runner = messaging.runner,
+            mailboxStore = com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore(
+                kotlin.io.path.createTempDirectory("mailbox").toFile(),
+            ),
         )
 
         assertTrue(registry.listAdvertisedTools().any { it.name == CustomIrohMessagingTool.TOOL_NAME })
@@ -142,6 +180,9 @@ class ProductionIrohToolRegistryWiringTest {
             binary = "/usr/local/bin/meridian",
             identityDir = "/custom/identities",
             addressStore = "/custom/addresses.kv",
+            mailboxStore = com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore(
+                kotlin.io.path.createTempDirectory("mailbox").toFile(),
+            ),
         )
         val advertised = registry.listAdvertisedTools()
         val names = advertised.map { it.name }.toSet()
@@ -205,7 +246,7 @@ class ProductionIrohToolRegistryWiringTest {
         )
         assertTrue(
             CustomIrohMessagingTool.TOOL_NAME in toolNamesA,
-            "agent-A must see agent_message_send",
+            "agent-A must see agent_mailbox",
         )
     }
 

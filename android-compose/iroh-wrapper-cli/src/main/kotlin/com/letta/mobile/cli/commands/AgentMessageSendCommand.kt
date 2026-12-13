@@ -26,7 +26,6 @@ import kotlin.system.exitProcess
  * fallback. Emits a JSON result line the harness parses.
  *
  * Usage: meridian agent-message send --from <agentId> --to <agentId> --body <text>
- * [--conversation-id <convId>]  (5m1qy: target an existing conversation on the recipient)
  *
  * letta-mobile-e12nf: also accepts `--body-file <path|->` — `-` means
  * "read from stdin". This
@@ -55,8 +54,6 @@ class AgentMessageSendCommand : CliktCommand(name = "send") {
     private val bodyInline by option("--body", help = "Message body (inline; shell-quoting is the caller's responsibility).")
     private val bodyFile by option("--body-file", help = "Path to a file containing the message body, or '-' to read from stdin. Preferred over --body for multi-line / quote-heavy bodies.")
     private val msgId by option("--msg-id", help = "Idempotency id (defaults to a random uuid).").default("")
-    private val conversationId by option("--conversation-id", help = "Target conversation id on the recipient (takes precedence over --lane).").default("")
-    private val lane by option("--lane", help = "Destination lane (default: inbox).")
     private val correlation by option("--correlation", help = "Task correlation key=value; repeatable.").multiple()
     private val correlationJson by option("--correlation-json", help = "Task correlation as a JSON string map.")
     private val identityDir by option("--identity-dir", help = "Per-agent Iroh identity dir.")
@@ -67,15 +64,12 @@ class AgentMessageSendCommand : CliktCommand(name = "send") {
     override fun run() = runBlocking {
         val id = msgId.ifBlank { "msg-${java.util.UUID.randomUUID()}" }
         val body = resolveBody(bodyInline, bodyFile)
-        val targetId = conversationId.ifBlank { null }
         val message = IrohAgentMessage(
             fromAgentId = fromAgentId,
             toAgentId = toAgentId,
             body = body,
             msgId = id,
             ts = System.currentTimeMillis(),
-            conversationId = targetId,
-            lane = if (targetId == null) lane else null,
             correlation = parseCorrelation(correlation, correlationJson),
         )
         val sendHook = sendOverride

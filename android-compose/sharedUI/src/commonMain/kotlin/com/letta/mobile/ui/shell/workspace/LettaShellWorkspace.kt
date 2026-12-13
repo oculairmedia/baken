@@ -84,6 +84,9 @@ import com.letta.mobile.ui.theme.LettaDimens
 import kotlinx.coroutines.flow.drop
 import com.letta.mobile.ui.components.LocalConversationLanes
 import com.letta.mobile.ui.components.LocalConversationPurposes
+import com.letta.mobile.ui.mailbox.ProvideAdminRpcMailboxModule
+import com.letta.mobile.ui.mailbox.MailboxModuleActions
+import com.letta.mobile.data.mailbox.client.AdminRpcMailboxClient
 
 /**
  * Shared shell workspace mounted by the desktop window, the browser and the Android activity.
@@ -99,14 +102,31 @@ import com.letta.mobile.ui.components.LocalConversationPurposes
  * [LettaShellWorkspaceHost].
  */
 @Composable
-fun LettaShellWorkspace(state: LettaShellWorkspaceState, host: LettaShellWorkspaceHost, modifier: Modifier = Modifier) {
+fun LettaShellWorkspace(
+    state: LettaShellWorkspaceState,
+    host: LettaShellWorkspaceHost,
+    modifier: Modifier = Modifier,
+    mailboxClient: AdminRpcMailboxClient? = null,
+    authorizedMailboxContexts: Set<String> = emptySet(),
+    mailboxActions: MailboxModuleActions = MailboxModuleActions(),
+) {
     ReleaseCachesUnderPressure()
+    ProvideShortcutHub {
+        ProvideWorkspaceMailboxModule(state, mailboxClient, authorizedMailboxContexts, mailboxActions) {
+            WorkspaceSurface(state, host, modifier)
+        }
+    }
+}
+
+@Composable
+private fun WorkspaceSurface(
+    state: LettaShellWorkspaceState,
+    host: LettaShellWorkspaceHost,
+    modifier: Modifier,
+) {
     val placementTabs = rememberPlacementTabs(state.layout.lanesStore)
-    val drawer = host.drawer
-    // The shell's live views (n2stx.2.1): a host may own the registry above the shell, otherwise the shell keeps one.
     val ownViewers = remember { CanvasDocumentViewerRegistry() }
     val viewers = LocalCanvasDocumentViewerRegistry.current ?: ownViewers
-    ProvideShortcutHub {
         Surface(
             modifier = modifier.fillMaxSize().testTag(LettaShellWorkspaceTags.WORKSPACE),
             color = MaterialTheme.colorScheme.background,
@@ -148,7 +168,7 @@ fun LettaShellWorkspace(state: LettaShellWorkspaceState, host: LettaShellWorkspa
                                         val rail = rememberPinnedRailState(state.navigation.rail, host.objectPins)
                                         val pinnedState = state.copy(navigation = state.navigation.copy(rail = rail))
                                         ProvideShowOnCanvas(host.actions.panel) {
-                                            WorkspaceColumn(WorkspaceFrame(pinnedState, host, drawer, fit))
+                                            WorkspaceColumn(WorkspaceFrame(pinnedState, host, host.drawer, fit))
                                         }
                                         host.slots.overlays()
                                     }
@@ -159,7 +179,24 @@ fun LettaShellWorkspace(state: LettaShellWorkspaceState, host: LettaShellWorkspa
                 }
             }
         }
-    }
+}
+
+@Composable
+private fun ProvideWorkspaceMailboxModule(
+    state: LettaShellWorkspaceState,
+    client: AdminRpcMailboxClient?,
+    authorizedContexts: Set<String>,
+    actions: MailboxModuleActions,
+    content: @Composable () -> Unit,
+) {
+    // Scope mailbox RPCs to the focused agent; changing focus clears the old aggregate.
+    ProvideAdminRpcMailboxModule(
+        agentId = state.navigation.panel.agent.agentId,
+        client = client,
+        authorizedContexts = authorizedContexts,
+        actions = actions,
+        content = content,
+    )
 }
 
 @Composable
