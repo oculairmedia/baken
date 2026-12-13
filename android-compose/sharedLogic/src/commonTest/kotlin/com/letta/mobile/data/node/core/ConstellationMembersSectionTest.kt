@@ -1,6 +1,8 @@
 package com.letta.mobile.data.node.core
 
-import com.letta.mobile.data.node.core.ConstellationMembersSection.Keys
+import com.letta.mobile.data.node.membership.MemberRole
+import com.letta.mobile.data.node.membership.MemberRowKeys as Keys
+import com.letta.mobile.data.node.membership.MemberState
 import com.letta.mobile.data.settings.SettingsDrafts
 import com.letta.mobile.data.settings.SettingsRow
 import com.letta.mobile.data.settings.SettingsTone

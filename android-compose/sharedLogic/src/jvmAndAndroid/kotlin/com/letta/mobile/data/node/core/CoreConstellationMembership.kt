@@ -1,5 +1,7 @@
 package com.letta.mobile.data.node.core
 
+import com.letta.mobile.data.node.membership.MemberRole
+import com.letta.mobile.data.node.membership.MemberState
 import com.letta.mobile.core.ffi.AddMemberRequest
 import com.letta.mobile.core.ffi.CoreException
 import com.letta.mobile.core.ffi.MemberPreset

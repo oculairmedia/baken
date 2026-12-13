@@ -1,5 +1,7 @@
 package com.letta.mobile.data.node.core
 
+import com.letta.mobile.data.node.membership.MemberRole
+import com.letta.mobile.data.node.membership.MemberState
 import com.letta.mobile.core.ffi.AddMemberRequest
 import com.letta.mobile.core.ffi.CoreException
 import com.letta.mobile.core.ffi.GenesisRequest
@@ -272,7 +274,7 @@ class BakenCoreMembershipContractTest {
             tickMs = 200uL,
             watchDebounceMs = 50uL,
         )
-        val hooks = CorePlatformHooks(FixedIrohSecretKeyStore(seed(key)), PlatformSignals(), this)
+        val hooks = CorePlatformHooks(FixedIrohSecretKeyStore(seed(key)), PlatformSignals(emptyFlow(), emptyFlow()), this)
         return UniffiCoreNode.create(opts, Transport.InProcess(network), NoRuntimeHost(), hooks)
     }
 
