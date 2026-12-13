@@ -1,3 +1,4 @@
+//! Mailbox store: idempotent acceptance, replies, folders, claims and the sender outbox.
 use core_mailbox::{AckResult, Folder, MailboxStore, Message, StoreResult};
 use core_store_sqlite::SqliteStore;
 

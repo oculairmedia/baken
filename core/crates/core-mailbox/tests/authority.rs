@@ -1,7 +1,10 @@
+//! Mailbox authority: routes and owners come from membership and placement.
 use core_carrier::{NodeAddr, VerifiedPeer};
 use core_log::Pos;
 use core_mailbox::{CoreMailboxAuthority, MailboxAuthority};
-use core_membership::{CatalogRoot, MembershipLog, MembershipView, NodeKey, Op, OpHeader, OpPayload, Preset, SignedOp};
+use core_membership::{
+    CatalogRoot, MembershipLog, MembershipView, NodeKey, Op, OpHeader, OpPayload, Preset, SignedOp,
+};
 use core_placement::PlacementRecord;
 use core_proto::{AgentId, Epoch, NodeId};
 use core_store::{EntryHash, LogId, PlacementState};
@@ -20,7 +23,7 @@ fn membership(active: &[u8]) -> MembershipView {
         header: OpHeader {
             constellation: None,
             issuer: founder.node_id(),
-            parents: Default::default(),
+            parents: std::collections::BTreeSet::default(),
             ts_ms: 1,
         },
         payload: OpPayload::Genesis {
@@ -29,13 +32,18 @@ fn membership(active: &[u8]) -> MembershipView {
             label: None,
             catalog_root: CatalogRoot([0; 16]),
         },
-        extensions: Default::default(),
+        extensions: std::collections::BTreeMap::default(),
     };
     let signed_genesis = SignedOp::sign(&genesis, &founder).expect("sign genesis");
     let constellation = signed_genesis.id();
     let mut log = MembershipLog::from_genesis(signed_genesis.clone());
     let mut parent = signed_genesis.id();
-    for (offset, member) in active.iter().copied().filter(|member| *member != 1).enumerate() {
+    for (offset, member) in active
+        .iter()
+        .copied()
+        .filter(|member| *member != 1)
+        .enumerate()
+    {
         let op = Op {
             header: OpHeader {
                 constellation: Some(constellation),
@@ -48,7 +56,7 @@ fn membership(active: &[u8]) -> MembershipView {
                 caps: Preset::DesktopNode.capabilities(),
                 name: None,
             },
-            extensions: Default::default(),
+            extensions: std::collections::BTreeMap::default(),
         };
         let signed = SignedOp::sign(&op, &founder).expect("sign member add");
         parent = signed.id();
@@ -59,14 +67,25 @@ fn membership(active: &[u8]) -> MembershipView {
     evaluation.view
 }
 
-fn placement(agent: &str, owner: NodeId, state: PlacementState, max_n_seen: u64) -> PlacementRecord {
+fn placement(
+    agent: &str,
+    owner: NodeId,
+    state: PlacementState,
+    max_n_seen: u64,
+) -> PlacementRecord {
     PlacementRecord {
         log_id: LogId::from_bytes([0; 32]),
         agent_id: AgentId::new(agent),
-        epoch: Epoch { n: 1, claimant: owner },
+        epoch: Epoch {
+            n: 1,
+            claimant: owner,
+        },
         state,
         max_n_seen,
-        tip: Pos { seq: 0, hash: EntryHash::from_bytes([0; 32]) },
+        tip: Pos {
+            seq: 0,
+            hash: EntryHash::from_bytes([0; 32]),
+        },
     }
 }
 
@@ -103,7 +122,10 @@ fn active_membership_and_active_placement_authorize_the_owner() {
         vec![("alice", alice)],
     );
 
-    assert_eq!(authority.route("alice", "bob").expect("route").owner.id, bob);
+    assert_eq!(
+        authority.route("alice", "bob").expect("route").owner.id,
+        bob
+    );
     assert!(authority.sender_is_authorized(&VerifiedPeer::Node(alice), "alice"));
     assert!(authority.local_is_owner("bob"));
 }
@@ -167,7 +189,10 @@ fn sender_binding_and_known_route_are_required() {
         vec![("alice", alice)],
     );
 
-    assert!(authority.route("alice", "bob").is_none(), "do not guess a route");
+    assert!(
+        authority.route("alice", "bob").is_none(),
+        "do not guess a route"
+    );
     assert!(!authority.sender_is_authorized(&VerifiedPeer::Node(bob), "alice"));
     assert!(!authority.sender_is_authorized(&VerifiedPeer::LocalShell, "alice"));
     assert!(!authority.sender_is_authorized(&VerifiedPeer::Node(alice), "unknown"));

@@ -46,9 +46,13 @@ pub trait MailboxAuthority: Send + Sync + 'static {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MailboxReceipt {
+    /// Sending agent.
     pub from_agent_id: String,
+    /// Receiving agent.
     pub to_agent_id: String,
+    /// Message id the receipt acknowledges.
     pub msg_id: String,
+    /// Recipient-side state after acceptance.
     pub state: String,
 }
 
@@ -93,20 +97,28 @@ impl From<Envelope> for Message {
 /// Mailbox transport failures.
 #[derive(Debug, Error)]
 pub enum MailboxTransportError {
+    /// The authority does not allow this sender to reach the recipient.
     #[error("mailbox route is not authorized")]
     UnauthorizedRoute,
+    /// The connected peer is not the recipient's placed owner.
     #[error("mailbox peer identity does not match placement")]
     WrongPeer,
+    /// The carrier failed.
     #[error("carrier error: {0}")]
     Carrier(#[from] CarrierError),
+    /// Reading or writing the stream failed.
     #[error("mailbox stream error: {0}")]
     Io(#[from] std::io::Error),
+    /// A frame did not decode.
     #[error("mailbox wire data is invalid: {0}")]
     Wire(#[from] serde_json::Error),
+    /// The mailbox store failed.
     #[error(transparent)]
     Store(#[from] MailboxError),
+    /// A frame exceeded the size limit.
     #[error("mailbox frame exceeds {MAX_FRAME_BYTES} bytes")]
     Oversize,
+    /// The recipient closed without a matching receipt.
     #[error("recipient did not return a durable mailbox receipt")]
     MissingReceipt,
 }
@@ -117,6 +129,7 @@ pub struct MailboxSender<A> {
 }
 
 impl<A: MailboxAuthority> MailboxSender<A> {
+    /// Creates a sender that asks `authority` for a route before every attempt.
     #[must_use]
     pub fn new(authority: Arc<A>) -> Self {
         Self { authority }
@@ -124,6 +137,10 @@ impl<A: MailboxAuthority> MailboxSender<A> {
 
     /// Resolves placement before each attempt, verifies the real remote peer, then waits for a
     /// matching durable receipt. A transport connection alone never counts as delivery.
+    ///
+    /// # Errors
+    /// Returns a [`MailboxTransportError`] when the route is unauthorized, the peer is wrong, the
+    /// carrier or stream fails, or no matching receipt arrives.
     pub async fn send(
         &self,
         carrier: &dyn Carrier,
@@ -162,6 +179,7 @@ pub struct MailboxProtocol<S, A> {
 }
 
 impl<S, A> MailboxProtocol<S, A> {
+    /// Creates a protocol handler that stores accepted messages in `store`.
     #[must_use]
     pub fn new(store: Arc<S>, authority: Arc<A>) -> Self {
         Self { store, authority }
@@ -219,7 +237,8 @@ async fn write_value<W: AsyncWriteExt + Unpin, T: Serialize>(
     if bytes.len() > MAX_FRAME_BYTES {
         return Err(MailboxTransportError::Oversize);
     }
-    writer.write_u32(bytes.len() as u32).await?;
+    let len = u32::try_from(bytes.len()).map_err(|_| MailboxTransportError::Oversize)?;
+    writer.write_u32(len).await?;
     writer.write_all(&bytes).await?;
     writer.flush().await?;
     Ok(())
