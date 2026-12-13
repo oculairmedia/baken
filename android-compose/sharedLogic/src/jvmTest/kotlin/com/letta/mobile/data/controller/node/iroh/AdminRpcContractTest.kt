@@ -54,7 +54,7 @@ class AdminRpcContractTest {
 
     private companion object {
         fun expectedRegisteredMethods(): Set<String> =
-            agentMethods() +
+            setOf("mailbox.list", "mailbox.read", "mailbox.claim") + agentMethods() +
                 blockMethods() +
                 conversationMethods() +
                 projectMethods() +

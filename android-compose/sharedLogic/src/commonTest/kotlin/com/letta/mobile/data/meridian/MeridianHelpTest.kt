@@ -95,7 +95,7 @@ class MeridianHelpTest {
     fun agentMessageSchemaListsAddressingAndCorrelation() = runTest {
         val response = run("schema", "agent-message", "send")
         assertEquals(MeridianExit.OK, response.exitCode)
-        listOf("lane", "conversation_id", "correlation").forEach { assertTrue("\"$it\"" in response.stdout) }
+        listOf("operation", "msg_id", "correlation").forEach { assertTrue("\"$it\"" in response.stdout) }
     }
 
     @Test

@@ -1,8 +1,13 @@
 package com.letta.mobile.ui.mailbox
 
+import com.letta.mobile.data.model.MessageId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.AgentId
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,8 +28,9 @@ class MailboxModuleTest {
                 MailboxModule(state("recipient", items = listOf(received("msg-1"))), MailboxModuleActions())
             }
         }
-        onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Inbox)).assertIsDisplayed()
-        onNodeWithTag(MailboxModuleTags.item("msg-1")).performClick()
+        onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Inbox)).assertIsDisplayed().assertIsSelected()
+        onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Sent)).assertIsNotSelected()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("msg-1"))).performClick()
         onNodeWithTag(MailboxModuleTags.THREAD).assertIsDisplayed()
     }
 
@@ -37,11 +43,11 @@ class MailboxModuleTest {
                 MailboxModule(state("recipient", listOf(sent, awaiting)), MailboxModuleActions())
             }
         }
-        onNodeWithTag(MailboxModuleTags.item("sent")).assertDoesNotExist()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("sent"))).assertDoesNotExist()
         onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Sent)).performClick()
-        onNodeWithTag(MailboxModuleTags.item("sent")).assertIsDisplayed()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("sent"))).assertIsDisplayed()
         onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Awaiting)).performClick()
-        onNodeWithTag(MailboxModuleTags.item("awaiting")).assertIsDisplayed()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("awaiting"))).assertIsDisplayed()
     }
 
 
@@ -55,8 +61,8 @@ class MailboxModuleTest {
             }
         }
         onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Awaiting)).performClick()
-        onNodeWithTag(MailboxModuleTags.item("outgoing")).assertIsDisplayed()
-        onNodeWithTag(MailboxModuleTags.item("incoming")).assertDoesNotExist()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("outgoing"))).assertIsDisplayed()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("incoming"))).assertDoesNotExist()
     }
 
     @Test
@@ -85,7 +91,7 @@ class MailboxModuleTest {
             }
         }
         onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Sent)).performClick()
-        onNodeWithTag(MailboxModuleTags.item("outgoing")).performClick()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("outgoing"))).performClick()
         onNodeWithText("Question").assertIsDisplayed()
         onNodeWithText("Answer").assertIsDisplayed()
         onNodeWithText("Private").assertDoesNotExist()
@@ -104,11 +110,39 @@ class MailboxModuleTest {
                 )
             }
         }
-        onNodeWithTag(MailboxModuleTags.item("foreign")).assertDoesNotExist()
-        onNodeWithTag(MailboxModuleTags.item("visible")).performClick()
-        onNodeWithTag(MailboxModuleTags.context("allowed")).performClick()
-        onNodeWithTag(MailboxModuleTags.context("denied")).assertDoesNotExist()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("foreign"))).assertDoesNotExist()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("visible"))).performClick()
+        onNodeWithTag(MailboxModuleTags.context(ConversationId("allowed"))).performClick()
+        onNodeWithTag(MailboxModuleTags.context(ConversationId("denied"))).assertDoesNotExist()
         assertEquals("allowed", opened)
+    }
+
+    @Test
+    fun failedRefreshPreservesMailAndRetryLoadsTheNewPage() = runComposeUiTest {
+        var request = 0
+        val client = AdminRpcMailboxClient(AdminRpcInvoker { _, _ ->
+            request++
+            if (request == 1 || request == 6) error("disconnected")
+            val id = if (request <= 4) "original" else "updated"
+            Json.parseToJsonElement("""{"items":[${itemJson(id)}]}""")
+        })
+        setContent {
+            MaterialTheme {
+                ProvideAdminRpcMailboxModule(agentId = AgentId("recipient"), client = client) {
+                    LocalMailboxModule.current?.let { MailboxModule(it, LocalMailboxModuleActions.current) }
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithText("Retry mail").performClick()
+        waitForIdle()
+        onNodeWithText("Refresh mail").performClick()
+        waitForIdle()
+        onNodeWithText("original").assertIsDisplayed()
+        onNodeWithText("updated").assertDoesNotExist()
+        onNodeWithText("Retry mail").performClick()
+        waitForIdle()
+        onNodeWithText("updated").assertIsDisplayed()
     }
 
     @Test
@@ -118,20 +152,26 @@ class MailboxModuleTest {
             assertEquals("mailbox.list", method)
             assertEquals("100", params["limit"].toString())
             calls += params.getValue("folder").toString().trim('"') to params.getValue("agentId").toString().trim('"')
-            Json.parseToJsonElement("""{"items":[${itemJson(params["folder"]!!.toString().trim('"'))}]}""")
+            val folder = params["folder"]!!.toString().trim('"')
+            val id = if (calls.size > 3 && folder == "inbox") "new-mail" else folder
+            Json.parseToJsonElement("""{"items":[${itemJson(id)}]}""")
         })
         setContent {
             MaterialTheme {
-                ProvideAdminRpcMailboxModule(agentId = "recipient", client = client) {
+                ProvideAdminRpcMailboxModule(agentId = AgentId("recipient"), client = client) {
                     LocalMailboxModule.current?.let { MailboxModule(it, LocalMailboxModuleActions.current) }
                 }
             }
         }
         waitForIdle()
-        onNodeWithTag(MailboxModuleTags.item("inbox")).assertIsDisplayed()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("inbox"))).assertIsDisplayed()
         assertEquals(3, calls.size)
         assertEquals(setOf("inbox", "sent", "awaiting"), calls.map { it.first }.toSet())
         assertEquals(setOf("recipient"), calls.map { it.second }.toSet())
+        onNodeWithText("Refresh mail").performClick()
+        waitForIdle()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("new-mail"))).assertIsDisplayed()
+        assertEquals(6, calls.size)
     }
 
     private fun itemJson(folder: String): String = """

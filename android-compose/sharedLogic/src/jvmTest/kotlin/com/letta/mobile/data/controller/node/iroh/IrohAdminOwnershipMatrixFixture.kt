@@ -35,6 +35,14 @@ internal object IrohAdminOwnershipMatrix {
         .map { it.requiredString("method") }
         .sorted()
 
+    /** Controller-owned routes that need a configured store and cannot fall back to HTTP. */
+    fun nativeStoreMethods(): List<String> = operations
+        .filter { it.requiredString("post_shim_owner") == "controller_native" }
+        .filter { it.requiredString("post_shim_fallback") == "deny_fail_closed" }
+        .filter { it.requiredString("data_store") == "controller_state_file" }
+        .map { it.requiredString("method") }
+        .sorted()
+
     /** Methods that are intentionally unavailable — exact `capability_unavailable` contract. */
     fun capabilityGatedMethods(): List<String> = operations
         .filter { it.requiredString("post_shim_owner") == "capability_gated_unsupported" }

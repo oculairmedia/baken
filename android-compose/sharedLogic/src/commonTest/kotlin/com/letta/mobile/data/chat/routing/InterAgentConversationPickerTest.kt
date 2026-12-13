@@ -23,7 +23,7 @@ class InterAgentConversationPickerTest {
     }
 
     @Test
-    fun pickerAgreesWithRouterOnInboxDespiteNewerHome() = runTest {
+    fun historicalInboxRemainsBrowsableWhileDeliveryUsesMailbox() = runTest {
         val agent = AgentId("target")
         val rows = listOf(
             Conversation(ConversationId("home"), agent, lastMessageAt = "2026-11-02", tags = listOf("lane:home")),
@@ -32,9 +32,10 @@ class InterAgentConversationPickerTest {
         val states = rows.map { IrohAgentMessageRouter.ConversationState(it, false) }
         val decision = IrohAgentMessageRouter("target").route("sender", "m", states)
         assertEquals(
-            (decision as IrohAgentMessageRouter.RoutingDecision.Deliver).conversationId,
+            "inbox",
             pickOtherAgentConversation(Repo(rows), agent),
         )
+        assertEquals(IrohAgentMessageRouter.RoutingDecision.MailboxStore, decision)
         assertNull(pickOtherAgentConversation(Repo(rows.take(1)), agent))
         val duplicated = rows + Conversation(ConversationId("other-inbox"), agent, tags = listOf("lane:inbox"))
         assertNull(pickOtherAgentConversation(Repo(duplicated), agent))

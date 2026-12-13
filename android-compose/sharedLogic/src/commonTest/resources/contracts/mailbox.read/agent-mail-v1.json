@@ -1,0 +1,27 @@
+{
+  "method": "mailbox.read",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/MailboxAdminHandlers.kt",
+  "cases": [
+    {
+      "name": "empty-store",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {
+        "agentId": "agent-a",
+        "msgId": "m",
+        "fromAgentId": "agent-b"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "mailbox item not found"
+      }
+    }
+  ]
+}

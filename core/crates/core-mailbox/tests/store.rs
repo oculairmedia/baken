@@ -1,3 +1,5 @@
+//! Integration coverage for mailbox store.
+
 use core_mailbox::{AckResult, Folder, MailboxStore, Message, StoreResult};
 use core_store_sqlite::SqliteStore;
 

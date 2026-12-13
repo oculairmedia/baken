@@ -1,5 +1,8 @@
 package com.letta.mobile.data.node.host
 
+import com.letta.mobile.data.mailbox.MailboxParticipant
+import com.letta.mobile.data.mailbox.MailboxMessageId
+import com.letta.mobile.data.mailbox.MailboxContextId
 import com.letta.mobile.data.controller.extras.IrohCliPaths
 import com.letta.mobile.data.controller.extras.IrohCliRunner
 import com.letta.mobile.data.controller.extras.IrohCliSendResult
@@ -71,13 +74,22 @@ internal class InProcessAgentMessageRunner(
 class StoreAuthorizedMailboxPort(
     private val store: AgentMailboxStore,
 ) : AuthorizedMailboxPort {
-    override suspend fun list(agentId: String, folder: String, beforeSeq: Long?, limit: Int): List<MailItem> =
+    override suspend fun list(agentId: MailboxParticipant, folder: String, beforeSeq: Long?, limit: Int): List<MailItem> =
         store.list(agentId, folder, beforeSeq, limit)
 
-    override suspend fun read(agentId: String, msgId: String, fromAgentId: String): MailItem? =
+    override suspend fun read(
+        agentId: MailboxParticipant,
+        msgId: MailboxMessageId,
+        fromAgentId: MailboxParticipant,
+    ): MailItem? =
         store.read(agentId, msgId, fromAgentId)
 
-    override suspend fun claim(agentId: String, msgId: String, fromAgentId: String, handlingConversationId: String): Boolean =
+    override suspend fun claim(
+        agentId: MailboxParticipant,
+        msgId: MailboxMessageId,
+        fromAgentId: MailboxParticipant,
+        handlingConversationId: MailboxContextId,
+    ): Boolean =
         store.claim(agentId, msgId, fromAgentId, handlingConversationId)
 }
 

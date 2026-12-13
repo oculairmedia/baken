@@ -66,10 +66,15 @@ object AgentMessageProvenanceProjection {
         isError: Boolean,
         fromAgentId: String?,
     ): AgentMessageProvenance? {
-        if (toolName != CustomIrohMessagingTool.TOOL_NAME) return null
+        if (toolName != CustomIrohMessagingTool.TOOL_NAME && toolName != "agent_message_send") return null
         val from = fromAgentId?.takeIf { it.isNotBlank() } ?: return null
         val args = argumentsJson?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
-        val to = args?.string("to")?.takeIf { it.isNotBlank() } ?: return null
+        val recipient = when (args?.string("operation")) {
+            "reply" -> args.string("from_agent_id")
+            "send", null -> args?.string("to")
+            else -> null
+        }
+        val to = recipient?.takeIf { it.isNotBlank() } ?: return null
 
         val result = resultJson?.let { runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
         val ok = result?.boolean("ok") == true

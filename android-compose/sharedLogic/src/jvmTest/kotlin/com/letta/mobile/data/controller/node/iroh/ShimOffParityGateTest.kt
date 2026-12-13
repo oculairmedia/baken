@@ -603,6 +603,7 @@ class ShimOffParityGateTest {
     fun everyRegisteredMethodCarriesAGateExpectation() = runTest {
         val router = productionRouter()
         val covered = IrohAdminOwnershipMatrix.shimFreeNativeMethods() +
+            IrohAdminOwnershipMatrix.nativeStoreMethods() +
             IrohAdminOwnershipMatrix.capabilityGatedMethods() +
             IrohAdminOwnershipMatrix.boundedServiceMethods() +
             IrohAdminOwnershipMatrix.localBackendStoreMethods()
@@ -627,8 +628,13 @@ class ShimOffParityGateTest {
     @Test
     fun localBackendStoreOwnedOpsFailClosedWithoutAStore() = runTest {
         val router = productionRouter()
-        val storeOwned = IrohAdminOwnershipMatrix.localBackendStoreMethods()
-        assertTrue(storeOwned.isNotEmpty(), "ownership matrix declares no local_backend_store methods")
+        val backend = IrohAdminOwnershipMatrix.localBackendStoreMethods()
+        assertTrue(backend.isNotEmpty(), "ownership matrix declares no local_backend_store methods")
+        // Optional features such as canvas mounts have no routes on this host. Mailbox routes
+        // must remain registered even without storage and return the typed denial below.
+        val native = IrohAdminOwnershipMatrix.nativeStoreMethods().intersect(router.registeredMethods)
+        assertTrue(native.containsAll(setOf("mailbox.list", "mailbox.read", "mailbox.claim")))
+        val storeOwned = backend + native
         storeOwned.forEach { method ->
             val obj = dispatch(router, method)
             assertEquals("false", obj["success"]?.jsonPrimitive?.content, "$method")

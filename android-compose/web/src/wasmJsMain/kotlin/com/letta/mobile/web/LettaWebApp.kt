@@ -1,7 +1,5 @@
 package com.letta.mobile.web
 
-import com.letta.mobile.data.mailbox.client.AdminRpcMailboxClient
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -16,9 +14,7 @@ import com.letta.mobile.data.shell.SessionShellChatPort
 import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.data.shell.ShellWorkspaceNavigator
 import com.letta.mobile.ui.pairing.browser.BrowserSignInGate
-import com.letta.mobile.ui.host.LettaHost
-import com.letta.mobile.ui.host.ProvideLettaHost
-import com.letta.mobile.ui.host.rememberPrimaryPointer
+import com.letta.mobile.ui.host.ProvideAdaptivePointerHost
 import com.letta.mobile.ui.mascot.frame.ProvideFrameMascots
 import com.letta.mobile.ui.mascot.rememberMascotRegistry
 import com.letta.mobile.ui.shell.pages.ShellHomeBackendFleetEffect
@@ -76,9 +72,7 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
     val host = rememberShellWorkspaceHost(page, Triple(shell, chat.owner, chat.list.state)) { webWorkspaceHost(shell, it) }
     CompositionLocalProvider(LocalHighContrastPreference provides highContrastPreference) {
         HostAppearanceTheme(app.gateway.hostAppearance) {
-            // letta-mobile-ckmub.17.36: the root reports the browser's pointer; the workspace turns it into the idiom.
-            val pointer = rememberPrimaryPointer()
-            ProvideLettaHost(remember(pointer) { LettaHost.Pointer.copy(input = pointer) }) {
+            ProvideAdaptivePointerHost {
                 // letta-mobile-ckmub.17.6: Rive mascots through the shared frame pipeline.
                 ProvideFrameMascots(remember { RiveCanvasRenderer() }, rememberMascotRegistry(backend.agents.value)) {
                     ReportCompositionPasses("workspace root", enabled = pagePerfRequested)
@@ -86,7 +80,7 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
                         LettaShellWorkspace(
                             shell.workspaceState(page, header, rememberCoarseNow().value, layout.workspaceLayout()),
                             host,
-                            mailboxClient = remember(app.gateway.adminRpc) { AdminRpcMailboxClient(app.gateway.adminRpc) },
+                            mailboxRpc = app.gateway.adminRpc,
                         )
                     }
                 }

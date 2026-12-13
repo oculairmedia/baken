@@ -1,5 +1,8 @@
 package com.letta.mobile.data.controller.extras
 
+import com.letta.mobile.data.mailbox.MailboxParticipant
+import com.letta.mobile.data.mailbox.MailboxMessageId
+import com.letta.mobile.data.mailbox.MailboxContextId
 import com.letta.mobile.data.mailbox.MailItem
 
 /**
@@ -7,7 +10,17 @@ import com.letta.mobile.data.mailbox.MailItem
  * cross-agent access; the external tool never receives unrestricted store access.
  */
 interface AuthorizedMailboxPort {
-    suspend fun list(agentId: String, folder: String, beforeSeq: Long?, limit: Int): List<MailItem>
-    suspend fun read(agentId: String, msgId: String, fromAgentId: String): MailItem?
-    suspend fun claim(agentId: String, msgId: String, fromAgentId: String, handlingConversationId: String): Boolean
+    /** Lists a bounded page of the caller's folder, excluding the cursor item. */
+    suspend fun list(agentId: MailboxParticipant, folder: String, beforeSeq: Long?, limit: Int): List<MailItem>
+
+    /** Reads a sender-scoped message if the caller participates in the exchange. */
+    suspend fun read(agentId: MailboxParticipant, msgId: MailboxMessageId, fromAgentId: MailboxParticipant): MailItem?
+
+    /** Reserves the recipient's message for one authorized handling conversation. */
+    suspend fun claim(
+        agentId: MailboxParticipant,
+        msgId: MailboxMessageId,
+        fromAgentId: MailboxParticipant,
+        handlingConversationId: MailboxContextId,
+    ): Boolean
 }

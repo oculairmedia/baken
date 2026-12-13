@@ -189,6 +189,7 @@ object IrohPeerCapabilities {
         // are NOT listed here and stay admin.full via the else branch.
         method in ADMIN_READ_METHODS -> CHAT_READ
         method == "monitor.stop" -> CHAT_SEND
+        method in mailboxMethods -> ADMIN_FULL
         method == "slash_command.execute" -> ADMIN_FULL
         method == HostVoiceV2Wire.SETTINGS_SET -> ADMIN_FULL
         method in CHAT_SEND_METHODS -> CHAT_SEND

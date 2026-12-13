@@ -49,7 +49,12 @@ class MeridianParityTest {
             """{"width_px":393,"height_px":852,"density":3.0}""",
         ),
         Case(listOf("agents", "find", "Bob"), null, "agent_discover", """{"query":"Bob"}"""),
-        Case(listOf("agent-message", "send", "agent-bob", "--body", "hi there"), null, "agent_message_send", """{"to":"agent-bob","body":"hi there"}"""),
+        Case(
+            listOf("agent-message", "send", "agent-bob", "--operation", "send", "--body", "hi there"),
+            null,
+            "agent_mailbox",
+            """{"to":"agent-bob","operation":"send","body":"hi there"}""",
+        ),
         Case(listOf("plugin", "letta.example", "start"), """{"label":"x"}""", "example_start", """{"label":"x"}"""),
         Case(listOf("tool", "device_action"), """{"action":"device.catalog"}""", "device_action", """{"action":"device.catalog"}"""),
     )

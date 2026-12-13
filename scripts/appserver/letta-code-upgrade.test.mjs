@@ -123,6 +123,7 @@ test("dryRunLoader runs a scratch copy of the real loader and names each skipped
   assert.equal(result.applied, 0);
   assert.ok(result.skipped > 20, "an unrelated bundle skips every patch");
   assert.equal(result.skippedPatches.length, result.skipped, "every skip carries its own warning");
+  assert.equal(result.skippedPatches.filter((entry) => entry.patch === "lcp-mailbox-chat-receipts").length, 1);
   assert.ok(result.skippedPatches.some((entry) => entry.patch === "lcp-reflection-controls"));
 });
 

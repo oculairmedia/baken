@@ -5,6 +5,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class AgentMessageProvenanceProjectionTest {
+    @Test
+    fun mailboxUsesOriginalSenderForRepliesButNeverLabelsReadsAsMailSent() {
+        val reply = projectOutbound("agent_mailbox", """{"operation":"reply","from_agent_id":"agent-b"}""")
+        assertEquals("agent-b", reply?.toAgentId)
+        assertNull(projectOutbound("agent_mailbox", """{"operation":"read","to":"agent-b"}"""))
+        val sent = projectOutbound("agent_mailbox", """{"operation":"send","to":"agent-b"}""", deliveredResult("m", "agent-b"))
+        assertEquals(AgentMessageDeliveryState.RECEIVER_CONFIRMED, sent?.deliveryState)
+    }
+
 
     // ---- Inbound ----------------------------------------------------
 
