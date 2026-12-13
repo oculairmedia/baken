@@ -12,9 +12,9 @@ import com.letta.mobile.data.transport.appserver.DefaultAppServerClient
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.TelemetryRecorder
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -26,10 +26,8 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -283,10 +281,7 @@ class NodeRecoveryChannelRestoreTest {
                 events += "write $write end"
             }
         }
-        // A private pool: the stuck write blocks one of its threads on purpose, and work another
-        // test class left on the shared Dispatchers.Default must not be able to starve this node.
-        val nodeThreads = Executors.newFixedThreadPool(NODE_THREADS).asCoroutineDispatcher()
-        val nodeScope = CoroutineScope(SupervisorJob() + nodeThreads)
+        val nodeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             val servers = listOf("matrix", "slack").map {
                 ListenModeAppServer(channelServiceRunning = true, channels = listOf(it))
@@ -332,8 +327,7 @@ class NodeRecoveryChannelRestoreTest {
             assertTrue("slack/slack-bot" in servers[1].startedAccounts, "${servers[1].startedAccounts}")
         } finally {
             releaseFirstWrite.countDown()
-            withTimeoutOrNull(STUCK_WRITE_BOUND_S.seconds) { nodeScope.coroutineContext[Job]?.cancelAndJoin() }
-            nodeThreads.close()
+            nodeScope.coroutineContext[Job]?.cancelAndJoin()
         }
     }
 
@@ -348,8 +342,5 @@ class NodeRecoveryChannelRestoreTest {
 
         /** How long the stuck-write test lets an overlapping restore show itself. */
         const val OVERLAP_WINDOW_S = 3L
-
-        /** Room for the blocked writer plus the supervisor, both generations and the next restore. */
-        const val NODE_THREADS = 4
     }
 }
