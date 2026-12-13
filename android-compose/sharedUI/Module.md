@@ -499,3 +499,7 @@ Page-lifetime binding of shared host slash-command submission. Hosts supply thei
 # Package com.letta.mobile.ui.chat.taskslots
 
 Presentation slots for scoped task rows supplied to the shared composer.
+
+# Package com.letta.mobile.ui.mailbox
+
+Shared mailbox views let people browse their inbox, sent items and messages awaiting replies from any supported shell surface.

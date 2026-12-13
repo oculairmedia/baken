@@ -23,8 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import com.letta.mobile.data.mailbox.AdminRpcMailboxClient
-import com.letta.mobile.data.mailbox.MailboxFolder as RpcMailboxFolder
+import com.letta.mobile.data.mailbox.client.AdminRpcMailboxClient
+import com.letta.mobile.data.mailbox.client.MailboxFolder as RpcMailboxFolder
 import com.letta.mobile.data.mailbox.MailItem
 import com.letta.mobile.ui.theme.LettaDimens
 

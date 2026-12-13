@@ -879,7 +879,7 @@
   ],
   "defaultTypeLimit": 50,
   "packageTypeLimits": {
-    "com.letta.mobile.cli.commands": 79,
+    "com.letta.mobile.cli.commands": 78,
     "com.letta.mobile.data.a2ui": 60,
     "com.letta.mobile.data.canvas": 421,
     "com.letta.mobile.data.canvas.compose": 115,

@@ -1397,3 +1397,15 @@ Display-only live-call captions and transcripts, with an indicator while transcr
 # Package com.letta.mobile.data.desktop.lifecycle
 
 Shares the desktop login-window preference, activation requests, connectivity monitor and event-loop stall diagnostics.
+
+# Package com.letta.mobile.data.mailbox
+
+Durable mailbox records identify senders and recipients. Storage contracts and notification policy keep message bodies separate from chat notices.
+
+# Package com.letta.mobile.data.mailbox.client
+
+Client access to scoped mailbox RPCs lets the recipient list, read and claim messages without accessing the host store directly.
+
+# Package com.letta.mobile.data.mailbox.storage
+
+File-backed mailbox persistence uses process locking to protect concurrent writes and preserve reply threads across host restarts.

@@ -5,7 +5,7 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRegistry
 import com.letta.mobile.data.controller.node.iroh.ControllerSubagentRegistrySource
 import com.letta.mobile.data.controller.node.iroh.SubagentRegistryPublisher
 import com.letta.mobile.data.mailbox.AgentMailboxStore
-import com.letta.mobile.data.mailbox.FileAgentMailboxStore
+import com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

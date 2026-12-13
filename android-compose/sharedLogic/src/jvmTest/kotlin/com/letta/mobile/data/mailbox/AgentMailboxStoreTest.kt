@@ -1,5 +1,6 @@
 package com.letta.mobile.data.mailbox
 
+import com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals

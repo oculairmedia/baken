@@ -1,5 +1,6 @@
-package com.letta.mobile.data.mailbox
+package com.letta.mobile.data.mailbox.client
 
+import com.letta.mobile.data.mailbox.MailItem
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json

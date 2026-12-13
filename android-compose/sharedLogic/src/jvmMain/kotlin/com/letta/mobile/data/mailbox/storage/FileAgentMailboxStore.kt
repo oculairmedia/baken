@@ -1,5 +1,8 @@
-package com.letta.mobile.data.mailbox
+package com.letta.mobile.data.mailbox.storage
 
+import com.letta.mobile.data.mailbox.MailItem
+import com.letta.mobile.data.mailbox.AgentMailboxStore
+import com.letta.mobile.data.mailbox.MailboxInboundMessage
 import com.letta.mobile.data.controller.node.iroh.AtomicJsonFile
 import com.letta.mobile.data.serialization.LettaJson
 import java.io.File

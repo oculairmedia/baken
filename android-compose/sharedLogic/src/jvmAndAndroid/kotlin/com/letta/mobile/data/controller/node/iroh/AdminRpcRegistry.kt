@@ -190,8 +190,8 @@ object AdminRpcRegistry {
         val wrapperRecords = native.wrapperRecords
             ?: com.letta.mobile.data.controller.node.iroh.records.FileWrapperRecordStore()
         registerRunRecordHandlers(router, wrapperRecords)
-        native.mailboxStore?.let { MailboxAdminHandlers.register(router, it) }
-            ?: CapabilityUnavailable.denyFailClosed(router, MailboxAdminHandlers.METHODS, "mailbox host store")
+        native.mailboxStore?.let { registerMailboxHandlers(router, it) }
+            ?: CapabilityUnavailable.denyFailClosed(router, mailboxMethods, "mailbox host store")
         registerMonitorStop(router, native.nativeClient)
         CronAdminHandlers.register(router, native.nativeClient, wrapperRecords)
         ReflectionAdminHandlers.register(router, native.nativeClient)

@@ -1,5 +1,10 @@
 package com.letta.mobile.data.controller.extras
 
+import com.letta.mobile.data.controller.extras.messaging.SendRequest
+import com.letta.mobile.data.controller.extras.messaging.ListRequest
+import com.letta.mobile.data.controller.extras.messaging.MessageReference
+import com.letta.mobile.data.controller.extras.messaging.ReplyRequest
+import com.letta.mobile.data.controller.extras.messaging.ClaimRequest
 import com.letta.mobile.data.controller.capability.Capability
 import com.letta.mobile.data.controller.extras.messaging.IrohMessageOptions
 import com.letta.mobile.data.mailbox.MailItem
@@ -158,44 +163,6 @@ class CustomIrohMessagingTool(
     private fun error(reason: String): ExternalToolResult = ExternalToolResult.Error("agent_mailbox: $reason")
     private fun success(value: JsonObject): ExternalToolResult = ExternalToolResult.Success(value.toString())
 
-    internal data class SendRequest(
-        val to: String,
-        val body: String,
-        val options: IrohMessageOptions,
-    )
-
-    internal data class ListRequest(
-        val folder: String,
-        val beforeSeq: Long?,
-        val limit: Int,
-    )
-
-    internal data class MessageReference(
-        val msgId: String,
-        val fromAgentId: String,
-    )
-
-    internal data class ReplyRequest(
-        val message: MessageReference,
-        val body: String,
-        val replyMsgId: String?,
-    ) {
-        fun toSendRequest(original: MailItem): SendRequest = SendRequest(
-            to = original.fromAgentId,
-            body = body,
-            options = IrohMessageOptions(
-                msgId = replyMsgId ?: "reply-${message.msgId}",
-                replyTo = original.msgId,
-                threadId = original.threadId,
-            ),
-        )
-    }
-
-    internal data class ClaimRequest(
-        val message: MessageReference,
-        val handlingConversationId: String,
-    )
-
     companion object {
         const val TOOL_NAME: String = "agent_mailbox"
         private fun schema(type: String, description: String) = buildJsonObject {
@@ -205,37 +172,37 @@ class CustomIrohMessagingTool(
     }
 }
 
-private fun parseSendRequest(caller: String, input: JsonObject): Result<CustomIrohMessagingTool.SendRequest> = runCatching {
+private fun parseSendRequest(caller: String, input: JsonObject): Result<SendRequest> = runCatching {
     val to = requiredString(input, "to")
     require(to != caller) { "refusing to send to self (from == to: $caller)" }
-    CustomIrohMessagingTool.SendRequest(to, requiredString(input, "body"), parseMessageOptions(input))
+    SendRequest(to, requiredString(input, "body"), parseMessageOptions(input))
 }
 
-private fun parseListRequest(input: JsonObject): Result<CustomIrohMessagingTool.ListRequest> = runCatching {
+private fun parseListRequest(input: JsonObject): Result<ListRequest> = runCatching {
     val folder = string(input, "folder") ?: "inbox"
     require(folder in setOf("inbox", "sent", "awaiting")) { "'folder' must be inbox, sent, or awaiting" }
     val limit = int(input, "limit") ?: 100
     require(limit in 1..100) { "'limit' must be between 1 and 100" }
-    CustomIrohMessagingTool.ListRequest(folder, long(input, "before_seq"), limit)
+    ListRequest(folder, long(input, "before_seq"), limit)
 }
 
-private fun parseMessageReference(input: JsonObject): Result<CustomIrohMessagingTool.MessageReference> = runCatching {
-    CustomIrohMessagingTool.MessageReference(
+private fun parseMessageReference(input: JsonObject): Result<MessageReference> = runCatching {
+    MessageReference(
         msgId = requiredString(input, "msg_id"),
         fromAgentId = requiredString(input, "from_agent_id"),
     )
 }
 
-private fun parseReplyRequest(input: JsonObject): Result<CustomIrohMessagingTool.ReplyRequest> = runCatching {
-    CustomIrohMessagingTool.ReplyRequest(
+private fun parseReplyRequest(input: JsonObject): Result<ReplyRequest> = runCatching {
+    ReplyRequest(
         message = parseMessageReference(input).getOrThrow(),
         body = requiredString(input, "body"),
         replyMsgId = string(input, "reply_msg_id")?.also { require(it.isNotBlank()) { "'reply_msg_id' must be a non-empty string" } },
     )
 }
 
-private fun parseClaimRequest(input: JsonObject): Result<CustomIrohMessagingTool.ClaimRequest> = runCatching {
-    CustomIrohMessagingTool.ClaimRequest(
+private fun parseClaimRequest(input: JsonObject): Result<ClaimRequest> = runCatching {
+    ClaimRequest(
         message = parseMessageReference(input).getOrThrow(),
         handlingConversationId = requiredString(input, "handling_conversation_id"),
     )

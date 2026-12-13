@@ -1,5 +1,9 @@
 package com.letta.mobile.cli.commands
 
+import com.letta.mobile.cli.commands.a2a.MailboxWakeCoordinator
+import com.letta.mobile.cli.commands.a2a.UnixMailboxWakePort
+import com.letta.mobile.cli.commands.a2a.notice
+import com.letta.mobile.cli.commands.a2a.HostEndpointRecord
 import com.letta.mobile.cli.commands.a2a.A2aArrivalObserver
 import com.letta.mobile.cli.commands.a2a.A2aDeliveryContext
 import com.letta.mobile.util.telemetryAttributes
@@ -10,7 +14,7 @@ import com.letta.mobile.data.controller.node.iroh.LocalBackendAdminStore
 import com.letta.mobile.data.messaging.AgentMessageClientId
 import com.letta.mobile.data.messaging.IrohAgentMessageRouter
 import com.letta.mobile.data.mailbox.AgentMailboxStore
-import com.letta.mobile.data.mailbox.FileAgentMailboxStore
+import com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.AgentIdNamespace
 import com.letta.mobile.data.model.Conversation
@@ -287,13 +291,6 @@ suspend fun publishHost(
         directAddrs = direct,
     )
 }
-
-/** The single record the wrapper writes on bind (letta-mobile-xmpqm). */
-data class HostEndpointRecord(
-    val hostKey: String,
-    val nodeIdHex: String,
-    val directAddrs: List<String>,
-)
 
 /**
  * The "agentId" written into the host-record wire is an internal sentinel —

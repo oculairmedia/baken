@@ -86,7 +86,7 @@ import com.letta.mobile.ui.components.LocalConversationLanes
 import com.letta.mobile.ui.components.LocalConversationPurposes
 import com.letta.mobile.ui.mailbox.ProvideAdminRpcMailboxModule
 import com.letta.mobile.ui.mailbox.MailboxModuleActions
-import com.letta.mobile.data.mailbox.AdminRpcMailboxClient
+import com.letta.mobile.data.mailbox.client.AdminRpcMailboxClient
 
 /**
  * Shared shell workspace mounted by the desktop window, the browser and the Android activity.

@@ -1,7 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh
 
 import com.letta.mobile.data.mailbox.AgentMailboxStore
-import com.letta.mobile.data.mailbox.FileAgentMailboxStore
+import com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore
 import com.letta.mobile.data.mailbox.MailboxInboundMessage
 import java.io.File
 import kotlin.test.Test
@@ -62,7 +62,7 @@ class MailboxAdminHandlersTest {
         assertTrue(response["result"] == null)
     }
 
-    private fun routerWith(store: AgentMailboxStore) = AdminRpcRouter().also { MailboxAdminHandlers.register(it, store) }
+    private fun routerWith(store: AgentMailboxStore) = AdminRpcRouter().also { registerMailboxHandlers(it, store) }
     private fun seed(): AgentMailboxStore = FileAgentMailboxStore(tempDir()).also {
         assertTrue(it.store(message("m1", "recipient", 1)))
     }

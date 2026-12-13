@@ -112,7 +112,7 @@ class LaneDropReachesSenderTest {
 
     @Test
     fun theSameSenderWithoutALaneReachesOnlyTheDurableInbox() {
-        val store = com.letta.mobile.data.mailbox.FileAgentMailboxStore(identityDir.resolve("mailbox"))
+        val store = com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore(identityDir.resolve("mailbox"))
         val target = IrohAgentMessageReceiver(
             router = IrohAgentMessageRouter("target"),
             conversationsFor = { error("No chat lookup for mailbox delivery") },

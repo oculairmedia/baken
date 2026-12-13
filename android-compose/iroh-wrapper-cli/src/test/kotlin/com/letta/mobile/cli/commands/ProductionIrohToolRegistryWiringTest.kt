@@ -109,7 +109,7 @@ class ProductionIrohToolRegistryWiringTest {
             identityDir = null,
             addressStore = null,
             runner = messaging.runner,
-            mailboxStore = com.letta.mobile.data.mailbox.FileAgentMailboxStore(
+            mailboxStore = com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore(
                 kotlin.io.path.createTempDirectory("mailbox").toFile(),
             ),
         )
@@ -180,7 +180,7 @@ class ProductionIrohToolRegistryWiringTest {
             binary = "/usr/local/bin/meridian",
             identityDir = "/custom/identities",
             addressStore = "/custom/addresses.kv",
-            mailboxStore = com.letta.mobile.data.mailbox.FileAgentMailboxStore(
+            mailboxStore = com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore(
                 kotlin.io.path.createTempDirectory("mailbox").toFile(),
             ),
         )

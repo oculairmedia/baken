@@ -1,6 +1,6 @@
 package com.letta.mobile.web
 
-import com.letta.mobile.data.mailbox.AdminRpcMailboxClient
+import com.letta.mobile.data.mailbox.client.AdminRpcMailboxClient
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider

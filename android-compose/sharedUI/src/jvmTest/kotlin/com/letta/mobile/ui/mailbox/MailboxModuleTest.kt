@@ -7,7 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
-import com.letta.mobile.data.mailbox.AdminRpcMailboxClient
+import com.letta.mobile.data.mailbox.client.AdminRpcMailboxClient
 import com.letta.mobile.data.mailbox.MailItem
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import kotlinx.serialization.json.Json
