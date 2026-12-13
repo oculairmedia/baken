@@ -379,6 +379,7 @@ jobs:
           node --test scripts/appserver/generate-protocol-reference.test.mjs
           node --test scripts/appserver/letta-code-upgrade.test.mjs
           node --test android-compose/letta-code-runtime/patches/check-no-static-cursor-import.test.mjs
+          node --test android-compose/letta-code-runtime/patches/apply-lcp-patches.test.mjs
           node scripts/appserver/verify-v2-audit-doc.mjs
 
       # Additive module tests: the unit tests of every module a PR touches and of every

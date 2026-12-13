@@ -2,6 +2,7 @@ package com.letta.mobile.runtime.local
 
 import android.content.Context
 import android.util.Log
+import com.letta.mobile.data.runtime.host.LettaCodeRuntimePatches
 import com.letta.mobile.data.runtime.host.LocalAppServerLaunch
 import java.io.File
 import kotlinx.serialization.json.Json
@@ -68,6 +69,8 @@ private fun PreparedLettaCodeProject.embeddedRuntimeEnvironment(
     workingDirectory.mkdirs()
     storageDirectory.mkdirs()
     homeDirectory.mkdirs()
+    val profileProvider = File(projectDir, LettaCodeRuntimePatches.PROFILE_PROVIDER_PATH)
+    LettaCodeRuntimePatches.installShippedProfileProvider(profileProvider, { null }, homeDirectory) { Log.w("LettaCodeLaunch", it) }
     val tempDirectory = File(storageDirectory.parentFile, "tmp").apply { mkdirs() }
     val backgroundDirectory = File(storageDirectory.parentFile, "background").apply { mkdirs() }
     return buildMap {
