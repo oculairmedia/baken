@@ -16,30 +16,47 @@ const NEXT_SEQ: &str = "next-seq";
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MailItem {
+    /// Monotonic local mailbox sequence.
     pub seq: u64,
+    /// Idempotency key scoped to the sender.
     pub msg_id: String,
+    /// Root message identifier for this exchange.
     pub thread_id: String,
+    /// Agent that authored the message.
     pub from_agent_id: String,
+    /// Intended recipient agent.
     pub to_agent_id: String,
+    /// Message content kept outside chat notifications.
     pub body: String,
+    /// Sender timestamp in epoch milliseconds.
     pub ts: u64,
+    /// Mailbox state on the wire.
     pub state: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Source context, if recorded.
     pub origin_conversation_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Recipient context that claimed this item.
     pub handling_conversation_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    /// Original message identifier for a reply.
     pub reply_to: Option<String>,
 }
 
 /// A message accepted by the mailbox boundary.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Message {
+    /// Idempotency key scoped to the sender.
     pub msg_id: String,
+    /// Agent that authored the message.
     pub from_agent_id: String,
+    /// Intended recipient agent.
     pub to_agent_id: String,
+    /// Message content kept outside chat notifications.
     pub body: String,
+    /// Sender timestamp in epoch milliseconds.
     pub ts: u64,
+    /// Source context, if recorded.
     pub origin_conversation_id: Option<String>,
 }
 
@@ -47,24 +64,33 @@ pub struct Message {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OutboxItem {
+    /// Durable message pending acknowledgement.
     pub message: MailItem,
+    /// Whether a matching receipt has arrived.
     pub delivered: bool,
 }
 
 /// A bounded mailbox view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Folder {
+    /// Messages addressed to the agent.
     Inbox,
+    /// Messages authored by the agent.
     Sent,
+    /// Outgoing messages awaiting a reply.
     Awaiting,
 }
 
 /// Whether an acknowledgement advanced the durable outbox state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AckResult {
+    /// First matching acknowledgement.
     Delivered,
+    /// Replay of a matching acknowledgement.
     AlreadyDelivered,
+    /// No outbox entry for the key.
     NotFound,
+    /// Receipt does not match the stored message.
     Mismatch,
 }
 
@@ -72,21 +98,28 @@ pub enum AckResult {
 #[derive(Debug, Error)]
 pub enum MailboxError {
     #[error(transparent)]
+    /// Backing store operation failed.
     Store(#[from] StoreError),
     #[error("mailbox data is corrupt: {0}")]
+    /// Stored data could not be decoded.
     Corrupt(String),
     #[error("message id is already used with different contents")]
+    /// An existing identity was reused with different contents.
     ConflictingReuse,
     #[error("reply does not reference a participant's original message")]
+    /// Original message or participant mismatch.
     InvalidReply,
     #[error("message is claimed by a different conversation")]
+    /// Another conversation owns this claim.
     ClaimedElsewhere,
 }
 
 /// Result of idempotently accepting a message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StoreResult {
+    /// New record persisted.
     Stored,
+    /// Identical record previously persisted.
     AlreadyStored,
 }
 
@@ -97,11 +130,15 @@ pub struct MailboxStore<'a, S: Store + ?Sized> {
 
 impl<'a, S: Store + ?Sized> MailboxStore<'a, S> {
     #[must_use]
+    /// Wraps the existing node store.
     pub const fn new(store: &'a S) -> Self {
         Self { store }
     }
 
     /// Accepts one incoming message exactly once, rejecting conflicting reuse of its identity.
+    ///
+    /// # Errors
+    /// Conflicting message identity or storage failure.
     pub fn store(&self, message: Message) -> Result<StoreResult, MailboxError> {
         self.store.write(|txn| {
             let key = record_key(
@@ -124,6 +161,9 @@ impl<'a, S: Store + ?Sized> MailboxStore<'a, S> {
     }
 
     /// Adds a sender-side item to the durable outbox before transport attempts.
+    ///
+    /// # Errors
+    /// Conflicting outbox identity or storage failure.
     pub fn enqueue_outbox(&self, message: Message) -> Result<StoreResult, MailboxError> {
         self.store.write(|txn| {
             let key = outbox_key(
@@ -152,6 +192,9 @@ impl<'a, S: Store + ?Sized> MailboxStore<'a, S> {
     }
 
     /// Records a reply after proving it references a message between the same two participants.
+    ///
+    /// # Errors
+    /// Invalid reply reference, identity conflict or storage failure.
     pub fn reply(&self, message: Message, reply_to: &str) -> Result<StoreResult, MailboxError> {
         self.store.write(|txn| {
             let original_key = record_key(&message.to_agent_id, &message.from_agent_id, reply_to);
@@ -187,6 +230,12 @@ impl<'a, S: Store + ?Sized> MailboxStore<'a, S> {
     }
 
     /// Lists a participant's folder newest first, capped by the caller-provided 1..=100 limit.
+    ///
+    /// # Errors
+    /// Storage or decoding failure while scanning the folder.
+    ///
+    /// # Panics
+    /// Panics if `limit` is outside `1..=100`.
     pub fn list(
         &self,
         agent_id: &str,
@@ -219,12 +268,15 @@ impl<'a, S: Store + ?Sized> MailboxStore<'a, S> {
                     folder_match && before_seq.is_none_or(|before| item.seq < before)
                 })
                 .collect();
-            matched.sort_by(|left, right| right.seq.cmp(&left.seq));
+            matched.sort_by_key(|item| std::cmp::Reverse(item.seq));
             Ok(matched.into_iter().take(limit).cloned().collect())
         })
     }
 
     /// Reads a message only when the requesting agent is a participant.
+    ///
+    /// # Errors
+    /// Storage or decoding failure while looking up the record.
     pub fn read(
         &self,
         agent_id: &str,
@@ -242,6 +294,9 @@ impl<'a, S: Store + ?Sized> MailboxStore<'a, S> {
     }
 
     /// Claims an inbox message for a single authorized conversation; exact replays succeed.
+    ///
+    /// # Errors
+    /// Conflicting claim, storage or decoding failure.
     pub fn claim(
         &self,
         agent_id: &str,
@@ -269,6 +324,9 @@ impl<'a, S: Store + ?Sized> MailboxStore<'a, S> {
     }
 
     /// A matching recipient receipt advances exactly one sender-side outbox item to delivered.
+    ///
+    /// # Errors
+    /// Storage or decoding failure while updating the outbox.
     pub fn acknowledge(
         &self,
         from_agent_id: &str,
@@ -297,6 +355,12 @@ impl<'a, S: Store + ?Sized> MailboxStore<'a, S> {
     }
 
     /// Returns undelivered messages in sender sequence order for replay after restart.
+    ///
+    /// # Errors
+    /// Storage or decoding failure while scanning pending messages.
+    ///
+    /// # Panics
+    /// Panics if `limit` is outside `1..=100`.
     pub fn pending_outbox(
         &self,
         from_agent_id: &str,

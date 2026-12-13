@@ -1,7 +1,9 @@
+//! Integration coverage for mailbox transport.
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use core_carrier::{Carrier, NodeAddr, Protocols, VerifiedPeer};
+use core_carrier::{NodeAddr, Protocols, VerifiedPeer};
 use core_carrier_iroh::{IrohConfig, IrohNode, node_id_of_secret};
 use core_mailbox::{
     ALPN, Folder, MailboxAuthority, MailboxProtocol, MailboxRoute, MailboxSender, MailboxStore,
