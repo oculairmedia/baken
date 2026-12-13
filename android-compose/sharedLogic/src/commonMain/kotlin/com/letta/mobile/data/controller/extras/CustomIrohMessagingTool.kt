@@ -164,6 +164,7 @@ class CustomIrohMessagingTool(
     private fun success(value: JsonObject): ExternalToolResult = ExternalToolResult.Success(value.toString())
 
     companion object {
+        /** The name agents call this tool by. */
         const val TOOL_NAME: String = "agent_mailbox"
         private fun schema(type: String, description: String) = buildJsonObject {
             put("type", type)
