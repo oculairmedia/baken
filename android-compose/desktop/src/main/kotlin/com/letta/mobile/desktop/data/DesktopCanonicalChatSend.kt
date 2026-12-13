@@ -61,7 +61,7 @@ internal class DesktopCanonicalChatSend(
             setActiveConversationId = bindings.setActiveConversationId,
             startTimelineObserver = bindings.startTimelineObserver,
             clientVersion = bindings.clientVersion,
-            otidGenerator = { "cm-desktop-${UUID.randomUUID()}" },
+            otidGenerator = { "${com.letta.mobile.data.model.IdFormats.COMPOSER_MESSAGE_PREFIX}desktop-${UUID.randomUUID()}" },
         )
     }
 

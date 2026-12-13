@@ -123,7 +123,7 @@ class LaneDropReachesSenderTest {
         )
         val result = senderSees(IrohAgentMessage("other", "target", "hi", "m-2", 1L), target)
         assertIs<AgentSendResult.Delivered>(result)
-        assertEquals("hi", store.list("target", "inbox").single().body)
+        assertEquals("hi", store.list(AgentId("target"), "inbox").single().body)
         assertTrue(delivered.isEmpty())
     }
 }

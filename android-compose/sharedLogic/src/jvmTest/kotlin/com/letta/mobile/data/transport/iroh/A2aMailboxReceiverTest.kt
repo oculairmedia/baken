@@ -1,5 +1,8 @@
 package com.letta.mobile.data.transport.iroh
 
+import com.letta.mobile.data.model.MessageId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.mailbox.AgentMailboxStore
 import com.letta.mobile.data.mailbox.MailItem
 import com.letta.mobile.data.mailbox.MailboxInboundMessage
@@ -164,7 +167,7 @@ class A2aMailboxReceiverTest {
     private class FlakyMailboxStore : AgentMailboxStore {
         var attempts = 0
 
-        override fun recipientOf(msgId: String, fromAgentId: String): String? = null
+        override fun recipientOf(msgId: MessageId, fromAgentId: AgentId): String? = null
 
         private var saved: MailboxInboundMessage? = null
         override fun store(message: MailboxInboundMessage): Boolean {
@@ -174,17 +177,19 @@ class A2aMailboxReceiverTest {
         }
         override fun matchesStored(message: MailboxInboundMessage) = saved == message
         override fun reply(message: MailboxInboundMessage, replyTo: String): Boolean = error("Unexpected reply")
-        override fun list(agentId: String, folder: String, beforeSeq: Long?, limit: Int): List<MailItem> = emptyList()
-        override fun read(agentId: String, msgId: String, fromAgentId: String): MailItem? = null
-        override fun claim(agentId: String, msgId: String, fromAgentId: String, handlingConversationId: String): Boolean = false
+        override fun list(agentId: AgentId, folder: String, beforeSeq: Long?, limit: Int): List<MailItem> = emptyList()
+        override fun read(agentId: AgentId, msgId: MessageId, fromAgentId: AgentId): MailItem? = null
+        override fun claim(
+            agentId: AgentId, msgId: MessageId, fromAgentId: AgentId, handlingConversationId: ConversationId,
+        ): Boolean = false
     }
 
     private class RecordingMailboxStore : AgentMailboxStore {
         val messages = mutableListOf<MailboxInboundMessage>()
         override fun matchesStored(message: MailboxInboundMessage) = message in messages
 
-        override fun recipientOf(msgId: String, fromAgentId: String): String? =
-            messages.singleOrNull { it.msgId == msgId && it.fromAgentId == fromAgentId }?.toAgentId
+        override fun recipientOf(msgId: MessageId, fromAgentId: AgentId): String? =
+            messages.singleOrNull { it.msgId == msgId.value && it.fromAgentId == fromAgentId.value }?.toAgentId
 
         override fun store(message: MailboxInboundMessage): Boolean {
             messages += message
@@ -192,8 +197,10 @@ class A2aMailboxReceiverTest {
         }
 
         override fun reply(message: MailboxInboundMessage, replyTo: String): Boolean = error("Unexpected reply")
-        override fun list(agentId: String, folder: String, beforeSeq: Long?, limit: Int): List<MailItem> = emptyList()
-        override fun read(agentId: String, msgId: String, fromAgentId: String): MailItem? = null
-        override fun claim(agentId: String, msgId: String, fromAgentId: String, handlingConversationId: String): Boolean = false
+        override fun list(agentId: AgentId, folder: String, beforeSeq: Long?, limit: Int): List<MailItem> = emptyList()
+        override fun read(agentId: AgentId, msgId: MessageId, fromAgentId: AgentId): MailItem? = null
+        override fun claim(
+            agentId: AgentId, msgId: MessageId, fromAgentId: AgentId, handlingConversationId: ConversationId,
+        ): Boolean = false
     }
 }

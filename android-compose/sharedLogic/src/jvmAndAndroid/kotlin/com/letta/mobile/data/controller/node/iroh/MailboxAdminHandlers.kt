@@ -1,5 +1,8 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.model.MessageId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.mailbox.AgentMailboxStore
 import com.letta.mobile.data.mailbox.MailItem
 import kotlinx.serialization.json.JsonArray
@@ -15,7 +18,7 @@ internal val mailboxMethods: Set<String> = setOf(LIST, READ, CLAIM)
 
 internal fun registerMailboxHandlers(router: AdminRpcRouter, store: AgentMailboxStore) {
     router.registerScoped(LIST) { params, context ->
-        val agentId = params.requireParam(AGENT_ID)
+        val agentId = AgentId(params.requireParam(AGENT_ID))
         requireMailboxAccess(context, agentId)
         val folder = params.requireParam(FOLDER)
         val beforeSeq = param(params, BEFORE_SEQ)?.toLongOrNull()
@@ -27,33 +30,33 @@ internal fun registerMailboxHandlers(router: AdminRpcRouter, store: AgentMailbox
         buildJsonObject { put("items", JsonArray(store.list(agentId, folder, beforeSeq, limit).map(::wire))) }
     }
     router.registerScoped(READ) { params, context ->
-        val agentId = params.requireParam(AGENT_ID)
+        val agentId = AgentId(params.requireParam(AGENT_ID))
         requireMailboxAccess(context, agentId)
-        val item = store.read(agentId, params.requireParam(MSG_ID), params.requireParam(FROM_AGENT_ID))
+        val item = store.read(agentId, MessageId(params.requireParam(MSG_ID)), AgentId(params.requireParam(FROM_AGENT_ID)))
             ?: adminError("mailbox item not found")
         wire(item)
     }
     router.registerScoped(CLAIM) { params, context ->
-        val agentId = params.requireParam(AGENT_ID)
+        val agentId = AgentId(params.requireParam(AGENT_ID))
         requireMailboxAccess(context, agentId)
-        val handlingConversationId = params.requireParam(HANDLING_CONVERSATION_ID)
-        if (!context.canAccessConversation(handlingConversationId)) {
+        val handlingConversationId = ConversationId(params.requireParam(HANDLING_CONVERSATION_ID))
+        if (!context.canAccessConversation(handlingConversationId.value)) {
             adminError("forbidden: conversation not in this device's scope")
         }
-        val msgId = params.requireParam(MSG_ID)
-        val fromAgentId = params.requireParam(FROM_AGENT_ID)
+        val msgId = MessageId(params.requireParam(MSG_ID))
+        val fromAgentId = AgentId(params.requireParam(FROM_AGENT_ID))
         // Scope proves the peer may see the conversation; ownership binds that conversation to this mailbox agent.
-        val owner = router.recordedOwnerOf(com.letta.mobile.data.model.ConversationId(handlingConversationId))
-        if (owner != agentId) adminError("forbidden: conversation is not owned by mailbox agent")
+        val owner = router.recordedOwnerOf(handlingConversationId)
+        if (owner != agentId.value) adminError("forbidden: conversation is not owned by mailbox agent")
         val claimed = store.claim(agentId, msgId, fromAgentId, handlingConversationId)
         if (!claimed) adminError("mailbox item not found or already claimed")
         buildJsonObject { put("claimed", true) }
     }
 }
 
-private fun requireMailboxAccess(context: AdminRpcRequestContext, agentId: String) {
+private fun requireMailboxAccess(context: AdminRpcRequestContext, agentId: AgentId) {
     if (!context.authenticated) adminError("unauthorized")
-    if (context.authorizedAgentIds?.contains(agentId) == false) adminError(AgentScopeGuard.DENIED)
+    if (context.authorizedAgentIds?.contains(agentId.value) == false) adminError(AgentScopeGuard.DENIED)
 }
 
 private fun wire(item: MailItem): JsonObject = buildJsonObject {

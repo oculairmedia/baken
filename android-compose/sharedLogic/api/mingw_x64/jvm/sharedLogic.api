@@ -20916,9 +20916,9 @@ public final class com/letta/mobile/data/controller/extras/AgentDiscoveryTool : 
 }
 
 public abstract interface class com/letta/mobile/data/controller/extras/AuthorizedMailboxPort {
-	public abstract fun claim (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun list (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun read (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun claim-aJq-UDc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun list-rotHlCU (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun read-Dfnzowc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/controller/extras/CustomIrohMessagingTool : com/letta/mobile/data/controller/extras/ExternalTool {
@@ -27796,18 +27796,18 @@ public final class com/letta/mobile/data/lens/WorkPlayMode : java/lang/Enum {
 }
 
 public abstract interface class com/letta/mobile/data/mailbox/AgentMailboxStore {
-	public abstract fun claim (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
-	public abstract fun list (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;I)Ljava/util/List;
-	public static synthetic fun list$default (Lcom/letta/mobile/data/mailbox/AgentMailboxStore;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;IILjava/lang/Object;)Ljava/util/List;
+	public abstract fun claim-fUwbG-Q (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
+	public abstract fun list-VjJ7TUg (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;I)Ljava/util/List;
+	public static synthetic fun list-VjJ7TUg$default (Lcom/letta/mobile/data/mailbox/AgentMailboxStore;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;IILjava/lang/Object;)Ljava/util/List;
 	public abstract fun matchesStored (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;)Z
-	public abstract fun read (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailItem;
-	public abstract fun recipientOf (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public abstract fun read-5oSQsUw (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailItem;
+	public abstract fun recipientOf-orRjJ3c (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 	public abstract fun reply (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;Ljava/lang/String;)Z
 	public abstract fun store (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;)Z
 }
 
 public final class com/letta/mobile/data/mailbox/AgentMailboxStore$DefaultImpls {
-	public static synthetic fun list$default (Lcom/letta/mobile/data/mailbox/AgentMailboxStore;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;IILjava/lang/Object;)Ljava/util/List;
+	public static synthetic fun list-VjJ7TUg$default (Lcom/letta/mobile/data/mailbox/AgentMailboxStore;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;IILjava/lang/Object;)Ljava/util/List;
 }
 
 public final class com/letta/mobile/data/mailbox/MailItem {
@@ -27952,10 +27952,10 @@ public final class com/letta/mobile/data/mailbox/MailboxWakeResult : java/lang/E
 public final class com/letta/mobile/data/mailbox/client/AdminRpcMailboxClient {
 	public fun <init> (Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;Lkotlinx/serialization/json/Json;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;Lkotlinx/serialization/json/Json;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun claim (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun list (Ljava/lang/String;Lcom/letta/mobile/data/mailbox/client/MailboxFolder;Ljava/lang/Long;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun list$default (Lcom/letta/mobile/data/mailbox/client/AdminRpcMailboxClient;Ljava/lang/String;Lcom/letta/mobile/data/mailbox/client/MailboxFolder;Ljava/lang/Long;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public final fun read (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun claim-aJq-UDc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun list-rotHlCU (Ljava/lang/String;Lcom/letta/mobile/data/mailbox/client/MailboxFolder;Ljava/lang/Long;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun list-rotHlCU$default (Lcom/letta/mobile/data/mailbox/client/AdminRpcMailboxClient;Ljava/lang/String;Lcom/letta/mobile/data/mailbox/client/MailboxFolder;Ljava/lang/Long;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun read-Dfnzowc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/mailbox/client/MailboxFolder : java/lang/Enum {
@@ -27977,11 +27977,11 @@ public final class com/letta/mobile/data/mailbox/client/MailboxRpc {
 
 public final class com/letta/mobile/data/mailbox/storage/FileAgentMailboxStore : com/letta/mobile/data/mailbox/AgentMailboxStore {
 	public fun <init> (Ljava/io/File;)V
-	public fun claim (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
-	public fun list (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;I)Ljava/util/List;
+	public fun claim-fUwbG-Q (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
+	public fun list-VjJ7TUg (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;I)Ljava/util/List;
 	public fun matchesStored (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;)Z
-	public fun read (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailItem;
-	public fun recipientOf (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public fun read-5oSQsUw (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailItem;
+	public fun recipientOf-orRjJ3c (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 	public fun reply (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;Ljava/lang/String;)Z
 	public fun store (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;)Z
 }
@@ -41887,9 +41887,9 @@ public final class com/letta/mobile/data/node/host/NodeHostOs$Companion {
 
 public final class com/letta/mobile/data/node/host/StoreAuthorizedMailboxPort : com/letta/mobile/data/controller/extras/AuthorizedMailboxPort {
 	public fun <init> (Lcom/letta/mobile/data/mailbox/AgentMailboxStore;)V
-	public fun claim (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun list (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun read (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun claim-aJq-UDc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun list-rotHlCU (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun read-Dfnzowc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/node/info/NodeAvailability : java/lang/Enum {

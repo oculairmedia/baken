@@ -193,7 +193,7 @@ private fun ProvideWorkspaceMailboxModule(
 ) {
     // Scope mailbox RPCs to the focused agent; changing focus clears the old aggregate.
     ProvideAdminRpcMailboxModule(
-        agentId = state.navigation.panel.agent.agentId,
+        agentId = state.navigation.panel.agent.agentId?.let(::AgentId),
         client = client,
         authorizedContexts = authorizedContexts,
         actions = actions,

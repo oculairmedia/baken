@@ -4852,7 +4852,7 @@ public final class com/letta/mobile/ui/mailbox/MailboxModuleActions {
 
 public final class com/letta/mobile/ui/mailbox/MailboxModuleKt {
 	public static final fun MailboxModule (Lcom/letta/mobile/ui/mailbox/MailboxModuleState;Lcom/letta/mobile/ui/mailbox/MailboxModuleActions;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
-	public static final fun ProvideAdminRpcMailboxModule (Ljava/lang/String;Lcom/letta/mobile/data/mailbox/client/AdminRpcMailboxClient;Ljava/util/Set;Lcom/letta/mobile/ui/mailbox/MailboxModuleActions;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun ProvideAdminRpcMailboxModule-sMe-C3A (Ljava/lang/String;Lcom/letta/mobile/data/mailbox/client/AdminRpcMailboxClient;Ljava/util/Set;Lcom/letta/mobile/ui/mailbox/MailboxModuleActions;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun ProvideMailboxModule (Lcom/letta/mobile/ui/mailbox/MailboxModuleState;Lcom/letta/mobile/ui/mailbox/MailboxModuleActions;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun getLocalMailboxModule ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalMailboxModuleActions ()Landroidx/compose/runtime/ProvidableCompositionLocal;
@@ -4883,9 +4883,9 @@ public final class com/letta/mobile/ui/mailbox/MailboxModuleTags {
 	public static final field ITEM_PREFIX Ljava/lang/String;
 	public static final field MODULE Ljava/lang/String;
 	public static final field THREAD Ljava/lang/String;
-	public final fun context (Ljava/lang/String;)Ljava/lang/String;
+	public final fun context-LfPRSJk (Ljava/lang/String;)Ljava/lang/String;
 	public final fun folder (Lcom/letta/mobile/ui/mailbox/MailboxFolder;)Ljava/lang/String;
-	public final fun item (Ljava/lang/String;)Ljava/lang/String;
+	public final fun item-1fw5Ppo (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class com/letta/mobile/ui/markdown/MarkdownBlock {

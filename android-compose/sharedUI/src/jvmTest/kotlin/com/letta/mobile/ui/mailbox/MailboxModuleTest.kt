@@ -1,5 +1,8 @@
 package com.letta.mobile.ui.mailbox
 
+import com.letta.mobile.data.model.MessageId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.AgentId
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -27,7 +30,7 @@ class MailboxModuleTest {
         }
         onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Inbox)).assertIsDisplayed().assertIsSelected()
         onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Sent)).assertIsNotSelected()
-        onNodeWithTag(MailboxModuleTags.item("msg-1")).performClick()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("msg-1"))).performClick()
         onNodeWithTag(MailboxModuleTags.THREAD).assertIsDisplayed()
     }
 
@@ -40,11 +43,11 @@ class MailboxModuleTest {
                 MailboxModule(state("recipient", listOf(sent, awaiting)), MailboxModuleActions())
             }
         }
-        onNodeWithTag(MailboxModuleTags.item("sent")).assertDoesNotExist()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("sent"))).assertDoesNotExist()
         onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Sent)).performClick()
-        onNodeWithTag(MailboxModuleTags.item("sent")).assertIsDisplayed()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("sent"))).assertIsDisplayed()
         onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Awaiting)).performClick()
-        onNodeWithTag(MailboxModuleTags.item("awaiting")).assertIsDisplayed()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("awaiting"))).assertIsDisplayed()
     }
 
 
@@ -58,8 +61,8 @@ class MailboxModuleTest {
             }
         }
         onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Awaiting)).performClick()
-        onNodeWithTag(MailboxModuleTags.item("outgoing")).assertIsDisplayed()
-        onNodeWithTag(MailboxModuleTags.item("incoming")).assertDoesNotExist()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("outgoing"))).assertIsDisplayed()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("incoming"))).assertDoesNotExist()
     }
 
     @Test
@@ -88,7 +91,7 @@ class MailboxModuleTest {
             }
         }
         onNodeWithTag(MailboxModuleTags.folder(MailboxFolder.Sent)).performClick()
-        onNodeWithTag(MailboxModuleTags.item("outgoing")).performClick()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("outgoing"))).performClick()
         onNodeWithText("Question").assertIsDisplayed()
         onNodeWithText("Answer").assertIsDisplayed()
         onNodeWithText("Private").assertDoesNotExist()
@@ -107,10 +110,10 @@ class MailboxModuleTest {
                 )
             }
         }
-        onNodeWithTag(MailboxModuleTags.item("foreign")).assertDoesNotExist()
-        onNodeWithTag(MailboxModuleTags.item("visible")).performClick()
-        onNodeWithTag(MailboxModuleTags.context("allowed")).performClick()
-        onNodeWithTag(MailboxModuleTags.context("denied")).assertDoesNotExist()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("foreign"))).assertDoesNotExist()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("visible"))).performClick()
+        onNodeWithTag(MailboxModuleTags.context(ConversationId("allowed"))).performClick()
+        onNodeWithTag(MailboxModuleTags.context(ConversationId("denied"))).assertDoesNotExist()
         assertEquals("allowed", opened)
     }
 
@@ -125,13 +128,13 @@ class MailboxModuleTest {
         })
         setContent {
             MaterialTheme {
-                ProvideAdminRpcMailboxModule(agentId = "recipient", client = client) {
+                ProvideAdminRpcMailboxModule(agentId = AgentId("recipient"), client = client) {
                     LocalMailboxModule.current?.let { MailboxModule(it, LocalMailboxModuleActions.current) }
                 }
             }
         }
         waitForIdle()
-        onNodeWithTag(MailboxModuleTags.item("inbox")).assertIsDisplayed()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("inbox"))).assertIsDisplayed()
         assertEquals(3, calls.size)
         assertEquals(setOf("inbox", "sent", "awaiting"), calls.map { it.first }.toSet())
         assertEquals(setOf("recipient"), calls.map { it.second }.toSet())

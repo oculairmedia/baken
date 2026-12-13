@@ -1,5 +1,8 @@
 package com.letta.mobile.data.mailbox.client
 
+import com.letta.mobile.data.model.MessageId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.mailbox.MailItem
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import kotlinx.serialization.builtins.ListSerializer
@@ -12,12 +15,12 @@ import kotlinx.serialization.json.put
 /** Shared client for the host's `mailbox.list/read/claim` RPCs. */
 class AdminRpcMailboxClient(
     private val rpc: AdminRpcInvoker,
-    private val json: Json = Json { ignoreUnknownKeys = true },
+    private val json: Json = com.letta.mobile.data.serialization.LettaJson.adminRpc,
 ) {
-    suspend fun list(agentId: String, folder: MailboxFolder, beforeSeq: Long? = null, limit: Int? = null): List<MailItem> {
+    suspend fun list(agentId: AgentId, folder: MailboxFolder, beforeSeq: Long? = null, limit: Int? = null): List<MailItem> {
         require(limit == null || limit in 1..100) { "limit must be between 1 and 100" }
         val result = call(MailboxRpc.LIST) {
-            put("agentId", agentId)
+            put("agentId", agentId.value)
             put("folder", folder.wire)
             beforeSeq?.let { put("beforeSeq", it) }
             limit?.let { put("limit", it) }
@@ -25,19 +28,19 @@ class AdminRpcMailboxClient(
         return json.decodeFromJsonElement(ListSerializer(MailItem.serializer()), result)
     }
 
-    suspend fun read(agentId: String, msgId: String, fromAgentId: String): MailItem =
+    suspend fun read(agentId: AgentId, msgId: MessageId, fromAgentId: AgentId): MailItem =
         json.decodeFromJsonElement(MailItem.serializer(), call(MailboxRpc.READ) {
-            put("agentId", agentId)
-            put("msgId", msgId)
-            put("fromAgentId", fromAgentId)
+            put("agentId", agentId.value)
+            put("msgId", msgId.value)
+            put("fromAgentId", fromAgentId.value)
         })
 
-    suspend fun claim(agentId: String, msgId: String, fromAgentId: String, handlingConversationId: String): Boolean =
+    suspend fun claim(agentId: AgentId, msgId: MessageId, fromAgentId: AgentId, handlingConversationId: ConversationId): Boolean =
         call(MailboxRpc.CLAIM) {
-            put("agentId", agentId)
-            put("msgId", msgId)
-            put("fromAgentId", fromAgentId)
-            put("handlingConversationId", handlingConversationId)
+            put("agentId", agentId.value)
+            put("msgId", msgId.value)
+            put("fromAgentId", fromAgentId.value)
+            put("handlingConversationId", handlingConversationId.value)
         }.jsonObject["claimed"]?.toString() == "true"
 
     private suspend fun call(method: String, params: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit) =

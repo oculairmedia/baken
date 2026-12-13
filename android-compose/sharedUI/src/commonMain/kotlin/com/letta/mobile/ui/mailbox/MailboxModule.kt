@@ -1,5 +1,8 @@
 package com.letta.mobile.ui.mailbox
 
+import com.letta.mobile.data.model.MessageId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.AgentId
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Tab
 import androidx.compose.ui.semantics.Role
@@ -60,8 +63,8 @@ object MailboxModuleTags {
     const val THREAD = "mailbox-thread"
     const val CONTEXT_PREFIX = "mailbox-context-"
     fun folder(folder: MailboxFolder) = FOLDER_PREFIX + folder.name.lowercase()
-    fun item(msgId: String) = ITEM_PREFIX + msgId
-    fun context(conversationId: String) = CONTEXT_PREFIX + conversationId
+    fun item(msgId: MessageId) = ITEM_PREFIX + msgId.value
+    fun context(conversationId: ConversationId) = CONTEXT_PREFIX + conversationId.value
 }
 
 /**
@@ -72,7 +75,7 @@ object MailboxModuleTags {
 fun MailboxModule(state: MailboxModuleState, actions: MailboxModuleActions, modifier: Modifier = Modifier) {
     var folder by remember(state.agentId) { mutableStateOf(MailboxFolder.Inbox) }
     var selected by remember(state.agentId) { mutableStateOf<MailItem?>(null) }
-    val agentItems = remember(state.agentId, state.items) { state.items.filter { it.involves(state.agentId) } }
+    val agentItems = remember(state.agentId, state.items) { state.items.filter { it.involves(AgentId(state.agentId)) } }
     val items = remember(state.agentId, agentItems, folder) {
         val answered = agentItems.mapNotNull { item -> item.replyTo?.let { item.fromAgentId to it } }.toSet()
         agentItems.filter { item ->
@@ -96,8 +99,8 @@ fun MailboxModule(state: MailboxModuleState, actions: MailboxModuleActions, modi
     }
 }
 
-private fun MailItem.involves(agentId: String): Boolean =
-    fromAgentId == agentId || toAgentId == agentId
+private fun MailItem.involves(agentId: AgentId): Boolean =
+    fromAgentId == agentId.value || toAgentId == agentId.value
 
 /** A thread is only its two participants' records, never an unrelated reused thread id. */
 private fun List<MailItem>.threadWith(selected: MailItem): List<MailItem> = filter {
@@ -134,9 +137,10 @@ private fun MailboxList(items: List<MailItem>, onOpenThread: (MailItem) -> Unit)
         items.groupBy { it.threadId to setOf(it.fromAgentId, it.toAgentId) }.values.forEach { messages ->
             val item = messages.maxBy(MailItem::seq)
             Column(
-                Modifier.fillMaxWidth().lettaClickable(Role.Button, "Open thread", shape = MaterialTheme.shapes.medium) { onOpenThread(item) }
+                Modifier.fillMaxWidth()
+                    .lettaClickable(Role.Button, "Open thread", shape = MaterialTheme.shapes.medium) { onOpenThread(item) }
                     .padding(vertical = LettaDimens.Space.sm)
-                    .testTag(MailboxModuleTags.item(item.msgId)),
+                    .testTag(MailboxModuleTags.item(MessageId(item.msgId))),
             ) {
                 val participants = if (item.fromAgentId == item.toAgentId) {
                     item.fromAgentId
@@ -187,7 +191,7 @@ private fun ContextLinks(item: MailItem, authorizedContexts: Set<String>, action
         .forEach { conversationId ->
             TextButton(
                 onClick = { actions.onOpenConversation(conversationId) },
-                modifier = Modifier.testTag(MailboxModuleTags.context(conversationId)),
+                modifier = Modifier.testTag(MailboxModuleTags.context(ConversationId(conversationId))),
             ) {
                 Text("Open context")
             }
@@ -217,7 +221,7 @@ fun ProvideMailboxModule(
  */
 @Composable
 fun ProvideAdminRpcMailboxModule(
-    agentId: String?,
+    agentId: AgentId?,
     client: AdminRpcMailboxClient?,
     authorizedContexts: Set<String> = emptySet(),
     actions: MailboxModuleActions = MailboxModuleActions(),
@@ -234,7 +238,7 @@ fun ProvideAdminRpcMailboxModule(
         }.distinctBy { item ->
             listOf(item.seq, item.msgId, item.fromAgentId, item.toAgentId)
         }
-        state = MailboxModuleState(agentId, items, authorizedContexts)
+        state = MailboxModuleState(agentId.value, items, authorizedContexts)
     }
     ProvideMailboxModule(state, actions, content)
 }

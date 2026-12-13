@@ -1,5 +1,8 @@
 package com.letta.mobile.data.controller.extras
 
+import com.letta.mobile.data.model.MessageId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.controller.extras.messaging.SendRequest
 import com.letta.mobile.data.controller.extras.messaging.ListRequest
 import com.letta.mobile.data.controller.extras.messaging.MessageReference
@@ -107,7 +110,7 @@ class CustomIrohMessagingTool(
         return parseListRequest(input).fold(
             onFailure = { error(it.message ?: "invalid list request") },
             onSuccess = { request ->
-                val items = port.list(caller, request.folder, request.beforeSeq, request.limit)
+                val items = port.list(AgentId(caller), request.folder, request.beforeSeq, request.limit)
                 success(buildJsonObject { put("items", Json.parseToJsonElement(Json.encodeToString(items))) })
             },
         )
@@ -118,7 +121,7 @@ class CustomIrohMessagingTool(
         return parseMessageReference(input).fold(
             onFailure = { error(it.message ?: "invalid message reference") },
             onSuccess = onSuccess@{ message ->
-                val mailboxItem = port.read(caller, message.msgId, message.fromAgentId)
+                val mailboxItem = port.read(AgentId(caller), MessageId(message.msgId), AgentId(message.fromAgentId))
                     ?: return@onSuccess error("mailbox item not found or not authorized")
                 item(mailboxItem)
             },
@@ -130,7 +133,7 @@ class CustomIrohMessagingTool(
         return parseReplyRequest(input).fold(
             onFailure = { error(it.message ?: "invalid reply request") },
             onSuccess = onSuccess@{ request ->
-                val original = port.read(caller, request.message.msgId, request.message.fromAgentId)
+                val original = port.read(AgentId(caller), MessageId(request.message.msgId), AgentId(request.message.fromAgentId))
                     ?: return@onSuccess error("mailbox item not found or not authorized")
                 if (original.toAgentId != caller) return@onSuccess error("only the recipient can reply")
                 runSend(caller, request.toSendRequest(original))
@@ -143,7 +146,11 @@ class CustomIrohMessagingTool(
         return parseClaimRequest(input).fold(
             onFailure = { error(it.message ?: "invalid claim request") },
             onSuccess = { request ->
-                if (port.claim(caller, request.message.msgId, request.message.fromAgentId, request.handlingConversationId)) {
+                val claimed = port.claim(
+                    AgentId(caller), MessageId(request.message.msgId), AgentId(request.message.fromAgentId),
+                    ConversationId(request.handlingConversationId),
+                )
+                if (claimed) {
                     success(buildJsonObject {
                         put("ok", true)
                         put("claimed", true)

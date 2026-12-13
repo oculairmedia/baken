@@ -7064,9 +7064,9 @@ abstract interface com.letta.mobile.data.controller.channels/ChannelAccountCache
 }
 
 abstract interface com.letta.mobile.data.controller.extras/AuthorizedMailboxPort { // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort|null[0]
-    abstract suspend fun claim(kotlin/String, kotlin/String, kotlin/String, kotlin/String): kotlin/Boolean // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.claim|claim(kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
-    abstract suspend fun list(kotlin/String, kotlin/String, kotlin/Long?, kotlin/Int): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.list|list(kotlin.String;kotlin.String;kotlin.Long?;kotlin.Int){}[0]
-    abstract suspend fun read(kotlin/String, kotlin/String, kotlin/String): com.letta.mobile.data.mailbox/MailItem? // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.read|read(kotlin.String;kotlin.String;kotlin.String){}[0]
+    abstract suspend fun claim(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/MessageId, com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId): kotlin/Boolean // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.claim|claim(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.MessageId;com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId){}[0]
+    abstract suspend fun list(com.letta.mobile.data.model/AgentId, kotlin/String, kotlin/Long?, kotlin/Int): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.list|list(com.letta.mobile.data.model.AgentId;kotlin.String;kotlin.Long?;kotlin.Int){}[0]
+    abstract suspend fun read(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/MessageId, com.letta.mobile.data.model/AgentId): com.letta.mobile.data.mailbox/MailItem? // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.read|read(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.MessageId;com.letta.mobile.data.model.AgentId){}[0]
 }
 
 abstract interface com.letta.mobile.data.controller.extras/ExternalTool { // com.letta.mobile.data.controller.extras/ExternalTool|null[0]
@@ -7283,11 +7283,11 @@ abstract interface com.letta.mobile.data.home/HomePinStore { // com.letta.mobile
 }
 
 abstract interface com.letta.mobile.data.mailbox/AgentMailboxStore { // com.letta.mobile.data.mailbox/AgentMailboxStore|null[0]
-    abstract fun claim(kotlin/String, kotlin/String, kotlin/String, kotlin/String): kotlin/Boolean // com.letta.mobile.data.mailbox/AgentMailboxStore.claim|claim(kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
-    abstract fun list(kotlin/String, kotlin/String, kotlin/Long? = ..., kotlin/Int = ...): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.data.mailbox/AgentMailboxStore.list|list(kotlin.String;kotlin.String;kotlin.Long?;kotlin.Int){}[0]
+    abstract fun claim(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/MessageId, com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId): kotlin/Boolean // com.letta.mobile.data.mailbox/AgentMailboxStore.claim|claim(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.MessageId;com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId){}[0]
+    abstract fun list(com.letta.mobile.data.model/AgentId, kotlin/String, kotlin/Long? = ..., kotlin/Int = ...): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.data.mailbox/AgentMailboxStore.list|list(com.letta.mobile.data.model.AgentId;kotlin.String;kotlin.Long?;kotlin.Int){}[0]
     abstract fun matchesStored(com.letta.mobile.data.mailbox/MailboxInboundMessage): kotlin/Boolean // com.letta.mobile.data.mailbox/AgentMailboxStore.matchesStored|matchesStored(com.letta.mobile.data.mailbox.MailboxInboundMessage){}[0]
-    abstract fun read(kotlin/String, kotlin/String, kotlin/String): com.letta.mobile.data.mailbox/MailItem? // com.letta.mobile.data.mailbox/AgentMailboxStore.read|read(kotlin.String;kotlin.String;kotlin.String){}[0]
-    abstract fun recipientOf(kotlin/String, kotlin/String): kotlin/String? // com.letta.mobile.data.mailbox/AgentMailboxStore.recipientOf|recipientOf(kotlin.String;kotlin.String){}[0]
+    abstract fun read(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/MessageId, com.letta.mobile.data.model/AgentId): com.letta.mobile.data.mailbox/MailItem? // com.letta.mobile.data.mailbox/AgentMailboxStore.read|read(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.MessageId;com.letta.mobile.data.model.AgentId){}[0]
+    abstract fun recipientOf(com.letta.mobile.data.model/MessageId, com.letta.mobile.data.model/AgentId): kotlin/String? // com.letta.mobile.data.mailbox/AgentMailboxStore.recipientOf|recipientOf(com.letta.mobile.data.model.MessageId;com.letta.mobile.data.model.AgentId){}[0]
     abstract fun reply(com.letta.mobile.data.mailbox/MailboxInboundMessage, kotlin/String): kotlin/Boolean // com.letta.mobile.data.mailbox/AgentMailboxStore.reply|reply(com.letta.mobile.data.mailbox.MailboxInboundMessage;kotlin.String){}[0]
     abstract fun store(com.letta.mobile.data.mailbox/MailboxInboundMessage): kotlin/Boolean // com.letta.mobile.data.mailbox/AgentMailboxStore.store|store(com.letta.mobile.data.mailbox.MailboxInboundMessage){}[0]
 }
@@ -46548,9 +46548,9 @@ final class com.letta.mobile.data.lanes/LaneArrival { // com.letta.mobile.data.l
 final class com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient { // com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient|null[0]
     constructor <init>(com.letta.mobile.data.repository.modelcontrol/AdminRpcInvoker, kotlinx.serialization.json/Json = ...) // com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient.<init>|<init>(com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker;kotlinx.serialization.json.Json){}[0]
 
-    final suspend fun claim(kotlin/String, kotlin/String, kotlin/String, kotlin/String): kotlin/Boolean // com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient.claim|claim(kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
-    final suspend fun list(kotlin/String, com.letta.mobile.data.mailbox.client/MailboxFolder, kotlin/Long? = ..., kotlin/Int? = ...): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient.list|list(kotlin.String;com.letta.mobile.data.mailbox.client.MailboxFolder;kotlin.Long?;kotlin.Int?){}[0]
-    final suspend fun read(kotlin/String, kotlin/String, kotlin/String): com.letta.mobile.data.mailbox/MailItem // com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient.read|read(kotlin.String;kotlin.String;kotlin.String){}[0]
+    final suspend fun claim(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/MessageId, com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId): kotlin/Boolean // com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient.claim|claim(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.MessageId;com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId){}[0]
+    final suspend fun list(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.mailbox.client/MailboxFolder, kotlin/Long? = ..., kotlin/Int? = ...): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient.list|list(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.mailbox.client.MailboxFolder;kotlin.Long?;kotlin.Int?){}[0]
+    final suspend fun read(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/MessageId, com.letta.mobile.data.model/AgentId): com.letta.mobile.data.mailbox/MailItem // com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient.read|read(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.MessageId;com.letta.mobile.data.model.AgentId){}[0]
 }
 
 final class com.letta.mobile.data.mailbox/MailItem { // com.letta.mobile.data.mailbox/MailItem|null[0]

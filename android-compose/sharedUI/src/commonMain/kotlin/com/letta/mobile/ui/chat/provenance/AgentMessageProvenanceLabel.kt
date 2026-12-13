@@ -113,7 +113,7 @@ fun AgentMessageProvenanceMetadata(provenance: AgentMessageProvenance, tint: Col
             .fillMaxWidth()
             .padding(bottom = LettaDimens.Space.sm),
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainerLow, tint, 0.04f),
     ) {
         LettaSelectionContainer {
             Column(
