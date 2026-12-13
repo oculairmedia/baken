@@ -63,7 +63,7 @@ class ChatRowProvenanceUiTest {
 
         onNodeWithText("Meridian", substring = true).assertExists()
         onNodeWithText("PM-letta-mobile", substring = true).assertExists()
-        onNodeWithText("Agent message", substring = true).assertExists()
+        onNodeWithText("Mail in", substring = true).assertExists()
         onNodeWithText("Deploy finished cleanly.").assertExists()
     }
 

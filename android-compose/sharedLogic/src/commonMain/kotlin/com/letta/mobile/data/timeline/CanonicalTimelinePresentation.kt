@@ -10,7 +10,10 @@ import com.letta.mobile.data.chat.projection.CanvasArtifactReceipts
 import com.letta.mobile.data.chat.projection.ChatRenderItem
 import com.letta.mobile.data.chat.projection.ChatDisplayMode
 import com.letta.mobile.data.chat.projection.TimelineRowAssembly
-import com.letta.mobile.data.chat.projection.buildChatRenderModel
+import com.letta.mobile.data.chat.projection.buildFoldedChatRenderModel
+import com.letta.mobile.data.chat.projection.collapseMonitorEvents
+import com.letta.mobile.data.chat.projection.scopeMessagesToAgent
+import com.letta.mobile.data.chat.projection.voiceCallAcknowledgementIndices
 import com.letta.mobile.data.chat.projection.timelineEventToUiMessage
 import com.letta.mobile.data.chat.projection.parseTimestampEpochMillis
 import com.letta.mobile.data.timeline.handover.HandedOverPrompts
@@ -210,6 +213,21 @@ class CanonicalTimelinePresentation private constructor(
     private val echoedOtids = mutableMapOf<String, TimelineLiveFence>()
 
     private val mutableLive = MutableStateFlow<List<ChatRenderItem>>(emptyList())
+    // A resident tool may be absent from the overlay even though it belongs to this turn.
+    internal val filingDecision = MutableStateFlow<Pair<TimelineLiveFence?, Boolean>?>(null)
+
+    // Read the session, not this presentation's frozen overlay, after navigation.
+    internal fun filingRecheck(fence: TimelineLiveFence?): () -> Boolean {
+        val active = owner.session.live
+        val settling = owner.session.settling
+        val agent = owner.selection.scope.agentId
+        return check@{
+            val turn = active.value ?: settling.value.lastOrNull() ?: return@check false
+            if (turn.fence !== fence) return@check false
+            val messages = turn.block.events.mapNotNull { timelineEventToUiMessage(it, agent) }
+            com.letta.mobile.data.chat.projection.endsWithVoiceCallAcknowledgement(messages)
+        }
+    }
 
     // Sent prompts whose durable copy has landed (so they left the pending store) but is not on
     // screen yet. Read and written only by the live projection's collector.
@@ -282,13 +300,15 @@ class CanonicalTimelinePresentation private constructor(
         val optimistic = shownPending.filterNot { it.otid in echoedOtids || it.otid in residentState.otids }
             .map { it.toRenderItem(owner.selection.scope.agentId) }
         val activeMessages = projectLiveMessages(publications, events)
-        val active = buildChatRenderModel(
+        if (optimistic.isNotEmpty()) filingDecision.value = null to false
+        // The voice-call acknowledgement rule already ran, once, over each whole turn (projectLiveMessages): running it
+        // again here, on the rows left after resident ones were removed, would judge a turn that lost its tool call as bare.
+        val active = buildFoldedChatRenderModel(
             // A run-less reply settles as its prompt's run (aggregatePreparedRuns); the live render
             // takes the same shape, or the settled row could not take the live row's place and the
             // reply would be drawn twice and then jump at settle (letta-mobile-bglj6.1.12).
-            messages = activeMessages,
+            messages = collapseMonitorEvents(scopeMessagesToAgent(activeMessages, owner.selection.scope.agentId)),
             mode = ChatDisplayMode.Interactive,
-            activeAgentId = owner.selection.scope.agentId,
         // A live run is keyed by its own records, as its settled copy is: never `run-<id>` because the
         // block happens to be the run's only one in this snapshot, a key the settled part of a
         // partly durable run could also compute.
@@ -310,9 +330,14 @@ class CanonicalTimelinePresentation private constructor(
                     receipts[CanvasArtifactReceipts.eventKey(event)].orEmpty(),
                 )?.let { (event.serverId to event.messageType) to it }
             }
-            messages.map { it.second }.withPromptOwnedRunIds().filterIndexed { index, _ ->
-                messages[index].first in activeKeys
+            // The acknowledgement rule reads the whole turn, the settled journal entry included, before
+            // the overlay keeps only its unsettled rows.
+            val owned = messages.map { it.second }.withPromptOwnedRunIds()
+            val acknowledgements = voiceCallAcknowledgementIndices(owned)
+            if (publication === publications.last() && owned.isNotEmpty()) {
+                filingDecision.value = publication.fence to (owned.last().voiceCall != null || owned.lastIndex in acknowledgements)
             }
+            owned.filterIndexed { index, _ -> messages[index].first in activeKeys && index !in acknowledgements }
         }
     }
 

@@ -1,6 +1,13 @@
 package com.letta.mobile.ui.mailbox
 
-import androidx.compose.foundation.clickable
+import com.letta.mobile.data.model.MessageId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.AgentId
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Tab
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import com.letta.mobile.ui.components.foundation.lettaClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,8 +63,8 @@ object MailboxModuleTags {
     const val THREAD = "mailbox-thread"
     const val CONTEXT_PREFIX = "mailbox-context-"
     fun folder(folder: MailboxFolder) = FOLDER_PREFIX + folder.name.lowercase()
-    fun item(msgId: String) = ITEM_PREFIX + msgId
-    fun context(conversationId: String) = CONTEXT_PREFIX + conversationId
+    fun item(msgId: MessageId) = ITEM_PREFIX + msgId.value
+    fun context(conversationId: ConversationId) = CONTEXT_PREFIX + conversationId.value
 }
 
 /**
@@ -68,7 +75,7 @@ object MailboxModuleTags {
 fun MailboxModule(state: MailboxModuleState, actions: MailboxModuleActions, modifier: Modifier = Modifier) {
     var folder by remember(state.agentId) { mutableStateOf(MailboxFolder.Inbox) }
     var selected by remember(state.agentId) { mutableStateOf<MailItem?>(null) }
-    val agentItems = remember(state.agentId, state.items) { state.items.filter { it.involves(state.agentId) } }
+    val agentItems = remember(state.agentId, state.items) { state.items.filter { it.involves(AgentId(state.agentId)) } }
     val items = remember(state.agentId, agentItems, folder) {
         val answered = agentItems.mapNotNull { item -> item.replyTo?.let { item.fromAgentId to it } }.toSet()
         agentItems.filter { item ->
@@ -85,6 +92,9 @@ fun MailboxModule(state: MailboxModuleState, actions: MailboxModuleActions, modi
     Column(modifier.fillMaxSize().testTag(MailboxModuleTags.MODULE)) {
         if (thread == null) {
             FolderBar(folder) { folder = it; selected = null }
+            LocalMailboxRefresh.current?.let { refresh ->
+                TextButton(onClick = refresh) { Text(if (LocalMailboxLoadFailed.current) "Retry mail" else "Refresh mail") }
+            }
             MailboxList(items) { selected = it }
         } else {
             ThreadExchange(thread, state.authorizedContexts, actions, onBack = { selected = null })
@@ -92,8 +102,8 @@ fun MailboxModule(state: MailboxModuleState, actions: MailboxModuleActions, modi
     }
 }
 
-private fun MailItem.involves(agentId: String): Boolean =
-    fromAgentId == agentId || toAgentId == agentId
+private fun MailItem.involves(agentId: AgentId): Boolean =
+    fromAgentId == agentId.value || toAgentId == agentId.value
 
 /** A thread is only its two participants' records, never an unrelated reused thread id. */
 private fun List<MailItem>.threadWith(selected: MailItem): List<MailItem> = filter {
@@ -104,13 +114,18 @@ private fun List<MailItem>.threadWith(selected: MailItem): List<MailItem> = filt
 @Composable
 private fun FolderBar(selected: MailboxFolder, onSelect: (MailboxFolder) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(LettaDimens.Space.sm),
+        Modifier.fillMaxWidth().selectableGroup().padding(LettaDimens.Space.sm),
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
     ) {
         MailboxFolder.entries.forEach { folder ->
-            TextButton(onClick = { onSelect(folder) }, modifier = Modifier.testTag(MailboxModuleTags.folder(folder))) {
-                Text(if (folder == selected) "${folder.label}*" else folder.label)
-            }
+            Tab(
+                selected = folder == selected,
+                onClick = { if (folder != selected) onSelect(folder) },
+                modifier = Modifier.weight(1f).testTag(MailboxModuleTags.folder(folder)),
+                selectedContentColor = MaterialTheme.colorScheme.primary,
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = { Text(folder.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            )
         }
     }
 }
@@ -125,9 +140,10 @@ private fun MailboxList(items: List<MailItem>, onOpenThread: (MailItem) -> Unit)
         items.groupBy { it.threadId to setOf(it.fromAgentId, it.toAgentId) }.values.forEach { messages ->
             val item = messages.maxBy(MailItem::seq)
             Column(
-                Modifier.fillMaxWidth().clickable { onOpenThread(item) }
+                Modifier.fillMaxWidth()
+                    .lettaClickable(Role.Button, "Open thread", shape = MaterialTheme.shapes.medium) { onOpenThread(item) }
                     .padding(vertical = LettaDimens.Space.sm)
-                    .testTag(MailboxModuleTags.item(item.msgId)),
+                    .testTag(MailboxModuleTags.item(MessageId(item.msgId))),
             ) {
                 val participants = if (item.fromAgentId == item.toAgentId) {
                     item.fromAgentId
@@ -135,7 +151,7 @@ private fun MailboxList(items: List<MailItem>, onOpenThread: (MailItem) -> Unit)
                     "${item.fromAgentId} -> ${item.toAgentId}"
                 }
                 Text(participants, style = MaterialTheme.typography.titleSmall)
-                Text(item.body, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
+                Text(item.body, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                 Text(
                     item.state,
                     style = MaterialTheme.typography.labelSmall,
@@ -178,7 +194,7 @@ private fun ContextLinks(item: MailItem, authorizedContexts: Set<String>, action
         .forEach { conversationId ->
             TextButton(
                 onClick = { actions.onOpenConversation(conversationId) },
-                modifier = Modifier.testTag(MailboxModuleTags.context(conversationId)),
+                modifier = Modifier.testTag(MailboxModuleTags.context(ConversationId(conversationId))),
             ) {
                 Text("Open context")
             }
@@ -188,6 +204,8 @@ private fun ContextLinks(item: MailItem, authorizedContexts: Set<String>, action
 /** A host provides the mailbox module wherever its workspace layout places [ShellViews.MAILBOX]. */
 val LocalMailboxModule = staticCompositionLocalOf<MailboxModuleState?> { null }
 val LocalMailboxModuleActions = staticCompositionLocalOf { MailboxModuleActions() }
+private val LocalMailboxRefresh = staticCompositionLocalOf<(() -> Unit)?> { null }
+private val LocalMailboxLoadFailed = staticCompositionLocalOf { false }
 
 @Composable
 fun ProvideMailboxModule(
@@ -208,7 +226,7 @@ fun ProvideMailboxModule(
  */
 @Composable
 fun ProvideAdminRpcMailboxModule(
-    agentId: String?,
+    agentId: AgentId?,
     client: AdminRpcMailboxClient?,
     authorizedContexts: Set<String> = emptySet(),
     actions: MailboxModuleActions = MailboxModuleActions(),
@@ -217,17 +235,28 @@ fun ProvideAdminRpcMailboxModule(
     var state by remember(agentId, client, authorizedContexts) {
         mutableStateOf<MailboxModuleState?>(null)
     }
-    LaunchedEffect(agentId, client, authorizedContexts) {
-        state = null
+    var revision by remember(agentId, client, authorizedContexts) { mutableStateOf(0) }
+    var failed by remember(agentId, client, authorizedContexts) { mutableStateOf(false) }
+    LaunchedEffect(agentId, client, authorizedContexts, revision) {
         if (agentId == null || client == null) return@LaunchedEffect
-        val items = MailboxFolder.entries.flatMap { folder ->
-            client.list(agentId, folder.toRpcFolder(), limit = 100)
-        }.distinctBy { item ->
-            listOf(item.seq, item.msgId, item.fromAgentId, item.toAgentId)
+        try {
+            val items = MailboxFolder.entries.flatMap { folder ->
+                client.list(agentId, folder.toRpcFolder(), limit = 100)
+            }.distinctBy { item ->
+                listOf(item.seq, item.msgId, item.fromAgentId, item.toAgentId)
+            }
+            state = MailboxModuleState(agentId.value, items, authorizedContexts)
+            failed = false
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            failed = true
+            if (state == null) state = MailboxModuleState(agentId.value, emptyList(), authorizedContexts)
         }
-        state = MailboxModuleState(agentId, items, authorizedContexts)
     }
-    ProvideMailboxModule(state, actions, content)
+    CompositionLocalProvider(LocalMailboxRefresh provides { revision++ }, LocalMailboxLoadFailed provides failed) {
+        ProvideMailboxModule(state, actions, content)
+    }
 }
 
 private fun MailboxFolder.toRpcFolder(): RpcMailboxFolder = when (this) {

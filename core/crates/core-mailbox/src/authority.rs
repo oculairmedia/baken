@@ -39,7 +39,10 @@ impl CoreMailboxAuthority {
                 .into_iter()
                 .map(|placement| (placement.agent_id.clone(), placement))
                 .collect(),
-            addresses: addresses.into_iter().map(|address| (address.id, address)).collect(),
+            addresses: addresses
+                .into_iter()
+                .map(|address| (address.id, address))
+                .collect(),
             sender_bindings: sender_bindings.into_iter().collect(),
         }
     }

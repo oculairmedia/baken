@@ -110,6 +110,8 @@ private fun disclosureKey(key: Key, expanded: Boolean, flip: () -> Unit, focus: 
         true
     }
     Key.Escape -> expanded.also { open -> if (open) flip() }
+    Key.DirectionRight -> (!expanded).also { closed -> if (closed) flip() }
+    Key.DirectionLeft -> expanded.also { open -> if (open) flip() }
     Key.DirectionDown -> focus.moveFocus(FocusDirection.Down)
     Key.DirectionUp -> focus.moveFocus(FocusDirection.Up)
     else -> false

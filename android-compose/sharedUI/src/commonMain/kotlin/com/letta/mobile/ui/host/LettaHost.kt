@@ -2,6 +2,7 @@ package com.letta.mobile.ui.host
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import com.letta.mobile.ui.components.row.LocalLettaRowTooltip
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -187,6 +188,13 @@ class LettaHost(
 val LocalLettaHost = staticCompositionLocalOf { LettaHost.Touch }
 
 /** Makes [host] the container host for [content]: a platform's window root calls this once. */
+/** Apply the current primary input device to a pointer shell without recreating it on every frame. */
+@Composable
+fun ProvideAdaptivePointerHost(content: @Composable () -> Unit) {
+    val pointer = rememberPrimaryPointer()
+    ProvideLettaHost(remember(pointer) { LettaHost.Pointer.copy(input = pointer) }, content)
+}
+
 @Composable
 fun ProvideLettaHost(host: LettaHost, content: @Composable () -> Unit) {
     CompositionLocalProvider(

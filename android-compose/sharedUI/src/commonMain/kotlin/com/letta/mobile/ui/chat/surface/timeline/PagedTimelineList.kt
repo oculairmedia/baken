@@ -211,7 +211,7 @@ private fun rememberPagedListFollow(
     val newestKey = remember(rows.identity) { rows.key(rows.leading) }
     val newestIsUserPrompt = remember(rows.identity) {
         val newest = rows.itemAt(rows.leading)
-        newest is ChatRenderItem.Single && isUserRole(newest.message.role)
+        newest is ChatRenderItem.Single && isUserRole(newest.message.role) && newest.message.voiceCall == null
     }
     val awaitingApproval = remember(rows.identity) {
         rows.itemAt(rows.leading)?.messagesInOrder()?.hasWaitingApproval() == true

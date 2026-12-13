@@ -4122,6 +4122,7 @@ public final class com/letta/mobile/ui/host/LettaHost$Companion {
 }
 
 public final class com/letta/mobile/ui/host/LettaHostKt {
+	public static final fun ProvideAdaptivePointerHost (Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 	public static final fun ProvideLettaHost (Lcom/letta/mobile/ui/host/LettaHost;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 	public static final fun getLocalLettaHost ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
@@ -4694,6 +4695,7 @@ public final class com/letta/mobile/ui/icons/LettaIcons {
 	public final fun getPenLine ()Landroidx/compose/ui/graphics/vector/ImageVector;
 	public final fun getPenTool ()Landroidx/compose/ui/graphics/vector/ImageVector;
 	public final fun getPeople ()Landroidx/compose/ui/graphics/vector/ImageVector;
+	public final fun getPhoneOff ()Landroidx/compose/ui/graphics/vector/ImageVector;
 	public final fun getPilcrow ()Landroidx/compose/ui/graphics/vector/ImageVector;
 	public final fun getPin ()Landroidx/compose/ui/graphics/vector/ImageVector;
 	public final fun getPinOff ()Landroidx/compose/ui/graphics/vector/ImageVector;
@@ -4807,6 +4809,83 @@ public abstract interface class com/letta/mobile/ui/launcher/DesktopLauncherInte
 
 public final class com/letta/mobile/ui/launcher/DesktopLauncherIntegrationKt {
 	public static final fun nucleusDesktopLauncherIntegration (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/ui/launcher/DesktopLauncherIntegration;
+}
+
+public final class com/letta/mobile/ui/mailbox/MailboxContextLink {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/ui/mailbox/MailboxContextLink;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/mailbox/MailboxContextLink;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/ui/mailbox/MailboxContextLink;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConversationId ()Ljava/lang/String;
+	public final fun getLabel ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/ui/mailbox/MailboxFolder : java/lang/Enum {
+	public static final field Awaiting Lcom/letta/mobile/ui/mailbox/MailboxFolder;
+	public static final field Inbox Lcom/letta/mobile/ui/mailbox/MailboxFolder;
+	public static final field Sent Lcom/letta/mobile/ui/mailbox/MailboxFolder;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/ui/mailbox/MailboxFolder;
+	public static fun values ()[Lcom/letta/mobile/ui/mailbox/MailboxFolder;
+}
+
+public final class com/letta/mobile/ui/mailbox/MailboxModuleActions {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lkotlin/jvm/functions/Function1;
+	public final fun copy (Lkotlin/jvm/functions/Function1;)Lcom/letta/mobile/ui/mailbox/MailboxModuleActions;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/mailbox/MailboxModuleActions;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/letta/mobile/ui/mailbox/MailboxModuleActions;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOnOpenConversation ()Lkotlin/jvm/functions/Function1;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/ui/mailbox/MailboxModuleKt {
+	public static final fun MailboxModule (Lcom/letta/mobile/ui/mailbox/MailboxModuleState;Lcom/letta/mobile/ui/mailbox/MailboxModuleActions;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun ProvideAdminRpcMailboxModule-sMe-C3A (Ljava/lang/String;Lcom/letta/mobile/data/mailbox/client/AdminRpcMailboxClient;Ljava/util/Set;Lcom/letta/mobile/ui/mailbox/MailboxModuleActions;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun ProvideMailboxModule (Lcom/letta/mobile/ui/mailbox/MailboxModuleState;Lcom/letta/mobile/ui/mailbox/MailboxModuleActions;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun getLocalMailboxModule ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+	public static final fun getLocalMailboxModuleActions ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
+public final class com/letta/mobile/ui/mailbox/MailboxModuleState {
+	public static final field $stable I
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/Set;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Ljava/util/Set;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;Ljava/util/Set;)Lcom/letta/mobile/ui/mailbox/MailboxModuleState;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/mailbox/MailboxModuleState;Ljava/lang/String;Ljava/util/List;Ljava/util/Set;ILjava/lang/Object;)Lcom/letta/mobile/ui/mailbox/MailboxModuleState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId ()Ljava/lang/String;
+	public final fun getAuthorizedContexts ()Ljava/util/Set;
+	public final fun getItems ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/ui/mailbox/MailboxModuleTags {
+	public static final field $stable I
+	public static final field CONTEXT_PREFIX Ljava/lang/String;
+	public static final field FOLDER_PREFIX Ljava/lang/String;
+	public static final field INSTANCE Lcom/letta/mobile/ui/mailbox/MailboxModuleTags;
+	public static final field ITEM_PREFIX Ljava/lang/String;
+	public static final field MODULE Ljava/lang/String;
+	public static final field THREAD Ljava/lang/String;
+	public final fun context-LfPRSJk (Ljava/lang/String;)Ljava/lang/String;
+	public final fun folder (Lcom/letta/mobile/ui/mailbox/MailboxFolder;)Ljava/lang/String;
+	public final fun item-1fw5Ppo (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class com/letta/mobile/ui/markdown/MarkdownBlock {
@@ -11368,7 +11447,7 @@ public final class com/letta/mobile/ui/shell/workspace/LettaShellWorkspaceHost {
 }
 
 public final class com/letta/mobile/ui/shell/workspace/LettaShellWorkspaceKt {
-	public static final fun LettaShellWorkspace (Lcom/letta/mobile/ui/shell/workspace/LettaShellWorkspaceState;Lcom/letta/mobile/ui/shell/workspace/LettaShellWorkspaceHost;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+	public static final fun LettaShellWorkspace (Lcom/letta/mobile/ui/shell/workspace/LettaShellWorkspaceState;Lcom/letta/mobile/ui/shell/workspace/LettaShellWorkspaceHost;Landroidx/compose/ui/Modifier;Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;Ljava/util/Set;Lcom/letta/mobile/ui/mailbox/MailboxModuleActions;Landroidx/compose/runtime/Composer;II)V
 	public static final fun ShellCollapsibleSidebar (ZZLandroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 }
 

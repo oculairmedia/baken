@@ -26,7 +26,7 @@ The upstream source commit is distinct from the Git blob identities below. Hashe
 | Authoritative fixture | SHA-256 (LF-normalized bytes) | Git blob SHA-1 (LF-normalized bytes) |
 | --- | --- | --- |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | 613338eb1b6586e81f0329a270d8e53d9456871c9772fb77fb436cae4e56a770 | 0d63396d2714fbd0b2281de90e069528b2344c24 |
-| android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | 1810edb5684a793611c88144c93a7d79d3f85cac0363b5a2e610498c9f85b0b9 | afc563dee22a296d962e8149a657e0a4d13bbf0a |
+| android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | c7d8d0659b8be542b7e5d73965f2e62c990772c4d8726d0cc4ef7a8512778a7f | ce51240285a31579cc39c9e4fd984f55d121eaa0 |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json | 34123df102c49b80ee8fa064983101b833b114736f2aeabdc403e35812847553 | 92a37eec0e6f87125843c59dffa4e4c5b6132e19 |
 
 Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json), [admin ownership matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json) and [contract matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json). These source files may contain dated annotations; this generator does not upgrade their evidence dates.
@@ -299,7 +299,7 @@ Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jv
 | write&#95;file&#95;response |
 | write&#95;memory&#95;file&#95;response |
 
-## Admin ownership (207 methods)
+## Admin ownership (210 methods)
 
 These are declared ownership decisions, not newly observed production execution. Method-registration parity remains enforced by [IrohAdminOwnershipMatrixTest](../../android-compose/sharedLogic/src/jvmTest/kotlin/com/letta/mobile/data/controller/node/iroh/IrohAdminOwnershipMatrixTest.kt); the generator does not parse Kotlin or replace that test.
 
@@ -308,14 +308,14 @@ These are declared ownership decisions, not newly observed production execution.
 | app&#95;server&#95;v2 | 62 |
 | beads&#95;service | 21 |
 | capability&#95;gated&#95;unsupported | 17 |
-| controller&#95;native | 80 |
+| controller&#95;native | 83 |
 | local&#95;backend&#95;store | 9 |
 | plugin&#95;host | 10 |
 | vibesync&#95;service | 8 |
 
 | Fallback | Method count |
 | --- | --- |
-| deny&#95;fail&#95;closed | 90 |
+| deny&#95;fail&#95;closed | 93 |
 | none | 117 |
 
 | Method | Owner | Fallback | Authorization | Handler | Public contract |
@@ -401,6 +401,9 @@ These are declared ownership decisions, not newly observed production execution.
 | job.list | controller&#95;native | none | admin&#95;read | ScheduleAdminHandlers.kt | controller-owned empty list for an entity the local backend does not model |
 | lease.list | controller&#95;native | none | admin&#95;read | RunRecordAdminHandlers.kt | docs/reference/contracts/run.record/wrapper-records-v1.md |
 | lease.upsert | controller&#95;native | none | admin&#95;write | RunRecordAdminHandlers.kt | docs/reference/contracts/run.record/wrapper-records-v1.md |
+| mailbox.claim | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;write | MailboxAdminHandlers.kt | Claim a message for a conversation owned by the recipient. |
+| mailbox.list | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;read | MailboxAdminHandlers.kt | List a bounded participant folder newest first. |
+| mailbox.read | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;write | MailboxAdminHandlers.kt | Read a message by sender and message identity. |
 | mcp.list | controller&#95;native | none | admin&#95;read | McpAdminHandlers.kt | controller-owned empty MCP server list |
 | memfs.commit&#95;diff | app&#95;server&#95;v2 | none | admin&#95;read | WorkspaceAdminHandlers.kt | memory&#95;commit&#95;diff |
 | memfs.enable | app&#95;server&#95;v2 | none | admin&#95;write | WorkspaceAdminHandlers.kt | enable&#95;memfs |
