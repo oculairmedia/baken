@@ -27,7 +27,8 @@ class VoiceCallFilings(
     private val fresh: Duration = 5.minutes,
     private val now: () -> Instant = { Clock.System.now() },
 ) {
-    private val seen = MutableStateFlow<Map<ConversationId, Instant>>(emptyMap())
+    private class Filing(val at: Instant, val recheck: () -> Boolean)
+    private val seen = MutableStateFlow<Map<ConversationId, Filing>>(emptyMap())
 
     /** Notes whether [messages] (a conversation's newest turn, oldest first) is a voice call being filed; no rows note nothing. */
     fun observe(conversationId: ConversationId, messages: List<UiMessage>) {
@@ -35,8 +36,12 @@ class VoiceCallFilings(
         record(conversationId, endsWithVoiceCallAcknowledgement(messages))
     }
 
-    private fun record(conversationId: ConversationId, filing: Boolean) {
-        seen.update { if (filing) it + (conversationId to now()) else it - conversationId }
+    private fun record(conversationId: ConversationId, filing: Boolean, recheck: () -> Boolean = { true }) {
+        val time = now()
+        seen.update { entries ->
+            val current = entries.filterValues { time - it.at <= fresh }
+            if (filing) current + (conversationId to Filing(time, recheck)) else current - conversationId
+        }
     }
 
     /**
@@ -50,15 +55,21 @@ class VoiceCallFilings(
             if (presentation.isFeedBacked) {
                 presentation.live.collect { rows -> observe(conversationId, chronologicalMessages(rows)) }
             } else {
-                presentation.filingDecision.collect { filing -> filing?.let { record(conversationId, it) } }
+                presentation.filingDecision.collect { filing ->
+                    if (filing != null) record(conversationId, filing, presentation.filingRecheck())
+                }
             }
         }
     }
 
     /** Whether [conversationId]'s newest turn was a call being filed, and forgets that: one turn is judged once. */
     fun consume(conversationId: ConversationId): Boolean {
-        val noted = seen.value[conversationId] ?: return false
-        seen.update { it - conversationId }
-        return now() - noted <= fresh
+        while (true) {
+            val snapshot = seen.value
+            val noted = snapshot[conversationId] ?: return false
+            if (seen.compareAndSet(snapshot, snapshot - conversationId)) {
+                return now() - noted.at <= fresh && noted.recheck()
+            }
+        }
     }
 }

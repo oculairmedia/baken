@@ -92,6 +92,9 @@ fun MailboxModule(state: MailboxModuleState, actions: MailboxModuleActions, modi
     Column(modifier.fillMaxSize().testTag(MailboxModuleTags.MODULE)) {
         if (thread == null) {
             FolderBar(folder) { folder = it; selected = null }
+            LocalMailboxRefresh.current?.let { refresh ->
+                TextButton(onClick = refresh) { Text("Refresh mail") }
+            }
             MailboxList(items) { selected = it }
         } else {
             ThreadExchange(thread, state.authorizedContexts, actions, onBack = { selected = null })
@@ -201,6 +204,7 @@ private fun ContextLinks(item: MailItem, authorizedContexts: Set<String>, action
 /** A host provides the mailbox module wherever its workspace layout places [ShellViews.MAILBOX]. */
 val LocalMailboxModule = staticCompositionLocalOf<MailboxModuleState?> { null }
 val LocalMailboxModuleActions = staticCompositionLocalOf { MailboxModuleActions() }
+private val LocalMailboxRefresh = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 fun ProvideMailboxModule(
@@ -230,8 +234,8 @@ fun ProvideAdminRpcMailboxModule(
     var state by remember(agentId, client, authorizedContexts) {
         mutableStateOf<MailboxModuleState?>(null)
     }
-    LaunchedEffect(agentId, client, authorizedContexts) {
-        state = null
+    var revision by remember(agentId, client, authorizedContexts) { mutableStateOf(0) }
+    LaunchedEffect(agentId, client, authorizedContexts, revision) {
         if (agentId == null || client == null) return@LaunchedEffect
         val items = MailboxFolder.entries.flatMap { folder ->
             client.list(agentId, folder.toRpcFolder(), limit = 100)
@@ -240,7 +244,9 @@ fun ProvideAdminRpcMailboxModule(
         }
         state = MailboxModuleState(agentId.value, items, authorizedContexts)
     }
-    ProvideMailboxModule(state, actions, content)
+    CompositionLocalProvider(LocalMailboxRefresh provides { revision++ }) {
+        ProvideMailboxModule(state, actions, content)
+    }
 }
 
 private fun MailboxFolder.toRpcFolder(): RpcMailboxFolder = when (this) {

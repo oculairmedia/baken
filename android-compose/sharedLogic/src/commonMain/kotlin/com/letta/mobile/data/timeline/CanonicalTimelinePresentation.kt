@@ -216,6 +216,20 @@ class CanonicalTimelinePresentation private constructor(
     // A resident tool may be absent from the overlay even though it belongs to this turn.
     internal val filingDecision = MutableStateFlow<Boolean?>(null)
 
+    // Read the session, not this presentation's frozen overlay, after navigation.
+    internal fun filingRecheck(): () -> Boolean {
+        val active = owner.session.live
+        val settling = owner.session.settling
+        val fence = active.value?.fence ?: settling.value.lastOrNull()?.fence
+        val agent = owner.selection.scope.agentId
+        return check@{
+            val turn = active.value ?: settling.value.lastOrNull() ?: return@check false
+            if (turn.fence !== fence) return@check false
+            val messages = turn.block.events.mapNotNull { timelineEventToUiMessage(it, agent) }
+            com.letta.mobile.data.chat.projection.endsWithVoiceCallAcknowledgement(messages)
+        }
+    }
+
     // Sent prompts whose durable copy has landed (so they left the pending store) but is not on
     // screen yet. Read and written only by the live projection's collector.
     private val sentPrompts = HandedOverPrompts<CanonicalPendingLocalStore.Record>(

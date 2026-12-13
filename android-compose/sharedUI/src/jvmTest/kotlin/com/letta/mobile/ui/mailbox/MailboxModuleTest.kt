@@ -124,7 +124,9 @@ class MailboxModuleTest {
             assertEquals("mailbox.list", method)
             assertEquals("100", params["limit"].toString())
             calls += params.getValue("folder").toString().trim('"') to params.getValue("agentId").toString().trim('"')
-            Json.parseToJsonElement("""{"items":[${itemJson(params["folder"]!!.toString().trim('"'))}]}""")
+            val folder = params["folder"]!!.toString().trim('"')
+            val id = if (calls.size > 3 && folder == "inbox") "new-mail" else folder
+            Json.parseToJsonElement("""{"items":[${itemJson(id)}]}""")
         })
         setContent {
             MaterialTheme {
@@ -138,6 +140,10 @@ class MailboxModuleTest {
         assertEquals(3, calls.size)
         assertEquals(setOf("inbox", "sent", "awaiting"), calls.map { it.first }.toSet())
         assertEquals(setOf("recipient"), calls.map { it.second }.toSet())
+        onNodeWithText("Refresh mail").performClick()
+        waitForIdle()
+        onNodeWithTag(MailboxModuleTags.item(MessageId("new-mail"))).assertIsDisplayed()
+        assertEquals(6, calls.size)
     }
 
     private fun itemJson(folder: String): String = """

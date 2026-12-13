@@ -60,6 +60,22 @@ class VoiceCallLiveOverlayTest {
     }
 
     @Test
+    fun aSubstantiveAnswerAfterNavigationOverridesTheInitialFiling() = runTest {
+        val coordinator = CanonicalTimelineCoordinator(InMemoryTimelineStore(), unexpectedTimelineTransport())
+        val owner = coordinator.acquire(TimelineScope("backend", "conversation"))
+        val presentation = CanonicalTimelinePresentation.open(coordinator, owner, backgroundScope)
+        val fence = coordinator.beginLive(owner)
+        assertTrue(coordinator.ingest(owner, fence, TimelineStreamFrame.Message(hostStamped(entry))))
+        runCurrent()
+        val recheck = presentation.filingRecheck()
+        assertTrue(recheck())
+        presentation.close()
+        val answer = reply("I booked your appointment for tomorrow and sent you the confirmation.")
+        assertTrue(coordinator.ingest(owner, fence, TimelineStreamFrame.Message(hostStamped(answer))))
+        assertEquals(false, recheck())
+    }
+
+    @Test
     fun aReplyAfterAnActionSurvivesTheActionSettlingFirst() = runTest {
         val live = liveTurn(listOf("tool", "tc-call-1"), false, entry, tool, reply("Done."))
 
