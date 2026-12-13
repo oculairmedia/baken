@@ -268,10 +268,7 @@ private fun NucleusApplicationScope.PrepareDesktopApplication(
 private fun rememberDesktopDensity(): Density {
     val platformDensity = LocalDensity.current
     return remember(platformDensity) {
-        Density(
-            density = platformDensity.density * DESKTOP_DENSITY_SCALE,
-            fontScale = platformDensity.fontScale,
-        )
+        Density(density = platformDensity.density * DESKTOP_DENSITY_SCALE, fontScale = platformDensity.fontScale)
     }
 }
 
