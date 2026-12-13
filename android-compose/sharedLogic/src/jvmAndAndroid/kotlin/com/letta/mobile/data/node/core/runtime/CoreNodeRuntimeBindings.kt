@@ -29,6 +29,18 @@ abstract class CoreNodeRuntimeBindings {
     /** The environment [appServer] is launched with. */
     abstract fun launchEnvironment(): Map<String, String>
 
+    /** Working directory for a launch before the first process is running. Null inherits the host directory. */
+    protected open fun launchWorkingDirectory(): File? = null
+
+    private fun availableModels(): List<String> {
+        val running = appServer.runningLaunch
+        val directory = if (running == null) launchWorkingDirectory() else running.workingDirectory?.let { File(it) }
+        val environment = if (running == null) launchEnvironment() else System.getenv() + running.environment
+        return RuntimeModelProfiles.runnable(environment) { path ->
+            smallJsonObject(directory?.resolve(path) ?: File(path))
+        }
+    }
+
     /** The installed package directory, located once: an installation does not change under a running app. */
     private val packageDir: File? by lazy { lettaEntryPoint()?.parentFile }
 
@@ -41,7 +53,7 @@ abstract class CoreNodeRuntimeBindings {
     val info: CoreRuntimeInfo = CoreRuntimeInfo(
         lettaCodeVersion = { version },
         patches = RuntimePatchStatusFileSource { patchStatusFile()?.takeIf(File::isFile)?.readText() },
-        models = { RuntimeModelProfiles.runnable(launchEnvironment()) },
+        models = ::availableModels,
     )
 
     /** A runtime for one core node. */

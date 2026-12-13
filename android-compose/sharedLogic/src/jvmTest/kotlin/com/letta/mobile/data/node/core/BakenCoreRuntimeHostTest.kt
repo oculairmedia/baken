@@ -1,7 +1,9 @@
 package com.letta.mobile.data.node.core
 
 import com.letta.mobile.data.node.core.runtime.CoreRuntimeInfo
+import com.letta.mobile.core.ffi.AgentRuntimeSpec
 import com.letta.mobile.core.ffi.CoreException
+import com.letta.mobile.core.ffi.HostException
 import com.letta.mobile.core.ffi.GenesisRequest
 import com.letta.mobile.core.ffi.InProcessNetwork
 import com.letta.mobile.core.ffi.NodeClass
@@ -67,6 +69,29 @@ class BakenCoreRuntimeHostTest {
         val root = directory.toFile()
         withTimeout(5.seconds) {
             while (root.listFiles().orEmpty().any { !it.deleteRecursively() }) delay(50.milliseconds)
+        }
+    }
+
+    @Test
+    fun changingThePreferenceCannotRedirectAnAcquiredRuntime(): Unit = runBlocking {
+        val saved = directory.resolve("next").toFile()
+        val live = directory.resolve("running").toFile()
+        val server = fakeAppServer(live)
+        val runtime = CoreNodeRuntime(server, { saved }, TurnLedgerRegistry()) { error("no metadata needed") }
+        fun spec(dir: File) = AgentRuntimeSpec("agent", dir.path, "hooks", emptyMap())
+
+        // The preference passed preflight but the racing process actually launched on another tree.
+        val refused = assertFailsWith<HostException.Failed> { runtime.host.start(spec(saved)) }
+        assertEquals("backend_dir_mismatch: $saved is not $live", refused.detail)
+        assertEquals(null, runtime.host.endpoint())
+
+        server.acquire().use {
+            assertEquals(live, runtime.backendDir())
+            assertEquals(it.serverUrl, runtime.host.start(spec(live)))
+            val changed = assertFailsWith<HostException.Failed> { runtime.host.start(spec(saved)) }
+            assertEquals(refused.detail, changed.detail)
+            assertEquals(it.serverUrl, runtime.host.endpoint())
+            runtime.host.stop("agent")
         }
     }
 

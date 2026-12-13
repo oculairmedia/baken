@@ -41818,6 +41818,7 @@ public abstract class com/letta/mobile/data/node/core/runtime/CoreNodeRuntimeBin
 	public final fun getInfo ()Lcom/letta/mobile/data/node/core/runtime/CoreRuntimeInfo;
 	public abstract fun getTurns ()Lcom/letta/mobile/data/node/core/AppServerTurnLedger;
 	public abstract fun launchEnvironment ()Ljava/util/Map;
+	protected fun launchWorkingDirectory ()Ljava/io/File;
 	public abstract fun lettaEntryPoint ()Ljava/io/File;
 	protected fun patchStatusFile ()Ljava/io/File;
 }

@@ -65,6 +65,23 @@ class CoreNodeRuntimeBindingsTest {
     }
 
     @Test
+    fun relativeProfilesUseTheChildDirectoryAndAbsoluteBindingsStayAbsolute() = runTest {
+        val cwd = root.resolve("child").toFile().apply { mkdirs() }
+        File(cwd, "profiles.json").writeText("""{"main": {}}""")
+        val bound = root.resolve("bindings.json").toFile().apply { writeText("""{"main": {"handle": "local/m"}}""") }
+        val environment = mapOf(
+            RuntimeModelProfiles.CATALOG_ENV to "profiles.json",
+            RuntimeModelProfiles.BINDINGS_ENV to bound.absolutePath,
+        )
+        val server = idleAppServer()
+        val bindings = object : Bindings(server, null, cwd, environment) {
+            override fun launchWorkingDirectory(): File = cwd
+        }
+
+        assertEquals(listOf("profile/main"), bindings.info.current().models)
+    }
+
+    @Test
     fun aLoaderReadsItsOwnStatusOnEveryQueryEvenWhenThePackageShipsAStaleSummary() = runTest {
         val dir = root.resolve("letta-code").toFile().apply { mkdirs() }
         File(dir, "lcp-patches.status").writeText("lcp-patches applied=1 skipped=0 ids_sha256=$DIGEST")

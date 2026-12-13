@@ -24,6 +24,8 @@ internal object DesktopCoreRuntime : CoreNodeRuntimeBindings() {
 
     override fun lettaEntryPoint(): File? = DesktopLettaCodeRuntimeLocator.locate()?.lettaEntryPoint
 
+    override fun launchWorkingDirectory(): File? = DesktopRuntimeLaunchPreference.currentContext().workingDirectory
+
     // The App Server inherits this process's environment, overridden by the launch preferences.
     override fun launchEnvironment(): Map<String, String> =
         System.getenv() + DesktopRuntimeLaunchPreference.currentContext().environment

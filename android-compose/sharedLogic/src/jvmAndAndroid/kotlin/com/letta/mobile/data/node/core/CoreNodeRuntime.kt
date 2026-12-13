@@ -14,9 +14,9 @@ import java.io.File
  * node runs [NoRuntimeHost] instead.
  */
 class CoreNodeRuntime(
-    appServer: LocalAppServerHost,
+    private val appServer: LocalAppServerHost,
     private val launchBackendDir: () -> File,
-    turns: AppServerTurnLedger,
+    private val turns: AppServerTurnLedger,
     info: () -> RuntimeInfo,
 ) {
     /** The core's runtime host. */
@@ -28,8 +28,11 @@ class CoreNodeRuntime(
     )
 
     /**
-     * The backend directory a core node starts with: the App Server's now. A later change applies
-     * at the next node start; until then the host refuses to start agents on the stale directory.
+     * The live process owns its directory until it exits. Preferences describe only the next launch.
      */
-    fun backendDir(): File = launchBackendDir()
+    fun backendDir(): File = appServer.runningLaunch?.backendDir?.let { File(it) } ?: launchBackendDir()
+
+    internal fun bindPlacement(gate: CorePlacementGate) {
+        (turns as? TurnLedgerRegistry)?.placement = gate
+    }
 }

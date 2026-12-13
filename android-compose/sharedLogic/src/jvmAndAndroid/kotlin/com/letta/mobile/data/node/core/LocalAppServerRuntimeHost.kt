@@ -64,8 +64,8 @@ class LocalAppServerRuntimeHost(
     override fun info(): RuntimeInfo = runtimeInfo()
 
     override suspend fun start(spec: AgentRuntimeSpec): String = hostCall {
-        requireLaunchBackend(spec, launchBackendDir())
-        val lease = appServer.acquire()
+        if (appServer.runningLaunch?.backendDir == null) requireLaunchBackend(spec, launchBackendDir())
+        val lease = appServer.acquireChecked { actual -> requireLaunchBackend(spec, File(actual)) }
         leases.put(spec.agentId, lease)?.close()
         lease.serverUrl
     }

@@ -104,7 +104,12 @@ class LocalAppServerHost(
     private val clockMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val newToken: () -> String = ::newCapabilityToken,
 ) : AutoCloseable {
-    private class RunningServer(val process: LocalAppServerProcess, val serverUrl: String, val bearerToken: String) {
+    private class RunningServer(
+        val process: LocalAppServerProcess,
+        val serverUrl: String,
+        val bearerToken: String,
+        val launch: LocalAppServerLaunch,
+    ) {
         @Volatile
         var stoppedByUs: Boolean = false
     }
@@ -141,10 +146,18 @@ class LocalAppServerHost(
      * Starts the server if it is not running and claims it until the lease closes. Refuses while
      * the user has stopped it ([stopByUser]).
      */
-    suspend fun acquire(): LocalAppServerLease {
+    suspend fun acquire(): LocalAppServerLease = acquireChecked {}
+
+    internal val runningLaunch: LocalAppServerLaunch? get() = server?.takeIf { it.process.isAlive }?.launch
+
+    /** Validate the exact process backing the lease, including when another caller won the launch race. */
+    internal suspend fun acquireChecked(validate: (String) -> Unit): LocalAppServerLease {
         owners.incrementAndGet()
-        val running = runCatching { ensureStarted() }.onFailure { release() }.getOrThrow()
-        return Lease(running)
+        return runCatching {
+            val running = ensureStarted()
+            validate(running.launch.backendDir)
+            Lease(running)
+        }.onFailure { release() }.getOrThrow()
     }
 
     /** The user turned the runtime off: stop the server and keep it off until [startByUser]. */
@@ -262,7 +275,7 @@ class LocalAppServerHost(
             .onFailure { process.kill() }
             .getOrThrow()
         return when (outcome) {
-            is LocalAppServerReadyOutcome.Ready -> becomeReady(process, outcome.url, prepared.token)
+            is LocalAppServerReadyOutcome.Ready -> becomeReady(process, outcome.url, prepared)
             is LocalAppServerReadyOutcome.Ended -> {
                 process.kill()
                 throw LocalAppServerStartException("The local App Server exited before ready (exit=${outcome.exitCode})", outcome.exitCode)
@@ -301,7 +314,7 @@ class LocalAppServerHost(
             return null
         }
         return when (val outcome = awaitReady(process, began, timeoutMs = null)) {
-            is LocalAppServerReadyOutcome.Ready -> becomeReady(process, outcome.url, prepared.token)
+            is LocalAppServerReadyOutcome.Ready -> becomeReady(process, outcome.url, prepared)
             else -> {
                 val exitCode = (outcome as? LocalAppServerReadyOutcome.Ended)?.exitCode
                 endSingleLaunch("node exited before it was ready (exit=$exitCode) ${since(began)} ms after it started")
@@ -347,8 +360,12 @@ class LocalAppServerHost(
             .getOrThrow()
     }
 
-    private fun becomeReady(process: LocalAppServerProcess, url: String, token: String): RunningServer {
-        val running = RunningServer(process, url, token)
+    private fun becomeReady(
+        process: LocalAppServerProcess,
+        url: String,
+        prepared: PreparedLocalAppServerLaunch,
+    ): RunningServer {
+        val running = RunningServer(process, url, prepared.token, prepared.launch)
         server = running
         onStarted()
         // Watch exits only once ready: a server that dies before that is reported by awaitReady.

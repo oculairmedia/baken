@@ -2,6 +2,7 @@ package com.letta.mobile.data.node.core
 
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.node.placement.InputAdmission
 import com.letta.mobile.data.runtime.AppServerTurnEngine
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.cancellation.CancellationException
@@ -46,6 +47,9 @@ class EngineTurnLedger(private val engine: AppServerTurnEngine) : AppServerTurnL
  * runs turns installs its ledger while it is open, so a turn shows here whichever client runs it.
  */
 class TurnLedgerRegistry : AppServerTurnLedger {
+    @Volatile
+    internal var placement: CorePlacementGate? = null
+
     private val ledgers = CopyOnWriteArrayList<AppServerTurnLedger>()
 
     /** Adds [ledger] until the returned handle is closed. */
@@ -55,7 +59,14 @@ class TurnLedgerRegistry : AppServerTurnLedger {
     }
 
     /** Adds [engine]'s turns ([EngineTurnLedger]) until the returned handle is closed. */
-    fun install(engine: AppServerTurnEngine): AutoCloseable = install(EngineTurnLedger(engine))
+    fun install(engine: AppServerTurnEngine): AutoCloseable {
+        engine.beforeRuntimeStart = { id ->
+            placement?.let { gate ->
+                check(gate.admission(AgentId(id)) == InputAdmission.Admit) { "Agent placement does not allow a local turn" }
+            }
+        }
+        return install(EngineTurnLedger(engine))
+    }
 
     override fun inFlight(agent: AgentId): Set<ConversationId> =
         ledgers.flatMapTo(mutableSetOf()) { it.inFlight(agent) }

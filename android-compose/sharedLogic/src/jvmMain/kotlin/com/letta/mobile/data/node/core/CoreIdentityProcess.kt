@@ -53,6 +53,10 @@ class CoreIdentityProcess(
     /** Published only after the native node starts with the host's existing identity. */
     val node: StateFlow<CoreNodeHandle?> = running.asStateFlow()
 
+    init {
+        runtime.bindPlacement(CorePlacementGate { running.value })
+    }
+
     /** Resolves the read-only diagnostics port only while the native handle is bound. */
     val diagnostics: Flow<CoreDiagnosticsSource?> = node.map { handle ->
         handle?.let { active -> CoreDiagnosticsSource { active.readCoreDiagnostics() } }
