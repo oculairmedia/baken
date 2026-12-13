@@ -12,6 +12,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -113,6 +114,23 @@ class AgentScopedRecordIdsTest {
         assertEquals(2, all.size, "the owner still lists every task")
     }
 
+    @Test
+    fun schedulePagingAppliesTheScopeBeforeTheLimitAndCursor() = runTest {
+        val router = AdminRpcRouter().also { ScheduleAdminHandlers.register(it, CronClient()) }
+        val params = obj("limit" to "1")
+        val visible = router.call("schedule.list", params).result.jsonObject
+        val row = visible.getValue("scheduled_messages").jsonArray.single().jsonObject
+        assertEquals(MINE, row.getValue("agent_id").jsonPrimitive.content)
+        assertEquals(JsonPrimitive(false), visible.getValue("has_next_page"))
+        val last = obj("after" to row.getValue("id").jsonPrimitive.content, "limit" to "1")
+        assertTrue(router.call("schedule.list", last).result.jsonObject.getValue("scheduled_messages").jsonArray.isEmpty())
+
+        val owner = router.call("schedule.list", params, OWNER).result.jsonObject
+        val first = owner.getValue("scheduled_messages").jsonArray.single().jsonObject
+        assertEquals(OTHER, first.getValue("agent_id").jsonPrimitive.content)
+        assertEquals(JsonPrimitive(true), owner.getValue("has_next_page"))
+    }
+
     private fun blockRouter(): AdminRpcRouter {
         for (agent in listOf(MINE, OTHER)) {
             LocalBackendFixtureStore.writeAgent(root, agent, name = agent)
@@ -146,7 +164,7 @@ class AgentScopedRecordIdsTest {
     private class CronClient : AppServerClient by FakeNativeClient() {
         val mutated = mutableListOf<Pair<String, String>>()
 
-        private val tasks = mapOf("task-mine" to MINE, "task-other" to OTHER)
+        private val tasks = mapOf("task-other" to OTHER, "task-mine" to MINE)
 
         private fun task(id: String) = tasks[id]?.let { agent ->
             buildJsonObject {
