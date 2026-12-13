@@ -443,6 +443,20 @@ final enum class com.letta.mobile.ui.input/ResizeDirection : kotlin/Enum<com.let
     final fun values(): kotlin/Array<com.letta.mobile.ui.input/ResizeDirection> // com.letta.mobile.ui.input/ResizeDirection.values|values#static(){}[0]
 }
 
+final enum class com.letta.mobile.ui.mailbox/MailboxFolder : kotlin/Enum<com.letta.mobile.ui.mailbox/MailboxFolder> { // com.letta.mobile.ui.mailbox/MailboxFolder|null[0]
+    enum entry Awaiting // com.letta.mobile.ui.mailbox/MailboxFolder.Awaiting|null[0]
+    enum entry Inbox // com.letta.mobile.ui.mailbox/MailboxFolder.Inbox|null[0]
+    enum entry Sent // com.letta.mobile.ui.mailbox/MailboxFolder.Sent|null[0]
+
+    final val entries // com.letta.mobile.ui.mailbox/MailboxFolder.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.ui.mailbox/MailboxFolder> // com.letta.mobile.ui.mailbox/MailboxFolder.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val label // com.letta.mobile.ui.mailbox/MailboxFolder.label|{}label[0]
+        final fun <get-label>(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxFolder.label.<get-label>|<get-label>(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.ui.mailbox/MailboxFolder // com.letta.mobile.ui.mailbox/MailboxFolder.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.ui.mailbox/MailboxFolder> // com.letta.mobile.ui.mailbox/MailboxFolder.values|values#static(){}[0]
+}
+
 final enum class com.letta.mobile.ui.markdown/ParsedTableColumnAlignment : kotlin/Enum<com.letta.mobile.ui.markdown/ParsedTableColumnAlignment> { // com.letta.mobile.ui.markdown/ParsedTableColumnAlignment|null[0]
     enum entry Center // com.letta.mobile.ui.markdown/ParsedTableColumnAlignment.Center|null[0]
     enum entry End // com.letta.mobile.ui.markdown/ParsedTableColumnAlignment.End|null[0]
@@ -4711,6 +4725,54 @@ final class com.letta.mobile.ui.host/RowDragTracker { // com.letta.mobile.ui.hos
 
     final fun finish(): kotlin/Boolean // com.letta.mobile.ui.host/RowDragTracker.finish|finish(){}[0]
     final fun follow(androidx.compose.ui.input.pointer/PointerInputChange) // com.letta.mobile.ui.host/RowDragTracker.follow|follow(androidx.compose.ui.input.pointer.PointerInputChange){}[0]
+}
+
+final class com.letta.mobile.ui.mailbox/MailboxContextLink { // com.letta.mobile.ui.mailbox/MailboxContextLink|null[0]
+    constructor <init>(kotlin/String, kotlin/String = ...) // com.letta.mobile.ui.mailbox/MailboxContextLink.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final val conversationId // com.letta.mobile.ui.mailbox/MailboxContextLink.conversationId|{}conversationId[0]
+        final fun <get-conversationId>(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxContextLink.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+    final val label // com.letta.mobile.ui.mailbox/MailboxContextLink.label|{}label[0]
+        final fun <get-label>(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxContextLink.label.<get-label>|<get-label>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxContextLink.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxContextLink.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ...): com.letta.mobile.ui.mailbox/MailboxContextLink // com.letta.mobile.ui.mailbox/MailboxContextLink.copy|copy(kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.ui.mailbox/MailboxContextLink.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.ui.mailbox/MailboxContextLink.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxContextLink.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.ui.mailbox/MailboxModuleActions { // com.letta.mobile.ui.mailbox/MailboxModuleActions|null[0]
+    constructor <init>(kotlin/Function1<kotlin/String, kotlin/Unit> = ...) // com.letta.mobile.ui.mailbox/MailboxModuleActions.<init>|<init>(kotlin.Function1<kotlin.String,kotlin.Unit>){}[0]
+
+    final val onOpenConversation // com.letta.mobile.ui.mailbox/MailboxModuleActions.onOpenConversation|{}onOpenConversation[0]
+        final fun <get-onOpenConversation>(): kotlin/Function1<kotlin/String, kotlin/Unit> // com.letta.mobile.ui.mailbox/MailboxModuleActions.onOpenConversation.<get-onOpenConversation>|<get-onOpenConversation>(){}[0]
+
+    final fun component1(): kotlin/Function1<kotlin/String, kotlin/Unit> // com.letta.mobile.ui.mailbox/MailboxModuleActions.component1|component1(){}[0]
+    final fun copy(kotlin/Function1<kotlin/String, kotlin/Unit> = ...): com.letta.mobile.ui.mailbox/MailboxModuleActions // com.letta.mobile.ui.mailbox/MailboxModuleActions.copy|copy(kotlin.Function1<kotlin.String,kotlin.Unit>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.ui.mailbox/MailboxModuleActions.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.ui.mailbox/MailboxModuleActions.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxModuleActions.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.ui.mailbox/MailboxModuleState { // com.letta.mobile.ui.mailbox/MailboxModuleState|null[0]
+    constructor <init>(kotlin/String, kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem>, kotlin.collections/Set<kotlin/String> = ...) // com.letta.mobile.ui.mailbox/MailboxModuleState.<init>|<init>(kotlin.String;kotlin.collections.List<com.letta.mobile.data.mailbox.MailItem>;kotlin.collections.Set<kotlin.String>){}[0]
+
+    final val agentId // com.letta.mobile.ui.mailbox/MailboxModuleState.agentId|{}agentId[0]
+        final fun <get-agentId>(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxModuleState.agentId.<get-agentId>|<get-agentId>(){}[0]
+    final val authorizedContexts // com.letta.mobile.ui.mailbox/MailboxModuleState.authorizedContexts|{}authorizedContexts[0]
+        final fun <get-authorizedContexts>(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.ui.mailbox/MailboxModuleState.authorizedContexts.<get-authorizedContexts>|<get-authorizedContexts>(){}[0]
+    final val items // com.letta.mobile.ui.mailbox/MailboxModuleState.items|{}items[0]
+        final fun <get-items>(): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.ui.mailbox/MailboxModuleState.items.<get-items>|<get-items>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxModuleState.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.ui.mailbox/MailboxModuleState.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.ui.mailbox/MailboxModuleState.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> = ..., kotlin.collections/Set<kotlin/String> = ...): com.letta.mobile.ui.mailbox/MailboxModuleState // com.letta.mobile.ui.mailbox/MailboxModuleState.copy|copy(kotlin.String;kotlin.collections.List<com.letta.mobile.data.mailbox.MailItem>;kotlin.collections.Set<kotlin.String>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.ui.mailbox/MailboxModuleState.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.ui.mailbox/MailboxModuleState.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxModuleState.toString|toString(){}[0]
 }
 
 final class com.letta.mobile.ui.markdown/MarkdownBlock { // com.letta.mobile.ui.markdown/MarkdownBlock|null[0]
@@ -10786,6 +10848,23 @@ final object com.letta.mobile.ui.input/DefaultHandleCursors : com.letta.mobile.u
     final fun resize(com.letta.mobile.ui.input/ResizeDirection): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/DefaultHandleCursors.resize|resize(com.letta.mobile.ui.input.ResizeDirection){}[0]
 }
 
+final object com.letta.mobile.ui.mailbox/MailboxModuleTags { // com.letta.mobile.ui.mailbox/MailboxModuleTags|null[0]
+    final const val CONTEXT_PREFIX // com.letta.mobile.ui.mailbox/MailboxModuleTags.CONTEXT_PREFIX|{}CONTEXT_PREFIX[0]
+        final fun <get-CONTEXT_PREFIX>(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxModuleTags.CONTEXT_PREFIX.<get-CONTEXT_PREFIX>|<get-CONTEXT_PREFIX>(){}[0]
+    final const val FOLDER_PREFIX // com.letta.mobile.ui.mailbox/MailboxModuleTags.FOLDER_PREFIX|{}FOLDER_PREFIX[0]
+        final fun <get-FOLDER_PREFIX>(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxModuleTags.FOLDER_PREFIX.<get-FOLDER_PREFIX>|<get-FOLDER_PREFIX>(){}[0]
+    final const val ITEM_PREFIX // com.letta.mobile.ui.mailbox/MailboxModuleTags.ITEM_PREFIX|{}ITEM_PREFIX[0]
+        final fun <get-ITEM_PREFIX>(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxModuleTags.ITEM_PREFIX.<get-ITEM_PREFIX>|<get-ITEM_PREFIX>(){}[0]
+    final const val MODULE // com.letta.mobile.ui.mailbox/MailboxModuleTags.MODULE|{}MODULE[0]
+        final fun <get-MODULE>(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxModuleTags.MODULE.<get-MODULE>|<get-MODULE>(){}[0]
+    final const val THREAD // com.letta.mobile.ui.mailbox/MailboxModuleTags.THREAD|{}THREAD[0]
+        final fun <get-THREAD>(): kotlin/String // com.letta.mobile.ui.mailbox/MailboxModuleTags.THREAD.<get-THREAD>|<get-THREAD>(){}[0]
+
+    final fun context(kotlin/String): kotlin/String // com.letta.mobile.ui.mailbox/MailboxModuleTags.context|context(kotlin.String){}[0]
+    final fun folder(com.letta.mobile.ui.mailbox/MailboxFolder): kotlin/String // com.letta.mobile.ui.mailbox/MailboxModuleTags.folder|folder(com.letta.mobile.ui.mailbox.MailboxFolder){}[0]
+    final fun item(kotlin/String): kotlin/String // com.letta.mobile.ui.mailbox/MailboxModuleTags.item|item(kotlin.String){}[0]
+}
+
 final object com.letta.mobile.ui.markdown/StreamingMarkdownDocumentParser { // com.letta.mobile.ui.markdown/StreamingMarkdownDocumentParser|null[0]
     final fun parse(kotlin/String): kotlin.collections/List<com.letta.mobile.ui.markdown/ParsedStreamingMarkdownBlock> // com.letta.mobile.ui.markdown/StreamingMarkdownDocumentParser.parse|parse(kotlin.String){}[0]
     final fun parse(kotlin/String, kotlin/Int): kotlin.collections/List<com.letta.mobile.ui.markdown/ParsedStreamingMarkdownBlock> // com.letta.mobile.ui.markdown/StreamingMarkdownDocumentParser.parse|parse(kotlin.String;kotlin.Int){}[0]
@@ -14107,6 +14186,14 @@ final val com.letta.mobile.ui.icons/com_letta_mobile_ui_icons_LettaIcons$stablep
 final val com.letta.mobile.ui.input/com_letta_mobile_ui_input_DefaultHandleCursors$stableprop // com.letta.mobile.ui.input/com_letta_mobile_ui_input_DefaultHandleCursors$stableprop|#static{}com_letta_mobile_ui_input_DefaultHandleCursors$stableprop[0]
 final val com.letta.mobile.ui.input/platformHandleCursors // com.letta.mobile.ui.input/platformHandleCursors|{}platformHandleCursors[0]
     final fun <get-platformHandleCursors>(): com.letta.mobile.ui.input/HandleCursors // com.letta.mobile.ui.input/platformHandleCursors.<get-platformHandleCursors>|<get-platformHandleCursors>(){}[0]
+final val com.letta.mobile.ui.mailbox/LocalMailboxModule // com.letta.mobile.ui.mailbox/LocalMailboxModule|{}LocalMailboxModule[0]
+    final fun <get-LocalMailboxModule>(): androidx.compose.runtime/ProvidableCompositionLocal<com.letta.mobile.ui.mailbox/MailboxModuleState?> // com.letta.mobile.ui.mailbox/LocalMailboxModule.<get-LocalMailboxModule>|<get-LocalMailboxModule>(){}[0]
+final val com.letta.mobile.ui.mailbox/LocalMailboxModuleActions // com.letta.mobile.ui.mailbox/LocalMailboxModuleActions|{}LocalMailboxModuleActions[0]
+    final fun <get-LocalMailboxModuleActions>(): androidx.compose.runtime/ProvidableCompositionLocal<com.letta.mobile.ui.mailbox/MailboxModuleActions> // com.letta.mobile.ui.mailbox/LocalMailboxModuleActions.<get-LocalMailboxModuleActions>|<get-LocalMailboxModuleActions>(){}[0]
+final val com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxContextLink$stableprop // com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxContextLink$stableprop|#static{}com_letta_mobile_ui_mailbox_MailboxContextLink$stableprop[0]
+final val com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxModuleActions$stableprop // com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxModuleActions$stableprop|#static{}com_letta_mobile_ui_mailbox_MailboxModuleActions$stableprop[0]
+final val com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxModuleState$stableprop // com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxModuleState$stableprop|#static{}com_letta_mobile_ui_mailbox_MailboxModuleState$stableprop[0]
+final val com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxModuleTags$stableprop // com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxModuleTags$stableprop|#static{}com_letta_mobile_ui_mailbox_MailboxModuleTags$stableprop[0]
 final val com.letta.mobile.ui.markdown/LocalMermaidDiagramRenderer // com.letta.mobile.ui.markdown/LocalMermaidDiagramRenderer|{}LocalMermaidDiagramRenderer[0]
     final fun <get-LocalMermaidDiagramRenderer>(): androidx.compose.runtime/ProvidableCompositionLocal<com.letta.mobile.ui.markdown/MermaidDiagramRenderer?> // com.letta.mobile.ui.markdown/LocalMermaidDiagramRenderer.<get-LocalMermaidDiagramRenderer>|<get-LocalMermaidDiagramRenderer>(){}[0]
 final val com.letta.mobile.ui.markdown/LocalSharedRichMarkdownRenderer // com.letta.mobile.ui.markdown/LocalSharedRichMarkdownRenderer|{}LocalSharedRichMarkdownRenderer[0]
@@ -15291,6 +15378,13 @@ final fun com.letta.mobile.ui.input/horizontalResizePointerIcon(): androidx.comp
 final fun com.letta.mobile.ui.input/movePointerIcon(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/movePointerIcon|movePointerIcon(){}[0]
 final fun com.letta.mobile.ui.input/notAllowedPointerIcon(): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/notAllowedPointerIcon|notAllowedPointerIcon(){}[0]
 final fun com.letta.mobile.ui.input/resizePointerIcon(com.letta.mobile.ui.input/ResizeDirection): androidx.compose.ui.input.pointer/PointerIcon // com.letta.mobile.ui.input/resizePointerIcon|resizePointerIcon(com.letta.mobile.ui.input.ResizeDirection){}[0]
+final fun com.letta.mobile.ui.mailbox/MailboxModule(com.letta.mobile.ui.mailbox/MailboxModuleState, com.letta.mobile.ui.mailbox/MailboxModuleActions, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.mailbox/MailboxModule|MailboxModule(com.letta.mobile.ui.mailbox.MailboxModuleState;com.letta.mobile.ui.mailbox.MailboxModuleActions;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.letta.mobile.ui.mailbox/ProvideAdminRpcMailboxModule(kotlin/String?, com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient?, kotlin.collections/Set<kotlin/String>?, com.letta.mobile.ui.mailbox/MailboxModuleActions?, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.mailbox/ProvideAdminRpcMailboxModule|ProvideAdminRpcMailboxModule(kotlin.String?;com.letta.mobile.data.mailbox.client.AdminRpcMailboxClient?;kotlin.collections.Set<kotlin.String>?;com.letta.mobile.ui.mailbox.MailboxModuleActions?;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.letta.mobile.ui.mailbox/ProvideMailboxModule(com.letta.mobile.ui.mailbox/MailboxModuleState?, com.letta.mobile.ui.mailbox/MailboxModuleActions?, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.mailbox/ProvideMailboxModule|ProvideMailboxModule(com.letta.mobile.ui.mailbox.MailboxModuleState?;com.letta.mobile.ui.mailbox.MailboxModuleActions?;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxContextLink$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxContextLink$stableprop_getter|com_letta_mobile_ui_mailbox_MailboxContextLink$stableprop_getter(){}[0]
+final fun com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxModuleActions$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxModuleActions$stableprop_getter|com_letta_mobile_ui_mailbox_MailboxModuleActions$stableprop_getter(){}[0]
+final fun com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxModuleState$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxModuleState$stableprop_getter|com_letta_mobile_ui_mailbox_MailboxModuleState$stableprop_getter(){}[0]
+final fun com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxModuleTags$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.mailbox/com_letta_mobile_ui_mailbox_MailboxModuleTags$stableprop_getter|com_letta_mobile_ui_mailbox_MailboxModuleTags$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.markdown/MessageReferenceDefinitions(kotlin.collections/Map<kotlin/String, kotlin/String>, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int) // com.letta.mobile.ui.markdown/MessageReferenceDefinitions|MessageReferenceDefinitions(kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.markdown/SharedMarkdownText(kotlin/String, androidx.compose.ui/Modifier?, androidx.compose.ui.graphics/Color, kotlin/Boolean, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.markdown/SharedMarkdownText|SharedMarkdownText(kotlin.String;androidx.compose.ui.Modifier?;androidx.compose.ui.graphics.Color;kotlin.Boolean;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.markdown/SharedMarkdownText(kotlin/String, com.letta.mobile.ui.markdown/MarkdownPaint, androidx.compose.ui/Modifier?, kotlin/Boolean, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.markdown/SharedMarkdownText|SharedMarkdownText(kotlin.String;com.letta.mobile.ui.markdown.MarkdownPaint;androidx.compose.ui.Modifier?;kotlin.Boolean;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
@@ -15834,7 +15928,7 @@ final fun com.letta.mobile.ui.shell.sidebar/com_letta_mobile_ui_shell_sidebar_Sh
 final fun com.letta.mobile.ui.shell.sidebar/com_letta_mobile_ui_shell_sidebar_ShellSidebarMapping$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.shell.sidebar/com_letta_mobile_ui_shell_sidebar_ShellSidebarMapping$stableprop_getter|com_letta_mobile_ui_shell_sidebar_ShellSidebarMapping$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.shell.sidebar/shellChatOptionsState(com.letta.mobile.data.chat.display/ChatDisplayOptions, kotlin/Float, kotlin/Boolean, kotlin/Boolean): com.letta.mobile.ui.shell.sidebar/ShellChatOptionsState // com.letta.mobile.ui.shell.sidebar/shellChatOptionsState|shellChatOptionsState(com.letta.mobile.data.chat.display.ChatDisplayOptions;kotlin.Float;kotlin.Boolean;kotlin.Boolean){}[0]
 final fun com.letta.mobile.ui.shell.sidebar/shellSectionIcon(com.letta.mobile.data.lens/WorkPlayMode, com.letta.mobile.data.lens/LensDestination): androidx.compose.ui.graphics.vector/ImageVector // com.letta.mobile.ui.shell.sidebar/shellSectionIcon|shellSectionIcon(com.letta.mobile.data.lens.WorkPlayMode;com.letta.mobile.data.lens.LensDestination){}[0]
-final fun com.letta.mobile.ui.shell.workspace/LettaShellWorkspace(com.letta.mobile.ui.shell.workspace/LettaShellWorkspaceState, com.letta.mobile.ui.shell.workspace/LettaShellWorkspaceHost, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.shell.workspace/LettaShellWorkspace|LettaShellWorkspace(com.letta.mobile.ui.shell.workspace.LettaShellWorkspaceState;com.letta.mobile.ui.shell.workspace.LettaShellWorkspaceHost;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.letta.mobile.ui.shell.workspace/LettaShellWorkspace(com.letta.mobile.ui.shell.workspace/LettaShellWorkspaceState, com.letta.mobile.ui.shell.workspace/LettaShellWorkspaceHost, androidx.compose.ui/Modifier?, com.letta.mobile.data.mailbox.client/AdminRpcMailboxClient?, kotlin.collections/Set<kotlin/String>?, com.letta.mobile.ui.mailbox/MailboxModuleActions?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.shell.workspace/LettaShellWorkspace|LettaShellWorkspace(com.letta.mobile.ui.shell.workspace.LettaShellWorkspaceState;com.letta.mobile.ui.shell.workspace.LettaShellWorkspaceHost;androidx.compose.ui.Modifier?;com.letta.mobile.data.mailbox.client.AdminRpcMailboxClient?;kotlin.collections.Set<kotlin.String>?;com.letta.mobile.ui.mailbox.MailboxModuleActions?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.shell.workspace/OpenConversationAgentContextCard(com.letta.mobile.ui.shell.workspace/OpenConversationContextSession, com.letta.mobile.data.model/AgentId?, com.letta.mobile.ui.shell.workspace/OpenConversation?, kotlin/Function1<com.letta.mobile.data.repository.modelcontrol/ModelPickerBinding?, com.letta.mobile.ui.context/AgentContextCardBinding>, androidx.compose.runtime/Composer?, kotlin/Int) // com.letta.mobile.ui.shell.workspace/OpenConversationAgentContextCard|OpenConversationAgentContextCard(com.letta.mobile.ui.shell.workspace.OpenConversationContextSession;com.letta.mobile.data.model.AgentId?;com.letta.mobile.ui.shell.workspace.OpenConversation?;kotlin.Function1<com.letta.mobile.data.repository.modelcontrol.ModelPickerBinding?,com.letta.mobile.ui.context.AgentContextCardBinding>;androidx.compose.runtime.Composer?;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.shell.workspace/OpenConversationContextMeter(com.letta.mobile.ui.shell.workspace/OpenConversationContextSession, com.letta.mobile.ui.shell.workspace/OpenConversation, kotlin/Function1<com.letta.mobile.data.context/ContextWindowUsageState, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int) // com.letta.mobile.ui.shell.workspace/OpenConversationContextMeter|OpenConversationContextMeter(com.letta.mobile.ui.shell.workspace.OpenConversationContextSession;com.letta.mobile.ui.shell.workspace.OpenConversation;kotlin.Function1<com.letta.mobile.data.context.ContextWindowUsageState,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.shell.workspace/ProvideShellSharedNotes(com.letta.mobile.data.canvas.workspace/SharedNotebooks?, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int) // com.letta.mobile.ui.shell.workspace/ProvideShellSharedNotes|ProvideShellSharedNotes(com.letta.mobile.data.canvas.workspace.SharedNotebooks?;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int){}[0]
