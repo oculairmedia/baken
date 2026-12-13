@@ -166,26 +166,26 @@ class AgentMessageSendEnvelopeTest {
     }
 
     @Test
-    fun oldShapeAndHomeHaveDifferentEncodedTargets() {
+    fun senderCannotSelectAChatOrLane() {
         val old = send()
-        val home = send("--lane", "home")
+        assertThrows(UsageError::class.java) { send("--lane", "home") }
+        assertThrows(UsageError::class.java) { send("--conversation-id", "conv-1") }
         assertEquals(null, old.lane)
-        assertEquals("home", home.lane)
+        assertEquals(null, old.conversationId)
         assertEquals("recipient", old.toAgentId)
-        assertEquals(old.toAgentId, home.toAgentId)
     }
 
     @Test
-    fun explicitConversationWinsAndCorrelationRoundTrips() {
-        val decoded = send("--lane", "home", "--conversation-id", "conv-1", "--correlation", "bead=x=y", "--correlation", "run=42")
-        assertEquals("conv-1", decoded.conversationId)
+    fun mailboxCorrelationRoundTrips() {
+        val decoded = send("--correlation", "bead=x=y", "--correlation", "run=42")
+        assertEquals(null, decoded.conversationId)
         assertEquals(null, decoded.lane)
         assertEquals(mapOf("bead" to "x=y", "run" to "42"), decoded.correlation)
     }
 
     @Test
     fun retryPreservesMessageIdAndCorrelationOnWire() {
-        val args = arrayOf("--msg-id", "retry-1", "--lane", "home", "--correlation", "bead=x=y")
+        val args = arrayOf("--msg-id", "retry-1", "--correlation", "bead=x=y")
         val first = send(*args)
         val retry = send(*args)
         assertEquals("retry-1", first.msgId)

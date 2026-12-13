@@ -35,6 +35,7 @@ class WrapperRecordsProductionWiringTest {
     private val addressClasses = mapOf(
         "agent-addressed" to words("""
             agent.delete agent.get agent.update block.attach block.detach block.list_agent
+            mailbox.list mailbox.read mailbox.claim
             block.create_agent block.delete_agent block.update_agent conversation.create conversation.list
             conversation.list_agent cron.delete_all goal.command goal.get memfs.list memfs.read memfs.history
             memfs.commit_diff memfs.file_at_ref memfs.enable memfs.write secret.list secret.apply

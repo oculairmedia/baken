@@ -1,6 +1,12 @@
 package com.letta.mobile.cli.commands
 
 import com.letta.mobile.data.controller.AppServerController
+import com.letta.mobile.cli.commands.a2a.A2aArrivalObserver
+import com.letta.mobile.cli.commands.a2a.A2aDeliveryContext
+import com.letta.mobile.data.messaging.IrohAgentMessageRouter
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.MessageId
+import com.letta.mobile.data.transport.iroh.IrohAgentMessageReceiver
 import com.letta.mobile.data.controller.node.iroh.*
 import com.letta.mobile.data.controller.node.iroh.auth.IrohAuthPolicy
 import com.letta.mobile.data.messaging.AgentMessageClientId
@@ -69,7 +75,7 @@ class InboxArrivalDeliveryTest {
             val endpoint = IrohNodeEndpoint(scope = backgroundScope, authPolicy = IrohAuthPolicy.PairedPeersOnly,
                 appServerLinks = ::serveIrohCarrierLink, connectionRegistry = registry)
             val capable = homeViewer("capable", registry, advertised = true)
-            val legacy = homeViewer("legacy", registry, advertised = false)
+            val legacyViewer = homeViewer("legacy", registry, advertised = false)
             val scoped = homeViewer("scoped", registry, advertised = true, peer = PairedPeer(
                 "scoped", "scoped", 0, IrohPeerCapabilities.CHAT_ROLE - IrohPeerCapabilities.CONVERSATION_MANAGE, null,
             ))
@@ -82,12 +88,33 @@ class InboxArrivalDeliveryTest {
             val sender = IrohAgentIdentity.loadOrCreate("sender", File(root, "identities"))
             val wiring = buildA2aWiring(A2aWiringConfig(File(root, "identities"), File(root, "addresses.kv")),
                 { client }, backend, scope = backgroundScope, activityTarget = endpoint.conversationActivityTarget())
-            val message = IrohAgentMessage("sender", "recipient", "wake", "stable-wake", 1)
+            val message = IrohAgentMessage("sender", "recipient", "wake", "stable-wake", 1, lane = "inbox")
 
-            val outcome = withContext(Dispatchers.IO) { wiring.receiver.respond(message, sender.nodeIdHex) }
+            assertEquals(DeliveryOutcome(false, "direct_chat_delivery_retired"), wiring.receiver.respond(message, sender.nodeIdHex))
+            assertTrue(client.inputs.isEmpty())
+            assertEquals(0, client.creates)
+            // Exercise the old persisted-arrival protocol separately from mailbox ingress.
+            val config = A2aWiringConfig(File(root, "identities"), File(root, "addresses.kv"))
+            val store = LocalBackendAdminStore(backend)
+            fun legacyReceiver(): IrohAgentMessageReceiver {
+                lateinit var receiver: IrohAgentMessageReceiver
+                val observer = A2aArrivalObserver(backgroundScope, store, endpoint.conversationActivityTarget()) {
+                    receiver.markPersisted(AgentId(it.fromAgentId), MessageId(it.msgId))
+                }
+                receiver = IrohAgentMessageReceiver(
+                    router = IrohAgentMessageRouter("", clock = System::currentTimeMillis),
+                    conversationsFor = { listConversationsForAgent(store, it) },
+                    onDeliver = { input, decision -> handleDecision(client, input, decision, A2aDeliveryContext(store, observer::observe)) },
+                    authenticate = { input, peer -> authenticateSender(config, input, peer) },
+                    journalFile = config.receiptsFile,
+                )
+                return receiver
+            }
+            val legacy = legacyReceiver()
+            val outcome = withContext(Dispatchers.IO) { legacy.respond(message, sender.nodeIdHex) }
             assertEquals("application_input_accepted", outcome.reason)
             assertFalse(outcome.delivered)
-            assertEquals(DeliveryOutcome(false, "duplicate_msg_id"), wiring.receiver.respond(message, sender.nodeIdHex))
+            assertEquals(DeliveryOutcome(false, "duplicate_msg_id"), legacy.respond(message, sender.nodeIdHex))
             runCurrent()
             assertTrue(capable.frames.isEmpty(), "acceptance alone must never create a persisted arrival")
             val input = client.inputs.single()
@@ -109,17 +136,15 @@ class InboxArrivalDeliveryTest {
             val decoded = Json.decodeFromString(ServerFrameSerializer, capable.frames.single())
             val activity = assertInstanceOf(ServerFrame.ConversationActivity::class.java, decoded)
             assertCommittedActivity(activity, clientId)
-            assertTrue(legacy.frames.isEmpty(), "old clients receive neither activity nor conversation invalidation")
+            assertTrue(legacyViewer.frames.isEmpty(), "old clients receive neither activity nor conversation invalidation")
             assertTrue(scoped.frames.isEmpty())
             assertTrue(otherAgent.frames.isEmpty())
             assertTrue(revoked.frames.isEmpty())
             assertEquals(5, registry.viewersFor("home").size)
             assertTrue(registry.viewersFor("inbox").isEmpty(), "arrival observation must never subscribe a home viewer to inbox")
             assertFalse(File(home, "messages.jsonl").exists())
-            assertEquals(DeliveryOutcome(true, "duplicate_persisted"), wiring.receiver.respond(message, sender.nodeIdHex))
-            val restarted = buildA2aWiring(A2aWiringConfig(File(root, "identities"), File(root, "addresses.kv")),
-                { client }, backend, scope = backgroundScope, activityTarget = endpoint.conversationActivityTarget())
-            assertEquals(DeliveryOutcome(true, "duplicate_persisted"), restarted.receiver.respond(message, sender.nodeIdHex))
+            assertEquals(DeliveryOutcome(true, "duplicate_persisted"), legacy.respond(message, sender.nodeIdHex))
+            assertEquals(DeliveryOutcome(true, "duplicate_persisted"), legacyReceiver().respond(message, sender.nodeIdHex))
             assertEquals(1, client.inputs.size)
             assertEquals(if (existingInbox) 0 else 1, client.creates)
         } finally { root.deleteRecursively() }

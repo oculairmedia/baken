@@ -3380,6 +3380,21 @@ function conversationTurnLock(state) {
   state.appliedPatches += 1;
 }
 
+// Only ordinary creation and user sends produce routing receipts. Never enqueue a second wake.
+function mailboxChatReceipts(state) {
+  if (state.patched.includes('globalThis.__mailboxChatReceipt?.(')) return;
+  const receipts = [
+    ['    this.persistConversationState(conversation.id, agentId);\n    return conversation;', 'created', 'body'],
+    ['    this.pushLocalMessage(conversation.id, agentId, localMessage);\n    return localMessage;', 'sent', 'localMessage.otid'],
+  ];
+  for (const [anchor, operation, argument] of receipts) {
+    if (countOccurrences(state.patched, anchor) !== 1) { state.skippedPatches += 1; continue; }
+    state.patched = state.patched.replace(anchor, () => anchor.replace('    return ',
+      `    globalThis.__mailboxChatReceipt?.("${operation}", conversation, ${argument});\n    return `));
+  }
+  state.appliedPatches += 1;
+}
+
 // lcp-live-tokens: a LOCAL subagent reported total_tokens only when it finished (handleResultEvent,
 // on the final result envelope, was the sole writer), so the Background tasks card showed no tokens
 // while it ran. Each usage_statistics stream message carries one model call's tokens (step_count:
@@ -3683,6 +3698,7 @@ const PATCH_STEPS = {
   skillDir,
   systemPromptTracking,
   conversationTurnLock,
+  mailboxChatReceipts,
   liveTokens,
   abortOrphanedRun,
   leanSubagent,

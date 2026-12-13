@@ -1,0 +1,49 @@
+{
+  "items": [
+    {
+      "seq": 1,
+      "msgId": "msg-1",
+      "threadId": "msg-1",
+      "fromAgentId": "sender",
+      "toAgentId": "recipient",
+      "body": "Can you check the build?",
+      "ts": 1000,
+      "state": "delivered",
+      "originConversationId": "origin"
+    }
+  ],
+  "cases": [
+    {
+      "name": "restart_replay",
+      "given": {
+        "senderOutbox": [{"msgId": "msg-restart", "toAgentId": "recipient", "body": "Retry me", "state": "queued"}],
+        "recipientInbox": [{"msgId": "msg-restart", "fromAgentId": "sender", "toAgentId": "recipient", "body": "Retry me", "state": "mailbox_stored"}]
+      },
+      "when": {"restart": true, "retryMsgId": "msg-restart"},
+      "expect": {"recipientRecordCount": 1, "receipt": "mailbox_stored", "senderState": "delivered"}
+    },
+    {
+      "name": "unauthorized_denial",
+      "given": {"membership": "sender is not bound to fromAgentId"},
+      "when": {"operation": "send", "fromAgentId": "sender", "toAgentId": "recipient", "body": "Denied"},
+      "expect": {"accepted": false, "receipt": null, "recipientRecordCount": 0}
+    },
+    {
+      "name": "origin_routed_reply",
+      "given": {"original": {"msgId": "msg-1", "threadId": "msg-1", "fromAgentId": "sender", "toAgentId": "recipient", "originConversationId": "origin"}},
+      "when": {"operation": "reply", "fromAgentId": "recipient", "toAgentId": "sender", "msgId": "msg-1", "body": "Build is green"},
+      "expect": {"replyTo": "msg-1", "threadId": "msg-1", "originConversationId": "origin", "deliveryLane": "mailbox"}
+    },
+    {
+      "name": "offline_retry",
+      "given": {"placement": "authorized recipient offline"},
+      "when": {"operation": "send", "msgId": "msg-offline", "fromAgentId": "sender", "toAgentId": "recipient", "body": "Deliver later"},
+      "expect": {"senderStateBeforeReconnect": "queued", "recipientRecordCountBeforeReconnect": 0, "afterReconnect": {"receipt": "mailbox_stored", "recipientRecordCount": 1, "senderState": "delivered"}}
+    },
+    "busy_no_interrupt",
+    "idle_existing_context",
+    "no_context_stays_pending",
+    "duplicate_restart",
+    "explicit_target"
+  ]
+}

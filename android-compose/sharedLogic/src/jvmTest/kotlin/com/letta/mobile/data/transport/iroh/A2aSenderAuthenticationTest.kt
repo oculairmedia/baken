@@ -1,6 +1,8 @@
 package com.letta.mobile.data.transport.iroh
 
 import com.letta.mobile.data.messaging.IrohAgentMessageRouter
+import com.letta.mobile.data.mailbox.AgentMailboxStore
+import com.letta.mobile.data.mailbox.MailboxInboundMessage
 import com.letta.mobile.data.model.AgentId
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -85,15 +87,44 @@ class A2aSenderAuthenticationTest {
     }
 
     @Test
-    fun theReceiverDeliversAnAuthenticatedSender() = runBlocking {
+    fun authenticatedDefaultDeliveryStoresMailWithoutDispatchingATurn() = runBlocking {
         val sender = IrohAgentIdentity.loadOrCreate("agent-A", dir)
         val delivered = AtomicInteger(0)
-        val receiver = receiver(delivered, authenticate = { message, peer -> message.isFromIdentityIn(dir, peer) })
+        val stored = mutableListOf<MailboxInboundMessage>()
+        val receiver = IrohAgentMessageReceiver(
+            router = IrohAgentMessageRouter(ownAgentId = "agent-recv"),
+            conversationsFor = { emptyList() },
+            onDeliver = { _, _ ->
+                delivered.incrementAndGet()
+                DeliveryOutcome(delivered = true)
+            },
+            authenticate = { message, peer -> message.isFromIdentityIn(dir, peer) },
+            targetExists = { true },
+            mailboxStore = object : AgentMailboxStore {
+                override fun matchesStored(message: MailboxInboundMessage) = message in stored
+
+                override fun store(message: MailboxInboundMessage): Boolean {
+                    stored += message
+                    return true
+                }
+
+                override fun reply(message: MailboxInboundMessage, replyTo: String): Boolean = error("not used")
+                override fun list(agentId: String, folder: String, beforeSeq: Long?, limit: Int) = error("not used")
+                override fun read(agentId: String, msgId: String, fromAgentId: String) = error("not used")
+                override fun claim(agentId: String, msgId: String, fromAgentId: String, handlingConversationId: String) = error("not used")
+                override fun recipientOf(msgId: String, fromAgentId: String) = error("not used")
+            },
+        )
 
         val outcome = receiver.respond(message(from = "agent-A"), peer = sender.nodeIdHex)
 
-        assertTrue(outcome.delivered)
-        assertEquals(1, delivered.get())
+        assertEquals(DeliveryOutcome(true, "mailbox_stored"), outcome)
+        assertEquals(0, delivered.get(), "default mailbox delivery must not trigger a turn")
+        assertEquals(1, stored.size)
+        assertEquals("m-1", stored.single().msgId)
+        assertEquals("agent-A", stored.single().fromAgentId)
+        assertEquals("agent-recv", stored.single().toAgentId)
+        assertEquals("hi", stored.single().body)
     }
 
     private fun receiver(delivered: AtomicInteger, authenticate: (IrohAgentMessage, String) -> Boolean) =

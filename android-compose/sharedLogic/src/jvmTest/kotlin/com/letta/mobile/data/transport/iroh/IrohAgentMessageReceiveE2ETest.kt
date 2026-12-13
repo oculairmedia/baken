@@ -32,9 +32,9 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Real-loopback probe for the full receive path (relays disabled, so it
  * needs no network beyond this machine and runs in the default jvmTest).
- * A sender dials a receiver; an unaddressed message lands in the agent's inbox (the
- * conversation tagged `lane:inbox`) and triggers exactly one turn — and never lands in the
- * heartbeat (autonomous) conversation.
+ * A sender dials a receiver; an explicitly addressed inbox message lands in the agent's
+ * interactive conversation and triggers exactly one turn — and never lands in the heartbeat
+ * (autonomous) conversation. The default route is durable mailbox storage and does not turn.
  *
  * letta-mobile-xmpqm: the receiver address is now published as ONE host
  * record, with backend membership letting the sender resolve any agent it
@@ -127,7 +127,7 @@ class IrohAgentMessageReceiveE2ETest {
     }
 
     @Test
-    fun inboundLandsInInteractiveTriggersOneTurnAndSkipsHeartbeat() = runBlocking {
+    fun inboundExplicitInboxLaneLandsInInteractiveTriggersOneTurnAndSkipsHeartbeat() = runBlocking {
         bindSender()
 
         val turns = AtomicInteger(0)
@@ -158,7 +158,7 @@ class IrohAgentMessageReceiveE2ETest {
         val sender = IrohAgentMessageSender(senderEp, IrohAgentAddressResolver(store))
 
         val initialEventCount = com.letta.mobile.util.Telemetry.events.value.size
-        val result = sender.send(IrohAgentMessage("agent-sender", "agent-recv", "hi", "m-1", 1L))
+        val result = sender.send(IrohAgentMessage("agent-sender", "agent-recv", "hi", "m-1", 1L, lane = "inbox"))
         assertIs<AgentSendResult.Delivered>(result)
 
         val landedConv = withTimeout(15.seconds) { landed.await() }

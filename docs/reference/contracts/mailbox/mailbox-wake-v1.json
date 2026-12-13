@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "interactiveDelivery": {
+    "op": "mailbox_interactive_v1",
+    "fields": "same as wake; sender cannot choose conversation",
+    "selection": "newest human send in a proven ordinary recipient root; exclude forks, children, background, hidden, archived and lanes; missing leaves pending",
+    "delivery": "only a fixed notice via attributed A2A input; no message body, read receipt or second wake",
+    "notice": "You have unread mailbox messages. Use agent_mailbox to check your inbox when convenient."
+  },
+  "request": {
+    "op": "mailbox_interactive_v1",
+    "required": [
+      "op",
+      "token",
+      "agentId",
+      "messageKey"
+    ],
+    "forbidden": [
+      "conversationId",
+      "lane",
+      "body",
+      "code"
+    ]
+  },
+  "fixtures": [
+    {
+      "name": "eligible_root",
+      "expectedStatus": "prepared"
+    },
+    {
+      "name": "no_verified_root",
+      "expectedStatus": "missing"
+    },
+    {
+      "name": "caller_selects_chat",
+      "expectedStatus": "denied"
+    },
+    {
+      "name": "retired_wake_or_prepare",
+      "expectedStatus": "denied"
+    }
+  ]
+}

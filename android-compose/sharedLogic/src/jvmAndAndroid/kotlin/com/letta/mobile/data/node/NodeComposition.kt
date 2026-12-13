@@ -233,6 +233,7 @@ class NodeComposition(
             conversationChanges = publishers.conversationChanges,
             modelExposureFile = config.modelExposureFile,
             runRecordsFile = admin.runRecordsFile,
+            mailboxStore = admin.mailboxStore,
             turnIdentity = turnIdentity,
             pairingQr = extras.pairingQr,
             subagentPublisher = subagentPublisher,

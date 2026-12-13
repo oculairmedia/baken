@@ -10,7 +10,6 @@ import com.letta.mobile.data.controller.extras.CustomIrohMessagingTool
 import com.letta.mobile.data.controller.extras.ToolAudience
 import com.letta.mobile.data.meridian.AgentToolsModePolicy
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -42,9 +41,9 @@ class ProductionAgentToolsModeTest {
     }
 
     @Test
-    fun metaAdvertisesOnlyTheMetaToolAndCliAdvertisesNothing() {
+    fun metaAdvertisesOnlyTheMetaToolAndCliOnlyTheMailbox() {
         assertEquals(listOf("meridian"), names(policy("meta").apply(production()), "agent-a"))
-        assertNull(names(policy("cli").apply(production()), "agent-a"), "cli advertises no canvas, a2a or plugin tool")
+        assertEquals(listOf("agent_mailbox"), names(policy("cli").apply(production()), "agent-a"))
     }
 
     @Test
@@ -53,7 +52,7 @@ class ProductionAgentToolsModeTest {
         val native = names(registry, "agent-a").orEmpty()
         assertTrue(CanvasToolContract.COMPOSE in native && CustomIrohMessagingTool.TOOL_NAME in native, "$native")
         assertEquals(listOf("meridian"), names(registry, "agent-meta"))
-        assertNull(names(registry, "agent-cli"))
+        assertEquals(listOf("agent_mailbox"), names(registry, "agent-cli"))
     }
 
     @Test

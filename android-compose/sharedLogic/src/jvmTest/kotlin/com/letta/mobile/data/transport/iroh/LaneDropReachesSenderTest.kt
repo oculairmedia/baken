@@ -67,8 +67,8 @@ class LaneDropReachesSenderTest {
         ),
     )
 
-    private fun senderSees(message: IrohAgentMessage): AgentSendResult = runBlocking {
-        val outcome = receiver.respond(message, senderIdentity.nodeIdHex)
+    private fun senderSees(message: IrohAgentMessage, target: IrohAgentMessageReceiver = receiver): AgentSendResult = runBlocking {
+        val outcome = target.respond(message, senderIdentity.nodeIdHex)
         sender.classifyAck(
             message,
             IrohAgentMessageAck(message.msgId, accepted = true, applicationDelivered = outcome.delivered, reason = outcome.reason),
@@ -111,9 +111,19 @@ class LaneDropReachesSenderTest {
     }
 
     @Test
-    fun theSameSenderWithoutALaneStillReachesTheInbox() {
-        val result = senderSees(IrohAgentMessage("other", "target", "hi", "m-2", 1L))
+    fun theSameSenderWithoutALaneReachesOnlyTheDurableInbox() {
+        val store = com.letta.mobile.data.mailbox.FileAgentMailboxStore(identityDir.resolve("mailbox"))
+        val target = IrohAgentMessageReceiver(
+            router = IrohAgentMessageRouter("target"),
+            conversationsFor = { error("No chat lookup for mailbox delivery") },
+            onDeliver = { _, _ -> error("No chat delivery") },
+            authenticate = { message, peer -> message.isFromIdentityIn(identityDir, peer) },
+            targetExists = { it.toAgentId == "target" },
+            mailboxStore = store,
+        )
+        val result = senderSees(IrohAgentMessage("other", "target", "hi", "m-2", 1L), target)
         assertIs<AgentSendResult.Delivered>(result)
-        assertEquals(listOf("inbox-1"), delivered)
+        assertEquals("hi", store.list("target", "inbox").single().body)
+        assertTrue(delivered.isEmpty())
     }
 }

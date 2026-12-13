@@ -1,5 +1,6 @@
 package com.letta.mobile.data.meridian
 
+import com.letta.mobile.data.controller.extras.CustomIrohMessagingTool
 import com.letta.mobile.data.controller.extras.ExternalTool
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
 import com.letta.mobile.data.controller.extras.ToolAudience
@@ -8,7 +9,7 @@ import com.letta.mobile.data.controller.extras.ToolOffer
 /**
  * The [ToolOffer] behind `agent-tools-mode`, per agent:
  * - [AgentToolsMode.NATIVE]: every tool, byte-identical to [ToolOffer.Native];
- * - [AgentToolsMode.CLI]: nothing, since every tool is reached through the `meridian` CLI;
+ * - [AgentToolsMode.CLI]: the mailbox only, so a notification can be answered without a shell token;
  * - [AgentToolsMode.META]: the `meridian` meta-tool in their place.
  *
  * The meta-tool routes through a [MeridianCommandRouter] on the same registry, so every tool stays
@@ -25,7 +26,7 @@ class MeridianToolOffer(
     override fun offered(invocable: List<ExternalTool>, audience: ToolAudience): List<ExternalTool> =
         when (modes.modeFor(audience.agentId)) {
             AgentToolsMode.NATIVE -> invocable
-            AgentToolsMode.CLI -> emptyList()
+            AgentToolsMode.CLI -> invocable.filterIsInstance<CustomIrohMessagingTool>()
             AgentToolsMode.META -> if (invocable.isEmpty()) emptyList() else listOf(metaTool)
         }
 

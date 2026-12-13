@@ -109,8 +109,13 @@ class A2aWiringTest {
             })
             runBlocking {
                 for (id in listOf("first", "second")) {
-                    val message = IrohAgentMessage("sender", "agent-1", id, id, 1)
-                    val decision = router.route(message.fromAgentId, id, listConversationsForAgent(store, "agent-1"))
+                    val message = IrohAgentMessage("sender", "agent-1", id, id, 1, lane = "inbox")
+                    val decision = router.route(
+                        message.fromAgentId,
+                        id,
+                        listConversationsForAgent(store, "agent-1"),
+                        IrohAgentMessageRouter.InboundAddress(lane = "inbox"),
+                    )
                     assertEquals(DeliveryOutcome(false, "application_input_accepted"), handleDecision(client, message, decision, A2aDeliveryContext(store)))
                 }
             }
@@ -121,7 +126,7 @@ class A2aWiringTest {
     }
 
     @Test
-    fun `busy home stays untouched while default message is input to inbox`() {
+    fun `busy home stays untouched while explicit inbox message is input to inbox`() {
         val base = Files.createTempDirectory("lane-busy-home").toFile()
         try {
             File(base, "agents").mkdirs()
@@ -131,11 +136,13 @@ class A2aWiringTest {
             writeRun(base, "active", "agent-1", "home", "running")
             val store = LocalBackendAdminStore(base)
             val client = RecordingClient()
-            val message = IrohAgentMessage("sender", "agent-1", "hello", "m", 1)
+            val message = IrohAgentMessage("sender", "agent-1", "hello", "m", 1, lane = "inbox")
             runBlocking {
                 val states = listConversationsForAgent(store, "agent-1")
                 assertTrue(states.single { it.conversation.id.value == "home" }.busy)
-                val decision = IrohAgentMessageRouter("agent-1").route("sender", "m", states)
+                val decision = IrohAgentMessageRouter("agent-1").route(
+                    "sender", "m", states, IrohAgentMessageRouter.InboundAddress(lane = "inbox"),
+                )
                 assertEquals(DeliveryOutcome(false, "application_input_accepted"), handleDecision(client, message, decision))
             }
             assertEquals(listOf("inbox"), client.captured.map { it.runtime.conversationId })
@@ -235,16 +242,18 @@ class A2aWiringTest {
      * the kv file, regardless of how many agents share the host. This is the
      * regression-pin for the O(1) bind-time write count.
      */
-    // letta-mobile-8h07i: the rollout switch decides what an unproven sender gets.
+    // letta-mobile-8h07i: observe mode remains only for old explicit routes.
     @Test
-    fun `an unknown sender is refused when enforcing and allowed when observing`() {
+    fun `an unknown sender is refused for mailbox even when observing`() {
         val tmp = Files.createTempDirectory("8h07i-sender-auth").toFile()
         try {
             val addressBook = File(tmp, "agents.kv")
-            val message = IrohAgentMessage("agent-unknown", "agent-recv", "hi", "m-1", 1L)
+            val mailboxMessage = IrohAgentMessage("agent-unknown", "agent-recv", "hi", "m-1", 1L)
+            val inlineMessage = mailboxMessage.copy(lane = "inbox")
             val peer = "a".repeat(64)
-            assertFalse(authenticateSender(config(tmp, addressBook), message, peer))
-            assertTrue(authenticateSender(config(tmp, addressBook).copy(enforceSenderAuth = false), message, peer))
+            assertFalse(authenticateSender(config(tmp, addressBook), mailboxMessage, peer))
+            assertFalse(authenticateSender(config(tmp, addressBook).copy(enforceSenderAuth = false), mailboxMessage, peer))
+            assertTrue(authenticateSender(config(tmp, addressBook).copy(enforceSenderAuth = false), inlineMessage, peer))
             assertFalse(File(tmp, "identities").exists(), "authentication never mints an identity")
         } finally {
             tmp.deleteRecursively()

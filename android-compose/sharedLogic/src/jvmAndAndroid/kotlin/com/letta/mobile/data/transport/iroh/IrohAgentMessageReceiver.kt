@@ -4,6 +4,8 @@ import com.letta.mobile.util.attr
 import com.letta.mobile.data.controller.node.iroh.IrohNodeProtocolHandler
 import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.messaging.IrohAgentMessageRouter
+import com.letta.mobile.data.mailbox.AgentMailboxStore
+import com.letta.mobile.data.mailbox.MailboxInboundMessage
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.MessageId
 import com.letta.mobile.util.Telemetry
@@ -50,9 +52,17 @@ data class DeliveryOutcome(
 class IrohAgentMessageReceiver(
     private val router: IrohAgentMessageRouter,
     private val conversationsFor: suspend (agentId: String) -> List<IrohAgentMessageRouter.ConversationState>,
-    private val onDeliver: suspend (message: IrohAgentMessage, decision: IrohAgentMessageRouter.RoutingDecision) -> DeliveryOutcome,
+    private val onDeliver: suspend (
+        message: IrohAgentMessage,
+        decision: IrohAgentMessageRouter.RoutingDecision,
+    ) -> DeliveryOutcome,
     private val authenticate: (message: IrohAgentMessage, peer: String) -> Boolean,
     private val journalFile: File? = null,
+    /** Confirms recipient authority before an authenticated default route may persist mail. */
+    private val targetExists: (message: IrohAgentMessage) -> Boolean = { true },
+    private val mailboxStore: AgentMailboxStore? = null,
+    /** Best-effort observer invoked only after a new durable mailbox acceptance. */
+    private val onMailboxStored: (MailboxInboundMessage) -> Unit = {},
 ) : IrohNodeProtocolHandler {
     override val alpn: ByteArray get() = IrohAgentMessage.ALPN
 
@@ -93,7 +103,7 @@ class IrohAgentMessageReceiver(
                 "fromAgentId" attr message.fromAgentId,
                 "toAgentId" attr message.toAgentId,
                 "msgId" attr message.msgId,
-                "lane" attr (message.lane ?: "inbox"),
+                "lane" attr (message.lane ?: "mailbox"),
                 "correlation" attr (message.correlation?.toString() ?: ""),
             )
             Telemetry.event("A2aHost", "a2a.transport_accepted", "msgId" attr message.msgId)
@@ -116,20 +126,44 @@ class IrohAgentMessageReceiver(
 
     /** The outcome for [message] from the dialing node [peer]: refused unless it is the claimed sender. */
     suspend fun respond(message: IrohAgentMessage, peer: String): DeliveryOutcome {
-        if (authenticate(message, peer)) return deliver(message)
-        Telemetry.event(
-            "A2aHost",
-            "a2a.sender_rejected",
-            "fromAgentId" attr message.fromAgentId,
-            "toAgentId" attr message.toAgentId,
-            "msgId" attr message.msgId,
-            "peer" attr IrohFailureLog.remotePrefix(peer),
-        )
-        return DeliveryOutcome(false, SENDER_NOT_AUTHENTICATED)
+        if (!authenticate(message, peer)) {
+            Telemetry.event(
+                "A2aHost",
+                "a2a.sender_rejected",
+                "fromAgentId" attr message.fromAgentId,
+                "toAgentId" attr message.toAgentId,
+                "msgId" attr message.msgId,
+                "peer" attr IrohFailureLog.remotePrefix(peer),
+            )
+            return DeliveryOutcome(false, SENDER_NOT_AUTHENTICATED)
+        }
+        if (mailboxStore != null && !message.usesMailboxRoute()) {
+            return DeliveryOutcome(false, "direct_chat_delivery_retired")
+        }
+        if (message.usesMailboxRoute() && !targetExists(message)) {
+            Telemetry.event(
+                "A2aHost",
+                "a2a.target_rejected",
+                "fromAgentId" attr message.fromAgentId,
+                "toAgentId" attr message.toAgentId,
+                "msgId" attr message.msgId,
+            )
+            return DeliveryOutcome(false, TARGET_NOT_AUTHORIZED)
+        }
+        return deliver(message)
+    }
+
+    private fun IrohAgentMessage.usesMailboxRoute(): Boolean = conversationId == null && (lane == null || lane == "mailbox")
+
+    private fun notifyStored(inbound: MailboxInboundMessage) {
+        runCatching { onMailboxStored(inbound) }.onFailure { error ->
+            if (error is CancellationException) throw error
+            failures.record(error, origin = IncomingRemote("mailbox_observer", "local"))
+        }
     }
 
     private suspend fun deliver(message: IrohAgentMessage): DeliveryOutcome {
-        val candidates = conversationsFor(message.toAgentId)
+        val candidates = if (message.usesMailboxRoute()) emptyList() else conversationsFor(message.toAgentId)
         val decision = runCatching {
             updateRouting {
                 router.route(message.fromAgentId, message.msgId, candidates,
@@ -141,11 +175,31 @@ class IrohAgentMessageReceiver(
             return DeliveryOutcome(false, "reservation_journal_failure")
         }
         if (decision is IrohAgentMessageRouter.RoutingDecision.Dropped) {
+            // Router dedupe is only identity-based; revalidate durable payload before acknowledging a replay.
+            if (decision.reason == "duplicate_persisted" && message.usesMailboxRoute()) {
+                val accepted = mailboxStore?.matchesStored(message.inbound()) == true
+                return DeliveryOutcome(accepted, if (accepted) decision.reason else "conflicting_replay")
+            }
             return DeliveryOutcome(decision.reason == "duplicate_persisted", decision.reason)
         }
-        val outcome = dispatch(message, decision)
+        val outcome = if (decision is IrohAgentMessageRouter.RoutingDecision.MailboxStore) {
+            val inbound = message.inbound()
+            if (mailboxStore?.store(inbound) == true) {
+                // Storage has completed; observer failures must not alter the durable acknowledgement.
+                notifyStored(inbound)
+                DeliveryOutcome(true, "mailbox_stored")
+            } else {
+                DeliveryOutcome(false, "mailbox_store_failure")
+            }
+        } else dispatch(message, decision)
         return runCatching {
-            updateRouting { router.settle(AgentId(message.fromAgentId), MessageId(message.msgId), outcome.reservationState()) }
+            updateRouting {
+                router.settle(
+                    AgentId(message.fromAgentId),
+                    MessageId(message.msgId),
+                    outcome.reservationState(),
+                )
+            }
             outcome
         }.getOrElse { error ->
             if (error is CancellationException) throw error
@@ -173,7 +227,7 @@ class IrohAgentMessageReceiver(
     private fun DeliveryOutcome.reservationState(): IrohAgentMessageRouter.ReservationState? = when {
         delivered -> IrohAgentMessageRouter.ReservationState.PERSISTED
         reason == "application_input_accepted" -> IrohAgentMessageRouter.ReservationState.ACCEPTED
-        reason in DEFINITE_FAILURES -> null
+        reason in DEFINITE_FAILURES || reason == "mailbox_store_failure" -> null
         else -> IrohAgentMessageRouter.ReservationState.AMBIGUOUS
     }
 
@@ -181,7 +235,9 @@ class IrohAgentMessageReceiver(
         withContext(Dispatchers.IO) {
             val file = journalFile ?: return@withContext block()
             AtomicJsonFile.withProcessLock(file.toPath()) {
-                check(!journalUnavailable && !pendingJournal(file).exists()) { "A2A receipt journal needs reconciliation" }
+                check(!journalUnavailable && !pendingJournal(file).exists()) {
+                    "A2A receipt journal needs reconciliation"
+                }
                 val previous = if (file.exists()) {
                     require(file.length() in 1..MAX_JOURNAL_BYTES) { "A2A receipt journal exceeds its bound" }
                     file.readText().also {
@@ -229,8 +285,17 @@ class IrohAgentMessageReceiver(
 
     private companion object {
         const val MAX_JOURNAL_BYTES = 4L * 1024 * 1024
-        val DEFINITE_FAILURES = setOf("application_enqueue_failure", "conversation_create_failure", "application_input_rejected")
+        val DEFINITE_FAILURES = setOf(
+            "application_enqueue_failure",
+            "conversation_create_failure",
+            "application_input_rejected",
+        )
         const val DELIVERY_TIMEOUT_MS = 10_000L
         const val SENDER_NOT_AUTHENTICATED = "sender_not_authenticated"
+        const val TARGET_NOT_AUTHORIZED = "target_not_authorized"
     }
 }
+
+private fun IrohAgentMessage.inbound() = MailboxInboundMessage(
+    msgId, fromAgentId, toAgentId, body, ts, replyTo, threadId,
+)

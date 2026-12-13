@@ -10,6 +10,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import com.letta.mobile.data.mailbox.AdminRpcMailboxClient
 import com.letta.mobile.data.chat.runtime.ConversationListGroups
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.ui.shell.shortcuts.ShortcutActions
@@ -96,6 +97,7 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
                     navigation = desktopWorkspaceNavigation(context, frame),
                     layout = layout.controller.workspaceLayout(layout.reducedMotion, forceCompact = phone != null),
                 ),
+                mailboxClient = context.core.bootstrap.dataBindings.modelControlRpc?.let(::AdminRpcMailboxClient),
                 host = com.letta.mobile.ui.shell.workspace.rememberShellWorkspaceHost(
                     frame,
                     listOf(

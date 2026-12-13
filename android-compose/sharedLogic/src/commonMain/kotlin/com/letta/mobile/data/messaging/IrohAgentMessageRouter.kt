@@ -123,7 +123,9 @@ class IrohAgentMessageRouter(
     sealed interface RoutingDecision {
         /** Deliver to an existing conversation + trigger a turn now. */
         data class Deliver(val conversationId: String) : RoutingDecision
-        /** No inbox exists — create one, then deliver. */
+        /** Authenticated default-route message is stored in the recipient mailbox. */
+        data object MailboxStore : RoutingDecision
+        /** Legacy explicit inbox route only; defaults never create a conversation. */
         data object CreateAndDeliver : RoutingDecision
         /** The chosen conversation is busy — queue on it (do not reroute). */
         data class Queue(val conversationId: String) : RoutingDecision
@@ -134,7 +136,8 @@ class IrohAgentMessageRouter(
     /**
      * Decide where an inbound message goes. [candidates] are the target agent's
      * conversations with busy state (any order). The explicit conversation in
-     * [address] takes precedence; otherwise its lane defaults to inbox.
+     * [address] takes precedence. A missing lane is mailbox delivery; only an
+     * explicitly requested lane may select a conversation.
      */
     fun route(
         fromAgentId: String,
@@ -146,7 +149,7 @@ class IrohAgentMessageRouter(
         prune(now)
         guard(AgentId(fromAgentId), MessageId(msgId))?.let { return it }
         val decision = when (val target = address.targetConversationId) {
-            null -> routeLane(address, candidates)
+            null -> address.lane?.let { routeLane(it, candidates) } ?: RoutingDecision.MailboxStore
             else -> routeExplicitTarget(ConversationId(target), candidates)
         }
         val key = reservationKey(AgentId(fromAgentId), MessageId(msgId))
@@ -194,8 +197,9 @@ class IrohAgentMessageRouter(
 
     private fun validIdentity(value: String): Boolean = value.isNotBlank() && value.length <= MAX_IDENTITY_CHARS
 
-    private fun routeLane(address: InboundAddress, candidates: List<ConversationState>): RoutingDecision =
-        when (val lane = address.lane ?: "inbox") {
+    private fun routeLane(lane: String, candidates: List<ConversationState>): RoutingDecision =
+        when (lane) {
+            "mailbox" -> RoutingDecision.MailboxStore
             "home" -> RoutingDecision.Dropped("home_lane_forbidden")
             "inbox" -> {
                 val matches = laneMatches(candidates.map { it.conversation }, lane)
