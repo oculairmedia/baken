@@ -7064,9 +7064,9 @@ abstract interface com.letta.mobile.data.controller.channels/ChannelAccountCache
 }
 
 abstract interface com.letta.mobile.data.controller.extras/AuthorizedMailboxPort { // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort|null[0]
-    abstract suspend fun claim(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/MessageId, com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId): kotlin/Boolean // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.claim|claim(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.MessageId;com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId){}[0]
-    abstract suspend fun list(com.letta.mobile.data.model/AgentId, kotlin/String, kotlin/Long?, kotlin/Int): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.list|list(com.letta.mobile.data.model.AgentId;kotlin.String;kotlin.Long?;kotlin.Int){}[0]
-    abstract suspend fun read(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/MessageId, com.letta.mobile.data.model/AgentId): com.letta.mobile.data.mailbox/MailItem? // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.read|read(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.MessageId;com.letta.mobile.data.model.AgentId){}[0]
+    abstract suspend fun claim(com.letta.mobile.data.mailbox/MailboxParticipant, com.letta.mobile.data.mailbox/MailboxMessageId, com.letta.mobile.data.mailbox/MailboxParticipant, com.letta.mobile.data.mailbox/MailboxContextId): kotlin/Boolean // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.claim|claim(com.letta.mobile.data.mailbox.MailboxParticipant;com.letta.mobile.data.mailbox.MailboxMessageId;com.letta.mobile.data.mailbox.MailboxParticipant;com.letta.mobile.data.mailbox.MailboxContextId){}[0]
+    abstract suspend fun list(com.letta.mobile.data.mailbox/MailboxParticipant, kotlin/String, kotlin/Long?, kotlin/Int): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.list|list(com.letta.mobile.data.mailbox.MailboxParticipant;kotlin.String;kotlin.Long?;kotlin.Int){}[0]
+    abstract suspend fun read(com.letta.mobile.data.mailbox/MailboxParticipant, com.letta.mobile.data.mailbox/MailboxMessageId, com.letta.mobile.data.mailbox/MailboxParticipant): com.letta.mobile.data.mailbox/MailItem? // com.letta.mobile.data.controller.extras/AuthorizedMailboxPort.read|read(com.letta.mobile.data.mailbox.MailboxParticipant;com.letta.mobile.data.mailbox.MailboxMessageId;com.letta.mobile.data.mailbox.MailboxParticipant){}[0]
 }
 
 abstract interface com.letta.mobile.data.controller.extras/ExternalTool { // com.letta.mobile.data.controller.extras/ExternalTool|null[0]
@@ -7283,11 +7283,11 @@ abstract interface com.letta.mobile.data.home/HomePinStore { // com.letta.mobile
 }
 
 abstract interface com.letta.mobile.data.mailbox/AgentMailboxStore { // com.letta.mobile.data.mailbox/AgentMailboxStore|null[0]
-    abstract fun claim(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/MessageId, com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId): kotlin/Boolean // com.letta.mobile.data.mailbox/AgentMailboxStore.claim|claim(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.MessageId;com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId){}[0]
-    abstract fun list(com.letta.mobile.data.model/AgentId, kotlin/String, kotlin/Long? = ..., kotlin/Int = ...): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.data.mailbox/AgentMailboxStore.list|list(com.letta.mobile.data.model.AgentId;kotlin.String;kotlin.Long?;kotlin.Int){}[0]
+    abstract fun claim(com.letta.mobile.data.mailbox/MailboxParticipant, com.letta.mobile.data.mailbox/MailboxMessageId, com.letta.mobile.data.mailbox/MailboxParticipant, com.letta.mobile.data.mailbox/MailboxContextId): kotlin/Boolean // com.letta.mobile.data.mailbox/AgentMailboxStore.claim|claim(com.letta.mobile.data.mailbox.MailboxParticipant;com.letta.mobile.data.mailbox.MailboxMessageId;com.letta.mobile.data.mailbox.MailboxParticipant;com.letta.mobile.data.mailbox.MailboxContextId){}[0]
+    abstract fun list(com.letta.mobile.data.mailbox/MailboxParticipant, kotlin/String, kotlin/Long? = ..., kotlin/Int = ...): kotlin.collections/List<com.letta.mobile.data.mailbox/MailItem> // com.letta.mobile.data.mailbox/AgentMailboxStore.list|list(com.letta.mobile.data.mailbox.MailboxParticipant;kotlin.String;kotlin.Long?;kotlin.Int){}[0]
     abstract fun matchesStored(com.letta.mobile.data.mailbox/MailboxInboundMessage): kotlin/Boolean // com.letta.mobile.data.mailbox/AgentMailboxStore.matchesStored|matchesStored(com.letta.mobile.data.mailbox.MailboxInboundMessage){}[0]
-    abstract fun read(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/MessageId, com.letta.mobile.data.model/AgentId): com.letta.mobile.data.mailbox/MailItem? // com.letta.mobile.data.mailbox/AgentMailboxStore.read|read(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.MessageId;com.letta.mobile.data.model.AgentId){}[0]
-    abstract fun recipientOf(com.letta.mobile.data.model/MessageId, com.letta.mobile.data.model/AgentId): kotlin/String? // com.letta.mobile.data.mailbox/AgentMailboxStore.recipientOf|recipientOf(com.letta.mobile.data.model.MessageId;com.letta.mobile.data.model.AgentId){}[0]
+    abstract fun read(com.letta.mobile.data.mailbox/MailboxParticipant, com.letta.mobile.data.mailbox/MailboxMessageId, com.letta.mobile.data.mailbox/MailboxParticipant): com.letta.mobile.data.mailbox/MailItem? // com.letta.mobile.data.mailbox/AgentMailboxStore.read|read(com.letta.mobile.data.mailbox.MailboxParticipant;com.letta.mobile.data.mailbox.MailboxMessageId;com.letta.mobile.data.mailbox.MailboxParticipant){}[0]
+    abstract fun recipientOf(com.letta.mobile.data.mailbox/MailboxMessageId, com.letta.mobile.data.mailbox/MailboxParticipant): kotlin/String? // com.letta.mobile.data.mailbox/AgentMailboxStore.recipientOf|recipientOf(com.letta.mobile.data.mailbox.MailboxMessageId;com.letta.mobile.data.mailbox.MailboxParticipant){}[0]
     abstract fun reply(com.letta.mobile.data.mailbox/MailboxInboundMessage, kotlin/String): kotlin/Boolean // com.letta.mobile.data.mailbox/AgentMailboxStore.reply|reply(com.letta.mobile.data.mailbox.MailboxInboundMessage;kotlin.String){}[0]
     abstract fun store(com.letta.mobile.data.mailbox/MailboxInboundMessage): kotlin/Boolean // com.letta.mobile.data.mailbox/AgentMailboxStore.store|store(com.letta.mobile.data.mailbox.MailboxInboundMessage){}[0]
 }
@@ -82654,6 +82654,39 @@ final value class com.letta.mobile.data.controller.extras.relay/AppToolCallId { 
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.controller.extras.relay/AppToolCallId.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.controller.extras.relay/AppToolCallId.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.controller.extras.relay/AppToolCallId.toString|toString(){}[0]
+}
+
+final value class com.letta.mobile.data.mailbox/MailboxContextId { // com.letta.mobile.data.mailbox/MailboxContextId|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.mailbox/MailboxContextId.<init>|<init>(kotlin.String){}[0]
+
+    final val value // com.letta.mobile.data.mailbox/MailboxContextId.value|{}value[0]
+        final fun <get-value>(): kotlin/String // com.letta.mobile.data.mailbox/MailboxContextId.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.mailbox/MailboxContextId.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.mailbox/MailboxContextId.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.mailbox/MailboxContextId.toString|toString(){}[0]
+}
+
+final value class com.letta.mobile.data.mailbox/MailboxMessageId { // com.letta.mobile.data.mailbox/MailboxMessageId|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.mailbox/MailboxMessageId.<init>|<init>(kotlin.String){}[0]
+
+    final val value // com.letta.mobile.data.mailbox/MailboxMessageId.value|{}value[0]
+        final fun <get-value>(): kotlin/String // com.letta.mobile.data.mailbox/MailboxMessageId.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.mailbox/MailboxMessageId.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.mailbox/MailboxMessageId.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.mailbox/MailboxMessageId.toString|toString(){}[0]
+}
+
+final value class com.letta.mobile.data.mailbox/MailboxParticipant { // com.letta.mobile.data.mailbox/MailboxParticipant|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.mailbox/MailboxParticipant.<init>|<init>(kotlin.String){}[0]
+
+    final val value // com.letta.mobile.data.mailbox/MailboxParticipant.value|{}value[0]
+        final fun <get-value>(): kotlin/String // com.letta.mobile.data.mailbox/MailboxParticipant.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.mailbox/MailboxParticipant.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.mailbox/MailboxParticipant.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.mailbox/MailboxParticipant.toString|toString(){}[0]
 }
 
 final value class com.letta.mobile.data.model.provider.composer/CatalogAccountScopeId { // com.letta.mobile.data.model.provider.composer/CatalogAccountScopeId|null[0]

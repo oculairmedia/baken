@@ -1,7 +1,8 @@
 package com.letta.mobile.data.transport.iroh
 
-import com.letta.mobile.data.model.MessageId
-import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.mailbox.MailboxParticipant
+import com.letta.mobile.data.mailbox.MailboxMessageId
+import com.letta.mobile.data.mailbox.MailboxContextId
 import com.letta.mobile.data.messaging.IrohAgentMessageRouter
 import com.letta.mobile.data.mailbox.AgentMailboxStore
 import com.letta.mobile.data.mailbox.MailboxInboundMessage
@@ -111,12 +112,17 @@ class A2aSenderAuthenticationTest {
                 }
 
                 override fun reply(message: MailboxInboundMessage, replyTo: String): Boolean = error("not used")
-                override fun list(agentId: AgentId, folder: String, beforeSeq: Long?, limit: Int) = error("not used")
-                override fun read(agentId: AgentId, msgId: MessageId, fromAgentId: AgentId) = error("not used")
-                override fun claim(
-                    agentId: AgentId, msgId: MessageId, fromAgentId: AgentId, handlingConversationId: ConversationId,
+                override fun list(agentId: MailboxParticipant, folder: String, beforeSeq: Long?, limit: Int) = error("not used")
+                override fun read(
+                    agentId: MailboxParticipant,
+                    msgId: MailboxMessageId,
+                    fromAgentId: MailboxParticipant,
                 ) = error("not used")
-                override fun recipientOf(msgId: MessageId, fromAgentId: AgentId) = error("not used")
+                override fun claim(
+                    agentId: MailboxParticipant, msgId: MailboxMessageId, fromAgentId: MailboxParticipant,
+                    handlingConversationId: MailboxContextId,
+                ) = error("not used")
+                override fun recipientOf(msgId: MailboxMessageId, fromAgentId: MailboxParticipant) = error("not used")
             },
         )
 

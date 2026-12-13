@@ -20869,9 +20869,9 @@ public final class com/letta/mobile/data/controller/extras/AgentDiscoveryTool : 
 }
 
 public abstract interface class com/letta/mobile/data/controller/extras/AuthorizedMailboxPort {
-	public abstract fun claim-aJq-UDc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun list-rotHlCU (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun read-Dfnzowc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun claim-9GGzCjs (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun list-l8PgI6Q (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun read-AUj9QbE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/controller/extras/CustomIrohMessagingTool : com/letta/mobile/data/controller/extras/ExternalTool {
@@ -27630,18 +27630,18 @@ public final class com/letta/mobile/data/lens/WorkPlayMode : java/lang/Enum {
 }
 
 public abstract interface class com/letta/mobile/data/mailbox/AgentMailboxStore {
-	public abstract fun claim-fUwbG-Q (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
-	public abstract fun list-VjJ7TUg (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;I)Ljava/util/List;
-	public static synthetic fun list-VjJ7TUg$default (Lcom/letta/mobile/data/mailbox/AgentMailboxStore;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;IILjava/lang/Object;)Ljava/util/List;
+	public abstract fun claim-dRt0To0 (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z
+	public abstract fun list-qyVqMW0 (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;I)Ljava/util/List;
+	public static synthetic fun list-qyVqMW0$default (Lcom/letta/mobile/data/mailbox/AgentMailboxStore;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;IILjava/lang/Object;)Ljava/util/List;
 	public abstract fun matchesStored (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;)Z
-	public abstract fun read-5oSQsUw (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailItem;
-	public abstract fun recipientOf-orRjJ3c (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public abstract fun read-e7idaYc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailItem;
+	public abstract fun recipientOf-EitwyCc (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 	public abstract fun reply (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;Ljava/lang/String;)Z
 	public abstract fun store (Lcom/letta/mobile/data/mailbox/MailboxInboundMessage;)Z
 }
 
 public final class com/letta/mobile/data/mailbox/AgentMailboxStore$DefaultImpls {
-	public static synthetic fun list-VjJ7TUg$default (Lcom/letta/mobile/data/mailbox/AgentMailboxStore;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;IILjava/lang/Object;)Ljava/util/List;
+	public static synthetic fun list-qyVqMW0$default (Lcom/letta/mobile/data/mailbox/AgentMailboxStore;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;IILjava/lang/Object;)Ljava/util/List;
 }
 
 public final class com/letta/mobile/data/mailbox/MailItem {
@@ -27690,6 +27690,20 @@ public final synthetic class com/letta/mobile/data/mailbox/MailItem$$serializer 
 
 public final class com/letta/mobile/data/mailbox/MailItem$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/mailbox/MailboxContextId {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailboxContextId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
 public abstract interface class com/letta/mobile/data/mailbox/MailboxDispatchOutcome {
@@ -27753,6 +27767,20 @@ public final class com/letta/mobile/data/mailbox/MailboxInboundMessage {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/mailbox/MailboxMessageId {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailboxMessageId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/mailbox/MailboxMessageKey {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -27766,6 +27794,20 @@ public final class com/letta/mobile/data/mailbox/MailboxMessageKey {
 	public final fun getSenderAgentId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/mailbox/MailboxParticipant {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/mailbox/MailboxParticipant;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
 public abstract interface class com/letta/mobile/data/mailbox/MailboxWakePort {

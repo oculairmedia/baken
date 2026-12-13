@@ -1,5 +1,6 @@
 package com.letta.mobile.data.transport.iroh
 
+import com.letta.mobile.data.mailbox.MailboxParticipant
 import com.letta.mobile.data.messaging.IrohAgentMessageRouter
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.Conversation
@@ -123,7 +124,7 @@ class LaneDropReachesSenderTest {
         )
         val result = senderSees(IrohAgentMessage("other", "target", "hi", "m-2", 1L), target)
         assertIs<AgentSendResult.Delivered>(result)
-        assertEquals("hi", store.list(AgentId("target"), "inbox").single().body)
+        assertEquals("hi", store.list(MailboxParticipant("target"), "inbox").single().body)
         assertTrue(delivered.isEmpty())
     }
 }

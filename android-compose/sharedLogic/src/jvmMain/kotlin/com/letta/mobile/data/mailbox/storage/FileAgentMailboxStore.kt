@@ -1,8 +1,8 @@
 package com.letta.mobile.data.mailbox.storage
 
-import com.letta.mobile.data.model.MessageId
-import com.letta.mobile.data.model.ConversationId
-import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.mailbox.MailboxParticipant
+import com.letta.mobile.data.mailbox.MailboxMessageId
+import com.letta.mobile.data.mailbox.MailboxContextId
 import com.letta.mobile.data.mailbox.MailItem
 import com.letta.mobile.data.mailbox.AgentMailboxStore
 import com.letta.mobile.data.mailbox.MailboxInboundMessage
@@ -44,10 +44,10 @@ class FileAgentMailboxStore(directory: File) : AgentMailboxStore {
             it.msgId == replyTo && it.fromAgentId == message.toAgentId && it.toAgentId == message.fromAgentId
         } ?: return false
         if (message.threadId != null && message.threadId != original.threadId) return false
-        return save(items + message.asItem(nextSequence(items), MessageId(original.threadId), replyTo))
+        return save(items + message.asItem(nextSequence(items), MailboxMessageId(original.threadId), replyTo))
     }
 
-    override fun list(agentId: AgentId, folder: String, beforeSeq: Long?, limit: Int): List<MailItem> {
+    override fun list(agentId: MailboxParticipant, folder: String, beforeSeq: Long?, limit: Int): List<MailItem> {
         require(limit in 1..100)
         require(folder in FOLDERS)
         return AtomicJsonFile.withProcessLock(file.toPath()) {
@@ -67,21 +67,28 @@ class FileAgentMailboxStore(directory: File) : AgentMailboxStore {
         }
     }
 
-    override fun read(agentId: AgentId, msgId: MessageId, fromAgentId: AgentId): MailItem? = AtomicJsonFile.withProcessLock(file.toPath()) {
+    override fun read(
+        agentId: MailboxParticipant,
+        msgId: MailboxMessageId,
+        fromAgentId: MailboxParticipant,
+    ): MailItem? = AtomicJsonFile.withProcessLock(file.toPath()) {
         read().items.firstOrNull {
             it.matchesKey(msgId, fromAgentId) && (it.fromAgentId == agentId.value || it.toAgentId == agentId.value)
         }
     }
 
-    override fun recipientOf(msgId: MessageId, fromAgentId: AgentId): String? = AtomicJsonFile.withProcessLock(file.toPath()) {
+    override fun recipientOf(
+        msgId: MailboxMessageId,
+        fromAgentId: MailboxParticipant,
+    ): String? = AtomicJsonFile.withProcessLock(file.toPath()) {
         read().items.singleOrNull { it.matchesKey(msgId, fromAgentId) }?.toAgentId
     }
 
     override fun claim(
-        agentId: AgentId,
-        msgId: MessageId,
-        fromAgentId: AgentId,
-        handlingConversationId: ConversationId,
+        agentId: MailboxParticipant,
+        msgId: MailboxMessageId,
+        fromAgentId: MailboxParticipant,
+        handlingConversationId: MailboxContextId,
     ): Boolean = AtomicJsonFile.withProcessLock(file.toPath()) {
         val current = read()
         val index = current.items.indexOfFirst { it.matchesKey(msgId, fromAgentId) && it.toAgentId == agentId.value }
@@ -121,11 +128,11 @@ class FileAgentMailboxStore(directory: File) : AgentMailboxStore {
     private companion object { val FOLDERS = setOf("inbox", "sent", "awaiting") }
 }
 
-private fun MailItem.matchesKey(message: MessageId, sender: AgentId): Boolean =
+private fun MailItem.matchesKey(message: MailboxMessageId, sender: MailboxParticipant): Boolean =
     msgId == message.value && fromAgentId == sender.value
 
 private fun MailboxInboundMessage.asItem(
     seq: Long,
-    threadId: MessageId = MessageId(this.threadId ?: msgId),
+    threadId: MailboxMessageId = MailboxMessageId(this.threadId ?: msgId),
     replyTo: String? = this.replyTo,
 ): MailItem = MailItem(seq, msgId, threadId.value, fromAgentId, toAgentId, body, ts, "delivered", replyTo = replyTo)
