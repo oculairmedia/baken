@@ -340,6 +340,10 @@ tasks.named<Test>("jvmTest") {
         systemProperty("jna.library.path", library.parent)
     }
     jvmArgumentProviders.add(objects.newInstance(SpeakerModelArgument::class.java).apply { model.from(speakerModel) })
+    // A test that hangs fails after four minutes and prints every thread's stack, instead of
+    // stalling its executor silently until the CI bound kills the whole run.
+    systemProperty("junit.jupiter.execution.timeout.default", "4 m")
+    systemProperty("junit.jupiter.execution.timeout.threaddump.enabled", "true")
 }
 
 // Offline reference tooling reuses the two parity tests and their authoritative renderers.
