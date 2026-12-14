@@ -88,8 +88,14 @@ val generateBrandSource = tasks.register<com.letta.mobile.brand.GenerateBrandSou
 }
 
 val irohMdnsKotlinFileProperty = "irohMdnsKotlinFile"
+val irohMdnsNativeFileProperty = "irohMdnsNativeFile"
 val irohMdnsKotlinSha256 = "822e399d318f80042ad04f4f5283871fce00c5a8e1ce227f05a2f7600542661c"
+val irohMdnsNativeSha256 = "1b97f684fb1fbe5b0a0f80f7fb6d48dfee139cd82fe2219ef76636de5cd3b45b"
 val irohMdnsKotlinFile = providers.gradleProperty(irohMdnsKotlinFileProperty).orNull?.let(::File)
+val irohMdnsNativeFile = providers.gradleProperty(irohMdnsNativeFileProperty).orNull?.let(::File)
+require((irohMdnsKotlinFile == null) == (irohMdnsNativeFile == null)) {
+    "-PirohMdnsKotlinFile and -PirohMdnsNativeFile must be supplied together"
+}
 val stageIrohMdnsKotlinFile = irohMdnsKotlinFile?.let { source ->
     require(source.isAbsolute && source.isFile) { "-PirohMdnsKotlinFile requires an absolute file path" }
     val expected = irohMdnsKotlinSha256
@@ -107,6 +113,34 @@ val stageIrohMdnsKotlinFile = irohMdnsKotlinFile?.let { source ->
         }
     }
 }
+
+val stageIrohMdnsNativeFile = irohMdnsNativeFile?.let { source ->
+    require(source.isAbsolute && source.isFile) { "-PirohMdnsNativeFile requires an absolute file path" }
+    val expected = irohMdnsNativeSha256
+    val destination = layout.buildDirectory.dir("generated/irohMdnsNative/linux-x86-64")
+    tasks.register<Sync>("stageIrohMdnsNativeFile") {
+        from(source)
+        into(destination)
+        rename { "libiroh_ffi.so" }
+        inputs.property("expectedSha256", expected)
+        outputs.upToDateWhen { false }
+        doLast {
+            val staged = destination.get().file("libiroh_ffi.so").asFile
+            val digest = MessageDigest.getInstance("SHA-256").digest(staged.readBytes())
+            require(digest.joinToString("") { "%02x".format(it) } == expected) {
+                "Unexpected mDNS native library SHA-256"
+            }
+        }
+    }
+}
+
+val irohMdnsRuntime = stageIrohMdnsNativeFile?.let { stage ->
+    tasks.register<Jar>("irohMdnsRuntime") {
+        archiveClassifier.set("iroh-mdns-linux-x86-64")
+        from(stage) { into("linux-x86-64") }
+    }
+}
+
 
 kotlin {
     android {
@@ -256,7 +290,9 @@ kotlin {
                 if (mdnsBinding == null) {
                     implementation(libs.iroh)
                 } else {
-                    api(files(mdnsBinding.output.classesDirs))
+                    val runtime = requireNotNull(irohMdnsRuntime)
+                    runtime.configure { from(mdnsBinding.output.classesDirs) }
+                    api(files(runtime))
                     implementation(libs.jna)
                 }
                 // PNG rendering (QrRenderer.kt) needs ZXing javase — jvmMain only.

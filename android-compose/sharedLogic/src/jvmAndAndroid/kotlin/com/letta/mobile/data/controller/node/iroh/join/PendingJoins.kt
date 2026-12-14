@@ -24,6 +24,8 @@ import com.letta.mobile.util.attr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.SecureRandom
@@ -115,12 +117,17 @@ class PendingJoins(
 
     suspend fun confirm(pendingId: PendingJoinId, approverId: TransportPeerId, access: JoinAccess): PairedPeer {
         val entry = take(pendingId, approverId)
-        val peer = pairing.peer(entry.request.browser.hex) ?: pairing.admit(
-            nodeId = entry.request.browser,
-            name = entry.request.displayName,
-            capabilities = grantFor(access, entry.approver),
-            agentIds = entry.approver.agentIds,
-        )
+        val peer = runCatching {
+            pairing.peer(entry.request.browser.hex) ?: pairing.admit(
+                nodeId = entry.request.browser,
+                name = entry.request.displayName,
+                capabilities = grantFor(access, entry.approver),
+                agentIds = entry.approver.agentIds,
+            )
+        }.getOrElse { failure ->
+            runCatching { finish(entry, JoinFrame.Refused) }.exceptionOrNull()?.let(failure::addSuppressed)
+            throw failure
+        }
         finish(entry, JoinFrame.Admitted)
         event("join.admitted", entry)
         return peer
@@ -206,10 +213,14 @@ class PendingJoins(
         return entry
     }
 
-    private suspend fun finish(entry: Pending, frame: JoinFrame) {
+    private suspend fun finish(entry: Pending, frame: JoinFrame) = withContext(NonCancellable) {
         entry.watcher?.cancel()
-        runCatching { entry.channel.send(JoinFrame.encode(frame)) }
-        entry.channel.close()
+        try {
+            withTimeoutOrNull(TERMINAL_SEND_MS) { runCatching { entry.channel.send(JoinFrame.encode(frame)) } }
+        } finally {
+            entry.channel.close()
+        }
+        Unit
     }
 
     private fun randomBytes(): ByteArray = ByteArray(JoinRandom.BYTES).also(random::nextBytes)
@@ -228,6 +239,7 @@ class PendingJoins(
         const val MAX_REMEMBERED_NONCES = 1_024
         private const val MS_PER_SEC = 1_000L
         private const val REFUSAL_MEMORY_MS = 60_000L
+        private const val TERMINAL_SEND_MS = 2_000L
     }
 }
 

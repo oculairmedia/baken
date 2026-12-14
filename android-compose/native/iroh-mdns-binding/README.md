@@ -75,3 +75,24 @@ Maven 1.2.0 and its existing N0 DNS/relay behavior.
   issue. IPv6-only LAN behavior, Linux ARM64, macOS ARM64, and real-device
   Android multicast behavior remain
   outside this first proof matrix. CI must pass before any parity claim.
+
+## Desktop opt-in package proof
+
+The application does not replace the stock Maven binding by default. A Linux x86-64
+package proof is enabled only when both independently verified, absolute inputs are
+provided:
+
+```bash
+./gradlew :sharedLogic:jvmTest \
+  -PirohMdnsKotlinFile=/absolute/path/to/iroh_ffi.kt \
+  -PirohMdnsNativeFile=/absolute/path/to/libiroh_ffi.so
+```
+
+The Kotlin source and native library are each staged only after matching their pinned
+SHA-256 digest. Supplying either input without the other fails during configuration.
+The native library is packaged at `linux-x86-64/libiroh_ffi.so`, the JNA resource
+prefix for Linux x86-64. The opt-in deliberately removes `computer.iroh:iroh` so its
+bundled native library cannot be loaded alongside this one; default builds retain the
+stock dependency and its packaged libraries unchanged. `NativeRuntimeTest` loads the
+packaged resource by binding and closing one loopback endpoint with `presetMinimal`,
+which has no relay dependency and makes no network request.

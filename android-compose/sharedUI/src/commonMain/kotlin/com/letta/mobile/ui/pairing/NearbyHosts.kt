@@ -33,18 +33,8 @@ internal fun NearbyHostsSection(discovery: NearbyHostDiscovery, onSelection: (Ne
     val state by discovery.state.collectAsState()
     LaunchedEffect(discovery, scanning) {
         if (!scanning) return@LaunchedEffect
-        try {
-            var result = discovery.search(SEARCH_MS)
-            while (result is NearbyHostDiscoveryState.Searching) result = discovery.next()
-            message = when (result) {
-                NearbyHostDiscoveryState.Unavailable -> PairingStrings.NEARBY_UNAVAILABLE
-                is NearbyHostDiscoveryState.Selected -> PairingStrings.nearbySelected(result.host)
-                else -> "No hosts found. Try again or use a pairing link."
-            }
-            scanning = false
-        } finally {
-            withContext(NonCancellable) { discovery.close() }
-        }
+        message = discovery.browseUntilComplete()
+        scanning = false
     }
     Column(Modifier.testTag(PairingTags.NEARBY_SECTION)) {
         Text(PairingStrings.NEARBY_TITLE, style = LettaTextStyles.titleSemibold)
@@ -73,6 +63,18 @@ internal fun NearbyHostsSection(discovery: NearbyHostDiscovery, onSelection: (Ne
             }
         }
     }
+}
+
+private suspend fun NearbyHostDiscovery.browseUntilComplete(): String = try {
+    var result = search(SEARCH_MS)
+    while (result is NearbyHostDiscoveryState.Searching) result = next()
+    when (result) {
+        NearbyHostDiscoveryState.Unavailable -> PairingStrings.NEARBY_UNAVAILABLE
+        is NearbyHostDiscoveryState.Selected -> PairingStrings.nearbySelected(result.host)
+        else -> "No hosts found. Try again or use a pairing link."
+    }
+} finally {
+    withContext(NonCancellable) { close() }
 }
 
 @Composable

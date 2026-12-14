@@ -55,19 +55,14 @@ internal class NearbyJoinQueue(
     fun enqueue(request: Request, authenticatedRequester: JoinNodeId): Queued {
         synchronized(lock) {
             reap()
-            if (authenticatedRequester != request.requester || request.selectedHost != hostId()) {
-                fail(Result.NOT_ALLOWED)
-            }
-            if (request.requestId.isBlank()) fail(Result.NOT_ALLOWED)
-            val nonce = JoinNonce.parse(request.nonce) ?: fail(Result.NOT_ALLOWED)
-            if (!fresh(request, nonce)) fail(Result.EXPIRED)
+            validate(request, authenticatedRequester)
             if (entries.containsKey(request.requestId)) fail(Result.REPLAYED)
             if (nonceExpiry.containsKey(request.nonce)) fail(Result.REPLAYED)
             if (requesterExpiry.containsKey(request.requester)) fail(Result.BUSY)
             if (requesterCooldown.containsKey(request.requester)) fail(Result.BUSY)
-            if (entries.size >= MAX_UNSOLICITED_PENDING || nonceExpiry.size >= MAX_REMEMBERED_NONCES ||
-                admissionBudget.size >= MAX_ADMISSIONS_PER_WINDOW
-            ) fail(Result.BUSY)
+            if (entries.size >= MAX_UNSOLICITED_PENDING) fail(Result.BUSY)
+            if (nonceExpiry.size >= MAX_REMEMBERED_NONCES) fail(Result.BUSY)
+            if (admissionBudget.size >= MAX_ADMISSIONS_PER_WINDOW) fail(Result.BUSY)
             val deadlineMs = admissionDeadlineMs(request)
             entries[request.requestId] = Entry(request, deadlineMs)
             nonceExpiry[request.nonce] = replayDeadlineMs(request, deadlineMs)
@@ -90,11 +85,11 @@ internal class NearbyJoinQueue(
         }
     }
 
-    fun requestForClaim(requestId: String, authenticatedClaimant: TransportPeerId): Request = synchronized(lock) {
-        reap()
-        val entry = entries[requestId] ?: fail(Result.EXPIRED)
-        if (entry.claimant != authenticatedClaimant) fail(Result.NOT_ALLOWED)
-        entry.request
+    private fun validate(request: Request, authenticatedRequester: JoinNodeId) {
+        if (authenticatedRequester != request.requester || request.selectedHost != hostId()) fail(Result.NOT_ALLOWED)
+        if (request.requestId.isBlank()) fail(Result.NOT_ALLOWED)
+        val nonce = JoinNonce.parse(request.nonce) ?: fail(Result.NOT_ALLOWED)
+        if (!fresh(request, nonce)) fail(Result.EXPIRED)
     }
 
     fun complete(requestId: String, authenticatedClaimant: TransportPeerId): Request = synchronized(lock) {
