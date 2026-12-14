@@ -1288,11 +1288,12 @@ impl<S: Store + 'static> Actor<S> {
 
     fn target_facts(&mut self) -> Result<TargetFacts, NodeError> {
         let replica = self.record().map(|r| r.tip);
-        let line = self.inner.canonical(self.log_id, None).unwrap_or_default();
+        let line = self.inner.canonical(self.log_id, None)?;
         let mut fold = core_log::fold::StateFold::new();
         let mut latest: Option<Checkpoint> = None;
         for (_, payload) in &line {
-            let _ = fold.apply(payload);
+            fold.apply(payload)
+                .map_err(core_projection::ProjectionError::from)?;
             if let Payload::Checkpoint(checkpoint) = payload {
                 latest = Some(checkpoint.clone());
             }
