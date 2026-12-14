@@ -27,6 +27,8 @@ import com.letta.mobile.feature.chat.screen.SharedNavDrawerViewModel
 import com.letta.mobile.feature.chat.screen.WorkspaceChatStoreOwner
 import com.letta.mobile.feature.chat.screen.WorkspaceChatPanel
 import com.letta.mobile.ui.mascot.LocalMascotRegistry
+import com.letta.mobile.ui.screens.pairing.PairingViewModel
+import com.letta.mobile.ui.shell.workspace.ProvideShellPairing
 import com.letta.mobile.ui.shell.ShellDrawerConversations
 import com.letta.mobile.ui.shell.ShellDrawerLibrary
 import com.letta.mobile.ui.shell.ReportShellFirstUsable
@@ -108,14 +110,12 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     }
     launch.BindFocus(workspace, graph, source) { bindAndroidFocus(workspace, graph, source, port, drawerModel, config, it) }
     val sources = drawerModel.sources
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val shell = WorkspaceShell(
-        config = config, workspace = workspace,
-        port = port, drawerModel = drawerModel,
+        config = config, workspace = workspace, port = port, drawerModel = drawerModel,
         layout = rememberShellLayoutController(config, sources.library.settings),
         drawer = remember { ShellWorkspaceDrawer() },
         exits = exits, chatPanel = remember { mutableStateOf(null) },
-        controllers = rememberShellLibraryControllers(sources.sessions, sources.library, scope),
+        controllers = rememberShellLibraryControllers(sources.sessions, sources.library, androidx.compose.runtime.rememberCoroutineScope()),
     )
     // Before the early return, so the one reporter outlives the waiting page's swap to the workspace.
     ReportShellFirstUsable(workspace.destination, rememberAndroidConnection(shell), shell.sourceReady) {
@@ -127,15 +127,23 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     LaunchedEffect(shell.drawer.open, workspace.focusedAgentId) { if (shell.drawer.open) drawerModel.refresh(workspace.focusedAgentId) }
     AndroidShellLaunchEffect(shell, launch)
     ShellHomeBackendFleetEffect(shell.controllers.home, fleet, agents)
-    ShellFailures(drawerModel)
+    val context = LocalContext.current
+    LaunchedEffect(drawerModel) { drawerModel.failures.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
     BackHandler(enabled = shell.drawer.open || workspace.page != ShellDestination.Home) {
         if (shell.drawer.open) shell.drawer.open = false else workspace.navigate(ShellDestination.Home)
     }
-    LettaShellWorkspace(
-        state = androidState(shell, agents, fleet),
-        host = androidHost(shell, agents, sources.sessions.currentGraph.collectAsStateWithLifecycle().value.conversationLanes),
-        mailboxRpc = sources.dreamingRpc,
-    )
+    val pairing: PairingViewModel = hiltViewModel()
+    val choices by pairing.agents.collectAsStateWithLifecycle()
+    val bindings = remember(pairing, context, choices, workspace) {
+        pairing.installAndPair(context, choices) { workspace.navigate(ShellDestination.Home) }
+    }
+    ProvideShellPairing(bindings) {
+        LettaShellWorkspace(
+            state = androidState(shell, agents, fleet),
+            host = androidHost(shell, agents, graph.conversationLanes),
+            mailboxRpc = sources.dreamingRpc,
+        )
+    }
 }
 @Composable
 private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List<Conversation>): LettaShellWorkspaceState {
@@ -249,9 +257,4 @@ private fun rememberAndroidShortcuts(shell: WorkspaceShell, agents: List<Agent>)
             handleShortcut(id, actions)
         }
     }
-}
-@Composable
-private fun ShellFailures(model: SharedNavDrawerViewModel) {
-    val context = LocalContext.current
-    LaunchedEffect(model) { model.failures.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
 }
