@@ -369,11 +369,28 @@ fn assert_rebuilt_store(
         a_manifest, b_manifest,
         "replicated files are byte-identical"
     );
+    // The receiver derives its own format marker from the v3 header. No source cache
+    // bytes, including the fixture's legacy message count, may travel with the agent.
+    let marker = expand("conversations/{default_b64}/manifest.json", &store.agent);
+    assert!(never.contains(&marker));
+    let source = std::fs::read(layout::to_native(&a.backend, &marker)).expect("source cache");
+    let rebuilt = std::fs::read(layout::to_native(&b.backend, &marker)).expect("target marker");
+    assert_ne!(source, rebuilt, "the source cache was copied");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&rebuilt).expect("local transcript format"),
+        serde_json::json!({
+            "schema_version": 2,
+            "message_format": "pi-session-entry-jsonl",
+            "provider_stack": "pi-ai",
+        })
+    );
     for path in never {
-        assert!(
-            !layout::to_native(&b.backend, path).exists(),
-            "{path} is node-local and must not reach B"
-        );
+        if path != &marker {
+            assert!(
+                !layout::to_native(&b.backend, path).exists(),
+                "{path} is node-local and must not reach B"
+            );
+        }
     }
     let a_repo = layout::to_native(&a.backend, &store.repo);
     let b_repo = layout::to_native(&b.backend, &store.repo);

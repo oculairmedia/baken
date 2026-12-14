@@ -350,6 +350,18 @@ pub fn install(
             std::fs::create_dir_all(parent).map_err(|e| ProjectionError::io(parent, &e))?;
         }
         move_path(&from, &to)?;
+        let mut parts = entry.path.split('/');
+        if matches!(
+            (parts.next(), parts.next(), parts.next(), parts.next()),
+            (
+                Some(layout::CONVERSATIONS_DIR),
+                Some(_),
+                Some(layout::TRANSCRIPT),
+                None
+            )
+        ) {
+            restore_transcript_manifest(&to).map_err(|error| ProjectionError::io(&to, &error))?;
+        }
     }
     for repo in &materialized.repos {
         let from = layout::to_native(staging, repo);
@@ -363,6 +375,44 @@ pub fn install(
         move_path(&from, &to)?;
     }
     Ok(())
+}
+
+/// The pinned runtime treats a nonempty transcript without its format marker as legacy.
+/// Recreate only the known session format. Never infer a format from arbitrary message rows
+/// or copy a source host's migration history, backup path or working directory.
+fn restore_transcript_manifest(transcript: &Path) -> std::io::Result<()> {
+    use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
+
+    const HEADER_LIMIT: u64 = 64 * 1024;
+    const MANIFEST: &[u8] = br#"{"schema_version":2,"message_format":"pi-session-entry-jsonl","provider_stack":"pi-ai"}"#;
+    let cache = transcript.with_file_name("manifest.json");
+    if cache.try_exists()? {
+        return Ok(());
+    }
+    let mut header = Vec::new();
+    let file = std::fs::File::open(transcript)?;
+    let size = BufReader::new(file)
+        .take(HEADER_LIMIT)
+        .read_until(b'\n', &mut header)?;
+    if size as u64 >= HEADER_LIMIT {
+        return Ok(());
+    }
+    let Ok(row) = serde_json::from_slice::<serde_json::Value>(&header) else {
+        return Ok(());
+    };
+    let format = (
+        row["type"].as_str(),
+        row["version"].as_u64(),
+        row["id"].as_str(),
+    );
+    if !matches!(format, (Some("session"), Some(3), Some(_))) {
+        return Ok(());
+    }
+    match std::fs::File::create_new(cache) {
+        Ok(mut marker) => marker.write_all(MANIFEST),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(error),
+    }
 }
 
 fn move_path(from: &Path, to: &Path) -> Result<(), ProjectionError> {
