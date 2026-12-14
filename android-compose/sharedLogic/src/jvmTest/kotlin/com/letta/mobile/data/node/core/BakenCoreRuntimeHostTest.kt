@@ -1,24 +1,44 @@
 package com.letta.mobile.data.node.core
 
-import com.letta.mobile.data.node.core.runtime.CoreRuntimeInfo
+import com.letta.mobile.core.ffi.AddMemberRequest
 import com.letta.mobile.core.ffi.AgentRuntimeSpec
 import com.letta.mobile.core.ffi.CoreException
-import com.letta.mobile.core.ffi.HostException
 import com.letta.mobile.core.ffi.GenesisRequest
+import com.letta.mobile.core.ffi.HostException
 import com.letta.mobile.core.ffi.InProcessNetwork
+import com.letta.mobile.core.ffi.MemberPreset
 import com.letta.mobile.core.ffi.NodeClass
 import com.letta.mobile.core.ffi.NodeOptions
+import com.letta.mobile.core.ffi.RuntimeInfo
 import com.letta.mobile.core.ffi.Transport
+import com.letta.mobile.core.ffi.nodeIdOfSecretKey
+import com.letta.mobile.core.ffi.signAddMemberOp
 import com.letta.mobile.core.ffi.signGenesisOp
 import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.node.core.runtime.CoreRuntimeInfo
 import com.letta.mobile.data.node.info.RuntimePatchBootLine
 import com.letta.mobile.data.node.info.RuntimePatchSet
 import com.letta.mobile.data.node.info.RuntimePatchSetSource
+import com.letta.mobile.data.node.placement.AgentPlacementGate
+import com.letta.mobile.data.runtime.AppServerTurnEngine
+import com.letta.mobile.data.runtime.InputAckFixture
+import com.letta.mobile.data.runtime.TEST_INPUT_REQUEST_ID
+import com.letta.mobile.data.runtime.TurnEngineTestAckingClient
+import com.letta.mobile.data.runtime.TurnEngineTestFrames
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LocalAppServerLaunch
 import com.letta.mobile.data.runtime.host.LocalAppServerLauncher
 import com.letta.mobile.data.runtime.host.LocalAppServerProcess
+import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
+import com.letta.mobile.runtime.BackendId
+import com.letta.mobile.runtime.ConversationId as RuntimeConversationId
+import com.letta.mobile.runtime.RuntimeEventPayload
+import com.letta.mobile.runtime.RuntimeId
+import com.letta.mobile.runtime.RuntimeRunStatus
+import com.letta.mobile.runtime.TurnCommand
+import com.letta.mobile.runtime.TurnInput
 import java.io.File
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
@@ -34,13 +54,19 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
 
@@ -110,8 +136,8 @@ class BakenCoreRuntimeHostTest {
         )
         val network = InProcessNetwork()
         val genesis = signGenesisOp(KEY, GenesisRequest("desktop", null, ByteArray(CATALOG_ROOT_BYTES), 1uL))
-        val node = coreNode(runtime, "first", KEY, genesis.opId, genesis.envelope, network)
-        val second = coreNode(runtime, "second", OTHER_KEY, genesis.opId, genesis.envelope, network)
+        val node = coreNode(runtime, "first", KEY, genesis.opId, listOf(genesis.envelope), network)
+        val second = coreNode(runtime, "second", OTHER_KEY, genesis.opId, listOf(genesis.envelope), network)
         try {
             node.start()
 
@@ -135,12 +161,92 @@ class BakenCoreRuntimeHostTest {
         }
     }
 
+    @Test
+    fun theSourceRefusesPromptsDuringAndAfterARealMove(): Unit = runBlocking {
+        val turns = TurnLedgerRegistry()
+        val source = moveRuntime("source", turns)
+        val target = moveRuntime("target", TurnLedgerRegistry())
+        val genesis = signGenesisOp(KEY, GenesisRequest("desktop", null, ByteArray(CATALOG_ROOT_BYTES), 1uL))
+        val id = genesis.opId
+        val request = AddMemberRequest(id, listOf(id), nodeIdOfSecretKey(OTHER_KEY), MemberPreset.DesktopNode, "peer", 2uL)
+        val ops = listOf(genesis.envelope, signAddMemberOp(KEY, request).envelope)
+        InProcessNetwork().use { network ->
+            coreNode(source, "source", KEY, id, ops, network).use { a ->
+                coreNode(target, "target", OTHER_KEY, id, ops, network).use { b ->
+                    try {
+                        source.bindPlacement(CorePlacementGate { a })
+                        withTimeout(45.seconds) { checkMove(a, b, turns) }
+                        assertEquals(2, launches.size)
+                    } finally {
+                        a.stop()
+                        b.stop()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun moveRuntime(name: String, turns: TurnLedgerRegistry): CoreNodeRuntime {
+        val backend = directory.resolve(name).toFile().apply { mkdirs() }
+        return CoreNodeRuntime(fakeAppServer(backend), { backend }, turns) {
+            RuntimeInfo("0.34.98", listOf("lcp-memory-lf"), null, null, emptyList(), null)
+        }
+    }
+
+    private suspend fun CoroutineScope.checkMove(a: CoreNodeHandle, b: CoreNodeHandle, turns: TurnLedgerRegistry) {
+        val here = a.start()
+        val there = CoreNodeId(b.start())
+        b.connect(a.address())
+        val agent = AgentId("agent-move")
+        a.createAgent(agent)
+        val tip = requireNotNull(a.placement(agent)).tipSeq
+        while (b.placement(agent)?.tipSeq != tip) delay(50.milliseconds)
+        val client = TurnEngineTestAckingClient(
+            TurnEngineTestFrames(AppServerRuntimeScope(agent.value, "conv-1")), InputAckFixture.NoDisposition,
+        )
+        val engine = AppServerTurnEngine(client = client, requestIdFactory = { TEST_INPUT_REQUEST_ID })
+        turns.install(engine).use {
+            val busy = turns.install(InFlightTurn)
+            val transfer = async { a.moveAgent(agent, there) }
+            busy.use {
+                while (a.placement(agent)?.gate != "moving") delay(50.milliseconds)
+                val moving = refused(engine, agent)
+                assertEquals(JsonPrimitive("moving"), moving["state"])
+                assertEquals(JsonPrimitive(here), moving["holder_node_id"])
+                assertEquals(JsonPrimitive(AgentPlacementGate.RETRY_AFTER_MS), moving["retry_after_ms"])
+            }
+            transfer.await()
+            assertEquals("not_holder", a.placement(agent)?.gate)
+            assertEquals(JsonPrimitive(there.hex), refused(engine, agent)["holder_node_id"])
+        }
+        assertTrue(client.acknowledgedInputs.isEmpty())
+        assertTrue(client.plainInputs.isEmpty())
+    }
+
+    private suspend fun refused(engine: AppServerTurnEngine, agent: AgentId): JsonObject {
+        val prompt = TurnCommand(
+            backendId = BackendId("iroh-node-server"),
+            runtimeId = RuntimeId("iroh-node:agent-move:conv-1"),
+            agentId = agent,
+            conversationId = RuntimeConversationId("conv-1"),
+            input = TurnInput.UserMessage("local-1", "hello"),
+        )
+        val failure = engine.runTurn(prompt).toList().single().payload as RuntimeEventPayload.RunLifecycleChanged
+        assertEquals(RuntimeRunStatus.Failed, failure.status)
+        return Json.parseToJsonElement(requireNotNull(failure.reason)).jsonObject.getValue("placement").jsonObject
+    }
+
+    private object InFlightTurn : AppServerTurnLedger {
+        override fun inFlight(agent: AgentId) = setOf(ConversationId("busy"))
+        override suspend fun abort(agent: AgentId, conversation: ConversationId) = false
+    }
+
     private fun coreNode(
         runtime: CoreNodeRuntime,
         name: String,
         key: ByteArray,
         constellation: String,
-        genesis: ByteArray,
+        membership: List<ByteArray>,
         network: InProcessNetwork,
     ): CoreNodeHandle = UniffiCoreNode.create(
         NodeOptions(
@@ -150,7 +256,7 @@ class BakenCoreRuntimeHostTest {
             appVersion = "1.0.0",
             workerThreads = 2u,
             constellation = constellation,
-            membershipOps = listOf(genesis),
+            membershipOps = membership,
             tickMs = 200uL,
             watchDebounceMs = 50uL,
         ),
