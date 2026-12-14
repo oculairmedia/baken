@@ -1,6 +1,7 @@
 package com.letta.mobile.data.pairing
 
 import kotlinx.coroutines.CancellationException
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -111,6 +112,13 @@ class PairingFlow(
 
     /** The parsed invite awaiting confirmation, or kept for a retry after an unreachable host. */
     private var candidate: ScannedInvite? = null
+    private var expectedHost: TransportPeerId? = null
+
+    /** Pin the selected identity independently of the scan. A new selection invalidates a prior prompt or retry. */
+    fun expectNearbyHost(peer: TransportPeerId?) {
+        if (expectedHost != peer) cancel()
+        expectedHost = peer
+    }
 
     /** Bumped by every confirm/cancel so a cancelled verification cannot persist late. */
     private var attempt = 0
@@ -127,9 +135,15 @@ class PairingFlow(
             is ParsedInvite.Invalid -> return fail(parsed.error.toPairingError())
             is ParsedInvite.Valid -> parsed.invite
         }
-        if (isExpired(invite)) return fail(PairingError.EXPIRED)
-        candidate = invite
-        return PairingState.ConfirmHost(invite.nodeId, invite.expiresAtMs).also { _state.value = it }
+        val expected = expectedHost
+        return when {
+            expected != null && !invite.nodeId.equals(expected.value, ignoreCase = true) -> fail(PairingError.HOST_MISMATCH)
+            isExpired(invite) -> fail(PairingError.EXPIRED)
+            else -> {
+                candidate = invite
+                PairingState.ConfirmHost(invite.nodeId, invite.expiresAtMs).also { _state.value = it }
+            }
+        }
     }
 
     /** "Connect": dial the confirmed host and redeem. No-op unless a host is awaiting confirmation. */
