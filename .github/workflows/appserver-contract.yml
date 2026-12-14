@@ -53,6 +53,9 @@ jobs:
           export LETTA_CLI_PATH_REAL="$RUNNER_TEMP/pinned/node_modules/@letta-ai/letta-code/letta.js"
           node --test scripts/appserver/runtime-patches/test/patch-loader-memory-batched-read.test.ts
 
+      - name: Measure the unpatched and prepared App Server on a temporary backend
+        run: node --test scripts/appserver/runtime-patches/test/prepared-runtime.test.mjs
+
       - name: Warn when a newer release changes the protocol unions
         if: github.event_name != 'pull_request'
         run: |

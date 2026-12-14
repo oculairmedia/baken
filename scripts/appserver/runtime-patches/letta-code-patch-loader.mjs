@@ -38,7 +38,7 @@
  * original module unchanged. Better unpatched than refusing to start.
  */
 import { createHash } from "node:crypto";
-import { renameSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve as resolvePath } from "node:path";
 
@@ -3997,6 +3997,40 @@ function sourceText(source) {
   return null;
 }
 
+const PREPARED = "\n// baken-runtime-v1 ";
+const sha256 = data => createHash("sha256").update(data).digest("hex");
+const loaderHash = () => sha256(readFileSync(new URL(import.meta.url)));
+
+/** Prepare the copy that will ship with this loader, never the npm installation. */
+export function prepareRuntimeSource(raw) {
+  if (preparedSummary(raw)) throw new Error("Runtime is already prepared");
+  const outcome = patchLettaCodeBundle(raw);
+  const summary = bootSummary(outcome);
+  if (!outcome.appliedPatches || outcome.skippedPatches) throw new Error("Incomplete runtime: " + summary);
+  const input = sha256(raw);
+  const loader = loaderHash();
+  const output = sha256(input + loader + summary + outcome.source);
+  const receipt = { loader, input, output, summary };
+  return outcome.source + PREPARED + JSON.stringify(receipt) + "\n";
+}
+
+/** A mixed loader/bundle installation must not silently claim a different runtime's parity. */
+export function preparedSummary(source) {
+  const start = source.lastIndexOf(PREPARED);
+  if (start < 0) return null;
+  const receipt = JSON.parse(source.slice(start + PREPARED.length));
+  if (receipt.loader !== loaderHash() || receipt.output !== sha256(receipt.input + receipt.loader + receipt.summary + source.slice(0, start)) ||
+      !/^lcp-patches applied=[1-9]\d* skipped=0 ids_sha256=[0-9a-f]{64}$/.test(receipt.summary)) {
+    throw new Error("Bundled runtime and patch loader do not match");
+  }
+  return receipt.summary;
+}
+
+function reportSummary(summary) {
+  process.stderr.write("[letta-code-patch] " + summary + "\n");
+  writeStatusFile(summary);
+}
+
 /** @type {import("node:module").LoadHook} */
 export async function load(url, context, nextLoad) {
   const result = await nextLoad(url, context);
@@ -4008,6 +4042,12 @@ export async function load(url, context, nextLoad) {
   const raw = sourceText(result.source);
   if (raw === null) return result;
 
+  const prepared = preparedSummary(raw);
+  if (prepared) {
+    if (!appliedOnce) reportSummary(prepared);
+    appliedOnce = true;
+    return result;
+  }
   const outcome = patchLettaCodeSource(raw, path, !appliedOnce);
   const { source: patched, appliedPatches } = outcome;
 
@@ -4016,9 +4056,7 @@ export async function load(url, context, nextLoad) {
     // that `applied=` matches the expected patch count — a silent fail-open
     // shows up here instead of only as a buried per-patch stderr warn. The
     // ids digest lets a node compare the exact patch set, not just its size.
-    const summary = bootSummary(outcome);
-    process.stderr.write(`[letta-code-patch] ${summary}\n`);
-    writeStatusFile(summary);
+    reportSummary(bootSummary(outcome));
   }
 
   if (appliedPatches === 0) return result;
