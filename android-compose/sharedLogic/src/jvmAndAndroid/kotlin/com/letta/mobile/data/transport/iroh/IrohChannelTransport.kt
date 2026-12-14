@@ -422,7 +422,9 @@ class IrohChannelTransport(
 
     // Own generation-bound observer and viewer re-subscription work in a typed
     // session so stale handles cannot mutate a successor connection.
+    private val replayedTurns = com.letta.mobile.data.transport.api.ReplayedHostTurns(turnEvents::reportHostTurns)
     private val connectionSession = IrohConnectionSession(
+        replayedTurns = replayedTurns,
         scope = transportScope,
         ingestObserverFrame = { received ->
             observerIngestor.ingestObserverFrame(ObserverFrameRequest(received))
@@ -441,7 +443,10 @@ class IrohChannelTransport(
             adminRpc = { method, path, body -> adminRpc(method, path, body) },
             recordFrameOwnership = ::recordFrameOwnership,
             observerTerminalGraceMs = observerTerminalGraceMs,
-        ).also { it.onDraft = turnEvents::publishDraft }
+        ).also {
+            it.onDraft = turnEvents::publishDraft
+            it.replayedTurns = replayedTurns
+        }
     }
 
     private fun currentConnectionGeneration(): Long = connectionSession.currentGeneration()
@@ -1258,13 +1263,7 @@ class IrohChannelTransport(
  * reconcile/stream-reduction classifier ([isIrohSyntheticRunId] in
  * TimelineStreamReducer.kt).
  *
- * it is only ever evaluated against an [ActiveTurn] run
- * id, which is always born `iroh-run-${UUID}` in `send` and only ever
- * promoted to a REAL server run id — never to an observer id. The observer
- * placeholder `iroh-observer-run-*` is stamped solely in the passive projection
- * path (`IrohObserverIngestor.ingestObserverFrame`, which is skipped while a turn is engine-owned)
- * and is emitted straight to the timeline; it never enters an ActiveTurn nor
- * this predicate. Broadening it here would be dead code and would risk coupling
- * observer classification to transport abort timing, so it stays separate.
+ * The engine starts each send with this placeholder. A passive viewer also excludes it when
+ * accepting a replay for Stop, alongside the separate observer placeholder used in timeline rows.
  */
 internal fun String.isIrohSyntheticRunId(): Boolean = startsWith("iroh-run-")

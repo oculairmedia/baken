@@ -20,8 +20,8 @@ enum class HostTurnState {
 
 /**
  * The host's record of one turn of [conversationId], keyed by the journal's turn id ([logicalRunId]), with the exact
- * [serverRunId] an abort names. Read from the host's journal, never from this client's own stream, so a client that attaches
- * mid-turn learns the turn too.
+ * [serverRunId] an abort names. A viewer learns this from the host's journal or, without a live feed, the host's
+ * exact running-turn replay when the viewer joins mid-turn.
  */
 data class HostTurnRecord(
     /** The conversation's agent. */

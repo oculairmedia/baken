@@ -6,14 +6,21 @@ import com.letta.mobile.data.shellstate.wire.ShellStateWire
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.ConversationId as ModelConversationId
+import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.repository.subagent.ParentContext
 import com.letta.mobile.data.repository.subagent.SubagentCorrelator
 import com.letta.mobile.data.runtime.AppServerRuntimeEventMapper
+import com.letta.mobile.data.runtime.LoopPhase
 import com.letta.mobile.data.runtime.observer.ObservedTurn
 import com.letta.mobile.data.runtime.observer.ObservedTurnTracker
 import com.letta.mobile.data.runtime.TurnBoundaryGate
 import com.letta.mobile.data.subagents.SubagentParentProjection
 import com.letta.mobile.data.transport.ServerFrame
+import com.letta.mobile.data.transport.api.HostTurnRecord
+import com.letta.mobile.data.transport.api.HostTurnState
+import com.letta.mobile.data.transport.api.ReplayedHostTurns
+import com.letta.mobile.data.transport.api.matches
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
 import com.letta.mobile.data.transport.appserver.AppServerLoopStatus
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
@@ -22,6 +29,7 @@ import com.letta.mobile.data.transport.appserver.AppServerStopReason
 import com.letta.mobile.data.transport.appserver.AppServerTurnBoundary
 import com.letta.mobile.runtime.BackendId
 import com.letta.mobile.runtime.ConversationId
+import com.letta.mobile.runtime.RunId
 import com.letta.mobile.runtime.RuntimeEventPayload
 import com.letta.mobile.runtime.RuntimeId
 import com.letta.mobile.runtime.RuntimeRunStatus
@@ -65,6 +73,7 @@ internal class IrohObserverIngestor(
     /** How long the engine has to publish its own terminal before the observer's copy stands in. */
     private val observerTerminalGraceMs: Long = OBSERVER_TERMINAL_GRACE_MS,
 ) {
+    var replayedTurns: ReplayedHostTurns? = null
     var onDraft: (com.letta.mobile.runtime.RuntimeEventDraft, com.letta.mobile.runtime.RunId) -> Unit = { _, _ -> }
 
     /** Observer terminal fallbacks waiting out their grace window, one per engine-owned turn. */
@@ -177,13 +186,15 @@ internal class IrohObserverIngestor(
             (frame is ServerFrame.Unknown && frame.type in UNTYPED_HOST_PUSH_TYPES)
 
     suspend fun ingestObserverFrame(request: ObserverFrameRequest) {
-        if (request.expectedGeneration != null && connectionGeneration() != request.expectedGeneration) return
-        val received = request.received
+        val generation = connectionGeneration()
+        if (request.expectedGeneration != null && generation != request.expectedGeneration) return
+        val received = request.received.forObserverGeneration(generation) ?: return
+        if (!observedTurns.beginGeneration(generation)) return
         if (republishDevicePush(received)) return
         when (val frame = received.frame) {
             is AppServerInboundFrame.StreamDelta -> ingestStreamDelta(frame, received)
             is AppServerInboundFrame.TurnFinished -> ingestTurnFinished(frame, received)
-            is AppServerInboundFrame.UpdateLoopStatus -> ingestLoopStatus(frame)
+            is AppServerInboundFrame.UpdateLoopStatus -> ingestLoopStatus(frame, generation)
             else -> Unit
         }
     }
@@ -241,7 +252,7 @@ internal class IrohObserverIngestor(
         projectPassiveObserverTurnFinished(scope, turnFinished, received)
     }
 
-    private suspend fun ingestLoopStatus(loopStatusFrame: AppServerInboundFrame.UpdateLoopStatus) {
+    private suspend fun ingestLoopStatus(loopStatusFrame: AppServerInboundFrame.UpdateLoopStatus, generation: Long) {
         val scope = loopStatusFrame.runtime
         val localTurn = turnRegistry.getActiveTurn(IrohConversationId(scope.conversationId))
         recordFrameOwnership(scope.conversationId, localTurn)
@@ -250,12 +261,14 @@ internal class IrohObserverIngestor(
             return
         }
         val status = loopStatusFrame.loopStatus
+        if (replayedTurns?.accepts(generation, scope, status) == false) return
+        val replay = replayedTurns?.current(generation, scope.conversationId)
         val activeRun = status.activeRunIds.firstOrNull { it.isNotBlank() }
-        if (activeRun != null) {
-            if (status.status != TurnBoundaryGate.LOOP_WAITING_ON_INPUT) observeRunningTurn(scope, activeRun, status)
+        val idle = status.status == TurnBoundaryGate.LOOP_WAITING_ON_INPUT
+        if (!idle || activeRun != null) {
+            if (!idle && activeRun != null) observeRunningTurn(scope, activeRun, status, generation)
             return
         }
-        if (status.status != TurnBoundaryGate.LOOP_WAITING_ON_INPUT) return
         val current = observedTurns.completeOnIdleLoop(ConversationId(scope.conversationId))
         if (current == null) {
             // A second viewer may have missed the wake entirely. Publish idle evidence without
@@ -268,6 +281,7 @@ internal class IrohObserverIngestor(
             ).forEach { emitBoth(it) }
             return
         }
+        if (replay != null) replayedTurns?.finish(generation, replay, HostTurnState.Finished)
         RuntimeEventServerFrameMapper.map(
             payload = RuntimeEventPayload.RunLifecycleChanged(status = RuntimeRunStatus.Completed),
             context = RuntimeEventServerFrameMapper.Context(
@@ -283,11 +297,25 @@ internal class IrohObserverIngestor(
      * turn runs before (or without) any of its deltas: the run becomes the observed turn (its idle
      * loop status completes it) and its phase reaches the status line.
      */
-    private suspend fun observeRunningTurn(scope: AppServerRuntimeScope, activeRun: String, status: AppServerLoopStatus) {
+    private suspend fun observeRunningTurn(
+        scope: AppServerRuntimeScope,
+        activeRun: String,
+        status: AppServerLoopStatus,
+        generation: Long,
+    ) {
         val turnId = status.clientMessageIdsByRunId[activeRun]?.firstOrNull { it.isNotBlank() }
         val observed = ObservedTurn(scope.agentId, ConversationId(scope.conversationId), turnId, activeRun)
         if (observedTurns.isCompleted(observed) || turnRegistry.isRetiredRun(IrohRunId(activeRun))) return
-        observedTurns.recordDelta(observed, LOOP_STATUS_FRAME_TYPE)
+        val record = status.runningTurn(scope)
+        if (record != null && !turnRegistry.isRetiredTurn(IrohTurnId(record.logicalRunId.value))) {
+            replayedTurns?.open(generation, record)
+        }
+        // A repeated join while an approval is outstanding must preserve the continuing round.
+        val previous = observedTurns.active(observed.conversationId)
+        val replay = replayedTurns?.current(generation, scope.conversationId)
+        if (replay == null || previous?.roundContinues != true || previous.runId != activeRun) {
+            observedTurns.recordDelta(observed, LOOP_STATUS_FRAME_TYPE)
+        }
         RuntimeEventServerFrameMapper.map(
             payload = RuntimeEventPayload.LoopPhaseChanged(status.status),
             context = RuntimeEventServerFrameMapper.Context(
@@ -432,8 +460,18 @@ internal class IrohObserverIngestor(
 
     private suspend fun projectPassiveObserverDelta(scope: AppServerRuntimeScope, received: AppServerReceivedFrame) {
         val delta = (received.frame as? AppServerInboundFrame.StreamDelta)?.delta as? JsonObject
-        val wireTurn = streamDeltaTurnId(received.raw, delta)
+        val stampedTurn = streamDeltaTurnId(received.raw, delta)
         val wireRun = streamDeltaRunId(received.raw, delta)
+        val generation = checkNotNull(received.connectionGeneration)
+        val replay = replayedTurns?.current(generation, scope.conversationId)
+        if (replay != null && !replay.matches(scope, stampedTurn, wireRun)) {
+            // Preserve unrelated timeline rows without letting them alter the exact Stop binding.
+            if (!isTerminalDeltaObject(delta)) {
+                projectObserverFrames(scope, received, stampedTurn, wireRun, publishDraft = false).forEach { emitBoth(it) }
+            }
+            return
+        }
+        val wireTurn = replay?.logicalRunId?.value ?: stampedTurn
         val active = observedTurns.active(ConversationId(scope.conversationId))
         val effectiveTurn = wireTurn ?: active?.turnId
         val effectiveRun = wireRun ?: active?.runId
@@ -442,11 +480,8 @@ internal class IrohObserverIngestor(
         // The observer has no turn of its own: a row is named by the host's stamp on the frame, and the
         // context carries only what the frame itself says (or the active observed turn for unstamped
         // lifecycle frames like stop_reason / usage_statistics / error_message).
-        val frames = projectObserverFrames(scope, received, effectiveTurn, effectiveRun)
-        frames.forEach { emitBoth(it) }
-        if (frames.any { it is ServerFrame.TurnDone }) {
-            observedTurns.markCompleted(effective)
-        } else if (delta != null) {
+        if (publishPassiveFrames(scope, received, effective, replay)) return
+        if (delta != null && connectionGeneration() == generation) {
             observedTurns.recordDelta(
                 ObservedTurn(
                     scope.agentId, ConversationId(scope.conversationId), wireTurn, wireRun, isContinuingStopReason(delta),
@@ -461,17 +496,33 @@ internal class IrohObserverIngestor(
         turnFinished: AppServerInboundFrame.TurnFinished,
         received: AppServerReceivedFrame,
     ) {
+        val generation = checkNotNull(received.connectionGeneration)
+        val replay = replayedTurns?.current(generation, scope.conversationId)
+        val turn = turnFinished.turnId.takeIf { it.isNotBlank() }
+        val run = turnFinished.runId?.takeIf { it.isNotBlank() }
+        if (replay != null && !replay.matches(scope, turn, run)) return
+        // A relayed turn_finished can repeat the server run in both fields.
         val incoming = ObservedTurn(
             scope.agentId, ConversationId(scope.conversationId),
-            turnFinished.turnId.takeIf { it.isNotBlank() },
-            turnFinished.runId?.takeIf { it.isNotBlank() },
+            replay?.logicalRunId?.value ?: turn, run,
         )
         val effective = observedTurns.resolveTerminal(incoming) ?: return
+        publishPassiveFrames(scope, received, effective, replay)
+    }
+
+    private suspend fun publishPassiveFrames(
+        scope: AppServerRuntimeScope,
+        received: AppServerReceivedFrame,
+        effective: ObservedTurn<ConversationId>,
+        replay: HostTurnRecord?,
+    ): Boolean {
+        val generation = checkNotNull(received.connectionGeneration)
         val frames = projectObserverFrames(scope, received, effective.turnId, effective.runId)
+        val done = frames.firstNotNullOfOrNull { it as? ServerFrame.TurnDone }
+        if (done != null && replay != null) replayedTurns?.finish(generation, replay, done.hostState())
         frames.forEach { emitBoth(it) }
-        if (frames.any { it is ServerFrame.TurnDone }) {
-            observedTurns.markCompleted(effective)
-        }
+        if (done != null && connectionGeneration() == generation) observedTurns.markCompleted(effective)
+        return done != null
     }
 
     private fun projectObserverFrames(
@@ -479,9 +530,11 @@ internal class IrohObserverIngestor(
         received: AppServerReceivedFrame,
         turn: String?,
         run: String?,
+        publishDraft: Boolean = true,
     ): List<ServerFrame> =
         observerMapper.map(observerTurnCommand(scope.agentId, scope.conversationId), received).flatMap { draft ->
-            turn?.let { onDraft(draft, com.letta.mobile.runtime.RunId(it)) }
+            if (received.connectionGeneration != connectionGeneration()) return@flatMap emptyList<ServerFrame>()
+            if (publishDraft && turn != null) onDraft(draft, RunId(turn))
             RuntimeEventServerFrameMapper.map(
                 payload = draft.payload,
                 context = RuntimeEventServerFrameMapper.Context(
@@ -514,7 +567,8 @@ internal class IrohObserverIngestor(
     ) {
         val command = observerTurnCommand(scope.agentId, scope.conversationId)
         val projectedFrames = observerMapper.map(command, received).flatMap { draft ->
-            onDraft(draft, com.letta.mobile.runtime.RunId(localTurn.logicalRunId))
+            if (received.connectionGeneration != connectionGeneration()) return@flatMap emptyList<ServerFrame>()
+            onDraft(draft, RunId(localTurn.logicalRunId))
             RuntimeEventServerFrameMapper.map(
                 payload = draft.payload,
                 context = RuntimeEventServerFrameMapper.Context(
@@ -755,6 +809,26 @@ internal class IrohObserverIngestor(
                 ),
             )
     }
+}
+
+/** Only the host's one-to-one prompt mapping can give the session a stable identity across a reconnect. */
+private fun AppServerLoopStatus.runningTurn(scope: AppServerRuntimeScope): HostTurnRecord? {
+    val namedScope = scope.agentId.isNotBlank() && scope.conversationId.isNotBlank()
+    if (!namedScope || scope.conversationId == IdFormats.DEFAULT_CONVERSATION_ID || status != LoopPhase.ProcessingResponse.wire) return null
+    val run = activeRunIds.singleOrNull()?.takeUnless {
+        it.isBlank() || it.isIrohSyntheticRunId() || it.startsWith("iroh-observer-run-")
+    } ?: return null
+    val logical = clientMessageIdsByRunId[run]?.singleOrNull()?.takeIf(String::isNotBlank) ?: return null
+    return HostTurnRecord(
+        AgentId(scope.agentId), ModelConversationId(scope.conversationId), RunId(logical), RunId(run), HostTurnState.Open,
+    )
+}
+
+private fun ServerFrame.TurnDone.hostState(): HostTurnState = when (status) {
+    "completed" -> HostTurnState.Finished
+    "cancelled" -> HostTurnState.Cancelled
+    "failed" -> HostTurnState.Failed
+    else -> HostTurnState.Unobserved
 }
 
 internal data class ObserverStartRequest(val handle: IrohConnectionHandle, val generation: Long)

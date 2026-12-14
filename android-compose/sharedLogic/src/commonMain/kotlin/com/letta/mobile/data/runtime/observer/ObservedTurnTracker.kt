@@ -42,10 +42,23 @@ internal data class ObservedTurn<Conversation : Any>(
 /** Bounded completion history keyed by the caller's conversation identity type. */
 internal class ObservedTurnTracker<Conversation : Any> {
     private val lock = SynchronizedObject()
+    private var generation: Long? = null
     private val activeByConversation = HashMap<Conversation, ObservedTurn<Conversation>>()
     private val completedTurnIds = LinkedHashSet<String>()
     private val completedRunIds = LinkedHashSet<String>()
     private val completedWithoutTurnConversations = HashSet<Conversation>()
+
+    /** A new observer cannot inherit a parked approval or an unstamped terminal from the previous connection. */
+    fun beginGeneration(next: Long): Boolean = synchronized(lock) {
+        val current = generation
+        if (current != null && current > next) return@synchronized false
+        if (current != next) {
+            generation = next
+            activeByConversation.clear()
+            completedWithoutTurnConversations.clear()
+        }
+        true
+    }
 
     fun active(conversation: Conversation): ObservedTurn<Conversation>? {
         return synchronized(lock) { activeByConversation[conversation] }
@@ -60,6 +73,7 @@ internal class ObservedTurnTracker<Conversation : Any> {
 
     fun reset() {
         synchronized(lock) {
+            generation = null
             activeByConversation.clear()
             completedTurnIds.clear()
             completedRunIds.clear()
