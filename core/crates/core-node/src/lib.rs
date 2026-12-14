@@ -29,6 +29,7 @@ pub mod host;
 pub mod info;
 pub mod membership;
 mod node;
+mod redial;
 pub mod wire;
 
 pub use actor::{AgentHandle, FeedEntry};
@@ -36,3 +37,4 @@ pub use core_placement::pipeline::MoveOptions;
 pub use host::{AgentRuntime, AppServerEndpoint, Quiesce, RuntimeError, RuntimeHost, RuntimeInfo};
 pub use info::{NodeInfo, node_info, runtime_parity};
 pub use node::{Node, NodeConfig, NodeError};
+pub use redial::LinkActivity;

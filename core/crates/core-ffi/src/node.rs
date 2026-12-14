@@ -263,6 +263,7 @@ impl CoreNode {
         let platform = Arc::new(PlatformEvents::new(
             self.events.clone(),
             runtime.clone(),
+            node.link_activity(),
             endpoint.clone(),
         ));
         *self.running.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(Running {

@@ -162,6 +162,7 @@ pub(crate) struct Inner<S> {
     pub(crate) blobs: Blobs,
     actors: Mutex<BTreeMap<LogId, AgentHandle>>,
     peers: Mutex<BTreeMap<NodeId, NodeAddr>>,
+    activity: crate::LinkActivity,
     heard: Mutex<BTreeMap<NodeId, u64>>,
     dial_failures: Mutex<BTreeMap<NodeId, u64>>,
     /// Which log a move with a peer is about (replies carry no log id).
@@ -634,6 +635,7 @@ impl<S: Store + 'static> Node<S> {
             blobs: Blobs::new(),
             actors: Mutex::new(BTreeMap::new()),
             peers: Mutex::new(BTreeMap::new()),
+            activity: crate::LinkActivity::new(),
             heard: Mutex::new(BTreeMap::new()),
             dial_failures: Mutex::new(BTreeMap::new()),
             moves: Mutex::new(BTreeMap::new()),
@@ -719,6 +721,12 @@ impl<S: Store + 'static> Node<S> {
             .build()
     }
 
+    /// The foreground signal for this node's lifetime. Only phone redials follow the signal.
+    #[must_use]
+    pub fn link_activity(&self) -> crate::LinkActivity {
+        self.inner.activity.clone()
+    }
+
     /// Keeps a `baken/log/1` session (and a catalog sync) with `peer`, redialling with backoff.
     ///
     /// # Errors
@@ -739,6 +747,7 @@ impl<S: Store + 'static> Node<S> {
                         .build()
                 };
                 let mut delays = schedule();
+                let mut activity = dialer.activity.subscribe();
                 loop {
                     match dialer.carrier.dial_stream(&peer, LOG_ALPN).await {
                         Ok(link) => {
@@ -753,7 +762,11 @@ impl<S: Store + 'static> Node<S> {
                         }
                     }
                     let delay = delays.next().unwrap_or(Duration::from_secs(30));
-                    tokio::time::sleep(delay).await;
+                    if dialer.config.class == NodeClass::Phone {
+                        crate::redial::wait(delay, &mut activity).await;
+                    } else {
+                        tokio::time::sleep(delay).await;
+                    }
                 }
             });
         })

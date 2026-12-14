@@ -42,7 +42,9 @@ two nodes never loop while a store is failing.
   `baken/member/1` admits every id the view has not tombstoned (a joining device pushes its proof there) and closes a
   tombstoned one `4403 peer_not_allowed` (membership-v1 §7).
 - N-4 A node keeps a `baken/log/1` session with every peer it was told to connect to, redialling with exponential backoff
-  (200 ms to 30 s). Every frame received marks the peer heard; every failed dial is recorded (failover liveness). When
+  (200 ms to 30 s). On a background phone a pending or new retry waits 30 s. Returning to the
+  foreground wakes waiting peers immediately. The first explicit dial, established sessions,
+  inbound traffic and other device classes keep their normal behavior. Every frame received marks the peer heard; every failed dial is recorded (failover liveness). When
   the peer closes the dial `4403 peer_not_allowed`, the node pushes its membership proof bundle to it over
   `baken/member/1` before the next redial (membership-v1 §7.4; nothing when it holds no proof or the proof exceeds the
   push budget).
