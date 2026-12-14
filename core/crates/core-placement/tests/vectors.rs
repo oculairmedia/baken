@@ -109,6 +109,14 @@ fn messages() -> Vec<(&'static str, PlaceMessage)> {
             "refused",
             PlaceMessage::Refused {
                 reason: "missing_profiles".into(),
+                detail: Vec::new(),
+            },
+        ),
+        (
+            "refused_with_detail",
+            PlaceMessage::Refused {
+                reason: "path_conflicts".into(),
+                detail: vec!["a".into(), "b".into()],
             },
         ),
         (
@@ -409,4 +417,20 @@ fn vectors_verify() {
             case["name"]
         );
     }
+}
+
+#[test]
+fn refusal_detail_preserves_the_first_64_entries_and_counts_the_rest() {
+    use core_placement::pipeline::PrepareRefusal;
+    let paths: Vec<_> = (0..70).map(|n| format!("path-{n}")).collect();
+    let refusal = PrepareRefusal::PathConflicts(paths.clone());
+    let detail = refusal.detail();
+    assert_eq!(&detail[..64], &paths[..64]);
+    assert_eq!(&detail[64..], &["…+6"]);
+    let reply = PlaceMessage::Refused {
+        reason: refusal.code().to_owned(),
+        detail,
+    };
+    let frame = reply.encode_frame().expect("encode");
+    assert_eq!(PlaceMessage::decode_frame(&frame).expect("decode"), reply);
 }

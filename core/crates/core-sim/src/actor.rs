@@ -460,6 +460,7 @@ pub(crate) fn checkpoint_payload(node: &Node, log: LogId) -> Payload {
         store_format: STORE_FORMAT,
         runtime_parity: PARITY.into(),
         h1_violations: Vec::new(),
+        path_conflicts: Vec::new(),
     })
 }
 
@@ -917,6 +918,7 @@ pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: Place
                 runtime_parity: PARITY.into(),
                 missing_profiles: Vec::new(),
                 h1_violations: Vec::new(),
+                path_conflicts: Vec::new(),
                 replica: record.as_ref().map(|r| r.tip),
             };
             let prepare = Prepare {
@@ -946,12 +948,13 @@ pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: Place
                     peer,
                     &PlaceMessage::Refused {
                         reason: refusal.code().into(),
+                        detail: refusal.detail(),
                     },
                 ),
             }
         }
         PlaceMessage::Prepared { complete } => source_event(SourceEvent::Prepared { complete }),
-        PlaceMessage::Refused { reason } => source_event(SourceEvent::Refused(reason)),
+        PlaceMessage::Refused { reason, .. } => source_event(SourceEvent::Refused(reason)),
         PlaceMessage::Verified { checkpoint } => source_event(SourceEvent::Verified(checkpoint)),
         PlaceMessage::VerifyFailed { .. } => source_event(SourceEvent::VerifyFailed),
         PlaceMessage::Abort { reason } => {

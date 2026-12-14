@@ -93,6 +93,8 @@ pub struct TargetFacts {
     pub missing_profiles: Vec<String>,
     /// The latest checkpoint's H1 findings.
     pub h1_violations: Vec<String>,
+    /// Replicated paths owned by another agent on the live target.
+    pub path_conflicts: Vec<String>,
     /// The target's replica of the log: its complete position, or `None` without a replica.
     pub replica: Option<Pos>,
 }
@@ -111,7 +113,9 @@ pub enum PrepareRefusal {
     /// No binding for these model profiles (I2).
     MissingProfiles(Vec<String>),
     /// The latest checkpoint has H1 violations.
-    H1Violations,
+    H1Violations(Vec<String>),
+    /// Installing would replace files belonging to another agent.
+    PathConflicts(Vec<String>),
     /// The target has no replica of the log.
     NoReplica,
 }
@@ -126,8 +130,20 @@ impl PrepareRefusal {
             Self::StoreFormat => "store_format",
             Self::RuntimeParity => "runtime_parity",
             Self::MissingProfiles(_) => "missing_profiles",
-            Self::H1Violations => "h1_violations",
+            Self::H1Violations(_) => "h1_violations",
+            Self::PathConflicts(_) => "path_conflicts",
             Self::NoReplica => "no_replica",
+        }
+    }
+
+    /// The ordered, bounded refusal list for the peer (A1-10).
+    #[must_use]
+    pub fn detail(&self) -> Vec<String> {
+        match self {
+            Self::MissingProfiles(items)
+            | Self::H1Violations(items)
+            | Self::PathConflicts(items) => crate::wire::bounded_detail(items),
+            _ => Vec::new(),
         }
     }
 }
@@ -161,7 +177,10 @@ pub fn check_prepare(
         ));
     }
     if !facts.h1_violations.is_empty() {
-        return Err(PrepareRefusal::H1Violations);
+        return Err(PrepareRefusal::H1Violations(facts.h1_violations.clone()));
+    }
+    if !facts.path_conflicts.is_empty() {
+        return Err(PrepareRefusal::PathConflicts(facts.path_conflicts.clone()));
     }
     facts.replica.ok_or(PrepareRefusal::NoReplica)
 }

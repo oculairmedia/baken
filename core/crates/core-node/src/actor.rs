@@ -722,7 +722,7 @@ impl<S: Store + 'static> Actor<S> {
             PlaceMessage::Prepared { complete } => {
                 self.drive_source(SourceEvent::Prepared { complete }).await;
             }
-            PlaceMessage::Refused { reason } => {
+            PlaceMessage::Refused { reason, .. } => {
                 self.drive_source(SourceEvent::Refused(reason)).await;
             }
             PlaceMessage::Verified { checkpoint } => {
@@ -1211,7 +1211,15 @@ impl<S: Store + 'static> Actor<S> {
     // ----- the move, target side -----
 
     fn on_prepare(&mut self, from: core_proto::NodeId, prepare: Prepare) {
-        let facts = self.target_facts();
+        let Ok(facts) = self.target_facts() else {
+            self.inner.send_place(
+                from,
+                &PlaceMessage::Abort {
+                    reason: "target_unavailable".into(),
+                },
+            );
+            return;
+        };
         let view = self.inner.membership.view();
         match check_prepare(&prepare, &view, &self.me(), &facts) {
             Ok(complete) => {
@@ -1239,13 +1247,14 @@ impl<S: Store + 'static> Actor<S> {
                     from,
                     &PlaceMessage::Refused {
                         reason: refusal.code().to_owned(),
+                        detail: refusal.detail(),
                     },
                 );
             }
         }
     }
 
-    fn target_facts(&mut self) -> TargetFacts {
+    fn target_facts(&mut self) -> Result<TargetFacts, NodeError> {
         let replica = self.record().map(|r| r.tip);
         let line = self.inner.canonical(self.log_id, None).unwrap_or_default();
         let mut fold = core_log::fold::StateFold::new();
@@ -1256,8 +1265,13 @@ impl<S: Store + 'static> Actor<S> {
                 latest = Some(checkpoint.clone());
             }
         }
+        let manifest = fold.manifest();
+        let path_conflicts = core_projection::materialize::conflicts(
+            &self.inner.config.backend_dir,
+            manifest.iter().map(|entry| entry.path.as_str()),
+        )?;
         let mut profiles = std::collections::BTreeSet::new();
-        for entry in fold.manifest() {
+        for entry in manifest {
             let is_record =
                 entry.path.starts_with("agents/") || entry.path.ends_with("/conversation.json");
             if !is_record {
@@ -1283,13 +1297,14 @@ impl<S: Store + 'static> Actor<S> {
                     .is_none()
             })
             .collect();
-        TargetFacts {
+        Ok(TargetFacts {
+            path_conflicts,
             store_format: core_log::allowlist::STORE_FORMAT,
             runtime_parity: self.inner.parity.clone(),
             missing_profiles,
             h1_violations: latest.map(|c| c.h1_violations).unwrap_or_default(),
             replica,
-        }
+        })
     }
 
     /// Feeds the target machine what the log now shows: the source's checkpoint arriving, or the
