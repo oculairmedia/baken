@@ -1,5 +1,6 @@
 package com.letta.mobile.data.node.embedded
 
+import com.letta.mobile.data.node.placement.AgentPlacementGate
 import com.letta.mobile.data.controller.AppServerController
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
 import com.letta.mobile.data.controller.node.FakeAppServerController
@@ -148,7 +149,7 @@ class EmbeddedNodePeeringLiveTest {
     fun aDeviceLinksByInviteRunsATurnAndIsRefusedOnceRevoked() = runBlocking {
         val node = NodeComposition(config, NodePorts(httpClients = JvmAppServerHttpClients, log = log), scope)
         val peering = EmbeddedNodePeering.forNode(config, log)
-        val endpoint = node.endpoint(peering.endpointParts)
+        val endpoint = node.endpoint(peering.endpointParts(AgentPlacementGate.Open))
         val connection = node.connect(appServer = null, tools = ExternalToolRegistry.factoryDefault())
         node.installAdminRpc(endpoint, connection, peering.adminExtras(voiceMemoryDir = null))
         // What startLocal does, with the scripted App Server as the turn host's controller.

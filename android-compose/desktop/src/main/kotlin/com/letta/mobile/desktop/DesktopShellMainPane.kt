@@ -183,23 +183,15 @@ private fun desktopSettingsInputs(context: DesktopShellContext, frame: DesktopSh
     )
 }
 
-/**
- * The desktop's pairing, for the Settings pairing card and every "Pair a device" shell module: invites go to the node
- * the shell is attached to, its own node while it runs locally.
- */
+/** Shared by Settings and the shell module over the node this desktop is attached to. */
 @Composable
 internal fun desktopPairingBindings(context: DesktopShellContext, frame: DesktopShellFrame): InstallAndPairBindings {
     val core = context.core
+    val title = com.letta.mobile.ui.pairing.PairingStrings.INVITE_TITLE
+    val share = com.letta.mobile.ui.share.rememberDesktopInviteShareLauncher(core.chatScope, title)
     return installAndPairBindings(
         com.letta.mobile.desktop.pairing.DesktopPairingPorts(core.bootstrap.applyConfig, core.bootstrap.bootstrapState.pairingRpc),
-        com.letta.mobile.desktop.pairing.DesktopPairingShell(
-            frame.focus.rosterAgents,
-            context.navigator,
-            com.letta.mobile.ui.share.rememberDesktopInviteShareLauncher(
-                core.chatScope,
-                com.letta.mobile.ui.pairing.PairingStrings.INVITE_TITLE,
-            ),
-        ),
+        com.letta.mobile.desktop.pairing.DesktopPairingShell(frame.focus.rosterAgents, context.navigator, share),
     )
 }
 

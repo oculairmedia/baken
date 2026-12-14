@@ -143,13 +143,7 @@ class EmbeddedNodeHost(
         val config = spec.config()
         val node = NodeComposition(config, spec.ports, generationScope)
         val peering = if (spec.peers == EmbeddedNodePeers.Paired) EmbeddedNodePeering.forNode(config, spec.ports.log) else null
-        val endpoint = node.endpoint(
-            NodeEndpointParts(
-                authPolicy = IrohAuthPolicy.PairedPeersOnly,
-                pairingService = peering?.pairing,
-                placement = spec.placement,
-            ),
-        )
+        val endpoint = node.endpoint(peering.endpointParts(spec.placement))
         val tools = spec.tools()
         val connection = lease?.let { node.connect(it, tools) } ?: node.connect(null as AppServerEndpoint?, tools)
         val voiceMemoryDir = config.admin.localBackendDir?.let(::File)
@@ -176,3 +170,7 @@ class EmbeddedNodeHost(
         val NODE_IDENTITY: NodePeerIdentity = NodePeerIdentity("local-node")
     }
 }
+
+/** The same turn admission gate applies before and after the node is offered to paired devices. */
+internal fun EmbeddedNodePeering?.endpointParts(placement: AgentPlacementGate): NodeEndpointParts =
+    NodeEndpointParts(authPolicy = IrohAuthPolicy.PairedPeersOnly, pairingService = this?.pairing, placement = placement)
