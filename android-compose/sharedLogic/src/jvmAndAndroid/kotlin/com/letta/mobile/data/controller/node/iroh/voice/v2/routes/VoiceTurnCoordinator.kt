@@ -1,5 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
+import com.letta.mobile.data.controller.node.iroh.voice.v2.synthesis.VoiceTurnSpeech
+
 import com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.adminError
@@ -86,9 +88,7 @@ internal class VoiceTurnCoordinator(
 
     private class Turn(val request: TurnStartRequest, val epoch: Long, private val speech: VoiceTurnSpeech?) {
         fun synthesizer() = speech ?: throw VoiceTurnSpeech.Failure("voice.not_configured")
-        data class Retained(val frame: JsonObject, val audio: Boolean)
-
-        val frames = MutableStateFlow<List<Retained>>(emptyList())
+        val frames = MutableStateFlow<List<JsonObject>>(emptyList())
         val result = CompletableDeferred<AdminRpcStreamOutcome>()
         lateinit var job: Job
         var offset = 0
@@ -96,7 +96,7 @@ internal class VoiceTurnCoordinator(
         var attachments = 0
         var disconnect: Job? = null
         fun add(frame: JsonObject) = synchronized(this) {
-            val next = frames.value + Retained(frame, frame["event"] == JsonPrimitive("speech_audio"))
+            val next = frames.value + frame
             if (next.size > 256) offset++
             frames.value = next.takeLast(256)
         }
@@ -252,18 +252,17 @@ internal class VoiceTurnCoordinator(
         val liveFrom = synchronized(turn) { turn.offset.toLong() + turn.frames.value.size }
         val done = launch {
             turn.result.await()
-            synchronized(turn) { turn.frames.value = turn.frames.value + Turn.Retained(JsonObject(emptyMap()), false) }
+            synchronized(turn) { turn.frames.value = turn.frames.value + JsonObject(emptyMap()) }
         }
         try {
             while (true) {
                 turn.frames.first { synchronized(turn) { turn.offset + it.size > index } || turn.result.isCompleted }
-                val next = synchronized(turn) {
+                val frame = synchronized(turn) {
                     index = maxOf(index, turn.offset.toLong())
                     turn.frames.value.getOrNull((index - turn.offset).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
                 }
-                val frame = next?.frame
                 if (frame.isNullOrEmpty()) break
-                if (!replayAudio && next.audio && index < liveFrom) {
+                if (!replayAudio && index < liveFrom && frame["event"] == JsonPrimitive("speech_audio")) {
                     val segment = (frame["segment"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0
                     val from = (frame["sample_position"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
                     val bytes = runCatching { kotlin.io.encoding.Base64.decode((frame["pcm"] as? JsonPrimitive)?.content.orEmpty()) }

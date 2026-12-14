@@ -14,7 +14,8 @@ import com.letta.mobile.data.controller.node.iroh.voice.VoiceCores
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceGrantsReader
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceSetupStore
 import com.letta.mobile.data.controller.node.iroh.voice.upstream.KtorVoiceSpeechUpstream
-import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AgentMemoryBlocks
+import com.letta.mobile.data.controller.node.iroh.voice.v2.synthesis.VoiceTurnSpeech
+import com.letta.mobile.data.controller.node.iroh.voice.v2.synthesis.VoiceTurnServices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.localBackendMemory
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceTurns
@@ -32,8 +33,6 @@ import java.io.File
 import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
-
-internal class VoiceTurnServices(val memory: AgentMemoryBlocks?, val speech: VoiceTurnSpeech?)
 
 internal class VoiceV2Routes(
     private val configuration: VoiceV2ConfigurationRoutes,

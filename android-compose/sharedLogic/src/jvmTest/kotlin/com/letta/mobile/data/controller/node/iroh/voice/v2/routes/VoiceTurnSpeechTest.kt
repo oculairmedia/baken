@@ -1,5 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
+import com.letta.mobile.data.controller.node.iroh.voice.v2.synthesis.VoiceTurnSpeech
+
 import com.letta.mobile.data.controller.node.iroh.voice.InMemoryVoiceKeyStore
 import com.letta.mobile.data.controller.node.iroh.voice.InMemoryVoiceSetupPersistence
 import com.letta.mobile.data.controller.node.iroh.voice.StoredVoiceSetup

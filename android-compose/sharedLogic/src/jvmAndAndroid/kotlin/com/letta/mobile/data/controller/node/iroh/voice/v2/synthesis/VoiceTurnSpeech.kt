@@ -1,4 +1,6 @@
-package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
+package com.letta.mobile.data.controller.node.iroh.voice.v2.synthesis
+
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AgentMemoryBlocks
 
 import com.letta.mobile.data.controller.node.iroh.voice.StoredVoiceSetup
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceCores
@@ -13,6 +15,8 @@ import com.letta.mobile.data.voice.host.HostVoiceErrorCode
 import kotlin.io.encoding.Base64
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+
+internal class VoiceTurnServices(val memory: AgentMemoryBlocks?, val speech: VoiceTurnSpeech?)
 
 internal class VoiceTurnSpeech(
     private val store: VoiceSetupStore,
