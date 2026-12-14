@@ -18,13 +18,13 @@ import computer.iroh.EndpointOptions
 import computer.iroh.RelayMode
 import java.io.File
 import java.util.UUID
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -47,25 +47,24 @@ internal class MoveDial(
         }
     }
 
-    suspend fun <T> call(block: suspend (DefaultAppServerClient) -> T): T {
+    private suspend fun <T> call(block: suspend (DefaultAppServerClient) -> T): T = supervisorScope {
         val mode = if (direct) RelayMode.disabled() else RelayMode.defaultMode()
         val endpoint = Endpoint.bind(EndpointOptions(relayMode = mode, secretKey = keyFile.readBytes()))
-        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
         try {
             val transport = IrohAppServerTransportAdapter(endpoint).createTransport(
-                AppServerEndpoint(scheme = "iroh", address = remote), scope,
+                AppServerEndpoint(scheme = "iroh", address = remote), this,
             ) as IrohAppServerTransport
-            return try {
+            try {
                 transport.awaitConnectionReady()
-                val client = DefaultAppServerClient(transport, requestTimeoutMs = RPC_MS, parentScope = scope)
+                val client = DefaultAppServerClient(transport, requestTimeoutMs = RPC_MS, parentScope = this)
                 check(client.auth(AppServerCommand.Auth(requestId(), token, listOf(IrohFrameCodec.FRAME_PART_CAPABILITY))).success)
                 block(client)
             } finally {
-                transport.close()
+                withContext(NonCancellable) { transport.close() }
             }
         } finally {
-            scope.cancel()
-            endpoint.close()
+            coroutineContext.cancelChildren()
+            withContext(NonCancellable) { endpoint.close() }
         }
     }
 

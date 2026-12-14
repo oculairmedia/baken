@@ -51,6 +51,10 @@ internal class MoveReport(
         val status = try {
             withTimeout(30.seconds) { action() }
             "deleted"
+        } catch (_: TimeoutCancellationException) {
+            "timed_out"
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             "failed"
         }

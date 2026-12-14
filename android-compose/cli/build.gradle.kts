@@ -1,3 +1,5 @@
+import org.gradle.api.file.DuplicatesStrategy
+
 plugins {
     // letta-mobile-by4vm.57: plain Kotlin/JVM. The module uses no Android APIs, and being an
     // Android library forced `:cli:run` to borrow the debug unit-test classpath (Android stubs)
@@ -51,6 +53,12 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotlinx.coroutines.test)
     testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+// The shared JVM classpath contributes runtime-desktop twice. Match the wrapper distribution
+// for library entries only, leaving duplicate scripts and application resources as errors.
+tasks.named<Sync>("installDist") {
+    filesMatching("lib/*.jar") { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
 }
 
 tasks.test {

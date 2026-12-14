@@ -117,6 +117,7 @@ EOF
       --core-receipt "$dir/receipt.json"
   ) > "$dir/wrapper.log" 2>&1 &
   pids+=("$!")
+  echo "$!" > "$dir/host.pid"
 }
 start_host a b 44605 "$BAKEN_MOVE_CHECK_MODEL_LOG_A"
 start_host b a 44606 "$BAKEN_MOVE_CHECK_MODEL_LOG_B"
@@ -124,6 +125,7 @@ for side in a b; do
   dir="$BAKEN_MOVE_CHECK_ROOT/$side"
   for _ in {1..180}; do
     if grep -q 'Listening on Iroh' "$dir/wrapper.log"; then break; fi
+    kill -0 "$(cat "$dir/host.pid")" 2>/dev/null || break
     sleep 1
   done
   if ! grep -q 'Listening on Iroh' "$dir/wrapper.log"; then
