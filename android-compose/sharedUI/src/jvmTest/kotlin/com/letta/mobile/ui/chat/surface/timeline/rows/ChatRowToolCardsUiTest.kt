@@ -208,6 +208,30 @@ class ChatRowToolCardsUiTest {
     }
 
     @Test
+    fun aBlockedSubagentReportUsesTheBlockedOutcomeInsteadOfItsCompletedTransportStatus() = runComposeUiTest {
+        val blocked = report.copy(
+            subagentNotification = report.subagentNotification!!.copy(
+                summary = "Agent \"Check workspace\" completed",
+                result = "subagent_type=general-purpose subagent_id=sub-1 subagent_status=success " +
+                    "agent_id=codex_demo conversation_id=default\nBlocked before editing due to workspace mismatch.\n\n" +
+                    "Requested workspace: /opt/stacks/demo/target\nActual workspace: /opt/stacks/demo/other",
+            ),
+        )
+        show(blocked, rowCallbacks(openSubagent = {}))
+        onNodeWithText("Check workspace", useUnmergedTree = true).assertExists()
+        onNodeWithText("blocked", useUnmergedTree = true).assertExists()
+        onNodeWithText("completed", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("subagent_type=", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        openTheLine(ChatRowTestTags.SUBAGENT_REPORT_CARD)
+        awaitText("Blocked before editing due to workspace mismatch.")
+        onNodeWithText("View conversation", useUnmergedTree = true).assertExists()
+        onNodeWithText("/opt/stacks/demo/target", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag(ChatRowTestTags.SUBAGENT_REPORT_DETAIL).performClick()
+        awaitText("/opt/stacks/demo/target")
+        onNodeWithText("default", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
     fun theCardsRenderAtEveryReviewWidth() {
         for (dark in listOf(true, false)) {
             for (width in REVIEW_WIDTHS) {

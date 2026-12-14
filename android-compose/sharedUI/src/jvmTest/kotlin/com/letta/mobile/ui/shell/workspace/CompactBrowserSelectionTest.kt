@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -70,16 +72,20 @@ class CompactBrowserSelectionTest {
         if (!supported) {
             assertEquals(listOf(a), openedExternally)
             assertEquals(emptyList(), store.config.value.sideLane())
-            onNodeWithText(a).assertDoesNotExist()
+            onNodeWithText(a, substring = true).assertDoesNotExist()
             return@runDesktopComposeUiTest
         }
         assertEquals(emptyList(), openedExternally)
-        onNodeWithText(a).assertIsDisplayed()
+        fun assertSelected(url: String) {
+            onNodeWithText("Page: $url").assertIsDisplayed()
+            onNode(hasContentDescription("Browser address") and hasText(url)).assertIsDisplayed()
+        }
+        assertSelected(a)
         runOnIdle { foreground.openUri(b) }
-        onNodeWithText(b).assertIsDisplayed()
+        assertSelected(b)
         runOnIdle { foreground.openUri(a) }
-        onNodeWithText(a).assertIsDisplayed()
-        onNodeWithText(b).assertDoesNotExist()
+        assertSelected(a)
+        onNodeWithText(b, substring = true).assertDoesNotExist()
         val c = "https://c.example"
         runOnIdle {
             val openBackground = checkNotNull(background)
@@ -87,8 +93,8 @@ class CompactBrowserSelectionTest {
             openBackground(a)
             openBackground(c)
         }
-        onNodeWithText(a).assertIsDisplayed()
-        onNodeWithText(c).assertDoesNotExist()
+        assertSelected(a)
+        onNodeWithText(c, substring = true).assertDoesNotExist()
         val slots = listOf(slotA, slotB, ModuleSlot(ShellViews.BROWSER, c))
         val mainCount = if (startInMain) 1 else 0
         assertBrowserSlots(store, expectedMain = slots.take(mainCount), expectedSide = slots.drop(mainCount))
@@ -116,7 +122,7 @@ private fun CompactBrowserWorkspace(
         CompositionLocalProvider(
             LocalUriHandler provides external,
             LocalBrowserSupport provides { supported },
-            LocalBrowserPane provides { url, modifier, _ -> Text(url, modifier) },
+            LocalBrowserPane provides { url, modifier, _ -> Text("Page: $url", modifier) },
         ) {
             LettaShellWorkspace(
                 LettaShellWorkspaceState(

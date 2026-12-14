@@ -47,8 +47,11 @@ internal fun MemoryKindFilterBar(
                 fadeLength = LettaDimens.Space.xxl,
             )
             .horizontalScroll(scroll)
-            .padding(horizontal = lettaPageGutter(wide)),
-        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+            .padding(
+                horizontal = lettaPageGutter(wide),
+                vertical = LettaDimens.Space.xs,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
     ) {
         view.kindsPresent.forEach { kind ->
             val enabled = view.isKindEnabled(kind)
