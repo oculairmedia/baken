@@ -41,6 +41,7 @@ import com.letta.mobile.data.node.NodeEndpointConfig
 import com.letta.mobile.data.node.NodeEndpointParts
 import com.letta.mobile.data.node.NodeToolsSocket
 import com.letta.mobile.data.node.core.runtime.AlwaysOnCore
+import com.letta.mobile.data.node.core.runtime.HeadlessCoreNetwork
 import com.letta.mobile.data.node.host.AppServerProcessSource
 import com.letta.mobile.data.node.placement.AgentPlacementGate
 import com.letta.mobile.data.node.host.NodeHostBindings
@@ -437,12 +438,7 @@ class AppServerServeIrohCommand : CliktCommand(
             )
 
             ownedServer = if (ownAppServer) ownedAppServerHost(scope, requireNotNull(backendDir)) else null
-            if (coreOptions.enabled) {
-                val bindings = WrapperCoreBindings(
-                    requireNotNull(ownedServer), requireNotNull(backendDir), lettaCommand, runtimePatchStatusFile,
-                )
-                core = coreOptions.bind(scope, bindings, coreNetwork).also { it.installControls(node) }
-            }
+            core = bindOwnedCore(scope, ownedServer, backendDir, coreNetwork)?.also { it.installControls(node) }
             val endpoint = node.endpoint(
                 NodeEndpointParts(
                     authPolicy, pairingService, canvasRelay, listOfNotNull(notebookProtocol, a2a?.receiver),
@@ -717,6 +713,19 @@ class AppServerServeIrohCommand : CliktCommand(
             System.err.println("[iroh-app-server] ${resolution.error}")
             exitProcess(78)
         }
+    }
+
+    private fun bindOwnedCore(
+        scope: CoroutineScope,
+        server: LocalAppServerHost?,
+        backend: java.io.File?,
+        network: HeadlessCoreNetwork?,
+    ): AlwaysOnCore? {
+        if (!coreOptions.enabled) return null
+        val bindings = WrapperCoreBindings(
+            requireNotNull(server), requireNotNull(backend), lettaCommand, runtimePatchStatusFile,
+        )
+        return coreOptions.bind(scope, bindings, network)
     }
 
     private fun ownedAppServerHost(scope: CoroutineScope, backendDir: java.io.File): LocalAppServerHost {

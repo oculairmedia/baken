@@ -1,5 +1,6 @@
 package com.letta.mobile.cli.commands.runtime
 
+import com.letta.mobile.cli.commands.AppServerServeIrohProductionWiringTest.EmptyClient
 import com.letta.mobile.data.controller.DefaultAppServerController
 import com.letta.mobile.data.controller.node.IrohRelayConfig
 import com.letta.mobile.data.controller.node.iroh.InMemoryPairedPeerStore
@@ -14,15 +15,11 @@ import com.letta.mobile.data.node.core.runtime.HeadlessCoreNetwork
 import com.letta.mobile.data.node.serveIrohCarrierLink
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LocalAppServerLauncher
-import com.letta.mobile.data.transport.appserver.AppServerClient
-import com.letta.mobile.data.transport.appserver.AppServerCommand
-import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -60,7 +57,7 @@ class WrapperCoreNetworkTest {
         )
         val network = HeadlessCoreNetwork(key, "0.0.0.0:0", directOnly = true)
         val host = host(scope, root, network)
-        val controller = DefaultAppServerController(UnusedClient)
+        val controller = DefaultAppServerController(EmptyClient)
         try {
             endpoint.create()
             host.start(controller)
@@ -91,15 +88,5 @@ class WrapperCoreNetworkTest {
             scope, WrapperCoreBindings(server, backend, "letta", null), root.resolve("store"),
             File(System.getenv("BAKEN_CORE_LIBRARY")), PlatformSignals(flowOf(true), emptyFlow()), network,
         )
-    }
-
-    private object UnusedClient : AppServerClient {
-        override val events: Flow<AppServerReceivedFrame> = emptyFlow()
-        override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) = error("unused")
-        override suspend fun input(command: AppServerCommand.Input) = error("unused")
-        override suspend fun sync(command: AppServerCommand.Sync) = error("unused")
-        override suspend fun abort(command: AppServerCommand.AbortMessage) = error("unused")
-        override suspend fun adminRpc(command: AppServerCommand.AdminRpc) = error("unused")
-        override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse) = error("unused")
     }
 }
