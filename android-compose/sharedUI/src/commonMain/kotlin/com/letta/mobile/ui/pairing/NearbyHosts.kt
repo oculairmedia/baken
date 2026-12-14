@@ -80,7 +80,7 @@ private suspend fun NearbyHostDiscovery.browseUntilComplete(): String = try {
 @Composable
 private fun NearbyChoices(hosts: List<NearbyHost>, onChoice: (NearbyHost?) -> Unit) {
     hosts.forEach { host ->
-        TextButton(onClick = { onChoice(host) }, modifier = Modifier.testTag(PairingTags.nearbyHost(host.peer.value))) {
+        TextButton(onClick = { onChoice(host) }, modifier = Modifier.testTag(PairingTags.nearbyHost(host))) {
             Text(PairingStrings.nearbyHost(host))
         }
     }

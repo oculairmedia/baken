@@ -8,6 +8,9 @@ import com.letta.mobile.data.pairing.join.JoinPolicy
 import com.letta.mobile.data.pairing.join.JoinRequest
 import com.letta.mobile.data.transport.identity.TransportPeerId
 
+@JvmInline
+internal value class NearbyRequestId(val value: String)
+
 /**
  * In-memory pre-approval queue for proposed requester-initiated nearby joins.
  *
@@ -19,7 +22,7 @@ internal class NearbyJoinQueue(
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
     internal data class Request(
-        val requestId: String,
+        val requestId: NearbyRequestId,
         val requester: JoinNodeId,
         val selectedHost: JoinNodeId,
         val nonce: String,
@@ -34,7 +37,7 @@ internal class NearbyJoinQueue(
                 "displayName=$displayName)"
     }
 
-    internal data class Queued(val requestId: String)
+    internal data class Queued(val requestId: NearbyRequestId)
     internal data class Cancellation(val claimant: TransportPeerId?)
 
     internal enum class Result { BUSY, EXPIRED, REPLAYED, NOT_ALLOWED, CLAIMED }
@@ -46,7 +49,7 @@ internal class NearbyJoinQueue(
     )
 
     private val lock = Any()
-    private val entries = mutableMapOf<String, Entry>()
+    private val entries = mutableMapOf<NearbyRequestId, Entry>()
     private val nonceExpiry = mutableMapOf<String, Long>()
     private val requesterExpiry = mutableMapOf<JoinNodeId, Long>()
     private val requesterCooldown = mutableMapOf<JoinNodeId, Long>()
@@ -72,7 +75,7 @@ internal class NearbyJoinQueue(
         }
     }
 
-    fun claim(requestId: String, authenticatedClaimant: TransportPeerId): Request {
+    fun claim(requestId: NearbyRequestId, authenticatedClaimant: TransportPeerId): Request {
         synchronized(lock) {
             reap()
             val entry = entries[requestId] ?: fail(Result.EXPIRED)
@@ -87,12 +90,12 @@ internal class NearbyJoinQueue(
 
     private fun validate(request: Request, authenticatedRequester: JoinNodeId) {
         if (authenticatedRequester != request.requester || request.selectedHost != hostId()) fail(Result.NOT_ALLOWED)
-        if (request.requestId.isBlank()) fail(Result.NOT_ALLOWED)
+        if (request.requestId.value.isBlank()) fail(Result.NOT_ALLOWED)
         val nonce = JoinNonce.parse(request.nonce) ?: fail(Result.NOT_ALLOWED)
         if (!fresh(request, nonce)) fail(Result.EXPIRED)
     }
 
-    fun complete(requestId: String, authenticatedClaimant: TransportPeerId): Request = synchronized(lock) {
+    fun complete(requestId: NearbyRequestId, authenticatedClaimant: TransportPeerId): Request = synchronized(lock) {
         reap()
         val entry = entries[requestId] ?: fail(Result.EXPIRED)
         if (entry.claimant != authenticatedClaimant) fail(Result.NOT_ALLOWED)
@@ -100,7 +103,7 @@ internal class NearbyJoinQueue(
         entry.request
     }
 
-    fun cancelClaim(requestId: String, authenticatedClaimant: TransportPeerId): Boolean = synchronized(lock) {
+    fun cancelClaim(requestId: NearbyRequestId, authenticatedClaimant: TransportPeerId): Boolean = synchronized(lock) {
         reap()
         val entry = entries[requestId] ?: return@synchronized false
         if (entry.claimant != authenticatedClaimant) fail(Result.NOT_ALLOWED)
@@ -108,7 +111,7 @@ internal class NearbyJoinQueue(
         true
     }
 
-    fun cancel(requestId: String, authenticatedRequester: JoinNodeId): Cancellation? = synchronized(lock) {
+    fun cancel(requestId: NearbyRequestId, authenticatedRequester: JoinNodeId): Cancellation? = synchronized(lock) {
         reap()
         val entry = entries[requestId] ?: return@synchronized null
         if (entry.request.requester != authenticatedRequester) fail(Result.NOT_ALLOWED)
@@ -116,7 +119,7 @@ internal class NearbyJoinQueue(
         Cancellation(entry.claimant)
     }
 
-    fun contains(requestId: String): Boolean = synchronized(lock) {
+    fun contains(requestId: NearbyRequestId): Boolean = synchronized(lock) {
         reap()
         entries.containsKey(requestId)
     }

@@ -50,7 +50,7 @@ class NearbyHostsTest {
         native.emit(NearbyHostDiscoveryEvent.Discovered(host))
         waitForIdle()
 
-        onNodeWithTag(PairingTags.nearbyHost(host.peer.value)).assertExists().assertTextContains(PairingStrings.nearbyHost(host))
+        onNodeWithTag(PairingTags.nearbyHost(host)).assertExists().assertTextContains(PairingStrings.nearbyHost(host))
         onNodeWithTag(PairingTags.NEARBY_CANCEL).performClick()
         waitUntil { native.closes == 1 }
         assertEquals(1, native.starts)
@@ -85,7 +85,7 @@ class NearbyHostsTest {
         waitUntil { native.subscription != null }
         native.emit(NearbyHostDiscoveryEvent.Discovered(host))
         waitForIdle()
-        onNodeWithTag(PairingTags.nearbyHost(host.peer.value)).performClick()
+        onNodeWithTag(PairingTags.nearbyHost(host)).performClick()
         waitForIdle()
 
         onNodeWithText(PairingStrings.nearbySelected(host)).assertExists()

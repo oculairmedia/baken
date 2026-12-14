@@ -11687,7 +11687,7 @@ final object com.letta.mobile.ui.pairing/PairingTags { // com.letta.mobile.ui.pa
     final fun cancelInvite(kotlin/String): kotlin/String // com.letta.mobile.ui.pairing/PairingTags.cancelInvite|cancelInvite(kotlin.String){}[0]
     final fun chosenAgent(kotlin/String): kotlin/String // com.letta.mobile.ui.pairing/PairingTags.chosenAgent|chosenAgent(kotlin.String){}[0]
     final fun deviceRow(kotlin/String): kotlin/String // com.letta.mobile.ui.pairing/PairingTags.deviceRow|deviceRow(kotlin.String){}[0]
-    final fun nearbyHost(kotlin/String): kotlin/String // com.letta.mobile.ui.pairing/PairingTags.nearbyHost|nearbyHost(kotlin.String){}[0]
+    final fun nearbyHost(com.letta.mobile.data.pairing.nearby/NearbyHost): kotlin/String // com.letta.mobile.ui.pairing/PairingTags.nearbyHost|nearbyHost(com.letta.mobile.data.pairing.nearby.NearbyHost){}[0]
     final fun revokeConfirm(kotlin/String): kotlin/String // com.letta.mobile.ui.pairing/PairingTags.revokeConfirm|revokeConfirm(kotlin.String){}[0]
     final fun revokeDevice(kotlin/String): kotlin/String // com.letta.mobile.ui.pairing/PairingTags.revokeDevice|revokeDevice(kotlin.String){}[0]
     final fun revoking(kotlin/String): kotlin/String // com.letta.mobile.ui.pairing/PairingTags.revoking|revoking(kotlin.String){}[0]
