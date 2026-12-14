@@ -1387,10 +1387,11 @@ impl<S: Store + 'static> Actor<S> {
     async fn perform_target(&mut self, action: TargetAction) -> Option<TargetEvent> {
         let source = self.target.as_ref()?.source;
         match action {
-            TargetAction::Materialize { checkpoint } => {
-                let matches = self.materialize_staging(checkpoint).await.unwrap_or(false);
-                Some(TargetEvent::Materialized { matches })
-            }
+            TargetAction::Materialize { checkpoint } => Some(
+                self.materialize_staging(checkpoint)
+                    .await
+                    .unwrap_or(TargetEvent::Materialized { matches: false }),
+            ),
             TargetAction::SendVerified(checkpoint) => {
                 self.inner
                     .send_place(source, &PlaceMessage::Verified { checkpoint });
@@ -1495,7 +1496,7 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     /// Materializes the canonical line through its checkpoint while the actor awaits the result.
-    async fn materialize_staging(&mut self, checkpoint: Pos) -> Result<bool, NodeError> {
+    async fn materialize_staging(&mut self, checkpoint: Pos) -> Result<TargetEvent, NodeError> {
         let staging = self
             .target
             .as_ref()
@@ -1513,15 +1514,26 @@ impl<S: Store + 'static> Actor<S> {
             .await
             .map_err(|_| NodeError::Stopped)??;
         let Some(checked) = checked else {
-            return Ok(false);
+            return Ok(TargetEvent::Materialized { matches: false });
         };
         let target = self.target.as_mut().ok_or(NodeError::Stopped)?;
-        target.materialized = Some(checked.materialized);
-        if let Some(mismatch) = checked.mismatch {
-            target.mismatch = Some(mismatch);
-            return Ok(false);
+        // A seal is irrevocable. Only verification of a still-pending move can refuse.
+        if !matches!(target.machine.phase(), TargetPhase::Rematerializing { .. })
+            && let Some(refusal) = checked.refusal
+        {
+            self.inner.send_place(
+                target.source,
+                &PlaceMessage::Refused {
+                    reason: refusal.code().to_owned(),
+                    detail: refusal.detail(),
+                },
+            );
+            return Ok(TargetEvent::PeerAborted(refusal.code().to_owned()));
         }
-        Ok(true)
+        target.materialized = Some(checked.materialized);
+        let matches = checked.mismatch.is_none();
+        target.mismatch = checked.mismatch;
+        Ok(TargetEvent::Materialized { matches })
     }
 
     // ----- ticks: deadlines, failover, periodic checkpoints -----

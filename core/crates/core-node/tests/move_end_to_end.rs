@@ -722,6 +722,29 @@ async fn the_holder_gate_reads_moving_while_a_move_waits_for_the_turn() {
     b.node.shutdown().await;
 }
 
+/// A finding introduced after prepare must still prevent the source sealing its epoch.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_finding_during_quiesce_refuses_the_move_before_the_seal() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    options.quiesce_timeout_ms = 10_000;
+    let handle = a.node.agent(&agent);
+    let target = b.node.id();
+    let moved = tokio::spawn(async move { handle.move_to(target, options).await });
+    gate_reads(&a.node, &agent, Gate::Moving, "target accepted prepare").await;
+    std::fs::write(a.backend.join("mystery.db"), b"unclassified").expect("new finding");
+    a.host.finish_turn();
+    assert!(matches!(
+        moved.await.expect("join"),
+        Err(NodeError::MoveAborted(reason)) if reason == "refused"
+    ));
+    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
+    assert_eq!(b.node.gate(&agent).expect("gate"), Gate::NotHolder);
+    assert!(!b.host.calls().iter().any(|call| call.starts_with("start")));
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
 /// An early Busy is transient. This move has a different deadline from the membership policy.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_early_busy_is_polled_again_with_the_remaining_move_budget() {

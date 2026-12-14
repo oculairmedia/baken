@@ -2,7 +2,8 @@ use std::path::{Path, PathBuf};
 
 use core_log::Pos;
 use core_log::payload::Payload;
-use core_projection::materialize::install;
+use core_placement::pipeline::PrepareRefusal;
+use core_projection::materialize::{conflicts, install};
 use core_projection::{
     Gitoxide, Materialized, Materializer, Mismatch, NodeGitConfig, ProjectionError,
 };
@@ -15,6 +16,7 @@ use crate::node::{Inner, NodeError};
 pub(super) struct CheckedStage {
     pub(super) materialized: Materialized,
     pub(super) mismatch: Option<Mismatch>,
+    pub(super) refusal: Option<PrepareRefusal>,
 }
 
 pub(super) fn stage_checkpoint<S: Store + 'static>(
@@ -33,9 +35,24 @@ pub(super) fn stage_checkpoint<S: Store + 'static>(
     clear_staging(staging)?;
     let materialized = materialize_line(&line, staging, inner.config.hooks_dir())?;
     let mismatch = materialized.verify(expected).err();
+    // A blocked file cannot appear in the folded manifest. Recheck the separate findings
+    // carried by the quiesce checkpoint and the target's current ownership before verification.
+    let refusal = if expected.h1_violations.is_empty() {
+        let paths = conflicts(
+            &inner.config.backend_dir,
+            materialized
+                .manifest
+                .iter()
+                .map(|entry| entry.path.as_str()),
+        )?;
+        (!paths.is_empty()).then_some(PrepareRefusal::PathConflicts(paths))
+    } else {
+        Some(PrepareRefusal::H1Violations(expected.h1_violations.clone()))
+    };
     Ok(Some(CheckedStage {
         materialized,
         mismatch,
+        refusal,
     }))
 }
 
