@@ -13,14 +13,19 @@ import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
-/** A slow conversation.list or message.list says whether its time went to the App Server or to this host. */
+/** A slow conversation.list, message.list or conversation.create says whether its time went to the App Server or to this host. */
 class AdminRpcSlowCallPhasesTest {
     @Test
     fun slowMessageListSeparatesAppServerWaitFromWrapperWork() = runTest {
@@ -64,12 +69,56 @@ class AdminRpcSlowCallPhasesTest {
         }
     }
 
+    @Test
+    fun slowConversationCreateReportsTheAppServerWaitApartFromWrapperWork() = runTest {
+        val client = object : AppServerClient by FakeNativeClient() {
+            override suspend fun conversationCreate(command: AppServerCommand.ConversationCreate):
+                AppServerInboundFrame.ConversationCreateResponse {
+                Thread.sleep(SLOW_MS)
+                return AppServerInboundFrame.ConversationCreateResponse(
+                    command.requestId, true, conversation = buildJsonObject { put("id", "conv-new") },
+                )
+            }
+        }
+        val slow = slowCalls("conversation.create", client, null) { put("agent_id", "agent-1") }.single()
+        assertTrue(slow.millis("appServerMs") >= SLOW_MS, "the App Server's create is reported")
+        assertTrue(slow.millis("wrapperMs") < SLOW_MS, "the rest of the call is reported as wrapper work")
+        assertTrue(slow.millis("laneWaitMs") < SLOW_MS, "nothing queued ahead of this create")
+    }
+
+    @Test
+    fun aConversationCreateQueuedBehindAnotherReportsItsLaneWait() = runBlocking {
+        val client = object : AppServerClient by FakeNativeClient() {
+            override suspend fun conversationCreate(command: AppServerCommand.ConversationCreate):
+                AppServerInboundFrame.ConversationCreateResponse {
+                Thread.sleep(SLOW_MS)
+                return AppServerInboundFrame.ConversationCreateResponse(
+                    command.requestId, true, conversation = buildJsonObject { put("id", "conv-new") },
+                )
+            }
+        }
+        val slow = slowCalls("conversation.create", client, null, calls = 2) { put("agent_id", "agent-1") }
+        val queued = slow.maxBy { it.millis("laneWaitMs") }
+        assertTrue(queued.millis("laneWaitMs") >= SLOW_MS / 2, "the second create waited for the first: ${slow.map { it.attrs }}")
+        assertTrue(queued.millis("appServerMs") >= SLOW_MS, "and its own App Server time excludes that wait")
+        assertTrue(queued.millis("appServerMs") < 2 * SLOW_MS, "the wait is not counted as App Server time")
+    }
+
     private suspend fun slowCall(
         method: String,
         client: AppServerClient,
         store: LocalBackendAdminStore?,
         params: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit,
-    ): Telemetry.Event {
+    ): Telemetry.Event = slowCalls(method, client, store, calls = 1, params).single()
+
+    /** Dispatches [calls] concurrent calls of [method] on one router and returns each call's `handler.slow` event. */
+    private suspend fun slowCalls(
+        method: String,
+        client: AppServerClient,
+        store: LocalBackendAdminStore?,
+        calls: Int = 1,
+        params: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit,
+    ): List<Telemetry.Event> {
         val previousEnabled = Telemetry.enabled.get()
         val recorder = TelemetryRecorder()
         val recording = Telemetry.installRecorder(recorder)
@@ -79,8 +128,11 @@ class AdminRpcSlowCallPhasesTest {
             ConversationAdminHandlers.register(
                 router, NativeReadTiers(nativeClient = client, localBackendStore = store),
             )
-            router.dispatch(AdminRpcInvocation("test", method, buildJsonObject(params)))
-            return recorder.snapshot().single { it.tag == "AdminRpc" && it.name == "handler.slow" }
+            withContext(Dispatchers.Default) {
+                List(calls) { async { router.dispatch(AdminRpcInvocation("test", method, buildJsonObject(params))) } }.awaitAll()
+            }
+            return recorder.snapshot().filter { it.tag == "AdminRpc" && it.name == "handler.slow" }
+                .also { assertEquals(calls, it.size, "every call was slow: $it") }
         } finally {
             recording.close()
             Telemetry.enabled.set(previousEnabled)

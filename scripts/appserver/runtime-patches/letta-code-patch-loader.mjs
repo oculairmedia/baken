@@ -3664,6 +3664,107 @@ const subagentNoTools = exactOncePatch("lcp-subagent-no-tools", releaseSites([
   },
 ]), "a custom subagent cannot be given zero tools; tools: none falls back to every tool");
 
+// The deployed async collector takes a revision snapshot and accepts an AbortSignal.
+// The older synchronous collector reads HEAD and skips unreadable files. Preserve each
+// collector's own gitOutput fallback whenever the batch cannot supply an exact result.
+const MEMORY_BATCHED_READ_LOOP_PATTERN =
+  /  for \(const relativePath of paths\) \{\n {4}const shouldRead = ([^\n]+);\n/g;
+const ASYNC_MEMORY_HEAD = "async function collectCommittedMemoryFiles(memoryDir, signal) {\n";
+const ASYNC_MEMORY_SHOW = 'await gitOutput(memoryDir, ["show", `${revision}:${relativePath}`], signal)';
+const SYNC_MEMORY_HEAD = "function collectCommittedMemoryFiles(memoryDir) {\n";
+const SYNC_MEMORY_SHOW = 'gitOutput(memoryDir, ["show", `HEAD:${relativePath}`])';
+
+// Inserted into the bundle by source. Byte lengths in cat-file output precede UTF-8 decoding.
+function __lcpReadBatch(out, paths) {
+  const blobs = new Map();
+  let offset = 0;
+  for (const path of paths) {
+    const eol = out.indexOf(10, offset);
+    if (eol < 0) return new Map();
+    const line = out.toString("latin1", offset, eol);
+    offset = eol + 1;
+    if (line.endsWith(" missing") || line.endsWith(" ambiguous")) continue;
+    const header = /^[0-9a-f]{40,64} (\w+) (\d+)$/.exec(line);
+    if (!header) return new Map();
+    const size = Number(header[2]);
+    const end = offset + size;
+    if (out[end] !== 10) return new Map();
+    if (header[1] === "blob" && size <= 1024 ** 2) {
+      const value = out.toString("utf8", offset, end);
+      if (Buffer.byteLength(value) <= 1024 ** 2) blobs.set(path, value);
+    }
+    offset = end + 1;
+  }
+  return offset === out.length ? blobs : new Map();
+}
+
+async function __lcpBatchCommittedBlobs(memoryDir, paths, revision, signal) {
+  signal?.throwIfAborted();
+  // A path with LF cannot be represented in the line-delimited request.
+  if (!paths.length || paths.some(path => path.includes("\n"))) return new Map();
+  try {
+    const { execFile } = await import("node:child_process");
+    const out = await new Promise((resolve, reject) => {
+      const child = execFile("git", ["--git-dir=.git", "cat-file", "--batch"], {
+        cwd: memoryDir, timeout: 5000, signal, windowsHide: true, encoding: "buffer", maxBuffer: 32 * 1024 ** 2,
+      }, (error, bytes) => error ? reject(error) : resolve(bytes));
+      child.stdin.on("error", reject);
+      child.stdin.end(paths.map(path => revision + ":" + path + "\n").join(""));
+    });
+    signal?.throwIfAborted();
+    return __lcpReadBatch(out, paths);
+  } catch {
+    signal?.throwIfAborted();
+    return new Map();
+  }
+}
+
+function syncMemoryBatch(memoryDir, paths) {
+  if (!paths.length) return new Map();
+  try {
+    const out = __lcpExecSync("git", ["cat-file", "--batch"], {
+      cwd: memoryDir,
+      input: paths.map(path => "HEAD:" + path + "\n").join(""),
+      stdio: ["pipe", "pipe", "ignore"],
+      maxBuffer: 32 * 1024 ** 2,
+    });
+    return __lcpReadBatch(out, paths);
+  } catch {
+    return new Map();
+  }
+}
+
+function memoryBatchedRead(state) {
+  const source = state.patched;
+  const asynchronous = source.includes(ASYNC_MEMORY_HEAD);
+  const head = asynchronous ? ASYNC_MEMORY_HEAD : SYNC_MEMORY_HEAD;
+  const show = asynchronous ? ASYNC_MEMORY_SHOW : SYNC_MEMORY_SHOW;
+  const loop = matchOnce(source, MEMORY_BATCHED_READ_LOOP_PATTERN);
+  const exec = matchOnce(source, /function gitOutput\(memoryDir, args\) \{\n {2}return (execFileSync\d*)\("git", args, \{/g);
+  const read = (asynchronous ? "    " : "      ") + "const raw = " + show + ";\n";
+  const anchored = [head, read].every(token => countOccurrences(source, token) === 1);
+  if (!loop || !anchored || (!asynchronous && !exec)) {
+    state.skippedPatches += 1;
+    if (state.warn) process.stderr.write("[letta-code-patch] WARN: lcp-memory-batched-read anchors drifted; retaining per-file reads\n");
+    return;
+  }
+  const [site, predicate] = loop;
+  const batch = asynchronous ? __lcpBatchCommittedBlobs.toString()
+    : syncMemoryBatch.toString().replace("syncMemoryBatch", "__lcpBatchCommittedBlobs").replace("__lcpExecSync", exec[1]);
+  const call = asynchronous ? "await __lcpBatchCommittedBlobs(memoryDir, paths.filter(__lcpShouldRead), revision, signal)"
+    : "__lcpBatchCommittedBlobs(memoryDir, paths.filter(__lcpShouldRead))";
+  const check = asynchronous ? "    signal?.throwIfAborted();\n" : "";
+  state.patched = source
+    .replace(head, () => __lcpReadBatch.toString() + "\n" + batch + "\n" + head)
+    .replace(site, () =>
+      "  const __lcpShouldRead = (relativePath) => " + predicate + "; // lcp-memory-batched-read\n" +
+      "  const __lcpBlobs = " + call + ";\n" +
+      "  for (const relativePath of paths) {\n" + check +
+      "    const shouldRead = __lcpShouldRead(relativePath);\n")
+    .replace(read, () => read.replace(show, "__lcpBlobs.get(relativePath) ?? " + show));
+  state.appliedPatches += 1;
+}
+
 // Patch order is significant: each step receives the previous step's output. Each key is the
 // step's patch id, the name its applied units are reported under in the boot summary digest.
 const PATCH_STEPS = {
@@ -3711,6 +3812,7 @@ const PATCH_STEPS = {
   leanSubagent,
   subagentModelSettings,
   subagentNoTools,
+  memoryBatchedRead,
 };
 
 /**

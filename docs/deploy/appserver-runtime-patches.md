@@ -91,6 +91,15 @@ tokens while a local subagent ran (external coding-agent workers already report 
 | `lcp-subagent-model-settings` | Custom subagent frontmatter `contextWindow`, `maxOutputTokens` (positive integers) and `reasoning` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`). Invalid values fail the definition load. The parent passes them in `LETTA_SUBAGENT_MODEL_SETTINGS`; the child applies them after taking its turn lock and before its first turn, to its conversation or, when it runs in its agent's `default` conversation, to that agent. The output limit is merged into the stored `model_settings` because the local backend's update helper drops `max_output_tokens`. |
 | `lcp-subagent-no-tools` | Custom subagent frontmatter `tools: none` gives the subagent zero tools: it launches with `--tools ""`, which the child applies to its built-in registry, external tools and mod tools. Previously an empty tool list parsed to "all" and no `--tools` was passed. An omitted or blank `tools` still means every tool; a named list launches as before. Measured through the real `Agent` tool: 2,290 input tokens per turn with `tools: none`, 2,623 with `tools: Read`. |
 
+## Conversation create reads its memory in one batch
+
+The `lcp-memory-batched-read` patch uses one `git cat-file --batch` process for projected Markdown
+files. The 0.34.98 collector uses the revision selected by `rev-parse`, keeps the original signal
+and runs the batch asynchronously. The older synchronous collector uses `HEAD`. If Git fails,
+a frame is malformed, or the output exceeds 32 MiB, the original per-file reads handle the request.
+Missing and oversized blobs also use the original read path and retain that runtime's error behavior.
+The tests in `test/patch-loader-memory-batched-read.test.ts` exercise both memory formats.
+
 `lcp-live-tokens` adds one to the boot count. The tests, including a 1,000-lifecycle
 retention check, are in `test/patch-loader-live-tokens.test.ts`.
 

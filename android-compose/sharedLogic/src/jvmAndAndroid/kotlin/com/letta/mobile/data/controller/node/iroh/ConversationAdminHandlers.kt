@@ -418,15 +418,20 @@ object ConversationAdminHandlers {
         router.register("conversation.create") { params ->
             val agentId = params.requireParam(AdminParamKey("agent_id"))
             val createBody = checkNotNull(params)
-            laneWriteMutex.withLock {
+            timedPhase(AdminRpcPhase.LaneWait) { laneWriteMutex.lock() }
+            try {
                 val tags = laneTags(createBody)
                 NativeAdmin.require(nativeClient, NativeAdminOp.ConversationCreate) { c ->
                     requireLaneFree(c, store, tags, agentId to null)
-                    val response = c.conversationCreate(
-                        AppServerCommand.ConversationCreate(requestId = NativeAdmin.requestId(), body = createBody),
-                    )
+                    val response = timedPhase(AdminRpcPhase.AppServer) {
+                        c.conversationCreate(
+                            AppServerCommand.ConversationCreate(requestId = NativeAdmin.requestId(), body = createBody),
+                        )
+                    }
                     if (response.success) response.conversation else null
                 }.also { notifyChanged(it, null, ConversationChangeKind.Created, agentId) }
+            } finally {
+                laneWriteMutex.unlock()
             }
         }
     }
