@@ -1,6 +1,9 @@
 package com.letta.mobile.data.node.host
 
+import com.letta.mobile.data.controller.capability.RemoteCapabilities
+import com.letta.mobile.data.controller.extras.CustomIrohMessagingTool
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
+import com.letta.mobile.data.controller.extras.HostExternalTool
 import com.letta.mobile.data.controller.extras.IrohCliRunner
 import com.letta.mobile.data.meridian.socket.MeridianToolsConfig
 import com.letta.mobile.data.meridian.socket.MeridianToolsEndpoint
@@ -44,7 +47,7 @@ sealed interface AppServerProcessSource {
 }
 
 /**
- * How a host offers `agent_message_send`: the `meridian` [binary] the tool names, and the [runner]
+ * How a host sends through `agent_mailbox`: the `meridian` [binary] the tool names, and the [runner]
  * that sends (null runs the binary as a subprocess).
  */
 class AgentMessagingBinding(
@@ -53,6 +56,16 @@ class AgentMessagingBinding(
     /** The runner the tool sends with; null uses the platform's subprocess runner. */
     val runner: IrohCliRunner?,
 )
+
+/** Add the embedded host's in-process sender only. An embedded node never spawns a CLI. */
+fun AgentMessagingBinding?.embeddedHostTools(tools: List<HostExternalTool>): ExternalToolRegistry {
+    val sender = this?.runner ?: return ExternalToolRegistry.hostTools(tools)
+    return ExternalToolRegistry.standard(
+        capabilities = RemoteCapabilities(agentMessaging = true),
+        customIrohMessagingTool = CustomIrohMessagingTool(binary = binary, runner = sender),
+        hostTools = tools,
+    )
+}
 
 /**
  * The platform-specific parts of a node, chosen once per process by OS ([forOs], [current]). Each
