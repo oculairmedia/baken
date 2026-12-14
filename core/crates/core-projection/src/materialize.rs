@@ -400,7 +400,12 @@ fn restore_transcript_manifest(transcript: &Path) -> std::io::Result<()> {
     let Ok(row) = serde_json::from_slice::<serde_json::Value>(&header) else {
         return Ok(());
     };
-    if row["type"] != "session" || row["version"] != 3 || !row["id"].is_string() {
+    let format = (
+        row["type"].as_str(),
+        row["version"].as_u64(),
+        row["id"].as_str(),
+    );
+    if !matches!(format, (Some("session"), Some(3), Some(_))) {
         return Ok(());
     }
     match std::fs::File::create_new(cache) {
