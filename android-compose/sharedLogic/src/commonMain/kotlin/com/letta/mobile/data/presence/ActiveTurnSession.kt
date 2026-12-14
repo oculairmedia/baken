@@ -14,8 +14,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -77,21 +75,8 @@ class ActiveTurnSession(
                 }
             }
         }
-        if (readRuns != null) collectorJobs += watchLegacyRun(owner)
+        if (readRuns != null) collectorJobs += scope.launch { watchLegacyRun(owner) }
         return owner
-    }
-
-    private fun watchLegacyRun(owner: ActiveTurnCoordinator): Job = scope.launch {
-        combine(legacyRunRecovery, owner.state) { legacy, state ->
-            state.identity()?.takeIf { legacy && state.phase != ActiveTurnPhase.Idle }
-        }.distinctUntilChanged().collectLatest { turn ->
-            if (turn != null) {
-                while (true) {
-                    kotlinx.coroutines.delay(RECONCILE_INTERVAL_MS)
-                    reconcileIfActive(owner)
-                }
-            }
-        }
     }
 
     /** One session projection covers background turns even when no presentation is attached. */
@@ -259,10 +244,6 @@ class ActiveTurnSession(
     fun delete(conversation: ConversationId) = kotlinx.atomicfu.locks.synchronized(lock) {
         deleted.add(conversation)
         owners[conversation]?.let { owner -> owner.delete(); refresh(owner) }
-    }
-
-    private companion object {
-        const val RECONCILE_INTERVAL_MS = 5_000L
     }
 
     override fun close() = kotlinx.atomicfu.locks.synchronized(lock) {
