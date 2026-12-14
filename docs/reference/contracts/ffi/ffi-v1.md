@@ -59,6 +59,11 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
 | `async connect(peer)` | `suspend` | `Node::connect`: a log session and a catalog sync kept with redial (node-v1 N-4) |
 | `info()`, `runtime_parity()` | | node.info v1 (node-v1 §5), the I6 parity string |
 | `membership()` | | the membership view snapshot |
+| `async append_feed(agent_id, entry) -> u64` | `suspend appendFeed` | The active holder with `node.execute` appends a feed v1 JSON object verbatim and returns the assigned conversation feed sequence. The request carries `conversation_id`, `turn`, `kind`, `entry` bytes and optional `replaces_feed_seq`. |
+| `async flush(agent_id) -> LogPosition` | `suspend flush` | The active holder with `node.execute` exports outstanding changes and returns the canonical `seq` and entry `hash` in hex. |
+| `async checkpoint(agent_id) -> LogPosition` | `suspend checkpoint` | Same gate as flush. Flushes and appends a checkpoint including feed heads. |
+| `async catalog_create_shell() -> string` | `suspend catalogCreateShell` | The genesis node with `catalog.write` creates the shell document and publishes its URL in the root. Repeating the call returns the listed URL. |
+| `async catalog_write_shell(key, value_json?) -> i64` | `suspend catalogWriteShell` | A member with `catalog.write` sets a JSON entry in the current shell, or removes it when the argument is absent. Returns the document revision. The document policy and value restrictions of catalog-v1 apply. |
 | `async catalog_documents()` | `suspend` | the catalog registry |
 | `async catalog_view_json(url)` | `suspend` | the typed view of one document (catalog-v1 §3.7) as JSON, against this node's membership |
 | `async placement(agent_id)` | `suspend` | `PlacementStatus` from this node's copy of the log plus its input gate (`moving` while this node quiesces a move of the agent, node-v1 N-14a), or none |

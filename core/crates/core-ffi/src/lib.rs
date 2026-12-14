@@ -5,8 +5,8 @@
 //! calls core-node (or the crate core-node composes), and converts the result back. Behaviour lives
 //! in the crates below; if a call here needs a decision, that decision belongs in one of them.
 //!
-//! - [`CoreNode`]: create, start, stop, connect, node.info, the membership view, catalog read
-//!   views and placement status; membership ops added at runtime, agent creation and moves.
+//! - [`CoreNode`]: create, start, stop, connect, node.info, the membership view, catalog views,
+//!   shell writes, feed appends, flushes, checkpoints and placement status; membership ops added at runtime, agent creation and moves.
 //! - A peer address's copyable text form (`baken-peer:v1:...`).
 //! - Streams: `subscribe_*` takes a listener (a foreign trait) and returns a [`TaskHandle`] whose
 //!   `cancel()` ends the stream (the matrix-rust-sdk pattern). Dropping the handle cancels too.
@@ -45,10 +45,10 @@ pub use ops::{
     sign_revoke, sign_rotate,
 };
 pub use records::{
-    AgentRuntimeSpec, CatalogDocument, Member, MemberPreset, MemberStatus, MembershipView,
-    ModelProfileBinding, NodeBindings, NodeClass, NodeEvent, NodeInfo, NodeOptions, PeerAddress,
-    PlacementStatus, QuiesceOutcome, RuntimeInfo, RuntimePatches, StoreFormat,
-    WorkspacePathBinding,
+    AgentRuntimeSpec, CatalogDocument, FeedAppendRequest, LogPosition, Member, MemberPreset,
+    MemberStatus, MembershipView, ModelProfileBinding, NodeBindings, NodeClass, NodeEvent,
+    NodeInfo, NodeOptions, PeerAddress, PlacementStatus, QuiesceOutcome, RuntimeInfo,
+    RuntimePatches, StoreFormat, WorkspacePathBinding,
 };
 pub use stream::{
     CatalogEvent, CatalogEventListener, MembershipListener, NodeEventListener, TaskHandle,
