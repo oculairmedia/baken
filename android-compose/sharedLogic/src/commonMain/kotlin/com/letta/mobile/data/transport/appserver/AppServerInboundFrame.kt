@@ -1,6 +1,7 @@
 package com.letta.mobile.data.transport.appserver
 
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.runtime.delivery.InputPlacementRefusal
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -157,6 +158,10 @@ sealed interface AppServerInboundFrame {
     ) : AppServerInboundFrame {
         @Transient
         override val type: String = "input_accepted"
+
+        /** Validated control-lane refusal, absent on uncorrelated or unrecognized wire shapes. */
+        @Transient
+        internal var placementRefusal: InputPlacementRefusal? = null
 
         val queued: Boolean get() = disposition == "queued"
     }

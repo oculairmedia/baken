@@ -230,6 +230,7 @@ class AppServerTurnEngine(
         client,
         requestIdFactory,
         approvalSender,
+        connectionGenerationProvider,
         externalToolRegistry,
         noteSentInput = queueHygiene::noteSentInput,
         durable = DurableInputSending(durableDelivery, InputResumption(inboundSource.sessionLink)),
