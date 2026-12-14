@@ -685,6 +685,41 @@ class AppServerTurnEngine(
     suspend fun setWorkingDirectory(agentId: String, conversationId: String, cwd: String): Boolean =
         deviceState.changeWorkingDirectory(AppServerRuntimeScope(agentId, conversationId), cwd)
 
+    /** Captures a lease identity before a deferred input crosses the client/runtime boundary. */
+    internal fun captureActiveTurnInputTarget(command: TurnCommand): ActiveTurnInputTarget? {
+        val key = TurnRuntimeKey(command.agentId.value, command.conversationId.value)
+        val slot = leases.peek(key)
+        val lease = slot?.lease?.takeUnless { it.isEnding || it.isBehind(connectionGenerationProvider()) } ?: return null
+        val scope = slot.runtimeScope?.takeIf { it.agentId == key.agentId && it.conversationId == key.conversationId }
+            ?: return null
+        return ActiveTurnInputTarget(key, lease.token, lease.connectionGeneration, scope)
+    }
+
+    /**
+     * Offers follow-up user text to the ownership captured by [captureActiveTurnInputTarget]. This
+     * neither starts a runtime nor touches a lease: `input_accepted` means only that the server
+     * accepted or queued the text; consumption remains observable through the existing frame loop.
+     */
+    internal suspend fun submitInputToActiveTurn(
+        command: TurnCommand,
+        target: ActiveTurnInputTarget,
+    ): ActiveTurnInputSubmission {
+        if (command.input !is TurnInput.UserMessage) {
+            return ActiveTurnInputSubmission.NotActive("only_user_messages_can_follow_an_active_turn")
+        }
+        val current = captureActiveTurnInputTarget(command)
+        if (current != target) {
+            val reason = if (current != null && current.key != target.key) "active_turn_scope_mismatch" else "active_turn_is_stale"
+            return ActiveTurnInputSubmission.NotActive(reason)
+        }
+        val acceptance = client.sendInputAwaitingAcceptance(
+            command.toInputCommand(target.runtimeScope, externalToolRegistry),
+            requestIdFactory(),
+        )
+        return acceptance.recordAndFailure(command.conversationId)?.let(ActiveTurnInputSubmission::Rejected)
+            ?: acceptance.toActiveTurnSubmission()
+    }
+
     override fun runTurn(command: TurnCommand): Flow<RuntimeEventDraft> = channelFlow {
         val acquiredAtMs = currentTimeMs()
         // letta-mobile-by4vm.7: a provider that throws here fails the turn below, inside the lease.

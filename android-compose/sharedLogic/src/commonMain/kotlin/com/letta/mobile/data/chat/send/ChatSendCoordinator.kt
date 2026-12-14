@@ -3,6 +3,7 @@ package com.letta.mobile.data.chat.send
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.chat.sentruns.IdentifiedChatSend
 import com.letta.mobile.data.chat.sentruns.IdentifiedPipelineSend
+import com.letta.mobile.data.chat.sentruns.SendIdentityBookkeeping
 import com.letta.mobile.data.timeline.CanonicalPendingLocalStore
 import com.letta.mobile.data.timeline.CanonicalPendingLocalStore.Delivery
 import com.letta.mobile.data.model.AgentId
@@ -20,6 +21,7 @@ import com.letta.mobile.data.transport.BridgeTurnStatus
 import com.letta.mobile.data.transport.WsChatBridge
 import com.letta.mobile.data.transport.WsConnectionState
 import com.letta.mobile.data.transport.WsTimelineEvent
+import com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome
 import com.letta.mobile.data.transport.api.RedialWhileTurnActive
 import com.letta.mobile.data.transport.api.TurnStopOutcome
 import com.letta.mobile.util.Telemetry
@@ -120,10 +122,14 @@ class ChatSendCoordinator(
         handle = { event -> handleEvent(event) },
     )
 
+    private var submittingIdentity: Pair<String, SendIdentityBookkeeping>? = null
+
     private val identified = IdentifiedPipelineSend(
-        scope, turnStateMutex, otidGenerator, { Telemetry.error("AdminChatVM", "identifiedSend.failedAfterAccept", it) },
+        scope, otidGenerator, { Telemetry.error("AdminChatVM", "identifiedSend.failedAfterAccept", it) },
         target = { activeConversationId().also { eventSubscription.claimForSend() } },
-    ) { text, target -> sendInternalLocked(text, emptyList(), target) }
+    ) { text, target, identity ->
+        sendWithActiveTurnSteering(text, emptyList(), target?.let(::ConversationId), identity)
+    }
 
     /** This coordinator's sends with their identity, and the runs they started (paired in the turn registry). */
     val identifiedSend: IdentifiedChatSend = identified.binding(turnRegistry.sentRuns)
@@ -268,98 +274,215 @@ class ChatSendCoordinator(
         // (and so attaches) before its turn's first frame can arrive.
         eventSubscription.claimForSend()
         return scope.launch {
-            turnStateMutex.withLock { sendInternalLocked(text, attachments, targetConversationId) }
+            sendWithActiveTurnSteering(text, attachments, targetConversationId?.let(::ConversationId), identified)
         }
     }
+
+    /**
+     * A follow-up may join only this coordinator's live turn. Capture that decision under the
+     * lifecycle lock, but await the engine acknowledgement outside it so its terminal can proceed.
+     */
+    private suspend fun sendWithActiveTurnSteering(
+        text: String,
+        attachments: List<MessageContentPart.Image>,
+        targetConversation: ConversationId?,
+        identity: SendIdentityBookkeeping,
+    ) {
+        val candidate = turnStateMutex.withLock {
+            activeTurnSteeringCandidate(text, attachments, targetConversation, identity)
+        }
+        if (candidate != null && handleActiveTurnSteering(candidate, text, identity)) return
+        turnStateMutex.withLock { sendInternalLocked(text, attachments, targetConversation, identity) }
+    }
+
+    private suspend fun handleActiveTurnSteering(
+        candidate: ActiveTurnSteeringCandidate,
+        text: String,
+        identity: SendIdentityBookkeeping,
+    ): Boolean = when (val outcome = wsChatBridge.steerActiveTurn(
+        AgentId(agentId),
+        candidate.conversation,
+        text,
+        candidate.otid.value,
+    )) {
+        ActiveTurnSteeringOutcome.Accepted -> {
+            timelineRepository.appendExternalTransportLocal(
+                agentId, candidate.conversation.value, text, candidate.otid.value, emptyList(),
+            )
+            postSendReconciler.schedule(candidate.conversation.value, candidate.otid.value)
+            true
+        }
+        ActiveTurnSteeringOutcome.Rejected -> {
+            identity.refuse(candidate.otid.value)
+            foreground.sendFailed(candidate.conversation, "Follow-up was rejected")
+            true
+        }
+        is ActiveTurnSteeringOutcome.Unknown -> {
+            identity.refuse(candidate.otid.value)
+            // An unacknowledged input could already be executing; replaying it would duplicate it.
+            foreground.sendFailed(
+                candidate.conversation,
+                "Could not confirm follow-up delivery: ${outcome.reason}",
+            )
+            true
+        }
+        null -> false
+    }
+
+    private data class ActiveTurnSteeringCandidate(
+        val conversation: ConversationId,
+        val otid: QueuedSendId,
+    )
+
+    private fun activeTurnSteeringCandidate(
+        text: String,
+        attachments: List<MessageContentPart.Image>,
+        targetConversation: ConversationId?,
+        identity: SendIdentityBookkeeping,
+    ): ActiveTurnSteeringCandidate? {
+        val conversation = targetConversation?.takeIf { it.value.isNotBlank() } ?: return null
+        val queue = queuedSends.queueFor(QueueConversationId(conversation.value))
+        val state = turnRegistry.peekState(conversation)
+        if (!canSteerActiveTurn(text, attachments, queue, state, conversation)) return null
+        return ActiveTurnSteeringCandidate(conversation, QueuedSendId(identity.nextOtid()))
+    }
+
+    private fun canSteerActiveTurn(
+        text: String,
+        attachments: List<MessageContentPart.Image>,
+        queue: ConversationSendQueue,
+        state: ConversationTurnState?,
+        conversation: ConversationId,
+    ): Boolean = hasSteerableContent(text, attachments) &&
+        queue.isReadyForActiveTurnSteering() &&
+        state?.isSteerableActiveTurn() == true &&
+        wsChatBridge.hasActiveChatTurn(conversation.value)
+
+    private fun hasSteerableContent(text: String, attachments: List<MessageContentPart.Image>): Boolean =
+        text.isNotBlank() && attachments.isEmpty()
+
+    private fun ConversationSendQueue.isReadyForActiveTurnSteering(): Boolean = isEmpty && !paused
+
+    private fun ConversationTurnState.isSteerableActiveTurn(): Boolean =
+        !reachedTerminal && inFlightSend != null
 
     private suspend fun sendInternalLocked(
         text: String,
         attachments: List<MessageContentPart.Image>,
-        targetConversationId: String?,
+        targetConversation: ConversationId?,
+        identity: SendIdentityBookkeeping,
     ) {
         val timer = Telemetry.startTimer("AdminChatVM", "send.ws.enqueue")
         // dir4k: presentation can miss/reject a terminal fanout and remain
         // visually active after Iroh has already reached terminal. Before a
         // sequential send, heal that impossible state from transport ownership
         // so the new message is dispatched instead of queued behind a ghost turn.
-        healStaleVisualPresence(targetConversationId?.let(::ConversationId))
+        healStaleVisualPresence(targetConversation)
+        logSendBeginning(text, attachments, targetConversation)
+        val config = validatedActiveConfig(targetConversation) ?: return
+        val conversation = createOrSelectConversation(targetConversation) ?: run {
+            timer.stop("accepted" attr false, "reason" attr "create_failed")
+            return
+        }
+        if (!prepareSendConversation(conversation, targetConversation)) {
+            timer.stop("accepted" attr false, "reason" attr "conversation_not_ready")
+            return
+        }
+        selectConversationForSend(conversation, targetConversation)
+        if (!ensureSendConnection(config, conversation)) {
+            foreground.sendFailed(conversation, DeliveryFailureNotices.DEVICE_OFFLINE_MESSAGE)
+            timer.stop("accepted" attr false, "reason" attr "not_connected")
+            return
+        }
+        val (pending, queuePosition) = submitPendingLocked(conversation, text, attachments, identity)
+        timer.stop(
+            "accepted" attr true,
+            "conversationId" attr conversation.value,
+            "otid" attr pending.id.value,
+            "attachments" attr attachments.size,
+            "queued" attr (queuePosition != null),
+        )
+    }
+
+    private fun logSendBeginning(
+        text: String,
+        attachments: List<MessageContentPart.Image>,
+        targetConversation: ConversationId?,
+    ) {
         Telemetry.event(
             "IrohTrace", "coordinator.send.begin",
             "agentId" attr agentId,
             "textLength" attr text.length,
             "attachments" attr attachments.size,
-            "activeConversationId" attr targetConversationId,
+            "activeConversationId" attr targetConversation?.value,
         )
-        // No bearer-token gate: the Iroh transport authenticates the paired
-        // peer by NodeID and ignores the token (d6e8g.9). The legacy shim WS
-        // that needed one is gone (g70jb.4).
-        val config = validatedActiveConfig(targetConversationId?.let(::ConversationId)) ?: return
-        // Multimodal sends flow through content_parts; the client-side
-        // downsample (≤ 4 images, ≤ 1568px longest side, ≤ 2 MB raw each) is
-        // enforced at the composer attachment step before we get here.
+    }
 
-        // Every send carries a concrete conversation_id. Pre-create fresh
-        // conversations through REST instead of sending a blank placeholder.
-        val currentConversationId = targetConversationId?.takeIf { it.isNotBlank() }
-        val conversationId = when {
-            currentConversationId != null -> currentConversationId
-            else -> runCatching {
-                conversationRepository.createConversation(AgentId(agentId)).id.value
-            }.getOrElse { err ->
-                if (err is CancellationException) throw err
-                Telemetry.error("AdminChatVM", "ws.send.createConversationFailed", err)
-                foreground.sendFailed(
-                    targetConversationId?.let(::ConversationId),
-                    "Failed to create a new conversation: ${err.message ?: "unknown"}",
-                )
-                timer.stop("accepted" attr false, "reason" attr "create_failed")
-                return
-            }
-        }
-        try {
-            prepareConversation(conversationId)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
+    private suspend fun createOrSelectConversation(targetConversation: ConversationId?): ConversationId? =
+        targetConversation?.takeIf { it.value.isNotBlank() } ?: runCatching {
+            conversationRepository.createConversation(AgentId(agentId)).id
+        }.getOrElse { failure ->
+            if (failure is CancellationException) throw failure
+            Telemetry.error("AdminChatVM", "ws.send.createConversationFailed", failure)
             foreground.sendFailed(
-                targetConversationId?.let(::ConversationId),
-                "Conversation is not ready: ${failure.message ?: "unknown"}",
+                targetConversation,
+                "Failed to create a new conversation: ${failure.message ?: "unknown"}",
             )
-            timer.stop("accepted" attr false, "reason" attr "conversation_not_ready")
-            return
+            null
         }
-        turnRegistry.stateFor(ConversationId(conversationId))
-        reportCrossConversationSend(ConversationId(conversationId))
-        turnRegistry.lastActiveConversationId = conversationId
-        showConversation(ConversationId(conversationId), targetConversationId?.let(::ConversationId))
 
-        Telemetry.event("IrohTrace", "coordinator.ensureConnected.begin", "conversationId" attr conversationId)
+    private suspend fun prepareSendConversation(
+        conversation: ConversationId,
+        targetConversation: ConversationId?,
+    ): Boolean = try {
+        prepareConversation(conversation.value)
+        true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        foreground.sendFailed(
+            targetConversation,
+            "Conversation is not ready: ${failure.message ?: "unknown"}",
+        )
+        false
+    }
+
+    private fun selectConversationForSend(conversation: ConversationId, targetConversation: ConversationId?) {
+        turnRegistry.stateFor(conversation)
+        reportCrossConversationSend(conversation)
+        turnRegistry.lastActiveConversationId = conversation.value
+        showConversation(conversation, targetConversation)
+    }
+
+    private suspend fun ensureSendConnection(config: LettaConfig, conversation: ConversationId): Boolean {
+        Telemetry.event("IrohTrace", "coordinator.ensureConnected.begin", "conversationId" attr conversation.value)
         val connected = queueTurns.ensureConnected(config, clientVersion)
-        Telemetry.event("IrohTrace", "coordinator.ensureConnected.done", "conversationId" attr conversationId, "connected" attr connected)
-        if (!connected) {
-            // The device has no link to its host: the message never left, so say so plainly.
-            foreground.sendFailed(ConversationId(conversationId), DeliveryFailureNotices.DEVICE_OFFLINE_MESSAGE)
-            timer.stop("accepted" attr false, "reason" attr "not_connected")
-            return
-        }
+        Telemetry.event(
+            "IrohTrace", "coordinator.ensureConnected.done",
+            "conversationId" attr conversation.value,
+            "connected" attr connected,
+        )
+        return connected
+    }
 
+    private suspend fun submitPendingLocked(
+        conversation: ConversationId,
+        text: String,
+        attachments: List<MessageContentPart.Image>,
+        identity: SendIdentityBookkeeping,
+    ): Pair<QueuedChatSend, Int?> {
         val pending = QueuedChatSend(
-            id = QueuedSendId(identified.nextOtid()),
-            conversationId = QueueConversationId(conversationId),
-            text = text,
-            attachments = attachments,
+            QueuedSendId(identity.nextOtid()), QueueConversationId(conversation.value), text, attachments,
         )
-        // letta-mobile-1n5py: never jump messages already waiting, and never fail a send because
-        // a turn is running: queue it behind that turn instead.
-        val queuePosition = queueDriver.submitLocked(pending)
+        // submitLocked may synchronously dispatch; keep only that call's refusal bookkeeping alive.
+        submittingIdentity = pending.id.value to identity
+        val queuePosition = try {
+            queueDriver.submitLocked(pending)
+        } finally {
+            submittingIdentity = null
+        }
         if (queuePosition != null) reportQueuedSend(pending, queuePosition)
-        timer.stop(
-            "accepted" attr true,
-            "conversationId" attr conversationId,
-            "otid" attr pending.id.value,
-            "attachments" attr attachments.size,
-            "queued" attr (queuePosition != null),
-        )
+        return pending to queuePosition
     }
 
     private fun showConversation(conversation: ConversationId, expectedSelection: ConversationId? = conversation) {
@@ -419,7 +542,9 @@ class ChatSendCoordinator(
         val state = turnRegistry.stateFor(ConversationId(pending.conversationId.value))
         val previousSend = state.inFlightSend?.takeUnless { state.reachedTerminal || it.id == pending.id }
         // Null is a refusal before acceptance: the send leaves the queue, and it has no identity to report.
-        val accepted = reserveAndAcceptSend(pending, state) ?: return true.also { identified.refuse(pending.id.value) }
+        val identity = submittingIdentity?.takeIf { it.first == pending.id.value }?.second ?: identified
+        val accepted = reserveAndAcceptSend(pending, state)
+            ?: return true.also { identity.refuse(pending.id.value) }
         Telemetry.event(
             "IrohTrace", "dispatchPendingSend.bridgeSend.done",
             "conversationId" attr pending.conversationId.value,

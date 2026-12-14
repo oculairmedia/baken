@@ -11,12 +11,15 @@ import com.letta.mobile.util.attr
 import com.letta.mobile.data.canvas.NotebookLocalStore
 import com.letta.mobile.data.controller.SyncBudgetPolicy
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.transport.ChannelTransportState
 import com.letta.mobile.data.repository.DEBUG_FORCE_IROH_URL
 import com.letta.mobile.data.repository.api.SubagentParentScope
 import com.letta.mobile.data.repository.shouldUseIrohTransport
 import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.data.transport.TransportFrameEvent
+import com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome
 import com.letta.mobile.data.transport.api.FrameCollectorOverflowAwareChannelTransport
 import com.letta.mobile.data.transport.api.FrameCollectorOverflowIncident
 import com.letta.mobile.data.transport.api.IChannelTransport
@@ -548,17 +551,38 @@ class IrohChannelTransport(
             "textLength" attr text.length,
             "state" attr state.value::class.simpleName,
         )
-        return turnDispatcher.submit(
-            IrohTurnSubmission(
-                agentId = agentId,
-                conversationId = conversationId,
-                input = TurnInput.UserMessage(
-                    localMessageId = otid ?: IrohTransportSupport.frameId("local"),
-                    text = text,
-                    contentPartsJson = contentParts?.toString(),
-                ),
-            ),
+        val input = TurnInput.UserMessage(
+            localMessageId = otid ?: IrohTransportSupport.frameId("local"),
+            text = text,
+            contentPartsJson = contentParts?.toString(),
         )
+        return turnDispatcher.submit(IrohTurnSubmission(agentId, conversationId, input))
+    }
+
+    /** Delivers plain text to an already-owned local turn without replacing its identity. */
+    override suspend fun steerActiveTurn(
+        agentId: AgentId,
+        conversationId: ConversationId,
+        text: String,
+        otid: String,
+    ): ActiveTurnSteeringOutcome = when (val outcome = turnDispatcher.steerActiveTurn(
+        agentId = agentId,
+        conversationId = conversationId,
+        input = TurnInput.UserMessage(
+            localMessageId = otid,
+            text = text,
+        ),
+    )) {
+        IrohTurnSteeringOutcome.Accepted -> ActiveTurnSteeringOutcome.Accepted
+        is IrohTurnSteeringOutcome.Unacknowledged -> ActiveTurnSteeringOutcome.Unknown(outcome.reason)
+        is IrohTurnSteeringOutcome.ReadyFailed -> ActiveTurnSteeringOutcome.Unknown(outcome.reason)
+        is IrohTurnSteeringOutcome.Rejected,
+        is IrohTurnSteeringOutcome.NotActive,
+        IrohTurnSteeringOutcome.EngineUnavailable,
+        IrohTurnSteeringOutcome.WrongAgent,
+        IrohTurnSteeringOutcome.UnsupportedAttachment,
+        IrohTurnSteeringOutcome.Cancelling,
+        -> ActiveTurnSteeringOutcome.Rejected
     }
 
     /**

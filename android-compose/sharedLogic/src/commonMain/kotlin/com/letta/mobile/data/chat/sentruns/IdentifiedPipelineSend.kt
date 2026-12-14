@@ -4,18 +4,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
  * A send pipeline's identified send: one text sent through the pipeline's own locked send, and the
  * otid it was enqueued under.
  *
- * The pipeline takes each new otid from [nextOtid], under [lock], only once a send is about to be
- * enqueued; so the otid taken during this send's own hold of [lock] is the one it enqueued, and
- * none was taken when the send returned before enqueuing. [target] is read, in the caller's turn,
- * before the hold, and [sendLocked] runs in [scope] under it.
+ * The coordinator takes each new otid only once a send is about to be enqueued. Identified sends
+ * carry isolated bookkeeping through suspension, while the coordinator serializes ordinary sends.
+ * [target] is read in the caller's turn and [sendLocked] runs in [scope].
  *
  * Once started, a send is not withdrawn by its caller's cancellation: the enqueue runs to its end
  * and the caller still receives the otid it was enqueued under, so a message that went out always
@@ -23,30 +20,24 @@ import kotlinx.coroutines.withContext
  * the send fails (a timeline write, say): the failure goes to [failedAfterAccept] and the caller
  * still receives the otid. A failure before the send was accepted reaches the caller, with no otid.
  */
+internal interface SendIdentityBookkeeping {
+    fun nextOtid(): String
+    fun refuse(otid: String)
+}
+
 internal class IdentifiedPipelineSend(
     private val scope: CoroutineScope,
-    private val lock: Mutex,
     private val generateOtid: () -> String,
     private val failedAfterAccept: (Throwable) -> Unit,
     private val target: () -> String?,
-    private val sendLocked: suspend (text: String, target: String?) -> Unit,
-) {
-    /** The otid the pipeline took last; read and written only under [lock]. */
-    private var taken: String? = null
+    private val sendLocked: suspend (text: String, target: String?, identity: SendIdentityBookkeeping) -> Unit,
+) : SendIdentityBookkeeping {
+    private val ordinarySend = SendAttempt(generateOtid, reuseTaken = false)
 
-    /** Whether the send behind [taken] was refused before it was accepted or queued; under [lock]. */
-    private var refused = false
+    /** Preserve the pipeline's serialized bookkeeping for ordinary composer sends. */
+    override fun nextOtid(): String = ordinarySend.nextOtid()
 
-    /** A new otid for a send the pipeline enqueues next; call under [lock]. */
-    fun nextOtid(): String = generateOtid().also { taken = it }
-
-    /**
-     * The send enqueued under [otid] was refused before it was accepted or queued (for example the
-     * pending store rejected it): it has no identity to report. Call under [lock].
-     */
-    fun refuse(otid: String) {
-        if (otid == taken) refused = true
-    }
+    override fun refuse(otid: String) = ordinarySend.refuse(otid)
 
     /** This send as an [IdentifiedChatSend] over the pipeline's sent-run [ledger]. */
     fun binding(ledger: SentRunLedger): IdentifiedChatSend =
@@ -54,29 +45,55 @@ internal class IdentifiedPipelineSend(
 
     private suspend fun send(outgoing: OutgoingText, ledger: SentRunLedger): SentMessageId? {
         // The child returns its outcome as a value: a failure must reach this caller, never cancel [scope].
-        val enqueued = scope.async { runCatching { lock.withLock { enqueue(outgoing, ledger) } } }
+        val enqueued = scope.async { runCatching { enqueue(outgoing, ledger) } }
         return withContext(NonCancellable) { enqueued.await() }.getOrThrow()
     }
 
-    /** Under [lock]: sends [outgoing] and returns the otid it was enqueued under, if any. */
+    /**
+     * Reserve bookkeeping under [lock], then let the coordinator perform the send under its own
+     * lifecycle lock. This keeps an active-turn acknowledgement from blocking terminal handling.
+     */
     private suspend fun enqueue(outgoing: OutgoingText, ledger: SentRunLedger): SentMessageId? {
-        taken = null
-        refused = false
-        val failure = runCatching { sendLocked(outgoing.text, outgoing.conversation) }.exceptionOrNull()
-            ?: return taken?.takeUnless { refused }?.let(::SentMessageId)
+        val attempt = SendAttempt(generateOtid, reuseTaken = true)
+        val failure = runCatching {
+            sendLocked(outgoing.text, outgoing.conversation, attempt)
+        }.exceptionOrNull()
+        if (failure == null) return attempt.acceptedId()
         if (failure is CancellationException) throw failure
-        return acceptedDespite(failure, ledger)
+        return acceptedDespite(failure, ledger, attempt)
     }
 
     /**
      * The send threw [failure]: the otid taken, when [ledger] shows the pipeline had already
      * accepted that send (the failure goes to [failedAfterAccept]); otherwise [failure] is rethrown.
      */
-    private fun acceptedDespite(failure: Throwable, ledger: SentRunLedger): SentMessageId {
-        val sent = taken?.let(::SentMessageId)?.takeIf(ledger::wasSent) ?: throw failure
+    private fun acceptedDespite(
+        failure: Throwable,
+        ledger: SentRunLedger,
+        attempt: SendAttempt,
+    ): SentMessageId {
+        val sent = attempt.takenId()?.takeIf(ledger::wasSent) ?: throw failure
         failedAfterAccept(failure)
         return sent
     }
+}
+
+private class SendAttempt(
+    private val generateOtid: () -> String,
+    private val reuseTaken: Boolean,
+) : SendIdentityBookkeeping {
+    private var taken: String? = null
+    private var refused = false
+
+    override fun nextOtid(): String = taken?.takeIf { reuseTaken } ?: generateOtid().also { taken = it }
+
+    override fun refuse(otid: String) {
+        if (otid == taken) refused = true
+    }
+
+    fun takenId(): SentMessageId? = taken?.let(::SentMessageId)
+
+    fun acceptedId(): SentMessageId? = takenId()?.takeUnless { refused }
 }
 
 /** A text to send and the conversation it goes to, as read in the caller's turn. */
