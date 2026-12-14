@@ -34,7 +34,8 @@ class ActiveTurnSession(
     private val deleted = mutableSetOf<ConversationId>()
     private val owners = mutableMapOf<ConversationId, ActiveTurnCoordinator>()
     private val openTools = mutableMapOf<Pair<ConversationId, ActiveTurnIdentity>, LinkedHashMap<String, String>>()
-    private val observedAliases = mutableMapOf<Pair<ConversationId, String>, ActiveTurnIdentity>()
+    private val serverAliases = mutableSetOf<Pair<ConversationId, String>>()
+    private val logicalTurns = mutableMapOf<Pair<ConversationId, String>, ActiveTurnIdentity>()
     /** Turns this owner shows only through the host's reports: their stream is gone, or this client never had it. */
     private val hostFollowed = mutableSetOf<Pair<ConversationId, ActiveTurnIdentity>>()
     private val serverRuns = MutableStateFlow<Map<Pair<ConversationId, ActiveTurnIdentity>, String>>(emptyMap())
@@ -125,14 +126,14 @@ class ActiveTurnSession(
             val (key, run) = report.keys() ?: return
             if (!acceptsScope(conversationId, agentId)) return
             val owner = owner(conversationId, agentId)
-            val known = observedAliases[conversationId to key]
+            val known = logicalTurns[conversationId to key]
             report.ended?.let { ended ->
                 known?.let { turn -> terminate(conversationId, turn, ended) }
                 return
             }
             val current = owner.state.value
             if (current.isRunning() && current.identity() != known) return
-            val turn = observedAliases.getOrPut(conversationId to key) { ActiveTurnIdentity(key, "runtime:$key") }
+            val turn = logicalTurns.getOrPut(conversationId to key) { ActiveTurnIdentity(key, "runtime:$key") }
             val scoped = conversationId to turn
             val shown = matchesActiveTurn(current, turn)
             if (bindsHostRun(shown, scoped in hostFollowed, scoped in serverRuns.value)) serverRuns.update { it + (scoped to run) }
@@ -149,14 +150,14 @@ class ActiveTurnSession(
             val (conversationId, agentId, payload) = event
             if (!acceptsScope(conversationId, agentId)) return
             val run = event.runId?.value?.takeIf(String::isNotBlank) ?: return
-            // The runtime draft exposes one run identity per turn; keep its namespace distinct from local sends.
-            val turn = observedAliases[conversationId to run]
-                ?: event.serverRunId?.value?.let { observedAliases[conversationId to it] }
-                ?: ActiveTurnIdentity(run, "runtime:$run")
-            observedAliases.getOrPut(conversationId to run) { turn }
+            // A server-only echo cannot start or finish a different logical command. After a
+            // host restart, a new command may legitimately bind that very same server run.
+            val key = conversationId to run
+            if (key !in logicalTurns && key in serverAliases) return
+            val turn = logicalTurns.getOrPut(key) { ActiveTurnIdentity(run, "runtime:$run") }
             val owner = owner(conversationId, agentId)
             event.serverRunId?.value?.takeIf(String::isNotBlank)?.let {
-                observedAliases.getOrPut(conversationId to it) { turn }
+                serverAliases += conversationId to it
                 serverRuns.update { runs -> runs + ((conversationId to turn) to it) }
             }
             if (!acceptsProgress(owner.state.value, turn, payload)) return

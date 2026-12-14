@@ -53,6 +53,27 @@ class ActiveTurnReattachTest {
     ) = onHostTurn(conversation, agentId, ActiveTurnHostReport(RunId(turn), run, ended))
 
     @Test
+    fun aRecycledServerRunBindsTheNewStreamWithoutRevivingThePreviousTurn() = runTest {
+        val session = session()
+        val owner = session.owner(conversation, agent)
+        session.lifecycle(RuntimeRunStatus.Started)
+        session.lifecycle(RuntimeRunStatus.Completed)
+        val next = ActiveTurnIdentity("next", "runtime:next")
+        session.onEvent(
+            ActiveTurnRuntimeEvent(
+                conversation, agent, RuntimeEventPayload.RunLifecycleChanged(RuntimeRunStatus.Started),
+                RunId(next.runId), server,
+            ),
+        )
+        session.lifecycle(RuntimeRunStatus.Cancelled)
+        assertEquals(next, owner.state.value.identity())
+        assertEquals(ActiveTurnPhase.Thinking, owner.state.value.phase)
+        assertEquals(server.value, session.serverRunId(conversation, next))
+        assertNull(session.serverRunId(conversation, own))
+        session.close()
+    }
+
+    @Test
     fun aLostStreamDetachesTheTurnAndTheHostsRecordReopensTheSameTurn() = runTest {
         val session = session()
         val owner = session.owner(conversation, agent)

@@ -81,11 +81,11 @@ internal class CapturedSelectedChatRuntime(
         }
         hooks.retire = { runtime.retire() }
         hooks.turns = turns
-        hooks.abort = { conversation, identity -> turns.serverRunId(conversation, identity)?.let { server ->
-            graph.channelTransport.activeTurnEvents?.abortExact(
-                agent, com.letta.mobile.runtime.ConversationId(conversation.value), com.letta.mobile.runtime.RunId(server),
-            ) == true
-        } ?: false }
+        hooks.abort = { conversation, identity ->
+            graph.channelTransport.activeTurnEvents?.let { source ->
+                com.letta.mobile.data.session.graph.abortSessionTurn(turns, source, agent, conversation, identity)
+            } ?: false
+        }
     }
 
     private val job = SupervisorJob(parent.coroutineContext[Job])
