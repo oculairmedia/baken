@@ -6,7 +6,7 @@ umask 077
 # Observe the committed log independently of the command responses. Only scratch hosts use this reader.
 if [[ ${1:-} == --snapshot ]]; then
   exec python3 - "$2" "$3" "$4" <<'PY'
-import hashlib, json, pathlib, sqlite3, sys
+import base64, hashlib, json, pathlib, sqlite3, sys
 import cbor2
 
 root = pathlib.Path(sys.argv[1]).resolve(strict=True)
@@ -44,7 +44,9 @@ if checkpoints and checkpoints[-1]:
                 data = file.read_bytes()
                 disk.append((path, digest(data), len(data)))
         result['installed'] = fingerprint(disk)
-history = (backend / 'conversations' / conversation / 'messages.jsonl').resolve()
+key = 'default:' + agent if conversation == 'default' else 'conversation:' + conversation
+encoded = base64.urlsafe_b64encode(key.encode()).rstrip(b'=').decode('ascii')
+history = (backend / 'conversations' / encoded / 'messages.jsonl').resolve()
 assert history.is_relative_to(backend)
 result['slow_answer'] = history.is_file() and 'MOVE_CHECK_DRAINED' in history.read_text()
 print(json.dumps(result))
