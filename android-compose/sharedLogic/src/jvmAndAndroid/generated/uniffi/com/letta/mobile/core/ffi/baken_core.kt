@@ -942,13 +942,23 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_address(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_append_feed(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_catalog_create_shell(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_catalog_documents(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_catalog_view_json(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_catalog_write_shell(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_checkpoint(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_connect(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_create_agent(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_flush(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_info(
     ): Int
@@ -1068,13 +1078,23 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_address(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_baken_core_fn_method_corenode_append_feed(`ptr`: Long,`agentId`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_baken_core_fn_method_corenode_catalog_create_shell(`ptr`: Long,
+    ): Long
     external fun uniffi_baken_core_fn_method_corenode_catalog_documents(`ptr`: Long,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_catalog_view_json(`ptr`: Long,`url`: RustBuffer.ByValue,
     ): Long
+    external fun uniffi_baken_core_fn_method_corenode_catalog_write_shell(`ptr`: Long,`key`: RustBuffer.ByValue,`valueJson`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_baken_core_fn_method_corenode_checkpoint(`ptr`: Long,`agentId`: RustBuffer.ByValue,
+    ): Long
     external fun uniffi_baken_core_fn_method_corenode_connect(`ptr`: Long,`peer`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_create_agent(`ptr`: Long,`agentId`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_baken_core_fn_method_corenode_flush(`ptr`: Long,`agentId`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_info(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1343,16 +1363,31 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_address() and 0xFFFF) != 28326) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_append_feed() and 0xFFFF) != 3888) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_create_shell() and 0xFFFF) != 8789) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_documents() and 0xFFFF) != 26204) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_view_json() and 0xFFFF) != 3191) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_write_shell() and 0xFFFF) != 57536) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_checkpoint() and 0xFFFF) != 58347) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_method_corenode_connect() and 0xFFFF) != 64041) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_create_agent() and 0xFFFF) != 10495) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_flush() and 0xFFFF) != 29928) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_info() and 0xFFFF) != 63776) {
@@ -1782,6 +1817,29 @@ public object FfiConverterULong: FfiConverter<ULong, Long> {
 
     override fun write(value: ULong, buf: ByteBuffer) {
         buf.putLong(value.toLong())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterLong: FfiConverter<Long, Long> {
+    override fun lift(value: Long): Long {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Long {
+        return buf.getLong()
+    }
+
+    override fun lower(value: Long): Long {
+        return value
+    }
+
+    override fun allocationSize(value: Long) = 8UL
+
+    override fun write(value: Long, buf: ByteBuffer) {
+        buf.putLong(value)
     }
 }
 
@@ -2341,6 +2399,24 @@ public interface CoreNodeInterface {
     fun `address`(): PeerAddress
     
     /**
+     * Append one verbatim JSON object to the held agent's conversation feed.
+     *
+     * # Errors
+     *
+     * Invalid input, a stopped node, a fenced writer or a journal failure.
+     */
+    suspend fun `appendFeed`(`agentId`: kotlin.String, `entry`: FeedAppendRequest): kotlin.ULong
+    
+    /**
+     * Create the single shell document on the genesis node. Returns its URL on retry.
+     *
+     * # Errors
+     *
+     * A stopped node, missing grants, or a catalog failure.
+     */
+    suspend fun `catalogCreateShell`(): kotlin.String
+    
+    /**
      * The documents the node's catalog registry lists.
      *
      * # Errors
@@ -2359,6 +2435,24 @@ public interface CoreNodeInterface {
      * [`CoreError::Catalog`] for a document the node does not hold.
      */
     suspend fun `catalogViewJson`(`url`: kotlin.String): kotlin.String
+    
+    /**
+     * Write or delete a shell entry through the current root and return the new document revision.
+     *
+     * # Errors
+     *
+     * A stopped node, missing grants, an invalid entry or an unavailable shell.
+     */
+    suspend fun `catalogWriteShell`(`key`: kotlin.String, `valueJson`: kotlin.String?): kotlin.Long
+    
+    /**
+     * Flush changes and append a checkpoint containing the current feed heads.
+     *
+     * # Errors
+     *
+     * A stopped node, a fenced writer, or a projection, log or store failure.
+     */
+    suspend fun `checkpoint`(`agentId`: kotlin.String): LogPosition
     
     /**
      * Keeps a session with `peer` (the agent logs and the catalog), redialling with backoff for
@@ -2386,6 +2480,15 @@ public interface CoreNodeInterface {
      * [`CoreError::Projection`], [`CoreError::Store`] or [`CoreError::Log`].
      */
     suspend fun `createAgent`(`agentId`: kotlin.String)
+    
+    /**
+     * Flush local changes and return the resulting canonical tip.
+     *
+     * # Errors
+     *
+     * A stopped node, a fenced writer, or a projection, log or store failure.
+     */
+    suspend fun `flush`(`agentId`: kotlin.String): LogPosition
     
     /**
      * node.info v1 for this node.
@@ -2724,6 +2827,64 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
 
     
     /**
+     * Append one verbatim JSON object to the held agent's conversation feed.
+     *
+     * # Errors
+     *
+     * Invalid input, a stopped node, a fenced writer or a journal failure.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `appendFeed`(`agentId`: kotlin.String, `entry`: FeedAppendRequest) : kotlin.ULong {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_append_feed(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`agentId`),
+        FfiConverterTypeFeedAppendRequest.lower(`entry`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterULong.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Create the single shell document on the genesis node. Returns its URL on retry.
+     *
+     * # Errors
+     *
+     * A stopped node, missing grants, or a catalog failure.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `catalogCreateShell`() : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_catalog_create_shell(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * The documents the node's catalog registry lists.
      *
      * # Errors
@@ -2776,6 +2937,65 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
         { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterString.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Write or delete a shell entry through the current root and return the new document revision.
+     *
+     * # Errors
+     *
+     * A stopped node, missing grants, an invalid entry or an unavailable shell.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `catalogWriteShell`(`key`: kotlin.String, `valueJson`: kotlin.String?) : kotlin.Long {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_catalog_write_shell(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`key`),
+        FfiConverterOptionalString.lower(`valueJson`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_i64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_i64(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_i64(future) },
+        // lift function
+        { FfiConverterLong.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Flush changes and append a checkpoint containing the current feed heads.
+     *
+     * # Errors
+     *
+     * A stopped node, a fenced writer, or a projection, log or store failure.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `checkpoint`(`agentId`: kotlin.String) : LogPosition {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_checkpoint(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`agentId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeLogPosition.lift(it) },
         // Error FFI converter
         CoreException.ErrorHandler,
     )
@@ -2845,6 +3065,35 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
         // lift function
         { },
         
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Flush local changes and return the resulting canonical tip.
+     *
+     * # Errors
+     *
+     * A stopped node, a fenced writer, or a projection, log or store failure.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `flush`(`agentId`: kotlin.String) : LogPosition {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_flush(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`agentId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeLogPosition.lift(it) },
         // Error FFI converter
         CoreException.ErrorHandler,
     )
@@ -6128,6 +6377,77 @@ public object FfiConverterTypeCatalogDocument: FfiConverterRustBuffer<CatalogDoc
 
 
 /**
+ * One conversation feed entry. The actor assigns its sequence and maintains the journal index.
+ */
+data class FeedAppendRequest (
+    /**
+     * Conversation whose journal receives this entry.
+     */
+    var `conversationId`: kotlin.String
+    , 
+    /**
+     * Turn identifier.
+     */
+    var `turn`: kotlin.String
+    , 
+    /**
+     * Feed v1 entry kind.
+     */
+    var `kind`: kotlin.String
+    , 
+    /**
+     * Original JSON bytes.
+     */
+    var `entry`: kotlin.ByteArray
+    , 
+    /**
+     * Earlier cumulative snapshot this entry replaces, when present.
+     */
+    var `replacesFeedSeq`: kotlin.ULong?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFeedAppendRequest: FfiConverterRustBuffer<FeedAppendRequest> {
+    override fun read(buf: ByteBuffer): FeedAppendRequest {
+        return FeedAppendRequest(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterOptionalULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FeedAppendRequest) = (
+            FfiConverterString.allocationSize(value.`conversationId`) +
+            FfiConverterString.allocationSize(value.`turn`) +
+            FfiConverterString.allocationSize(value.`kind`) +
+            FfiConverterByteArray.allocationSize(value.`entry`) +
+            FfiConverterOptionalULong.allocationSize(value.`replacesFeedSeq`)
+    )
+
+    override fun write(value: FeedAppendRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`conversationId`, buf)
+            FfiConverterString.write(value.`turn`, buf)
+            FfiConverterString.write(value.`kind`, buf)
+            FfiConverterByteArray.write(value.`entry`, buf)
+            FfiConverterOptionalULong.write(value.`replacesFeedSeq`, buf)
+    }
+}
+
+
+
+/**
  * A constellation's founding op.
  */
 data class GenesisRequest (
@@ -6264,6 +6584,53 @@ public object FfiConverterTypeGrantRequest: FfiConverterRustBuffer<GrantRequest>
             FfiConverterSequenceString.write(value.`capsAdd`, buf)
             FfiConverterSequenceString.write(value.`capsRemove`, buf)
             FfiConverterULong.write(value.`tsMs`, buf)
+    }
+}
+
+
+
+/**
+ * The canonical position after flushing or checkpointing a held agent.
+ */
+data class LogPosition (
+    /**
+     * Sequence in the agent's log.
+     */
+    var `seq`: kotlin.ULong
+    , 
+    /**
+     * Hash of the signed entry, hex.
+     */
+    var `hash`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLogPosition: FfiConverterRustBuffer<LogPosition> {
+    override fun read(buf: ByteBuffer): LogPosition {
+        return LogPosition(
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LogPosition) = (
+            FfiConverterULong.allocationSize(value.`seq`) +
+            FfiConverterString.allocationSize(value.`hash`)
+    )
+
+    override fun write(value: LogPosition, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`seq`, buf)
+            FfiConverterString.write(value.`hash`, buf)
     }
 }
 

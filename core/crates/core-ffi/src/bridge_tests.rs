@@ -969,3 +969,131 @@ async fn a_member_revoked_at_runtime_is_tombstoned_and_learns_it() {
     a.stop().await.expect("stop a");
     b.stop().await.expect("stop b");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn read_only_members_cannot_publish_catalog_entries_or_append_feed() {
+    let home = constellation();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let member = sign_add_member_op(
+        vec![1; 32],
+        AddMemberRequest {
+            constellation: home.id.clone(),
+            parents: vec![home.id.clone()],
+            subject: node_id_of_secret_key(vec![2; 32]).expect("id"),
+            preset: MemberPreset::ReadOnly,
+            name: None,
+            ts_ms: 2,
+        },
+    )
+    .expect("read-only member");
+    let reader = CoreNode::new(
+        options(dir.path(), &home.id, vec![home.genesis, member.envelope]),
+        Transport::InProcess {
+            network: InProcessNetwork::new(),
+        },
+        Arc::new(ReadyHost::default()),
+        Hooks::new(2),
+    )
+    .expect("node");
+    reader.start().await.expect("start");
+    assert!(matches!(
+        reader
+            .catalog_write_shell("key".into(), Some("true".into()))
+            .await,
+        Err(CoreError::Refused { .. })
+    ));
+    assert!(matches!(
+        reader.append_feed("agent".into(), feed_request()).await,
+        Err(CoreError::Refused { .. })
+    ));
+    reader.stop().await.expect("stop");
+}
+
+fn feed_request() -> crate::FeedAppendRequest {
+    crate::FeedAppendRequest {
+        conversation_id: "conv-feed".into(),
+        turn: "turn-1".into(),
+        kind: "turn_closed".into(),
+        entry: br#"{"type":"turn_closed","turn":"turn-1"}"#.to_vec(),
+        replaces_feed_seq: None,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn feed_and_checkpoint_require_ownership_and_advance_the_log() {
+    const AGENT: &str = "agent-feed";
+    let pair = move_pair(AGENT, None).await;
+    assert!(matches!(
+        pair.b.append_feed(AGENT.into(), feed_request()).await,
+        Err(CoreError::Refused { .. })
+    ));
+    assert!(matches!(
+        pair.b.flush(AGENT.into()).await,
+        Err(CoreError::Refused { .. })
+    ));
+    assert!(matches!(
+        pair.b.checkpoint(AGENT.into()).await,
+        Err(CoreError::Refused { .. })
+    ));
+    let before = pair.a.flush(AGENT.into()).await.expect("initial tip");
+    let mut bad = feed_request();
+    bad.entry = vec![0xff];
+    assert!(matches!(
+        pair.a.append_feed(AGENT.into(), bad).await,
+        Err(CoreError::InvalidArgument { .. })
+    ));
+    let seq = pair
+        .a
+        .append_feed(AGENT.into(), feed_request())
+        .await
+        .expect("append");
+    assert_eq!(seq, 1);
+    let tip = pair.a.checkpoint(AGENT.into()).await.expect("checkpoint");
+    assert!(tip.seq >= before.seq + 2);
+    assert_eq!(tip.hash.len(), 64);
+    assert_ne!(tip.hash, before.hash);
+    pair.a.stop().await.expect("stop a");
+    pair.b.stop().await.expect("stop b");
+    assert!(matches!(
+        pair.a.flush(AGENT.into()).await,
+        Err(CoreError::NotRunning)
+    ));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_genesis_creates_the_shell_and_entries_round_trip_through_the_catalog() {
+    let pair = move_pair("agent-shell", None).await;
+    assert!(matches!(
+        pair.b.catalog_create_shell().await,
+        Err(CoreError::Refused { .. })
+    ));
+    let (first, retry) = tokio::join!(pair.a.catalog_create_shell(), pair.a.catalog_create_shell());
+    let url = first.expect("create shell");
+    assert_eq!(retry.expect("reuse shell"), url);
+    let key = "ui_density".to_owned();
+    assert!(
+        pair.a
+            .catalog_write_shell(key.clone(), Some("{".into()))
+            .await
+            .is_err()
+    );
+    let rev = pair
+        .a
+        .catalog_write_shell(key.clone(), Some("42".into()))
+        .await
+        .expect("set");
+    let json = pair.a.catalog_view_json(url.clone()).await.expect("view");
+    let view: serde_json::Value = serde_json::from_str(&json).expect("shell JSON");
+    assert_eq!(view["entries"][key.as_str()]["valueJson"], "42");
+    let deleted = pair
+        .a
+        .catalog_write_shell(key.clone(), None)
+        .await
+        .expect("remove");
+    assert!(deleted > rev);
+    let json = pair.a.catalog_view_json(url).await.expect("view");
+    let view: serde_json::Value = serde_json::from_str(&json).expect("shell JSON");
+    assert!(view["entries"].get(key.as_str()).is_none());
+    pair.a.stop().await.expect("stop a");
+    pair.b.stop().await.expect("stop b");
+}

@@ -22,8 +22,8 @@ use crate::error::CoreError;
 use crate::hooks::{HostAdapter, PlatformEvents, PlatformHooks, RuntimeHost};
 use crate::ops::{SignedMembershipOp, decode_envelopes};
 use crate::records::{
-    CatalogDocument, MembershipView, NodeEvent, NodeInfo, NodeOptions, PeerAddress,
-    PlacementStatus, parse_hex32, parse_node_id,
+    CatalogDocument, FeedAppendRequest, LogPosition, MembershipView, NodeEvent, NodeInfo,
+    NodeOptions, PeerAddress, PlacementStatus, parse_hex32, parse_node_id,
 };
 use crate::stream::{
     CatalogEvent, CatalogEventListener, MembershipListener, NodeEventListener, TaskHandle, forward,
@@ -648,5 +648,80 @@ impl CoreNode {
         })
         .await??;
         Ok(epoch.n)
+    }
+}
+
+#[uniffi::export]
+impl CoreNode {
+    /// Append one verbatim JSON object to the held agent's conversation feed.
+    ///
+    /// # Errors
+    ///
+    /// Invalid input, a stopped node, a fenced writer or a journal failure.
+    pub async fn append_feed(
+        &self,
+        agent_id: String,
+        entry: FeedAppendRequest,
+    ) -> Result<u64, CoreError> {
+        let running = self.current()?;
+        let entry = entry.try_into()?;
+        let handle = running.node.agent(&AgentId::new(agent_id));
+        Ok(hop(
+            &running.runtime,
+            async move { handle.append_feed(entry).await },
+        )
+        .await??)
+    }
+
+    /// Flush local changes and return the resulting canonical tip.
+    ///
+    /// # Errors
+    ///
+    /// A stopped node, a fenced writer, or a projection, log or store failure.
+    pub async fn flush(&self, agent_id: String) -> Result<LogPosition, CoreError> {
+        let running = self.current()?;
+        let handle = running.node.agent(&AgentId::new(agent_id));
+        let pos = hop(&running.runtime, async move { handle.flush().await }).await??;
+        Ok(LogPosition {
+            seq: pos.seq,
+            hash: hex::encode(pos.hash.as_bytes()),
+        })
+    }
+
+    /// Flush changes and append a checkpoint containing the current feed heads.
+    ///
+    /// # Errors
+    ///
+    /// A stopped node, a fenced writer, or a projection, log or store failure.
+    pub async fn checkpoint(&self, agent_id: String) -> Result<LogPosition, CoreError> {
+        let running = self.current()?;
+        let handle = running.node.agent(&AgentId::new(agent_id));
+        let pos = hop(&running.runtime, async move { handle.checkpoint().await }).await??;
+        Ok(LogPosition {
+            seq: pos.seq,
+            hash: hex::encode(pos.hash.as_bytes()),
+        })
+    }
+
+    /// Create the single shell document on the genesis node. Returns its URL on retry.
+    ///
+    /// # Errors
+    ///
+    /// A stopped node, missing grants, or a catalog failure.
+    pub async fn catalog_create_shell(&self) -> Result<String, CoreError> {
+        Ok(self.current()?.node.create_shell().await?.to_string())
+    }
+
+    /// Write or delete a shell entry through the current root and return the new document revision.
+    ///
+    /// # Errors
+    ///
+    /// A stopped node, missing grants, an invalid entry or an unavailable shell.
+    pub async fn catalog_write_shell(
+        &self,
+        key: String,
+        value_json: Option<String>,
+    ) -> Result<i64, CoreError> {
+        Ok(self.current()?.node.write_shell(key, value_json).await?)
     }
 }
