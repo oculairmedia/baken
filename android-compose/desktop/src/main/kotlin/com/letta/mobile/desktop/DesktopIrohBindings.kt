@@ -14,7 +14,7 @@ import com.letta.mobile.data.model.SubagentEntry
 import com.letta.mobile.data.node.embedded.embeddedNodeConnectConfig
 import com.letta.mobile.data.node.embedded.embeddedNodeTransport
 import com.letta.mobile.desktop.chat.DesktopAppServerRuntimeConfig
-import com.letta.mobile.desktop.chat.desktopCanvasToolRegistry
+import com.letta.mobile.desktop.chat.desktopEmbeddedTools
 import com.letta.mobile.desktop.runtime.DesktopBundledRuntimeNode
 import com.letta.mobile.desktop.runtime.DesktopLocalNodeRoute
 import com.letta.mobile.data.session.pins.pinSource
@@ -62,7 +62,7 @@ internal fun shouldAttachLocalNode(config: LettaConfig): Boolean =
     DesktopLocalNodeRoute.attaches(config, DesktopAppServerRuntimeConfig.fromProcess().serverUrl)
 
 private fun localNodeTransport(sessionScope: CoroutineScope, canvasSessions: CanvasSessionRegistry): IrohChannelTransport {
-    DesktopBundledRuntimeNode.tools = { desktopCanvasToolRegistry(isIroh = false, canvasSessions) }
+    DesktopBundledRuntimeNode.tools = { desktopEmbeddedTools(canvasSessions) }
     return embeddedNodeTransport(DesktopBundledRuntimeNode.carrier, DESKTOP_DEVICE_ID, sessionScope)
 }
 

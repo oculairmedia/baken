@@ -42325,6 +42325,10 @@ public final class com/letta/mobile/data/node/host/NodeHostBindings$DefaultImpls
 	public static fun toolsSocket (Lcom/letta/mobile/data/node/host/NodeHostBindings;Lcom/letta/mobile/data/meridian/socket/MeridianToolsConfig;Lcom/letta/mobile/data/controller/extras/ExternalToolRegistry;Lkotlin/jvm/functions/Function1;)Lcom/letta/mobile/data/node/NodeToolsSocket;
 }
 
+public final class com/letta/mobile/data/node/host/NodeHostBindingsKt {
+	public static final fun embeddedHostTools (Lcom/letta/mobile/data/node/host/AgentMessagingBinding;Ljava/util/List;)Lcom/letta/mobile/data/controller/extras/ExternalToolRegistry;
+}
+
 public final class com/letta/mobile/data/node/host/NodeHostOs : java/lang/Enum {
 	public static final field Companion Lcom/letta/mobile/data/node/host/NodeHostOs$Companion;
 	public static final field LINUX Lcom/letta/mobile/data/node/host/NodeHostOs;

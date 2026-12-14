@@ -1,13 +1,21 @@
 package com.letta.mobile.data.node.host
 
+import com.letta.mobile.data.controller.extras.ExternalToolCaller
+import com.letta.mobile.data.controller.extras.ExternalToolResult
+import com.letta.mobile.data.controller.extras.CustomIrohMessagingTool
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
+import com.letta.mobile.data.controller.extras.HostExternalTool
 import com.letta.mobile.data.controller.extras.IrohCliRunner
 import com.letta.mobile.data.meridian.socket.MeridianToolsConfig
 import com.letta.mobile.data.meridian.socket.MeridianToolsEndpoint
 import com.letta.mobile.data.meridian.socket.MeridianToolsTransport
 import com.letta.mobile.data.node.NodeToolsSocket
 import com.letta.mobile.data.subagents.AppServerProcessIdentity
+import com.letta.mobile.data.transport.iroh.HostEndpointAddressStore
+import java.io.File
 import java.nio.file.Path
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /** The operating systems a node has its own bindings for. */
 enum class NodeHostOs {
@@ -44,7 +52,7 @@ sealed interface AppServerProcessSource {
 }
 
 /**
- * How a host offers `agent_message_send`: the `meridian` [binary] the tool names, and the [runner]
+ * How a host sends through `agent_mailbox`: the `meridian` [binary] the tool names, and the [runner]
  * that sends (null runs the binary as a subprocess).
  */
 class AgentMessagingBinding(
@@ -53,6 +61,40 @@ class AgentMessagingBinding(
     /** The runner the tool sends with; null uses the platform's subprocess runner. */
     val runner: IrohCliRunner?,
 )
+
+/** Only advertise an in-process sender after a host publishes its address. */
+fun AgentMessagingBinding?.embeddedHostTools(tools: List<HostExternalTool>): ExternalToolRegistry =
+    embeddedHostTools(tools, AgentMessageDelivery.defaultAddressStore())
+
+internal fun AgentMessagingBinding?.embeddedHostTools(
+    tools: List<HostExternalTool>,
+    book: File,
+): ExternalToolRegistry {
+    val sender = this?.runner ?: return ExternalToolRegistry.hostTools(tools)
+    if (!HostEndpointAddressStore(book).hasPublishedHost()) return ExternalToolRegistry.hostTools(tools)
+    val mailbox = CustomIrohMessagingTool(binary = binary, addressStore = book.path, runner = sender)
+    return ExternalToolRegistry.hostTools(tools + EmbeddedMailbox(mailbox))
+}
+
+/** Only an owned runtime can supply the sender. The embedded node binds no mailbox reader. */
+private class EmbeddedMailbox(private val delegate: CustomIrohMessagingTool) : HostExternalTool {
+    override val name = delegate.name
+    override val description = "Send an agent mailbox message as the current agent using operation send."
+    override val inputSchema = delegate.inputSchema
+    override val capability = delegate.capability
+
+    private fun unverified() = ExternalToolResult.Error("A verified runtime caller is required")
+
+    override suspend fun invoke(input: JsonObject, agent: String?): ExternalToolResult = unverified()
+
+    override suspend fun invoke(input: JsonObject, caller: ExternalToolCaller): ExternalToolResult {
+        if (!caller.isVerified || caller.agentId.isNullOrBlank()) return unverified()
+        if (input["operation"] != JsonPrimitive("send")) {
+            return ExternalToolResult.Error("Only send is available on this host")
+        }
+        return delegate.invoke(input, caller.agentId)
+    }
+}
 
 /**
  * The platform-specific parts of a node, chosen once per process by OS ([forOs], [current]). Each

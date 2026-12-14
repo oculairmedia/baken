@@ -100,8 +100,17 @@ class HostEndpointAddressStore(
      */
     private fun readHostRecord(): HostRecord? {
         if (!file.exists()) return null
-        return file.readLines()
-            .firstNotNullOfOrNull(::parseHostLine)
+        return file.useLines { it.firstNotNullOfOrNull(::parseHostLine) }
+    }
+
+    /** A sender can only be offered once this host has published a usable endpoint id. */
+    internal fun hasPublishedHost(): Boolean = try {
+        val id = readHostRecord()?.wire?.substringBefore('@')?.trim()
+        id != null && id.length == 64 && id.all { it.digitToIntOrNull(16) != null }
+    } catch (_: java.io.IOException) {
+        false
+    } catch (_: SecurityException) {
+        false
     }
 
     private fun parseHostLine(line: String): HostRecord? {
