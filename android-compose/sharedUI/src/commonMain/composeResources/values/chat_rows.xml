@@ -272,6 +272,7 @@
     <string name="rows_tool_card_show_instructions">Show instructions</string>
     <string name="rows_tool_card_section_message">Message</string>
     <string name="rows_report_agent">Agent</string>
+    <string name="rows_report_blocked">blocked</string>
     <string name="rows_report_completed">completed</string>
     <string name="rows_report_failed">failed</string>
     <string name="rows_report_running">running</string>
@@ -280,6 +281,7 @@
     <string name="rows_tool_card_fact_status">Status</string>
     <string name="rows_tool_card_fact_agent_id">Agent id</string>
     <string name="rows_tool_card_fact_session_id">Session id</string>
+    <string name="rows_tool_card_fact_conversation_id">Conversation id</string>
     <string name="rows_tool_card_fact_task_id">Task id</string>
     <string name="rows_tool_card_fact_transcript">Transcript</string>
     <string name="rows_tool_card_section_report">Report</string>

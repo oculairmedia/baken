@@ -1,6 +1,13 @@
 package com.letta.mobile.ui.shell.workspace
 
+import com.letta.mobile.ui.browser.BrowserPaneControls
+import com.letta.mobile.ui.browser.BrowserToolbarActions
+import com.letta.mobile.ui.browser.BrowserToolbarState
+import com.letta.mobile.ui.browser.isBrowserUrl
+
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -17,7 +24,12 @@ internal actual fun browserPaneSupported(): Boolean =
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-internal actual fun BrowserPane(url: String, modifier: Modifier, onClose: (() -> Unit)?) {
+internal actual fun BrowserPane(
+    url: String,
+    modifier: Modifier,
+    onClose: (() -> Unit)?,
+    controls: BrowserPaneControls,
+) {
     key(url) {
         val navigation = remember { BrowserPaneNavigation() }
         navigation.Bind(onClose)
@@ -29,15 +41,52 @@ internal actual fun BrowserPane(url: String, modifier: Modifier, onClose: (() ->
                     settings.allowContentAccess = false
                     // Dashboards run scripts in this separate profile, without a native plugin bridge.
                     settings.javaScriptEnabled = true
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                            !isBrowserUrl(request.url.toString())
-                    }
+                    webViewClient = BrowserPaneClient(controls)
                     navigation.attach(this, url)
                 }
             },
             modifier = modifier,
+            update = { view -> controls.bind(view.toolbarState(), view.toolbarActions()) },
             onRelease = navigation::release,
         )
     }
 }
+
+private class BrowserPaneClient(private val controls: BrowserPaneControls) : WebViewClient() {
+    private var error: String? = null
+
+    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+        !isBrowserUrl(request.url.toString())
+
+    override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+        error = null
+        controls.bind(view.toolbarState(isLoading = true), view.toolbarActions())
+    }
+
+    override fun onPageFinished(view: WebView, url: String?) {
+        controls.bind(view.toolbarState(error = error), view.toolbarActions())
+    }
+
+    override fun onReceivedError(view: WebView, request: WebResourceRequest, receivedError: WebResourceError) {
+        if (request.isForMainFrame) {
+            error = receivedError.description.toString()
+            controls.bind(view.toolbarState(error = error), view.toolbarActions())
+        }
+    }
+}
+
+private fun WebView.toolbarState(isLoading: Boolean = progress < 100, error: String? = null) = BrowserToolbarState(
+    currentUrl = url.orEmpty(),
+    canGoBack = canGoBack(),
+    canGoForward = canGoForward(),
+    isLoading = isLoading,
+    error = error,
+)
+
+private fun WebView.toolbarActions() = BrowserToolbarActions(
+    back = ::goBack,
+    forward = ::goForward,
+    reload = ::reload,
+    stop = ::stopLoading,
+    navigate = ::loadUrl,
+)
