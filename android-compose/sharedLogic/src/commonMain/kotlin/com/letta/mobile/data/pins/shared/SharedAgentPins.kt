@@ -99,12 +99,13 @@ class SharedAgentPins(
     suspend fun refresh(): AgentPinsState {
         if (!supported) return mutableState.updateAndGet { it.copy(supported = false, live = false) }
         mutableState.update { it.copy(supported = true) }
+        val beforeRead = mutableState.value.snapshot
         val read = request(AgentPinsWire.GET, JsonObject(emptyMap()))
         if (read == null) {
             mutableState.update { it.copy(live = false) }
             return mutableState.value
         }
-        adopt(read, live = true)
+        adopt(read, live = true, beforeRead = beforeRead)
         return mutableState.value
     }
 
@@ -181,11 +182,12 @@ class SharedAgentPins(
         adopt(pushed, live = mutableState.value.live)
     }
 
-    /** Takes [snapshot] unless a newer one is already shown live. */
-    private fun adopt(snapshot: AgentPinsSnapshot, live: Boolean) {
+    /** A push received during reconnect outranks the older read, even before the link is marked live. */
+    private fun adopt(snapshot: AgentPinsSnapshot, live: Boolean, beforeRead: AgentPinsSnapshot? = null) {
         mutableState.update { current ->
             val shown = current.snapshot
-            val keep = shown != null && current.live && shown.revision > snapshot.revision
+            val fresh = current.live || shown !== beforeRead
+            val keep = shown != null && fresh && shown.revision > snapshot.revision
             current.copy(snapshot = if (keep) shown else snapshot, live = live || current.live, error = null)
         }
     }
@@ -200,8 +202,13 @@ class SharedAgentPins(
         return snapshot
     }
 
-    private fun decode(element: JsonElement): AgentPinsSnapshot? =
-        runCatching { LettaJson.wire.decodeFromJsonElement(AgentPinsSnapshot.serializer(), element) }.getOrNull()
+    private fun decode(element: JsonElement): AgentPinsSnapshot? {
+        val frame = element as? JsonObject ?: return null
+        // Defaults in the persistence DTO must not turn a partial response into an authoritative clear.
+        if ("revision" !in frame || AgentPinsWire.AGENT_IDS !in frame) return null
+        return runCatching { LettaJson.wire.decodeFromJsonElement(AgentPinsSnapshot.serializer(), frame) }
+            .getOrNull()?.takeIf { it.revision >= 0 && it.agentIds.size <= AgentPinsWire.MAX_PINS }
+    }
 
     private fun idsJson(ids: List<AgentId>) = JsonArray(ids.map { JsonPrimitive(it.value) })
 

@@ -2,6 +2,8 @@ package com.letta.mobile.data.home
 
 import androidx.compose.runtime.Immutable
 import com.letta.mobile.data.model.ParsedSearchMessage
+import com.letta.mobile.data.objectverbs.ObjectRef
+import com.letta.mobile.data.objectverbs.binding.AgentPinSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -237,7 +239,12 @@ class HomePageController(
     }
 
     override fun reorderPins(keys: List<String>) {
-        pins.setOrder(keys)
+        val agents = keys.mapNotNull(HomePinnedItem::parseAgentKey).map { ObjectRef("agent", it) }
+        if (!editAgents { it.reorder(agents) }) {
+            pins.setOrder(keys)
+        } else {
+            pins.setOrder(keys.filter { HomePinnedItem.parseAgentKey(it) == null })
+        }
     }
 
     override fun setShortcutPinned(shortcut: HomeShortcut, pinned: Boolean) {
@@ -245,7 +252,19 @@ class HomePageController(
     }
 
     override fun setAgentPinned(agentId: String, pinned: Boolean) {
-        pins.setPinned(HomePinnedItem.agentKey(agentId), pinned)
+        if (!editAgents { it.setPinned(ObjectRef("agent", agentId), pinned) }) {
+            pins.setPinned(HomePinnedItem.agentKey(agentId), pinned)
+        }
+    }
+
+    private fun editAgents(edit: suspend (AgentPinSource) -> Boolean): Boolean {
+        val binding = objectPins ?: return false
+        val session = binding.agentSession.value ?: return false
+        if (session.agents.value == null) return false
+        scope.launch {
+            if (binding.agentSession.value === session && binding.source.value == session.namespace) edit(session)
+        }
+        return true
     }
 
     override fun close() {

@@ -280,7 +280,8 @@ private fun StatsTrend(tiles: List<HomeStatTile>) {
 
 @Composable
 private fun StatsMenu(page: HomePageScope) {
-    if (!page.state.canCustomizePins) return
+    if (!page.state.pinsLoaded) return
+    if (!page.state.hasPinTiles && !page.hasAgentPinSource()) return
     var open by remember { mutableStateOf(false) }
     Box {
         LettaIconButton(
@@ -297,8 +298,8 @@ private fun StatsMenu(page: HomePageScope) {
 }
 
 /** The pinned-tile editor has something to show: pins, or shortcuts the user could still pin. */
-private val HomePageState.canCustomizePins: Boolean
-    get() = pinsLoaded && (pinnedItems.isNotEmpty() || unpinnedShortcuts.isNotEmpty())
+internal val HomePageState.hasPinTiles: Boolean
+    get() = pinnedItems.isNotEmpty() || unpinnedShortcuts.isNotEmpty()
 
 // endregion
 

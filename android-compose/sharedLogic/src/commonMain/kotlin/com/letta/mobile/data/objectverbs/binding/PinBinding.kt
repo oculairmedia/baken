@@ -12,23 +12,63 @@ import com.letta.mobile.data.pins.PinJournal
 import com.letta.mobile.data.pins.ScopedObjectRef
 import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.data.flow.DerivedStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+/** Session actions exposed to object lenses without a dependency on a particular transport. */
+interface AgentPinSource {
+    val namespace: String
+    val agents: StateFlow<List<ObjectRef>?>
+    val local: StateFlow<Boolean>
+    suspend fun run()
+    fun useLocal(agents: List<ObjectRef>)
+    fun followHost()
+    suspend fun setPinned(agent: ObjectRef, pinned: Boolean): Boolean
+    suspend fun reorder(order: List<ObjectRef>): Boolean
+}
+
 /** One trusted session's view of the device store. No legacy entry is assigned to this source. */
 class PinBinding(val store: DevicePinStore, val source: StateFlow<String?>) {
+    private val owner = MutableStateFlow<AgentPinSource?>(null)
+
+    /** The active host generation for agent pins. Other object kinds always use the device journal. */
+    val agentSession = owner.asStateFlow()
+
+    /** Run exactly as long as the shell owns this connection. */
+    suspend fun followAgents(session: AgentPinSource) {
+        if (session.namespace != source.value) return
+        owner.value = session
+        try {
+            session.run()
+        } finally {
+            owner.compareAndSet(session, null)
+        }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val agentChanges = owner.flatMapLatest { it?.agents ?: flowOf(null) }
+
+    private fun agents(namespace: String?): List<ObjectRef>? =
+        owner.value?.takeIf { it.namespace == namespace }?.agents?.value
+
     val registry: VerbRegistry
         get() {
             val namespace = source.value
-            return VerbRegistry(CoreVerbProvider(store, { namespace }) { ref ->
-                source.value == namespace && LegacyPinSources.objectRef("${ref.kind}:${ref.id}") == ref
-            })
+            val session = owner.value
+            val core = CoreVerbProvider(store, { namespace }) { ref ->
+                source.value == namespace && owner.value === session && LegacyPinSources.objectRef("${ref.kind}:${ref.id}") == ref
+            }
+            core.agentRefs = { agents(namespace) }
+            return VerbRegistry(core)
         }
     val references: StateFlow<List<ObjectRef>> = DerivedStateFlow(
-        combine(store.journal, source) { journal, namespace -> visible(journal, namespace) },
+        combine(store.journal, source, agentChanges) { journal, namespace, _ -> visible(journal, namespace) },
         { visible(store.journal.value, source.value) },
     )
 
@@ -48,8 +88,17 @@ class PinBinding(val store: DevicePinStore, val source: StateFlow<String?>) {
         else -> source.value?.let { ScopedObjectRef(it, ref) }
     }
 
-    private fun visible(journal: PinJournal, namespace: String?): List<ObjectRef> = journal.pins
-        .filter { it.source == namespace || it.source == ScopedObjectRef.DEVICE_SOURCE }.map { it.objectRef }
+    private fun visible(journal: PinJournal, namespace: String?): List<ObjectRef> {
+        val local = journal.pins.filter { it.source == namespace || it.source == ScopedObjectRef.DEVICE_SOURCE }.map { it.objectRef }
+        val remote = agents(namespace) ?: return local
+        val remaining = remote.iterator()
+        return buildList {
+            for (ref in local) {
+                if (ref.kind != "agent") add(ref) else if (remaining.hasNext()) add(remaining.next())
+            }
+            remaining.forEach { add(it) }
+        }
+    }
 }
 
 /**
