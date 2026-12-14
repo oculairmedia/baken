@@ -8,8 +8,40 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+
+/** Retain only protocol codes and finding categories. A peer's arbitrary strings stay out of CI. */
+internal class MoveRefusal(frame: JsonObject) : Exception() {
+    val reason = (frame["reason"] as? JsonPrimitive)?.contentOrNull?.takeIf { it in reasons }
+        ?: (frame["error"] as? JsonPrimitive)?.contentOrNull?.takeIf { it in reasons }
+        ?: "unknown_refusal"
+    val findings = (frame["detail"] as? JsonArray).orEmpty().map { item ->
+        val detail = (item as? JsonPrimitive)?.contentOrNull.orEmpty()
+        val rule = detail.substringBefore(':').takeIf { it in rules }
+        val field = detail.substringAfterLast(':').takeIf { it in fields }
+        when {
+            rule != null -> listOfNotNull(rule, field).joinToString(":")
+            detail.startsWith("profile/") -> "profile"
+            else -> "path_or_other"
+        }
+    }.distinct().sorted()
+
+    private companion object {
+        val reasons = setOf(
+            "move_aborted", "not_holder", "unknown_target", "core_off", "invalid_params", "refused",
+            "prepare_timeout", "quiesce_timeout", "top_up_timeout", "verify_timeout", "checkpoint_failed",
+            "checkpoint_timeout", "verify_failed", "peer_aborted", "fenced", "not_eligible", "bad_epoch",
+            "store_format", "runtime_parity", "missing_profiles", "h1_violations", "path_conflicts", "no_replica",
+        )
+        val rules = setOf("I2", "I5", "U", "E6", "E8")
+        val fields = setOf(
+            "model", "cwd", "description", "memory_dir", "memoryDir", "MEMORY_DIR", "binding_value", "secret_pattern",
+        )
+    }
+}
 
 /** No command arguments, peer tokens, prompts or arbitrary server error text enter the CI log. */
 internal class MoveReport(
@@ -63,6 +95,10 @@ internal class MoveReport(
 
     private fun failure(error: Exception) = buildJsonObject {
         put("error", error.javaClass.simpleName)
+        if (error is MoveRefusal) {
+            put("reason", error.reason)
+            put("findings", JsonArray(error.findings.map { JsonPrimitive(it) }))
+        }
         put("location", error.stackTrace.firstOrNull { "movecheck" in it.className }?.lineNumber)
     }
 

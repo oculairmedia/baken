@@ -40,6 +40,7 @@ internal class LiveMoveHost(
         check(created == null)
         val agent = dial.rpc("agent.create", buildJsonObject {
             put("name", name)
+            put("description", "Disposable two-host move check")
             put("model", "profile/check")
             putJsonArray("tags") { add(kotlinx.serialization.json.JsonPrimitive(TAG)) }
         })

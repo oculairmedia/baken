@@ -82,11 +82,12 @@ internal class MoveDial(
                 client.events.first { it.raw["request_id"]?.jsonPrimitive?.content == command.requestId }.raw
             }
             val response = client.adminRpc(command)
-            if (response.error == "move_aborted" && wire.await()["reason"]?.jsonPrimitive?.content == "quiesce_timeout") {
-                throw QuiesceTimeout()
+            if (!response.success) {
+                val refusal = MoveRefusal(wire.await())
+                if (response.error == "move_aborted" && refusal.reason == "quiesce_timeout") throw QuiesceTimeout()
+                throw refusal
             }
             wire.cancel()
-            check(response.success)
             checkNotNull(response.result).jsonObject
         }
     }
