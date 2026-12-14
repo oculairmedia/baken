@@ -19,7 +19,9 @@ fn decision(name: &str) -> Value {
     let here = NodeId::from_bytes([0xaa; 32]);
     let away = NodeId::from_bytes([0xbb; 32]);
     let (claimant, state) = match name {
-        "ungoverned" => return json!({"gate": name, "placement": null, "refusal": null}),
+        "ungoverned" => {
+            return json!({"gate": name, "placement": null, "refusal": null, "decision": "admit"});
+        }
         "active" | "moving" => (here, PlacementState::Active),
         "not_holder" => (away, PlacementState::Active),
         "placeless" => (here, PlacementState::Placeless),
@@ -40,7 +42,13 @@ fn decision(name: &str) -> Value {
     let moving = name == "moving";
     let gate = record.gate(&here, moving);
     let refusal = (!gate.accepts()).then(|| Refusal::not_holder(&record, moving));
-    json!({"gate": gate.name(), "placement": PlacementJson::of(&record, moving), "refusal": refusal})
+    let decision = if gate.accepts() { "admit" } else { "refuse" };
+    json!({
+        "gate": gate.name(),
+        "placement": PlacementJson::of(&record, moving),
+        "refusal": refusal,
+        "decision": decision,
+    })
 }
 
 #[test]

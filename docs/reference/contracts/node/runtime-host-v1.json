@@ -136,7 +136,8 @@
     {
       "gate": "ungoverned",
       "placement": null,
-      "refusal": null
+      "refusal": null,
+      "decision": "admit"
     },
     {
       "gate": "active",
@@ -149,7 +150,8 @@
         },
         "state": "active"
       },
-      "refusal": null
+      "refusal": null,
+      "decision": "admit"
     },
     {
       "gate": "moving",
@@ -175,7 +177,8 @@
           "state": "moving",
           "retry_after_ms": 2000
         }
-      }
+      },
+      "decision": "refuse"
     },
     {
       "gate": "not_holder",
@@ -199,7 +202,8 @@
           },
           "state": "active"
         }
-      }
+      },
+      "decision": "refuse"
     },
     {
       "gate": "placeless",
@@ -223,7 +227,8 @@
           },
           "state": "placeless"
         }
-      }
+      },
+      "decision": "refuse"
     },
     {
       "gate": "superseded_unknown",
@@ -247,24 +252,28 @@
           },
           "state": "superseded_unknown"
         }
-      }
+      },
+      "decision": "refuse"
     }
   ],
   "continuations": [
     {
       "operation": "approval_response",
       "gate": "moving",
-      "refusal": null
+      "refusal": null,
+      "decision": "admit"
     },
     {
       "operation": "tool_result",
       "gate": "moving",
-      "refusal": null
+      "refusal": null,
+      "decision": "admit"
     },
     {
       "operation": "abort_message",
       "gate": "moving",
-      "refusal": null
+      "refusal": null,
+      "decision": "admit"
     }
   ],
   "parity": [

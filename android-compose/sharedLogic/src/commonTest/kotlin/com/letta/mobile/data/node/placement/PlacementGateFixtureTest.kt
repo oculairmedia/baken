@@ -32,6 +32,7 @@ class PlacementGateFixtureTest {
         val gate = row.text("gate")
         val placement = (row["placement"] as? JsonObject)?.toPlacement()
         val decision = decidePlacement(gate.takeUnless { it == "ungoverned" }, placement)
+        assertEquals(row.text("decision"), if (decision == InputAdmission.Admit) "admit" else "refuse", gate)
         assertEquals(row.getValue("refusal"), decision.refusalFields() ?: JsonNull, gate)
     }
 
@@ -45,6 +46,7 @@ class PlacementGateFixtureTest {
             val row = item.jsonObject
             assertEquals("moving", row.text("gate"))
             val refusal = placementForOperation(row.text("operation")) { error("gate read for continuation") }
+            assertEquals(row.text("decision"), if (refusal == null) "admit" else "refuse")
             assertEquals(row.getValue("refusal"), refusal ?: JsonNull)
         }
         assertEquals(moving, placementForOperation("create_message") { moving })
