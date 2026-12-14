@@ -7,7 +7,7 @@ use std::path::Path;
 
 use core_log::fold::StateFold;
 use core_log::payload::Payload;
-use core_projection::exporter::ExportBatch;
+use core_projection::exporter::{ExportBatch, orphan_findings};
 use core_projection::layout::{self, ConversationKey, PathClass, classify};
 use core_projection::lint::SecretScanner;
 use core_projection::testing::{CommitSpec, FixtureStore, commit, expand, write_file};
@@ -463,4 +463,70 @@ fn an_object_over_the_part_size_blocks_its_repository() {
         "a blocked repository exports none of its changes"
     );
     assert_eq!(exporter.findings(), vec![format!("E8:{repo}:too_large")]);
+}
+
+#[test]
+fn orphan_audit_is_backend_wide_and_never_assigns_a_conversation() {
+    let (value, _) = fixture();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    let mut expected = Vec::new();
+    for case in value["ownership_audit"].as_array().expect("cases") {
+        let id = case["id"].as_str().expect("id").to_owned();
+        let dir = ConversationKey::Conversation { id }.dir_name();
+        let prefix = format!("conversations/{dir}");
+        write_file(root, &format!("{prefix}/messages.jsonl"), b"{}\n").expect("transcript");
+        if let Some(record) = case.get("record") {
+            write_file(
+                root,
+                &format!("{prefix}/conversation.json"),
+                record.to_string().as_bytes(),
+            )
+            .expect("record");
+        }
+        if case["orphan"].as_bool().expect("orphan flag") {
+            expected.push(format!("O:{prefix}/"));
+        }
+    }
+    expected.sort();
+    // No agents at all: even the legacy owner is dangling.
+    assert_eq!(
+        orphan_findings(root).expect("audit").len(),
+        expected.len() + 1
+    );
+    write_file(
+        root,
+        &layout::agent_record_path("local"),
+        br#"{"id":"local"}"#,
+    )
+    .expect("agent");
+    assert_eq!(orphan_findings(root).expect("audit"), expected);
+    let mut other = exporter(root, "unrelated");
+    assert!(other.scan().expect("scan").payloads.is_empty());
+    assert!(other.findings().is_empty());
+}
+
+#[test]
+fn a_rescan_does_not_keep_the_previous_owner_of_a_named_conversation() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    let dir = ConversationKey::Conversation { id: "named".into() }.dir_name();
+    let path = format!("conversations/{dir}/conversation.json");
+    write_file(root, &path, br#"{"agent_id":"old"}"#).expect("original");
+    let mut old = exporter(root, "old");
+    assert!(!old.scan().expect("first").payloads.is_empty());
+    write_file(root, &path, br#"{"agent_id":"new"}"#).expect("rebind");
+    let batch = old.scan().expect("second");
+    assert!(
+        batch
+            .payloads
+            .iter()
+            .any(|p| matches!(p, Payload::FileDelete { path: removed } if removed == &path))
+    );
+    assert!(
+        !batch
+            .payloads
+            .iter()
+            .any(|p| matches!(p, Payload::FilePut { .. } | Payload::FileAppend { .. }))
+    );
 }
