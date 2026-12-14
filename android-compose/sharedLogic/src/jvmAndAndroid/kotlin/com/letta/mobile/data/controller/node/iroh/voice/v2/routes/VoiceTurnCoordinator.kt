@@ -1,6 +1,8 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
 import com.letta.mobile.data.controller.node.iroh.voice.v2.synthesis.VoiceTurnSpeech
+import com.letta.mobile.util.Telemetry
+import com.letta.mobile.util.attr
 
 import com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
@@ -206,6 +208,11 @@ internal class VoiceTurnCoordinator(
                 }
             }
             if (outcome == TurnOutcome.ESCALATED) record.seed = Triple(agent, conversation, text)
+            Telemetry.event(
+                "VoiceTurn", "turn.completed", "turnId" attr request.turnId.value,
+                "route" attr decision.route.wire, "outcome" attr outcome.wire,
+                "segments" attr segment, "speechSamples" attr speechState.samples,
+            )
             record.result.complete(AdminRpcStreamOutcome.Success(voiceWire(
                 TurnSummary.serializer(),
                 TurnSummary(request.turnId, conversation.toVoiceConversationId(), agent.toVoiceAgentId(), outcome, speechState.samples),
