@@ -125,7 +125,8 @@ PYTHON
       }
     done
     find "$dest/node_modules" -type f \( -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' -o -name '*.map' \) -delete
-    "$dest/node" "$(dirname "$0")/../appserver/runtime-patches/prepare-desktop.mjs" "$dest"
+    prepare=$(realpath "$(dirname "$0")/../appserver/runtime-patches/prepare-desktop.mjs")
+    (cd "$dest" && ./node "$prepare")
     ;;
   *) echo "Unknown mode: $mode" >&2; exit 1 ;;
 esac

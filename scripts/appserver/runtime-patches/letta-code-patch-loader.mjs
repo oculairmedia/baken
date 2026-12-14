@@ -3997,30 +3997,19 @@ function sourceText(source) {
   return null;
 }
 
-const PREPARED = "\n// baken-runtime-v1 ";
-const sha256 = data => createHash("sha256").update(data).digest("hex");
-const loaderHash = () => sha256(readFileSync(new URL(import.meta.url)));
-
-/** Prepare the copy that will ship with this loader, never the npm installation. */
-export function prepareRuntimeSource(raw) {
-  if (preparedSummary(raw)) throw new Error("Runtime is already prepared");
-  const outcome = patchLettaCodeBundle(raw);
-  const summary = bootSummary(outcome);
-  if (!outcome.appliedPatches || outcome.skippedPatches) throw new Error("Incomplete runtime: " + summary);
-  const input = sha256(raw);
-  const loader = loaderHash();
-  const output = sha256(input + loader + summary + outcome.source);
-  const receipt = { loader, input, output, summary };
-  return outcome.source + PREPARED + JSON.stringify(receipt) + "\n";
-}
+export const PREPARED = "\n// baken-runtime-v1 ";
+export const sha256 = data => createHash("sha256").update(data).digest("hex");
+export const loaderHash = () => sha256(readFileSync(new URL(import.meta.url)));
 
 /** A mixed loader/bundle installation must not silently claim a different runtime's parity. */
 export function preparedSummary(source) {
   const start = source.lastIndexOf(PREPARED);
   if (start < 0) return null;
   const receipt = JSON.parse(source.slice(start + PREPARED.length));
-  if (receipt.loader !== loaderHash() || receipt.output !== sha256(receipt.input + receipt.loader + receipt.summary + source.slice(0, start)) ||
-      !/^lcp-patches applied=[1-9]\d* skipped=0 ids_sha256=[0-9a-f]{64}$/.test(receipt.summary)) {
+  const digest = sha256(receipt.input + receipt.loader + receipt.summary + source.slice(0, start));
+  const complete = /^lcp-patches applied=[1-9]\d* skipped=0 ids_sha256=[0-9a-f]{64}$/.test(receipt.summary);
+  if (!complete) throw new Error("Incomplete runtime patch summary");
+  if (receipt.loader !== loaderHash() || receipt.output !== digest) {
     throw new Error("Bundled runtime and patch loader do not match");
   }
   return receipt.summary;

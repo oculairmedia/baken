@@ -81,7 +81,7 @@ test("prepared runtime starts within the host budget and verifies its patch set"
     const entry = join(modules, "@letta-ai", "letta-code", "letta.js");
     assert.equal(preparedSummary(readFileSync(entry, "utf8")), null);
     const baseline = await startup(root, entry, null);
-    execFileSync(process.execPath, [PREPARE, root]);
+    execFileSync(process.execPath, [PREPARE], { cwd: root });
     const staged = readFileSync(entry, "utf8");
     const summary = preparedSummary(staged);
     assert.match(summary, /applied=[1-9]\d* skipped=0/);
