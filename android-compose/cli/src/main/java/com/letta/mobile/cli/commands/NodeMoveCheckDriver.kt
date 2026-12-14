@@ -28,6 +28,7 @@ internal data class Replica(
     val checkpoint: String?,
     val installed: String?,
     val slowAnswer: Boolean,
+    val memory: String?,
 )
 
 internal data class Ownership(val holder: String, val epoch: Long)
@@ -115,7 +116,7 @@ internal class MoveCheckDriver(
         val before = a.prompts().size
         a.turn(scratch, "Remember the fact $fact")
         a.remember(scratch, memory)
-        a.turn(scratch, "Check my updated memory block")
+        check(a.snapshot(scratch).memory == memory)
         check(a.prompts().drop(before).size >= 2)
         return buildJsonObject { put("turns", 2) }
     }
@@ -141,7 +142,9 @@ internal class MoveCheckDriver(
 
     private suspend fun installed(from: MoveHost, to: MoveHost): JsonObject {
         val manifest = checkNotNull(from.snapshot(scratch).checkpoint)
-        val installed = checkNotNull(to.snapshot(scratch).installed)
+        val replica = to.snapshot(scratch)
+        check(replica.memory == memory)
+        val installed = checkNotNull(replica.installed)
         check(manifest.isNotBlank() && installed == manifest)
         return buildJsonObject {
             put("checkpoint", manifest)

@@ -49,6 +49,10 @@ encoded = base64.urlsafe_b64encode(key.encode()).rstrip(b'=').decode('ascii')
 history = (backend / 'conversations' / encoded / 'messages.jsonl').resolve()
 assert history.is_relative_to(backend)
 result['slow_answer'] = history.is_file() and 'MOVE_CHECK_DRAINED' in history.read_text()
+memory = (backend / 'memfs' / agent / 'memory' / 'move_check.md').resolve()
+assert memory.is_relative_to(backend)
+if memory.is_file() and memory.stat().st_size <= 64:
+    result['memory'] = memory.read_text().strip()
 print(json.dumps(result))
 PY
 fi

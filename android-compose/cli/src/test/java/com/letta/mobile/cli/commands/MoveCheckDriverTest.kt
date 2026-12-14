@@ -43,7 +43,17 @@ class MoveCheckDriverTest {
         }
     }
 
-    private class Pairing(val fail: Int, val abort: Boolean = false) {
+    @Test
+    fun promptEchoCannotSubstituteForTheTransferredMemoryFile(@TempDir directory: File) = runTest {
+        val pair = Pairing(fail = 0, missingMemory = true)
+        val lines = mutableListOf<String>()
+        val report = MoveReport(directory.resolve("record.json")) { lines.add(it) }
+        assertFalse(MoveCheckDriver(pair.a, pair.b, report).run())
+        assertTrue(lines.last().startsWith("MOVE_CHECK 7 store_b FAIL"))
+        assertEquals(1, pair.deletions)
+    }
+
+    private class Pairing(val fail: Int, val abort: Boolean = false, val missingMemory: Boolean = false) {
         val a = Fake("a")
         val b = Fake("b")
         var deletions = 0
@@ -93,12 +103,14 @@ class MoveCheckDriverTest {
 
             override suspend fun remember(scratch: Scratch, value: String) {
                 memory = value
+                turn(scratch, "Save the move check marker in your memory")
             }
 
             override suspend fun snapshot(scratch: Scratch): Replica {
+                val block = memory.takeUnless { missingMemory && id == "b" }
                 val epochs = (1L..owner.epoch).toList()
                 val observed = if (fail == 10 && epochs.size == 2) listOf(1L, 2L, 2L) else epochs
-                return Replica(listOf("hash"), observed, "digest", if (fail == 7) null else "digest", fail != 11)
+                return Replica(listOf("hash"), observed, "digest", if (fail == 7) null else "digest", fail != 11, block)
             }
 
             override suspend fun prompts() = requests.toList()

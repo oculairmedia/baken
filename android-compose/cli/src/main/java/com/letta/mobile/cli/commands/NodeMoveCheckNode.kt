@@ -84,12 +84,15 @@ internal class LiveMoveHost(
 
     override suspend fun remember(scratch: Scratch, value: String) {
         check(created == scratch.agent)
-        val block = dial.rpc("block.create_agent", buildJsonObject {
-            put("agent_id", scratch.agent)
-            put("label", "move_check")
-            put("value", value)
-        })
-        check(value in block.text("value"))
+        // Hand the scripted model a private instruction. Only its Write tool can edit the agent.
+        val instruction = File(modelLog.absolutePath + ".memory")
+        check(instruction.createNewFile())
+        try {
+            instruction.writeText(value)
+            turn(scratch, "Save the move check marker in your memory")
+        } finally {
+            instruction.delete()
+        }
     }
 
     override suspend fun snapshot(scratch: Scratch): Replica {
@@ -109,6 +112,7 @@ internal class LiveMoveHost(
             result["checkpoint"]?.jsonPrimitive?.contentOrNull,
             result["installed"]?.jsonPrimitive?.contentOrNull,
             result.text("slow_answer").toBooleanStrict(),
+            result["memory"]?.jsonPrimitive?.contentOrNull,
         )
     }
 

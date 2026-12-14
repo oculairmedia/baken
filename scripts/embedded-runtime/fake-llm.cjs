@@ -52,7 +52,24 @@ function plan(parsed) {
 }
 
 function toolArgs(step) {
+  if (step.memoryWrite) return JSON.stringify(step.memoryWrite);
   return step.shellTool === 'Read' ? JSON.stringify({ file_path: READ_FILE }) : TOOL_ARGS;
+}
+
+// Only the one synthetic turn can request a write. The model has no access to the backend.
+function moveReply(step, messages) {
+  const user = messages.filter((message) => message.role === 'user').at(-1);
+  const request = textOf(user?.content);
+  step.messages = messages;
+  step.callTool = false;
+  step.reply = request.includes('MOVE_CHECK_SLOW') ? 'MOVE_CHECK_DRAINED' : 'MOVE_CHECK_OK';
+  if (step.lastRole !== 'user' || !request.includes('Save the move check marker in your memory')) return;
+  if (!step.toolNames.includes('Write')) return;
+  const content = fs.readFileSync(LOG + '.memory', 'utf8');
+  if (!/^[a-f0-9]{12}$/.test(content)) throw new Error('Invalid move check marker');
+  step.shellTool = 'Write';
+  step.memoryWrite = { file_path: '$MEMORY_DIR/move_check.md', content };
+  step.callTool = true;
 }
 
 function streamReply(res, id, step) {
@@ -109,14 +126,7 @@ http.createServer((req, res) => {
     let parsed = {};
     try { parsed = JSON.parse(body); } catch { /* logged below as an empty request */ }
     const step = plan(parsed);
-    if (moveCheck) {
-      const messages = parsed.messages || [];
-      const user = messages.filter((message) => message.role === 'user').at(-1);
-      const busy = textOf(user?.content).includes('MOVE_CHECK_SLOW');
-      step.messages = messages;
-      step.callTool = false;
-      step.reply = busy ? 'MOVE_CHECK_DRAINED' : 'MOVE_CHECK_OK';
-    }
+    if (moveCheck) moveReply(step, parsed.messages || []);
     const id = `chatcmpl-${++requests}`;
     fs.appendFileSync(LOG, `${JSON.stringify({ n: requests, url: req.url, stream: Boolean(parsed.stream), ...step })}\n`);
     const answer = () => parsed.stream ? streamReply(res, id, step) : jsonReply(res, id, step);
