@@ -98,6 +98,23 @@ fn every_fixture_path_has_a_class() {
 }
 
 #[test]
+fn local_server_token_stays_out_of_the_log_and_does_not_hide_unknown_files() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    let mut exporter = exporter(root, "agent-local-test");
+    for token in [b"fixture-1", b"fixture-2"] {
+        write_file(root, "ws-token", token).expect("rotate local capability");
+        assert!(exporter.scan().expect("scan").payloads.is_empty());
+        let checkpoint = exporter.checkpoint(Vec::new(), "p");
+        assert!(checkpoint.manifest.is_empty());
+        assert!(checkpoint.h1_violations.is_empty());
+    }
+    write_file(root, "ws-token.copy", b"unknown").expect("write neighbour");
+    assert!(exporter.scan().expect("rescan").payloads.is_empty());
+    assert_eq!(exporter.findings(), ["U:ws-token.copy"]);
+}
+
+#[test]
 fn an_unclassified_path_is_reported_once() {
     let (value, store) = fixture();
     let temp = tempfile::tempdir().expect("tempdir");

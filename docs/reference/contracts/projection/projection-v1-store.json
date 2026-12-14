@@ -43,6 +43,7 @@
     "runs/run-00000000-0000-4000-8000-000000000001/run.json": "{\"id\":\"run-00000000-0000-4000-8000-000000000001\",\"status\":\"completed\"}\n",
     "search/index.json": "{\"version\":1,\"terms\":0}\n",
     "settings.json": "{\"agents\":[{\"agentId\":\"agent-local-212d08ba-fcef-4800-8a11-e58e415bc934\",\"baseUrl\":\"local:/root/.letta/lc-local-backend\",\"memfs\":true}],\"deviceId\":\"device-1\"}\n",
+    "ws-token": "synthetic local server capability\n",
     "state.db": "SQLite format 3 (synthetic)\n"
   },
   "memfs": {
@@ -98,6 +99,7 @@
     "conversations/{default_b64}/messages.jsonl.bak-20261125",
     "approvals.json",
     "permissions.json",
+    "ws-token",
     "bindings.json",
     "mods/profile-provider.mjs",
     "runs/run-00000000-0000-4000-8000-000000000001/run.json",
@@ -153,6 +155,7 @@
     "mobile-conversation-cursors/device-1.json": "node_local:runtime",
     "mods/profile-provider.mjs": "node_local:settings",
     "permissions.json": "node_local:grants",
+    "ws-token": "node_local:grants",
     "providers/auth.json": "node_local:settings",
     "reflection-settings/{agent_b64}.json": "replicated",
     "runs/run-00000000-0000-4000-8000-000000000001/run.json": "node_local:runtime",
