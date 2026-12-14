@@ -1,0 +1,26 @@
+[
+  {
+    "error": "unknown_target"
+  },
+  {
+    "error": "not_holder"
+  },
+  {
+    "error": "move_aborted",
+    "reason": "refused",
+    "detail": [
+      "U:mystery.db"
+    ]
+  },
+  {
+    "error": "move_aborted",
+    "reason": "quiesce_timeout",
+    "detail": []
+  },
+  {
+    "error": "core_off"
+  },
+  {
+    "error": "permission_denied"
+  }
+]
