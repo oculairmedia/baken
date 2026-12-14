@@ -47,6 +47,13 @@ two nodes never loop while a store is failing.
   HMAC-SHA256 of the UTF-8 bytes of `baken core node key v1` under the host's Iroh seed. This
   key also signs membership operations. Each mode stores its own genesis and database by public
   node id. Switching modes never migrates or republishes a loopback membership.
+- N-3b The headless Linux wrapper enables the loopback core with `--core-node` or
+  `BAKEN_CORE_NODE=1` and requires `--own-app-server`. Its private `iroh-core.key` and per-id store live in
+  `--core-node-dir` (default `~/.letta-mobile/wrapper-core`). The wrapper keeps its shell pairing key
+  separate. The opted-in wrapper waits for the core before serving turns and refuses startup if
+  the packaged library or backend lock is unavailable. External WebSocket hosts keep their own
+  backend ownership. See [embedded node peering P-4](../embedded-node-peering/embedded-node-peering-v1.md)
+  for pairing and placement ids.
 - N-4 A node keeps a `baken/log/1` session with every peer it was told to connect to, redialling with exponential backoff
   (200 ms to 30 s). On a background phone a pending or new retry waits 30 s. Returning to the
   foreground wakes waiting peers immediately. The first explicit dial, established sessions,

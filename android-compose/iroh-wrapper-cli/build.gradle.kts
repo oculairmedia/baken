@@ -103,6 +103,16 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
+// Only the Linux distribution carries a native host. A normal JVM checkout needs no Rust toolchain.
+val coreLibrary = providers.gradleProperty("bakenCoreLibrary")
+    .orElse(providers.environmentVariable("BAKEN_CORE_LIBRARY"))
+    .orNull?.takeIf { it.isNotBlank() }?.let { file(it) }
+if (coreLibrary?.name == "libbaken_core.so") {
+    distributions.named("main") {
+        contents { from(coreLibrary) { into("lib") } }
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
     // The native authority test's opt-in must invalidate cached skipped results.

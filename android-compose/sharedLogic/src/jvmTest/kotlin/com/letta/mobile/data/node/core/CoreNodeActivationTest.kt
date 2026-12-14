@@ -10,6 +10,8 @@ import com.letta.mobile.core.ffi.NodeInfo
 import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.core.runtime.AlwaysOnCore
+import com.letta.mobile.data.node.placement.InputAdmission
 import java.io.File
 import java.lang.reflect.Proxy
 import kotlin.test.Test
@@ -33,6 +35,25 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 class CoreNodeActivationTest {
+    @Test
+    fun alwaysOnGateRejectsNonLocalHoldersAndUnavailableCore() = runTest {
+        val native = FakeNative()
+        val activation = activation(native)
+        val host = AlwaysOnCore(activation, TurnLedgerRegistry())
+        val agent = AgentId("agent-away")
+        assertEquals(InputAdmission.Unavailable, host.placement.admission(agent))
+        activation.start()
+        runCurrent()
+        assertEquals(InputAdmission.Admit, host.placement.admission(agent))
+        native.created.single().statusForAgent = PlacementStatus(
+            agent.value, "other", 1uL, "other", "held", null, "not_holder", 1uL,
+        )
+        val refusal = host.placement.admission(agent) as InputAdmission.Refused
+        assertEquals("other", refusal.placement.holderNodeId)
+        host.shutdown()
+        assertEquals(InputAdmission.Unavailable, host.placement.admission(agent))
+    }
+
     @Test
     fun publishesTheHandleOnlyAfterIdentityAndMembershipAgree() = runTest {
         val native = FakeNative()
@@ -284,7 +305,9 @@ class CoreNodeActivationTest {
 
         override suspend fun catalogViewJson(url: String): String = "{}"
 
-        override suspend fun placement(agent: AgentId): PlacementStatus? = null
+        var statusForAgent: PlacementStatus? = null
+
+        override suspend fun placement(agent: AgentId): PlacementStatus? = statusForAgent
 
         override fun membershipViews(): Flow<MembershipView> = emptyFlow()
 
