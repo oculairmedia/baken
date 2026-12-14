@@ -82,7 +82,7 @@ class WireContractsTest {
                     "controller_state", "conversations", "hidden_agent_ids", "visibility_index",
                     "reflection_settings", "monitor_success", "toolset_response", "cron_control", "execute_command_response", "voice",
                     "pins", "shell_state", "service_credentials", "feed", "agents", "agent_list_error",
-                    "messages", "subagent_stop", "web_push_enrolled",
+                    "messages", "subagent_stop", "web_push_enrolled", "pairing_ready",
                 )
                 require(host.keys.all { it in known }) { "Unsupported host_state for ${fixture.method}/$name: ${host.keys}" }
                 require("controller_state" in host)
@@ -396,6 +396,19 @@ class WireContractsTest {
         else -> rejectCalls("native")
     }
 
+    private fun fixtureBackend(dir: File, host: kotlinx.serialization.json.JsonObject?): File {
+        val backend = File(dir, "backend")
+        if (host?.get("visibility_index")?.jsonPrimitive?.boolean == true) {
+            LocalBackendFixtureStore.create(backend)
+            host.getValue("hidden_agent_ids").jsonArray.forEach { id ->
+                val agent = id.jsonPrimitive.content
+                require(agent.matches(Regex("[A-Za-z0-9_-]+")))
+                File(backend, "agents/$agent.json").writeText("""{"id":"$agent","hidden":true}""")
+            }
+        }
+        return backend
+    }
+
     private suspend fun withRouter(
         state: AppServerControllerState,
         host: kotlinx.serialization.json.JsonObject? = null,
@@ -408,15 +421,7 @@ class WireContractsTest {
         // Health must not query native data. Any accidental native call fails rather than
         // returning a permissive fake response for an id the App Server cannot resolve.
         val native = fixtureNative(host)
-        val backend = File(dir, "backend")
-        if (host?.get("visibility_index")?.jsonPrimitive?.boolean == true) {
-            LocalBackendFixtureStore.create(backend)
-            host.getValue("hidden_agent_ids").jsonArray.forEach { id ->
-                val agent = id.jsonPrimitive.content
-                require(agent.matches(Regex("[A-Za-z0-9_-]+")))
-                File(backend, "agents/$agent.json").writeText("""{"id":"$agent","hidden":true}""")
-            }
-        }
+        val backend = fixtureBackend(dir, host)
         // message.list serves every row through the turn identity ledger, as the wrapper wires it: a file store in
         // host state and the App Server's own rows. Every other family must never touch the ledger.
         val serving = host?.containsKey("messages") == true
@@ -426,11 +431,15 @@ class WireContractsTest {
             if (serving) AppServerConversationRows(native) else ConversationRowsSource { _, _ -> error("Unexpected transcript read") }
         try {
             runtime.start()
+            val pairing = IrohPairingService(InMemoryPairedPeerStore())
+            val ready = host?.get("pairing_ready")?.jsonPrimitive?.boolean ?: true
             val router = AdminRpcRegistry.buildRouter(
                 services = fullServices(state, PluginAdminHandlers(runtime, InMemoryAssetStore()), dir),
                 pairing = AdminRpcPairing(
-                    pairingService = IrohPairingService(InMemoryPairedPeerStore()),
-                    pairingQr = PairingQrConfig(PairQrSigner { _, _, _ -> error("Unexpected QR mint") }, "0".repeat(64)),
+                    pairingService = pairing,
+                    pairingQr = PairingQrConfig(PairQrSigner { _, _, _ -> error("Unexpected QR mint") }, "0".repeat(64)).apply {
+                        readyToInvite = { ready }
+                    },
                 ),
                 native = AdminRpcNativeSources(
                     mailboxStore = com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore(File(dir, "mailbox")),
@@ -458,6 +467,7 @@ class WireContractsTest {
                 pushContractRoutes(dir.toPath(), enrolled = host?.get("web_push_enrolled")?.jsonPrimitive?.boolean == true),
             ).forEach { it.register(router) }
             block(router)
+            if (!ready) assertTrue(pairing.listInvites().isEmpty(), "an unavailable node must not store an invite")
         } finally {
             runtime.close()
             plugins.close()

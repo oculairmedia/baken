@@ -273,6 +273,42 @@ pub fn memfs_repos(root: &Path) -> Vec<String> {
     repos
 }
 
+/// Resolve the memory repository before a move. Unlike the discovery scan, a read error
+/// must stop the checkpoint. Never follow a link to a different agent's working tree.
+///
+/// # Errors
+///
+/// A repository path cannot be inspected or a component is not a plain directory.
+pub fn checked_memory_repo(
+    root: &Path,
+    agent: &str,
+) -> Result<Option<PathBuf>, crate::ProjectionError> {
+    if !is_well_formed(agent) || agent.contains(['/', ':']) {
+        return Err(crate::ProjectionError::Io("invalid memory owner".into()));
+    }
+    let parent = root.join(MEMFS_DIR);
+    let flat = parent.join(agent);
+    if !plain_dir(&parent)? || !plain_dir(&flat)? {
+        return Ok(None);
+    }
+    let nested = flat.join("memory");
+    if plain_dir(&nested)? && plain_dir(&nested.join(".git"))? {
+        return Ok(Some(nested));
+    }
+    Ok(plain_dir(&flat.join(".git"))?.then_some(flat))
+}
+
+fn plain_dir(path: &Path) -> Result<bool, crate::ProjectionError> {
+    match std::fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_dir() => Ok(true),
+        Ok(_) => Err(crate::ProjectionError::Io(
+            "invalid memory directory".into(),
+        )),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(crate::ProjectionError::io(path, &error)),
+    }
+}
+
 /// The memfs repository of `agent` under `root`, when it exists.
 #[must_use]
 pub fn memfs_repo_of(root: &Path, agent: &str) -> Option<String> {

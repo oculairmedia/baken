@@ -132,6 +132,7 @@ pub trait PlatformHooks: Send + Sync {
 pub struct PlatformEvents {
     events: broadcast::Sender<NodeEvent>,
     runtime: Handle,
+    activity: core_node::LinkActivity,
     endpoint: Mutex<Option<Arc<IrohNode>>>,
 }
 
@@ -139,11 +140,13 @@ impl PlatformEvents {
     pub(crate) fn new(
         events: broadcast::Sender<NodeEvent>,
         runtime: Handle,
+        activity: core_node::LinkActivity,
         endpoint: Option<Arc<IrohNode>>,
     ) -> Self {
         Self {
             events,
             runtime,
+            activity,
             endpoint: Mutex::new(endpoint),
         }
     }
@@ -161,6 +164,7 @@ impl PlatformEvents {
 impl PlatformEvents {
     /// The app moved to (`true`) or from the foreground.
     pub fn foreground_changed(&self, foreground: bool) {
+        self.activity.set_foreground(foreground);
         let _ = self
             .events
             .send(NodeEvent::ForegroundChanged { foreground });

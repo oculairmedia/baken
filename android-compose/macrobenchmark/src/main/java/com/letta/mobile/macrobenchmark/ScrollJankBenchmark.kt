@@ -34,6 +34,9 @@ class ScrollJankBenchmark {
     @get:Rule
     val benchmarkRule = MacrobenchmarkRule()
 
+    @get:Rule
+    val coreNode = CoreBenchmarkRule(TARGET_PACKAGE)
+
     @Test
     fun scrollChatListCompilationNone() = scroll(CompilationMode.None())
 

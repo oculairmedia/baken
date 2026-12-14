@@ -20,7 +20,7 @@ fun CoreIdentityProcess.memberSections(keys: IrohSecretKeyStore): Flow<StateFlow
             emit(null)
         } else {
             coroutineScope {
-                emit(ConstellationMembersSection(CoreConstellationMembership(handle, keys), this).model)
+                emit(ConstellationMembersSection(CoreConstellationMembership(handle, signingKeys(keys)), this).model)
                 awaitCancellation()
             }
         }

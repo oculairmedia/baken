@@ -45,6 +45,8 @@ data class PairInviteUiState(
     val cancelling: Set<String> = emptySet(),
     /** This device's own NodeId, when the platform knows it (groups "This device"). */
     val selfNodeId: String? = null,
+    /** The host offering pairing, when its admin endpoint reports a route. */
+    val endpoint: com.letta.mobile.data.pairing.status.PairEndpoint? = null,
 ) {
     val groups: PairedDeviceGroups get() = PairedDeviceGroups.of(devices, selfNodeId)
 }
@@ -131,22 +133,22 @@ class PairInviteSession(
         val displayed = _state.value.invite
         // Read devices second so a redemption between the reads cannot look like a cancellation.
         val pending = repository.pendingInvites()
-        val devices = repository.pairedDevices()
-        val stillPending = pending.any { it.inviteId == displayed?.inviteId }
+        val (devices, endpoint) = repository.devicesAndEndpoint()
         _state.update { current ->
             // Ignore a response that started before the user replaced or dismissed the code.
-            if (current.invite !== displayed) return@update current
-            val newcomer = displayed?.takeUnless { stillPending }?.let { devices.firstOrNull { it.nodeId !in knownAtMint } }
-            val withdrawn = displayed != null && displayed.inviteId.isNotBlank() && !stillPending && displayed.expiresAtMs > clock()
-            val clear = withdrawn || newcomer != null
-            current.copy(
-                devices = devices,
-                pending = pending,
-                accepted = newcomer ?: current.accepted,
-                invite = if (clear) null else current.invite,
-                qr = if (clear) null else current.qr,
-                cancelled = current.cancelled || (withdrawn && newcomer == null),
-            )
+            if (current.invite !== displayed) current
+            else current.copy(devices = devices, pending = pending, endpoint = endpoint).reconcileInvite()
+        }
+    }
+
+    private fun PairInviteUiState.reconcileInvite(): PairInviteUiState {
+        val code = invite ?: return this
+        if (pending.any { it.inviteId == code.inviteId }) return this
+        val newcomer = devices.firstOrNull { it.nodeId !in knownAtMint }
+        return when {
+            newcomer != null -> copy(invite = null, qr = null, accepted = newcomer)
+            code.inviteId.isBlank() || code.expiresAtMs <= clock() -> this
+            else -> copy(invite = null, qr = null, cancelled = true)
         }
     }
 

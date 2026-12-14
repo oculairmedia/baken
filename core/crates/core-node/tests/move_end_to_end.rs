@@ -37,6 +37,8 @@ struct FakeHost {
     specs: Mutex<Vec<AgentRuntime>>,
     // Simulates a new turn starting after quiesce but before checkpoint.
     checkpoint_busy: AtomicBool,
+    busy_once: AtomicBool,
+    quiesce_budgets: Mutex<Vec<Duration>>,
     turn_in_flight: AtomicBool,
     turn_finished: tokio::sync::Notify,
 }
@@ -146,6 +148,13 @@ impl RuntimeHost for FakeHost {
 
     async fn quiesce(&self, agent: &AgentId, timeout: Duration) -> Result<Quiesce, RuntimeError> {
         self.note(format!("quiesce {}", agent.as_str()));
+        self.quiesce_budgets
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(timeout);
+        if self.busy_once.swap(false, Ordering::SeqCst) {
+            return Ok(Quiesce::Busy);
+        }
         if self.turn_in_flight.load(Ordering::SeqCst)
             && tokio::time::timeout(timeout, self.turn_finished.notified())
                 .await
@@ -534,7 +543,7 @@ async fn a_finding_in_the_latest_checkpoint_refuses_the_move() {
 
     let refused = handle_a.move_to(b.node.id(), options()).await;
     assert!(
-        matches!(&refused, Err(NodeError::MoveAborted(reason)) if reason == "refused"),
+        matches!(&refused, Err(NodeError::MoveAborted { reason, detail }) if reason == "refused" && detail.iter().any(|path| path == "U:mystery.db")),
         "{refused:?}"
     );
     assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
@@ -568,6 +577,63 @@ async fn a_finding_in_the_latest_checkpoint_refuses_the_move() {
         );
     }
 
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+/// Failover can recover the safe subset even when a planned move would refuse the checkpoint.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn failover_takes_over_with_findings_and_reports_them() {
+    use core_proto::bcbor::Value as Cbor;
+    let store = store_fixture();
+    let agent = AgentId::new(store.agent.clone());
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let policy = Cbor::Map(BTreeMap::from([(1, Cbor::Uint(1_000)), (2, Cbor::Uint(0))]));
+    let (constellation, ops) = membership(Some(policy));
+    let a = start_node(1, temp.path(), &network, constellation, &ops).await;
+    let b = start_node(2, temp.path(), &network, constellation, &ops).await;
+    store.write(&Gitoxide, &a.backend).expect("fixture store");
+    std::fs::write(a.backend.join("mystery.db"), b"unclassified").expect("finding");
+    a.node.create_agent(&agent).await.expect("create agent");
+    a.node.agent(&agent).checkpoint().await.expect("checkpoint");
+    a.node
+        .connect(NodeAddr::new(b.node.id()))
+        .await
+        .expect("connect");
+    b.node
+        .connect(NodeAddr::new(a.node.id()))
+        .await
+        .expect("connect");
+    eventually("B to replicate the checkpoint", || {
+        tip(&b.node, &agent).is_some() && tip(&b.node, &agent) == tip(&a.node, &agent)
+    })
+    .await;
+    assert!(
+        b.node
+            .failover_findings(&agent)
+            .expect("genesis")
+            .is_empty()
+    );
+    network.partition(
+        VerifiedPeer::Node(a.node.id()),
+        VerifiedPeer::Node(b.node.id()),
+    );
+    eventually("B to take over despite findings", || {
+        b.node.gate(&agent).ok() == Some(Gate::Active)
+            && b.host.calls().iter().any(|c| c.starts_with("start"))
+    })
+    .await;
+    b.node
+        .agent(&agent)
+        .checkpoint()
+        .await
+        .expect("new holder checkpoint");
+    assert_eq!(
+        b.node.failover_findings(&agent).expect("findings"),
+        ["U:mystery.db"]
+    );
+    assert!(!b.backend.join("mystery.db").exists());
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
@@ -654,6 +720,36 @@ async fn failover_then_the_returning_holder_is_fenced_and_its_tail_recorded() {
     b.node.shutdown().await;
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn bindings_given_at_start_replace_the_table() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let (constellation, ops) = membership(None);
+    let store = Arc::new(MemoryStore::new());
+    store
+        .bindings()
+        .set_binding(&BindingKey::HooksDir, "old")
+        .expect("seed");
+    let mut config = NodeConfig::new(
+        Arc::new(key(1)),
+        temp.path().join("backend"),
+        temp.path().join("data"),
+        constellation,
+        ops,
+    );
+    let profile = BindingKey::ModelProfile("profile/main".into());
+    config.bindings = Some(BTreeMap::from([(profile.clone(), "local".into())]));
+    let carrier = Arc::new(network.carrier(VerifiedPeer::Node(key(1).node_id())));
+    let node = Node::start(config, store, carrier, Arc::new(FakeHost::default()))
+        .await
+        .expect("start");
+    assert_eq!(
+        node.store().bindings().bindings().expect("bindings"),
+        vec![(profile, "local".into())]
+    );
+    node.shutdown().await;
+}
+
 /// Waits until `node`'s gate for `agent` reads `gate`.
 async fn gate_reads(node: &Node<MemoryStore>, agent: &AgentId, gate: Gate, what: &str) {
     eventually(what, || node.gate(agent).ok() == Some(gate)).await;
@@ -713,6 +809,142 @@ async fn the_holder_gate_reads_moving_while_a_move_waits_for_the_turn() {
     b.node.shutdown().await;
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_with_a_blocked_transcript_is_refused_with_its_path() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    options.quiesce_timeout_ms = 10_000;
+    let dir = ConversationKey::Default {
+        agent: agent.as_str().into(),
+    }
+    .dir_name();
+    let path = format!("conversations/{dir}/messages.jsonl");
+    let line = format!("{{\"text\":\"sk-ant-api03-{}\"}}\n", "x".repeat(28));
+    append_file(&a.backend, &path, line.as_bytes()).expect("append blocked row");
+    a.host.finish_turn();
+    let holder = a.node.agent(&agent);
+    holder.checkpoint().await.expect("checkpoint");
+    eventually("replicate the finding", || {
+        tip(&b.node, &agent) == tip(&a.node, &agent)
+    })
+    .await;
+    let result = holder.move_to(b.node.id(), options).await;
+    assert!(matches!(
+        result,
+        Err(NodeError::MoveAborted { reason, detail })
+            if reason == "refused" && detail == [format!("E6:{path}:secret_pattern")]
+    ));
+    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
+    assert!(!layout::to_native(&b.backend, &path).exists());
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+/// A finding introduced after prepare must still prevent the source sealing its epoch.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_finding_during_quiesce_refuses_the_move_before_the_seal() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    options.quiesce_timeout_ms = 10_000;
+    let handle = a.node.agent(&agent);
+    let target = b.node.id();
+    let moved = tokio::spawn(async move { handle.move_to(target, options).await });
+    gate_reads(&a.node, &agent, Gate::Moving, "target accepted prepare").await;
+    std::fs::write(a.backend.join("mystery.db"), b"unclassified").expect("new finding");
+    a.host.finish_turn();
+    assert!(matches!(
+        moved.await.expect("join"),
+        Err(NodeError::MoveAborted { reason, detail }) if reason == "refused" && detail.iter().any(|path| path == "U:mystery.db")
+    ));
+    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
+    assert_eq!(b.node.gate(&agent).expect("gate"), Gate::NotHolder);
+    assert!(!b.host.calls().iter().any(|call| call.starts_with("start")));
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_onto_another_agents_conversation_is_refused_and_nothing_is_replaced() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;
+    let path = expand(
+        "conversations/{conv:local-conv-86c8046a-9245-4fd3-9a06-6fd7c3167c83}/conversation.json",
+        agent.as_str(),
+    );
+    let live = layout::to_native(&b.backend, &path);
+    std::fs::create_dir_all(live.parent().expect("parent")).expect("directory");
+    let other = br#"{"agent_id":"agent-other"}"#;
+    std::fs::write(&live, other).expect("foreign record");
+    a.host.finish_turn();
+    let result = a.node.agent(&agent).move_to(b.node.id(), options).await;
+    assert!(
+        matches!(result, Err(NodeError::MoveAborted { reason, detail }) if reason == "refused" && detail.contains(&path))
+    );
+    assert_eq!(std::fs::read(live).expect("record"), other);
+    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
+    assert!(!b.host.calls().iter().any(|call| call.starts_with("start")));
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_uncommitted_memory_edit_moves() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    options.quiesce_timeout_ms = 10_000;
+    let repo = layout::memfs_repo_of(&a.backend, agent.as_str()).expect("fixture memory");
+    let path = format!("{repo}/uncommitted.md");
+    std::fs::write(layout::to_native(&a.backend, &path), b"remember this").expect("edit");
+    a.host.finish_turn();
+    a.node
+        .agent(&agent)
+        .move_to(b.node.id(), options)
+        .await
+        .expect("move");
+    eventually("target runtime to start", || {
+        b.host.calls().iter().any(|call| call.starts_with("start"))
+    })
+    .await;
+    assert_eq!(
+        std::fs::read(layout::to_native(&b.backend, &path)).expect("moved edit"),
+        b"remember this"
+    );
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+/// An early Busy is transient. This move has a different deadline from the membership policy.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_early_busy_is_polled_again_with_the_remaining_move_budget() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    options.quiesce_timeout_ms = 5_000;
+    a.host.busy_once.store(true, Ordering::SeqCst);
+    a.host.finish_turn();
+    a.node
+        .agent(&agent)
+        .move_to(b.node.id(), options)
+        .await
+        .expect("move after Busy");
+    gate_reads(&b.node, &agent, Gate::Active, "target to hold the agent").await;
+    {
+        let budgets = a
+            .host
+            .quiesce_budgets
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        assert_eq!(budgets.len(), 2);
+        assert!(
+            budgets[0] > Duration::from_millis(1_500),
+            "must honor move options"
+        );
+        assert!(budgets[0] <= Duration::from_secs(5));
+        assert!(budgets[1] <= budgets[0]);
+    }
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
 /// node-v1 N-14a: a move whose turn never finishes aborts at the quiesce deadline, and the abort
 /// reopens the holder's gate.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -725,7 +957,10 @@ async fn an_aborted_move_reopens_the_holder_gate() {
     gate_reads(&a.node, &agent, Gate::Moving, "A's gate to read moving").await;
     assert_eq!(
         aborted.await.expect("join"),
-        Err(NodeError::MoveAborted("quiesce_timeout".into()))
+        Err(NodeError::MoveAborted {
+            reason: "quiesce_timeout".into(),
+            detail: Vec::new()
+        })
     );
     assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
     a.node.shutdown().await;
@@ -823,7 +1058,7 @@ async fn a_turn_in_flight_at_the_host_checkpoint_keeps_the_move_from_checkpointi
         .await;
 
     assert!(
-        matches!(&moved, Err(core_node::NodeError::MoveAborted(reason)) if reason.contains("quiesce_timeout")),
+        matches!(&moved, Err(core_node::NodeError::MoveAborted { reason, detail }) if reason == "quiesce_timeout" && detail.is_empty()),
         "the move must abort at its quiesce deadline, got {moved:?}"
     );
     assert!(a.host.calls().iter().any(|c| c.starts_with("checkpoint")));

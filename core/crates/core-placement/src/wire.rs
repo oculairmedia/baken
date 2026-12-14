@@ -14,6 +14,16 @@ use thiserror::Error;
 use crate::fenced::FencedReport;
 use crate::vote::SignedVote;
 
+const DETAIL_LIMIT: usize = 64;
+
+pub(crate) fn bounded_detail(items: &[String]) -> Vec<String> {
+    let mut detail: Vec<_> = items.iter().take(DETAIL_LIMIT).cloned().collect();
+    if items.len() > DETAIL_LIMIT {
+        detail.push(format!("…+{}", items.len() - DETAIL_LIMIT));
+    }
+    detail
+}
+
 /// One `verify_failed` difference: path, expected SHA-256, actual SHA-256 (absent file: `None`).
 pub type Diff = (String, [u8; 32], Option<[u8; 32]>);
 
@@ -49,6 +59,8 @@ pub enum PlaceMessage {
     Refused {
         /// Why.
         reason: String,
+        /// Missing profiles, H1 findings or conflicting paths. Omitted when empty.
+        detail: Vec<String>,
     },
     /// 5: the materialized checkpoint matches.
     Verified {
@@ -174,7 +186,14 @@ impl PlaceMessage {
                 put(5, Value::Text(runtime_parity.clone()));
             }
             Self::Prepared { complete } => put(1, pos_value(complete)),
-            Self::Refused { reason } | Self::Abort { reason } | Self::ClaimRefused { reason } => {
+            Self::Refused { reason, detail } => {
+                put(1, Value::Text(reason.clone()));
+                if !detail.is_empty() {
+                    let items = detail.iter().cloned().map(Value::Text).collect();
+                    put(2, Value::Array(items));
+                }
+            }
+            Self::Abort { reason } | Self::ClaimRefused { reason } => {
                 put(1, Value::Text(reason.clone()));
             }
             Self::Verified { checkpoint } => put(1, pos_value(checkpoint)),
@@ -272,9 +291,9 @@ impl PlaceMessage {
         let f = Fields(&map);
         let kind = f.uint(0)?;
         let allowed: u64 = match kind {
-            1 | 6 => 2,
+            1 | 4 | 6 => 2,
             2 => 5,
-            3 | 4 | 5 | 7 | 8 | 10 | 11 => 1,
+            3 | 5 | 7 | 8 | 10 | 11 => 1,
             9 => 4,
             12 => 3,
             other => return Err(PlaceWireError::UnknownType(other)),
@@ -297,7 +316,10 @@ impl PlaceMessage {
             3 => Self::Prepared {
                 complete: f.pos(1)?,
             },
-            4 => Self::Refused { reason: f.text(1)? },
+            4 => Self::Refused {
+                reason: f.text(1)?,
+                detail: f.detail(2)?,
+            },
             5 => Self::Verified {
                 checkpoint: f.pos(1)?,
             },
@@ -361,6 +383,36 @@ impl Fields<'_> {
             Value::Text(t) => Ok(t.clone()),
             _ => Err(PlaceWireError::Field(key)),
         }
+    }
+
+    fn detail(&self, key: u64) -> Result<Vec<String>, PlaceWireError> {
+        let Some(value) = self.0.get(&key) else {
+            return Ok(Vec::new());
+        };
+        let Value::Array(items) = value else {
+            return Err(PlaceWireError::Field(key));
+        };
+        if items.is_empty() || items.len() > DETAIL_LIMIT + 1 {
+            return Err(PlaceWireError::Field(key));
+        }
+        if items.len() > DETAIL_LIMIT {
+            let Some(Value::Text(marker)) = items.last() else {
+                return Err(PlaceWireError::Field(key));
+            };
+            let extra = marker
+                .strip_prefix("…+")
+                .and_then(|n| n.parse::<u64>().ok());
+            if extra.is_none_or(|n| n == 0) {
+                return Err(PlaceWireError::Field(key));
+            }
+        }
+        items
+            .iter()
+            .map(|item| match item {
+                Value::Text(text) => Ok(text.clone()),
+                _ => Err(PlaceWireError::Field(key)),
+            })
+            .collect()
     }
 
     fn bytes(&self, key: u64) -> Result<Vec<u8>, PlaceWireError> {

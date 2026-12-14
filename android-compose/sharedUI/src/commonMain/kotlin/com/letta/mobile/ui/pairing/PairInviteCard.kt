@@ -67,7 +67,11 @@ fun PairInviteCard(
     val qr = view.state.qr
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
         when (val phase = view.phase) {
-            InvitePhase.Configuring -> InviteForm(agents = view.agents, enabled = !view.state.busy, onMint = actions.onMint)
+            InvitePhase.Configuring -> InviteForm(
+                agents = view.agents,
+                enabled = !view.state.busy && view.state.endpoint?.route != com.letta.mobile.data.pairing.status.PairEndpoint.Route.Waiting,
+                onMint = actions.onMint,
+            )
             is InvitePhase.Showing -> LiveInvite(LiveCode(phase.invite, phase.remainingMs, expiring = false), qr, actions)
             is InvitePhase.Expiring -> LiveInvite(LiveCode(phase.invite, phase.remainingMs, expiring = true), qr, actions)
             is InvitePhase.Expired -> EndedInvite(qr, EndedCode.EXPIRED, actions)

@@ -151,6 +151,19 @@ impl BlobStore for MemoryTxn<'_> {
         Ok(self.state.blobs.get(hash).map(|bytes| bytes.len() as u64))
     }
 
+    fn blob_range(
+        &self,
+        hash: &BlobHash,
+        range: std::ops::Range<usize>,
+    ) -> Result<Option<Vec<u8>>, StoreError> {
+        Ok(self
+            .state
+            .blobs
+            .get(hash)
+            .and_then(|bytes| bytes.get(range))
+            .map(<[u8]>::to_vec))
+    }
+
     fn put_blob(&mut self, hash: &BlobHash, bytes: &[u8]) -> Result<bool, StoreError> {
         if let Some(existing) = self.state.blobs.get(hash) {
             return if existing.len() == bytes.len() {
@@ -570,6 +583,15 @@ impl BindingsStore for MemoryBindings {
 
     fn remove_binding(&self, key: &BindingKey) -> Result<bool, StoreError> {
         Ok(self.lock().remove(&key.encode()?).is_some())
+    }
+
+    fn replace_bindings(&self, values: &BTreeMap<BindingKey, String>) -> Result<(), StoreError> {
+        let next = values
+            .iter()
+            .map(|(key, value)| Ok((key.encode()?, value.clone())))
+            .collect::<Result<BTreeMap<_, _>, StoreError>>()?;
+        *self.lock() = next;
+        Ok(())
     }
 
     fn bindings(&self) -> Result<Vec<(BindingKey, String)>, StoreError> {

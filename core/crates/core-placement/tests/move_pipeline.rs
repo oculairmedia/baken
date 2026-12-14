@@ -519,6 +519,7 @@ fn prepare_checks_version_profiles_h1_and_replica() {
         runtime_parity: common::PARITY.into(),
         missing_profiles: Vec::new(),
         h1_violations: Vec::new(),
+        path_conflicts: Vec::new(),
         replica: Some(pos(9, 9)),
     };
     assert_eq!(
@@ -561,12 +562,25 @@ fn prepare_checks_version_profiles_h1_and_replica() {
     assert_eq!(
         refuse(
             TargetFacts {
-                h1_violations: vec!["x".into()],
+                h1_violations: vec!["x".into(), "y".into()],
+                path_conflicts: vec!["path".into()],
+                replica: None,
                 ..good.clone()
             },
             2
         ),
-        Err(PrepareRefusal::H1Violations)
+        Err(PrepareRefusal::H1Violations(vec!["x".into(), "y".into()]))
+    );
+    assert_eq!(
+        refuse(
+            TargetFacts {
+                path_conflicts: vec!["path".into()],
+                replica: None,
+                ..good.clone()
+            },
+            2
+        ),
+        Err(PrepareRefusal::PathConflicts(vec!["path".into()]))
     );
     assert_eq!(
         refuse(
@@ -608,6 +622,7 @@ fn unknown_runtime_parity_matches_nothing_per_the_parity_fixture() {
             runtime_parity: text(case, "target"),
             missing_profiles: Vec::new(),
             h1_violations: Vec::new(),
+            path_conflicts: Vec::new(),
             replica: Some(pos(9, 9)),
         };
         let refusal = check_prepare(&prepare, &view, &node(2), &facts)

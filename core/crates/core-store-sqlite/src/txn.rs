@@ -284,6 +284,34 @@ impl BlobStore for SqliteTxn<'_> {
         )
     }
 
+    fn blob_range(
+        &self,
+        hash: &BlobHash,
+        range: std::ops::Range<usize>,
+    ) -> Result<Option<Vec<u8>>, StoreError> {
+        let Some(row_id) = self.row(
+            "SELECT rowid FROM blob WHERE hash = ?1",
+            params![hash.as_bytes()],
+            |row| row.get::<_, i64>(0).sql(),
+        )?
+        else {
+            return Ok(None);
+        };
+        // The rowid and handle belong to this transaction. Neither survives a network write.
+        let blob = self
+            .connection
+            .blob_open(rusqlite::MAIN_DB, "blob", "bytes", row_id, true)
+            .sql()?;
+        if range.start > range.end || range.end > blob.len() {
+            return Ok(None);
+        }
+        let mut bytes = vec![0; range.len()];
+        if !bytes.is_empty() {
+            blob.read_at_exact(&mut bytes, range.start).sql()?;
+        }
+        Ok(Some(bytes))
+    }
+
     fn put_blob(&mut self, hash: &BlobHash, data: &[u8]) -> Result<bool, StoreError> {
         let len = data.len() as u64;
         if let Some(existing) = self.blob_len(hash)? {

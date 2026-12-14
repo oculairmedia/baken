@@ -122,8 +122,8 @@ class AppServerContractBaselineTest {
             .associateBy { it.requiredString("classification") }
 
         assertEquals("0.34.98", baseline.requiredString("version"))
-        assertEquals("v24.18.0", baseline.requiredString("node"))
-        assertEquals("v24.18.0\n", fixtureText(probes.getValue("installed_node_version").requiredString("fixture")))
+        assertEquals("v24.22.1", baseline.requiredString("node"))
+        assertEquals("v24.22.1\n", fixtureText(probes.getValue("installed_node_version").requiredString("fixture")))
         assertEquals("0.34.98 (Letta Code)\n", fixtureText(probes.getValue("installed_version").requiredString("fixture")))
 
         val serverListener = probes.getValue("server_listener")

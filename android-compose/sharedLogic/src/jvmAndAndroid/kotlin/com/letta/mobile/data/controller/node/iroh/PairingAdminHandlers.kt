@@ -69,12 +69,22 @@ object PairingAdminHandlers {
             val id = params.requireString("invite_id")
             buildJsonObject { put("revoked", pairing.revokeInvite(InviteId(id))) }
         }
-        registerPeerMethods(router, pairing)
+        registerPeerMethods(router, pairing, qrConfig)
     }
 
-    private fun registerPeerMethods(router: AdminRpcRouter, pairing: IrohPairingService) {
-        router.register("pair.peer.list") { _ ->
-            json.encodeToJsonElement(pairing.listPeers())
+    private fun registerPeerMethods(router: AdminRpcRouter, pairing: IrohPairingService, qrConfig: PairingQrConfig?) {
+        router.register("pair.peer.list") { params ->
+            val peers = json.encodeToJsonElement(pairing.listPeers())
+            val route = qrConfig?.route
+            if (qrConfig == null || route == null || params?.get("include_endpoint") != JsonPrimitive(true)) {
+                peers
+            } else {
+                buildJsonObject {
+                    put("peers", peers)
+                    put("node_id", qrConfig.nodeIdHex)
+                    put("route", route())
+                }
+            }
         }
         router.register("pair.peer.get") { params ->
             val nodeId = params.requireString("node_id")

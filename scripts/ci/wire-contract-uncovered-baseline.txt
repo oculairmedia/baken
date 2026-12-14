@@ -59,7 +59,6 @@ model.exposure.set
 model.list
 model.list.embedding
 model.update
-pair.invite.create
 pair.invite.list
 pair.invite.revoke
 pair.peer.get

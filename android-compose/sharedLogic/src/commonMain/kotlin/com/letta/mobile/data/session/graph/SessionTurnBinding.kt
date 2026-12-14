@@ -27,6 +27,18 @@ fun bindSessionTurns(
     }
 }
 
+/** Abort only the server run still bound to the captured logical turn in this session. */
+suspend fun abortSessionTurn(
+    session: com.letta.mobile.data.presence.ActiveTurnSession,
+    source: com.letta.mobile.data.transport.api.RuntimeTurnEventSource,
+    agent: com.letta.mobile.data.model.AgentId,
+    conversation: com.letta.mobile.data.model.ConversationId,
+    turn: com.letta.mobile.data.presence.ActiveTurnIdentity,
+): Boolean {
+    val server = session.serverRunId(conversation, turn) ?: return false
+    return source.abortExact(agent, com.letta.mobile.runtime.ConversationId(conversation.value), com.letta.mobile.runtime.RunId(server))
+}
+
 /** How the owner closes a turn the host's record no longer shows running; null while it runs. */
 private fun com.letta.mobile.data.transport.api.HostTurnState.endedAs(): com.letta.mobile.data.presence.ActiveTurnTerminalKind? =
     when (this) {

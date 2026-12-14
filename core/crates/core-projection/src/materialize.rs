@@ -9,7 +9,7 @@
 //! 3. Read the result back from disk (SHA-256 per replicated file, refs from git) and compare it
 //!    with the checkpoint: the manifest check is the backstop against any rewrite (L12).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use core_log::fold::StateFold;
@@ -254,18 +254,95 @@ pub fn disk_manifest(
     Ok(out)
 }
 
+/// Preflight a complete replicated manifest against the live backend (A1-9, A1-11).
+/// Agent records identify the tree, including its subagents. A named conversation's owner
+/// comes from the live record, never from the staged file about to replace it.
+///
+/// # Errors
+///
+/// A live record could not be read. An unreadable record must never authorize replacement.
+pub fn conflicts<'a>(
+    live: &Path,
+    paths: impl IntoIterator<Item = &'a str>,
+) -> Result<Vec<String>, ProjectionError> {
+    let paths: BTreeSet<_> = paths.into_iter().collect();
+    let tree: BTreeSet<_> = paths
+        .iter()
+        .filter_map(|p| layout::agent_of_record(p))
+        .collect();
+    let mut directories = BTreeMap::new();
+    let mut blocked = Vec::new();
+    for path in paths {
+        let foreign = if classify(path) != PathClass::Replicated {
+            true
+        } else if let Some(owner) = layout::settings_owner(path) {
+            !tree.contains(&owner)
+        } else if let Some(dir) = layout::conversation_dir(path) {
+            match directories.entry(dir) {
+                std::collections::btree_map::Entry::Occupied(e) => *e.get(),
+                std::collections::btree_map::Entry::Vacant(e) => {
+                    *e.insert(foreign_conversation(live, dir, &tree)?)
+                }
+            }
+        } else {
+            false
+        };
+        if foreign {
+            blocked.push(path.to_owned());
+        }
+    }
+    Ok(blocked)
+}
+
+fn foreign_conversation(
+    live: &Path,
+    dir: &str,
+    tree: &BTreeSet<String>,
+) -> Result<bool, ProjectionError> {
+    if let Some(layout::ConversationKey::Default { agent }) = layout::conversation_key(dir) {
+        return Ok(!tree.contains(&agent));
+    }
+    let record = live
+        .join(layout::CONVERSATIONS_DIR)
+        .join(dir)
+        .join("conversation.json");
+    let bytes = match std::fs::read(&record) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(ProjectionError::io(&record, &e)),
+    };
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+        return Ok(true);
+    };
+    let owner = ["agent_id", "agentId"]
+        .iter()
+        .find_map(|key| value.get(key).and_then(serde_json::Value::as_str));
+    Ok(owner.is_none_or(|id| !tree.contains(id)))
+}
+
 /// Moves a materialized agent from `staging` into the live backend `live`: each replicated file
 /// replaces its live copy and each memfs repository replaces the live one. Node-local files in
 /// `live` (caches, settings, other agents) are left alone.
 ///
 /// # Errors
 ///
-/// I/O errors.
+/// [ProjectionError::PathConflict] before any mutation if a path is outside the agent tree,
+/// or an I/O error while checking or moving files.
 pub fn install(
     staging: &Path,
     live: &Path,
     materialized: &Materialized,
 ) -> Result<(), ProjectionError> {
+    let blocked = conflicts(
+        live,
+        materialized
+            .manifest
+            .iter()
+            .map(|entry| entry.path.as_str()),
+    )?;
+    if !blocked.is_empty() {
+        return Err(ProjectionError::PathConflict(blocked));
+    }
     for entry in &materialized.manifest {
         let from = layout::to_native(staging, &entry.path);
         let to = layout::to_native(live, &entry.path);

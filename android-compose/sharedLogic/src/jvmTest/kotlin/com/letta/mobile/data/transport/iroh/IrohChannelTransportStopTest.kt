@@ -1,5 +1,6 @@
 package com.letta.mobile.data.transport.iroh
 
+import com.letta.mobile.data.presence.identity
 import com.letta.mobile.data.runtime.AppServerTurnEngine
 import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.data.transport.appserver.AppServerChannel
@@ -52,6 +53,38 @@ class IrohChannelTransportStopTest {
     fun tearDown() {
         recording.close()
         clientScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
+    @Test
+    fun reattachedSessionStopSendsTheHostsExactRunInAbortMessage() = runBlocking {
+        val rig = rig(StopClient(abortAnswer = AbortAnswer.Stopped))
+        val session = com.letta.mobile.data.presence.ActiveTurnSession(clientScope)
+        val source = rig.transport.activeTurnEvents
+        val detach = com.letta.mobile.data.session.graph.bindSessionTurns(session, source)
+        val conversation = com.letta.mobile.data.model.ConversationId(CONV_A)
+        val agent = com.letta.mobile.data.model.AgentId(AGENT)
+        try {
+            source.reportHostTurns(
+                listOf(
+                    com.letta.mobile.data.transport.api.HostTurnRecord(
+                        conversationId = conversation,
+                        agentId = agent,
+                        logicalRunId = com.letta.mobile.runtime.RunId("logical-turn"),
+                        serverRunId = com.letta.mobile.runtime.RunId(RUN_A),
+                        state = com.letta.mobile.data.transport.api.HostTurnState.Open,
+                    ),
+                ),
+            )
+            val captured = checkNotNull(session.owner(conversation, agent).state.value.identity())
+            assertTrue(com.letta.mobile.data.session.graph.abortSessionTurn(session, source, agent, conversation, captured))
+            val abort = rig.client.abortCommands.single()
+            assertEquals(CONV_A, abort.runtime.conversationId)
+            assertEquals(RUN_A, abort.runId)
+        } finally {
+            detach()
+            session.close()
+            rig.close()
+        }
     }
 
     @Test

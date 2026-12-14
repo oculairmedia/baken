@@ -119,6 +119,9 @@ class IrohPairingService(
 
     fun peer(nodeId: String): PairedPeer? = store.get(nodeId)
 
+    // A refresh reads pending invites before peers. Keep consumption and peer publication
+    // together so that a missing invite cannot look cancelled while the peer is being saved.
+    @Synchronized
     fun redeem(secret: String, nodeId: String, name: String? = null): RedeemResult {
         store.get(nodeId)?.let { existing ->
             Telemetry.event("IrohPairing", "redeem.already_paired", "nodeId" attr nodeId)
@@ -183,6 +186,7 @@ class IrohPairingService(
     fun listPeers(): List<PairedPeer> = store.list()
 
     /** Unredeemed, unexpired invites — non-secret metadata only. */
+    @Synchronized
     fun listInvites(): List<PendingPairingInvite> {
         invites.pruneExpired(nowMs())
         return invites.list()

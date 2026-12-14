@@ -89,6 +89,15 @@ object PairingStrings {
 
     // Inviter: "Pair a device".
     const val INVITE_TITLE = "Pair a device"
+
+    internal fun endpointLine(endpoint: com.letta.mobile.data.pairing.status.PairEndpoint): String {
+        val label = when (endpoint.route) {
+            com.letta.mobile.data.pairing.status.PairEndpoint.Route.Waiting -> "Waiting for a connection. Retrying automatically."
+            com.letta.mobile.data.pairing.status.PairEndpoint.Route.Direct -> "Ready for pairing · Direct"
+            com.letta.mobile.data.pairing.status.PairEndpoint.Route.Relay -> "Ready for pairing · Relay"
+        }
+        return "$label\n${endpoint.nodeId}"
+    }
     const val INVITE_DEVICE_NAME = "Device name (optional)"
     const val INVITE_ACCESS = "Which agents can it use?"
     const val INVITE_ALL_AGENTS = "All agents"

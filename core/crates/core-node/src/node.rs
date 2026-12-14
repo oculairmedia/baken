@@ -26,7 +26,7 @@ use core_proto::closure::Closure;
 use core_proto::crypto::NodeKey;
 use core_proto::frames::{AdminRpcResponse, AuthResponse, ControlFrame, ErrorFrame, Pairing};
 use core_proto::{AgentId, NodeId};
-use core_store::{LogId, PayloadState, Store, StoreError};
+use core_store::{BindingKey, LogId, PayloadState, Store, StoreError};
 use thiserror::Error;
 use tokio::runtime::Runtime;
 use tokio::sync::{oneshot, watch};
@@ -56,8 +56,13 @@ pub enum NodeError {
     #[error("runtime: {0}")]
     Runtime(#[from] RuntimeError),
     /// A move ended without committing (the wire reason).
-    #[error("move aborted: {0}")]
-    MoveAborted(String),
+    #[error("move aborted: {reason}")]
+    MoveAborted {
+        /// The placement abort name.
+        reason: String,
+        /// A target refusal's bounded, host-neutral findings.
+        detail: Vec<String>,
+    },
     /// The request was refused (the reason).
     #[error("refused: {0}")]
     Refused(String),
@@ -92,6 +97,9 @@ pub struct NodeConfig {
     pub constellation: OpId,
     /// The membership ops the node holds at start.
     pub membership_ops: Vec<SignedOp>,
+    /// Complete node-local bindings to install before resuming any agent. None preserves
+    /// the store's existing table for callers that provision it directly.
+    pub bindings: Option<BTreeMap<BindingKey, String>>,
     /// Classes other nodes reported in node.info (failover ranking).
     pub peer_classes: BTreeMap<NodeId, NodeClass>,
     /// The agent actors' tick (move deadlines, failover, periodic checkpoints).
@@ -123,6 +131,7 @@ impl NodeConfig {
             worker_threads: 4,
             constellation,
             membership_ops,
+            bindings: None,
             peer_classes: BTreeMap::new(),
             tick: Duration::from_millis(500),
             watch_debounce: Duration::from_millis(200),
@@ -153,6 +162,7 @@ pub(crate) struct Inner<S> {
     pub(crate) blobs: Blobs,
     actors: Mutex<BTreeMap<LogId, AgentHandle>>,
     peers: Mutex<BTreeMap<NodeId, NodeAddr>>,
+    activity: crate::LinkActivity,
     heard: Mutex<BTreeMap<NodeId, u64>>,
     dial_failures: Mutex<BTreeMap<NodeId, u64>>,
     /// Which log a move with a peer is about (replies carry no log id).
@@ -603,6 +613,9 @@ impl<S: Store + 'static> Node<S> {
     ) -> Result<Self, NodeError> {
         let backend_lease = BackendLease::acquire(config.backend_dir.clone()).await?;
         let membership = open_membership(&config, &store)?;
+        if let Some(bindings) = &config.bindings {
+            store.bindings().replace_bindings(bindings)?;
+        }
         let runtime = build_runtime(config.worker_threads)?;
         let id = config.key.node_id();
         let catalog = start_catalog(&runtime, id, &store, &membership).await?;
@@ -622,6 +635,7 @@ impl<S: Store + 'static> Node<S> {
             blobs: Blobs::new(),
             actors: Mutex::new(BTreeMap::new()),
             peers: Mutex::new(BTreeMap::new()),
+            activity: crate::LinkActivity::new(),
             heard: Mutex::new(BTreeMap::new()),
             dial_failures: Mutex::new(BTreeMap::new()),
             moves: Mutex::new(BTreeMap::new()),
@@ -707,6 +721,12 @@ impl<S: Store + 'static> Node<S> {
             .build()
     }
 
+    /// The foreground signal for this node's lifetime. Only phone redials follow the signal.
+    #[must_use]
+    pub fn link_activity(&self) -> crate::LinkActivity {
+        self.inner.activity.clone()
+    }
+
     /// Keeps a `baken/log/1` session (and a catalog sync) with `peer`, redialling with backoff.
     ///
     /// # Errors
@@ -727,6 +747,7 @@ impl<S: Store + 'static> Node<S> {
                         .build()
                 };
                 let mut delays = schedule();
+                let mut activity = dialer.activity.subscribe();
                 loop {
                     match dialer.carrier.dial_stream(&peer, LOG_ALPN).await {
                         Ok(link) => {
@@ -741,7 +762,11 @@ impl<S: Store + 'static> Node<S> {
                         }
                     }
                     let delay = delays.next().unwrap_or(Duration::from_secs(30));
-                    tokio::time::sleep(delay).await;
+                    if dialer.config.class == NodeClass::Phone {
+                        crate::redial::wait(delay, &mut activity).await;
+                    } else {
+                        tokio::time::sleep(delay).await;
+                    }
                 }
             });
         })
@@ -800,6 +825,42 @@ impl<S: Store + 'static> Node<S> {
     /// A store or log error.
     pub fn placement(&self, agent: &AgentId) -> Result<Option<PlacementRecord>, NodeError> {
         self.inner.record(core_log::hashes::log_id(agent))
+    }
+
+    /// The findings inherited by the current failover epoch, from the last checkpoint
+    /// before the claim. Later clean checkpoints by the new holder do not hide them.
+    ///
+    /// # Errors
+    ///
+    /// A store or log error, including unavailable claim or checkpoint payloads.
+    pub fn failover_findings(&self, agent: &AgentId) -> Result<Vec<String>, NodeError> {
+        use core_log::payload::{Reason, kind};
+
+        let judge = self.inner.judge();
+        let log = AgentLog::new(core_log::hashes::log_id(agent), &judge);
+        self.inner.store.read(|txn| {
+            let line = log.canonical_line(txn)?;
+            let mut previous = line.iter().rev();
+            let Some(open) = previous.find(|e| e.kind == kind::EPOCH_OPEN) else {
+                return Ok(Vec::new());
+            };
+            let read = |entry: &core_store::StoredEntry| {
+                let bytes = txn.blob(&entry.payload_hash)?.ok_or_else(|| {
+                    StoreError::NotFound(format!("missing payload at seq {}", entry.seq))
+                })?;
+                Ok::<_, LogError>(Payload::decode(entry.kind, &bytes)?)
+            };
+            if !matches!(read(open)?, Payload::EpochOpen(epoch) if epoch.reason == Reason::Failover)
+            {
+                return Ok(Vec::new());
+            }
+            if let Some(entry) = previous.find(|e| e.kind == kind::CHECKPOINT)
+                && let Payload::Checkpoint(checkpoint) = read(entry)?
+            {
+                return Ok(checkpoint.h1_violations);
+            }
+            Ok(Vec::new())
+        })
     }
 
     /// The input gate of `agent` on this node: `moving` while this node sources a move of it, from

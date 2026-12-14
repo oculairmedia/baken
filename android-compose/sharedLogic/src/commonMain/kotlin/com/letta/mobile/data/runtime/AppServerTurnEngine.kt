@@ -880,7 +880,8 @@ class AppServerTurnEngine(
     private suspend fun CoroutineScope.startRuntimeOrFail(run: TurnRun): AppServerRuntimeScope? {
         val command = run.command
         return try {
-            beforeRuntimeStart(command.agentId.value)
+            // A decision answers an already running turn. Blocking it can deadlock quiescence.
+            if (command.input is TurnInput.UserMessage) beforeRuntimeStart(command.agentId.value)
             startRuntime(command, run.lease)
         } catch (error: Throwable) {
             if (error is CancellationException && !isActive) throw error

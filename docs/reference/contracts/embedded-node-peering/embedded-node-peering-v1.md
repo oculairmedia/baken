@@ -42,7 +42,12 @@ nothing here changes it.
   still inspect and revoke existing pairings. A direct-only endpoint must report an address before the timeout.
 - P-7 Binding waits until the endpoint can be dialled (a home relay, or with `Disabled` a direct address). If binding
   fails, the generation keeps serving its own process, logs the failure on the node's log (`[node] ERROR peers: ...`)
-  and offers nothing remotely; the next generation tries again.
+  and retries until the generation ends. The relay wait is bounded at 30 seconds. Between attempts
+  the host waits 1, 2, 4, 8, 16 and then 30 seconds, releasing the failed endpoint first.
+- P-7a An admin may pass `include_endpoint: true` to `pair.peer.list`. Embedded hosts answer
+  with `{peers, node_id, route}`. The route is `waiting`, `direct` or `relay`. No address or
+  ticket is included. Older hosts, hosts without route reporting and calls without the option
+  retain the original peer array. A waiting endpoint cannot mint an invite.
 - P-8 When a generation ends (restart, close, a failed scope), its endpoint is shut down before the generation counts
   as finished, so the next generation's endpoint never binds while the old one holds the same identity. A bind that is
   still waiting when the generation ends releases its socket.

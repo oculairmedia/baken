@@ -297,6 +297,29 @@ val contractTestFixtures = listOf(
     Triple("FeedOpenTurns", "feed-open-turns/v1.json", "com.letta.mobile.data.feed.client"),
     Triple("NodeCarrier", "node-carrier/v1.json", "com.letta.mobile.data.node.carrier"),
 )
+// Include the canonical method samples in common tests without a filesystem dependency on KMP.
+val nodeControlFixtures = tasks.register("generateNodeControlTestData") {
+    val methods = listOf("node.placement.get", "node.agent.adopt", "node.agent.move")
+    val samples = listOf("request", "response", "errors")
+    val directory = rootProject.layout.projectDirectory.dir("../docs/reference/contracts")
+    inputs.files(methods.flatMap { method -> samples.map { directory.file("$method/$it-v1.json") } })
+    outputs.file(layout.buildDirectory.file("generated/contractTests/NodeControl/NodeControlContractText.kt"))
+    doLast {
+        val text = methods.joinToString(",", "{", "}") { method ->
+            val cases = samples.joinToString(",", "{", "}") { sample ->
+                val json = directory.file("$method/$sample-v1.json").asFile.readText()
+                "\"$sample\":$json"
+            }
+            "\"$method\":$cases"
+        }
+        val output = outputs.files.singleFile
+        output.parentFile.mkdirs()
+        val escaped = text.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$").replace("\r", "").replace("\n", "\\n")
+        output.writeText("package com.letta.mobile.data.node.control\n\ninternal val nodeControlContractText = \"$escaped\"\n")
+    }
+}
+kotlin.sourceSets.getByName("commonTest").kotlin.srcDir(nodeControlFixtures.map { it.outputs.files.singleFile.parentFile })
+
 contractTestFixtures.forEach { (name, fixture, packageName) ->
     val generate = tasks.register("generate${name}TestData") {
         inputs.file(layout.projectDirectory.file("src/commonTest/resources/contracts/$fixture"))

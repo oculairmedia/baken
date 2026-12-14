@@ -4,10 +4,13 @@ package com.letta.mobile.ui.chat.surface.timeline.rows
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.letta.mobile.data.model.UiMessage
 import com.letta.mobile.data.runtime.TurnFailureNotices
 import com.letta.mobile.ui.chat.session.ChatSurfaceCapabilities
@@ -54,6 +57,23 @@ class ChatRowErrorActionUiTest {
         }
         onNodeWithTag(ChatRowTestTags.ERROR_ACTION).performClick()
         assertEquals(listOf("summarise the repo"), actions.sent)
+    }
+
+    @Test
+    fun losingTheConnectionExplainsHowToCheckTheTurnWithoutOfferingToResend() {
+        val notice = TurnFailureNotices.messageFor(TurnFailureNotices.CONNECTION_LOST_KIND)
+        for (width in listOf(360, 700, 760, 1200)) {
+            runDesktopComposeUiTest(width = width, height = 800) {
+                setContent {
+                    MaterialTheme {
+                        ChatMessageRow(error(notice), newest(), callbacks(RecordingChatActions(), lastPrompt = prompt))
+                    }
+                }
+                onNodeWithText("may still be running on the host", substring = true).assertIsDisplayed()
+                onNodeWithText("Reconnect to check it or use Stop", substring = true).assertIsDisplayed()
+                onNodeWithTag(ChatRowTestTags.ERROR_ACTION).assertDoesNotExist()
+            }
+        }
     }
 
     @Test

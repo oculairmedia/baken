@@ -363,7 +363,10 @@ class IrohNodeEndpoint(
      * while it waits, or waiting fails) releases its socket and identity before it ends, so the same identity can bind
      * again at once.
      */
-    suspend fun create() {
+    suspend fun create() = createWithRelayWait(bounded = false)
+
+    /** Embedded hosts retry offline binds without pinning a generation to an unavailable relay. */
+    internal suspend fun createWithRelayWait(bounded: Boolean) {
         require(endpoint == null) { "IrohNodeEndpoint already created" }
         val relayMode = IrohRelayConfigMapper.toRelayMode(relayConfig)
         val ep = Endpoint.bind(
@@ -383,7 +386,7 @@ class IrohNodeEndpoint(
         )
         var dialable = false
         try {
-            awaitDialable(ep)
+            awaitDialable(ep, bounded)
             dialable = true
         } finally {
             if (!dialable) {
@@ -403,9 +406,16 @@ class IrohNodeEndpoint(
      * connected). A direct-only endpoint never gets a home relay, so `online()` would never return:
      * it is dialable once it reports a direct address, which its ticket then carries.
      */
-    private suspend fun awaitDialable(ep: Endpoint) {
+    private suspend fun awaitDialable(ep: Endpoint, bounded: Boolean) {
         when (relayConfig) {
-            is IrohRelayConfig.Default, is IrohRelayConfig.Custom -> ep.online()
+            is IrohRelayConfig.Default, is IrohRelayConfig.Custom -> {
+                if (bounded) {
+                    withTimeoutOrNull(RELAY_WAIT_MS.milliseconds) { ep.online() }
+                        ?: error("Timed out waiting for a home relay")
+                } else {
+                    ep.online()
+                }
+            }
             is IrohRelayConfig.Disabled -> withTimeoutOrNull(DIRECT_ADDRESS_WAIT_MS.milliseconds) {
                 while (ep.addr().directAddresses().isEmpty()) delay(DIRECT_ADDRESS_POLL_MS.milliseconds)
             } ?: error("Timed out waiting for a direct Iroh address")
@@ -801,6 +811,7 @@ class IrohNodeEndpoint(
         private const val HANDSHAKE_TIMEOUT_MS = 15_000L
         private const val ACCEPT_NULL_RETRY_MS = 1_000L
         private const val ACCEPT_FAILURE_RETRY_MS = 500L
+        private const val RELAY_WAIT_MS = 30_000L
         private const val DIRECT_ADDRESS_WAIT_MS = 10_000L
         private const val DIRECT_ADDRESS_POLL_MS = 50L
     }

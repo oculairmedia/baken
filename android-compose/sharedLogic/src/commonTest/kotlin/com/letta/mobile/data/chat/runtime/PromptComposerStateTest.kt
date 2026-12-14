@@ -16,7 +16,6 @@ class PromptComposerStateTest {
         assertFalse(state.isSending)
         assertFalse(state.isStreaming)
         assertFalse(state.canSend)
-        assertFalse(state.canStop)
         assertNull(state.beginSend())
     }
 
@@ -28,25 +27,25 @@ class PromptComposerStateTest {
     }
 
     @Test
-    fun sendingAndStreamingStatesCannotSendButCanStop() {
+    fun sendingAndStreamingStatesCannotSend() {
         val sending = PromptComposerState(text = "queued", status = PromptComposerStatus.Sending)
         val streaming = sending.beginStreaming()
 
         assertTrue(sending.isSending)
         assertFalse(sending.canSend)
-        assertTrue(sending.canStop)
         assertTrue(streaming.isStreaming)
         assertFalse(streaming.canSend)
-        assertTrue(streaming.canStop)
     }
 
     @Test
-    fun stopReturnsSendingOrStreamingComposerToReady() {
+    fun completionReturnsSendingOrStreamingComposerToReady() {
+        val ready = PromptComposerState(text = "unsent draft")
+        assertEquals(ready, ready.finishSend())
         val sending = PromptComposerState(status = PromptComposerStatus.Sending)
         val streaming = PromptComposerState(status = PromptComposerStatus.Streaming)
 
-        assertEquals(PromptComposerState(), sending.stop())
-        assertEquals(PromptComposerState(), streaming.stop())
+        assertEquals(PromptComposerState(), sending.finishSend())
+        assertEquals(PromptComposerState(), streaming.finishSend())
     }
 
     @Test

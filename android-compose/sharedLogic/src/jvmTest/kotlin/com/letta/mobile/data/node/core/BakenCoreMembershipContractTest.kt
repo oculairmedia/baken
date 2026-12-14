@@ -4,6 +4,7 @@ import com.letta.mobile.data.node.membership.CoreConstellationMembership
 import com.letta.mobile.data.node.membership.MemberRole
 import com.letta.mobile.data.node.membership.MemberState
 import com.letta.mobile.core.ffi.AddMemberRequest
+import com.letta.mobile.core.ffi.AgentRuntimeSpec
 import com.letta.mobile.core.ffi.CoreException
 import com.letta.mobile.core.ffi.GenesisRequest
 import com.letta.mobile.core.ffi.GrantRequest
@@ -15,6 +16,8 @@ import com.letta.mobile.core.ffi.NodeClass
 import com.letta.mobile.core.ffi.NodeOptions
 import com.letta.mobile.core.ffi.RevokeRequest
 import com.letta.mobile.core.ffi.RotateRequest
+import com.letta.mobile.core.ffi.RuntimeHost
+import com.letta.mobile.core.ffi.RuntimeInfo
 import com.letta.mobile.core.ffi.SignedMembershipOp
 import com.letta.mobile.core.ffi.Transport
 import com.letta.mobile.core.ffi.nodeIdOfSecretKey
@@ -26,6 +29,7 @@ import com.letta.mobile.core.ffi.signRotate
 import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
 import com.letta.mobile.data.controller.node.iroh.IrohNodeIdentity
 import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
+import com.letta.mobile.data.model.AgentId
 import java.io.File
 import java.nio.file.Path
 import kotlin.test.AfterTest
@@ -235,6 +239,94 @@ class BakenCoreMembershipContractTest {
     }
 
     @Test
+    fun desktopNodesReplicateAndTransferOwnershipThroughTheKotlinBridge(): Unit = runBlocking {
+        val genesis = signGenesisOp(seed("N1"), GenesisRequest("desk", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
+        InProcessNetwork().use { network ->
+            node("N1", genesis, network, readyHost()).use { a ->
+                node("N2", genesis, network, readyHost()).use { b ->
+                    try {
+                        val agent = AgentId("agent-multinode")
+                        createAndMove(a, b, agent)
+                        assertEquals("active", b.placement(agent)?.gate)
+                        assertEquals("not_holder", a.placement(agent)?.gate)
+                    } finally {
+                        a.stop()
+                        b.stop()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun readyHost(): RuntimeHost = object : RuntimeHost by NoRuntimeHost() {
+        override fun info() = RuntimeInfo("0.34.98", listOf("lcp-memory-lf"), null, null, emptyList(), null)
+        override suspend fun start(spec: AgentRuntimeSpec): String = "ws://127.0.0.1:0"
+    }
+
+    private suspend fun createAndMove(a: CoreNodeHandle, b: CoreNodeHandle, agent: AgentId) {
+        val source = CoreNodeId(a.start())
+        val target = CoreNodeId(b.start())
+        val members = CoreConstellationMembership(a, FixedIrohSecretKeyStore(seed("N1")))
+        a.connect(b.address())
+        members.admit(target, "desk two", MemberRole.DESKTOP).getOrThrow()
+        withTimeout(JOIN_TIMEOUT) { b.membershipViews().first { it.statusOf(target) == MemberStatus.ACTIVE } }
+        a.createAgent(agent)
+        assertEquals(source.hex, a.placement(agent)?.holderNodeId)
+        withTimeout(JOIN_TIMEOUT) {
+            while (b.placement(agent)?.holderNodeId != source.hex) delay(50.milliseconds)
+        }
+        a.moveAgent(agent, target)
+        for (node in listOf(a, b)) {
+            withTimeout(JOIN_TIMEOUT) {
+                while (node.placement(agent)?.holderNodeId != target.hex) delay(50.milliseconds)
+            }
+        }
+    }
+
+    @Test
+    fun threeDevicesConvergeOnTheThirdDevicesAdmissionAndRevocation(): Unit = runBlocking {
+        val genesis = signGenesisOp(seed("N1"), GenesisRequest("desk", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
+        InProcessNetwork().use { network ->
+            val nodes = listOf("N1", "N2", "N3").map { node(it, genesis, network) }
+            try {
+                checkThirdDevice(nodes)
+                val expected = setOf(publicKey("N1"), publicKey("N2"))
+                for (node in nodes) {
+                    val members = node.membership().members.filter { it.status == MemberStatus.ACTIVE }
+                    assertEquals(expected, members.map { it.nodeId }.toSet())
+                }
+            } finally {
+                nodes.forEach { it.stop() }
+                nodes.forEach { it.close() }
+            }
+        }
+    }
+
+    private suspend fun checkThirdDevice(nodes: List<CoreNodeHandle>) {
+        val admin = nodes.first()
+        val ids = nodes.map { CoreNodeId(it.start()) }
+        val membership = CoreConstellationMembership(admin, FixedIrohSecretKeyStore(seed("N1")))
+        for (index in 1..nodes.lastIndex) {
+            val peer = nodes[index]
+            peer.connect(admin.address())
+            admin.connect(peer.address())
+            membership.admit(ids[index], "device $index", MemberRole.PHONE).getOrThrow()
+            withTimeout(JOIN_TIMEOUT) { peer.membershipViews().first { it.statusOf(ids[index]) == MemberStatus.ACTIVE } }
+        }
+        val third = ids.last()
+        for (node in nodes) {
+            withTimeout(JOIN_TIMEOUT) {
+                node.membershipViews().first { view -> ids.all { view.statusOf(it) == MemberStatus.ACTIVE } }
+            }
+        }
+        membership.revoke(third).getOrThrow()
+        for (node in nodes) {
+            val view = withTimeout(JOIN_TIMEOUT) { node.membershipViews().first { it.statusOf(third) == MemberStatus.REVOKED } }
+            assertEquals(MemberStatus.ACTIVE, view.statusOf(ids[1]))
+        }
+    }
+
+    @Test
     fun aConcurrentAdmissionCannotConfirmOurRequestedRole(): Unit = runBlocking {
         val genesis = signGenesisOp(seed("N1"), GenesisRequest("desk", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
         InProcessNetwork().use { network ->
@@ -305,7 +397,12 @@ class BakenCoreMembershipContractTest {
     }
 
     /** A node on [network] that runs with the fixture key named [key] and holds only [genesis]. */
-    private fun CoroutineScope.node(key: String, genesis: SignedMembershipOp, network: InProcessNetwork): CoreNodeHandle {
+    private fun CoroutineScope.node(
+        key: String,
+        genesis: SignedMembershipOp,
+        network: InProcessNetwork,
+        runtime: RuntimeHost = NoRuntimeHost(),
+    ): CoreNodeHandle {
         val backend = directory.resolve("join-$key").resolve("backend").toFile().apply { mkdirs() }
         val opts = NodeOptions(
             backendDir = backend.path,
@@ -319,7 +416,7 @@ class BakenCoreMembershipContractTest {
             watchDebounceMs = 50uL,
         )
         val hooks = CorePlatformHooks(FixedIrohSecretKeyStore(seed(key)), PlatformSignals(emptyFlow(), emptyFlow()), this)
-        return UniffiCoreNode.create(opts, Transport.InProcess(network), NoRuntimeHost(), hooks)
+        return UniffiCoreNode.create(opts, Transport.InProcess(network), runtime, hooks)
     }
 
     private fun MembershipView.statusOf(node: CoreNodeId): MemberStatus? = members.firstOrNull { it.nodeId == node.hex }?.status

@@ -34,10 +34,9 @@ class ActiveTurnSession(
     private val deleted = mutableSetOf<ConversationId>()
     private val owners = mutableMapOf<ConversationId, ActiveTurnCoordinator>()
     private val openTools = mutableMapOf<Pair<ConversationId, ActiveTurnIdentity>, LinkedHashMap<String, String>>()
-    private val observedAliases = mutableMapOf<Pair<ConversationId, String>, ActiveTurnIdentity>()
+    private val bindings = SessionRunBindings()
     /** Turns this owner shows only through the host's reports: their stream is gone, or this client never had it. */
     private val hostFollowed = mutableSetOf<Pair<ConversationId, ActiveTurnIdentity>>()
-    private val serverRuns = MutableStateFlow<Map<Pair<ConversationId, ActiveTurnIdentity>, String>>(emptyMap())
     private val acknowledgedAnswers = mutableMapOf<Triple<ConversationId, ActiveTurnIdentity, String>, Boolean>()
     private val snapshots = MutableStateFlow<Map<ConversationId, ActiveTurnState>>(emptyMap())
     /** Complete owner snapshots, keyed by verified conversation identity. */
@@ -125,17 +124,19 @@ class ActiveTurnSession(
             val (key, run) = report.keys() ?: return
             if (!acceptsScope(conversationId, agentId)) return
             val owner = owner(conversationId, agentId)
-            val known = observedAliases[conversationId to key]
+            val known = bindings.known(conversationId, key)
             report.ended?.let { ended ->
                 known?.let { turn -> terminate(conversationId, turn, ended) }
                 return
             }
             val current = owner.state.value
             if (current.isRunning() && current.identity() != known) return
-            val turn = observedAliases.getOrPut(conversationId to key) { ActiveTurnIdentity(key, "runtime:$key") }
+            val turn = bindings.logical(conversationId, key)
             val scoped = conversationId to turn
             val shown = matchesActiveTurn(current, turn)
-            if (bindsHostRun(shown, scoped in hostFollowed, scoped in serverRuns.value)) serverRuns.update { it + (scoped to run) }
+            if (bindsHostRun(shown, scoped in hostFollowed, scoped in bindings.serverRuns.value)) {
+                bindings.bindServer(conversationId, turn, run)
+            }
             owner.start(turn)
             // A turn this record (re)starts has no live stream here; a retired identity stays retired either way.
             if (!shown) hostFollowed += scoped
@@ -149,16 +150,10 @@ class ActiveTurnSession(
             val (conversationId, agentId, payload) = event
             if (!acceptsScope(conversationId, agentId)) return
             val run = event.runId?.value?.takeIf(String::isNotBlank) ?: return
-            // The runtime draft exposes one run identity per turn; keep its namespace distinct from local sends.
-            val turn = observedAliases[conversationId to run]
-                ?: event.serverRunId?.value?.let { observedAliases[conversationId to it] }
-                ?: ActiveTurnIdentity(run, "runtime:$run")
-            observedAliases.getOrPut(conversationId to run) { turn }
+            val server = event.serverRunId?.value?.takeIf(String::isNotBlank)
+            val turn = bindings.resolveTurn(conversationId, run, server) ?: return
             val owner = owner(conversationId, agentId)
-            event.serverRunId?.value?.takeIf(String::isNotBlank)?.let {
-                observedAliases.getOrPut(conversationId to it) { turn }
-                serverRuns.update { runs -> runs + ((conversationId to turn) to it) }
-            }
+            if (server != null) bindings.bindServer(conversationId, turn, server)
             if (!acceptsProgress(owner.state.value, turn, payload)) return
             applyEvent(event, turn, owner)
             refresh(owner)
@@ -210,7 +205,7 @@ class ActiveTurnSession(
     /** The coordinator owns the cancellation deadline; only this captured key can release the wait. */
     suspend fun serverRunId(conversationId: ConversationId, turn: ActiveTurnIdentity): String? {
         val owner = kotlinx.atomicfu.locks.synchronized(lock) { owners[conversationId] } ?: return null
-        return serverRuns.combine(owner.state) { runs, current ->
+        return bindings.serverRuns.combine(owner.state) { runs, current ->
             runs[conversationId to turn] to matchesActiveTurn(current, turn)
         }.first { it.first != null || !it.second }.takeIf { it.second }?.first
     }
@@ -228,7 +223,7 @@ class ActiveTurnSession(
         val captured = owner.state.value
         val identity = captured.identity()
         val server = kotlinx.atomicfu.locks.synchronized(lock) {
-            identity?.takeUnless { captured.phase == ActiveTurnPhase.Idle }?.let { serverRuns.value[conversation to it] }
+            identity?.takeUnless { captured.phase == ActiveTurnPhase.Idle }?.let { bindings.serverRuns.value[conversation to it] }
         }?.let(::RunId)
         // An active turn is read only by its server run, and the run store behind run.get never holds an
         // App Server run: that turn's own events are its only authority.
@@ -241,7 +236,9 @@ class ActiveTurnSession(
         }
         kotlinx.atomicfu.locks.synchronized(lock) {
             // Progress of the same turn cannot invalidate authoritative closure; replacement identity does.
-            if (owner.state.value.identity() == captured.identity()) applyReconciledRuns(captured, server, runs)
+            val currentRun = identity?.let { bindings.serverRuns.value[conversation to it] }
+            val stillBound = server == null || currentRun == server.value
+            if (stillBound && owner.state.value.identity() == identity) applyReconciledRuns(captured, server, runs)
         }
     }
 
@@ -331,3 +328,33 @@ private fun bindsHostRun(shown: Boolean, hostFollowed: Boolean, bound: Boolean):
 
 private fun RuntimeEventPayload.RunLifecycleChanged.lostConnection(): Boolean =
     terminalReasonKind(reason) == TurnFailureNotices.CONNECTION_LOST_KIND
+
+/** One session's logical identities and exact server bindings. The session lock serializes writes. */
+private class SessionRunBindings {
+    // A server-only frame is usable only while that id has named exactly one logical turn.
+    private val serverAliases = mutableMapOf<Pair<ConversationId, String>, ActiveTurnIdentity?>()
+    private val logicalTurns = mutableMapOf<Pair<ConversationId, String>, ActiveTurnIdentity>()
+    val serverRuns = MutableStateFlow<Map<Pair<ConversationId, ActiveTurnIdentity>, String>>(emptyMap())
+
+    fun known(conversation: ConversationId, run: String) = logicalTurns[conversation to run]
+
+    fun logical(conversation: ConversationId, run: String) =
+        logicalTurns.getOrPut(conversation to run) { ActiveTurnIdentity(run, "runtime:$run") }
+
+    fun resolveTurn(conversation: ConversationId, run: String, server: String?): ActiveTurnIdentity? {
+        val key = conversation to run
+        logicalTurns[key]?.let { return it }
+        // A reconnect can emit only the server id. It must still be bound, and cannot be
+        // ambiguous after a restart. A new logical command never resolves via its server id.
+        if ((server == null || server == run) && key in serverAliases) {
+            return serverAliases[key]?.takeIf { serverRuns.value[conversation to it] == run }
+        }
+        return logical(conversation, run)
+    }
+
+    fun bindServer(conversation: ConversationId, turn: ActiveTurnIdentity, server: String) {
+        val key = conversation to server
+        serverAliases[key] = if (key in serverAliases && serverAliases[key] != turn) null else turn
+        serverRuns.update { it + ((conversation to turn) to server) }
+    }
+}

@@ -24,9 +24,12 @@ internal suspend fun ActiveTurnSession.reconcileIfActive(owner: ActiveTurnCoordi
 
 
 internal fun ActiveTurnSession.applyReconciledRuns(captured: ActiveTurnState, server: RunId?, runs: List<Run>) {
+    // An exact lookup answers the captured logical command. A list read on an idle client
+    // has no captured binding and uses the durable run id as its initial identity.
+    val logical = server?.let { captured.runId }
     runs.filter { it.matchesScope(captured) }
         .filter { server == null || it.id == server.value }
-        .mapNotNull { it.activeTurnEvent(captured) }
+        .mapNotNull { it.activeTurnEvent(captured, logical) }
         .forEach(::onEvent)
 }
 
@@ -34,7 +37,7 @@ private fun Run.matchesScope(captured: ActiveTurnState): Boolean {
     return agentId == captured.agentId.value && conversationId == captured.conversationId.value
 }
 
-private fun Run.activeTurnEvent(captured: ActiveTurnState): ActiveTurnRuntimeEvent? {
+private fun Run.activeTurnEvent(captured: ActiveTurnState, logical: String?): ActiveTurnRuntimeEvent? {
     val status = when (this.status) {
         "completed" -> RuntimeRunStatus.Completed
         "failed" -> RuntimeRunStatus.Failed
@@ -43,5 +46,5 @@ private fun Run.activeTurnEvent(captured: ActiveTurnState): ActiveTurnRuntimeEve
         else -> return null
     }
     return ActiveTurnRuntimeEvent(captured.conversationId, captured.agentId, RuntimeEventPayload.RunLifecycleChanged(status),
-        RunId(id), RunId(id))
+        RunId(logical ?: id), RunId(id))
 }

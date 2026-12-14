@@ -168,8 +168,7 @@ object TurnFailureNotices {
         "aborted" ->
             "This turn was interrupted before the assistant replied."
         CONNECTION_LOST_KIND ->
-            "The connection to the agent host dropped during this turn, so it ended here. " +
-                "Send again to retry."
+            "Connection lost. The turn may still be running on the host. Reconnect to check it or use Stop."
         CANCELLED_KIND -> CANCELLED_MESSAGE
         else -> DeliveryFailureNotices.copyFor(kind, reason = null) ?: GENERIC_MESSAGE
     }

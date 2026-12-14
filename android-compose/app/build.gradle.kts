@@ -187,7 +187,7 @@ val verifyBakenCoreJniLibs = tasks.register("verifyBakenCoreJniLibs") {
     }
 }
 tasks.configureEach {
-    if (name.startsWith("merge") && (name.contains("Debug") || name.contains("Release")) &&
+    if (name.startsWith("merge") && (name.contains("Debug") || name.contains("Release") || name.contains("Benchmark")) &&
         (name.endsWith("JniLibFolders") || name.endsWith("NativeLibs"))
     ) {
         dependsOn(stageBakenCoreJniLibs)
@@ -429,6 +429,7 @@ android {
         // no-op DebugPerformanceMonitor as release so benchmarks measure
         // the production code path, not the debug instrumentation stack.
         getByName("benchmark") {
+            jniLibs.directories.add(bakenCoreStagedJniLibs.get().asFile.absolutePath)
             kotlin.directories += "src/release/java"
         }
     }

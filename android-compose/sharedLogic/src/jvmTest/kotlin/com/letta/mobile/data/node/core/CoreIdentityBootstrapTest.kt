@@ -17,7 +17,24 @@ class CoreIdentityBootstrapTest {
     lateinit var directory: Path
 
     @Test
+    fun networkedCoreHasItsOwnStableIdentityAndLeavesTheDiagnosticKeyAlone() = runTest {
+        val seed = ByteArray(32) { it.toByte() }
+        val keys = com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore(seed)
+        val network = keys.forCoreEndpoint(true)
+        val derived = network.loadOrCreate()
+        assertEquals("0d962141913da0e3afafc595ee964e0b9a4a479178832a2338c67f27ad904adf", derived.toHexString())
+        assertContentEquals(derived, network.loadOrCreate())
+        assertFalse(derived.contentEquals(seed))
+        assertContentEquals(seed, keys.forCoreEndpoint(false).loadOrCreate())
+    }
+
+    @Test
     fun identityActivationIsExplicitAndThePropertyTakesPrecedence() {
+        assertFalse(CoreNodeLaunch.networkRequested(null, null))
+        assertFalse(CoreNodeLaunch.networkRequested("identity", "network"))
+        assertFalse(CoreNodeLaunch.networkRequested("off", "network"))
+        assertTrue(CoreNodeLaunch.networkRequested("network", null))
+        assertTrue(CoreNodeLaunch.networkRequested(null, "network"))
         assertFalse(CoreNodeLaunch.identityRequested(null, null))
         assertFalse(CoreNodeLaunch.identityRequested("true", null))
         assertFalse(CoreNodeLaunch.identityRequested("off", "identity"))

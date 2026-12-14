@@ -52,6 +52,9 @@ pub enum ProjectionError {
     /// The line holds a kind below `0x8000` this build does not know.
     #[error("store_format_unsupported: kind {0:#06x}")]
     StoreFormatUnsupported(u16),
+    /// Replicated paths reserved for another agent on this backend.
+    #[error("path_conflicts: {0:?}")]
+    PathConflict(Vec<String>),
     /// The watcher could not start.
     #[error("watch: {0}")]
     Watch(String),

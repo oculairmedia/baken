@@ -1,0 +1,14 @@
+[
+  {
+    "error": "already_held"
+  },
+  {
+    "error": "unknown_agent"
+  },
+  {
+    "error": "core_off"
+  },
+  {
+    "error": "permission_denied"
+  }
+]

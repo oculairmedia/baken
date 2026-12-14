@@ -20,6 +20,18 @@ pub trait BlobStore {
     /// A backend [`StoreError`].
     fn blob_len(&self, hash: &BlobHash) -> Result<Option<u64>, StoreError>;
 
+    /// Copies just the requested half-open byte range. Returns None for a missing blob, a
+    /// reversed range or either bound past the end. An empty range at the end is valid.
+    ///
+    /// # Errors
+    ///
+    /// A backend [StoreError].
+    fn blob_range(
+        &self,
+        hash: &BlobHash,
+        range: std::ops::Range<usize>,
+    ) -> Result<Option<Vec<u8>>, StoreError>;
+
     /// Stores `bytes` under `hash`. Returns `true` when it was new; storing the same blob again is
     /// a no-op.
     ///

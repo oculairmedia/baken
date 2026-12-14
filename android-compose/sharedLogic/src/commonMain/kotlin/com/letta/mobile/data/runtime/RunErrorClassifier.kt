@@ -15,7 +15,7 @@ enum class RunErrorKind(val family: String, val action: RunErrorAction) {
     ContextWindowExceeded("context_window_exceeded", RunErrorAction.Compact),
     Network("network_error", RunErrorAction.Retry),
     Timeout("timeout", RunErrorAction.Retry),
-    ConnectionLost(TurnFailureNotices.CONNECTION_LOST_KIND, RunErrorAction.Retry),
+    ConnectionLost(TurnFailureNotices.CONNECTION_LOST_KIND, RunErrorAction.None),
     ContentFilter("content_filter", RunErrorAction.SwitchModel),
     ProviderError("provider_error", RunErrorAction.Retry),
     EmptyResponse("empty_response", RunErrorAction.Retry),

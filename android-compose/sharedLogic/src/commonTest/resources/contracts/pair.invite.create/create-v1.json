@@ -1,0 +1,43 @@
+{
+  "method": "pair.invite.create",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/PairingAdminHandlers.kt",
+  "cases": [
+    {
+      "name": "plain_before_bind",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "pairing_ready": false
+      },
+      "params": {},
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "pairing_unavailable: node is not reachable yet"
+      }
+    },
+    {
+      "name": "qr_before_bind",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "pairing_ready": false
+      },
+      "params": {
+        "qr": true
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "pairing_unavailable: node is not reachable yet"
+      }
+    }
+  ]
+}

@@ -17385,9 +17385,9 @@ public final class com/letta/mobile/data/chat/runtime/PromptComposerState {
 	public final fun copy (Ljava/lang/String;Lcom/letta/mobile/data/chat/runtime/PromptComposerStatus;Ljava/util/List;Lcom/letta/mobile/data/chat/runtime/PromptComposerTemplate;Lcom/letta/mobile/data/chat/runtime/PromptComposerModelMetadata;)Lcom/letta/mobile/data/chat/runtime/PromptComposerState;
 	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/runtime/PromptComposerState;Ljava/lang/String;Lcom/letta/mobile/data/chat/runtime/PromptComposerStatus;Ljava/util/List;Lcom/letta/mobile/data/chat/runtime/PromptComposerTemplate;Lcom/letta/mobile/data/chat/runtime/PromptComposerModelMetadata;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/runtime/PromptComposerState;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun finishSend ()Lcom/letta/mobile/data/chat/runtime/PromptComposerState;
 	public final fun getAttachments ()Ljava/util/List;
 	public final fun getCanSend ()Z
-	public final fun getCanStop ()Z
 	public final fun getHasPayload ()Z
 	public final fun getModel ()Lcom/letta/mobile/data/chat/runtime/PromptComposerModelMetadata;
 	public final fun getReady ()Z
@@ -17399,7 +17399,6 @@ public final class com/letta/mobile/data/chat/runtime/PromptComposerState {
 	public final fun isStreaming ()Z
 	public final fun selectModel (Lcom/letta/mobile/data/chat/runtime/PromptComposerModelMetadata;)Lcom/letta/mobile/data/chat/runtime/PromptComposerState;
 	public final fun selectTemplate (Lcom/letta/mobile/data/chat/runtime/PromptComposerTemplate;)Lcom/letta/mobile/data/chat/runtime/PromptComposerState;
-	public final fun stop ()Lcom/letta/mobile/data/chat/runtime/PromptComposerState;
 	public fun toString ()Ljava/lang/String;
 	public final fun updateAttachments (Ljava/util/List;)Lcom/letta/mobile/data/chat/runtime/PromptComposerState;
 	public final fun updateText (Ljava/lang/String;)Lcom/letta/mobile/data/chat/runtime/PromptComposerState;
@@ -43059,12 +43058,13 @@ public final class com/letta/mobile/data/pairing/PairInviteSession$Companion {
 
 public final class com/letta/mobile/data/pairing/PairInviteUiState {
 	public fun <init> ()V
-	public fun <init> (ZLjava/lang/String;Lcom/letta/mobile/data/pairing/MintedPairInvite;Lcom/letta/mobile/data/pairing/QrModules;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/pairing/PairedDevice;Lcom/letta/mobile/data/pairing/PairInviteRequest;ZLjava/util/Set;Ljava/util/Set;Ljava/lang/String;)V
-	public synthetic fun <init> (ZLjava/lang/String;Lcom/letta/mobile/data/pairing/MintedPairInvite;Lcom/letta/mobile/data/pairing/QrModules;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/pairing/PairedDevice;Lcom/letta/mobile/data/pairing/PairInviteRequest;ZLjava/util/Set;Ljava/util/Set;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ZLjava/lang/String;Lcom/letta/mobile/data/pairing/MintedPairInvite;Lcom/letta/mobile/data/pairing/QrModules;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/pairing/PairedDevice;Lcom/letta/mobile/data/pairing/PairInviteRequest;ZLjava/util/Set;Ljava/util/Set;Ljava/lang/String;Lcom/letta/mobile/data/pairing/status/PairEndpoint;)V
+	public synthetic fun <init> (ZLjava/lang/String;Lcom/letta/mobile/data/pairing/MintedPairInvite;Lcom/letta/mobile/data/pairing/QrModules;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/pairing/PairedDevice;Lcom/letta/mobile/data/pairing/PairInviteRequest;ZLjava/util/Set;Ljava/util/Set;Ljava/lang/String;Lcom/letta/mobile/data/pairing/status/PairEndpoint;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
 	public final fun component10 ()Ljava/util/Set;
 	public final fun component11 ()Ljava/util/Set;
 	public final fun component12 ()Ljava/lang/String;
+	public final fun component13 ()Lcom/letta/mobile/data/pairing/status/PairEndpoint;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Lcom/letta/mobile/data/pairing/MintedPairInvite;
 	public final fun component4 ()Lcom/letta/mobile/data/pairing/QrModules;
@@ -43073,14 +43073,15 @@ public final class com/letta/mobile/data/pairing/PairInviteUiState {
 	public final fun component7 ()Lcom/letta/mobile/data/pairing/PairedDevice;
 	public final fun component8 ()Lcom/letta/mobile/data/pairing/PairInviteRequest;
 	public final fun component9 ()Z
-	public final fun copy (ZLjava/lang/String;Lcom/letta/mobile/data/pairing/MintedPairInvite;Lcom/letta/mobile/data/pairing/QrModules;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/pairing/PairedDevice;Lcom/letta/mobile/data/pairing/PairInviteRequest;ZLjava/util/Set;Ljava/util/Set;Ljava/lang/String;)Lcom/letta/mobile/data/pairing/PairInviteUiState;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/pairing/PairInviteUiState;ZLjava/lang/String;Lcom/letta/mobile/data/pairing/MintedPairInvite;Lcom/letta/mobile/data/pairing/QrModules;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/pairing/PairedDevice;Lcom/letta/mobile/data/pairing/PairInviteRequest;ZLjava/util/Set;Ljava/util/Set;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/pairing/PairInviteUiState;
+	public final fun copy (ZLjava/lang/String;Lcom/letta/mobile/data/pairing/MintedPairInvite;Lcom/letta/mobile/data/pairing/QrModules;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/pairing/PairedDevice;Lcom/letta/mobile/data/pairing/PairInviteRequest;ZLjava/util/Set;Ljava/util/Set;Ljava/lang/String;Lcom/letta/mobile/data/pairing/status/PairEndpoint;)Lcom/letta/mobile/data/pairing/PairInviteUiState;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/pairing/PairInviteUiState;ZLjava/lang/String;Lcom/letta/mobile/data/pairing/MintedPairInvite;Lcom/letta/mobile/data/pairing/QrModules;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/pairing/PairedDevice;Lcom/letta/mobile/data/pairing/PairInviteRequest;ZLjava/util/Set;Ljava/util/Set;Ljava/lang/String;Lcom/letta/mobile/data/pairing/status/PairEndpoint;ILjava/lang/Object;)Lcom/letta/mobile/data/pairing/PairInviteUiState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAccepted ()Lcom/letta/mobile/data/pairing/PairedDevice;
 	public final fun getBusy ()Z
 	public final fun getCancelled ()Z
 	public final fun getCancelling ()Ljava/util/Set;
 	public final fun getDevices ()Ljava/util/List;
+	public final fun getEndpoint ()Lcom/letta/mobile/data/pairing/status/PairEndpoint;
 	public final fun getError ()Ljava/lang/String;
 	public final fun getGroups ()Lcom/letta/mobile/data/pairing/PairedDeviceGroups;
 	public final fun getInvite ()Lcom/letta/mobile/data/pairing/MintedPairInvite;
@@ -44096,6 +44097,28 @@ public final class com/letta/mobile/data/pairing/join/machine/PhoneApproveState$
 	public final fun getRequest ()Lcom/letta/mobile/data/pairing/join/JoinRequest;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/pairing/status/PairEndpoint {
+	public fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/pairing/status/PairEndpoint$Route;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/pairing/status/PairEndpoint$Route;
+	public final fun copy (Ljava/lang/String;Lcom/letta/mobile/data/pairing/status/PairEndpoint$Route;)Lcom/letta/mobile/data/pairing/status/PairEndpoint;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/pairing/status/PairEndpoint;Ljava/lang/String;Lcom/letta/mobile/data/pairing/status/PairEndpoint$Route;ILjava/lang/Object;)Lcom/letta/mobile/data/pairing/status/PairEndpoint;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNodeId ()Ljava/lang/String;
+	public final fun getRoute ()Lcom/letta/mobile/data/pairing/status/PairEndpoint$Route;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/pairing/status/PairEndpoint$Route : java/lang/Enum {
+	public static final field Direct Lcom/letta/mobile/data/pairing/status/PairEndpoint$Route;
+	public static final field Relay Lcom/letta/mobile/data/pairing/status/PairEndpoint$Route;
+	public static final field Waiting Lcom/letta/mobile/data/pairing/status/PairEndpoint$Route;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/pairing/status/PairEndpoint$Route;
+	public static fun values ()[Lcom/letta/mobile/data/pairing/status/PairEndpoint$Route;
 }
 
 public final class com/letta/mobile/data/pins/DevicePinStore {
@@ -57496,6 +57519,7 @@ public final class com/letta/mobile/data/session/graph/SessionGraphIdentity {
 }
 
 public final class com/letta/mobile/data/session/graph/SessionTurnBindingKt {
+	public static final fun abortSessionTurn-b-edj3k (Lcom/letta/mobile/data/presence/ActiveTurnSession;Lcom/letta/mobile/data/transport/api/RuntimeTurnEventSource;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/presence/ActiveTurnIdentity;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun bindSessionTurns (Lcom/letta/mobile/data/presence/ActiveTurnSession;Lcom/letta/mobile/data/transport/api/RuntimeTurnEventSource;)Lkotlin/jvm/functions/Function0;
 }
 

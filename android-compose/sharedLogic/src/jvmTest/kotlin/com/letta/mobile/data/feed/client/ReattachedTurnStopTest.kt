@@ -124,15 +124,13 @@ class ReattachedTurnStopTest {
 
     /**
      * The shared port bound to the session's owner. Its stop names the exact server run the session bound to the captured
-     * turn, as the Android shell's abort hook does.
+     * turn, using the same handler as both shells.
      */
     private fun TestScope.port(session: ActiveTurnSession, tap: ChannelTurnEventTap): TimelineChatSessionPort {
         val owner = session.owner(conv.conversation, conv.agent)
         val stop: suspend () -> Boolean = {
             owner.state.value.identity()?.let { captured ->
-                session.serverRunId(conv.conversation, captured)?.let { server ->
-                    tap.abortExact(conv.agent, com.letta.mobile.runtime.ConversationId(conv.conversation.value), RunId(server))
-                }
+                com.letta.mobile.data.session.graph.abortSessionTurn(session, tap, conv.agent, conv.conversation, captured)
             } ?: false
         }
         val port = TimelineChatSessionPort(

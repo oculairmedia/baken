@@ -519,6 +519,10 @@ One Baken node composed from configuration and ports: the runtime controller ove
 
 The node carrier SPI and the one client stack on top of it. A carrier (`NodeCarrier`, `NodeLink`, `NodePeerLink`) moves node protocol frames on three lanes (control, push, one per admin_rpc call) between a shell and a node and reports the verified identity of the other end; it never authenticates or interprets frames. `NodeSession` speaks the node protocol over any carrier: auth and capability negotiation, control requests, admin_rpc and feed resume, with close as a detach. Contract: `docs/reference/contracts/node-carrier/node-carrier-v1.md`. No Iroh types and no in-process object references belong here.
 
+# Package com.letta.mobile.data.node.control
+
+Shared requests, responses and failure details for the admin-only placement, adoption and move methods in `docs/reference/contracts/node/move-check-v1.md`. Treat a future gate or state as unknown. Never derive local execution permission from it.
+
 # Package com.letta.mobile.data.node.host
 
 Per-OS bindings of a node's ports on JVM hosts: App Server process identity that survives PID reuse, the local tools endpoint's transport, and how `agent_message_send` is sent (a `meridian` subprocess on Linux, in-process on Windows). Hosts pick one set by OS and compose through [NodeHostBindings](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.node.host/-node-host-bindings/index.html), never naming a platform's implementation.
@@ -566,6 +570,10 @@ The shared paired-host client wraps Web Push configuration, subscription registr
 # Package com.letta.mobile.data.push.wire
 
 The versioned, encrypted notification cards, paired enrollment wire schema and UTF-8 preview budget used by the host and receiver.
+
+# Package com.letta.mobile.data.pairing.status
+
+The public identity and route of an embedded host offering a pairing code. Never expose the invite, tickets or local addresses here.
 
 # Package com.letta.mobile.data.pairing
 

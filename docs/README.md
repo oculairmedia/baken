@@ -351,6 +351,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 ### reference/contracts/node
 
+- [Move check v1 and node control methods v1](reference/contracts/node/move-check-v1.md)
 - [Node v1: the composition root \(core-node\)](reference/contracts/node/node-v1.md)
 - [Runtime host v1: a real App Server under the core \(amends node-v1 section 6\)](reference/contracts/node/runtime-host-v1.md)
 
@@ -366,6 +367,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### reference/contracts/node.info
 
 - [node.info: Node Info v1](reference/contracts/node.info/info-v1.md)
+
+### reference/contracts/pair.invite.create
+
+- [Pairing invite creation v1](reference/contracts/pair.invite.create/create-v1.md)
 
 ### reference/contracts/pins.get
 

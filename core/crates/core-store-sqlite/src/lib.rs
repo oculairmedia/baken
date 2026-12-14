@@ -16,6 +16,7 @@
 mod schema;
 mod txn;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -214,6 +215,23 @@ impl BindingsStore for SqliteBindings {
             .execute("DELETE FROM binding WHERE key = ?1", params![key.encode()?])
             .sql()?;
         Ok(removed > 0)
+    }
+
+    fn replace_bindings(&self, values: &BTreeMap<BindingKey, String>) -> Result<(), StoreError> {
+        let mut connection = lock(&self.connection);
+        let transaction = connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .sql()?;
+        transaction.execute("DELETE FROM binding", []).sql()?;
+        for (key, value) in values {
+            transaction
+                .execute(
+                    "INSERT INTO binding (key, value) VALUES (?1, ?2)",
+                    params![key.encode()?, value],
+                )
+                .sql()?;
+        }
+        transaction.commit().sql()
     }
 
     fn bindings(&self) -> Result<Vec<(BindingKey, String)>, StoreError> {

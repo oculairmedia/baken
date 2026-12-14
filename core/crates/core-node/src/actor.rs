@@ -229,6 +229,7 @@ fn feed_heads(line: &[(Pos, Payload)]) -> BTreeMap<ConversationId, u64> {
 
 struct SourceMove {
     machine: MoveSource,
+    refusal_detail: Vec<String>,
     target: core_proto::NodeId,
     reply: Option<Reply<()>>,
 }
@@ -532,6 +533,28 @@ impl<S: Store + 'static> Actor<S> {
         Ok(())
     }
 
+    /// RH-7b: after the host's idle fence, include working tree edits in the exported refs.
+    /// A regular periodic checkpoint never commits a live turn's unfinished edits.
+    async fn move_checkpoint(&mut self) -> Result<Pos, NodeError> {
+        use core_projection::{GitBackend as _, ProjectionError, layout};
+
+        let holder = self.holder.as_ref().ok_or(NodeError::Stopped)?;
+        let root = holder.exporter.root().to_path_buf();
+        let scope = holder.exporter.scope().clone();
+        let node = self.me();
+        let seconds = self.inner.clock.wall_ms() / 1000;
+        let job = self.inner.backend_jobs.spawn(move || {
+            for agent in scope {
+                if let Some(repo) = layout::checked_memory_repo(&root, &agent)? {
+                    Gitoxide.commit_memory(&repo, node.as_bytes(), seconds)?;
+                }
+            }
+            Ok::<_, ProjectionError>(())
+        })?;
+        job.await.map_err(|_| NodeError::Stopped)??;
+        self.write_checkpoint()
+    }
+
     fn write_checkpoint(&mut self) -> Result<Pos, NodeError> {
         self.flush()?;
         self.checkpoint_now()
@@ -722,8 +745,13 @@ impl<S: Store + 'static> Actor<S> {
             PlaceMessage::Prepared { complete } => {
                 self.drive_source(SourceEvent::Prepared { complete }).await;
             }
-            PlaceMessage::Refused { reason } => {
-                self.drive_source(SourceEvent::Refused(reason)).await;
+            PlaceMessage::Refused { reason, detail } => {
+                if let Some(source) = &mut self.source
+                    && source.target == from
+                {
+                    source.refusal_detail = detail;
+                    self.drive_source(SourceEvent::Refused(reason)).await;
+                }
             }
             PlaceMessage::Verified { checkpoint } => {
                 self.drive_source(SourceEvent::Verified(checkpoint)).await;
@@ -1039,6 +1067,7 @@ impl<S: Store + 'static> Actor<S> {
         self.inner.note_move(target, self.log_id);
         self.source = Some(SourceMove {
             machine,
+            refusal_detail: Vec::new(),
             target,
             reply: Some(reply),
         });
@@ -1087,7 +1116,10 @@ impl<S: Store + 'static> Actor<S> {
         };
         let outcome = match source.machine.phase() {
             SourcePhase::Done => Ok(()),
-            SourcePhase::Aborted(reason) => Err(NodeError::MoveAborted(reason.code().to_owned())),
+            SourcePhase::Aborted(reason) => Err(NodeError::MoveAborted {
+                reason: reason.code().to_owned(),
+                detail: source.refusal_detail.clone(),
+            }),
             _ => return,
         };
         let Some(mut source) = self.source.take() else {
@@ -1101,6 +1133,33 @@ impl<S: Store + 'static> Actor<S> {
         if let Some(reply) = source.reply.take() {
             let _ = reply.send(outcome);
         }
+    }
+
+    /// The machine owns the deadline. A host can report Busy immediately or use the entire
+    /// remaining interval. An early refusal is retried only on a later actor tick.
+    async fn poll_quiesce(&mut self) -> Option<SourceEvent> {
+        let SourcePhase::Quiescing {
+            deadline_ms: Some(deadline),
+        } = *self.source.as_ref()?.machine.phase()
+        else {
+            return None;
+        };
+        let remaining = deadline.saturating_sub(self.now());
+        if remaining == 0 {
+            return Some(SourceEvent::Tick);
+        }
+        let timeout = Duration::from_millis(remaining);
+        let agent = self.agent.as_ref()?;
+        let host = &self.inner.host;
+        let idle = tokio::time::timeout(timeout, async {
+            matches!(host.quiesce(agent, timeout).await, Ok(Quiesce::Idle))
+                && host.checkpoint(agent).await.is_ok()
+        })
+        .await;
+        if self.now() >= deadline {
+            return Some(SourceEvent::Tick);
+        }
+        matches!(idle, Ok(true)).then_some(SourceEvent::TurnIdle)
     }
 
     async fn perform_source(&mut self, action: SourceAction) -> Option<SourceEvent> {
@@ -1119,21 +1178,7 @@ impl<S: Store + 'static> Actor<S> {
                 );
                 None
             }
-            SourceAction::GateMoving => {
-                // The gate reads `moving` from here (see `drive_source`), so the turn path admits
-                // no new input; wait for the turn in flight.
-                let agent = self.agent.clone()?;
-                let timeout =
-                    Duration::from_millis(self.inner.membership.view().policy().quiesce_timeout_ms);
-                // A failed host checkpoint means a turn is in flight after all (runtime-host-v1
-                // RH-7c): wait on like a busy quiesce, until the move's quiesce deadline.
-                match self.inner.host.quiesce(&agent, timeout).await {
-                    Ok(Quiesce::Idle) if self.inner.host.checkpoint(&agent).await.is_ok() => {
-                        Some(SourceEvent::TurnIdle)
-                    }
-                    _ => Some(SourceEvent::Tick),
-                }
-            }
+            SourceAction::GateMoving => self.poll_quiesce().await,
             SourceAction::GateReopen | SourceAction::TopUp => None,
             SourceAction::StopTurn => {
                 let agent = self.agent.clone()?;
@@ -1144,9 +1189,9 @@ impl<S: Store + 'static> Actor<S> {
                     Err(_) => Some(SourceEvent::CheckpointFailed),
                 }
             }
-            SourceAction::WriteCheckpoint => match self.write_checkpoint() {
+            SourceAction::WriteCheckpoint => match self.move_checkpoint().await {
                 Ok(pos) => Some(SourceEvent::CheckpointWritten(pos)),
-                Err(error) => Some(SourceEvent::PeerAborted(error.to_string())),
+                Err(_) => Some(SourceEvent::CheckpointFailed),
             },
             SourceAction::WriteSeal {
                 next_epoch,
@@ -1198,7 +1243,15 @@ impl<S: Store + 'static> Actor<S> {
     // ----- the move, target side -----
 
     fn on_prepare(&mut self, from: core_proto::NodeId, prepare: Prepare) {
-        let facts = self.target_facts();
+        let Ok(facts) = self.target_facts() else {
+            self.inner.send_place(
+                from,
+                &PlaceMessage::Abort {
+                    reason: "target_unavailable".into(),
+                },
+            );
+            return;
+        };
         let view = self.inner.membership.view();
         match check_prepare(&prepare, &view, &self.me(), &facts) {
             Ok(complete) => {
@@ -1226,25 +1279,32 @@ impl<S: Store + 'static> Actor<S> {
                     from,
                     &PlaceMessage::Refused {
                         reason: refusal.code().to_owned(),
+                        detail: refusal.detail(),
                     },
                 );
             }
         }
     }
 
-    fn target_facts(&mut self) -> TargetFacts {
+    fn target_facts(&mut self) -> Result<TargetFacts, NodeError> {
         let replica = self.record().map(|r| r.tip);
-        let line = self.inner.canonical(self.log_id, None).unwrap_or_default();
+        let line = self.inner.canonical(self.log_id, None)?;
         let mut fold = core_log::fold::StateFold::new();
         let mut latest: Option<Checkpoint> = None;
         for (_, payload) in &line {
-            let _ = fold.apply(payload);
+            fold.apply(payload)
+                .map_err(core_projection::ProjectionError::from)?;
             if let Payload::Checkpoint(checkpoint) = payload {
                 latest = Some(checkpoint.clone());
             }
         }
+        let manifest = fold.manifest();
+        let path_conflicts = core_projection::materialize::conflicts(
+            &self.inner.config.backend_dir,
+            manifest.iter().map(|entry| entry.path.as_str()),
+        )?;
         let mut profiles = std::collections::BTreeSet::new();
-        for entry in fold.manifest() {
+        for entry in manifest {
             let is_record =
                 entry.path.starts_with("agents/") || entry.path.ends_with("/conversation.json");
             if !is_record {
@@ -1270,13 +1330,14 @@ impl<S: Store + 'static> Actor<S> {
                     .is_none()
             })
             .collect();
-        TargetFacts {
+        Ok(TargetFacts {
+            path_conflicts,
             store_format: core_log::allowlist::STORE_FORMAT,
             runtime_parity: self.inner.parity.clone(),
             missing_profiles,
             h1_violations: latest.map(|c| c.h1_violations).unwrap_or_default(),
             replica,
-        }
+        })
     }
 
     /// Feeds the target machine what the log now shows: the source's checkpoint arriving, or the
@@ -1359,10 +1420,11 @@ impl<S: Store + 'static> Actor<S> {
     async fn perform_target(&mut self, action: TargetAction) -> Option<TargetEvent> {
         let source = self.target.as_ref()?.source;
         match action {
-            TargetAction::Materialize { checkpoint } => {
-                let matches = self.materialize_staging(checkpoint).await.unwrap_or(false);
-                Some(TargetEvent::Materialized { matches })
-            }
+            TargetAction::Materialize { checkpoint } => Some(
+                self.materialize_staging(checkpoint)
+                    .await
+                    .unwrap_or(TargetEvent::Materialized { matches: false }),
+            ),
             TargetAction::SendVerified(checkpoint) => {
                 self.inner
                     .send_place(source, &PlaceMessage::Verified { checkpoint });
@@ -1467,7 +1529,7 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     /// Materializes the canonical line through its checkpoint while the actor awaits the result.
-    async fn materialize_staging(&mut self, checkpoint: Pos) -> Result<bool, NodeError> {
+    async fn materialize_staging(&mut self, checkpoint: Pos) -> Result<TargetEvent, NodeError> {
         let staging = self
             .target
             .as_ref()
@@ -1485,15 +1547,26 @@ impl<S: Store + 'static> Actor<S> {
             .await
             .map_err(|_| NodeError::Stopped)??;
         let Some(checked) = checked else {
-            return Ok(false);
+            return Ok(TargetEvent::Materialized { matches: false });
         };
         let target = self.target.as_mut().ok_or(NodeError::Stopped)?;
-        target.materialized = Some(checked.materialized);
-        if let Some(mismatch) = checked.mismatch {
-            target.mismatch = Some(mismatch);
-            return Ok(false);
+        // A seal is irrevocable. Only verification of a still-pending move can refuse.
+        if !matches!(target.machine.phase(), TargetPhase::Rematerializing { .. })
+            && let Some(refusal) = checked.refusal
+        {
+            self.inner.send_place(
+                target.source,
+                &PlaceMessage::Refused {
+                    reason: refusal.code().to_owned(),
+                    detail: refusal.detail(),
+                },
+            );
+            return Ok(TargetEvent::PeerAborted(refusal.code().to_owned()));
         }
-        Ok(true)
+        target.materialized = Some(checked.materialized);
+        let matches = checked.mismatch.is_none();
+        target.mismatch = checked.mismatch;
+        Ok(TargetEvent::Materialized { matches })
     }
 
     // ----- ticks: deadlines, failover, periodic checkpoints -----
@@ -1501,6 +1574,9 @@ impl<S: Store + 'static> Actor<S> {
     async fn on_tick(&mut self) {
         if self.source.is_some() {
             self.drive_source(SourceEvent::Tick).await;
+            if let Some(event) = self.poll_quiesce().await {
+                self.drive_source(event).await;
+            }
         }
         if self.target.is_some() {
             self.drive_target(TargetEvent::Tick).await;
@@ -1659,6 +1735,7 @@ impl<S: Store + 'static> Actor<S> {
         self.inner.note_move(to.claimant, self.log_id);
         self.source = Some(SourceMove {
             machine,
+            refusal_detail: Vec::new(),
             target: to.claimant,
             reply: None,
         });

@@ -22,9 +22,6 @@ data class PromptComposerState(
     val canSend: Boolean
         get() = ready && hasPayload
 
-    val canStop: Boolean
-        get() = isSending || isStreaming
-
     fun updateText(value: String): PromptComposerState = copy(text = value)
 
     fun updateAttachments(value: List<PromptComposerAttachment>): PromptComposerState = copy(attachments = value)
@@ -49,7 +46,8 @@ data class PromptComposerState(
     fun beginStreaming(): PromptComposerState =
         if (status == PromptComposerStatus.Sending) copy(status = PromptComposerStatus.Streaming) else this
 
-    fun stop(): PromptComposerState = if (canStop) copy(status = PromptComposerStatus.Ready) else this
+    /** A terminal event releases the draft for input. Turn cancellation belongs to the session. */
+    fun finishSend(): PromptComposerState = if (ready) this else copy(status = PromptComposerStatus.Ready)
 }
 
 enum class PromptComposerStatus {

@@ -12,7 +12,7 @@ class NodeCompatibilityRuleTest {
         appVersion = "1.4.0",
         lettaCodeVersion = "0.34.70",
         capabilities = listOf("ui", "catalog", "approve", "execute", "store"),
-        runtimePatches = RuntimePatchSet(RuntimePatchSet.SOURCE_BOOT_LINE, applied = 36, skipped = 0),
+        runtimePatches = RuntimePatchSet(RuntimePatchSet.SOURCE_BOOT_LINE, applied = 36, skipped = 0, digest = "a".repeat(64)),
     )
     private val host = desktop.copy(os = "linux", capabilities = listOf("catalog", "execute", "store", "always-on"))
 
@@ -87,13 +87,31 @@ class NodeCompatibilityRuleTest {
     }
 
     @Test
-    fun unknownValuesAreNeverAMismatch() {
+    fun unknownValuesCannotProveAMatchEvenAgainstThemselves() {
         val unknown = host.copy(lettaCodeVersion = NodeInfoWire.UNKNOWN, runtimePatches = RuntimePatchSet.UNKNOWN)
 
-        val verdict = NodeCompatibilityRule.evaluate(unknown, reference = desktop)
-
-        assertEquals(NodeAvailability.COMPATIBLE, verdict.availability)
+        for ((candidate, reference) in listOf(unknown to desktop, desktop to unknown, unknown to unknown, unknown to null)) {
+            val verdict = NodeCompatibilityRule.evaluate(candidate, reference)
+            assertEquals(NodeAvailability.LIMITED, verdict.availability)
+            assertEquals(
+                listOf(NodeIncompatibilityKind.LETTA_CODE, NodeIncompatibilityKind.RUNTIME_PATCHES),
+                verdict.reasons.map { it.kind },
+            )
+            assertFalse(verdict.allows(NodeCapability.EXECUTE))
+            assertFalse(verdict.allows(NodeCapability.STORE))
+            assertTrue(verdict.allows(NodeCapability.CATALOG))
+        }
         assertNull(RuntimePatchSet.UNKNOWN.differsFrom(desktop.runtimePatches))
+    }
+
+    @Test
+    fun matchingPatchCountsCannotEstablishIdentity() {
+        for (digest in listOf(null, "", NodeInfoWire.UNKNOWN)) {
+            val partial = host.copy(runtimePatches = host.runtimePatches.copy(digest = digest))
+            val reason = NodeCompatibilityRule.evaluate(partial, partial).reasons.single()
+            assertEquals(NodeIncompatibilityKind.RUNTIME_PATCHES, reason.kind)
+            assertEquals(NodeInfoWire.UNKNOWN, reason.actual)
+        }
     }
 
     @Test

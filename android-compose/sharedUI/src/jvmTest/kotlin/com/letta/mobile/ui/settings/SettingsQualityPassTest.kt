@@ -25,6 +25,9 @@ import androidx.compose.ui.unit.dp
 import com.letta.mobile.data.model.AppTheme
 import com.letta.mobile.data.model.BackendConnectionStatus
 import com.letta.mobile.data.model.LettaConfig
+import com.letta.mobile.data.node.info.NodeCompatibilityRule
+import com.letta.mobile.data.node.info.NodeHandshakeResult
+import com.letta.mobile.data.node.info.NodeInfo
 import com.letta.mobile.data.settings.AppearanceSettings
 import com.letta.mobile.data.settings.BackendConnectionTester
 import com.letta.mobile.data.settings.ChatSettings
@@ -55,6 +58,14 @@ import kotlin.test.assertTrue
  * page search, the danger zone and the first-frame placeholders.
  */
 class SettingsQualityPassTest {
+    @Test
+    fun aNodeMissingRuntimeIdentityExplainsWhyItCannotRunAgents() {
+        val handshake = NodeHandshakeResult.Checked(NodeCompatibilityRule.evaluate(NodeInfo()))
+        assertEquals(SettingsStatus("Can't run agents here", SettingsTone.Warning), handshake.settingsStatus())
+        assertTrue(handshake.settingsHelper().contains("hasn't reported its letta-code version"))
+        assertTrue(handshake.settingsHelper().contains("hasn't reported its runtime patch digest"))
+    }
+
     private val remote = LettaConfig(id = "default", mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = "", accessToken = null)
 
     // --- one row model ---------------------------------------------------------------------------

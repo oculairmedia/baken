@@ -1,0 +1,51 @@
+package com.letta.mobile.data.node.control
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+
+class NodeControlFixtureTest {
+    @Test
+    fun everyControlMessageRoundTrips() {
+        val fixtures = Json.parseToJsonElement(nodeControlContractText).jsonObject
+        val methods = setOf("node.agent.move", "node.agent.adopt", "node.placement.get")
+        assertEquals(methods, fixtures.keys)
+        for ((method, fixture) in fixtures) {
+            val cases = fixture.jsonObject
+            assertEquals(setOf("request", "response", "errors"), cases.keys)
+            roundTrip(cases.getValue("errors"), ControlError.serializer())
+            val request = cases.getValue("request")
+            val response = cases.getValue("response")
+            if (method == "node.agent.move") roundTrip(request, MoveRequest.serializer())
+            else roundTrip(request, AgentRequest.serializer())
+            when (method) {
+                "node.agent.move" -> roundTrip(response, MoveResponse.serializer())
+                "node.agent.adopt" -> roundTrip(response, AdoptResponse.serializer())
+                "node.placement.get" -> checkPlacements(response.jsonArray)
+            }
+        }
+    }
+
+    private fun checkPlacements(response: JsonArray) {
+        val replies = roundTrip(response, PlacementResponse.serializer())
+        assertTrue(replies.any { it.gate == ControlGate.Unknown && it.placement?.state == ControlState.Unknown })
+        assertTrue(replies.any { it.gate == ControlGate.Ungoverned && it.placement == null })
+        assertTrue(replies.any { it.gate == ControlGate.Moving && it.placement?.retryAfterMs == 2_000L })
+        assertTrue(replies.any { it.gate == ControlGate.Active && it.placement?.state == ControlState.Active })
+    }
+
+    private fun <T> roundTrip(cases: JsonElement, serializer: KSerializer<T>): List<T> {
+        assertTrue(cases.jsonArray.isNotEmpty())
+        return cases.jsonArray.map { wire ->
+            val value = Json.decodeFromJsonElement(serializer, wire)
+            assertEquals(wire, Json.encodeToJsonElement(serializer, value))
+            value
+        }
+    }
+}

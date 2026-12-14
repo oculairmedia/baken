@@ -104,9 +104,9 @@ internal class DesktopActiveTurnBinding(
             aborter is DesktopAppServerChatGateway -> aborter.abortConversationTurn(
                 conversation, session.serverRunId(conversation, turn)?.let(::DesktopRunId),
             )
-            channel != null -> session.serverRunId(conversation, turn)?.let { server ->
-                channel.abortExact(captured.agentId, com.letta.mobile.runtime.ConversationId(conversation.value), RunId(server))
-            } ?: false
+            channel != null -> com.letta.mobile.data.session.graph.abortSessionTurn(
+                session, channel, captured.agentId, conversation, turn,
+            )
             else -> aborter?.abortConversationTurn(conversation.value) ?: false
         }
     }

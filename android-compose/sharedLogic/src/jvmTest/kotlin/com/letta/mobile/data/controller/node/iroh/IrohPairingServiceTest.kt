@@ -4,6 +4,8 @@ import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.TelemetryDelegate
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
@@ -47,6 +49,42 @@ class IrohPairingServiceTest {
         clock: FakeClock = FakeClock(),
     ): Pair<IrohPairingService, FakeClock> =
         IrohPairingService(store = store, nowMs = { clock.now }) to clock
+
+    @Test
+    fun refreshWaitsUntilTheRedeemedPeerIsVisible() {
+        val peers = InMemoryPairedPeerStore()
+        val saving = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        val store = object : PairedPeerStore by peers {
+            override fun save(peer: PairedPeer) {
+                saving.countDown()
+                check(resume.await(10, TimeUnit.SECONDS))
+                peers.save(peer)
+            }
+        }
+        val (pairing, _) = service(store)
+        val invite = pairing.createInvite("phone")
+        val redemption = FutureTask { pairing.redeem(invite.secret, "phone") }
+        thread { redemption.run() }
+        val started = CountDownLatch(1)
+        val refresh = FutureTask {
+            started.countDown()
+            pairing.listInvites() to pairing.listPeers()
+        }
+        try {
+            assertTrue(saving.await(5, TimeUnit.SECONDS))
+            val reader = thread { refresh.run() }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            reader.join(250)
+            assertFalse(refresh.isDone, "the invite vanished before its peer was visible")
+        } finally {
+            resume.countDown()
+        }
+        assertIs<IrohPairingService.RedeemResult.Paired>(redemption.get(5, TimeUnit.SECONDS))
+        val (pending, paired) = refresh.get(5, TimeUnit.SECONDS)
+        assertTrue(pending.isEmpty())
+        assertEquals("phone", paired.single().nodeId)
+    }
 
     @Test
     fun redemptionBindsNodeIdAndFutureSessionsAuthenticateByNodeId() {

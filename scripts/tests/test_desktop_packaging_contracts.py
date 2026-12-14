@@ -30,7 +30,9 @@ class DesktopPackagingContractTests(LinuxPackageFixtures, unittest.TestCase):
                          'if (isWindowsHost) "windows-x64" else "linux-x64"',
                          'if (isWindowsHost) "zip" else "tar.gz"',
                          'TargetFormat.Exe, TargetFormat.Msi', 'TargetFormat.AppImage',
-                         'fba577c4bb87df04d54dd87bbdaa5a2272f1f99a2acbf9152e1a91b8b5f0b279',
+                         'val desktopNodeVersion = "24.22.1"',
+                         'd2046d28c2c3dcd211ac5145c0bf30e2047ef9dfb306693c8c6e2eccd8b95fa5',
+                         'eb6728e77c576a35162c122c45ccadf224d89ff00abc8dae46cc2897c6002d7c',
                          '22e09469aaef1190d4320e0621ea35f7e944a872c38b7c485f817672cbe25461ffb82db151e93d413c1889cf42bc486041e54e10c30a2601aa8170ef19e4ed98',
                          '44e25263-67d4-443c-b85c-655a41118add',
                          'it.dir("$desktopRuntimePlatform/letta-code-runtime")']:

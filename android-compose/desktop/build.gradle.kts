@@ -27,7 +27,7 @@ providers.environmentVariable("LETTA_DESKTOP_BUILD_DIR").orNull
 // when org.jetbrains.compose.ui:ui-desktop resolves lower). Verify with:
 //   ./gradlew :desktop:dependencyInsight --configuration runtimeClasspath \
 //     --dependency org.jetbrains.compose.ui:ui-desktop
-val desktopNodeVersion = "24.13.1"
+val desktopNodeVersion = "24.22.1"
 // THE letta-code pin (letta-mobile-by4vm.110 D1), shared with the embedded runtime and the wire
 // contract. desktop/runtime/{package.json,package-lock.json,runtime-manifest.json} mirror it
 // (LettaCodeVersionPinsTest).
@@ -41,11 +41,11 @@ val isDesktopRuntimeHost = isWindowsHost || isLinuxHost
 val desktopRuntimePlatform = if (isWindowsHost) "windows" else "linux"
 val desktopNodePlatform = if (isWindowsHost) "win-x64" else "linux-x64"
 val desktopNodeArchiveName = "node-v$desktopNodeVersion-$desktopNodePlatform." + if (isWindowsHost) "zip" else "tar.gz"
-// Upstream: https://nodejs.org/dist/v24.13.1/SHASUMS256.txt (same Node version on both hosts).
+// Upstream: https://nodejs.org/dist/v24.22.1/SHASUMS256.txt (same Node version on both hosts).
 val desktopNodeArchiveSha256 = if (isWindowsHost) {
-    "fba577c4bb87df04d54dd87bbdaa5a2272f1f99a2acbf9152e1a91b8b5f0b279"
+    "d2046d28c2c3dcd211ac5145c0bf30e2047ef9dfb306693c8c6e2eccd8b95fa5"
 } else {
-    "7ad28fb172a9ab0593f86c1a39e5c268d0d8fc3d6cb0167f455b5655a7a6e2fd"
+    "eb6728e77c576a35162c122c45ccadf224d89ff00abc8dae46cc2897c6002d7c"
 }
 // Desktop packages bundle JetBrains Runtime 25.0.4 (JBR) rather than Temurin.
 // JBR is the JetBrains-maintained OpenJDK 25 build that ships the
