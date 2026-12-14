@@ -1,6 +1,7 @@
 package com.letta.mobile.data.objectverbs.registry
 
 import com.letta.mobile.data.objectverbs.ObjectRef
+import com.letta.mobile.data.objectverbs.ObjectFacets
 import com.letta.mobile.data.objectverbs.ObjectVerb
 import com.letta.mobile.data.objectverbs.ObjectVerbSnapshot
 import com.letta.mobile.data.objectverbs.VerbAvailability
@@ -22,10 +23,16 @@ class CoreVerbProvider(
     private val source: () -> String?,
     private val resolves: (ObjectRef) -> Boolean,
 ) {
+    internal var agentRefs: () -> List<ObjectRef>? = { null }
+
     fun describe(ref: ObjectRef, context: VerbContext): ObjectVerbSnapshot? {
         if (!pins.hasReadableState) return null
         val scoped = scoped(ref) ?: return null
-        val facets = pins.facets(scoped)
+        val agents = if (ref.kind == "agent") agentRefs() else null
+        val facets = agents?.let {
+            val index = it.indexOf(ref)
+            ObjectFacets(pinned = index >= 0, pinOrder = index.takeIf { it >= 0 })
+        } ?: pins.facets(scoped)
         val pinned = facets.pinned == true
         val noun = when (ref.kind) { "agent" -> "agent"; "conversation" -> "chat"; "project" -> "project"; else -> "item" }
         val availability = if (pins.availability.value) VerbAvailability("enabled")
@@ -42,11 +49,19 @@ class CoreVerbProvider(
     fun invoke(request: VerbInvocation): VerbOutcome {
         if (request.verbId != PIN) return VerbOutcome.Unavailable("Verb provider unavailable")
         val scoped = scoped(request.objectRef) ?: return VerbOutcome.Unavailable("Object or source unavailable")
+        if (request.objectRef.kind == "agent" && agentRefs() != null) {
+            return VerbOutcome.Unavailable("Use the connected agent pin session")
+        }
         val desired = (request.input?.get("pinned") as? kotlinx.serialization.json.JsonPrimitive)
             ?.takeUnless { it.isString }?.booleanOrNull
-        if (desired == null || request.input?.keys != setOf("pinned")) {
-            return VerbOutcome.InvalidInput(mapOf("pinned" to "Exactly one boolean pinned property is required"))
+        return if (desired == null || request.input?.keys != setOf("pinned")) {
+            VerbOutcome.InvalidInput(mapOf("pinned" to "Exactly one boolean pinned property is required"))
+        } else {
+            persist(request, scoped, desired)
         }
+    }
+
+    private fun persist(request: VerbInvocation, scoped: ScopedObjectRef, desired: Boolean): VerbOutcome {
         val result = runCatching {
             pins.setPinned(scoped, desired)
             VerbOutcome.Updated(checkNotNull(describe(request.objectRef, request.context)))

@@ -46,6 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.letta.mobile.data.home.HomeAgentRef
+import com.letta.mobile.data.home.HomePageController
+import androidx.compose.runtime.collectAsState
 import com.letta.mobile.data.home.HomePinnedItem
 import com.letta.mobile.data.home.HomeShortcut
 import com.letta.mobile.ui.icons.LettaIcons
@@ -64,9 +66,37 @@ import sh.calvin.reorderable.rememberReorderableLazyGridState
 internal fun LazyListScope.homePinnedSection(page: HomePageScope) {
     val state = page.state
     if (!state.pinsLoaded) return
-    if (state.pinnedItems.isEmpty() && state.unpinnedShortcuts.isEmpty()) return
     item(key = "pinned-header") { PinnedHeader(page) }
-    item(key = "pinned-grid") { PinnedGrid(page) }
+    if (page.editingPins) item(key = "agent-pin-source") { AgentPinSource(page) }
+    if (state.hasPinTiles) item(key = "pinned-grid") { PinnedGrid(page) }
+}
+
+/** A deliberately empty local list must still offer a way back to the server. */
+@Composable
+internal fun HomePageScope.hasAgentPinSource(): Boolean {
+    val pins = (actions as? HomePageController)?.objectPins ?: return false
+    val session = pins.agentSession.collectAsState().value ?: return false
+    return session.agents.collectAsState().value != null
+}
+
+@Composable
+private fun AgentPinSource(page: HomePageScope) {
+    val pins = (page.actions as? HomePageController)?.objectPins ?: return
+    val session = pins.agentSession.collectAsState().value ?: return
+    val agents = session.agents.collectAsState().value ?: return
+    val local by session.local.collectAsState()
+    var failed by remember(session) { mutableStateOf(false) }
+    Column {
+        Text(if (local) "Pinned agents: this device" else "Pinned agents: server", style = MaterialTheme.typography.labelLarge)
+        TextButton(onClick = {
+            if (pins.agentSession.value === session && pins.source.value == session.namespace) {
+                failed = runCatching { if (local) session.followHost() else session.useLocal(agents) }.isFailure
+            }
+        }) {
+            Text(if (local) "Use server favourites" else "Customise on this device")
+        }
+        if (failed) Text("Could not save this preference.", color = MaterialTheme.colorScheme.error)
+    }
 }
 
 @Composable

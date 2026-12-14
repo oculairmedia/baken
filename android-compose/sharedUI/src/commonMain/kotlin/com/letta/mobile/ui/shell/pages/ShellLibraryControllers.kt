@@ -15,6 +15,9 @@ import com.letta.mobile.data.memory.graph.MemoryPageController
 import com.letta.mobile.data.memory.memfs.MemfsPageController
 import com.letta.mobile.data.memory.memfs.MemfsSource
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.pins.shared.AgentPinSession
+import com.letta.mobile.data.pins.shared.SharedAgentPins
+import com.letta.mobile.data.pins.shared.channelAgentPinsLink
 import com.letta.mobile.data.session.pins.pinSource
 import com.letta.mobile.data.repository.iroh.IrohAdminRpcAgentDirectory
 import com.letta.mobile.data.repository.iroh.IrohSkillsApi
@@ -153,6 +156,15 @@ fun rememberShellLibraryControllers(
         scheduleFleet = remember(generation, scope) { ShellLibraryFactory.scheduleFleet(graph, scope) },
     )
     controllers.memoryPositions = remember(controllers.memory) { mutableMapOf() }
+    LaunchedEffect(controllers.home, graph) {
+        val pins = controllers.home.objectPins ?: return@LaunchedEffect
+        val session = AgentPinSession(
+            graph.backendDescriptor.backendId,
+            sources.settings,
+            SharedAgentPins(channelAgentPinsLink(graph.channelTransport)),
+        )
+        if (provider.current === graph) pins.followAgents(session)
+    }
     ShellLibraryLifecycles(controllers)
     return controllers
 }
