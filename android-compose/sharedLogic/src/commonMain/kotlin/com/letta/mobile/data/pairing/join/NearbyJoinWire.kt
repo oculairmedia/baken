@@ -3,14 +3,13 @@ package com.letta.mobile.data.pairing.join
 import com.letta.mobile.data.serialization.LettaJson
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.KSerializer
 
 /**
  * Typed, bounded wire representation for the proposed requester-initiated nearby join protocol.
  * This codec only parses and emits request/acknowledgement payloads; it neither opens a listener nor authorizes a join.
  */
 internal object NearbyJoinWire {
-    private val codec = Json(LettaJson.wire) { ignoreUnknownKeys = false }
     const val PROTOCOL = "meridian/join-request/1"
     const val MAX_REQUEST_BYTES = 1_024
     const val MAX_ACK_BYTES = 256
@@ -40,7 +39,7 @@ internal object NearbyJoinWire {
 
     fun decodeRequest(text: String): Request? {
         if (!fitsRequest(text)) return null
-        val dto = runCatching { codec.decodeFromString(RequestDto.serializer(), text) }.getOrNull() ?: return null
+        val dto = decodeExact(RequestDto.serializer(), text) ?: return null
         return dto.toRequest()?.takeIf { it.isValid() }
     }
 
@@ -51,7 +50,7 @@ internal object NearbyJoinWire {
 
     fun decodeAcknowledgement(text: String): Acknowledgement? {
         if (!fitsAck(text)) return null
-        val dto = runCatching { codec.decodeFromString(AcknowledgementDto.serializer(), text) }.getOrNull() ?: return null
+        val dto = decodeExact(AcknowledgementDto.serializer(), text) ?: return null
         return dto.toAcknowledgement()?.takeIf { it.requestId.isValidRequestId() }
     }
 
@@ -117,3 +116,10 @@ internal object NearbyJoinWire {
 
     private fun Acknowledgement.toDto(): AcknowledgementDto = AcknowledgementDto(true, requestId)
 }
+
+// The shared wire codec tolerates additions. This handshake has an exact, versioned shape.
+private fun <T> decodeExact(serializer: KSerializer<T>, text: String): T? = runCatching {
+    val element = LettaJson.wire.parseToJsonElement(text)
+    val dto = LettaJson.wire.decodeFromJsonElement(serializer, element)
+    dto.takeIf { LettaJson.wire.encodeToJsonElement(serializer, it) == element }
+}.getOrNull()
