@@ -8790,6 +8790,7 @@ abstract interface com.letta.mobile.data.transport.api/IChannelTransport { // co
     open fun hasActiveChatTurn(kotlin/String): kotlin/Boolean // com.letta.mobile.data.transport.api/IChannelTransport.hasActiveChatTurn|hasActiveChatTurn(kotlin.String){}[0]
     open suspend fun adminRpc(kotlin/String, kotlin/String, kotlin/String?): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.AdminRpcResponse // com.letta.mobile.data.transport.api/IChannelTransport.adminRpc|adminRpc(kotlin.String;kotlin.String;kotlin.String?){}[0]
     open suspend fun openLiveVoiceStream(kotlin/String): com.letta.mobile.data.voice.host.client/LiveVoiceStream? // com.letta.mobile.data.transport.api/IChannelTransport.openLiveVoiceStream|openLiveVoiceStream(kotlin.String){}[0]
+    open suspend fun steerActiveTurn(com.letta.mobile.data.transport.api/SteeringTarget, kotlin/String, kotlin/String): com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome? // com.letta.mobile.data.transport.api/IChannelTransport.steerActiveTurn|steerActiveTurn(com.letta.mobile.data.transport.api.SteeringTarget;kotlin.String;kotlin.String){}[0]
 }
 
 abstract interface com.letta.mobile.data.transport.api/LivenessProbingChannelTransport { // com.letta.mobile.data.transport.api/LivenessProbingChannelTransport|null[0]
@@ -21603,6 +21604,33 @@ sealed interface com.letta.mobile.data.tooloutput/ToolOutputBlock { // com.letta
         final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.tooloutput/ToolOutputBlock.Table.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // com.letta.mobile.data.tooloutput/ToolOutputBlock.Table.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // com.letta.mobile.data.tooloutput/ToolOutputBlock.Table.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome { // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome|null[0]
+    final class Unknown : com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome { // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown|null[0]
+        constructor <init>(kotlin/String) // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.<init>|<init>(kotlin.String){}[0]
+
+        final val reason // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.reason|{}reason[0]
+            final fun <get-reason>(): kotlin/String // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.reason.<get-reason>|<get-reason>(){}[0]
+
+        final fun component1(): kotlin/String // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.toString|toString(){}[0]
+    }
+
+    final object Accepted : com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome { // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Accepted|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Accepted.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Accepted.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Accepted.toString|toString(){}[0]
+    }
+
+    final object Rejected : com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome { // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Rejected|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Rejected.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Rejected.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Rejected.toString|toString(){}[0]
     }
 }
 
@@ -73719,6 +73747,22 @@ final class com.letta.mobile.data.transport.api/RedialWhileTurnActive { // com.l
     final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/RedialWhileTurnActive.toString|toString(){}[0]
 }
 
+final class com.letta.mobile.data.transport.api/SteeringTarget { // com.letta.mobile.data.transport.api/SteeringTarget|null[0]
+    constructor <init>(kotlin/String, kotlin/String) // com.letta.mobile.data.transport.api/SteeringTarget.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final val agentId // com.letta.mobile.data.transport.api/SteeringTarget.agentId|{}agentId[0]
+        final fun <get-agentId>(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.agentId.<get-agentId>|<get-agentId>(){}[0]
+    final val conversationId // com.letta.mobile.data.transport.api/SteeringTarget.conversationId|{}conversationId[0]
+        final fun <get-conversationId>(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ...): com.letta.mobile.data.transport.api/SteeringTarget // com.letta.mobile.data.transport.api/SteeringTarget.copy|copy(kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/SteeringTarget.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/SteeringTarget.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.toString|toString(){}[0]
+}
+
 final class com.letta.mobile.data.transport.api/ToolsetStatusStore { // com.letta.mobile.data.transport.api/ToolsetStatusStore|null[0]
     constructor <init>() // com.letta.mobile.data.transport.api/ToolsetStatusStore.<init>|<init>(){}[0]
 
@@ -75755,6 +75799,7 @@ final class com.letta.mobile.data.transport/WsChatBridge { // com.letta.mobile.d
     final suspend fun awaitConnected(): com.letta.mobile.data.transport/WsConnectionState.Connected // com.letta.mobile.data.transport/WsChatBridge.awaitConnected|awaitConnected(){}[0]
     final suspend fun connect(kotlin/String, kotlin/String, kotlin/String, kotlin/String) // com.letta.mobile.data.transport/WsChatBridge.connect|connect(kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
     final suspend fun disconnect() // com.letta.mobile.data.transport/WsChatBridge.disconnect|disconnect(){}[0]
+    final suspend fun steerActiveTurn(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, kotlin/String, kotlin/String): com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome? // com.letta.mobile.data.transport/WsChatBridge.steerActiveTurn|steerActiveTurn(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;kotlin.String;kotlin.String){}[0]
 }
 
 final class com.letta.mobile.data.voice.activation/ActivationKeyClassifier { // com.letta.mobile.data.voice.activation/ActivationKeyClassifier|null[0]

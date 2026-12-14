@@ -69291,6 +69291,7 @@ public final class com/letta/mobile/data/transport/WsChatBridge {
 	public final fun probeNow ()V
 	public final fun send (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Z)Z
 	public static synthetic fun send$default (Lcom/letta/mobile/data/transport/WsChatBridge;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZILjava/lang/Object;)Z
+	public final fun steerActiveTurn-iqmQdKE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class com/letta/mobile/data/transport/WsConnectionState {
@@ -69571,6 +69572,34 @@ public final class com/letta/mobile/data/transport/WsTimelineEvent$UsageStatisti
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract interface class com/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome {
+}
+
+public final class com/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Accepted : com/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome {
+	public static final field INSTANCE Lcom/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Accepted;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Rejected : com/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome {
+	public static final field INSTANCE Lcom/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Rejected;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Unknown : com/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Unknown;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Unknown;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Unknown;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/transport/api/AppServerClientChannel : com/letta/mobile/data/transport/api/CronRpcChannel {
 	public fun <init> (Lcom/letta/mobile/data/transport/appserver/AppServerClient;Lkotlinx/coroutines/CoroutineScope;Ljava/util/Set;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/transport/appserver/AppServerClient;Lkotlinx/coroutines/CoroutineScope;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -69805,6 +69834,7 @@ public abstract interface class com/letta/mobile/data/transport/api/IChannelTran
 	public static synthetic fun sendSubagentList$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;ZJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun sendSubagentTodos (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun sendSubagentTodos$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public fun steerActiveTurn (Lcom/letta/mobile/data/transport/api/SteeringTarget;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun subscribe (Ljava/lang/String;J)Z
 	public static synthetic fun subscribe$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;JILjava/lang/Object;)Z
 }
@@ -69828,6 +69858,7 @@ public final class com/letta/mobile/data/transport/api/IChannelTransport$Default
 	public static synthetic fun sendCronList$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun sendSubagentList$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;ZJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun sendSubagentTodos$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static fun steerActiveTurn (Lcom/letta/mobile/data/transport/api/IChannelTransport;Lcom/letta/mobile/data/transport/api/SteeringTarget;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun subscribe$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;JILjava/lang/Object;)Z
 }
 
@@ -69874,6 +69905,7 @@ public class com/letta/mobile/data/transport/api/NoOpChannelTransport : com/lett
 	public fun sendCronResume (Lcom/letta/mobile/data/transport/api/CronResumeCommand;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun sendSubagentList (ZJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun sendSubagentTodos (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun steerActiveTurn (Lcom/letta/mobile/data/transport/api/SteeringTarget;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun subscribe (Ljava/lang/String;J)Z
 }
 
@@ -69906,6 +69938,19 @@ public abstract interface class com/letta/mobile/data/transport/api/RuntimeTurnE
 	public abstract fun observeHostTurns (Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function0;
 	public abstract fun observeTurns (Lkotlin/jvm/functions/Function3;)Lkotlin/jvm/functions/Function0;
 	public abstract fun reportHostTurns (Ljava/util/List;)V
+}
+
+public final class com/letta/mobile/data/transport/api/SteeringTarget {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/transport/api/SteeringTarget;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/transport/api/SteeringTarget;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/transport/api/SteeringTarget;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId ()Ljava/lang/String;
+	public final fun getConversationId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public abstract interface class com/letta/mobile/data/transport/api/SubagentScopeAwareChannelTransport {
@@ -77541,6 +77586,7 @@ public final class com/letta/mobile/data/transport/iroh/IrohChannelTransport : c
 	public fun sendSubagentListForScope (Lcom/letta/mobile/data/repository/api/SubagentParentScope;ZJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun sendSubagentTodos (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun startNotebook (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun steerActiveTurn (Lcom/letta/mobile/data/transport/api/SteeringTarget;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun subscribe (Ljava/lang/String;J)Z
 }
 

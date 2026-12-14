@@ -16,6 +16,7 @@ import com.letta.mobile.data.voice.engine.VoiceCancelOutcome
 import com.letta.mobile.data.voice.engine.VoiceReply
 import com.letta.mobile.data.voice.engine.VoiceReplyEvent
 import com.letta.mobile.data.voice.responder.VoiceChatResponder
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -147,6 +148,37 @@ internal class ChatVoiceFollowUpOverCoordinatorTest : ChatSendCoordinatorConvers
         assertEquals(listOf("Hello again."), texts(second))
         assertEquals(VoiceReplyEvent.Completed, second.last())
         assertEquals(0, rig.page.stops)
+    }
+
+    @Test
+    fun identifiedVoiceFollowUpSteersBeforeItsHeldAcknowledgementCanObserveTerminal() = runTest(UnconfinedTestDispatcher()) {
+        val rig = rig(sends = mutableListOf(true))
+        val first = rig.ask("tell me a story")
+        collect(first)
+        val firstOtid = timeline.externalLocals.single().otid
+        rig.coordinator.handleEvent(WsTimelineEvent.TurnStarted(TURN_1, AGENT, CONV, "local-run-7"))
+        rig.transport.steeringOutcome = com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome.Accepted
+        rig.transport.steeringStarted = CompletableDeferred()
+        rig.transport.steeringRelease = CompletableDeferred()
+
+        val second = rig.ask("and then what happened")
+        val secondEvents = mutableListOf<VoiceReplyEvent>()
+        backgroundScope.launch { second.events.collect { secondEvents += it } }
+        rig.transport.steeringStarted!!.await()
+        val followUp = rig.transport.steered.single()
+        assertEquals("and then what happened", followUp.text)
+        assertTrue(followUp.otid != firstOtid)
+
+        rig.transport.activeChatTurn = false
+        rig.coordinator.handleEvent(WsTimelineEvent.TurnDone(TURN_1, "local-run-7", BridgeTurnStatus.Completed))
+        rig.transport.steeringRelease!!.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("tell me a story", "and then what happened"), timeline.externalLocals.map { it.content })
+        assertEquals(followUp.otid, timeline.externalLocals.last().otid)
+        assertEquals(listOf("tell me a story"), rig.transport.sentTexts)
+        assertTrue(secondEvents.isEmpty(), "a held acknowledgement has not fabricated a voice reply")
+        first.cancel()
     }
 
     /** Barge-in's order: the reply's run is stopped through the page, the stop settles, then the new utterance is sent. */

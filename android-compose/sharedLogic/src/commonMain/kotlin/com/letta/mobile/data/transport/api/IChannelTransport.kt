@@ -74,6 +74,17 @@ interface IChannelTransport {
     ): Boolean
 
     /**
+     * Delivers plain text to an already-owned active turn without starting or replacing a turn.
+     * Null means this transport does not support steering; callers must decide whether normal
+     * submission is safe before attempting it.
+     */
+    suspend fun steerActiveTurn(
+        target: SteeringTarget,
+        text: String,
+        otid: String,
+    ): ActiveTurnSteeringOutcome? = null
+
+    /**
      * Stops [conversationId]'s active turn, and only that turn. Null when the conversation has no
      * active turn here. Otherwise the turn stops rendering output at once, and the returned value
      * completes with how the Stop ended, within the transport's bounded terminal wait.
@@ -160,6 +171,19 @@ interface IChannelTransport {
         toolCallId: String,
         timeoutMs: Long = ChannelTransportDefaults.DEFAULT_CRON_TIMEOUT_MS,
     ): ServerFrame.SubagentTodosResponse
+}
+
+/** Wire address captured for a steering request, never resolved from the foreground chat. */
+data class SteeringTarget(val agentId: String, val conversationId: String)
+
+/** What the active turn acknowledged about a follow-up. */
+sealed interface ActiveTurnSteeringOutcome {
+    /** The host confirmed the input belongs to the already active turn. */
+    data object Accepted : ActiveTurnSteeringOutcome
+    /** The host definitely did not accept the input; normal queueing remains safe. */
+    data object Rejected : ActiveTurnSteeringOutcome
+    /** Delivery cannot be proven either way; never replay this input automatically. */
+    data class Unknown(val reason: String) : ActiveTurnSteeringOutcome
 }
 
 interface RedialAwareChannelTransport {

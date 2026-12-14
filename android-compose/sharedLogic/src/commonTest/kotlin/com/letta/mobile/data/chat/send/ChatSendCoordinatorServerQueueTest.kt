@@ -7,6 +7,7 @@ import com.letta.mobile.data.transport.TransportFrameEvent
 import com.letta.mobile.data.transport.iroh.RuntimeEventServerFrameMapper
 import com.letta.mobile.runtime.RuntimeEventPayload
 import com.letta.mobile.runtime.RuntimeRunStatus
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -115,6 +116,76 @@ internal class ChatSendCoordinatorServerQueueTest : ChatSendCoordinatorServerQue
         chat.deliver(textFrame(Frame.Assistant, "previous-turn"))
         chat.lifecycle(RuntimeRunStatus.Completed, localContext.copy(turnId = "previous-turn", runId = "local-run-368"))
         assertEquals("it's gone", queue(chat)?.queuedOnServer?.text)
+    }
+
+    @Test
+    fun heldSteeringAcknowledgementDoesNotBlockTerminalOrStopAndKeepsItsIdentity() = runTest(UnconfinedTestDispatcher()) {
+        val timeline = RecordingTimelineWriter()
+        val transport = FakeChannelTransport(mutableListOf(true), activeChatTurn = true)
+        val chat = coordinator(timeline, RecordingUiSink(), transport, backgroundScope) { CONVERSATION }
+        chat.send("first").join()
+        chat.deliver(startFrame(TurnRun("active-turn", "active-run")))
+        transport.steeringOutcome = com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome.Accepted
+        transport.steeringStarted = CompletableDeferred()
+        transport.steeringRelease = CompletableDeferred()
+
+        val followUp = chat.send("follow-up")
+        transport.steeringStarted!!.await()
+        assertEquals(listOf("first"), transport.sentTexts)
+        assertEquals(listOf("follow-up"), transport.steered.map { it.text })
+        val steeredOtid = transport.steered.single().otid
+        assertNotEquals(timeline.externalLocals.single().otid, steeredOtid)
+
+        chat.lifecycle(RuntimeRunStatus.Completed, localContext.copy(turnId = "active-turn", runId = "active-run"))
+        assertEquals(com.letta.mobile.data.transport.api.TurnStopOutcome.Stopped, chat.cancel()?.await())
+        transport.steeringRelease!!.complete(Unit)
+        followUp.join()
+        assertEquals(listOf("first", "follow-up"), timeline.externalLocals.map { it.content })
+        assertEquals(steeredOtid, timeline.externalLocals.last().otid)
+    }
+
+    @Test
+    fun staleRejectedSteeringIsNotQueuedOrReplayedAfterSuccessorTerminal() = runTest(UnconfinedTestDispatcher()) {
+        val timeline = RecordingTimelineWriter()
+        val transport = FakeChannelTransport(mutableListOf(true, true), activeChatTurn = true)
+        val chat = coordinator(timeline, RecordingUiSink(), transport, backgroundScope) { CONVERSATION }
+        chat.send("first").join()
+        chat.deliver(startFrame(TurnRun("active-turn", "active-run")))
+
+        transport.steeringOutcome = com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome.Rejected
+        transport.steeringStarted = CompletableDeferred()
+        transport.steeringRelease = CompletableDeferred()
+        val rejected = chat.send("rejected")
+        transport.steeringStarted!!.await()
+        // The active turn has become stale while its steering acknowledgement was in flight.
+        chat.lifecycle(RuntimeRunStatus.Completed, localContext.copy(turnId = "active-turn", runId = "active-run"))
+        transport.steeringRelease!!.complete(Unit)
+        rejected.join()
+
+        chat.send("successor").join()
+        chat.deliver(startFrame(TurnRun("successor-turn", "successor-run")))
+        chat.lifecycle(RuntimeRunStatus.Completed, localContext.copy(turnId = "successor-turn", runId = "successor-run"))
+
+        assertEquals(listOf("first", "successor"), transport.sentTexts)
+        assertTrue(queue(chat)?.items.orEmpty().isEmpty(), "a stale rejected request must not survive for a successor")
+        assertEquals(listOf("first", "successor"), timeline.externalLocals.map { it.content })
+    }
+
+    @Test
+    fun unknownSteeringAcknowledgementIsNeverReplayed() = runTest(UnconfinedTestDispatcher()) {
+        val timeline = RecordingTimelineWriter()
+        val transport = FakeChannelTransport(mutableListOf(true), activeChatTurn = true)
+        val chat = coordinator(timeline, RecordingUiSink(), transport, backgroundScope) { CONVERSATION }
+        chat.send("first").join()
+        chat.deliver(startFrame(TurnRun("active-turn", "active-run")))
+        transport.steeringOutcome = com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome.Unknown("ack lost")
+
+        chat.send("unknown").join()
+
+        assertEquals(listOf("unknown"), transport.steered.map { it.text })
+        assertEquals(listOf("first"), transport.sentTexts)
+        assertEquals(listOf("first"), timeline.externalLocals.map { it.content })
+        assertTrue(queue(chat)?.items.orEmpty().isEmpty())
     }
 
 }
