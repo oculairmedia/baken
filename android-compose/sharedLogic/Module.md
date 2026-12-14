@@ -571,6 +571,10 @@ The versioned, encrypted notification cards, paired enrollment wire schema and U
 
 Pair-invite parsing, flow state, device access and paired-host storage ports. Scanned data moves through explicit invite/session states before becoming a stored connection. Keep scanners, QR drawing and platform storage outside pairing state; provide effects through [PairingRedeemer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-pairing-redeemer/index.html), [PairedHostStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-paired-host-store/index.html), [QrEncoder](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-qr-encoder/index.html) and [BackendConfigSink](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-backend-config-sink/index.html).
 
+# Package com.letta.mobile.data.pairing.nearby
+
+Explicit, bounded local discovery for pairing. Results are unauthenticated hints, not credentials or permission to connect.
+
 # Package com.letta.mobile.data.pairing.composition
 
 The one pairing composition every client shares: the join flow, the invite session and this device's NodeId, built from the services a platform owns. Platforms implement [PairingPorts](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing.composition/-pairing-ports/index.html) and never construct pairing objects themselves; transport choice stays in shared code through [PairingNetwork](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing.composition/-pairing-network/index.html), with [IrohPairingNetwork](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing.composition/-iroh-pairing-network/index.html) on JVM and Android and [RelayPairingNetwork](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing.composition/-relay-pairing-network/index.html) in the browser. Build everything through [PairingComposition](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing.composition/-pairing-composition/index.html).

@@ -270,7 +270,7 @@ dependencies {
     // transitively for desktop compilation â€” declare it directly here. The JAR
     // bundles host-OS native libs (linux/darwin/win, x86-64 + aarch64), so no
     // native packaging is needed.
-    implementation(libs.iroh)
+    if (!providers.gradleProperty("irohMdnsKotlinFile").isPresent) implementation(libs.iroh)
     // The mascot: the shared Rive mapping (brings :avatar:core), driven natively on desktop.
     implementation(project(":avatar:renderer-rive"))
 

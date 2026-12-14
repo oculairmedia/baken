@@ -92,11 +92,11 @@ class InstallAndPairBindingsFactoryTest {
         ports.now = 77L
         assertEquals(77L, bindings.nowMs())
         assertEquals("self-9", bindings.selfNodeId())
-        assertEquals(shell.pendingLink, bindings.pendingLink)
+        assertEquals(shell.pendingLink, bindings.links.pending)
 
-        bindings.onPendingLinkConsumed()
+        bindings.links.consume()
         bindings.onOpenChat()
-        checkNotNull(bindings.onShareLink) { "share must be bound" }("meridian://pair?qr=x")
+        checkNotNull(bindings.links.share) { "share must be bound" }("meridian://pair?qr=x")
         assertEquals(listOf("consumed", "chat", "share:meridian://pair?qr=x"), shell.events)
     }
 }

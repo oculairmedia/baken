@@ -16,11 +16,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import com.letta.mobile.data.pairing.PairInviteSession
 import com.letta.mobile.data.pairing.PairingAdminRepository
 import com.letta.mobile.data.pairing.PairingFlow
 import com.letta.mobile.data.pairing.PairingState
 import com.letta.mobile.data.pairing.QrEncoder
+import com.letta.mobile.data.pairing.nearby.NearbyHostDiscovery
+import com.letta.mobile.data.pairing.nearby.NearbyHostDiscoveryPort
 import com.letta.mobile.data.pairing.join.machine.JoinApproval
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import com.letta.mobile.ui.theme.LettaDimens
@@ -40,14 +43,16 @@ class InstallAndPairBindings(
     val agents: List<AgentChoice>,
     val onOpenChat: () -> Unit,
     val nowMs: () -> Long,
-    /** A deep-linked pairing link to redeem once; [onPendingLinkConsumed] clears it. */
-    val pendingLink: String? = null,
-    val onPendingLinkConsumed: () -> Unit = {},
+    /** Link handling, supplied by the shell. */
+    val links: PairingLinks = PairingLinks(),
     /** This device's own NodeId (groups "This device" in the list); null when unknown. */
     val selfNodeId: suspend () -> String? = { null },
-    /** The platform share sheet, when there is one. */
-    val onShareLink: ((String) -> Unit)? = null,
+    /** Optional, native bounded discovery; absent on platforms without the binding. */
+    val nearbyHosts: NearbyHostDiscoveryPort? = null,
 )
+
+/** The current incoming link, its one-shot acknowledgement and the outgoing share action. */
+class PairingLinks(val pending: String? = null, val consume: () -> Unit = {}, val share: ((String) -> Unit)? = null)
 
 /**
  * The body of the Settings card for scan-to-connect. The Settings card around it supplies the surface,
@@ -79,16 +84,20 @@ internal fun InstallAndPairContent(
 @Composable
 private fun JoinHostSection(bindings: InstallAndPairBindings, onPasteBlocked: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val flow = remember { bindings.joinFlow() }
+    val flow = remember(bindings.nearbyHosts) { bindings.joinFlow() }
     val state by flow.state.collectAsState()
     // A meridian://pair link opened from outside the app is consumed once, from memory; it stops at the trust prompt.
     // A browser's sign-in code pasted or opened here is approved through this device's host, when one is connected.
     val approval = remember(bindings.rpc) { bindings.rpc?.let { JoinApproval(it::invoke) { bindings.nowMs() / MS_PER_SEC } } }
     val current = approval?.state?.collectAsState()?.value
     val actions = pairingScanActions(flow, scope, approval, bindings.onOpenChat)
-    LaunchedEffect(bindings.pendingLink) {
-        val link = bindings.pendingLink ?: return@LaunchedEffect
-        bindings.onPendingLinkConsumed()
+    bindings.nearbyHosts?.let { port ->
+        val discovery = remember(port) { NearbyHostDiscovery(port) }
+        NearbyHostsSection(discovery) { flow.expectNearbyHost(it?.peer) }
+    }
+    LaunchedEffect(bindings.links.pending) {
+        val link = bindings.links.pending ?: return@LaunchedEffect
+        bindings.links.consume()
         actions.onSubmit(link)
     }
     PairLinkField(enabled = state.acceptsInput() && current == null, onSubmit = actions.onSubmit, onPasteBlocked = onPasteBlocked)
@@ -144,5 +153,10 @@ internal fun InviteSection(rpc: AdminRpcInvoker, bindings: InstallAndPairBinding
     val scope = rememberCoroutineScope()
     val session = remember(rpc) { PairInviteSession(PairingAdminRepository(rpc), bindings.qrEncoder, scope, bindings.nowMs) }
     LaunchedEffect(session) { session.identifySelf(runCatching { bindings.selfNodeId() }.getOrNull()) }
-    PairDeviceSessionPanel(PairDeviceBinding(session, bindings.agents, bindings.nowMs, bindings.onShareLink))
+    Text(
+        PairingStrings.ADD_ANOTHER_DEVICE_TITLE,
+        style = LettaTextStyles.titleSemibold,
+        modifier = Modifier.testTag(PairingTags.ADD_ANOTHER_DEVICE),
+    )
+    PairDeviceSessionPanel(PairDeviceBinding(session, bindings.agents, bindings.nowMs, bindings.links.share))
 }

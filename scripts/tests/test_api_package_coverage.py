@@ -127,7 +127,24 @@ class PackageCoverageTest(unittest.TestCase):
                    'kotlin.srcDir("src/jvmAndAndroid/generated/uniffi")')
         self.assertIn('has no sources', self.problems())
 
-    def test_explicit_production_root_still_fails_closed(self):
+    def test_both_mdns_production_roots_are_checked_but_not_tests(self):
+        self.write('android-compose/example/build.gradle.kts',
+                   'kotlin.srcDir("src/mdnsMain/kotlin")\n'
+                   'kotlin.srcDir("src/mdnsOff/kotlin")\n'
+                   'kotlin.srcDir("src/mdnsTest/kotlin")')
+        self.write('android-compose/example/src/mdnsMain/kotlin/Mdns.kt',
+                   'package example.mdns\nclass Mdns')
+        self.write('android-compose/example/src/mdnsOff/kotlin/Off.kt',
+                   'package example.off\nclass Off')
+        self.write('android-compose/example/src/mdnsTest/kotlin/Test.kt',
+                   'package example.test\nclass Test')
+        self.assertIn('missing # Package example.mdns', self.problems())
+        self.assertIn('missing # Package example.off', self.problems())
+        self.assertNotIn('example.test', self.problems())
+        self.overview('\n\n'.join('# Package ' + name + '\n\n' + PROSE for name in ('example', 'example.mdns', 'example.off')))
+        self.assertEqual((3, []), coverage.check(self.root))
+
+    def test_unrelated_explicit_production_root_still_fails_closed(self):
         self.write('android-compose/example/build.gradle.kts',
                    'kotlin.sourceSets.getByName("commonMain").kotlin.srcDir("extra")')
         self.assertIn('custom source roots', self.problems())

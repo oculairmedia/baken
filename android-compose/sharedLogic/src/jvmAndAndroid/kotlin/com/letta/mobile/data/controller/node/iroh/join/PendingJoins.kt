@@ -76,16 +76,39 @@ class PendingJoins(
     suspend fun admit(link: String, approver: Approver): Started {
         val request = freshRequest(link)
         reserve(request, approver)
+        return start(request, approver, dial(request))
+    }
+
+    internal suspend fun admitInbound(
+        request: JoinRequest,
+        approver: Approver,
+        channel: JoinChannel,
+        onTerminal: suspend () -> Unit = {},
+    ): Started {
+        if (channel.remote != request.browser) {
+            channel.close()
+            refuse(JoinRefusalCode.UNREACHABLE)
+        }
+        reserve(request, approver)
+        return start(request, approver, channel, onTerminal)
+    }
+
+    private suspend fun start(
+        request: JoinRequest,
+        approver: Approver,
+        channel: JoinChannel,
+        onTerminal: suspend () -> Unit = {},
+    ): Started {
         val hostNonce = checkNotNull(HostNonce.of(randomBytes()))
-        val channel = dial(request)
-        val entry = Pending(randomId(), request, approver, channel)
+        val id = PendingJoinId(checkNotNull(JoinRandom.encode(randomBytes())))
+        val entry = Pending(id, request, approver, channel)
         val welcomed = runCatching { channel.send(JoinFrame.encode(JoinFrame.Welcome(request.nonce.text, hostNonce.text))) }
         if (welcomed.isFailure) {
             channel.close()
             refuse(JoinRefusalCode.UNREACHABLE)
         }
         pending[entry.id] = entry
-        entry.watcher = scope.launch { watch(entry) }
+        entry.watcher = scope.launch { watch(entry, onTerminal) }
         event("join.welcomed", entry)
         return Started(entry.id, hostId(), hostNonce, request)
     }
@@ -157,7 +180,7 @@ class PendingJoins(
 
 
     /** Ends [entry] when the browser hangs up or reports a mismatch, or when its time is up. */
-    private suspend fun watch(entry: Pending) {
+    private suspend fun watch(entry: Pending, onTerminal: suspend () -> Unit) {
         val ended = withTimeoutOrNull(JoinPolicy.PENDING_TTL_SEC.seconds) {
             while (true) {
                 val frame = entry.channel.receive()
@@ -167,13 +190,10 @@ class PendingJoins(
         if (!pending.remove(entry.id, entry)) return
         val reason = if (ended == null) JoinRefusalCode.EXPIRED else JoinRefusalCode.REFUSED_BY_BROWSER
         if (ended == null) entry.channel.runCatching { send(JoinFrame.encode(JoinFrame.Refused)) }
-        ended(entry.id, reason)
+        endedWith[entry.id] = Ended(reason, nowMs() + REFUSAL_MEMORY_MS)
         event(if (ended == null) "join.expired" else "join.refused_by_browser", entry)
         entry.channel.close()
-    }
-
-    private fun ended(id: PendingJoinId, reason: JoinRefusalCode) {
-        endedWith[id] = Ended(reason, nowMs() + REFUSAL_MEMORY_MS)
+        runCatching { onTerminal() }
     }
 
     private fun take(pendingId: PendingJoinId, approverId: TransportPeerId): Pending {
@@ -193,8 +213,6 @@ class PendingJoins(
     }
 
     private fun randomBytes(): ByteArray = ByteArray(JoinRandom.BYTES).also(random::nextBytes)
-
-    private fun randomId(): PendingJoinId = PendingJoinId(checkNotNull(JoinRandom.encode(randomBytes())))
 
     private fun event(name: String, entry: Pending) {
         Telemetry.event(
