@@ -15,7 +15,7 @@ import com.letta.mobile.data.memory.graph.MemoryPageController
 import com.letta.mobile.data.memory.memfs.MemfsPageController
 import com.letta.mobile.data.memory.memfs.MemfsSource
 import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.data.pins.shared.AgentPinSession
+import com.letta.mobile.data.clientstore.AgentPinSession
 import com.letta.mobile.data.pins.shared.SharedAgentPins
 import com.letta.mobile.data.pins.shared.channelAgentPinsLink
 import com.letta.mobile.data.session.pins.pinSource

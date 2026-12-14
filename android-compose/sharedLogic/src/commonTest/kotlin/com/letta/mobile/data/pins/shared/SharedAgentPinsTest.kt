@@ -1,5 +1,7 @@
 package com.letta.mobile.data.pins.shared
 
+import com.letta.mobile.data.clientstore.AgentPinSession
+
 import com.letta.mobile.data.pins.wire.AgentPinsError
 import com.letta.mobile.data.pins.wire.AgentPinsWire
 import com.letta.mobile.data.model.AgentId
