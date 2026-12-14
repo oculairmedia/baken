@@ -43,6 +43,7 @@ class RunErrorClassifierTest {
         assertEquals(RunErrorAction.SwitchModel, RunErrorKind.CreditLimit.action)
         assertEquals(RunErrorAction.SwitchModel, RunErrorKind.ModelNotSupported.action)
         assertEquals(RunErrorAction.Compact, RunErrorKind.ContextWindowExceeded.action)
+        assertEquals(RunErrorAction.None, RunErrorKind.ConnectionLost.action)
         assertEquals(RunErrorAction.None, RunErrorKind.Other.action)
     }
 

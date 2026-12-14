@@ -152,7 +152,7 @@ class NodeInfoServiceTest {
 
         assertEquals(listOf(NodeInfoWire.METHOD), calls)
         val checked = assertIs<NodeHandshakeResult.Checked>(result)
-        assertEquals(NodeAvailability.COMPATIBLE, checked.compatibility.availability, "an unknown version is not a mismatch")
+        assertEquals(NodeAvailability.LIMITED, checked.compatibility.availability, "unknown runtime cannot establish parity")
     }
 
     @Test

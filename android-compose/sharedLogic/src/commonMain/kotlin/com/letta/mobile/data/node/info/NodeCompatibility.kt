@@ -85,7 +85,7 @@ data class NodeCompatibility(
  * - Another `node.info` schema blocks everything.
  * - Another store-format major, letta-code version or patch set blocks execute and store; the node
  *   stays usable for ui and catalog.
- * - A value either side reports as unknown is not a mismatch: it cannot be checked yet.
+ * - A missing version or patch digest cannot establish runtime compatibility, even on both sides.
  */
 object NodeCompatibilityRule {
     /** The verdict on [candidate], against [localStoreFormat] and the optional [reference] node. */
@@ -110,26 +110,26 @@ object NodeCompatibilityRule {
                     ),
                 )
             }
-            if (reference != null) addAll(runtimeParity(reference, candidate))
+            addAll(runtimeParity(reference ?: candidate, candidate))
         }
         return NodeCompatibility(candidate, reasons)
     }
 
-    /** The reference and the candidate run the same letta-code and the same patch set, where both know. */
+    /** Counts alone cannot prove the two runtimes applied the same patches. */
     private fun runtimeParity(reference: NodeInfo, candidate: NodeInfo): List<NodeIncompatibility> = buildList {
-        if (reference.knowsLettaCodeVersion && candidate.knowsLettaCodeVersion &&
-            reference.lettaCodeVersion != candidate.lettaCodeVersion
-        ) {
-            add(NodeIncompatibility(NodeIncompatibilityKind.LETTA_CODE, reference.lettaCodeVersion, candidate.lettaCodeVersion))
+        val expected = reference.lettaCodeVersion.ifBlank { NodeInfoWire.UNKNOWN }
+        val actual = candidate.lettaCodeVersion.ifBlank { NodeInfoWire.UNKNOWN }
+        if (expected == NodeInfoWire.UNKNOWN || expected != actual) {
+            add(NodeIncompatibility(NodeIncompatibilityKind.LETTA_CODE, expected, actual))
         }
-        if (reference.runtimePatches.differsFrom(candidate.runtimePatches) == true) {
-            add(
-                NodeIncompatibility(
-                    NodeIncompatibilityKind.RUNTIME_PATCHES,
-                    reference.runtimePatches.summary,
-                    candidate.runtimePatches.summary,
-                ),
-            )
+        val here = reference.runtimePatches
+        val there = candidate.runtimePatches
+        if (!here.hasIdentity() || here.digest != there.digest || !there.hasIdentity()) {
+            add(NodeIncompatibility(NodeIncompatibilityKind.RUNTIME_PATCHES, here.identitySummary(), there.identitySummary()))
         }
     }
+
+    private fun RuntimePatchSet.hasIdentity(): Boolean = isKnown && !digest.isNullOrBlank() && digest != NodeInfoWire.UNKNOWN
+
+    private fun RuntimePatchSet.identitySummary(): String = if (hasIdentity()) summary else NodeInfoWire.UNKNOWN
 }

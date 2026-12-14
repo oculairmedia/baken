@@ -14,6 +14,7 @@ import com.letta.mobile.data.node.info.NodeHandshakeResult
 import com.letta.mobile.data.node.info.NodeIncompatibility
 import com.letta.mobile.data.node.info.NodeIncompatibilityKind
 import com.letta.mobile.data.node.info.NodeInfoRpc
+import com.letta.mobile.data.node.info.NodeInfoWire
 import com.letta.mobile.data.settings.SettingsRow
 import com.letta.mobile.data.settings.SettingsStatus
 import com.letta.mobile.data.settings.SettingsTone
@@ -67,6 +68,12 @@ private fun NodeCompatibility.helper(): String {
 fun NodeIncompatibility.sentence(): String = when (kind) {
     NodeIncompatibilityKind.SCHEMA -> "The node speaks node info $actual; this app reads $expected. Update the older one."
     NodeIncompatibilityKind.STORE_FORMAT -> "Store format $actual on the node, $expected here: agents can't move or replicate."
-    NodeIncompatibilityKind.LETTA_CODE -> "letta-code $actual on the node, $expected here: agents can't run there."
-    NodeIncompatibilityKind.RUNTIME_PATCHES -> "Runtime patches differ ($actual on the node, $expected here): agents can't run there."
+    NodeIncompatibilityKind.LETTA_CODE -> runtimeReason("letta-code version")
+    NodeIncompatibilityKind.RUNTIME_PATCHES -> runtimeReason("runtime patch digest")
+}
+
+private fun NodeIncompatibility.runtimeReason(field: String): String = when {
+    actual == NodeInfoWire.UNKNOWN -> "The node hasn't reported its $field."
+    expected == NodeInfoWire.UNKNOWN -> "This device hasn't reported its $field."
+    else -> "The $field differs ($actual on the node, $expected here)."
 }

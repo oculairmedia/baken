@@ -46,9 +46,10 @@
 
 Compatibility (`NodeCompatibilityRule`, shared code): another `schema` makes the node unavailable;
 another `store_format.major`, or (against a reference node) another `letta_code_version` or
-runtime patch set, blocks `execute` and `store` while `ui` and `catalog` stay usable. A value
-either side reports as `unknown` is not a mismatch for this advisory display rule. Moving or failing
-over an agent is stricter: the core compares runtime parities under placement-v1 P-31a, where an
+runtime patch set, blocks `execute` and `store` while `ui` and `catalog` stay usable. A missing or
+unknown version or patch digest on either node also blocks execution and storage. Matching counts
+alone cannot establish parity. Without a reference, the shell checks that the candidate reports both
+values. For moves and failover, the core compares runtime parities under placement-v1 P-31a, where an
 `unknown` version or patch set matches nothing: no move to or from a node that reports either as
 `unknown` passes prepare, and such a node never claims an agent by automatic failover unless the
 failover policy sets `runtime_mismatch_failover`.
