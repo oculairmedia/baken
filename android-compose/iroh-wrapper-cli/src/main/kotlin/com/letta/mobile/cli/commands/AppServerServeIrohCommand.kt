@@ -24,6 +24,7 @@ import com.letta.mobile.data.controller.extras.AgentDiscoveryTool
 import com.letta.mobile.data.controller.extras.CustomIrohMessagingTool
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
+import com.letta.mobile.data.controller.node.IrohRelayConfig
 import com.letta.mobile.data.controller.node.iroh.FileIrohSecretKeyStore
 import com.letta.mobile.data.controller.node.iroh.HostSkillsEnumerator
 import com.letta.mobile.data.controller.node.iroh.IrohNodeEndpoint
@@ -412,6 +413,7 @@ class AppServerServeIrohCommand : CliktCommand(
             },
         ) {
             require(!coreOptions.enabled || ownAppServer) { "--core-node requires --own-app-server" }
+            val coreNetwork = coreOptions.network(irohSecretKeyPath, irohPort)
             val authPolicy = resolveAuthPolicy()
             val pairingService = access.pairingService(::println, canvasMountsEnabled = enableCanvasMounts)
 
@@ -439,7 +441,7 @@ class AppServerServeIrohCommand : CliktCommand(
                 val bindings = WrapperCoreBindings(
                     requireNotNull(ownedServer), requireNotNull(backendDir), lettaCommand, runtimePatchStatusFile,
                 )
-                core = coreOptions.bind(scope, bindings)
+                core = coreOptions.bind(scope, bindings, coreNetwork).also { it.installControls(node) }
             }
             val endpoint = node.endpoint(
                 NodeEndpointParts(
@@ -463,6 +465,8 @@ class AppServerServeIrohCommand : CliktCommand(
             val connection = ownedLease?.let { node.connect(it, registry) }
                 ?: node.connect(appServerUrl?.let(AppServerEndpoint::fromWebSocketUrl), registry)
             core?.start(connection.controller)
+            core?.let { coreOptions.connect(it) }
+            core?.peerText()?.let { println(it) }
             a2aClient.set(connection.client)
             if (connection.client != null) a2a?.wakeController?.set(connection.controller)
 
@@ -591,7 +595,11 @@ class AppServerServeIrohCommand : CliktCommand(
     private fun nodeConfig(mailboxStore: com.letta.mobile.data.mailbox.AgentMailboxStore? = null) = NodeConfig(
         modelExposureFile = resolvedModelExposureFile(),
         requestTimeoutMs = requestTimeout.toLong(),
-        endpoint = NodeEndpointConfig(bindAddr = "0.0.0.0:${irohPort}", secretKeyPath = irohSecretKeyPath),
+        endpoint = NodeEndpointConfig(
+            bindAddr = "0.0.0.0:$irohPort",
+            secretKeyPath = irohSecretKeyPath,
+            relay = if (coreOptions.directOnly) IrohRelayConfig.Disabled else IrohRelayConfig.Default,
+        ),
         admin = NodeAdminConfig(
             vibesyncBaseUrl = vibesyncBaseUrl,
             beadsBaseUrl = beadsBaseUrl,
