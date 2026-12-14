@@ -5,7 +5,7 @@
 //! config names some, and no address lookup, so nothing leaves the host. Any other bind (a LAN
 //! address or the unspecified address) is a networked node: it uses n0's default relays unless the
 //! config names relays or opts out with [`NO_RELAYS`], publishes its home relay to n0's pkarr
-//! service, and resolves peers it knows only by NodeId through n0's pkarr and DNS services.
+//! service, and resolves known peers via pkarr, DNS and local multicast DNS.
 
 use std::time::Duration;
 
@@ -23,7 +23,7 @@ const RELAY_WAIT: Duration = Duration::from_secs(iroh::NET_REPORT_TIMEOUT);
 
 /// Whether `config` binds a networked endpoint (anything but loopback).
 pub(crate) fn is_networked(config: &IrohConfig) -> bool {
-    !config.bind.ip().is_loopback()
+    !config.bind.ip().to_canonical().is_loopback()
 }
 
 /// The relay mode `config` asks for.
@@ -63,6 +63,19 @@ pub(crate) fn with_address_lookup(builder: Builder, relays: &RelayMode) -> Build
         builder
     } else {
         builder.address_lookup(PkarrPublisher::n0_dns())
+    }
+}
+
+/// Local DNS-SD resolves known endpoint IDs even without a relay. Only listeners announce.
+/// Multicast may be unavailable on a particular interface or disallowed by the host.
+pub(crate) async fn with_lan_lookup(builder: Builder, listening: bool) -> Builder {
+    let options = iroh_mdns_peer_lookup::Options::new()
+        .announce(listening)
+        .build();
+    let lookup = iroh_mdns_peer_lookup::lookup(options);
+    match tokio::time::timeout(Duration::from_secs(1), lookup).await {
+        Ok(Ok(service)) => builder.address_lookup(service),
+        _ => builder,
     }
 }
 
@@ -121,7 +134,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn address_lookup_publishes_only_when_relays_are_on() {
+    async fn pkarr_publishes_only_when_relays_are_on() {
         assert_eq!(lookup_services(RelayMode::Disabled).await, 2);
         let relay: iroh::RelayUrl = "http://127.0.0.1:9".parse().unwrap();
         assert_eq!(lookup_services(RelayMode::custom([relay])).await, 3);
@@ -141,6 +154,7 @@ mod tests {
         assert!(!is_networked(&loopback));
         assert_eq!(relay_mode(&loopback).unwrap(), RelayMode::Disabled);
         assert!(!is_networked(&config("[::1]:0", &[])));
+        assert!(!is_networked(&config("[::ffff:127.0.0.1]:0", &[])));
     }
 
     #[test]

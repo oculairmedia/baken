@@ -16,7 +16,7 @@
 //!
 //! - A loopback bind keeps address lookup off, and relays too unless the config names some (then
 //!   it waits for its home relay like any other bind); any other bind uses relays (n0's by
-//!   default) and iroh's pkarr/DNS address lookup, so a peer can be dialled by NodeId alone (see
+//!   default) and pkarr, DNS and local DNS-SD, so a peer can be dialled by NodeId alone (see
 //!   `bind.rs`).
 //!
 //! Wire compatibility: iroh 1.x declares its wire stable across the 1.x line, so this crate's
@@ -34,7 +34,7 @@ use core_carrier::{
     Carrier, CarrierError, DialedLink, NodeAddr, Protocols, StreamLink, VerifiedPeer,
 };
 use core_proto::NodeId;
-use iroh::endpoint::{ConnectError, ConnectingError, presets};
+use iroh::endpoint::{ConnectError, ConnectingError, PortmapperConfig, presets};
 use iroh::protocol::Router;
 use iroh::{Endpoint, EndpointAddr, PublicKey, RelayMode, RelayUrl, SecretKey};
 use thiserror::Error;
@@ -53,7 +53,7 @@ pub struct IrohConfig {
     pub bind: SocketAddr,
     /// Relay URLs to use. Empty means none on a loopback bind and n0's default relays on any other
     /// bind; the single entry [`NO_RELAYS`] turns relays off on any bind (only direct addresses are
-    /// dialled, and peers cannot reach this node by NodeId alone).
+    /// dialled, including addresses resolved locally by multicast DNS).
     pub relays: Vec<String>,
 }
 
@@ -196,6 +196,8 @@ async fn bind_endpoint(
     let relays_on = !matches!(relays, RelayMode::Disabled);
     let mut builder = Endpoint::builder(presets::Minimal)
         .secret_key(SecretKey::from_bytes(&config.secret_key))
+        // The mDNS dependency enables iroh default features. Keep gateway mapping off.
+        .portmapper_config(PortmapperConfig::Disabled)
         .clear_ip_transports()
         .bind_addr(config.bind)
         .map_err(|error| IrohCarrierError::BindAddress(error.to_string()))?
@@ -203,6 +205,7 @@ async fn bind_endpoint(
         .relay_mode(relays.clone());
     if networked {
         builder = bind::with_address_lookup(builder, &relays);
+        builder = bind::with_lan_lookup(builder, protocols.alpns().next().is_some()).await;
     }
     let endpoint = builder
         .bind()
@@ -352,8 +355,8 @@ mod bind_endpoint_tests {
     }
 
     #[tokio::test]
-    async fn a_networked_bind_without_relays_resolves_but_does_not_publish() {
-        // The pkarr resolver and DNS lookup, no publisher: relays are off.
-        assert_eq!(lookup_services(&config("0.0.0.0:0", &[NO_RELAYS])).await, 2);
+    async fn a_networked_dialler_resolves_known_lan_peers_without_relays() {
+        // Local DNS-SD, pkarr resolver and DNS lookup. No pkarr publisher.
+        assert_eq!(lookup_services(&config("0.0.0.0:0", &[NO_RELAYS])).await, 3);
     }
 }
