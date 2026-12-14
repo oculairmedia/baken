@@ -279,7 +279,11 @@ internal class StandardSectionInputs(
      */
     @Composable
     private fun BackendGroup(anchor: BringIntoViewRequester) {
-        BackendSettingsSection(backend, services.backend)
+        BackendSettingsSection(
+            state = backend,
+            actions = services.backend,
+            presentation = state.connectionContext.presentation,
+        )
         services.pairing?.takeIf { afterFirstFrame }?.let { pairing ->
             val overlays = LocalOverlayHost.current
             // The section tags itself by its key; the page's Pairing tag and anchor sit on this wrapper.

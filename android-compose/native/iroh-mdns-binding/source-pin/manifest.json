@@ -1,12 +1,12 @@
 {
   "upstream": {
     "repository": "https://github.com/n0-computer/iroh-ffi.git",
-    "tag": "v1.1.0",
-    "commit": "5e451092dba0c1a09ee83ff6e5be37b1152a5c58",
-    "version": "1.1.0",
+    "tag": "v1.2.0",
+    "commit": "66a8d619a4d791d458d582f312df6e0ab42bc541",
+    "version": "1.2.0",
     "license": "MIT OR Apache-2.0"
   },
-  "rust_iroh": "1.0.2",
+  "rust_iroh": "1.4.1",
   "peer_lookup": {
     "repository": "https://codeberg.org/nfnitloop/sned.git",
     "commit": "e1213d4a7ce16b9a4b7dda81dc835349289f2a9c",
@@ -24,6 +24,13 @@
     "version": "0.2.0",
     "license": "MIT OR Apache-2.0"
   },
+  "maven_1_2_0_sha256": {
+    "iroh-1.2.0.pom": "35d31e2d4ae96a955e353067cd242a0618d29ef49950f5142bf043f2b8656275",
+    "iroh-1.2.0.jar": "acdbccf07885300e9e2f3a04c368b7647981f53aae9d2b97ce61276f97017d4b",
+    "iroh-1.2.0-sources.jar": "e71e919d06758a148e378b4a2c07600964c588db8b364b4c5463047c26ee5257",
+    "iroh-android-1.2.0.pom": "65fc561a54040d0099672bbf311ea09db50fee186d89bd4c25605782ead66cf5",
+    "iroh-android-1.2.0.aar": "2fa89f12369eca9c3d73be318ef70e36444610e6836c6a92caa115af866c2ce6"
+  },
   "maven_1_1_0_sha256": {
     "iroh-1.1.0.pom": "069fd9144ae6e8a3bedd254298f6d4da5756cbcd23992e2ad34e1cef41be2c27",
     "iroh-1.1.0.jar": "89123221d62e1cc80167e1be3aad9f941c9db0690d3a4081ac322d5d219eaffb",
@@ -31,6 +38,6 @@
     "iroh-android-1.1.0.pom": "2489f8eca937eb717e73b029cdc161370c6158b0ceeac7081ff1405b939d515b",
     "iroh-android-1.1.0.aar": "ed747f627da6dad314b25b9ff17d38232d8d75cb31e663af348368e6be845ab8"
   },
-  "patch_sha256": "6b1e7a49a546d11e8e4903be92279cb37778a291805d115f1da6e1e9d9e441f9",
+  "patch_sha256": "eee879d321305520573e35957bf2f78ff13c3311e36174e2c636b7e18b9c0af9",
   "native_test_sha256": "7b6e8a7c29fd9fb9df98a13d904cd6638c1c376637a7cb11335e0649b64fd782"
 }

@@ -9,7 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 UNIT = ROOT / "android-compose/native/iroh-mdns-binding"
 MANIFEST = json.loads((UNIT / "source-pin/manifest.json").read_text())
-PATCH = UNIT / "patch/iroh-ffi-v1.1.0-mdns.patch"
+PATCH = UNIT / "patch/iroh-ffi-v1.2.0-mdns.patch"
 NATIVE_TEST = UNIT / "tests/native_mdns.rs"
 PEER_PATCH = UNIT / "patch/iroh-mdns-peer-lookup-rust-1.91.patch"
 

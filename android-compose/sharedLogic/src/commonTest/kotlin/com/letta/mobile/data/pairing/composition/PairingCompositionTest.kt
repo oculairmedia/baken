@@ -133,6 +133,12 @@ class PairingCompositionTest {
     }
 
     @Test
+    fun nearbyDiscoveryIsAvailableThroughPairingCompositionWithoutChangingQrPairing() = runTest {
+        val discovery = PairingComposition(FakePorts()).nearbyHostDiscovery()
+        assertEquals(com.letta.mobile.data.pairing.nearby.NearbyHostDiscoveryState.Unavailable, discovery.search(100))
+    }
+
+    @Test
     fun passesThroughTheRpcEncoderAndClock() {
         val ports = FakePorts()
         val pairing = PairingComposition(ports)

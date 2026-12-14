@@ -113,6 +113,7 @@ class SettingsPairingCardTest {
         onNodeWithTag(SettingsPageTags.PAIRING).performScrollTo().assertExists()
         onNodeWithTag(SettingsSectionTags.SECTION_PREFIX + "pairing").assertExists()
         onNodeWithTag(PairingTags.PASTE_CLIPBOARD).assertExists()
+        onNodeWithTag(PairingTags.ADD_ANOTHER_DEVICE).assertDoesNotExist()
         onNodeWithTag(PairingTags.PASTE_SUBMIT).assertIsNotEnabled()
         onNodeWithTag(PairingTags.PASTE_FIELD).performTextInput("meridian://pair?qr=x")
         onNodeWithTag(PairingTags.PASTE_SUBMIT).assertIsEnabled()
