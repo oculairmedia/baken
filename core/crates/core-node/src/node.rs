@@ -341,6 +341,11 @@ impl<S: Store + 'static> Inner<S> {
         }
     }
 
+    fn can_replicate(&self, members: &MembershipView, peer: &NodeId) -> bool {
+        members.has_capability(peer, Capability::NODE_REPLICATE)
+            && members.has_capability(&self.id, Capability::NODE_REPLICATE)
+    }
+
     /// A stream admitted by the carrier can outlive either party's membership. Check the current
     /// grant before polling the exchange, then give loss of that grant priority over queued work.
     pub(crate) async fn while_replicating(
@@ -352,10 +357,9 @@ impl<S: Store + 'static> Inner<S> {
         let mut view = self.membership.subscribe();
         tokio::select! {
             biased;
-            _ = view.wait_for(|members| {
-                !members.has_capability(&peer, Capability::NODE_REPLICATE)
-                    || !members.has_capability(&self.id, Capability::NODE_REPLICATE)
-            }) => control.close(Closure::PEER_NOT_ALLOWED.into()),
+            _ = view.wait_for(|members| !self.can_replicate(members, &peer)) => {
+                control.close(Closure::PEER_NOT_ALLOWED.into());
+            }
             () = exchange => {}
         }
     }
@@ -369,7 +373,32 @@ impl<S: Store + 'static> Inner<S> {
         .await;
     }
 
-    /// Runs one `baken/log/1` session with `peer` over `stream` until it ends.
+    /// A freshly added device may hold only genesis. Exchange heads with a known member
+    /// on the membership protocol so we can learn our own add before opening the log.
+    async fn exchange_with(self: &Arc<Self>, peer: &NodeAddr, members: &MembershipView) -> bool {
+        if !self.can_replicate(members, &peer.id) {
+            if members.is_member(&peer.id) {
+                let heads = MemberPush::of_ops(self.membership.heads(), &[]);
+                let _ = wire::send_one(&*self.carrier, peer, MEMBER_ALPN, heads.encode()).await;
+            }
+            return false;
+        }
+        match self.carrier.dial_stream(peer, LOG_ALPN).await {
+            Ok(link) => {
+                self.serve_log(peer.id, link).await;
+                true
+            }
+            Err(error) => {
+                self.dial_failed(peer.id);
+                if refused_as_stranger(&error) {
+                    self.push_proof(peer).await;
+                }
+                false
+            }
+        }
+    }
+
+    /// Runs one log session with the peer over the stream until it ends.
     async fn run_log_session(self: &Arc<Self>, peer: NodeId, stream: Box<dyn ByteStream>) {
         self.heard(peer);
         self.sweep_missing(peer);
@@ -788,20 +817,14 @@ impl<S: Store + 'static> Node<S> {
                 let mut delays = schedule();
                 let mut activity = dialer.activity.subscribe();
                 loop {
-                    if dialer.membership.view().admission(&peer.id) == Admission::Refused {
+                    let members = dialer.membership.view();
+                    if members.admission(&peer.id) == Admission::Refused
+                        || members.admission(&dialer.id) == Admission::Refused
+                    {
                         return;
                     }
-                    match dialer.carrier.dial_stream(&peer, LOG_ALPN).await {
-                        Ok(link) => {
-                            delays = schedule();
-                            dialer.serve_log(peer.id, link).await;
-                        }
-                        Err(error) => {
-                            dialer.dial_failed(peer.id);
-                            if refused_as_stranger(&error) {
-                                dialer.push_proof(&peer).await;
-                            }
-                        }
+                    if dialer.exchange_with(&peer, &members).await {
+                        delays = schedule();
                     }
                     let delay = delays.next().unwrap_or(Duration::from_secs(30));
                     if dialer.config.class == NodeClass::Phone {

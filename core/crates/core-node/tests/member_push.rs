@@ -238,6 +238,26 @@ async fn log_dial_refused(carrier: &InProcessCarrier, target: &NodeAddr) -> bool
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_joiner_learns_its_own_add_without_an_admitted_log_session() {
+    let bench = Bench::new();
+    let chain = joiner_chain();
+    let peer = bench.start(PEER, chain.first(3)).await;
+    let joiner = bench.start(JOINER, chain.first(2)).await;
+    assert!(peer.membership().view().is_member(&id(JOINER)));
+    assert!(!joiner.membership().view().is_member(&id(JOINER)));
+
+    joiner
+        .connect(NodeAddr::new(id(PEER)))
+        .await
+        .expect("connect");
+    eventually("the joiner obtains its missing add", || {
+        joiner.membership().view().is_member(&id(JOINER))
+    })
+    .await;
+    assert_eq!(stored(&joiner), 3);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_joiner_the_peer_refuses_pushes_its_proof_and_is_admitted() {
     let bench = Bench::new();
     let chain = joiner_chain();
