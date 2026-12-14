@@ -100,6 +100,7 @@ class EmbeddedNodePeeringTest {
         assertEquals(fresh.getValue("result"), call(shell, fresh.method(), null), "a fresh node has nobody paired")
 
         val mint = claim.getValue("mint").jsonObject
+        awaitReachable()
         val minted = call(shell, mint.method(), mint.getValue("params").jsonObject).jsonObject
         for (key in mint.getValue("result_has").jsonArray.map { it.jsonPrimitive.content }) {
             assertTrue(key in minted, "the minted invite carries $key: ${minted.keys}")
@@ -125,8 +126,9 @@ class EmbeddedNodePeeringTest {
     fun pairingsAndInvitesOutliveAGeneration() = scenario {
         val node = host(EmbeddedNodePeers.Paired)
         val mint = fixture.getValue("claim").jsonObject.getValue("mint").jsonObject
-        val inviteId = call(open(node), mint.method(), mint.getValue("params").jsonObject).jsonObject.text("invite_id")
+        val shell = open(node)
         awaitReachable()
+        val inviteId = call(shell, mint.method(), mint.getValue("params").jsonObject).jsonObject.text("invite_id")
         node.restart()
 
         val pending = call(open(node), INVITE_LIST, null).jsonArray.map { it.jsonObject.text("invite_id") }

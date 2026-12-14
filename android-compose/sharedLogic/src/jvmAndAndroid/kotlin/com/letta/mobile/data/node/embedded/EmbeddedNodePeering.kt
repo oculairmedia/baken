@@ -50,7 +50,9 @@ internal class EmbeddedNodePeering private constructor(
     /** The `pair.*` methods over this node's pairings, with invites signed by its own identity key. */
     fun adminExtras(voiceMemoryDir: File?): NodeAdminExtras = NodeAdminExtras(
         pairingService = pairing,
-        pairingQr = PairingQrConfig(HmacPairQrSigner(identity), nodeId) { offered?.let(::ticketOrNull) },
+        pairingQr = PairingQrConfig(HmacPairQrSigner(identity), nodeId) { offered?.let(::ticketOrNull) }.apply {
+            readyToInvite = { offered != null }
+        },
         voiceMemoryDir = voiceMemoryDir,
     )
 
@@ -60,16 +62,17 @@ internal class EmbeddedNodePeering private constructor(
      * process; the failure goes to the node's log.
      */
     suspend fun offer(node: NodeComposition, endpoint: IrohNodeEndpoint) {
-        offered = endpoint
         val failure = runCatchingCancellable { node.offerToPeers(endpoint) }.exceptionOrNull()
         if (failure != null) {
             log.error("peers: not offered, so only this process reaches the node (${failure.message ?: failure})")
             return
         }
+        offered = endpoint
         log.info("peers: paired devices reach this node as ${endpoint.nodeIdHex()}")
         try {
             awaitCancellation()
         } finally {
+            offered = null
             withContext(NonCancellable) { endpoint.shutdown() }
         }
     }

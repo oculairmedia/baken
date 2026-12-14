@@ -38,7 +38,8 @@ nothing here changes it.
 
 - P-6 A generation starts its local half first (the turn host the shell is served by), then binds the endpoint and
   begins accepting peers in a child of the generation, so the shell never waits on the network. Until the endpoint is
-  bound the node simply has no remote peers.
+  ready to accept peers, invite creation returns pairing_unavailable and stores no invite. The local shell can
+  still inspect and revoke existing pairings. A direct-only endpoint must report an address before the timeout.
 - P-7 Binding waits until the endpoint can be dialled (a home relay, or with `Disabled` a direct address). If binding
   fails, the generation keeps serving its own process, logs the failure on the node's log (`[node] ERROR peers: ...`)
   and offers nothing remotely; the next generation tries again.

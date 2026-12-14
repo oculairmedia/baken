@@ -32,6 +32,7 @@ class PairInviteSessionTest {
         val devices = mutableListOf<String>()
         var failWith: String? = null
         var minted = 0
+        val pending = mutableSetOf<String>()
 
         /** When set, pair.peer.revoke suspends until completed (the host has not answered yet). */
         var revokeGate: CompletableDeferred<Boolean>? = null
@@ -44,8 +45,10 @@ class PairInviteSessionTest {
                 "pair.peer.list" -> buildJsonArray {
                     devices.forEach { id -> add(buildJsonObject { put("nodeId", id); put("name", "dev-$id"); put("pairedAtMs", 1L) }) }
                 }
-                "pair.invite.list" -> JsonArray(emptyList())
-                "pair.invite.revoke" -> buildJsonObject { put("revoked", true) }
+                "pair.invite.list" -> JsonArray(pending.map { id -> buildJsonObject { put("invite_id", id) } })
+                "pair.invite.revoke" -> buildJsonObject {
+                    put("revoked", pending.remove(params.getValue("invite_id").jsonPrimitive.content))
+                }
                 "pair.peer.revoke" -> {
                     val confirmed = revokeGate?.await() ?: true
                     val removed = confirmed && devices.remove(params["node_id"]!!.jsonPrimitive.content)
@@ -57,6 +60,7 @@ class PairInviteSessionTest {
 
         private fun mintResult(params: JsonObject) = buildJsonObject {
             minted++
+            pending += "inv-$minted"
             put("pair_link", "meridian://pair?qr=letta-qr-v1.x$minted")
             put("invite_id", "inv-$minted")
             put("expires_at_ms", clock() + params["ttl_ms"]!!.jsonPrimitive.long)
@@ -168,12 +172,32 @@ class PairInviteSessionTest {
         val session = session()
         session.mint(PairInviteRequest("pixel"))
         advanceUntilIdle()
+        host.pending.remove("inv-1")
         host.devices += "new"
         session.refresh()
         advanceUntilIdle()
         assertEquals("new", assertIs<InvitePhase.Redeemed>(session.phase()).device.nodeId)
         assertNull(session.state.value.invite)
         assertNull(session.state.value.qr)
+    }
+
+    @Test
+    fun cancellingFromAnotherSurfaceWithdrawsTheDisplayedCodeOnRefresh() = runTest {
+        val module = session()
+        val settings = session()
+        module.mint(PairInviteRequest("phone"))
+        advanceUntilIdle()
+        settings.refresh()
+        advanceUntilIdle()
+        val pending = settings.state.value.pending.single()
+        assertEquals(pending.inviteId, module.state.value.invite?.inviteId)
+        settings.revokeInvite(pending.inviteId)
+        advanceUntilIdle()
+        module.refresh()
+        advanceUntilIdle()
+        assertEquals(InvitePhase.Cancelled, module.phase())
+        assertNull(module.state.value.invite)
+        assertNull(module.state.value.qr)
     }
 
     @Test

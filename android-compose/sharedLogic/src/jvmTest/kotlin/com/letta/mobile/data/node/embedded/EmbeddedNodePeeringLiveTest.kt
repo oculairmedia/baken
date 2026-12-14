@@ -161,14 +161,14 @@ class EmbeddedNodePeeringLiveTest {
                 val shell = NodeSession.open(local, NodeOpenRequest(local.address, NodeCredential.CarrierIdentity), scope)
                 val claim = fixture.getValue("claim").jsonObject
                 val mint = claim.getValue("mint").jsonObject
-                val minted = call(shell, AdminRpcMethod(mint.text("method")), mint.getValue("params").jsonObject).jsonObject
-                say("claim: the shell in the node's process minted invite ${minted.text("invite_id")}, no token or terminal step")
-
                 scope.launch { peering.offer(node, endpoint) }
                 while (lines.none { it.startsWith("peers: paired devices reach this node as") }) {
                     assertTrue(lines.none { it.startsWith("ERROR peers:") }, "$lines")
                     delay(POLL)
                 }
+                val minted = call(shell, AdminRpcMethod(mint.text("method")), mint.getValue("params").jsonObject).jsonObject
+                say("claim: the shell in the node's process minted invite ${minted.text("invite_id")}, no token or terminal step")
+
                 val nodeId = endpoint.nodeIdHex()
                 val named = PairQrEnvelope.decode(minted.text("qr_invite"))?.nodeIdHex
                 assertEquals(nodeId, named, "the code names the bound endpoint")

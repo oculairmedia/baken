@@ -408,7 +408,7 @@ class IrohNodeEndpoint(
             is IrohRelayConfig.Default, is IrohRelayConfig.Custom -> ep.online()
             is IrohRelayConfig.Disabled -> withTimeoutOrNull(DIRECT_ADDRESS_WAIT_MS.milliseconds) {
                 while (ep.addr().directAddresses().isEmpty()) delay(DIRECT_ADDRESS_POLL_MS.milliseconds)
-            }
+            } ?: error("Timed out waiting for a direct Iroh address")
         }
     }
 
