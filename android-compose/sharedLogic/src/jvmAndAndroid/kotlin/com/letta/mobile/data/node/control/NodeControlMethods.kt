@@ -61,7 +61,7 @@ internal class NodeControlMethods(
             adminError("core_off")
         } catch (failure: CoreException.MoveAborted) {
             context.requireAdmin()
-            throw AdminRpcClientError("move_aborted", failure.reason, failure.detail)
+            throw AdminRpcClientError("move_aborted", failure.reason, failure.detail, failure)
         }
     }
 

@@ -158,15 +158,21 @@ class BakenCoreBridgeTest {
             val pair = TestConstellation(genesis.opId, network)
             pair.node("$name-a", keyA, ops, bindings = source).use { a ->
                 pair.node("$name-b", keyB, ops, bindings = target).use { b ->
-                    try {
-                        return moveReplicatedAgent(a, b, agent)
-                    } finally {
-                        a.stop()
-                        b.stop()
-                    }
+                    return moveAndStop(a, b, agent)
                 }
             }
         }
+    }
+
+    private suspend fun moveAndStop(
+        a: CoreNodeHandle,
+        b: CoreNodeHandle,
+        agent: AgentId,
+    ): CoreException.MoveAborted? = try {
+        moveReplicatedAgent(a, b, agent)
+    } finally {
+        a.stop()
+        b.stop()
     }
 
     private suspend fun moveReplicatedAgent(

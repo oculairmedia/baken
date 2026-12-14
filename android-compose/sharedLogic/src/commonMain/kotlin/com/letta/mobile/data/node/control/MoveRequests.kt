@@ -19,10 +19,9 @@ internal class MoveRequests<N, T> {
         }
         if (shared !== mine) return shared.await()
         try {
-            return move().also { mine.complete(it) }
-        } catch (failure: Throwable) {
-            mine.completeExceptionally(failure)
-            throw failure
+            val result = runCatching { move() }
+            result.fold(mine::complete, mine::completeExceptionally)
+            return result.getOrThrow()
         } finally {
             withContext(NonCancellable) {
                 lock.withLock {

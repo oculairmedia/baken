@@ -15,4 +15,5 @@ internal class AdminRpcClientError(
     message: String,
     val reason: String? = null,
     val detail: List<String>? = null,
-) : IllegalArgumentException(message)
+    cause: Throwable? = null,
+) : IllegalArgumentException(message, cause)
