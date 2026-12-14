@@ -1,10 +1,7 @@
 # Runtime host v1: a real App Server under the core (amends node-v1 section 6)
 
 Status: normative for `CoreNodeRuntime`, `LocalAppServerRuntimeHost`, `TrackedRuntimeTurnControl` and core-node's use
-of `RuntimeHost`. Amends node-v1 N-14, N-19 and N-21. Fixture: `runtime-host-v1.json` (sections `runtime_info`,
-`runtime_env`, `checkpoint`). The admission rules (RH-3, RH-3a, RH-3b, RH-4), the core's memory commit (RH-7b), unknown
-parity (RH-10) and bindings at start (RH-11) are normative for the work that implements them; their fixture sections
-are added with it.
+of `RuntimeHost`. Amends node-v1 N-14, N-19 and N-21. Fixture: `runtime-host-v1.json`.
 
 ## 1. Composition
 
@@ -112,3 +109,7 @@ are added with it.
   Rust `runtime_host_fixture` test.
 - `checkpoint`: the conversations in flight for an agent and whether the host checkpoint succeeds, with its failure
   text. Read by the Kotlin `TrackedRuntimeTurnControlTest`.
+- `gate_decisions` pairs each core gate with the placement and refusal seen by the node whose ID is 32 bytes
+  of `0xaa`. A null refusal admits new input. A null placement means the node has no log for this agent.
+- `continuations` covers commands for an existing turn while the holder moves the agent.
+- `parity` compares known and unknown runtime identities at prepare time.

@@ -1,6 +1,7 @@
 package com.letta.mobile.data.runtime
 
 import com.letta.mobile.data.runtime.delivery.InputAcceptance
+import com.letta.mobile.data.runtime.delivery.placementForOperation
 import com.letta.mobile.data.runtime.settle.UnsettledTurns
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.model.ModelCatalogNormalizer
@@ -192,6 +193,10 @@ class AppServerTurnEngine(
 
     /** Installed before publishing a local engine. A checkpoint can see the lease before admission runs. */
     internal var beforeRuntimeStart: suspend (String) -> Unit = {}
+
+    /** P-63 refusal for new local input, evaluated under the turn lease. */
+    internal var placementRefusal: suspend (String) -> JsonObject? = { null }
+
     private val inboundSource = TurnInboundSource(client, eventRouter)
     internal val deviceState = DeviceStateChanger(client, inboundSource)
 
@@ -880,13 +885,30 @@ class AppServerTurnEngine(
     private suspend fun CoroutineScope.startRuntimeOrFail(run: TurnRun): AppServerRuntimeScope? {
         val command = run.command
         return try {
-            // A decision answers an already running turn. Blocking it can deadlock quiescence.
-            if (command.input is TurnInput.UserMessage) beforeRuntimeStart(command.agentId.value)
-            startRuntime(command, run.lease)
+            val refusal = checkPlacement(command)
+            if (refusal == null) {
+                startRuntime(command, run.lease)
+            } else {
+                run.release.record(TurnReleaseReason.INPUT_REJECTED)
+                noteOwnerTerminal(OwnerTerminalNote(RuntimeRunStatus.Failed, source = "placement_refused"), run.lease)
+                run.emit(command.failedDraft(refusal.toString()))
+                null
+            }
         } catch (error: Throwable) {
             if (error is CancellationException && !isActive) throw error
             failStart(run, error)
             null
+        }
+    }
+
+    private suspend fun checkPlacement(command: TurnCommand): JsonObject? {
+        val operation = when (command.input) {
+            is TurnInput.UserMessage -> "create_message"
+            is TurnInput.ToolApprovalResponse -> "approval_response"
+        }
+        return placementForOperation(operation) {
+            beforeRuntimeStart(command.agentId.value)
+            placementRefusal(command.agentId.value)
         }
     }
 

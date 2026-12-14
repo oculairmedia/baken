@@ -7,6 +7,7 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.node.placement.AgentPlacement
 import com.letta.mobile.data.node.placement.AgentPlacementGate
 import com.letta.mobile.data.node.placement.InputAdmission
+import com.letta.mobile.data.node.placement.decidePlacement
 
 /**
  * The placement gate over the Rust core this node runs (node-protocol-v1 N-4.6a): an input starts a turn only when
@@ -19,7 +20,8 @@ class CorePlacementGate(private val core: () -> CoreNodeAgentControl?) : AgentPl
     override suspend fun admission(agent: AgentId): InputAdmission {
         val handle = core() ?: return InputAdmission.Admit
         return try {
-            admissionOf(handle.placement(agent))
+            val status = handle.placement(agent)
+            decidePlacement(status?.gate, status?.toAgentPlacement())
         } catch (_: CoreException.NotRunning) {
             InputAdmission.Admit
         } catch (_: CoreException) {
@@ -27,13 +29,6 @@ class CorePlacementGate(private val core: () -> CoreNodeAgentControl?) : AgentPl
         } catch (_: InternalException) {
             InputAdmission.Unavailable
         }
-    }
-
-    private fun admissionOf(status: PlacementStatus?): InputAdmission =
-        if (status == null || status.gate == ACTIVE) InputAdmission.Admit else InputAdmission.Refused(status.toAgentPlacement())
-
-    private companion object {
-        const val ACTIVE = "active"
     }
 }
 

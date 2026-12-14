@@ -131,5 +131,162 @@
       "ok": false,
       "error": "turn_in_flight: conv-a, conv-b"
     }
+  ],
+  "gate_decisions": [
+    {
+      "gate": "ungoverned",
+      "placement": null,
+      "refusal": null
+    },
+    {
+      "gate": "active",
+      "placement": {
+        "agent_id": "agent-alpha",
+        "holder_node_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "epoch": {
+          "n": 1,
+          "claimant": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "state": "active"
+      },
+      "refusal": null
+    },
+    {
+      "gate": "moving",
+      "placement": {
+        "agent_id": "agent-alpha",
+        "holder_node_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "epoch": {
+          "n": 1,
+          "claimant": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "state": "moving",
+        "retry_after_ms": 2000
+      },
+      "refusal": {
+        "error": "not_holder: agent lives on aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "placement": {
+          "agent_id": "agent-alpha",
+          "holder_node_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "epoch": {
+            "n": 1,
+            "claimant": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "state": "moving",
+          "retry_after_ms": 2000
+        }
+      }
+    },
+    {
+      "gate": "not_holder",
+      "placement": {
+        "agent_id": "agent-alpha",
+        "holder_node_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "epoch": {
+          "n": 1,
+          "claimant": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "state": "active"
+      },
+      "refusal": {
+        "error": "not_holder: agent lives on bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "placement": {
+          "agent_id": "agent-alpha",
+          "holder_node_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "epoch": {
+            "n": 1,
+            "claimant": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          "state": "active"
+        }
+      }
+    },
+    {
+      "gate": "placeless",
+      "placement": {
+        "agent_id": "agent-alpha",
+        "holder_node_id": null,
+        "epoch": {
+          "n": 1,
+          "claimant": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "state": "placeless"
+      },
+      "refusal": {
+        "error": "not_holder: agent lives on none",
+        "placement": {
+          "agent_id": "agent-alpha",
+          "holder_node_id": null,
+          "epoch": {
+            "n": 1,
+            "claimant": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "state": "placeless"
+        }
+      }
+    },
+    {
+      "gate": "superseded_unknown",
+      "placement": {
+        "agent_id": "agent-alpha",
+        "holder_node_id": null,
+        "epoch": {
+          "n": 1,
+          "claimant": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "state": "superseded_unknown"
+      },
+      "refusal": {
+        "error": "not_holder: agent lives on none",
+        "placement": {
+          "agent_id": "agent-alpha",
+          "holder_node_id": null,
+          "epoch": {
+            "n": 1,
+            "claimant": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          "state": "superseded_unknown"
+        }
+      }
+    }
+  ],
+  "continuations": [
+    {
+      "operation": "approval_response",
+      "gate": "moving",
+      "refusal": null
+    },
+    {
+      "operation": "tool_result",
+      "gate": "moving",
+      "refusal": null
+    },
+    {
+      "operation": "abort_message",
+      "gate": "moving",
+      "refusal": null
+    }
+  ],
+  "parity": [
+    {
+      "source": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "target": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "compatible": true
+    },
+    {
+      "source": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "target": "letta-code@0.34.70+lcp:unknown",
+      "compatible": false
+    },
+    {
+      "source": "letta-code@0.34.70+lcp:unknown",
+      "target": "letta-code@0.34.70+lcp:unknown",
+      "compatible": false
+    },
+    {
+      "source": "letta-code@0.34.70+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "target": "letta-code@0.34.71+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
+      "compatible": false
+    }
   ]
 }

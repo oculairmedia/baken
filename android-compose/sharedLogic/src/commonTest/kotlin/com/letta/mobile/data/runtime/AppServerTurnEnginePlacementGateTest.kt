@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 /** RH-3a: moving blocks fresh prompts, never the approval needed to finish the running turn. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -43,14 +45,17 @@ class AppServerTurnEnginePlacementGateTest {
         )
         val engine = AppServerTurnEngine(client = client, requestIdFactory = { TEST_INPUT_REQUEST_ID })
         var checked = 0
-        engine.beforeRuntimeStart = {
+        val refusal = Json.parseToJsonElement(
+            """{"error":"not_holder: agent lives on n1","placement":{"state":"moving","retry_after_ms":2000}}""",
+        ).jsonObject
+        engine.placementRefusal = {
             checked++
-            error("moving")
+            refusal
         }
         repeat(2) {
             val failure = engine.runTurn(input).toList().single().payload as RuntimeEventPayload.RunLifecycleChanged
             assertEquals(RuntimeRunStatus.Failed, failure.status)
-            assertTrue(failure.reason.orEmpty().contains("moving"))
+            assertEquals(refusal, Json.parseToJsonElement(requireNotNull(failure.reason)))
         }
         assertTrue(client.acknowledgedInputs.isEmpty())
         assertTrue(client.plainInputs.isEmpty())

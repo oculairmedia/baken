@@ -295,6 +295,7 @@ val contractTestFixtures = listOf(
     Triple("AgentListSlim", "agent.list/slim-list-v1.json", "com.letta.mobile.data.repository.iroh"),
     Triple("FeedDelta", "feed-delta/v1.json", "com.letta.mobile.data.feed.wire"),
     Triple("FeedOpenTurns", "feed-open-turns/v1.json", "com.letta.mobile.data.feed.client"),
+    Triple("RuntimeHost", "node/runtime-host-v1.json", "com.letta.mobile.data.node.placement"),
     Triple("NodeCarrier", "node-carrier/v1.json", "com.letta.mobile.data.node.carrier"),
 )
 // Include the canonical method samples in common tests without a filesystem dependency on KMP.
@@ -322,7 +323,12 @@ kotlin.sourceSets.getByName("commonTest").kotlin.srcDir(nodeControlFixtures.map 
 
 contractTestFixtures.forEach { (name, fixture, packageName) ->
     val generate = tasks.register("generate${name}TestData") {
-        inputs.file(layout.projectDirectory.file("src/commonTest/resources/contracts/$fixture"))
+        val source = if (name == "RuntimeHost") {
+            rootProject.layout.projectDirectory.file("../docs/reference/contracts/$fixture")
+        } else {
+            layout.projectDirectory.file("src/commonTest/resources/contracts/$fixture")
+        }
+        inputs.file(source)
         outputs.file(layout.buildDirectory.file("generated/contractTests/$name/${name}ContractText.kt"))
         doLast {
             val escaped = inputs.files.singleFile.readText()
