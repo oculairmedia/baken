@@ -83,11 +83,12 @@ private class EmbeddedMailbox(private val delegate: CustomIrohMessagingTool) : H
     override val inputSchema = delegate.inputSchema
     override val capability = delegate.capability
 
-    override suspend fun invoke(input: JsonObject, agentId: String?): ExternalToolResult =
-        ExternalToolResult.Error("A verified runtime caller is required")
+    private fun unverified() = ExternalToolResult.Error("A verified runtime caller is required")
+
+    override suspend fun invoke(input: JsonObject, agent: String?): ExternalToolResult = unverified()
 
     override suspend fun invoke(input: JsonObject, caller: ExternalToolCaller): ExternalToolResult {
-        if (!caller.isVerified || caller.agentId.isNullOrBlank()) return invoke(input, agentId = null)
+        if (!caller.isVerified || caller.agentId.isNullOrBlank()) return unverified()
         if (input["operation"] != JsonPrimitive("send")) {
             return ExternalToolResult.Error("Only send is available on this host")
         }
