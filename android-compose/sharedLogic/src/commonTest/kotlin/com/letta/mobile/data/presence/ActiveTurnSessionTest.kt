@@ -12,6 +12,7 @@ import com.letta.mobile.runtime.RuntimeId
 import com.letta.mobile.runtime.RuntimeRunStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -25,6 +26,33 @@ import kotlin.test.assertTrue
 class ActiveTurnSessionTest {
     private val conversation = ConversationId("conversation")
     private val agent = AgentId("agent")
+
+    @Test
+    fun hostPushCancelsLegacyRecoveryAndClosesTheExactTurn() = runTest {
+        val legacy = MutableStateFlow(true)
+        val reads = mutableListOf<RunId?>()
+        val session = ActiveTurnSession(backgroundScope, readRuns = { _, _, run ->
+            reads += run
+            emptyList()
+        }).also { it.legacyRunRecovery = legacy }
+        val owner = session.owner(conversation, agent)
+        val report = ActiveTurnHostReport(RunId("logical"), RunId("server-run"), null)
+        session.onHostTurn(conversation, agent, report)
+        advanceTimeBy(4_000)
+        legacy.value = false
+        advanceTimeBy(12_000)
+        assertTrue(reads.isEmpty())
+        legacy.value = true
+        advanceTimeBy(5_001)
+        assertEquals(listOf<RunId?>(RunId("server-run")), reads)
+        legacy.value = false
+        session.onHostTurn(conversation, agent, report.copy(ended = ActiveTurnTerminalKind.Finished))
+        advanceTimeBy(10_000)
+        assertEquals(ActiveTurnPhase.Idle, owner.state.value.phase)
+        assertEquals(ActiveTurnTerminalKind.Finished, owner.outcome.value)
+        assertEquals(1, reads.size)
+        session.close()
+    }
 
     @Test
     fun droppedTerminalIsReconciledWithoutAStopOrAResend() = runTest {

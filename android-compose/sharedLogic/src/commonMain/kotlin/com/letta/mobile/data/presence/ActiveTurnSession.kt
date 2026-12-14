@@ -12,7 +12,11 @@ import com.letta.mobile.runtime.ToolApprovalDecisionValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
@@ -26,6 +30,9 @@ class ActiveTurnSession(
     private val now: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
     private val readRuns: (suspend (ConversationId, AgentId, RunId?) -> List<Run>)? = null,
 ) : AutoCloseable {
+    /** Bound by the session graph before the first owner is created. Standalone clients retain recovery. */
+    internal var legacyRunRecovery: Flow<Boolean> = flowOf(true)
+
     private var closed = false
     private val lock = kotlinx.atomicfu.locks.SynchronizedObject()
     private val collectorJobs = mutableListOf<Job>()
@@ -70,15 +77,21 @@ class ActiveTurnSession(
                 }
             }
         }
-        if (readRuns != null) {
-            collectorJobs += scope.launch {
+        if (readRuns != null) collectorJobs += watchLegacyRun(owner)
+        return owner
+    }
+
+    private fun watchLegacyRun(owner: ActiveTurnCoordinator): Job = scope.launch {
+        combine(legacyRunRecovery, owner.state) { legacy, state ->
+            state.identity()?.takeIf { legacy && state.phase != ActiveTurnPhase.Idle }
+        }.distinctUntilChanged().collectLatest { turn ->
+            if (turn != null) {
                 while (true) {
                     kotlinx.coroutines.delay(RECONCILE_INTERVAL_MS)
                     reconcileIfActive(owner)
                 }
             }
         }
-        return owner
     }
 
     /** One session projection covers background turns even when no presentation is attached. */
