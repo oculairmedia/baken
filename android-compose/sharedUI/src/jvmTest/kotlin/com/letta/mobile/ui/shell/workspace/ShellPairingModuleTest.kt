@@ -79,10 +79,17 @@ class ShellPairingModuleTest {
         nowMs = { 0L },
     )
 
-    private fun inABox(width: Dp, bindings: InstallAndPairBindings?, block: ComposeUiTest.() -> Unit) =
+    private fun hostForWidth(width: Dp) = if (width < TOUCH_BELOW) LettaHost.Touch else LettaHost.Pointer
+
+    private fun inABox(
+        width: Dp,
+        bindings: InstallAndPairBindings?,
+        host: LettaHost = hostForWidth(width),
+        block: ComposeUiTest.() -> Unit,
+    ) =
         runDesktopComposeUiTest(width = width.value.toInt(), height = HEIGHT.value.toInt()) {
             setContent {
-                ProvideLettaHost(if (width < TOUCH_BELOW) LettaHost.Touch else LettaHost.Pointer) {
+                ProvideLettaHost(host) {
                     ProvideShellPairing(bindings) {
                         Box(Modifier.size(width, HEIGHT).testTag(PLACE)) { ShellPairingModule(Modifier.fillMaxSize()) }
                     }
@@ -99,7 +106,10 @@ class ShellPairingModuleTest {
     private fun DpRect.contains(inner: DpRect) =
         inner.left >= left - EDGE && inner.right <= right + EDGE && inner.top >= top - EDGE
 
-    private fun spansItsPlaceWithEverythingInside(width: Dp) = inABox(width, bindings(rpc)) {
+    private fun spansItsPlaceWithEverythingInside(
+        width: Dp,
+        host: LettaHost = hostForWidth(width),
+    ) = inABox(width, bindings(rpc), host) {
         val place = bounds(PLACE)
         val module = bounds(PairingTags.SHELL_MODULE)
         val spanned = (module.right - module.left).value
@@ -124,6 +134,15 @@ class ShellPairingModuleTest {
 
     @Test
     fun onADesktopTheModuleSpansItsPlace() = spansItsPlaceWithEverythingInside(1200.dp)
+
+    @Test
+    fun compactTabletUsesTheTouchPairingPanel() = spansItsPlaceWithEverythingInside(700.dp, LettaHost.Touch)
+
+    @Test
+    fun expandedTabletUsesTheTouchPairingPanel() = spansItsPlaceWithEverythingInside(760.dp, LettaHost.Touch)
+
+    @Test
+    fun landscapeTabletUsesTheTouchPairingPanel() = spansItsPlaceWithEverythingInside(1200.dp, LettaHost.Touch)
 
     @Test
     fun aWaitingEndpointShowsItsIdentityAndCannotIssueAnInvite() {
