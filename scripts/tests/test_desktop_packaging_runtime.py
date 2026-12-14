@@ -73,6 +73,18 @@ class LinuxRuntimeStagingTests(LinuxPackageFixtures, unittest.TestCase):
         self.assertEqual(list(self.work.glob('cached-tools.*')), [])
 
 
+    def stage_runtime(self, install, dest):
+        # The inspector's 64-byte ELF header cannot execute. Record the staged Node invocation
+        # for these pruning fixtures. The contract job runs the preparer on the real pinned CLI.
+        node = write(self.work / 'node fixture', '#!/bin/sh\nset -eu\n'
+                     'test "$#" -eq 1\ntest -f "$1"\n'
+                     'test -f node_modules/@letta-ai/letta-code/letta.js\n'
+                     'printf "%s" "$1" > preparation-script\n', True)
+        subprocess.run(['bash', str(SCRIPT), 'stage', str(node), str(install), str(dest)], check=True)
+        expected = SCRIPT.parents[1] / 'appserver/runtime-patches/prepare-desktop.mjs'
+        self.assertEqual((dest / 'preparation-script').read_text(), str(expected.resolve()))
+        self.assertFalse((install / 'preparation-script').exists())
+
     def stager_fixture(self, libvips=True):
         install = self.work / 'install'
         modules = install / 'node_modules'
@@ -96,7 +108,7 @@ class LinuxRuntimeStagingTests(LinuxPackageFixtures, unittest.TestCase):
         # stager needs exactly sharp's glibc x64 binary and its libvips, nothing else.
         install = self.stager_fixture()
         dest = self.work / 'staged'
-        subprocess.run(['bash', str(SCRIPT), 'stage', str(self.node), str(install), str(dest)], check=True)
+        self.stage_runtime(install, dest)
         self.assertTrue(os.access(dest / 'node', os.X_OK))
         self.assertTrue(os.access(dest / 'node_modules/.bin/fixture', os.X_OK))
         self.assertFalse((dest / 'node_modules/@img/sharp-win32-x64').exists())
@@ -151,7 +163,7 @@ class LinuxRuntimeStagingTests(LinuxPackageFixtures, unittest.TestCase):
         for name in ['package.json', 'package-lock.json', 'runtime-manifest.json']:
             write(install / name, '{}')
         dest = self.work / 'staged'
-        subprocess.run(['bash', str(SCRIPT), 'stage', str(self.node), str(install), str(dest)], check=True)
+        self.stage_runtime(install, dest)
         staged = dest / pty.relative_to(install)
         self.assertTrue(os.access(staged / 'build/Release/pty.node', os.X_OK))
         self.assertFalse((staged / 'prebuilds/win32-x64').exists())
