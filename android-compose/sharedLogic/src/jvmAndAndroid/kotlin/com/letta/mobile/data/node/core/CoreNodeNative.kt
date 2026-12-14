@@ -28,7 +28,7 @@ interface CoreNodeNative {
 
 /**
  * What kind of node a platform runs: its [nodeClass], the [appVersion] node.info reports, the core's
- * [workerThreads], and the [signals] its platform hooks forward. All nodes listen on loopback only.
+ * [workerThreads], and the [signals] its platform hooks forward. The default transport listens on loopback only.
  * The desktop supplies its [runtime] and a light node uses [NoRuntimeHost].
  */
 class CoreNodeSpec(
@@ -44,10 +44,14 @@ class CoreNodeSpec(
  * platform's loader cannot (the desktop's app resources); null leaves the search to JNA, which on
  * Android finds `libbaken_core.so` among the APK's native libraries.
  */
-class BakenCoreNative(
+class BakenCoreNative internal constructor(
     private val spec: CoreNodeSpec,
-    private val locateLibrary: (() -> File?)? = null,
+    private val bindAddress: String,
+    private val locateLibrary: (() -> File?)?,
 ) : CoreNodeNative {
+    /** All normal and diagnostic callers are loopback-only. */
+    constructor(spec: CoreNodeSpec, locateLibrary: (() -> File?)? = null) : this(spec, LOOPBACK_BIND, locateLibrary)
+
     override fun load(): Boolean {
         val locate = locateLibrary ?: return true
         val library = locate() ?: return false
@@ -77,7 +81,7 @@ class BakenCoreNative(
         )
         return UniffiCoreNode.create(
             options,
-            Transport.Iroh(LOOPBACK_BIND, emptyList()),
+            Transport.Iroh(bindAddress, emptyList()),
             spec.runtime?.host ?: NoRuntimeHost(),
             CorePlatformHooks(FixedIrohSecretKeyStore(secret), spec.signals, scope),
         )

@@ -4,6 +4,8 @@ import com.letta.mobile.core.ffi.NodeClass
 import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
 import com.letta.mobile.data.node.diagnostics.CoreDiagnosticsSource
 import java.io.File
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -15,16 +17,29 @@ import kotlinx.coroutines.withContext
  * [CoreNodeActivation] of a desktop-class node over the library the distribution stages into its
  * app resources. [signals] are forwarded to the node while it runs.
  */
-class CoreIdentityProcess(
+class CoreIdentityProcess internal constructor(
     processScope: CoroutineScope,
     keys: IrohSecretKeyStore,
     directory: File,
     signals: PlatformSignals,
     runtime: CoreNodeRuntime,
+    private val networked: Boolean,
 ) {
+    /** Existing embedders and probes always get the loopback identity. */
+    constructor(
+        processScope: CoroutineScope,
+        keys: IrohSecretKeyStore,
+        directory: File,
+        signals: PlatformSignals,
+        runtime: CoreNodeRuntime,
+    ) : this(processScope, keys, directory, signals, runtime, false)
+
+    /** Joining, signing and the endpoint must always use the same identity. */
+    internal fun signingKeys(keys: IrohSecretKeyStore): IrohSecretKeyStore = keys.forCoreEndpoint(networked)
+
     private val activation = CoreNodeActivation(
         processScope,
-        keys,
+        signingKeys(keys),
         CoreNodeActivationConfig(
             directory = directory,
             native = BakenCoreNative(
@@ -35,13 +50,14 @@ class CoreIdentityProcess(
                     signals,
                     runtime,
                 ),
+                bindAddress = if (networked) "0.0.0.0:0" else "127.0.0.1:0",
                 locateLibrary = { CoreSliceLaunch.fromSystem().library },
             ),
             tag = TAG,
         ),
     )
 
-    /** Published only after the native node starts with the host's existing identity. */
+    /** Published only after the native node starts and verifies the selected endpoint identity. */
     val node: StateFlow<CoreNodeHandle?> = activation.node
 
     init {
@@ -75,13 +91,28 @@ suspend fun CoroutineScope.withCoreIdentity(
     runtime: () -> CoreNodeRuntime,
     run: (CoreIdentityProcess?) -> Unit,
 ) {
-    val requested = CoreNodeLaunch.identityRequested(System.getProperty("baken.coreNode"), System.getenv("BAKEN_CORE_NODE"))
+    val property = System.getProperty("baken.coreNode")
+    val env = System.getenv("BAKEN_CORE_NODE")
+    val networked = CoreNodeLaunch.networkRequested(property, env)
+    val requested = networked || CoreNodeLaunch.identityRequested(property, env)
     val directory = File(System.getProperty("user.home"), ".letta-mobile/core-node")
-    val core = if (requested) CoreIdentityProcess(this, keys, directory, signals, runtime()) else null
+    val core = if (requested) CoreIdentityProcess(this, keys, directory, signals, runtime(), networked) else null
     try {
         run(core)
     } finally {
         if (core != null) withContext(NonCancellable) { core.shutdown() }
+    }
+}
+
+/** A networked core and the Kotlin endpoint may be online together. Give each its own key. */
+internal fun IrohSecretKeyStore.forCoreEndpoint(networked: Boolean): IrohSecretKeyStore {
+    if (!networked) return this
+    return IrohSecretKeyStore {
+        val seed = loadOrCreate()
+        require(seed.size == 32) { "Invalid Iroh seed length" }
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(seed, mac.algorithm))
+        mac.doFinal("baken core node key v1".encodeToByteArray())
     }
 }
 

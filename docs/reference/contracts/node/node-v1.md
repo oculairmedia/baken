@@ -41,6 +41,12 @@ two nodes never loop while a store is failing.
   view (and the in-process shell) are admitted and others closed `4403 peer_not_allowed` before any handler runs;
   `baken/member/1` admits every id the view has not tombstoned (a joining device pushes its proof there) and closes a
   tombstoned one `4403 peer_not_allowed` (membership-v1 §7).
+- N-3a The desktop starts no core unless `baken.coreNode` or, when absent, `BAKEN_CORE_NODE`
+  selects a mode. `identity` retains the Kotlin identity on loopback without discovery. `network`
+  explicitly selects `0.0.0.0:0` with the carrier's default relays and lookup. Its seed is
+  HMAC-SHA256 of the UTF-8 bytes of `baken core node key v1` under the host's Iroh seed. This
+  key also signs membership operations. Each mode stores its own genesis and database by public
+  node id. Switching modes never migrates or republishes a loopback membership.
 - N-4 A node keeps a `baken/log/1` session with every peer it was told to connect to, redialling with exponential backoff
   (200 ms to 30 s). On a background phone a pending or new retry waits 30 s. Returning to the
   foreground wakes waiting peers immediately. The first explicit dial, established sessions,
