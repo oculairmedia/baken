@@ -37,7 +37,7 @@ function load(source: string, exec: (file: string, args: string[], options: obje
       slice(source, "function parseBlockScalar(", "function generateFrontmatter("),
       slice(source, "function isCoreMemoryPath(", "var init_memory_format"),
       slice(source, "function normalizePath3(value) {", "function escapeXmlAttribute2("),
-    ].join("\n").replace('await import("node:child_process")', realBatch ? 'await import("node:child_process")' : '({ execFile })');
+    ].join("\n").replace('await import("node:child_process")', realBatch ? 'await import("node:child_process")' : '({ execFile: batchExec })');
     // Exercise the real git processes through the same fault injection as the legacy loader.
     const bounded = async (file: string, args: string[], options: {cwd: string; signal?: AbortSignal}) => {
       options.signal?.throwIfAborted();
@@ -45,7 +45,7 @@ function load(source: string, exec: (file: string, args: string[], options: obje
       try {
         return { stdout: exec(file, args.slice(1), { cwd: options.cwd, encoding: "utf8", stdio: "pipe" }) };
       } catch (error) {
-        if (error.status != null) error.code = error.status;
+        if (error.code == null && error.status != null) error.code = error.status;
         throw error;
       }
     };
@@ -60,7 +60,7 @@ function load(source: string, exec: (file: string, args: string[], options: obje
       };
       return { stdin };
     };
-    return new Function("execBounded", "execFile", "stat24", "join82", code + "\nreturn collectCommittedMemoryFiles;")(
+    return new Function("execBounded", "batchExec", "stat24", "join82", code + "\nreturn collectCommittedMemoryFiles;")(
       bounded, batch, stat, join,
     ) as Collect;
   }
@@ -236,6 +236,7 @@ test("failure: a record whose payload is not followed by the newline terminator 
       return args[0] === "cat-file" ? Buffer.from(answer, "latin1") : realExecFileSync(file, args, options as never);
     };
     assert.deepEqual(await load(patched, lying)(dir), oldResult, JSON.stringify(answer));
+    assert.equal(calls.filter(args => args[0] === "cat-file").length, 1);
     assert.ok(calls.some((args) => args[0] === "show" && args[1].endsWith(":system/persona.md")), "the file took the old per-file read");
   }
 });
