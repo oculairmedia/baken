@@ -20,6 +20,7 @@ import kotlin.test.assertNull
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -35,15 +36,16 @@ class NodeControlMethodsTest {
         pairedDevice = true,
         grantedCapabilities = setOf(IrohPeerCapabilities.ADMIN_FULL),
     )
+    private val host = TestScope()
     private val core = TestCore()
     private var active: CoreNodeHandle? = core
     private var exists = true
     private val router = AdminRpcRouter().also {
-        NodeControlMethods({ active }) { exists }.install(it)
+        NodeControlMethods(host.backgroundScope, { active }) { exists }.install(it)
     }
 
     @Test
-    fun onlyAnUnrestrictedAdminPairingCanControlTheNode() = runTest {
+    fun onlyAnUnrestrictedAdminPairingCanControlTheNode() = host.runTest {
         val denied = listOf(
             owner.copy(pairedDevice = false),
             owner.copy(authenticated = false),
@@ -62,7 +64,7 @@ class NodeControlMethodsTest {
     }
 
     @Test
-    fun methodsRefuseMissingCoreAndIneligibleMoves() = runTest {
+    fun methodsRefuseMissingCoreAndIneligibleMoves() = host.runTest {
         active = null
         for (method in fixture.keys) assertEquals(JsonPrimitive("core_off"), call(method)["error"])
         active = core
@@ -79,11 +81,11 @@ class NodeControlMethodsTest {
     }
 
     @Test
-    fun losingTheAdminGrantDuringLookupCannotCreateAnAgent() = runTest {
+    fun losingTheAdminGrantDuringLookupCannotCreateAnAgent() = host.runTest {
         var live = owner
         val session = owner.copy().also { it.refreshFromConnection = { live } }
         val routes = AdminRpcRouter()
-        NodeControlMethods({ core }) {
+        NodeControlMethods(host.backgroundScope, { core }) {
             live = owner.copy(grantedCapabilities = emptySet())
             true
         }.install(routes)
@@ -93,7 +95,28 @@ class NodeControlMethodsTest {
     }
 
     @Test
-    fun aSecondRequestJoinsTheSameTransfer() = runTest {
+    fun incompleteLocalGenesisCanBeRetriedButACompletedAdoptionCannot() = host.runTest {
+        core.status = PlacementStatus("agent-move-check", SOURCE, 1uL, SOURCE, "active", null, "active", 0uL)
+        assertEquals(expected(ADOPT), call(ADOPT)["result"])
+        assertEquals(JsonPrimitive("already_held"), call(ADOPT)["error"])
+    }
+
+    @Test
+    fun disconnectingTheFirstCallerDoesNotCancelTheTransferOrChangeItsEpoch() = host.runTest {
+        assertEquals(expected(ADOPT), call(ADOPT)["result"])
+        val first = async(start = CoroutineStart.UNDISPATCHED) { call(MOVE) }
+        core.preparing.await()
+        val second = async(start = CoroutineStart.UNDISPATCHED) { call(MOVE) }
+        first.cancel()
+        first.join()
+        core.movedAgain = true
+        core.finish.complete(Unit)
+        assertEquals(expected(MOVE), second.await()["result"])
+        assertEquals(1, core.moves)
+    }
+
+    @Test
+    fun aSecondRequestJoinsTheSameTransfer() = host.runTest {
         assertEquals(expected(ADOPT), call(ADOPT)["result"])
         val first = async(start = CoroutineStart.UNDISPATCHED) { call(MOVE) }
         core.preparing.await()
@@ -106,7 +129,7 @@ class NodeControlMethodsTest {
     }
 
     @Test
-    fun anAbortedMovePreservesTheTargetFindingsAndReleasesTheRequest() = runTest {
+    fun anAbortedMovePreservesTheTargetFindingsAndReleasesTheRequest() = host.runTest {
         assertEquals(expected(ADOPT), call(ADOPT)["result"])
         core.abort = true
         core.finish.complete(Unit)
@@ -139,6 +162,7 @@ class NodeControlMethodsTest {
         var member = true
         var abort = false
         var moves = 0
+        var movedAgain = false
         var status: PlacementStatus? = null
 
         override suspend fun address() = PeerAddress(SOURCE, emptyList(), null)
@@ -151,15 +175,21 @@ class NodeControlMethodsTest {
         override suspend fun placement(agent: AgentId) = status
 
         override suspend fun createAgent(agent: AgentId) {
+            if (status?.tipSeq?.let { it > 0uL } == true) throw CoreException.Refused("already exists")
             status = PlacementStatus(agent.value, SOURCE, 1uL, SOURCE, "active", null, "active", 1uL)
         }
 
-        override suspend fun moveAgent(agent: AgentId, target: CoreNodeId) {
+        override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong {
             moves++
             preparing.complete(Unit)
             finish.await()
             if (abort) throw CoreException.MoveAborted("refused", listOf("U:mystery.db"))
-            status = PlacementStatus(agent.value, target.hex, 2uL, target.hex, "active", null, "not_holder", 2uL)
+            status = if (movedAgain) {
+                PlacementStatus(agent.value, SOURCE, 3uL, SOURCE, "active", null, "active", 3uL)
+            } else {
+                PlacementStatus(agent.value, target.hex, 2uL, target.hex, "active", null, "not_holder", 2uL)
+            }
+            return 2uL
         }
     }
 

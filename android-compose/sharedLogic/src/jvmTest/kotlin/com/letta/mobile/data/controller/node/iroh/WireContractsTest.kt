@@ -462,7 +462,7 @@ class WireContractsTest {
                     permissionModes = PermissionModePublisher(plugins.scope),
                 ),
             )
-            installAdditionalRoutes(router, dir, host)
+            installAdditionalRoutes(router, dir, host, plugins.scope)
             block(router)
             if (!ready) assertTrue(pairing.listInvites().isEmpty(), "an unavailable node must not store an invite")
         } finally {
@@ -472,13 +472,18 @@ class WireContractsTest {
         }
     }
 
-    private fun installAdditionalRoutes(router: AdminRpcRouter, dir: File, host: JsonObject?) {
+    private fun installAdditionalRoutes(
+        router: AdminRpcRouter,
+        dir: File,
+        host: JsonObject?,
+        scope: kotlinx.coroutines.CoroutineScope,
+    ) {
         // Register the same optional route families as the production wrapper.
         listOf(
             voiceRoutes(dir), pinsRoutes(host), shellStateRoutes(host), serviceCredentialRoutes(dir), feedRoutes(host, dir),
             pushContractRoutes(dir.toPath(), enrolled = host?.get("web_push_enrolled")?.jsonPrimitive?.boolean == true),
         ).forEach { it.register(router) }
-        NodeControlMethods({ null }) { error("agent lookup without a core") }.install(router)
+        NodeControlMethods(scope, { null }) { error("agent lookup without a core") }.install(router)
     }
 
     private fun fullServices(

@@ -136,7 +136,7 @@ class NodeComposition(
             SubagentRegistryPublisher(scope, source).also { subagentPublisher = it }
         }.build()
         extras.hostRoutes.forEach { it.register(router) }
-        NodeControlMethods(runningCore) { id ->
+        NodeControlMethods(scope, runningCore) { id ->
             val request = AppServerCommand.AgentRetrieve(requestId = NativeAdmin.requestId(), agentId = id)
             val response = connection.client?.agentRetrieve(request)
             response?.success == true && response.agent?.get("id") == JsonPrimitive(id)

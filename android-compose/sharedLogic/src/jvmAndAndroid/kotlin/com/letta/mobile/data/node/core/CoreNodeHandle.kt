@@ -88,11 +88,11 @@ interface CoreNodeAgentControl {
     suspend fun createAgent(agent: AgentId)
 
     /**
-     * Moves [agent], which this node holds, to the member [target]. Returns when the target opened
-     * its epoch; fails `CoreException.MoveAborted` when the move aborts before the seal. After the
+     * Moves [agent], which this node holds, to the member [target]. Returns the number of the epoch
+     * the target opened; fails `CoreException.MoveAborted` when the move aborts before the seal. After the
      * seal the move is committed and has no deadline: while the target stays unreachable this keeps
      * waiting. A caller may stop waiting and read [placement]; a stopped wait is not an aborted move.
      * Cancelling the caller stops the wait, never the move.
      */
-    suspend fun moveAgent(agent: AgentId, target: CoreNodeId)
+    suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong
 }

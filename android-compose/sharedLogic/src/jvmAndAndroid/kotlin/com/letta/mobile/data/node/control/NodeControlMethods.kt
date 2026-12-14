@@ -11,6 +11,7 @@ import com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.node.core.CoreNodeHandle
 import com.letta.mobile.data.node.core.CoreNodeId
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -20,10 +21,11 @@ import kotlinx.serialization.json.encodeToJsonElement
 
 /** Host routes for unscoped admin pairings only. Resolve the running core afresh on every call. */
 internal class NodeControlMethods(
+    scope: CoroutineScope,
     private val current: () -> CoreNodeHandle?,
     private val exists: suspend (String) -> Boolean,
 ) {
-    private val moves = MoveRequests<CoreNodeHandle, MoveResponse>()
+    private val moves = MoveRequests<CoreNodeHandle, MoveResponse>(scope)
 
     fun install(router: AdminRpcRouter) {
         router.registerScoped("node.placement.get") { params, context ->
@@ -75,8 +77,8 @@ internal class NodeControlMethods(
         id: AgentId,
         context: AdminRpcRequestContext,
     ): AdoptResponse {
-        if (node.placement(id) != null) adminError("already_held")
-        if (!exists(id.value)) adminError("unknown_agent")
+        // Only the actor can distinguish a failed genesis from an already held agent.
+        if (node.placement(id) == null && !exists(id.value)) adminError("unknown_agent")
         requireCurrent(node, context)
         try {
             node.createAgent(id)
@@ -98,14 +100,12 @@ internal class NodeControlMethods(
         val active = node.membership().members.any { it.nodeId == target && it.status == MemberStatus.ACTIVE }
         if (!active || target == node.address().nodeId) adminError("unknown_target")
         requireCurrent(node, context)
-        try {
+        val epoch = try {
             node.moveAgent(id, CoreNodeId(target))
         } catch (_: CoreException.Refused) {
             adminError("not_holder")
         }
-        val placement = checkNotNull(node.placement(id))
-        check(placement.holderNodeId == target)
-        return MoveResponse(placement.epoch())
+        return MoveResponse(ControlEpoch(epoch, target))
     }
 
     private inline fun <reified T> decode(params: JsonObject?): T = try {

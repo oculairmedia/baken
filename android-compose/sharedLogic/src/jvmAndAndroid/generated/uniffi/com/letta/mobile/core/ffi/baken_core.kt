@@ -1370,7 +1370,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_membership_ops() and 0xFFFF) != 33826) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_corenode_move_agent() and 0xFFFF) != 28760) {
+    if ((lib.uniffi_baken_core_checksum_method_corenode_move_agent() and 0xFFFF) != 57592) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_node_id() and 0xFFFF) != 26599) {
@@ -2431,7 +2431,7 @@ public interface CoreNodeInterface {
     /**
      * Moves `agent_id`, which this node holds, to the member `target` (node id, hex): quiesce,
      * checkpoint, prepare, the target's verified materialization, seal, and the target opening its
-     * epoch. Resolves when the target opened its epoch, or fails when the move aborts.
+     * epoch. Returns the number of the epoch the target opened, or fails when the move aborts.
      *
      * Before the seal the move is bounded (a 30 s quiesce timeout and the move's own deadlines)
      * and a passed deadline aborts it. The seal commits the move: from then on it cannot abort,
@@ -2447,7 +2447,7 @@ public interface CoreNodeInterface {
      * [`CoreError::MoveAborted`] when the move aborted before the seal, [`CoreError::Refused`]
      * when the node does not hold the agent or the target cannot take it.
      */
-    suspend fun `moveAgent`(`agentId`: kotlin.String, `target`: kotlin.String)
+    suspend fun `moveAgent`(`agentId`: kotlin.String, `target`: kotlin.String): kotlin.ULong
     
     /**
      * The node id, hex.
@@ -2954,7 +2954,7 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
     /**
      * Moves `agent_id`, which this node holds, to the member `target` (node id, hex): quiesce,
      * checkpoint, prepare, the target's verified materialization, seal, and the target opening its
-     * epoch. Resolves when the target opened its epoch, or fails when the move aborts.
+     * epoch. Returns the number of the epoch the target opened, or fails when the move aborts.
      *
      * Before the seal the move is bounded (a 30 s quiesce timeout and the move's own deadlines)
      * and a passed deadline aborts it. The seal commits the move: from then on it cannot abort,
@@ -2972,7 +2972,7 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
      */
     @Throws(CoreException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `moveAgent`(`agentId`: kotlin.String, `target`: kotlin.String) {
+    override suspend fun `moveAgent`(`agentId`: kotlin.String, `target`: kotlin.String) : kotlin.ULong {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
             UniffiLib.uniffi_baken_core_fn_method_corenode_move_agent(
@@ -2982,12 +2982,11 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
         FfiConverterString.lower(`target`),
             )
         },
-        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_void(future, callback, continuation) },
-        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_void(future, continuation) },
-        { future -> UniffiLib.ffi_baken_core_rust_future_free_void(future) },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_u64(future) },
         // lift function
-        { },
-        
+        { FfiConverterULong.lift(it) },
         // Error FFI converter
         CoreException.ErrorHandler,
     )

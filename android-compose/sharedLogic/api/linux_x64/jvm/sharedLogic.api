@@ -335,7 +335,7 @@ public class com/letta/mobile/core/ffi/CoreNode : com/letta/mobile/core/ffi/Core
 	public fun membership ()Lcom/letta/mobile/core/ffi/MembershipView;
 	public fun membershipHeads ()Ljava/util/List;
 	public fun membershipOps ()Ljava/util/List;
-	public fun moveAgent (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun moveAgent-qJGtvoU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun nodeId ()Ljava/lang/String;
 	public fun placement (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun runtimeParity ()Ljava/lang/String;
@@ -363,7 +363,7 @@ public abstract interface class com/letta/mobile/core/ffi/CoreNodeInterface {
 	public abstract fun membership ()Lcom/letta/mobile/core/ffi/MembershipView;
 	public abstract fun membershipHeads ()Ljava/util/List;
 	public abstract fun membershipOps ()Ljava/util/List;
-	public abstract fun moveAgent (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun moveAgent-qJGtvoU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun nodeId ()Ljava/lang/String;
 	public abstract fun placement (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun runtimeParity ()Ljava/lang/String;
@@ -41755,7 +41755,7 @@ public final class com/letta/mobile/data/node/core/CoreNodeActivationConfig {
 
 public abstract interface class com/letta/mobile/data/node/core/CoreNodeAgentControl {
 	public abstract fun createAgent-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun moveAgent-LPl6lp8 (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun moveAgent-xxtsndk (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun placement-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
@@ -42034,7 +42034,7 @@ public final class com/letta/mobile/data/node/core/UniffiCoreNode : com/letta/mo
 	public fun membershipHeads (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun membershipOps (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun membershipViews ()Lkotlinx/coroutines/flow/Flow;
-	public fun moveAgent-LPl6lp8 (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun moveAgent-xxtsndk (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun nodeEvents ()Lkotlinx/coroutines/flow/Flow;
 	public fun placement-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

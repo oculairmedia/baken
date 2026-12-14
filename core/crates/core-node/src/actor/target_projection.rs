@@ -33,7 +33,7 @@ pub(super) fn stage_checkpoint<S: Store + 'static>(
         return Ok(None);
     }
     clear_staging(staging)?;
-    let materialized = materialize_line(&line, staging, inner.config.hooks_dir())?;
+    let materialized = materialize_line(&line, staging, inner.hooks_dir()?)?;
     let mismatch = materialized.verify(expected).err();
     // A blocked file cannot appear in the folded manifest. Recheck the separate findings
     // carried by the quiesce checkpoint and the target's current ownership before verification.
@@ -63,7 +63,7 @@ pub(super) fn install_canonical_stage<S: Store + 'static>(
 ) -> Result<(), NodeError> {
     clear_staging(staging)?;
     let line = inner.canonical(log_id, None)?;
-    let materialized = materialize_line(&line, staging, inner.config.hooks_dir())?;
+    let materialized = materialize_line(&line, staging, inner.hooks_dir()?)?;
     install_stage(staging, &inner.config.backend_dir, &materialized)?;
     Ok(())
 }

@@ -480,8 +480,15 @@ async fn target_bindings_determine_prepare_and_report_the_missing_profile() {
         let pair = move_pair(AGENT, Some(bindings)).await;
         let outcome = pair.a.move_agent(AGENT.into(), pair.id_b.clone()).await;
         if bound {
-            outcome.expect("the profile is bound on the target");
+            let epoch = outcome.expect("the profile is bound on the target");
             wait_for_gate(&pair.b, AGENT, "active").await;
+            let placement = pair
+                .b
+                .placement(AGENT.into())
+                .await
+                .expect("placement")
+                .expect("held");
+            assert_eq!(epoch, placement.epoch_n);
         } else {
             let Err(CoreError::MoveAborted { reason, detail }) = outcome else {
                 panic!("expected a missing-profile refusal, got {outcome:?}");

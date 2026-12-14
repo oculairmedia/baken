@@ -67,7 +67,7 @@ pub(crate) enum Command {
     Move {
         target: core_proto::NodeId,
         options: MoveOptions,
-        reply: Reply<()>,
+        reply: Reply<Epoch>,
     },
     /// Add a subagent whose files ride in this log.
     AddSubagent(AgentId),
@@ -168,6 +168,19 @@ impl AgentHandle {
         target: core_proto::NodeId,
         options: MoveOptions,
     ) -> Result<(), NodeError> {
+        self.move_to_epoch(target, options).await.map(|_| ())
+    }
+
+    /// Returns the epoch this transfer opened, even if a later move has already started.
+    ///
+    /// # Errors
+    ///
+    /// The same refusals and aborts as [`Self::move_to`].
+    pub async fn move_to_epoch(
+        &self,
+        target: core_proto::NodeId,
+        options: MoveOptions,
+    ) -> Result<Epoch, NodeError> {
         self.request(|reply| Command::Move {
             target,
             options,
@@ -231,7 +244,7 @@ struct SourceMove {
     machine: MoveSource,
     refusal_detail: Vec<String>,
     target: core_proto::NodeId,
-    reply: Option<Reply<()>>,
+    reply: Option<Reply<Epoch>>,
 }
 
 struct TargetMove {
@@ -409,13 +422,14 @@ impl<S: Store + 'static> Actor<S> {
         let runtime = AgentRuntime {
             agent_id: record.agent_id.clone(),
             backend_dir: self.inner.config.backend_dir.clone(),
-            hooks_dir: self.inner.config.hooks_dir(),
+            hooks_dir: self.inner.hooks_dir()?,
             env: runtime_env(&self.inner.config.backend_dir, &bindings),
         };
         let inner = Arc::clone(&self.inner);
         let log_id = self.log_id;
         let tx = self.tx.clone();
         let subagents = self.subagents.clone();
+        let hooks_dir = runtime.hooks_dir.clone();
         let holder = self
             .inner
             .backend_jobs
@@ -441,7 +455,8 @@ impl<S: Store + 'static> Actor<S> {
                         let _ = tx.send(Command::Changed);
                     })
                     .ok();
-                let _ = target_projection::ensure_dir(&inner.config.hooks_dir());
+                target_projection::ensure_dir(&hooks_dir)
+                    .map_err(|e| NodeError::Refused(e.to_string()))?;
                 Ok::<_, NodeError>(Holder {
                     exporter,
                     epoch: record.epoch,
@@ -1041,7 +1056,7 @@ impl<S: Store + 'static> Actor<S> {
         &mut self,
         target: core_proto::NodeId,
         options: MoveOptions,
-        reply: Reply<()>,
+        reply: Reply<Epoch>,
     ) {
         if self.source.is_some() || self.holder.is_none() {
             let _ = reply.send(Err(NodeError::Refused("not_holder_or_busy".into())));
@@ -1115,7 +1130,7 @@ impl<S: Store + 'static> Actor<S> {
             return;
         };
         let outcome = match source.machine.phase() {
-            SourcePhase::Done => Ok(()),
+            SourcePhase::Done => Ok(source.machine.prepare().proposed),
             SourcePhase::Aborted(reason) => Err(NodeError::MoveAborted {
                 reason: reason.code().to_owned(),
                 detail: source.refusal_detail.clone(),

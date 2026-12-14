@@ -177,6 +177,15 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl<S: Store + 'static> Inner<S> {
+    /// Both projection and execution resolve the same node-local hooks binding.
+    pub(crate) fn hooks_dir(&self) -> Result<PathBuf, NodeError> {
+        Ok(self
+            .store
+            .bindings()
+            .binding(&BindingKey::HooksDir)?
+            .map_or_else(|| self.config.hooks_dir(), PathBuf::from))
+    }
+
     /// The actor of `log_id`, started on first use.
     pub(crate) fn actor(self: &Arc<Self>, log_id: LogId) -> AgentHandle {
         let mut actors = lock(&self.actors);
