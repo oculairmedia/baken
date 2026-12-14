@@ -72,6 +72,19 @@ class SubagentReportParsingTest {
     }
 
     @Test
+    fun runtimeMetadataKeepsBlockedSeparateFromReportProse() {
+        val (meta, body) = splitReportHeader(
+            "subagent_type=general-purpose subagent_id=sub-1 subagent_status=success " +
+                "agent_id=agent-1 conversation_id=default\nBlocked before editing due to workspace mismatch.",
+        )
+        assertEquals("success", meta["subagent_status"])
+        assertEquals("default", meta["conversation_id"])
+        assertEquals("Blocked before editing due to workspace mismatch.", body)
+        assertEquals("blocked", reportOutcome(meta["subagent_status"], body))
+        assertEquals("success", reportOutcome("success", "Implemented the fix. Blocked before editing was the old result."))
+    }
+
+    @Test
     fun usageLinesReadAsNumbersByKey() {
         assertEquals(
             mapOf("tool_uses" to 9L, "duration_ms" to 61_000L, "total_tokens" to 12_400L),

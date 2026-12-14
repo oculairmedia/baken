@@ -20,6 +20,7 @@ import com.letta.mobile.sharedui.resources.rows_activity_subagent
 import com.letta.mobile.sharedui.resources.rows_copy_transcript_path
 import com.letta.mobile.sharedui.resources.rows_hide_details
 import com.letta.mobile.sharedui.resources.rows_report_agent
+import com.letta.mobile.sharedui.resources.rows_report_blocked
 import com.letta.mobile.sharedui.resources.rows_report_completed
 import com.letta.mobile.sharedui.resources.rows_report_failed
 import com.letta.mobile.sharedui.resources.rows_report_running
@@ -29,6 +30,7 @@ import com.letta.mobile.sharedui.resources.rows_show_details
 import com.letta.mobile.sharedui.resources.rows_tool_card_detail
 import com.letta.mobile.sharedui.resources.rows_tool_card_fact_agent_id
 import com.letta.mobile.sharedui.resources.rows_tool_card_fact_session_id
+import com.letta.mobile.sharedui.resources.rows_tool_card_fact_conversation_id
 import com.letta.mobile.sharedui.resources.rows_tool_card_fact_status
 import com.letta.mobile.sharedui.resources.rows_tool_card_fact_subagent_id
 import com.letta.mobile.sharedui.resources.rows_tool_card_fact_task_id
@@ -70,12 +72,13 @@ internal fun SubagentReportCard(notification: UiSubagentNotification, onOpen: ((
     val (meta, report) = remember(notification.result) { splitReportHeader(notification.result.orEmpty()) }
     val status = notification.status.trim().lowercase()
     val identity = subagentIdentityOf(meta[KEY_TYPE], listOf(notification.subagentAgentId, meta[KEY_AGENT_ID]))
-    val word = reportStatusWord(status)
+    val outcome = reportOutcome(meta[KEY_STATUS], report)
+    val word = reportStatusWord(status, outcome)
     LettaToolCard(
         header = LettaToolCardHeader(
             label = stringResource(Res.string.rows_report_agent),
-            title = notification.summary ?: stringResource(Res.string.rows_activity_subagent),
-            tone = reportTone(status),
+            title = notification.summary?.let(::reportTitle) ?: stringResource(Res.string.rows_activity_subagent),
+            tone = reportTone(status, outcome),
         ),
         modifier = Modifier.testTag(ChatRowTestTags.SUBAGENT_REPORT_CARD),
         parts = LettaToolCardParts(
@@ -89,10 +92,11 @@ internal fun SubagentReportCard(notification: UiSubagentNotification, onOpen: ((
     ) {
         ReportChips(notification)
         onOpen?.let { LettaToolCardAction(LettaMenuItem(label = stringResource(Res.string.rows_view_conversation), onClick = it)) }
-        report.takeIf { it.isNotBlank() }?.let { text ->
-            LettaToolCardSection(stringResource(Res.string.rows_tool_card_section_report)) { SharedMarkdownText(text = text) }
+        val preview = remember(report) { reportPreview(report) }
+        if (preview.isNotBlank()) {
+            LettaToolCardSection(stringResource(Res.string.rows_tool_card_section_report)) { SharedMarkdownText(text = preview) }
         }
-        ReportDetails(notification, meta)
+        ReportDetails(notification, meta, report.takeIf { it != preview })
     }
 }
 
@@ -125,7 +129,7 @@ private fun ReportChips(notification: UiSubagentNotification) {
 
 /** The ids, the task and the transcript behind their own quiet Detail line, closed by default. */
 @Composable
-private fun ReportDetails(notification: UiSubagentNotification, meta: Map<String, String>) {
+private fun ReportDetails(notification: UiSubagentNotification, meta: Map<String, String>, fullReport: String?) {
     val facts = listOfNotNull(
         meta[KEY_TYPE]?.let { LettaToolCardFact(stringResource(Res.string.rows_tool_card_fact_type), it) },
         (meta[KEY_STATUS] ?: notification.status.takeIf { it.isNotBlank() })
@@ -134,10 +138,13 @@ private fun ReportDetails(notification: UiSubagentNotification, meta: Map<String
         (meta[KEY_AGENT_ID] ?: notification.subagentAgentId)
             ?.let { LettaToolCardFact(stringResource(Res.string.rows_tool_card_fact_agent_id), it, monospace = true) },
         meta[KEY_SESSION_ID]?.let { LettaToolCardFact(stringResource(Res.string.rows_tool_card_fact_session_id), it, monospace = true) },
+        meta[KEY_CONVERSATION_ID]?.let {
+            LettaToolCardFact(stringResource(Res.string.rows_tool_card_fact_conversation_id), it, monospace = true)
+        },
         notification.taskId?.let { LettaToolCardFact(stringResource(Res.string.rows_tool_card_fact_task_id), it, monospace = true) },
     )
     val transcript = notification.transcriptUri
-    if (facts.isEmpty() && transcript == null) return
+    if (facts.isEmpty() && transcript == null && fullReport == null) return
     var open by rememberSaveable(notification.taskId, notification.result) { mutableStateOf(false) }
     DisclosureRow(
         disclosure = LineDisclosure(open, ReportDetailLabels) { open = !open },
@@ -150,6 +157,9 @@ private fun ReportDetails(notification: UiSubagentNotification, meta: Map<String
         )
     }
     if (!open) return
+    fullReport?.let { text ->
+        LettaToolCardSection(stringResource(Res.string.rows_tool_card_section_report)) { SharedMarkdownText(text = text) }
+    }
     LettaToolCardFacts(facts)
     transcript?.let { path ->
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -164,19 +174,41 @@ private fun ReportDetails(notification: UiSubagentNotification, meta: Map<String
 
 /** The report's state in a word after its title; null for a state the protocol does not name. */
 @Composable
-private fun reportStatusWord(status: String): String? = when (status) {
-    in NOTIFICATION_SUCCESS_STATUSES -> stringResource(Res.string.rows_report_completed)
-    in NOTIFICATION_FAILURE_STATUSES -> stringResource(Res.string.rows_report_failed)
-    in NOTIFICATION_RUNNING_STATUSES -> stringResource(Res.string.rows_report_running)
+private fun reportStatusWord(status: String, reportStatus: String?): String? = when {
+    reportStatus.isBlockedOutcome() -> stringResource(Res.string.rows_report_blocked)
+    status in NOTIFICATION_SUCCESS_STATUSES -> stringResource(Res.string.rows_report_completed)
+    status in NOTIFICATION_FAILURE_STATUSES -> stringResource(Res.string.rows_report_failed)
+    status in NOTIFICATION_RUNNING_STATUSES -> stringResource(Res.string.rows_report_running)
     else -> null
 }
 
-private fun reportTone(status: String): StatusTone = when (status) {
-    in NOTIFICATION_FAILURE_STATUSES -> StatusTone.Failed
-    in NOTIFICATION_RUNNING_STATUSES -> StatusTone.Working
-    in NOTIFICATION_SUCCESS_STATUSES -> StatusTone.Done
+private fun reportTone(status: String, reportStatus: String?): StatusTone = when {
+    status in NOTIFICATION_FAILURE_STATUSES || reportStatus.isBlockedOutcome() -> StatusTone.Failed
+    status in NOTIFICATION_RUNNING_STATUSES -> StatusTone.Working
+    status in NOTIFICATION_SUCCESS_STATUSES -> StatusTone.Done
     else -> StatusTone.Info
 }
+
+private const val REPORT_PREVIEW_CHARS = 180
+
+/** Keep the outcome visible without rendering a diagnostic dump until Detail is opened. */
+internal fun reportPreview(report: String): String {
+    val first = report.trimStart().substringBefore('\n').trimEnd()
+    if (first.length <= REPORT_PREVIEW_CHARS) return first
+    val prefix = first.take(REPORT_PREVIEW_CHARS).dropLastWhile { it.isHighSurrogate() }
+    return prefix.substringBeforeLast(' ', prefix).trimEnd() + "…"
+}
+
+internal fun reportTitle(summary: String): String =
+    if (summary.startsWith("Agent \"") && summary.endsWith("\" completed")) {
+        summary.removePrefix("Agent \"").removeSuffix("\" completed")
+    } else summary
+
+/** Some successful worker processes explicitly report stopping before editing. */
+internal fun reportOutcome(status: String?, report: String): String? =
+    if (status == "success" && report.startsWith("Blocked before editing ")) "blocked" else status
+
+private fun String?.isBlockedOutcome(): Boolean = this?.trim()?.lowercase() == "blocked"
 
 /**
  * The runtime's metadata block at the top of a subagent report (`subagent_type=codex subagent_id=…
@@ -237,7 +269,8 @@ private const val KEY_SUBAGENT_ID = "subagent_id"
 private const val KEY_STATUS = "subagent_status"
 private const val KEY_AGENT_ID = "agent_id"
 private const val KEY_SESSION_ID = "runtime_session_id"
-private val REPORT_HEADER_KEYS = setOf(KEY_TYPE, KEY_SUBAGENT_ID, KEY_STATUS, KEY_AGENT_ID, KEY_SESSION_ID)
+private const val KEY_CONVERSATION_ID = "conversation_id"
+private val REPORT_HEADER_KEYS = setOf(KEY_TYPE, KEY_SUBAGENT_ID, KEY_STATUS, KEY_AGENT_ID, KEY_SESSION_ID, KEY_CONVERSATION_ID)
 private const val USAGE_TOOLS = "tool_uses"
 private const val USAGE_DURATION = "duration_ms"
 private const val USAGE_TOKENS = "total_tokens"

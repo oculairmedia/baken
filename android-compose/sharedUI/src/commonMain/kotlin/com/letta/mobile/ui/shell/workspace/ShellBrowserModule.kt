@@ -1,11 +1,15 @@
 package com.letta.mobile.ui.shell.workspace
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.letta.mobile.ui.browser.BrowserPaneControls
+import com.letta.mobile.ui.browser.BrowserToolbar
+import com.letta.mobile.ui.browser.BrowserToolbarActions
+import com.letta.mobile.ui.browser.isBrowserUrl
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,15 +61,24 @@ internal expect fun browserPaneSupported(): Boolean
 internal val LocalBrowserSupport = staticCompositionLocalOf<() -> Boolean> { ::browserPaneSupported }
 
 @Composable
-internal expect fun BrowserPane(url: String, modifier: Modifier, onClose: (() -> Unit)?)
+internal expect fun BrowserPane(
+    url: String,
+    modifier: Modifier,
+    onClose: (() -> Unit)?,
+    controls: BrowserPaneControls,
+)
+
+private val LocalBrowserControls = staticCompositionLocalOf { BrowserPaneControls() }
+
+@Composable
+internal fun BrowserPane(url: String, modifier: Modifier, onClose: (() -> Unit)?) {
+    BrowserPane(url, modifier, onClose, LocalBrowserControls.current)
+}
 
 // Keeps the native webview out of shell placement tests.
 internal val LocalBrowserPane = staticCompositionLocalOf<@Composable (String, Modifier, (() -> Unit)?) -> Unit> {
     { url, modifier, close -> BrowserPane(url, modifier, close) }
 }
-
-internal fun isBrowserUrl(url: String): Boolean =
-    Regex("https?://[^/@?#\\s\\\\]+(?:[/?#][^\\s\\\\]*)?", RegexOption.IGNORE_CASE).matches(url)
 
 internal fun ShellLayoutConfigStore.editBrowser(op: ShellLayoutOp): Boolean {
     val before = config.value
@@ -121,14 +134,40 @@ internal fun ShellBrowserModule(slot: ModuleSlot, modifier: Modifier) {
         val close: (() -> Unit)? = store?.let {
             { if (it.editBrowser(ShellLayoutOp.Remove(lane, slot))) tabs?.forget(slot) }
         }
-        FlowRow(Modifier.fillMaxWidth()) {
-            if (url != null) TextButton(onClick = { external.openUri(url) }) { Text("Open externally") }
-            if (store != null) {
-                BrowserPlacementActions(store, lane, slot, close)
-            }
+        if (store != null) {
+            Row { BrowserPlacementActions(store, lane, slot, close) }
         }
-        if (url != null && browserPaneSupported()) LocalBrowserPane.current(url, Modifier.fillMaxWidth().weight(1f), close)
-        else Text("Browser unavailable")
+        if (url != null && browserPaneSupported()) {
+            BrowserPaneWithToolbar(url, external, Modifier.fillMaxWidth().weight(1f), close)
+        } else Text("Browser unavailable")
+    }
+}
+
+@Composable
+private fun BrowserPaneWithToolbar(
+    url: String,
+    external: UriHandler,
+    modifier: Modifier,
+    close: (() -> Unit)?,
+) {
+    val controls = remember(url) { BrowserPaneControls() }
+    val pane = LocalBrowserPane.current
+    Column(modifier) {
+        BrowserToolbar(
+            initialUrl = url,
+            state = controls.state,
+            actions = BrowserToolbarActions(
+                back = controls::back,
+                forward = controls::forward,
+                reload = controls::reload,
+                stop = controls::stop,
+                navigate = controls::navigate,
+                openExternal = { if (isBrowserUrl(it)) external.openUri(it) },
+            ),
+        )
+        CompositionLocalProvider(LocalBrowserControls provides controls) {
+            pane(url, Modifier.fillMaxWidth().weight(1f), close)
+        }
     }
 }
 
