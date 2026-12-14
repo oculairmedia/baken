@@ -151,6 +151,19 @@ impl BlobStore for MemoryTxn<'_> {
         Ok(self.state.blobs.get(hash).map(|bytes| bytes.len() as u64))
     }
 
+    fn blob_range(
+        &self,
+        hash: &BlobHash,
+        range: std::ops::Range<usize>,
+    ) -> Result<Option<Vec<u8>>, StoreError> {
+        Ok(self
+            .state
+            .blobs
+            .get(hash)
+            .and_then(|bytes| bytes.get(range))
+            .map(<[u8]>::to_vec))
+    }
+
     fn put_blob(&mut self, hash: &BlobHash, bytes: &[u8]) -> Result<bool, StoreError> {
         if let Some(existing) = self.state.blobs.get(hash) {
             return if existing.len() == bytes.len() {

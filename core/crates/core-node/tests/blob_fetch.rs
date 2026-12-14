@@ -355,6 +355,15 @@ async fn the_responder_answers_bad_request_not_found_and_busy_over_the_wire() {
     send(&mut stream, &BlobMessage::Get { hash: unknown }).await;
     assert_eq!(recv(&mut stream).await, refused("not_found"));
 
+    // A full exchange crosses several ranges and finishes with a short tail.
+    let mut stream = open_blob(&network, 2, a.id()).await;
+    send(&mut stream, &BlobMessage::Get { hash }).await;
+    assert_eq!(recv(&mut stream).await, BlobMessage::Blob { hash, len });
+    for slice in bytes.chunks(core_log::blob::BLOB_CHUNK) {
+        assert_eq!(recv(&mut stream).await, BlobMessage::Chunk(slice.to_vec()));
+    }
+    drop(stream);
+
     // Readers that take the header and then stop reading hold every serve slot.
     let mut stalled = Vec::new();
     for _ in 0..BLOB_SERVES {

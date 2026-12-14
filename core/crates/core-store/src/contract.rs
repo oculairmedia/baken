@@ -340,12 +340,25 @@ pub fn blob_round_trip<F: StoreFixture>(factory: &impl Fn() -> F) {
     let fixture = factory();
     let store = fixture.store();
     let hash = BlobHash::from_bytes(fake_hash(&[1]));
-    let big = vec![0x5a_u8; 300_000];
+    let mut big = vec![0x5a_u8; 300_000];
+    big[4095..4099].copy_from_slice(b"page");
+    big[299_999] = 7;
     let first = store
         .write(|txn| Ok::<_, StoreError>((txn.put_blob(&hash, &big)?, txn.put_blob(&hash, &big)?)))
         .expect("put");
     assert_eq!(first, (true, false), "a second put of one blob is a no-op");
     assert_eq!(read(store, |txn| txn.blob_len(&hash)), Some(300_000));
+    for range in [0..0, 4095..4099, 299_997..300_000, 300_000..300_000] {
+        let expected = big[range.clone()].to_vec();
+        assert_eq!(
+            read(store, |txn| txn.blob_range(&hash, range)),
+            Some(expected)
+        );
+    }
+    let reversed = std::ops::Range { start: 4, end: 3 };
+    for invalid in [reversed, 0..usize::MAX, 300_001..300_001] {
+        assert_eq!(read(store, |txn| txn.blob_range(&hash, invalid)), None);
+    }
     assert_eq!(read(store, |txn| txn.blob(&hash)), Some(big));
     let conflict = store.write(|txn| txn.put_blob(&hash, b"short"));
     assert!(
@@ -354,6 +367,7 @@ pub fn blob_round_trip<F: StoreFixture>(factory: &impl Fn() -> F) {
     );
     assert!(store.write(|txn| txn.delete_blob(&hash)).expect("delete"));
     assert_eq!(read(store, |txn| txn.blob(&hash)), None);
+    assert_eq!(read(store, |txn| txn.blob_range(&hash, 0..0)), None);
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -12,6 +12,7 @@
 
 use std::collections::btree_map::Entry as Slot;
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -124,10 +125,11 @@ async fn finish(frames: Frames) {
 
 /// The responder's side of one exchange (R-55 to R-57): reads the first frame, answers `busy` when
 /// every serve slot is taken, else writes `answer`'s header and chunks while holding a slot.
-async fn respond(
+async fn respond<F: Future<Output = Option<Vec<u8>>>>(
     frames: &mut Frames,
     serving: &Arc<Semaphore>,
-    answer: impl FnOnce(Result<Bytes, String>) -> (BlobMessage, Option<Vec<u8>>),
+    answer: impl FnOnce(Result<Bytes, String>) -> BlobMessage,
+    mut read: impl FnMut(BlobHash, Range<usize>) -> F,
 ) -> Result<(), String> {
     let body = next_body(frames).await;
     let Ok(_permit) = Arc::clone(serving).try_acquire_owned() else {
@@ -136,10 +138,18 @@ async fn respond(
         };
         return send(frames, &busy).await;
     };
-    let (head, bytes) = answer(body);
+    let head = answer(body);
     send(frames, &head).await?;
-    for chunk in blob::chunks(bytes.as_deref().unwrap_or_default()) {
-        send(frames, &chunk).await?;
+    let BlobMessage::Blob { hash, len } = head else {
+        return Ok(());
+    };
+    let len = usize::try_from(len).map_err(|_| code::NOT_FOUND.to_owned())?;
+    for start in (0..len).step_by(blob::BLOB_CHUNK) {
+        let end = start.saturating_add(blob::BLOB_CHUNK).min(len);
+        let chunk = read(hash, start..end)
+            .await
+            .ok_or_else(|| code::NOT_FOUND.to_owned())?;
+        send(frames, &BlobMessage::Chunk(chunk)).await?;
     }
     Ok(())
 }
@@ -330,28 +340,41 @@ impl<S: Store + 'static> Inner<S> {
     }
 
     /// The responder's answer to the first frame of an exchange (R-55, R-56).
-    fn answer(&self, body: Result<Bytes, String>) -> (BlobMessage, Option<Vec<u8>>) {
-        let error = |code: &str| {
-            (
-                BlobMessage::Error {
-                    code: code.to_owned(),
-                },
-                None,
-            )
-        };
+    fn answer(&self, body: Result<Bytes, String>) -> BlobMessage {
         let Ok(Ok(BlobMessage::Get { hash })) = body.map(|b| BlobMessage::decode_body(&b)) else {
-            return error(code::BAD_REQUEST);
+            return BlobMessage::Error {
+                code: code::BAD_REQUEST.into(),
+            };
         };
-        match self.store.read(|txn| blob::lookup(txn, &hash)) {
-            Ok(Some(bytes)) => (
-                BlobMessage::Blob {
-                    hash,
-                    len: bytes.len() as u64,
-                },
-                Some(bytes),
-            ),
-            _ => error(code::NOT_FOUND),
+        let len = self.store.read(|txn| {
+            if txn.payload_refs(&hash)? == 0 {
+                return Ok(None);
+            }
+            txn.blob_len(&hash)
+        });
+        match len {
+            Ok(Some(len)) => BlobMessage::Blob { hash, len },
+            _ => BlobMessage::Error {
+                code: code::NOT_FOUND.into(),
+            },
         }
+    }
+
+    /// Recheck the reference in each read transaction. Pruning after the header closes the
+    /// stream before another chunk can be sent. Never hold the store lock across a socket write.
+    async fn read_chunk(&self, hash: BlobHash, range: Range<usize>) -> Option<Vec<u8>> {
+        let store = Arc::clone(&self.store);
+        tokio::task::spawn_blocking(move || {
+            store.read(|txn| {
+                if txn.payload_refs(&hash)? == 0 {
+                    return Ok(None);
+                }
+                txn.blob_range(&hash, range)
+            })
+        })
+        .await
+        .ok()?
+        .ok()?
     }
 }
 
@@ -375,7 +398,13 @@ impl<S: Store + 'static> StreamHandler for BlobHandler<S> {
     async fn serve(&self, link: StreamLink) {
         let mut frames = Framed::new(link.stream, frame_codec());
         let inner = &self.inner;
-        let served = respond(&mut frames, &inner.blobs.serving, |body| inner.answer(body)).await;
+        let served = respond(
+            &mut frames,
+            &inner.blobs.serving,
+            |body| inner.answer(body),
+            |hash, range| inner.read_chunk(hash, range),
+        )
+        .await;
         if served.is_ok() {
             finish(frames).await;
         }
@@ -459,16 +488,25 @@ mod tests {
         let serving = Arc::new(Semaphore::new(BLOB_SERVES));
         let stream: Box<dyn core_carrier::ByteStream> = Box::new(server);
         let mut frames = Framed::new(stream, frame_codec());
-        let payload = vec![0_u8; 4 * blob::BLOB_CHUNK];
-        let len = payload.len() as u64;
+        let len = (4 * blob::BLOB_CHUNK) as u64;
+        let mut reads = Vec::new();
         let outcome = tokio::time::timeout(
             Duration::from_millis(4 * BLOB_FRAME_TIMEOUT_MS),
-            respond(&mut frames, &serving, |_| {
-                (BlobMessage::Blob { hash, len }, Some(payload))
-            }),
+            respond(
+                &mut frames,
+                &serving,
+                |_| BlobMessage::Blob { hash, len },
+                |_, range| {
+                    let bytes = vec![0; range.len()];
+                    reads.push(range);
+                    std::future::ready(Some(bytes))
+                },
+            ),
         )
         .await;
         assert_eq!(outcome, Ok(Err("timeout".to_owned())));
+        assert_eq!(reads.len(), 1, "no read ahead");
+        assert_eq!(reads[0], 0..blob::BLOB_CHUNK);
         assert_eq!(serving.available_permits(), BLOB_SERVES);
         drop(client);
     }

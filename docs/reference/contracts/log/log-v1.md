@@ -360,7 +360,9 @@ that is empty or above `BLOB_CHUNK` is `invalid`.
   `bad_request`.
 - **R-56 What is served.** A responder serves a hash only while it stores an entry whose payload has that hash in state
   stored (`payload_refs > 0`); any other hash, a pruned payload included, is `not_found`. Nothing else in the blob
-  area is reachable. Access is the node's (node-v1 N-3: members only).
+  area is reachable. The responder reads one chunk at a time and checks the reference in each
+  read transaction. If the last reference disappears after the header, the stream closes early
+  and the requester discards the incomplete payload. Access is the node's (node-v1 N-3: members only).
 - **R-57 Bounds.** A responder serves at most `BLOB_SERVES` = 4 exchanges at once and answers more with `busy`; a
   requester runs at most `BLOB_FETCHES` = 4 fetches at once and one per payload hash. Every other entry whose payload
   has that hash waits on the running fetch and, once it lands, is attached from the local copy (R-58's checks

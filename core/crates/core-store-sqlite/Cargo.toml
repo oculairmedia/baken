@@ -10,7 +10,7 @@ publish.workspace = true
 [dependencies]
 core-proto.workspace = true
 core-store.workspace = true
-rusqlite.workspace = true
+rusqlite = { workspace = true, features = ["blob"] }
 rusqlite_migration.workspace = true
 
 [dev-dependencies]
