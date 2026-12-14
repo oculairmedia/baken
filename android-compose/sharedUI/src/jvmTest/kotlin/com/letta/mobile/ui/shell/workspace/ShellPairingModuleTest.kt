@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -124,6 +126,26 @@ class ShellPairingModuleTest {
     fun onADesktopTheModuleSpansItsPlace() = spansItsPlaceWithEverythingInside(1200.dp)
 
     @Test
+    fun aWaitingEndpointShowsItsIdentityAndCannotIssueAnInvite() {
+        val host = AdminRpcInvoker { method, _ ->
+            when (method) {
+                "pair.peer.list" -> buildJsonObject {
+                    put("peers", buildJsonArray { add(device()) })
+                    put("node_id", HOST)
+                    put("route", "waiting")
+                }
+                "pair.invite.list" -> JsonArray(emptyList())
+                else -> error("unexpected request $method")
+            }
+        }
+        inABox(360.dp, bindings(host)) {
+            onNodeWithText("Waiting for a connection", substring = true).assertExists()
+            onNodeWithText(HOST, substring = true).assertExists()
+            onNodeWithTag(PairingTags.INVITE_SHOW).assertIsNotEnabled()
+        }
+    }
+
+    @Test
     fun aHostThatCannotPairShowsTheModuleAsUnavailable() {
         inABox(1200.dp, bindings = null) {
             assertTrue(exists(ShellModuleTags.UNAVAILABLE))
@@ -188,6 +210,7 @@ class ShellPairingModuleTest {
     private companion object {
         const val PLACE = "pairing-module-place"
         const val PAGE = "pairing-module-page"
+        const val HOST = "c0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0dec0de"
         const val PHONE = "ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34ab12cd34"
         const val QR_SIZE = 21
         const val TIMEOUT_MS = 10_000L

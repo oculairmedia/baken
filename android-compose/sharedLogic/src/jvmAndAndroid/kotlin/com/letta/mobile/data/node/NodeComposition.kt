@@ -184,7 +184,7 @@ class NodeComposition(
      * The shell in this process keeps its link throughout.
      */
     suspend fun offerToPeers(endpoint: IrohNodeEndpoint) {
-        endpoint.create()
+        endpoint.createWithRelayWait(bounded = true)
         endpoint.startAccepting()
     }
 

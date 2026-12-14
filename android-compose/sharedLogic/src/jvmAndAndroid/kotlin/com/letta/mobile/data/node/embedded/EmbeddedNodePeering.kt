@@ -17,6 +17,8 @@ import com.letta.mobile.util.runCatchingCancellable
 import java.io.File
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.withContext
 
 /** Who reaches an embedded node besides the shell in its own process. */
@@ -51,7 +53,8 @@ internal class EmbeddedNodePeering private constructor(
     fun adminExtras(voiceMemoryDir: File?): NodeAdminExtras = NodeAdminExtras(
         pairingService = pairing,
         pairingQr = PairingQrConfig(HmacPairQrSigner(identity), nodeId) { offered?.let(::ticketOrNull) }.apply {
-            readyToInvite = { offered != null }
+            route = { currentRoute() }
+            readyToInvite = { currentRoute() != "waiting" }
         },
         voiceMemoryDir = voiceMemoryDir,
     )
@@ -59,13 +62,11 @@ internal class EmbeddedNodePeering private constructor(
     /**
      * Binds [endpoint] and accepts paired devices on it until the generation ends, then shuts it down, so the next
      * generation never binds the same identity beside it. A bind that fails leaves the generation serving only its own
-     * process; the failure goes to the node's log.
+     * process until a later retry succeeds.
      */
     suspend fun offer(node: NodeComposition, endpoint: IrohNodeEndpoint) {
-        val failure = runCatchingCancellable { node.offerToPeers(endpoint) }.exceptionOrNull()
-        if (failure != null) {
-            log.error("peers: not offered, so only this process reaches the node (${failure.message ?: failure})")
-            return
+        retryPeerBind({ node.offerToPeers(endpoint) }) {
+            log.error("peers: not offered yet, retrying while the local shell remains available")
         }
         offered = endpoint
         log.info("peers: paired devices reach this node as ${endpoint.nodeIdHex()}")
@@ -74,6 +75,15 @@ internal class EmbeddedNodePeering private constructor(
         } finally {
             offered = null
             withContext(NonCancellable) { endpoint.shutdown() }
+        }
+    }
+
+    private fun currentRoute(): String {
+        val address = runCatching { offered?.addr() }.getOrNull() ?: return "waiting"
+        return when {
+            address.relayUrl() != null -> "relay"
+            address.directAddresses().isNotEmpty() -> "direct"
+            else -> "waiting"
         }
     }
 
@@ -102,5 +112,15 @@ internal class EmbeddedNodePeering private constructor(
                 log = log,
             )
         }
+    }
+}
+
+/** A failed bind has already released the socket. Cancellation ends retries with the generation. */
+internal suspend fun retryPeerBind(bind: suspend () -> Unit, onFailure: () -> Unit) {
+    var pause = 1.seconds
+    while (runCatchingCancellable { bind() }.isFailure) {
+        onFailure()
+        delay(pause)
+        pause = minOf(pause * 2, 30.seconds)
     }
 }

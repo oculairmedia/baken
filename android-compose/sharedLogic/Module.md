@@ -571,6 +571,10 @@ The shared paired-host client wraps Web Push configuration, subscription registr
 
 The versioned, encrypted notification cards, paired enrollment wire schema and UTF-8 preview budget used by the host and receiver.
 
+# Package com.letta.mobile.data.pairing.status
+
+The public identity and route of an embedded host offering a pairing code. Never expose the invite, tickets or local addresses here.
+
 # Package com.letta.mobile.data.pairing
 
 Pair-invite parsing, flow state, device access and paired-host storage ports. Scanned data moves through explicit invite/session states before becoming a stored connection. Keep scanners, QR drawing and platform storage outside pairing state; provide effects through [PairingRedeemer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-pairing-redeemer/index.html), [PairedHostStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-paired-host-store/index.html), [QrEncoder](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-qr-encoder/index.html) and [BackendConfigSink](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-backend-config-sink/index.html).

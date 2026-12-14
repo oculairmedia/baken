@@ -82,6 +82,13 @@ fun PairDevicePanel(
     val state = view.state
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.lg)) {
         Text(PairingStrings.INVITE_TITLE, style = pairingHeading(MaterialTheme.typography.titleLarge))
+        state.endpoint?.let {
+            Text(
+                PairingStrings.endpointLine(it),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (state.busy) LettaBusyBar()
         state.error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag(PairingTags.INVITE_ERROR))
@@ -103,8 +110,9 @@ fun PairDeviceSessionPanel(binding: PairDeviceBinding, modifier: Modifier = Modi
     val state by session.state.collectAsState()
     val nowMs = rememberTickingNow(binding.clock, active = state.invite != null)
     LaunchedEffect(session) { session.refresh() }
-    LaunchedEffect(state.invite?.inviteId) {
-        while (state.invite != null && InvitePhases.of(state, binding.clock()) !is InvitePhase.Expired) {
+    val waiting = state.endpoint?.route == com.letta.mobile.data.pairing.status.PairEndpoint.Route.Waiting
+    LaunchedEffect(session, state.invite?.inviteId, waiting) {
+        while (waiting || (state.invite != null && InvitePhases.of(state, binding.clock()) !is InvitePhase.Expired)) {
             delay(INVITE_POLL_INTERVAL_MS)
             session.refresh()
         }

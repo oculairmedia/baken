@@ -11,6 +11,8 @@ class PairingQrConfig(
     val nodeIdHex: String,
     val dialHint: () -> String? = { null },
 ) {
+    /** Embedded hosts report their active route to the local shell. */
+    internal var route: (() -> String)? = null
     /** Embedded nodes serve their local shell before their peer endpoint is dialable. */
     internal var readyToInvite: () -> Boolean = { true }
 }

@@ -59241,6 +59241,34 @@ final class com.letta.mobile.data.pairing.join/JoinRequest { // com.letta.mobile
     final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/JoinRequest.toString|toString(){}[0]
 }
 
+final class com.letta.mobile.data.pairing.status/PairEndpoint { // com.letta.mobile.data.pairing.status/PairEndpoint|null[0]
+    constructor <init>(kotlin/String, com.letta.mobile.data.pairing.status/PairEndpoint.Route) // com.letta.mobile.data.pairing.status/PairEndpoint.<init>|<init>(kotlin.String;com.letta.mobile.data.pairing.status.PairEndpoint.Route){}[0]
+
+    final val nodeId // com.letta.mobile.data.pairing.status/PairEndpoint.nodeId|{}nodeId[0]
+        final fun <get-nodeId>(): kotlin/String // com.letta.mobile.data.pairing.status/PairEndpoint.nodeId.<get-nodeId>|<get-nodeId>(){}[0]
+    final val route // com.letta.mobile.data.pairing.status/PairEndpoint.route|{}route[0]
+        final fun <get-route>(): com.letta.mobile.data.pairing.status/PairEndpoint.Route // com.letta.mobile.data.pairing.status/PairEndpoint.route.<get-route>|<get-route>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.pairing.status/PairEndpoint.component1|component1(){}[0]
+    final fun component2(): com.letta.mobile.data.pairing.status/PairEndpoint.Route // com.letta.mobile.data.pairing.status/PairEndpoint.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., com.letta.mobile.data.pairing.status/PairEndpoint.Route = ...): com.letta.mobile.data.pairing.status/PairEndpoint // com.letta.mobile.data.pairing.status/PairEndpoint.copy|copy(kotlin.String;com.letta.mobile.data.pairing.status.PairEndpoint.Route){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.status/PairEndpoint.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.status/PairEndpoint.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.pairing.status/PairEndpoint.toString|toString(){}[0]
+
+    final enum class Route : kotlin/Enum<com.letta.mobile.data.pairing.status/PairEndpoint.Route> { // com.letta.mobile.data.pairing.status/PairEndpoint.Route|null[0]
+        enum entry Direct // com.letta.mobile.data.pairing.status/PairEndpoint.Route.Direct|null[0]
+        enum entry Relay // com.letta.mobile.data.pairing.status/PairEndpoint.Route.Relay|null[0]
+        enum entry Waiting // com.letta.mobile.data.pairing.status/PairEndpoint.Route.Waiting|null[0]
+
+        final val entries // com.letta.mobile.data.pairing.status/PairEndpoint.Route.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.pairing.status/PairEndpoint.Route> // com.letta.mobile.data.pairing.status/PairEndpoint.Route.entries.<get-entries>|<get-entries>#static(){}[0]
+
+        final fun valueOf(kotlin/String): com.letta.mobile.data.pairing.status/PairEndpoint.Route // com.letta.mobile.data.pairing.status/PairEndpoint.Route.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<com.letta.mobile.data.pairing.status/PairEndpoint.Route> // com.letta.mobile.data.pairing.status/PairEndpoint.Route.values|values#static(){}[0]
+    }
+}
+
 final class com.letta.mobile.data.pairing/MintedPairInvite { // com.letta.mobile.data.pairing/MintedPairInvite|null[0]
     constructor <init>(kotlin/String, kotlin/String, kotlin/Long, kotlin.collections/Set<kotlin/String>?) // com.letta.mobile.data.pairing/MintedPairInvite.<init>|<init>(kotlin.String;kotlin.String;kotlin.Long;kotlin.collections.Set<kotlin.String>?){}[0]
 
@@ -59320,7 +59348,7 @@ final class com.letta.mobile.data.pairing/PairInviteSession { // com.letta.mobil
 }
 
 final class com.letta.mobile.data.pairing/PairInviteUiState { // com.letta.mobile.data.pairing/PairInviteUiState|null[0]
-    constructor <init>(kotlin/Boolean = ..., kotlin/String? = ..., com.letta.mobile.data.pairing/MintedPairInvite? = ..., com.letta.mobile.data.pairing/QrModules? = ..., kotlin.collections/List<com.letta.mobile.data.pairing/PairedDevice> = ..., kotlin.collections/List<com.letta.mobile.data.pairing/PendingInvite> = ..., com.letta.mobile.data.pairing/PairedDevice? = ..., com.letta.mobile.data.pairing/PairInviteRequest? = ..., kotlin/Boolean = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin/String? = ...) // com.letta.mobile.data.pairing/PairInviteUiState.<init>|<init>(kotlin.Boolean;kotlin.String?;com.letta.mobile.data.pairing.MintedPairInvite?;com.letta.mobile.data.pairing.QrModules?;kotlin.collections.List<com.letta.mobile.data.pairing.PairedDevice>;kotlin.collections.List<com.letta.mobile.data.pairing.PendingInvite>;com.letta.mobile.data.pairing.PairedDevice?;com.letta.mobile.data.pairing.PairInviteRequest?;kotlin.Boolean;kotlin.collections.Set<kotlin.String>;kotlin.collections.Set<kotlin.String>;kotlin.String?){}[0]
+    constructor <init>(kotlin/Boolean = ..., kotlin/String? = ..., com.letta.mobile.data.pairing/MintedPairInvite? = ..., com.letta.mobile.data.pairing/QrModules? = ..., kotlin.collections/List<com.letta.mobile.data.pairing/PairedDevice> = ..., kotlin.collections/List<com.letta.mobile.data.pairing/PendingInvite> = ..., com.letta.mobile.data.pairing/PairedDevice? = ..., com.letta.mobile.data.pairing/PairInviteRequest? = ..., kotlin/Boolean = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin/String? = ..., com.letta.mobile.data.pairing.status/PairEndpoint? = ...) // com.letta.mobile.data.pairing/PairInviteUiState.<init>|<init>(kotlin.Boolean;kotlin.String?;com.letta.mobile.data.pairing.MintedPairInvite?;com.letta.mobile.data.pairing.QrModules?;kotlin.collections.List<com.letta.mobile.data.pairing.PairedDevice>;kotlin.collections.List<com.letta.mobile.data.pairing.PendingInvite>;com.letta.mobile.data.pairing.PairedDevice?;com.letta.mobile.data.pairing.PairInviteRequest?;kotlin.Boolean;kotlin.collections.Set<kotlin.String>;kotlin.collections.Set<kotlin.String>;kotlin.String?;com.letta.mobile.data.pairing.status.PairEndpoint?){}[0]
 
     final val accepted // com.letta.mobile.data.pairing/PairInviteUiState.accepted|{}accepted[0]
         final fun <get-accepted>(): com.letta.mobile.data.pairing/PairedDevice? // com.letta.mobile.data.pairing/PairInviteUiState.accepted.<get-accepted>|<get-accepted>(){}[0]
@@ -59332,6 +59360,8 @@ final class com.letta.mobile.data.pairing/PairInviteUiState { // com.letta.mobil
         final fun <get-cancelling>(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.data.pairing/PairInviteUiState.cancelling.<get-cancelling>|<get-cancelling>(){}[0]
     final val devices // com.letta.mobile.data.pairing/PairInviteUiState.devices|{}devices[0]
         final fun <get-devices>(): kotlin.collections/List<com.letta.mobile.data.pairing/PairedDevice> // com.letta.mobile.data.pairing/PairInviteUiState.devices.<get-devices>|<get-devices>(){}[0]
+    final val endpoint // com.letta.mobile.data.pairing/PairInviteUiState.endpoint|{}endpoint[0]
+        final fun <get-endpoint>(): com.letta.mobile.data.pairing.status/PairEndpoint? // com.letta.mobile.data.pairing/PairInviteUiState.endpoint.<get-endpoint>|<get-endpoint>(){}[0]
     final val error // com.letta.mobile.data.pairing/PairInviteUiState.error|{}error[0]
         final fun <get-error>(): kotlin/String? // com.letta.mobile.data.pairing/PairInviteUiState.error.<get-error>|<get-error>(){}[0]
     final val groups // com.letta.mobile.data.pairing/PairInviteUiState.groups|{}groups[0]
@@ -59353,6 +59383,7 @@ final class com.letta.mobile.data.pairing/PairInviteUiState { // com.letta.mobil
     final fun component10(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.data.pairing/PairInviteUiState.component10|component10(){}[0]
     final fun component11(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.data.pairing/PairInviteUiState.component11|component11(){}[0]
     final fun component12(): kotlin/String? // com.letta.mobile.data.pairing/PairInviteUiState.component12|component12(){}[0]
+    final fun component13(): com.letta.mobile.data.pairing.status/PairEndpoint? // com.letta.mobile.data.pairing/PairInviteUiState.component13|component13(){}[0]
     final fun component2(): kotlin/String? // com.letta.mobile.data.pairing/PairInviteUiState.component2|component2(){}[0]
     final fun component3(): com.letta.mobile.data.pairing/MintedPairInvite? // com.letta.mobile.data.pairing/PairInviteUiState.component3|component3(){}[0]
     final fun component4(): com.letta.mobile.data.pairing/QrModules? // com.letta.mobile.data.pairing/PairInviteUiState.component4|component4(){}[0]
@@ -59361,7 +59392,7 @@ final class com.letta.mobile.data.pairing/PairInviteUiState { // com.letta.mobil
     final fun component7(): com.letta.mobile.data.pairing/PairedDevice? // com.letta.mobile.data.pairing/PairInviteUiState.component7|component7(){}[0]
     final fun component8(): com.letta.mobile.data.pairing/PairInviteRequest? // com.letta.mobile.data.pairing/PairInviteUiState.component8|component8(){}[0]
     final fun component9(): kotlin/Boolean // com.letta.mobile.data.pairing/PairInviteUiState.component9|component9(){}[0]
-    final fun copy(kotlin/Boolean = ..., kotlin/String? = ..., com.letta.mobile.data.pairing/MintedPairInvite? = ..., com.letta.mobile.data.pairing/QrModules? = ..., kotlin.collections/List<com.letta.mobile.data.pairing/PairedDevice> = ..., kotlin.collections/List<com.letta.mobile.data.pairing/PendingInvite> = ..., com.letta.mobile.data.pairing/PairedDevice? = ..., com.letta.mobile.data.pairing/PairInviteRequest? = ..., kotlin/Boolean = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin/String? = ...): com.letta.mobile.data.pairing/PairInviteUiState // com.letta.mobile.data.pairing/PairInviteUiState.copy|copy(kotlin.Boolean;kotlin.String?;com.letta.mobile.data.pairing.MintedPairInvite?;com.letta.mobile.data.pairing.QrModules?;kotlin.collections.List<com.letta.mobile.data.pairing.PairedDevice>;kotlin.collections.List<com.letta.mobile.data.pairing.PendingInvite>;com.letta.mobile.data.pairing.PairedDevice?;com.letta.mobile.data.pairing.PairInviteRequest?;kotlin.Boolean;kotlin.collections.Set<kotlin.String>;kotlin.collections.Set<kotlin.String>;kotlin.String?){}[0]
+    final fun copy(kotlin/Boolean = ..., kotlin/String? = ..., com.letta.mobile.data.pairing/MintedPairInvite? = ..., com.letta.mobile.data.pairing/QrModules? = ..., kotlin.collections/List<com.letta.mobile.data.pairing/PairedDevice> = ..., kotlin.collections/List<com.letta.mobile.data.pairing/PendingInvite> = ..., com.letta.mobile.data.pairing/PairedDevice? = ..., com.letta.mobile.data.pairing/PairInviteRequest? = ..., kotlin/Boolean = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin/String? = ..., com.letta.mobile.data.pairing.status/PairEndpoint? = ...): com.letta.mobile.data.pairing/PairInviteUiState // com.letta.mobile.data.pairing/PairInviteUiState.copy|copy(kotlin.Boolean;kotlin.String?;com.letta.mobile.data.pairing.MintedPairInvite?;com.letta.mobile.data.pairing.QrModules?;kotlin.collections.List<com.letta.mobile.data.pairing.PairedDevice>;kotlin.collections.List<com.letta.mobile.data.pairing.PendingInvite>;com.letta.mobile.data.pairing.PairedDevice?;com.letta.mobile.data.pairing.PairInviteRequest?;kotlin.Boolean;kotlin.collections.Set<kotlin.String>;kotlin.collections.Set<kotlin.String>;kotlin.String?;com.letta.mobile.data.pairing.status.PairEndpoint?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing/PairInviteUiState.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing/PairInviteUiState.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.pairing/PairInviteUiState.toString|toString(){}[0]

@@ -45,6 +45,8 @@ data class PairInviteUiState(
     val cancelling: Set<String> = emptySet(),
     /** This device's own NodeId, when the platform knows it (groups "This device"). */
     val selfNodeId: String? = null,
+    /** The host offering pairing, when its admin endpoint reports a route. */
+    val endpoint: com.letta.mobile.data.pairing.status.PairEndpoint? = null,
 ) {
     val groups: PairedDeviceGroups get() = PairedDeviceGroups.of(devices, selfNodeId)
 }
@@ -131,11 +133,11 @@ class PairInviteSession(
         val displayed = _state.value.invite
         // Read devices second so a redemption between the reads cannot look like a cancellation.
         val pending = repository.pendingInvites()
-        val devices = repository.pairedDevices()
+        val (devices, endpoint) = repository.devicesAndEndpoint()
         _state.update { current ->
             // Ignore a response that started before the user replaced or dismissed the code.
             if (current.invite !== displayed) current
-            else current.copy(devices = devices, pending = pending).reconcileInvite()
+            else current.copy(devices = devices, pending = pending, endpoint = endpoint).reconcileInvite()
         }
     }
 

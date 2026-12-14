@@ -93,6 +93,18 @@ class EmbeddedNodePeeringTest {
     }
 
     @Test
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun retriesBackOffUntilOnlineAndDoNotSwallowCancellation() = kotlinx.coroutines.test.runTest {
+        var attempts = 0
+        retryPeerBind({ if (++attempts < 8) error("offline") }, {})
+        assertEquals(8, attempts)
+        assertEquals(91_000L, testScheduler.currentTime)
+        kotlin.test.assertFailsWith<kotlinx.coroutines.CancellationException> {
+            retryPeerBind({ throw kotlinx.coroutines.CancellationException("generation ended") }, { error("unexpected retry") })
+        }
+    }
+
+    @Test
     fun aFreshNodeIsClaimedByTheShellInItsOwnProcess() = scenario {
         val shell = open(host(EmbeddedNodePeers.Paired))
         val claim = fixture.getValue("claim").jsonObject
@@ -101,6 +113,10 @@ class EmbeddedNodePeeringTest {
 
         val mint = claim.getValue("mint").jsonObject
         awaitReachable()
+        val status = call(shell, fresh.method(), JsonObject(mapOf("include_endpoint" to JsonPrimitive(true)))).jsonObject
+        assertEquals(ownNodeId(), status.text("node_id"))
+        assertEquals("direct", status.text("route"))
+        assertEquals(fresh.getValue("result"), status["peers"])
         val minted = call(shell, mint.method(), mint.getValue("params").jsonObject).jsonObject
         for (key in mint.getValue("result_has").jsonArray.map { it.jsonPrimitive.content }) {
             assertTrue(key in minted, "the minted invite carries $key: ${minted.keys}")

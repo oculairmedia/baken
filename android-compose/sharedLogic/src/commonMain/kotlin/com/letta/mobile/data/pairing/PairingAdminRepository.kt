@@ -1,5 +1,6 @@
 package com.letta.mobile.data.pairing
 
+import com.letta.mobile.data.pairing.status.PairEndpoint
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -86,7 +87,22 @@ class PairingAdminRepository(private val rpc: AdminRpcInvoker) {
     }
 
     suspend fun pairedDevices(): List<PairedDevice> =
-        (rpc.invoke("pair.peer.list", JsonObject(emptyMap())) as? JsonArray).orEmpty().mapNotNull { row ->
+        devices(rpc.invoke("pair.peer.list", JsonObject(emptyMap())))
+
+    /** Older hosts return the original array regardless of the optional status request. */
+    internal suspend fun devicesAndEndpoint(): Pair<List<PairedDevice>, PairEndpoint?> {
+        val response = rpc.invoke("pair.peer.list", buildJsonObject { put("include_endpoint", true) })
+        if (response !is JsonObject) return devices(response) to null
+        val route = when (response.string("route")) {
+            "relay" -> PairEndpoint.Route.Relay
+            "direct" -> PairEndpoint.Route.Direct
+            else -> PairEndpoint.Route.Waiting
+        }
+        return devices(response["peers"]) to response.string("node_id")?.let { PairEndpoint(it, route) }
+    }
+
+    private fun devices(rows: JsonElement?): List<PairedDevice> =
+        (rows as? JsonArray).orEmpty().mapNotNull { row ->
             val obj = row as? JsonObject ?: return@mapNotNull null
             PairedDevice(
                 nodeId = obj.string("nodeId") ?: return@mapNotNull null,
