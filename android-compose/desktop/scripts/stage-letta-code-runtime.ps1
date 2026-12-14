@@ -77,3 +77,12 @@ Get-ChildItem -LiteralPath $modulesDest -Recurse -Force | Where-Object {
         $_.Name -like '*.map' -or
         $_.FullName -match '[\\/]dist-types[\\/]'
 } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+
+$prepare = Join-Path $PSScriptRoot '../../../scripts/appserver/runtime-patches/prepare-desktop.mjs'
+Push-Location -LiteralPath $DestDir
+try {
+    & .\node.exe $prepare
+    if ($LASTEXITCODE -ne 0) { throw 'Preparing the bundled runtime failed' }
+} finally {
+    Pop-Location
+}
