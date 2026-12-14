@@ -274,7 +274,7 @@ object PairingTags {
     const val NEARBY_CANCEL = "pairing_nearby_cancel"
     const val NEARBY_SEARCH_AGAIN = "pairing_nearby_search_again"
 
-    fun nearbyHost(peerId: String) = "pairing_nearby_$peerId"
+    fun nearbyHost(host: com.letta.mobile.data.pairing.nearby.NearbyHost) = "pairing_nearby_${host.peer.value}"
 
     fun agentOption(id: String) = "pairing_agent_$id"
 

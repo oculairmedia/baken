@@ -91,16 +91,19 @@ class NearbyHostDiscovery(private val port: NearbyHostDiscoveryPort?) {
         }
         if (generation != searchGeneration || active !== subscription) return _state.value
         if (event == null) {
-            closeSubscription()
-            if (generation == searchGeneration) {
-                candidates.clear()
-                publishUnlessSelected(terminal)
-            }
+            finishSearch(generation, terminal)
         } else {
             updateCandidates(event)
             publishUnlessSelected(NearbyHostDiscoveryState.Searching(candidates.values.toList()))
         }
         return _state.value
+    }
+
+    private suspend fun finishSearch(generation: Int, terminal: NearbyHostDiscoveryState) {
+        closeSubscription()
+        if (generation != searchGeneration) return
+        candidates.clear()
+        publishUnlessSelected(terminal)
     }
 
     private fun publishUnlessSelected(next: NearbyHostDiscoveryState) {

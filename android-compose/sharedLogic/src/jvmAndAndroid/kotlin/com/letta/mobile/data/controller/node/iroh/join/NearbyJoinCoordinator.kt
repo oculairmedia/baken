@@ -40,7 +40,7 @@ internal class NearbyJoinCoordinator(
     }
 
     private val lock = Any()
-    private val states = mutableMapOf<String, State>()
+    private val states = mutableMapOf<NearbyRequestId, State>()
 
     suspend fun enqueue(request: NearbyJoinQueue.Request, channel: JoinChannel): NearbyJoinQueue.Queued {
         cleanupExpired()
@@ -64,7 +64,7 @@ internal class NearbyJoinCoordinator(
         return queued
     }
 
-    suspend fun claim(requestId: String, claimant: TransportPeerId): Claimed {
+    suspend fun claim(requestId: NearbyRequestId, claimant: TransportPeerId): Claimed {
         cleanupExpired()
         val approver = currentApprover(claimant)
         val request = queue.claim(requestId, claimant)
@@ -102,7 +102,7 @@ internal class NearbyJoinCoordinator(
         return Claimed(started.pendingId, started)
     }
 
-    suspend fun confirm(requestId: String, claimant: TransportPeerId): PairedPeer {
+    suspend fun confirm(requestId: NearbyRequestId, claimant: TransportPeerId): PairedPeer {
         cleanupExpired()
         val active = owned(requestId, claimant)
         val current = currentApprover(claimant)
@@ -117,7 +117,7 @@ internal class NearbyJoinCoordinator(
         return pending.confirm(active.pendingId, claimant, request.requestedAccess)
     }
 
-    suspend fun cancelClaim(requestId: String, claimant: TransportPeerId): Boolean {
+    suspend fun cancelClaim(requestId: NearbyRequestId, claimant: TransportPeerId): Boolean {
         cleanupExpired()
         val active = synchronized(lock) { states[requestId] as? State.Active }?.takeIf { it.claimant == claimant }
             ?: return false
@@ -127,7 +127,7 @@ internal class NearbyJoinCoordinator(
         return pending.cancel(active.pendingId, claimant)
     }
 
-    suspend fun cancelRequester(requestId: String, requester: JoinNodeId): Boolean {
+    suspend fun cancelRequester(requestId: NearbyRequestId, requester: JoinNodeId): Boolean {
         cleanupExpired()
         val cancellation = queue.cancel(requestId, requester) ?: return false
         val state = synchronized(lock) { states.remove(requestId) }
@@ -144,14 +144,14 @@ internal class NearbyJoinCoordinator(
 
     internal val retained: Int get() = synchronized(lock) { states.size }
 
-    private suspend fun expireInbound(requestId: String, inbound: State.Inbound) {
+    private suspend fun expireInbound(requestId: NearbyRequestId, inbound: State.Inbound) {
         val removed = synchronized(lock) { states.remove(requestId, inbound) }
         if (!removed) return
         queue.cancel(requestId, inbound.requester)
         withContext(NonCancellable) { inbound.channel.close() }
     }
 
-    private suspend fun terminal(requestId: String, claimant: TransportPeerId) {
+    private suspend fun terminal(requestId: NearbyRequestId, claimant: TransportPeerId) {
         val active = synchronized(lock) {
             (states[requestId] as? State.Active)?.takeIf { it.claimant == claimant && states.remove(requestId, it) }
         } ?: return
@@ -172,7 +172,7 @@ internal class NearbyJoinCoordinator(
         }
     }
 
-    private fun owned(requestId: String, claimant: TransportPeerId): State.Active =
+    private fun owned(requestId: NearbyRequestId, claimant: TransportPeerId): State.Active =
         synchronized(lock) { states[requestId] as? State.Active }?.takeIf { it.claimant == claimant }
             ?: fail(NearbyJoinQueue.Result.NOT_ALLOWED)
 
