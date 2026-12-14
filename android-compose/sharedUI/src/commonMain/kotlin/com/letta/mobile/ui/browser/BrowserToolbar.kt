@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.letta.mobile.ui.icons.LettaIcons
+import com.letta.mobile.ui.components.LettaRefreshIconButton
 
 private val browserUrlPattern = Regex("https?://[^/@?#\\s\\\\]+(?:[/?#][^\\s\\\\]*)?", RegexOption.IGNORE_CASE)
 
@@ -77,12 +78,11 @@ internal fun BrowserToolbar(
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             BrowserToolbarButton("Back", LettaIcons.ArrowBack, state.canGoBack, actions.back)
             BrowserToolbarButton("Forward", LettaIcons.ArrowForward, state.canGoForward, actions.forward)
-            BrowserToolbarButton(
-                if (state.isLoading) "Stop loading" else "Reload",
-                if (state.isLoading) LettaIcons.Close else LettaIcons.Refresh,
-                enabled = true,
-                onClick = if (state.isLoading) actions.stop else actions.reload,
-            )
+            if (state.isLoading) {
+                BrowserToolbarButton("Stop loading", LettaIcons.Close, true, actions.stop)
+            } else {
+                LettaRefreshIconButton(onRefresh = actions.reload)
+            }
             OutlinedTextField(
                 value = draft ?: currentUrl,
                 onValueChange = { draft = it; invalid = false },
