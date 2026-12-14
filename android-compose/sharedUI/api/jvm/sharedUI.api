@@ -11692,6 +11692,10 @@ public final class com/letta/mobile/ui/shell/workspace/ShellLayoutControllerKt {
 	public static final fun shellLayoutStore (Lcom/letta/mobile/data/model/LettaConfig;Lcom/letta/mobile/data/storage/SecureSettingsStore;)Lcom/letta/mobile/data/desktopshell/ShellLayoutStore;
 }
 
+public final class com/letta/mobile/ui/shell/workspace/ShellMembersModuleKt {
+	public static final fun getLocalShellMembers ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
 public final class com/letta/mobile/ui/shell/workspace/ShellMinimalHeader {
 	public static final field $stable I
 	public fun <init> (Lcom/letta/mobile/ui/chat/AgentIdentity;Lkotlin/jvm/functions/Function0;)V

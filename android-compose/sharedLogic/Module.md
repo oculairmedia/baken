@@ -551,6 +551,10 @@ The Rust core node (the `baken_core` combined library) behind the CoreNodeHandle
 
 Runtime bindings for the shared core node. The host supplies the backend directory, tracked turns and application server. The bindings read runtime version, patch status and model profiles for placement.
 
+# Package com.letta.mobile.data.node.membership
+
+The shared join flow owns the roster, invites, signed membership changes, and device roles. Settings and the shell collect one section for the active node.
+
 # Package com.letta.mobile.data.node.placement
 
 The placement gate a node reads before an `input` starts a turn (node-protocol-v1 N-4.6a): the Rust core says whether this node holds the agent, and anything but an active gate starts no turn and answers with placement-v1 P-63's refusal, naming the holder to send to or a retry hint while the agent moves. `AgentPlacementGate` is the port, open on a node with no core; the core's binding lives in `com.letta.mobile.data.node.core`. No client keeps a lock of its own: the node's answer is the only gate.

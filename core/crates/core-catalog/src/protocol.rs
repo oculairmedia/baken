@@ -37,6 +37,7 @@ use crate::error::CatalogError;
 use crate::gate::{DocGate, GateAccess, QuarantineReason, Verdict};
 use crate::ids::{DocClass, DocUrl, doc_id_of, samod_id};
 use crate::policy::{Access, CatalogPolicy, DocPolicy, Standing, closures, standing_change};
+use crate::runtime::CatalogTasks;
 use crate::storage::KvSamodStorage;
 use crate::view::{CatalogView, ViewContext, view};
 use crate::wire::MAX_FRAME;
@@ -95,11 +96,14 @@ fn genesis_doc(
 struct Shared<S> {
     ours: NodeId,
     repo: Repo,
+    tasks: CatalogTasks,
     store: Arc<S>,
     policy: watch::Sender<Arc<CatalogPolicy>>,
     events: broadcast::Sender<CatalogEvent>,
     clock: Clock,
     links: Mutex<Vec<Arc<dyn core_carrier::LinkControl>>>,
+    // None once stop begins. The repository owns each dialer until its handle is closed.
+    dialers: Mutex<Option<Vec<samod::DialerHandle>>>,
 }
 
 /// One node's catalog: its samod repository, policy and links.
@@ -140,7 +144,9 @@ impl<S: Store + 'static> CatalogNode<S> {
     /// id hex.
     pub async fn start(ours: NodeId, store: Arc<S>, policy: CatalogPolicy, clock: Clock) -> Self {
         let (policy, receiver) = watch::channel(Arc::new(policy));
+        let tasks = CatalogTasks::default();
         let repo = Repo::build_tokio()
+            .with_runtime(tasks.runtime())
             .with_storage(KvSamodStorage::new(Arc::clone(&store)))
             .with_peer_id(PeerId::from(ours.to_hex()))
             .with_announce_policy(Announce(receiver))
@@ -151,11 +157,13 @@ impl<S: Store + 'static> CatalogNode<S> {
             shared: Arc::new(Shared {
                 ours,
                 repo,
+                tasks,
                 store,
                 policy,
                 events,
                 clock,
                 links: Mutex::new(Vec::new()),
+                dialers: Mutex::new(Some(Vec::new())),
             }),
         }
     }
@@ -225,12 +233,19 @@ impl<S: Store + 'static> CatalogNode<S> {
         carrier: Arc<dyn Carrier>,
         target: NodeAddr,
     ) -> Result<samod::DialerHandle, CatalogError> {
+        let mut active = self
+            .shared
+            .dialers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let dialers = active.as_mut().ok_or(CatalogError::Stopped)?;
         let dialer = CarrierDialer {
             carrier,
             target,
             node: self.clone(),
         };
-        self.shared
+        let handle = self
+            .shared
             .repo
             .dial(
                 samod::BackoffConfig {
@@ -240,7 +255,9 @@ impl<S: Store + 'static> CatalogNode<S> {
                 },
                 Arc::new(dialer),
             )
-            .map_err(|_| CatalogError::Stopped)
+            .map_err(|_| CatalogError::Stopped)?;
+        dialers.push(handle.clone());
+        Ok(handle)
     }
 
     /// Creates a catalog document of `class` with its genesis change, registers it, and returns
@@ -440,6 +457,17 @@ impl<S: Store + 'static> CatalogNode<S> {
 
     /// Closes every open link and stops the repository.
     pub async fn stop(&self) {
+        // A registered CarrierDialer owns a catalog clone. Unregister it before stopping the
+        // repository so its retry loop cannot keep the node store open after shutdown.
+        let dialers = self
+            .shared
+            .dialers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        for dialer in dialers.into_iter().flatten() {
+            dialer.close();
+        }
         let links: Vec<_> = self
             .shared
             .links
@@ -451,6 +479,7 @@ impl<S: Store + 'static> CatalogNode<S> {
             link.close(AppClose::closed());
         }
         self.shared.repo.stop().await;
+        self.shared.tasks.shutdown().await;
     }
 
     /// Runs the gate between `link` and samod: returns samod's transport for the link and spawns

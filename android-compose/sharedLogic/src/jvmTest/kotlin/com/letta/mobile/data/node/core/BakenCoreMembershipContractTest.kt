@@ -1,5 +1,8 @@
 package com.letta.mobile.data.node.core
 
+import com.letta.mobile.data.node.membership.CoreConstellationMembership
+import com.letta.mobile.data.node.membership.MemberRole
+import com.letta.mobile.data.node.membership.MemberState
 import com.letta.mobile.core.ffi.AddMemberRequest
 import com.letta.mobile.core.ffi.CoreException
 import com.letta.mobile.core.ffi.GenesisRequest
@@ -22,6 +25,7 @@ import com.letta.mobile.core.ffi.signRevoke
 import com.letta.mobile.core.ffi.signRotate
 import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
 import com.letta.mobile.data.controller.node.iroh.IrohNodeIdentity
+import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
 import java.io.File
 import java.nio.file.Path
 import kotlin.test.AfterTest
@@ -30,15 +34,20 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -47,6 +56,9 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
+
+private const val CATALOG_ROOT_BYTES = 16
+private val JOIN_TIMEOUT = 20.seconds
 
 /** Exercises the real core through Kotlin using the same membership vectors the Rust suites consume. */
 class BakenCoreMembershipContractTest {
@@ -76,11 +88,13 @@ class BakenCoreMembershipContractTest {
         // The Rust runtime finishes shutdown in the background. Windows can hold its files
         // briefly after stop() and close(), so wait for release before @TempDir deletes the root.
         val root = directory.toFile()
-        withTimeout(5.seconds) {
+        val released = withTimeoutOrNull(5.seconds) {
             while (root.listFiles().orEmpty().any { !it.deleteRecursively() }) {
                 delay(50.milliseconds)
             }
+            true
         }
+        assertTrue(released == true, "the stopped core still holds its test store")
     }
 
     @Test
@@ -193,6 +207,122 @@ class BakenCoreMembershipContractTest {
         val rotated = members.getValue(publicKey("N4")).capabilities
         assertTrue("node.execute" in rotated && "approve" !in rotated, rotated.toString())
     }
+
+    /**
+     * The join flow over the real core: N1 founds the constellation alone, and N2, holding only its
+     * genesis, dials N1's invite address. N1 connects back to the address N2 shares and admits it
+     * through [CoreConstellationMembership]. N1 then revokes N2: N1's roster marks
+     * it revoked and no longer offers it, N2 learns its own revocation, and N2 can revoke no one.
+     */
+    @Test
+    fun anAdminAdmitsAJoinerByItsAddressAndRevokesIt(): Unit = runBlocking {
+        val genesis = signGenesisOp(seed("N1"), GenesisRequest("desk", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
+        InProcessNetwork().use { network ->
+            val admin = node("N1", genesis, network)
+            val joiner = node("N2", genesis, network)
+            admin.use { a ->
+                joiner.use { b ->
+                    try {
+                        joinAndRevoke(a, b, genesis)
+                        assertEquals(MemberStatus.ACTIVE, a.membership().statusOf(CoreNodeId(publicKey("N1"))))
+                    } finally {
+                        a.stop()
+                        b.stop()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aConcurrentAdmissionCannotConfirmOurRequestedRole(): Unit = runBlocking {
+        val genesis = signGenesisOp(seed("N1"), GenesisRequest("desk", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
+        InProcessNetwork().use { network ->
+            node("N1", genesis, network).use { admin ->
+                try {
+                    admin.start()
+                    val target = CoreNodeId(publicKey("N2"))
+                    val unreadable = IrohSecretKeyStore { throw IllegalArgumentException("invalid vault") }
+                    val invalid = CoreConstellationMembership(admin, unreadable)
+                    assertIs<CoreException.Refused>(invalid.admit(target, null, MemberRole.PHONE).exceptionOrNull())
+                    assertNull(admin.membership().statusOf(target))
+                    val result = raceAdmission(admin, target)
+                    assertIs<CoreException.Refused>(result.exceptionOrNull())
+                    assertEquals(MemberStatus.ACTIVE, admin.membership().statusOf(target))
+                } finally {
+                    admin.stop()
+                }
+            }
+        }
+    }
+
+    private suspend fun raceAdmission(admin: CoreNodeHandle, target: CoreNodeId): Result<Unit> {
+        val keys = FixedIrohSecretKeyStore(seed("N1"))
+        val other = CoreConstellationMembership(admin, keys)
+        val interleaved = object : CoreNodeHandle by admin {
+            override suspend fun addMembershipOps(envelopes: List<ByteArray>): Boolean {
+                other.admit(target, "desktop", MemberRole.DESKTOP).getOrThrow()
+                return admin.addMembershipOps(envelopes)
+            }
+        }
+        return CoreConstellationMembership(interleaved, keys).admit(target, "reader", MemberRole.READ_ONLY)
+    }
+
+    private suspend fun joinAndRevoke(a: CoreNodeHandle, b: CoreNodeHandle, genesis: SignedMembershipOp) {
+        val admin = CoreNodeId(a.start())
+        val joiner = CoreNodeId(b.start())
+        val members = CoreConstellationMembership(a, FixedIrohSecretKeyStore(seed("N1")))
+        val invite = members.invite().getOrThrow()
+        assertEquals(admin, invite.nodeId)
+        assertEquals(genesis.opId, invite.constellation)
+        assertEquals(a.address(), parsePeerAddress(invite.addressText))
+        val joinerAddress = b.address().toShareText()
+        assertEquals(joiner, members.readJoiner(joinerAddress))
+        assertEquals(joiner, members.readJoiner("  ${joiner.hex}  "))
+        assertNull(members.readJoiner("baken-peer:v1:not-a-node"))
+
+        b.connect(parsePeerAddress(invite.addressText))
+        // Register the push target before signing. The inbound dial may still be awaiting admission.
+        a.connect(parsePeerAddress(joinerAddress))
+        assertNull(a.membership().statusOf(joiner))
+        assertNull(b.membership().statusOf(joiner))
+        members.admit(joiner, "phone", MemberRole.PHONE).getOrThrow()
+        withTimeout(JOIN_TIMEOUT) { b.membershipViews().first { it.statusOf(joiner) == MemberStatus.ACTIVE } }
+
+        val heads = a.membershipHeads()
+        val repeated = members.admit(joiner, "renamed", MemberRole.DESKTOP)
+        assertIs<CoreException.Refused>(repeated.exceptionOrNull())
+        assertEquals(heads, a.membershipHeads(), "an existing member must not generate another add")
+
+        members.revoke(joiner).getOrThrow()
+        val roster = withTimeout(JOIN_TIMEOUT) {
+            members.roster.first { current -> current.members.any { it.id == joiner && it.state == MemberState.REVOKED } }
+        }
+        assertFalse(roster.canRevoke(roster.members.single { it.id == joiner }))
+        withTimeout(JOIN_TIMEOUT) { b.membershipViews().first { it.statusOf(joiner) == MemberStatus.REVOKED } }
+        val revoked = CoreConstellationMembership(b, FixedIrohSecretKeyStore(seed("N2")))
+        assertIs<CoreException>(revoked.revoke(admin).exceptionOrNull())
+    }
+
+    /** A node on [network] that runs with the fixture key named [key] and holds only [genesis]. */
+    private fun CoroutineScope.node(key: String, genesis: SignedMembershipOp, network: InProcessNetwork): CoreNodeHandle {
+        val backend = directory.resolve("join-$key").resolve("backend").toFile().apply { mkdirs() }
+        val opts = NodeOptions(
+            backendDir = backend.path,
+            dataDir = backend.parentFile.resolve("node").path,
+            `class` = NodeClass.DESKTOP,
+            appVersion = "contract-test",
+            workerThreads = 1u,
+            constellation = genesis.opId,
+            membershipOps = listOf(genesis.envelope),
+            tickMs = 200uL,
+            watchDebounceMs = 50uL,
+        )
+        val hooks = CorePlatformHooks(FixedIrohSecretKeyStore(seed(key)), PlatformSignals(emptyFlow(), emptyFlow()), this)
+        return UniffiCoreNode.create(opts, Transport.InProcess(network), NoRuntimeHost(), hooks)
+    }
+
+    private fun MembershipView.statusOf(node: CoreNodeId): MemberStatus? = members.firstOrNull { it.nodeId == node.hex }?.status
 
     private fun JsonObject.request() = getValue("request").jsonObject
 
