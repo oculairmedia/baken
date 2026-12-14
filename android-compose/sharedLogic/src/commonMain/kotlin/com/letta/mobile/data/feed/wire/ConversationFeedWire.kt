@@ -23,6 +23,10 @@ object ConversationFeedWire {
      */
     const val PUSH_CAPABILITY: String = "conversation_feed_push_v1"
 
+    /** Both read and push are required before a client can rely on the host for turn completion. */
+    internal fun supportsLiveFeed(features: Set<String>): Boolean =
+        CAPABILITY in features && PUSH_CAPABILITY in features
+
     /** Frame type of the live push: the entries appended to one conversation's journal since the host's last push to it. */
     const val FRAME_TYPE: String = "feed_delta"
 

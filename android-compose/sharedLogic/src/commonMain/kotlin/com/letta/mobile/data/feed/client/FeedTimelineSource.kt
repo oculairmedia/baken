@@ -252,7 +252,7 @@ class FeedTimelineSource(
     companion object {
         /** Whether [link]'s host serves the feed and pushes to it; otherwise the caller keeps the path it had. */
         fun isAvailable(link: FeedLink): Boolean =
-            link.hostCapabilities.let { ConversationFeedWire.CAPABILITY in it && ConversationFeedWire.PUSH_CAPABILITY in it }
+            ConversationFeedWire.supportsLiveFeed(link.hostCapabilities)
 
         /**
          * The rows a presentation draws for [conversation] over [link] when its host serves and pushes the feed, else null
