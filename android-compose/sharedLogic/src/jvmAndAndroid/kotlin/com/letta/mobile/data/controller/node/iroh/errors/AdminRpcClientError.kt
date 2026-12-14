@@ -11,4 +11,9 @@ package com.letta.mobile.data.controller.node.iroh.errors
  * It extends [IllegalArgumentException] so handlers that rethrow refusals with
  * `catch (e: IllegalArgumentException)` keep passing it through unchanged.
  */
-internal class AdminRpcClientError(message: String) : IllegalArgumentException(message)
+internal class AdminRpcClientError(
+    message: String,
+    val reason: String? = null,
+    val detail: List<String>? = null,
+    cause: Throwable? = null,
+) : IllegalArgumentException(message, cause)

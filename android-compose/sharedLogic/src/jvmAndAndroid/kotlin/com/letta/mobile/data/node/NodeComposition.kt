@@ -1,6 +1,11 @@
 package com.letta.mobile.data.node
 
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
+import com.letta.mobile.data.controller.node.iroh.NativeAdmin
+import com.letta.mobile.data.node.control.NodeControlMethods
+import com.letta.mobile.data.node.core.CoreNodeHandle
+import com.letta.mobile.data.transport.appserver.AppServerCommand
+import kotlinx.serialization.json.JsonPrimitive
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRegistry
 import com.letta.mobile.data.controller.node.iroh.AgentChangeNotifier
 import com.letta.mobile.data.controller.node.iroh.ControllerSubagentRegistrySource
@@ -88,6 +93,8 @@ class NodeComposition(
         ?.let(ActiveVoiceBackend::from)
         ?.let { VoiceLiveRoutes(it, scope, HandoffBudget.fromEnvironment()) }
 
+    internal var runningCore: () -> CoreNodeHandle? = { null }
+
     private val connector = NodeAppServerConnector(ports, config.requestTimeoutMs, scope)
 
     /** The node's Iroh endpoint with every protocol handler in [parts]; the host creates (binds) it. */
@@ -129,6 +136,11 @@ class NodeComposition(
             SubagentRegistryPublisher(scope, source).also { subagentPublisher = it }
         }.build()
         extras.hostRoutes.forEach { it.register(router) }
+        NodeControlMethods(scope, runningCore) { id ->
+            val request = AppServerCommand.AgentRetrieve(requestId = NativeAdmin.requestId(), agentId = id)
+            val response = connection.client?.agentRetrieve(request)
+            response?.success == true && response.agent?.get("id") == JsonPrimitive(id)
+        }.install(router)
         NodeWebPush(config, ports, scope, feedJournal).install(router, endpoint, connection, extras.pairingService)
         // Voice v2 (settings, wake catalog, active device) beside the v1 voice state; its device registry hears the
         // endpoint's connections end and pushes each standing change to its peer.

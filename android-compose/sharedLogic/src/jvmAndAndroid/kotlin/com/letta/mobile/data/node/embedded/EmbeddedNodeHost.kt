@@ -4,6 +4,7 @@ import com.letta.mobile.data.controller.extras.ExternalToolRegistry
 import com.letta.mobile.data.controller.node.iroh.auth.IrohAuthPolicy
 import com.letta.mobile.data.node.NodeAdminExtras
 import com.letta.mobile.data.node.NodeComposition
+import com.letta.mobile.data.node.core.CoreNodeHandle
 import com.letta.mobile.data.node.NodeConfig
 import com.letta.mobile.data.node.NodeEndpointParts
 import com.letta.mobile.data.node.NodePorts
@@ -49,7 +50,9 @@ class EmbeddedNodeSpec(
     val appServer: suspend () -> LocalAppServerLease?,
     val placement: AgentPlacementGate = AgentPlacementGate.Open,
     val peers: EmbeddedNodePeers = EmbeddedNodePeers.None,
-)
+) {
+    internal var runningCore: () -> CoreNodeHandle? = { null }
+}
 
 /**
  * A node that runs inside the host's own process and is reached only from it: the desktop's node. It is a
@@ -142,6 +145,7 @@ class EmbeddedNodeHost(
     private suspend fun compose(generationScope: CoroutineScope, lease: LocalAppServerLease?): InProcessNodeCarrier {
         val config = spec.config()
         val node = NodeComposition(config, spec.ports, generationScope)
+        node.runningCore = spec.runningCore
         val peering = if (spec.peers == EmbeddedNodePeers.Paired) EmbeddedNodePeering.forNode(config, spec.ports.log) else null
         val endpoint = node.endpoint(peering.endpointParts(spec.placement))
         val tools = spec.tools()

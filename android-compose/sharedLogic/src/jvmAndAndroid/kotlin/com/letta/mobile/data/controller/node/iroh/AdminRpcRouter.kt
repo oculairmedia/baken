@@ -14,6 +14,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -345,7 +347,7 @@ class AdminRpcRouter(
             throw cancelled
         } catch (e: Exception) {
             reportHandlerError(invocation.method, e)
-            encodeFailure(invocation.requestId, clientFacingMessage(e))
+            encodeFailure(invocation.requestId, clientFacingMessage(e), e as? AdminRpcClientError)
         }
     }
 
@@ -365,7 +367,7 @@ class AdminRpcRouter(
         )
     }
 
-    private fun encodeFailure(requestId: String, message: String): String =
+    private fun encodeFailure(requestId: String, message: String, refusal: AdminRpcClientError? = null): String =
         json.encodeToString(
             kotlinx.serialization.serializer(),
             buildJsonObject {
@@ -373,6 +375,8 @@ class AdminRpcRouter(
                 put("request_id", requestId)
                 put("success", false)
                 put("error", message)
+                refusal?.reason?.let { put("reason", it) }
+                refusal?.detail?.let { fields -> put("detail", JsonArray(fields.map { JsonPrimitive(it) })) }
             },
         )
 }

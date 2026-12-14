@@ -1370,7 +1370,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_membership_ops() and 0xFFFF) != 33826) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_corenode_move_agent() and 0xFFFF) != 28760) {
+    if ((lib.uniffi_baken_core_checksum_method_corenode_move_agent() and 0xFFFF) != 57592) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_node_id() and 0xFFFF) != 26599) {
@@ -1382,7 +1382,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_runtime_parity() and 0xFFFF) != 27023) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_corenode_start() and 0xFFFF) != 37669) {
+    if ((lib.uniffi_baken_core_checksum_method_corenode_start() and 0xFFFF) != 29268) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_stop() and 0xFFFF) != 56840) {
@@ -2431,7 +2431,7 @@ public interface CoreNodeInterface {
     /**
      * Moves `agent_id`, which this node holds, to the member `target` (node id, hex): quiesce,
      * checkpoint, prepare, the target's verified materialization, seal, and the target opening its
-     * epoch. Resolves when the target opened its epoch, or fails when the move aborts.
+     * epoch. Returns the number of the epoch the target opened, or fails when the move aborts.
      *
      * Before the seal the move is bounded (a 30 s quiesce timeout and the move's own deadlines)
      * and a passed deadline aborts it. The seal commits the move: from then on it cannot abort,
@@ -2447,7 +2447,7 @@ public interface CoreNodeInterface {
      * [`CoreError::MoveAborted`] when the move aborted before the seal, [`CoreError::Refused`]
      * when the node does not hold the agent or the target cannot take it.
      */
-    suspend fun `moveAgent`(`agentId`: kotlin.String, `target`: kotlin.String)
+    suspend fun `moveAgent`(`agentId`: kotlin.String, `target`: kotlin.String): kotlin.ULong
     
     /**
      * The node id, hex.
@@ -2483,7 +2483,8 @@ public interface CoreNodeInterface {
      *
      * # Errors
      *
-     * [`CoreError::AlreadyRunning`], [`CoreError::Platform`] when the key cannot be had,
+     * Invalid arguments for malformed local bindings, AlreadyRunning for a live node,
+     * a platform error when the key cannot be obtained,
      * [`CoreError::Store`], [`CoreError::Refused`] when the backend is already in use or cannot be
      * locked, and [`CoreError::Transport`] when the endpoint cannot bind.
      */
@@ -2953,7 +2954,7 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
     /**
      * Moves `agent_id`, which this node holds, to the member `target` (node id, hex): quiesce,
      * checkpoint, prepare, the target's verified materialization, seal, and the target opening its
-     * epoch. Resolves when the target opened its epoch, or fails when the move aborts.
+     * epoch. Returns the number of the epoch the target opened, or fails when the move aborts.
      *
      * Before the seal the move is bounded (a 30 s quiesce timeout and the move's own deadlines)
      * and a passed deadline aborts it. The seal commits the move: from then on it cannot abort,
@@ -2971,7 +2972,7 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
      */
     @Throws(CoreException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `moveAgent`(`agentId`: kotlin.String, `target`: kotlin.String) {
+    override suspend fun `moveAgent`(`agentId`: kotlin.String, `target`: kotlin.String) : kotlin.ULong {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
             UniffiLib.uniffi_baken_core_fn_method_corenode_move_agent(
@@ -2981,12 +2982,11 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
         FfiConverterString.lower(`target`),
             )
         },
-        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_void(future, callback, continuation) },
-        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_void(future, continuation) },
-        { future -> UniffiLib.ffi_baken_core_rust_future_free_void(future) },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_u64(future) },
         // lift function
-        { },
-        
+        { FfiConverterULong.lift(it) },
         // Error FFI converter
         CoreException.ErrorHandler,
     )
@@ -3071,7 +3071,8 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
      *
      * # Errors
      *
-     * [`CoreError::AlreadyRunning`], [`CoreError::Platform`] when the key cannot be had,
+     * Invalid arguments for malformed local bindings, AlreadyRunning for a live node,
+     * a platform error when the key cannot be obtained,
      * [`CoreError::Store`], [`CoreError::Refused`] when the backend is already in use or cannot be
      * locked, and [`CoreError::Transport`] when the endpoint cannot bind.
      */
@@ -6412,6 +6413,108 @@ public object FfiConverterTypeMembershipView: FfiConverterRustBuffer<MembershipV
 
 
 /**
+ * The local provider handle for a replicated model profile.
+ */
+data class ModelProfileBinding (
+    /**
+     * The qualified name, for example profile/default.
+     */
+    var `profile`: kotlin.String
+    , 
+    /**
+     * A provider handle, never a credential.
+     */
+    var `handle`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeModelProfileBinding: FfiConverterRustBuffer<ModelProfileBinding> {
+    override fun read(buf: ByteBuffer): ModelProfileBinding {
+        return ModelProfileBinding(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ModelProfileBinding) = (
+            FfiConverterString.allocationSize(value.`profile`) +
+            FfiConverterString.allocationSize(value.`handle`)
+    )
+
+    override fun write(value: ModelProfileBinding, buf: ByteBuffer) {
+            FfiConverterString.write(value.`profile`, buf)
+            FfiConverterString.write(value.`handle`, buf)
+    }
+}
+
+
+
+/**
+ * A complete replacement for the node-local bindings at start (RH-11).
+ */
+data class NodeBindings (
+    /**
+     * Model profiles that can run on this node.
+     */
+    var `modelProfiles`: List<ModelProfileBinding>
+    , 
+    /**
+     * Workspace directories available here.
+     */
+    var `workspacePaths`: List<WorkspacePathBinding>
+    , 
+    /**
+     * Local hooks directory, when configured.
+     */
+    var `hooksDir`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeNodeBindings: FfiConverterRustBuffer<NodeBindings> {
+    override fun read(buf: ByteBuffer): NodeBindings {
+        return NodeBindings(
+            FfiConverterSequenceTypeModelProfileBinding.read(buf),
+            FfiConverterSequenceTypeWorkspacePathBinding.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: NodeBindings) = (
+            FfiConverterSequenceTypeModelProfileBinding.allocationSize(value.`modelProfiles`) +
+            FfiConverterSequenceTypeWorkspacePathBinding.allocationSize(value.`workspacePaths`) +
+            FfiConverterOptionalString.allocationSize(value.`hooksDir`)
+    )
+
+    override fun write(value: NodeBindings, buf: ByteBuffer) {
+            FfiConverterSequenceTypeModelProfileBinding.write(value.`modelProfiles`, buf)
+            FfiConverterSequenceTypeWorkspacePathBinding.write(value.`workspacePaths`, buf)
+            FfiConverterOptionalString.write(value.`hooksDir`, buf)
+    }
+}
+
+
+
+/**
  * `node.info` v1.
  */
 data class NodeInfo (
@@ -6554,6 +6657,11 @@ data class NodeOptions (
      * The backend watcher's debounce in milliseconds.
      */
     var `watchDebounceMs`: kotlin.ULong
+    , 
+    /**
+     * Replace the complete binding table at start. Omission preserves stored bindings.
+     */
+    var `bindings`: NodeBindings? = null 
     
 ){
     
@@ -6579,6 +6687,7 @@ public object FfiConverterTypeNodeOptions: FfiConverterRustBuffer<NodeOptions> {
             FfiConverterSequenceByteArray.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
+            FfiConverterOptionalTypeNodeBindings.read(buf),
         )
     }
 
@@ -6591,7 +6700,8 @@ public object FfiConverterTypeNodeOptions: FfiConverterRustBuffer<NodeOptions> {
             FfiConverterString.allocationSize(value.`constellation`) +
             FfiConverterSequenceByteArray.allocationSize(value.`membershipOps`) +
             FfiConverterULong.allocationSize(value.`tickMs`) +
-            FfiConverterULong.allocationSize(value.`watchDebounceMs`)
+            FfiConverterULong.allocationSize(value.`watchDebounceMs`) +
+            FfiConverterOptionalTypeNodeBindings.allocationSize(value.`bindings`)
     )
 
     override fun write(value: NodeOptions, buf: ByteBuffer) {
@@ -6604,6 +6714,7 @@ public object FfiConverterTypeNodeOptions: FfiConverterRustBuffer<NodeOptions> {
             FfiConverterSequenceByteArray.write(value.`membershipOps`, buf)
             FfiConverterULong.write(value.`tickMs`, buf)
             FfiConverterULong.write(value.`watchDebounceMs`, buf)
+            FfiConverterOptionalTypeNodeBindings.write(value.`bindings`, buf)
     }
 }
 
@@ -7124,6 +7235,53 @@ public object FfiConverterTypeStoreFormat: FfiConverterRustBuffer<StoreFormat> {
 
 
 /**
+ * The local directory for a replicated workspace id.
+ */
+data class WorkspacePathBinding (
+    /**
+     * The workspace id.
+     */
+    var `id`: kotlin.String
+    , 
+    /**
+     * The path on this node.
+     */
+    var `path`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWorkspacePathBinding: FfiConverterRustBuffer<WorkspacePathBinding> {
+    override fun read(buf: ByteBuffer): WorkspacePathBinding {
+        return WorkspacePathBinding(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WorkspacePathBinding) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`path`)
+    )
+
+    override fun write(value: WorkspacePathBinding, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`path`, buf)
+    }
+}
+
+
+
+/**
  * Something the catalog reports.
  */
 sealed class CatalogEvent {
@@ -7439,10 +7597,15 @@ sealed class CoreException: kotlin.Exception() {
         /**
          * The wire reason.
          */
-        val `reason`: kotlin.String
+        val `reason`: kotlin.String, 
+        
+        /**
+         * Bounded, ordered findings supplied by the target. Empty for a local abort.
+         */
+        val `detail`: List<kotlin.String>
         ) : CoreException() {
         override val message
-            get() = "reason=${ `reason` }"
+            get() = "reason=${ `reason` }, detail=${ `detail` }"
     }
     
     /**
@@ -7504,6 +7667,7 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
                 )
             12 -> CoreException.MoveAborted(
                 FfiConverterString.read(buf),
+                FfiConverterSequenceString.read(buf),
                 )
             13 -> CoreException.Stopped()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
@@ -7569,6 +7733,7 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
                 + FfiConverterString.allocationSize(value.`reason`)
+                + FfiConverterSequenceString.allocationSize(value.`detail`)
             )
             is CoreException.Stopped -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
@@ -7635,6 +7800,7 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
             is CoreException.MoveAborted -> {
                 buf.putInt(12)
                 FfiConverterString.write(value.`reason`, buf)
+                FfiConverterSequenceString.write(value.`detail`, buf)
                 Unit
             }
             is CoreException.Stopped -> {
@@ -8326,6 +8492,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeNodeBindings: FfiConverterRustBuffer<NodeBindings?> {
+    override fun read(buf: ByteBuffer): NodeBindings? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeNodeBindings.read(buf)
+    }
+
+    override fun allocationSize(value: NodeBindings?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeNodeBindings.allocationSize(value)
+        }
+    }
+
+    override fun write(value: NodeBindings?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeNodeBindings.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypePlacementStatus: FfiConverterRustBuffer<PlacementStatus?> {
     override fun read(buf: ByteBuffer): PlacementStatus? {
         if (buf.get().toInt() == 0) {
@@ -8502,6 +8700,34 @@ public object FfiConverterSequenceTypeMember: FfiConverterRustBuffer<List<Member
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeModelProfileBinding: FfiConverterRustBuffer<List<ModelProfileBinding>> {
+    override fun read(buf: ByteBuffer): List<ModelProfileBinding> {
+        val len = buf.getInt()
+        return List<ModelProfileBinding>(len) {
+            FfiConverterTypeModelProfileBinding.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ModelProfileBinding>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeModelProfileBinding.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ModelProfileBinding>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeModelProfileBinding.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeSignedMembershipOp: FfiConverterRustBuffer<List<SignedMembershipOp>> {
     override fun read(buf: ByteBuffer): List<SignedMembershipOp> {
         val len = buf.getInt()
@@ -8520,6 +8746,34 @@ public object FfiConverterSequenceTypeSignedMembershipOp: FfiConverterRustBuffer
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeSignedMembershipOp.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeWorkspacePathBinding: FfiConverterRustBuffer<List<WorkspacePathBinding>> {
+    override fun read(buf: ByteBuffer): List<WorkspacePathBinding> {
+        val len = buf.getInt()
+        return List<WorkspacePathBinding>(len) {
+            FfiConverterTypeWorkspacePathBinding.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<WorkspacePathBinding>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeWorkspacePathBinding.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<WorkspacePathBinding>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeWorkspacePathBinding.write(it, buf)
         }
     }
 }

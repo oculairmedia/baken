@@ -15,7 +15,10 @@ use crate::{
     RevokeRequest, RuntimeHost, RuntimeInfo, SignedMembershipOp, Transport, node_id_of_secret_key,
     sign_add_member_op, sign_genesis_op, sign_revoke,
 };
+use crate::{ModelProfileBinding, NodeBindings, WorkspacePathBinding};
 use async_trait::async_trait;
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use core_store::BindingKey;
 
 struct IdleHost;
 
@@ -213,6 +216,7 @@ fn options(dir: &std::path::Path, constellation: &str, ops: Vec<Vec<u8>>) -> Nod
         membership_ops: ops,
         tick_ms: 200,
         watch_debounce_ms: 50,
+        bindings: None,
     }
 }
 
@@ -366,18 +370,22 @@ struct MovePair {
     host_a: Arc<ReadyHost>,
 }
 
-async fn move_pair(agent: &str) -> MovePair {
+async fn move_pair(agent: &str, target: Option<NodeBindings>) -> MovePair {
     let constellation = constellation();
     let dir = tempfile::tempdir().expect("tempdir");
     let network = InProcessNetwork::new();
     let host_a = Arc::new(ReadyHost::default());
     let node = |n: u8, host: Arc<ReadyHost>| {
+        let mut opts = options(
+            &dir.path().join(format!("node{n}")),
+            &constellation.id,
+            vec![constellation.genesis.clone(), constellation.add.clone()],
+        );
+        if n == 2 {
+            opts.bindings.clone_from(&target);
+        }
         CoreNode::new(
-            options(
-                &dir.path().join(format!("node{n}")),
-                &constellation.id,
-                vec![constellation.genesis.clone(), constellation.add.clone()],
-            ),
+            opts,
             Transport::InProcess {
                 network: Arc::clone(&network),
             },
@@ -393,9 +401,19 @@ async fn move_pair(agent: &str) -> MovePair {
     b.connect(a.address().expect("address"))
         .await
         .expect("connect");
+    if target.is_some() {
+        let records = dir.path().join("node1/backend/agents");
+        std::fs::create_dir_all(&records).expect("agent records");
+        let file = format!("{}.json", URL_SAFE_NO_PAD.encode(agent));
+        std::fs::write(records.join(file), br#"{"model":"profile/default"}"#).expect("profile");
+    }
     a.create_agent(agent.into()).await.expect("create");
     eventually("B to replicate the agent's log", || async {
-        b.placement(agent.into()).await.ok().flatten().is_some()
+        let source = a.placement(agent.into()).await.ok().flatten();
+        let target = b.placement(agent.into()).await.ok().flatten();
+        source
+            .zip(target)
+            .is_some_and(|(a, b)| a.tip_seq == b.tip_seq)
     })
     .await;
     MovePair {
@@ -405,6 +423,82 @@ async fn move_pair(agent: &str) -> MovePair {
         id_a,
         id_b,
         host_a,
+    }
+}
+
+fn default_profile() -> ModelProfileBinding {
+    ModelProfileBinding {
+        profile: "profile/default".into(),
+        handle: "provider/model".into(),
+    }
+}
+
+#[test]
+fn workspace_and_hooks_bindings_are_local_and_distinct() {
+    let bindings = NodeBindings {
+        workspace_paths: vec![WorkspacePathBinding {
+            id: "default".into(),
+            path: "/workspace".into(),
+        }],
+        hooks_dir: Some("/hooks".into()),
+        model_profiles: vec![default_profile()],
+    };
+    let table = bindings.to_core().expect("valid bindings");
+    assert_eq!(table.len(), 3);
+    assert_eq!(
+        table[&BindingKey::ModelProfile("profile/default".into())],
+        "provider/model"
+    );
+    assert_eq!(
+        table[&BindingKey::WorkspacePath("default".into())],
+        "/workspace"
+    );
+    assert_eq!(table[&BindingKey::HooksDir], "/hooks");
+    assert!(NodeBindings::default().to_core().expect("clear").is_empty());
+}
+
+#[test]
+fn duplicate_profile_bindings_are_rejected() {
+    let bindings = NodeBindings {
+        model_profiles: vec![default_profile(), default_profile()],
+        ..NodeBindings::default()
+    };
+    assert!(matches!(
+        bindings.to_core(),
+        Err(CoreError::InvalidArgument { .. })
+    ));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn target_bindings_determine_prepare_and_report_the_missing_profile() {
+    const AGENT: &str = "agent-profile";
+    for bound in [false, true] {
+        let bindings = NodeBindings {
+            model_profiles: bound.then(default_profile).into_iter().collect(),
+            ..NodeBindings::default()
+        };
+        let pair = move_pair(AGENT, Some(bindings)).await;
+        let outcome = pair.a.move_agent(AGENT.into(), pair.id_b.clone()).await;
+        if bound {
+            let epoch = outcome.expect("the profile is bound on the target");
+            wait_for_gate(&pair.b, AGENT, "active").await;
+            let placement = pair
+                .b
+                .placement(AGENT.into())
+                .await
+                .expect("placement")
+                .expect("held");
+            assert_eq!(epoch, placement.epoch_n);
+        } else {
+            let Err(CoreError::MoveAborted { reason, detail }) = outcome else {
+                panic!("expected a missing-profile refusal, got {outcome:?}");
+            };
+            assert_eq!(reason, "refused");
+            assert_eq!(detail, ["profile/default"]);
+            wait_for_gate(&pair.a, AGENT, "active").await;
+        }
+        pair.a.stop().await.expect("stop a");
+        pair.b.stop().await.expect("stop b");
     }
 }
 
@@ -426,7 +520,7 @@ async fn wait_for_gate(node: &CoreNode, agent: &str, gate: &str) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn placement_reports_moving_while_a_move_waits_for_the_turn() {
     const AGENT: &str = "agent-moving";
-    let pair = move_pair(AGENT).await;
+    let pair = move_pair(AGENT, None).await;
     pair.host_a.begin_turn();
     let source = Arc::clone(&pair.a);
     let target = pair.id_b.clone();

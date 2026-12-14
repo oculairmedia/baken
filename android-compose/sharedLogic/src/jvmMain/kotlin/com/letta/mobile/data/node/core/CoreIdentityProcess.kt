@@ -60,8 +60,13 @@ class CoreIdentityProcess internal constructor(
     /** Published only after the native node starts and verifies the selected endpoint identity. */
     val node: StateFlow<CoreNodeHandle?> = activation.node
 
+    /** One admission gate for local and relayed input. Loopback diagnostics never expose move controls. */
+    val placementGate: CorePlacementGate = CorePlacementGate { node.value }.also { gate ->
+        if (networked) gate.runningNode = { node.value }
+    }
+
     init {
-        runtime.bindPlacement(CorePlacementGate { node.value })
+        runtime.bindPlacement(placementGate)
     }
 
     /** Resolves the read-only diagnostics port only while the native handle is bound. */

@@ -1,7 +1,6 @@
 package com.letta.mobile.desktop.startup
 
 import com.letta.mobile.data.node.core.CoreIdentityProcess
-import com.letta.mobile.data.node.core.CorePlacementGate
 import com.letta.mobile.desktop.runtime.DesktopBundledRuntimeNode
 
 /**
@@ -30,7 +29,7 @@ internal class DesktopStartupPrewarm(
         steps.forEach { step -> runCatching(step) }
         com.letta.mobile.desktop.core.DesktopCoreSliceLauncher(signals).startIfRequested(scope)
         coreIdentity?.let { core ->
-            DesktopBundledRuntimeNode.placement = CorePlacementGate { core.node.value }
+            DesktopBundledRuntimeNode.placement = core.placementGate
             core.start()
         }
     }

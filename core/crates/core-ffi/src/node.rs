@@ -82,7 +82,7 @@ impl CoreNode {
             .ok_or(CoreError::NotRunning)
     }
 
-    fn config(&self, key: Arc<NodeKey>) -> NodeConfig {
+    fn config(&self, key: Arc<NodeKey>) -> Result<NodeConfig, CoreError> {
         let options = &self.options;
         let mut config = NodeConfig::new(
             key,
@@ -96,7 +96,12 @@ impl CoreNode {
         config.worker_threads = usize::try_from(options.worker_threads).unwrap_or(1).max(1);
         config.tick = Duration::from_millis(options.tick_ms.max(1));
         config.watch_debounce = Duration::from_millis(options.watch_debounce_ms);
-        config
+        config.bindings = options
+            .bindings
+            .as_ref()
+            .map(crate::NodeBindings::to_core)
+            .transpose()?;
+        Ok(config)
     }
 
     async fn node_key(&self) -> Result<[u8; 32], CoreError> {
@@ -226,7 +231,8 @@ impl CoreNode {
     ///
     /// # Errors
     ///
-    /// [`CoreError::AlreadyRunning`], [`CoreError::Platform`] when the key cannot be had,
+    /// Invalid arguments for malformed local bindings, AlreadyRunning for a live node,
+    /// a platform error when the key cannot be obtained,
     /// [`CoreError::Store`], [`CoreError::Refused`] when the backend is already in use or cannot be
     /// locked, and [`CoreError::Transport`] when the endpoint cannot bind.
     pub async fn start(&self) -> Result<String, CoreError> {
@@ -237,7 +243,7 @@ impl CoreNode {
         let secret = self.node_key().await?;
         let key = Arc::new(NodeKey::from_seed(&secret));
         let id = key.node_id();
-        let config = self.config(key);
+        let config = self.config(key)?;
         let PreparedNodeStore {
             store,
             lifecycle: _lifecycle,
@@ -614,7 +620,7 @@ impl CoreNode {
 
     /// Moves `agent_id`, which this node holds, to the member `target` (node id, hex): quiesce,
     /// checkpoint, prepare, the target's verified materialization, seal, and the target opening its
-    /// epoch. Resolves when the target opened its epoch, or fails when the move aborts.
+    /// epoch. Returns the number of the epoch the target opened, or fails when the move aborts.
     ///
     /// Before the seal the move is bounded (a 30 s quiesce timeout and the move's own deadlines)
     /// and a passed deadline aborts it. The seal commits the move: from then on it cannot abort,
@@ -629,7 +635,7 @@ impl CoreNode {
     /// [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] for a bad node id,
     /// [`CoreError::MoveAborted`] when the move aborted before the seal, [`CoreError::Refused`]
     /// when the node does not hold the agent or the target cannot take it.
-    pub async fn move_agent(&self, agent_id: String, target: String) -> Result<(), CoreError> {
+    pub async fn move_agent(&self, agent_id: String, target: String) -> Result<u64, CoreError> {
         let running = self.current()?;
         let target = parse_node_id(&target)?;
         let handle = running.node.agent(&AgentId::new(agent_id));
@@ -637,10 +643,10 @@ impl CoreNode {
             quiesce_timeout_ms: MOVE_QUIESCE_TIMEOUT_MS,
             stop_turn: false,
         };
-        hop(&running.runtime, async move {
-            handle.move_to(target, options).await
+        let epoch = hop(&running.runtime, async move {
+            handle.move_to_epoch(target, options).await
         })
         .await??;
-        Ok(())
+        Ok(epoch.n)
     }
 }

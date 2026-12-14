@@ -991,14 +991,17 @@ async fn the_runtime_starts_with_the_backend_dir_and_the_node_bindings_in_env() 
     bindings
         .set_binding(&BindingKey::WorkspacePath("ws-1".into()), "/srv/ws-1")
         .expect("workspace binding");
+    let hooks = temp.path().join("custom-hooks");
     bindings
-        .set_binding(&BindingKey::HooksDir, "/srv/hooks")
+        .set_binding(&BindingKey::HooksDir, &hooks.to_string_lossy())
         .expect("hooks binding");
     a.node.create_agent(&agent).await.expect("create agent");
 
     let specs = a.host.specs();
     let spec = specs.first().expect("the runtime was started");
     assert_eq!(spec.agent_id, agent);
+    assert_eq!(spec.hooks_dir, hooks);
+    assert!(hooks.is_dir());
     assert_eq!(
         spec.env,
         BTreeMap::from([

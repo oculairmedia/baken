@@ -71,6 +71,8 @@ pub enum CoreError {
     MoveAborted {
         /// The wire reason.
         reason: String,
+        /// Bounded, ordered findings supplied by the target. Empty for a local abort.
+        detail: Vec<String>,
     },
     /// The node's runtime or the agent's actor stopped while the call ran.
     #[error("stopped")]
@@ -100,7 +102,7 @@ impl From<NodeError> for CoreError {
             NodeError::Runtime(error) => Self::RuntimeHost {
                 detail: error.to_string(),
             },
-            NodeError::MoveAborted { reason, .. } => Self::MoveAborted { reason },
+            NodeError::MoveAborted { reason, detail } => Self::MoveAborted { reason, detail },
             NodeError::Refused(reason) => Self::Refused { reason },
             // The node store holds a membership log start cannot use: a store problem for the host.
             NodeError::Membership(detail) => Self::Store {

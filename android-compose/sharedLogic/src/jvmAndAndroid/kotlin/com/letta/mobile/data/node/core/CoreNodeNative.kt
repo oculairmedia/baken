@@ -1,6 +1,7 @@
 package com.letta.mobile.data.node.core
 
 import com.letta.mobile.core.ffi.GenesisRequest
+import com.letta.mobile.core.ffi.NodeBindings
 import com.letta.mobile.core.ffi.NodeClass
 import com.letta.mobile.core.ffi.NodeOptions
 import com.letta.mobile.core.ffi.Transport
@@ -29,7 +30,7 @@ interface CoreNodeNative {
 /**
  * What kind of node a platform runs: its [nodeClass], the [appVersion] node.info reports, the core's
  * [workerThreads], and the [signals] its platform hooks forward. The default transport listens on loopback only.
- * The desktop supplies its [runtime] and a light node uses [NoRuntimeHost].
+ * The desktop supplies its [runtime] and a light node uses [NoRuntimeHost]. Explicit [bindings] replace the runtime defaults.
  */
 class CoreNodeSpec(
     val nodeClass: NodeClass,
@@ -37,6 +38,7 @@ class CoreNodeSpec(
     val workerThreads: UInt,
     val signals: PlatformSignals,
     val runtime: CoreNodeRuntime? = null,
+    val bindings: NodeBindings? = null,
 )
 
 /**
@@ -78,6 +80,7 @@ class BakenCoreNative internal constructor(
             membershipOps = listOf(genesis.envelope),
             tickMs = TICK_MS,
             watchDebounceMs = WATCH_DEBOUNCE_MS,
+            bindings = spec.bindings ?: spec.runtime?.localBindings?.invoke(),
         )
         return UniffiCoreNode.create(
             options,

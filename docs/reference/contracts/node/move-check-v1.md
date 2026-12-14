@@ -8,7 +8,7 @@ Each method has its own directory under docs/reference/contracts with `request-v
 | Method | Params | Result |
 |---|---|---|
 | `node.placement.get` | `{agent_id}` | `{placement: {agent_id, holder_node_id: hex or null, epoch: {n, claimant}, state, retry_after_ms?}, gate, node_id}`; `placement: null` when this node has no log for the agent |
-| `node.agent.adopt` | `{agent_id}` | `{node_id, epoch}`: `create_agent` with this node as holder. Refused `already_held` when a log exists |
+| `node.agent.adopt` | `{agent_id}` | `{node_id, epoch}`: `create_agent` with this node as holder. Refused `already_held` for an existing log except when completing an interrupted local genesis |
 | `node.agent.move` | `{agent_id, target_node_id}` | `{epoch}` once the target opened its epoch. Errors: `move_aborted {reason, detail: [string]}` (reason is placement-v1's abort name; detail carries a refusal's list), `not_holder`, `unknown_target` |
 
 - NC-1 All three answer `core_off` when the node runs without the core.

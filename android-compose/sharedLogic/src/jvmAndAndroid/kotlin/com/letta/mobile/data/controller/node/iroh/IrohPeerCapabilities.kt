@@ -171,6 +171,7 @@ object IrohPeerCapabilities {
      * classified here (and in the ownership matrix).
      */
     fun forAdminMethod(method: String): String = when {
+        method == "node.placement.get" || method == "node.agent.adopt" || method == "node.agent.move" -> ADMIN_FULL
         method in NOTEBOOK_METHODS -> NOTEBOOK_AUTHENTICATED
         method == NodeInfoWire.METHOD -> PEER_AUTHENTICATED
         method == CanvasMountWire.RESOLVE || method == CanvasMountWire.CANDIDATES -> CANVAS_MOUNT_READ

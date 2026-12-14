@@ -55,7 +55,7 @@ class IrohNodeConnectionPlacementGateTest {
     private class PlacementCore(var answer: () -> PlacementStatus?) : CoreNodeAgentControl {
         override suspend fun placement(agent: AgentId): PlacementStatus? = answer()
         override suspend fun createAgent(agent: AgentId): Unit = unused()
-        override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): Unit = unused()
+        override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong = unused()
 
         private fun unused(): Nothing =
             throw UnsupportedOperationException("the placement gate reads placement only")
