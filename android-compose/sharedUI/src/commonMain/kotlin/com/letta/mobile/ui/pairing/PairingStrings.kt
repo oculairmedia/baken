@@ -257,6 +257,9 @@ object PairingTags {
     const val REVOKE_ALL_CONFIRM = "pairing_revoke_all_confirm"
     const val AGENT_SCOPE_NOTE = "pairing_agent_scope_note"
 
+    /** The "Pair a device" shell module, the workspace's view of the shared inviter. */
+    const val SHELL_MODULE = "pairing_shell_module"
+
     fun agentOption(id: String) = "pairing_agent_$id"
 
     fun chosenAgent(id: String) = "pairing_chosen_agent_$id"

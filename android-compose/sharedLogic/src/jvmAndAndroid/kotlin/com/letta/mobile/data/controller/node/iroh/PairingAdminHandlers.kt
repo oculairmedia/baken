@@ -60,7 +60,10 @@ object PairingAdminHandlers {
     fun register(router: AdminRpcRouter, pairing: IrohPairingService?, qrConfig: PairingQrConfig?) {
         if (pairing == null) return
         val qr = QrMinting(qrConfig)
-        router.register("pair.invite.create") { params -> createInvite(pairing, qr, params) }
+        router.register("pair.invite.create") { params ->
+            if (qrConfig?.readyToInvite?.invoke() == false) adminError("pairing_unavailable: node is not reachable yet")
+            createInvite(pairing, qr, params)
+        }
         router.register("pair.invite.list") { _ -> json.encodeToJsonElement(pairing.listInvites().map(::inviteSummary)) }
         router.register("pair.invite.revoke") { params ->
             val id = params.requireString("invite_id")

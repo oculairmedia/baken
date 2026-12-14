@@ -128,16 +128,24 @@ class PairInviteSession(
     }
 
     private suspend fun reload() {
-        val devices = repository.pairedDevices()
+        val displayed = _state.value.invite
+        // Read devices second so a redemption between the reads cannot look like a cancellation.
         val pending = repository.pendingInvites()
+        val devices = repository.pairedDevices()
+        val stillPending = pending.any { it.inviteId == displayed?.inviteId }
         _state.update { current ->
-            val newcomer = current.invite?.let { devices.firstOrNull { it.nodeId !in knownAtMint } }
+            // Ignore a response that started before the user replaced or dismissed the code.
+            if (current.invite !== displayed) return@update current
+            val newcomer = displayed?.takeUnless { stillPending }?.let { devices.firstOrNull { it.nodeId !in knownAtMint } }
+            val withdrawn = displayed != null && displayed.inviteId.isNotBlank() && !stillPending && displayed.expiresAtMs > clock()
+            val clear = withdrawn || newcomer != null
             current.copy(
                 devices = devices,
                 pending = pending,
                 accepted = newcomer ?: current.accepted,
-                invite = if (newcomer != null) null else current.invite,
-                qr = if (newcomer != null) null else current.qr,
+                invite = if (clear) null else current.invite,
+                qr = if (clear) null else current.qr,
+                cancelled = current.cancelled || (withdrawn && newcomer == null),
             )
         }
     }

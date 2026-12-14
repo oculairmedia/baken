@@ -10,4 +10,7 @@ class PairingQrConfig(
     val signer: PairQrSigner,
     val nodeIdHex: String,
     val dialHint: () -> String? = { null },
-)
+) {
+    /** Embedded nodes serve their local shell before their peer endpoint is dialable. */
+    internal var readyToInvite: () -> Boolean = { true }
+}

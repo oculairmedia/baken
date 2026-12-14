@@ -132,6 +132,22 @@ class PairingAdminHandlersTest {
     // letta-mobile-gw0h1: pair.invite.create QR extension.
     // -----------------------------------------------------------------
     @Test
+    fun theLocalShellCannotIssueInvitesUntilThePeerEndpointIsReady() = runTest {
+        val pairing = IrohPairingService(InMemoryPairedPeerStore())
+        val router = AdminRpcRouter()
+        var bound = false
+        val config = PairingQrConfig(FixedSigner("test-signature"), nodeId).apply { readyToInvite = { bound } }
+        PairingAdminHandlers.register(router, pairing, config)
+        val create = "pair.invite.create"
+        assertTrue(dispatch(router, create, emptyMap()).contains("pairing_unavailable"))
+        assertTrue(dispatch(router, create, mapOf("qr" to true)).contains("pairing_unavailable"))
+        assertTrue(pairing.listInvites().isEmpty())
+        bound = true
+        assertNotNull(qrValueOf(parseSuccess(dispatch(router, create, mapOf("qr" to true)))))
+        assertEquals(1, pairing.listInvites().size)
+    }
+
+    @Test
     fun qrFalseOmitsQrInvite() = runTest {
         val r = router(pairedService(), NoOpPairQrSigner, "deadbeef".repeat(8))
         val resp = dispatch(r, "pair.invite.create", mapOf("name" to "no-qr"))

@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +39,8 @@ import kotlinx.coroutines.sync.withLock
  * @property appServer leases the App Server the node supervises; null runs the node without one.
  * @property placement the Rust core's gate every turn input passes (node-protocol-v1 N-4.6a); open when the host runs
  *   no core.
+ * @property peers who reaches the node besides the shell in this process. [EmbeddedNodePeers.Paired] needs
+ *   [NodeConfig.endpoint]'s `secretKeyPath`: the node's own, stable identity.
  */
 class EmbeddedNodeSpec(
     val config: () -> NodeConfig,
@@ -45,6 +48,7 @@ class EmbeddedNodeSpec(
     val tools: () -> ExternalToolRegistry,
     val appServer: suspend () -> LocalAppServerLease?,
     val placement: AgentPlacementGate = AgentPlacementGate.Open,
+    val peers: EmbeddedNodePeers = EmbeddedNodePeers.None,
 )
 
 /**
@@ -55,8 +59,12 @@ class EmbeddedNodeSpec(
  * The node starts on the first dial and lives in generations: each generation is one [NodeComposition] over one App
  * Server lease, started in a child of [scope]. [restart] ends the current generation, which loses every link to it, so
  * attached shells redial and the next dial starts a fresh generation (a restarted App Server listens on a new port and
- * token, which a running node cannot follow). Nothing binds an Iroh endpoint here: remote peers reach a node through
- * its Iroh endpoint, which a host binds separately when it offers one.
+ * token, which a running node cannot follow).
+ *
+ * With [EmbeddedNodeSpec.peers] at [EmbeddedNodePeers.Paired] each generation also offers the node to the person's
+ * paired devices: once it serves this process it binds its Iroh endpoint in the background (the shell never waits on
+ * the network), admits paired devices and devices redeeming an invite, and shuts the endpoint down when it ends. The
+ * shell here is the node's admin, so it mints the invites and revokes the devices.
  */
 class EmbeddedNodeHost(
     private val spec: EmbeddedNodeSpec,
@@ -134,15 +142,19 @@ class EmbeddedNodeHost(
     private suspend fun compose(generationScope: CoroutineScope, lease: LocalAppServerLease?): InProcessNodeCarrier {
         val config = spec.config()
         val node = NodeComposition(config, spec.ports, generationScope)
-        val endpoint = node.endpoint(NodeEndpointParts(authPolicy = IrohAuthPolicy.PairedPeersOnly, placement = spec.placement))
+        val peering = if (spec.peers == EmbeddedNodePeers.Paired) EmbeddedNodePeering.forNode(config, spec.ports.log) else null
+        val endpoint = node.endpoint(peering.endpointParts(spec.placement))
         val tools = spec.tools()
         val connection = lease?.let { node.connect(it, tools) } ?: node.connect(null as AppServerEndpoint?, tools)
+        val voiceMemoryDir = config.admin.localBackendDir?.let(::File)
         node.installAdminRpc(
             endpoint = endpoint,
             connection = connection,
-            extras = NodeAdminExtras(voiceMemoryDir = config.admin.localBackendDir?.let(::File)),
+            extras = peering?.adminExtras(voiceMemoryDir) ?: NodeAdminExtras(voiceMemoryDir = voiceMemoryDir),
         )
         node.startLocal(endpoint, connection)
+        // Paired devices come after this process: binding waits on the network, and the shell must not.
+        peering?.let { generationScope.launch { it.offer(node, endpoint) } }
         return node.inProcessCarrier(endpoint, NODE_IDENTITY)
     }
 
@@ -158,3 +170,7 @@ class EmbeddedNodeHost(
         val NODE_IDENTITY: NodePeerIdentity = NodePeerIdentity("local-node")
     }
 }
+
+/** The same turn admission gate applies before and after the node is offered to paired devices. */
+internal fun EmbeddedNodePeering?.endpointParts(placement: AgentPlacementGate): NodeEndpointParts =
+    NodeEndpointParts(authPolicy = IrohAuthPolicy.PairedPeersOnly, pairingService = this?.pairing, placement = placement)

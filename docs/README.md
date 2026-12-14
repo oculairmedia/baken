@@ -288,6 +288,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [\`cron.resume\` v1](reference/contracts/cron.resume/control-v1.md)
 
+### reference/contracts/embedded-node-peering
+
+- [Embedded node peering v1: a desktop's node offered to its paired devices](reference/contracts/embedded-node-peering/embedded-node-peering-v1.md)
+
 ### reference/contracts/feed.subscribe
 
 - [feed.subscribe: conversation feed v1](reference/contracts/feed.subscribe/feed-v1.md)

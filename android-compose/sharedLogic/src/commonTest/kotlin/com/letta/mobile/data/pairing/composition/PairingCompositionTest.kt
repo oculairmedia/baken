@@ -57,6 +57,7 @@ class PairingCompositionTest {
         val saved = mutableListOf<PairedHost>()
         val calls = mutableListOf<String>()
         val encoded = mutableListOf<String>()
+        private var pending = JsonArray(emptyList())
 
         override suspend fun loadIdentityKey(): ByteArray = identityFailure?.let { throw it } ?: key
 
@@ -70,7 +71,11 @@ class PairingCompositionTest {
                     put("pair_link", "meridian://pair?qr=letta-qr-v1.x")
                     put("invite_id", "inv-1")
                     put("expires_at_ms", now + params["ttl_ms"]!!.jsonPrimitive.long)
+                }.also { invite ->
+                    val summary = buildJsonObject { put("invite_id", invite.getValue("invite_id")) }
+                    pending = JsonArray(listOf(summary))
                 }
+                "pair.invite.list" -> pending
                 else -> JsonArray(emptyList())
             }
         }
@@ -114,6 +119,7 @@ class PairingCompositionTest {
         assertTrue("pair.invite.create" in ports.calls, "minted over the admin_rpc port: ${ports.calls}")
         assertEquals(listOf("meridian://pair?qr=letta-qr-v1.x"), ports.encoded)
         assertEquals(1_000L + PairInviteRequest.DEFAULT_TTL_MS, session.state.value.invite?.expiresAtMs)
+        assertEquals("inv-1", session.state.value.pending.single().inviteId)
     }
 
     @Test

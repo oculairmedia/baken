@@ -43,6 +43,7 @@ import com.letta.mobile.ui.shell.workspace.LettaShellWorkspaceHost
 import com.letta.mobile.ui.shell.workspace.LettaShellWorkspaceSlots
 import com.letta.mobile.ui.shell.workspace.LettaShellWorkspaceState
 import com.letta.mobile.ui.shell.workspace.LocalShellTaskRegistry
+import com.letta.mobile.ui.shell.workspace.LocalShellPairing
 import com.letta.mobile.ui.shell.workspace.ShellWindowChrome
 import com.letta.mobile.ui.shell.workspace.ShellWorkspaceDrawer
 import com.letta.mobile.ui.shell.workspace.ShellWorkspaceEvents
@@ -85,6 +86,7 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
         com.letta.mobile.ui.runtime.LocalAgentDefaults provides context.core.agentDefaults,
         LocalReducedMotion provides layout.reducedMotion,
         LocalShellTaskRegistry provides context.panels.subagents.repository,
+        LocalShellPairing provides desktopPairingBindings(context, frame),
         com.letta.mobile.ui.shell.workspace.LocalSharedNotebooks provides context.core.bootstrap.dataBindings.sharedNotebooks,
     ) {
         PlainContextMenus(enabled = Platform.Current == Platform.Windows && !nativeContextMenusActive()) {
@@ -130,22 +132,20 @@ private fun rememberDesktopShortcuts(context: DesktopShellContext, frame: Deskto
     val currentConversation by rememberUpdatedState(frame.chatState.selectedConversationId)
     val agentIds by rememberUpdatedState(frame.focus.railAgents.map { it.first })
     val currentAgent by rememberUpdatedState(frame.focus.selectedAgentId)
-    val router = context.router
-    val navigator = context.navigator
     val actions = ShortcutActions(
         overlays = context.overlays,
-        navigate = { destination -> navigator.navigate(destination) },
+        navigate = { destination -> context.navigator.navigate(destination) },
         toggleSidebar = { layout.dispatch(ShellLayoutEvent.ToggleSidebar) },
         lists = ShortcutLists(
             conversations = ShortcutStepping(
                 ids = { conversationIds },
                 current = { currentConversation },
-                open = { router.openConversation(ConversationId(it)) },
+                open = { context.router.openConversation(ConversationId(it)) },
             ),
             agents = ShortcutStepping(
                 ids = { agentIds },
                 current = { currentAgent },
-                open = { router.openAgent(AgentId(it)) },
+                open = { context.router.openAgent(AgentId(it)) },
             ),
         ),
     )

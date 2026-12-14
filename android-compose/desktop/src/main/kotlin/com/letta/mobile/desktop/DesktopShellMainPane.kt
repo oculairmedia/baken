@@ -18,6 +18,7 @@ import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.data.subagents.visibleRunningCount
 import com.letta.mobile.desktop.agent.agentEditorHost
+import com.letta.mobile.ui.pairing.InstallAndPairBindings
 import com.letta.mobile.ui.pairing.composition.installAndPairBindings
 import com.letta.mobile.ui.shell.workspace.ShellCanvasOwner
 import com.letta.mobile.ui.chat.session.ChatHostCommand
@@ -177,18 +178,20 @@ private fun desktopSettingsInputs(context: DesktopShellContext, frame: DesktopSh
         nucleus = nucleusState,
         localRuntimeProvider = core.localConfig.providerState,
         localBackendDirectory = core.localConfig.directoryState,
-        pairing = installAndPairBindings(
-            com.letta.mobile.desktop.pairing.DesktopPairingPorts(core.bootstrap.applyConfig, core.bootstrap.bootstrapState.pairingRpc),
-            com.letta.mobile.desktop.pairing.DesktopPairingShell(
-                frame.focus.rosterAgents,
-                context.navigator,
-                com.letta.mobile.ui.share.rememberDesktopInviteShareLauncher(
-                    core.chatScope,
-                    com.letta.mobile.ui.pairing.PairingStrings.INVITE_TITLE,
-                ),
-            ),
-        ),
+        pairing = desktopPairingBindings(context, frame),
         localRuntime = core.localConfig.runtime,
+    )
+}
+
+/** Shared by Settings and the shell module over the node this desktop is attached to. */
+@Composable
+internal fun desktopPairingBindings(context: DesktopShellContext, frame: DesktopShellFrame): InstallAndPairBindings {
+    val core = context.core
+    val title = com.letta.mobile.ui.pairing.PairingStrings.INVITE_TITLE
+    val share = com.letta.mobile.ui.share.rememberDesktopInviteShareLauncher(core.chatScope, title)
+    return installAndPairBindings(
+        com.letta.mobile.desktop.pairing.DesktopPairingPorts(core.bootstrap.applyConfig, core.bootstrap.bootstrapState.pairingRpc),
+        com.letta.mobile.desktop.pairing.DesktopPairingShell(frame.focus.rosterAgents, context.navigator, share),
     )
 }
 
