@@ -74,11 +74,13 @@ the bind address:
 - Address lookup is iroh 1.5's own: `PkarrPublisher::n0_dns()`, `PkarrResolver::n0_dns()` and
   `DnsAddressLookup::n0_dns()` (what `presets::N0` installs). The publisher keeps iroh's default filter, so it publishes
   the node's **home relay only, never its IP addresses**. A peer dialled by NodeId alone (`NodeAddr::new(id)`) is
-  therefore found through its relay, and iroh then holepunches to a direct path. With relays off there is nothing to
-  publish, so a NodeId-only dial needs the peer to have a relay.
-- LAN mDNS is not in iroh 1.5.0 itself; it lives in separate crates (`iroh-mdns-address-lookup`, and the Kotlin side's
-  binding uses `iroh-mdns-peer-lookup`). The Rust carrier does not enable mDNS yet: it should use the same lookup as the
-  Kotlin binding so the two find each other, which is a follow-up.
+  therefore found through its relay, and iroh then holepunches to a direct path. With relays off the pkarr publisher stays off.
+- A networked endpoint also uses `iroh-mdns-peer-lookup` 0.1.2, the DNS-SD format used by the Kotlin
+  binding patch (`_irohv1._udp.local.`, z-base-32 endpoint ID, SRV and address records, and binary TXT
+  address extras). Listeners announce on the LAN. Dial-only endpoints resolve known IDs without advertising.
+  A same-LAN peer can therefore dial by ID with relays disabled. A multicast setup failure or a timeout
+  after one second leaves the other lookups available. A loopback bind never opens multicast.
+  Resolution supplies addresses only. The endpoint identity and the node's access policy still apply.
 - `IrohNode::addr()` returns the NodeId, the direct addresses and the first home relay. On an unspecified bind the
   direct addresses are the host's interface addresses with the bound port (never `0.0.0.0`; loopback only when the host
   has no other interface). `IrohNode::bind` waits, bounded, for both before it returns: up to 3 s for the first
@@ -114,10 +116,12 @@ scripts/iroh_two_machine.sh test '<peer text>'      # the env-gated cargo test, 
 The cargo test is `core-carrier-iroh/tests/two_machine.rs::a_remote_node_answers_by_address_and_by_node_id_alone`; it
 runs only when `BAKEN_TWO_MACHINE_PEER` is set (`BAKEN_TWO_MACHINE_TOKEN` overrides the default token). The NodeId-only
 step needs internet on both machines (n0's relays and pkarr service); the by-address step needs only a LAN route.
-`--relays none` on both sides limits the check to direct addresses. The same file's other tests run in CI with no
+`--relays none` on both sides limits the example to direct addresses. For the two-machine test, start
+the listener with `--relays none` and set `BAKEN_TWO_MACHINE_LAN_ONLY=1` alongside `BAKEN_TWO_MACHINE_PEER`.
+The second dial starts with the ID alone and must establish a direct path without a relay. The same file's other tests run in CI with no
 internet: two endpoints bound to `0.0.0.0` with relays off connect over the interface addresses `addr()` returns, and a
 loopback endpoint fails a NodeId-only dial as `Unreachable`. The lookup gate itself is covered by core-carrier-iroh's
-unit tests, which count the endpoint's address lookup services: none on a loopback bind, the resolver and DNS lookup on
+unit tests, which count the endpoint's address lookup services: none on a loopback bind, the resolver, DNS and LAN lookup on
 a `0.0.0.0` bind with relays off, and the publisher as well once relays are on.
 
 ## In-process carrier

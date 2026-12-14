@@ -48,8 +48,7 @@ async fn an_unspecified_bind_reports_interface_addresses_and_is_dialled_over_the
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_loopback_endpoint_cannot_be_dialled_by_a_bare_node_id() {
-    // Nothing publishes with relays off, so this holds whatever the lookup gate does; the gate
-    // itself is guarded by the lib's `bind_endpoint_tests`, which count the lookup services.
+    // Loopback endpoints neither announce nor resolve on the LAN.
     let node = bind("127.0.0.1:0", &[], health_node(None)).await;
     let shell = bind("127.0.0.1:0", &[], Protocols::none()).await;
     let bare = NodeAddr::new(node.id());
@@ -87,7 +86,12 @@ async fn a_remote_node_answers_by_address_and_by_node_id_alone() {
 /// One check from a new dialler, so the NodeId-only check cannot reuse the address an earlier
 /// check's endpoint learned and has to go through the address lookup.
 async fn dial_from_a_fresh_endpoint(target: &NodeAddr, token: &str) -> Result<(), String> {
-    let dialler = bind("0.0.0.0:0", &[], Protocols::none()).await;
+    let relays: &[&str] = if std::env::var("BAKEN_TWO_MACHINE_LAN_ONLY").as_deref() == Ok("1") {
+        &[NO_RELAYS]
+    } else {
+        &[]
+    };
+    let dialler = bind("0.0.0.0:0", relays, Protocols::none()).await;
     let outcome = auth_and_health(&dialler.carrier(), target, token).await;
     dialler.shutdown().await;
     outcome
