@@ -1,12 +1,16 @@
 package com.letta.mobile.data.transport.iroh
 
+import com.letta.mobile.data.transport.iroh.steering.IrohTurnSteeringOutcome
+
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.runtime.delivery.ActiveTurnInputSubmission
 import com.letta.mobile.data.runtime.AppServerTurnEngine
 import com.letta.mobile.data.runtime.TurnRuntimeKey
 import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.runtime.BackendId
-import com.letta.mobile.runtime.ConversationId
+import com.letta.mobile.runtime.ConversationId as RuntimeConversationId
 import com.letta.mobile.runtime.RuntimeEventDraft
 import com.letta.mobile.runtime.RuntimeId
 import com.letta.mobile.runtime.TurnCommand
@@ -36,11 +40,7 @@ internal class IrohTurnDispatcher(
     private val emitDraft get() = dependencies.emitDraft
     private val currentGeneration get() = dependencies.currentGeneration
 
-    /**
-     * False when [submission]'s conversation already has a turn. That is not a
-     * failure: the send coordinator queues the message behind the running turn, so no error or
-     * failed terminal is published for it.
-     */
+    /** Busy admission remains a coordinator-owned queue decision. */
     fun submit(submission: IrohTurnSubmission): Boolean {
         val turn = admit(submission) ?: return false
         reportConcurrentTurns(turn)
@@ -65,6 +65,107 @@ internal class IrohTurnDispatcher(
                 null
             }
         }
+    }
+
+    /**
+     * Offers plain user text to an existing local turn without registering another Iroh turn.
+     * This is intentionally separate from [submit]: callers retain the explicit outcome and decide
+     * whether they may queue, surface an error, or wait for lifecycle evidence.
+     */
+    internal suspend fun steerActiveTurn(
+        agentId: AgentId,
+        conversationId: ConversationId,
+        input: TurnInput.UserMessage,
+    ): IrohTurnSteeringOutcome = steerActiveTurn(
+        IrohTurnSubmission(
+            agentId = agentId.value,
+            conversationId = conversationId.value,
+            input = input,
+        ),
+    )
+
+    private suspend fun steerActiveTurn(submission: IrohTurnSubmission): IrohTurnSteeringOutcome =
+        prepareSteering(submission)?.let { preparation ->
+            steerCaptured(preparation.first, preparation.second, submission)
+        } ?: refusedSteeringOutcome(submission)
+
+    private fun prepareSteering(submission: IrohTurnSubmission): Pair<IrohActiveTurn, Long>? {
+        val activeTurn = registry.getActiveTurn(IrohConversationId(submission.conversationId)) ?: return null
+        return if (
+            submission.input.contentPartsJson == null &&
+            activeTurn.agentId == submission.agentId &&
+            !activeTurn.stopRequested
+        ) activeTurn to currentGeneration() else null
+    }
+
+    private fun refusedSteeringOutcome(submission: IrohTurnSubmission): IrohTurnSteeringOutcome {
+        val activeTurn = registry.getActiveTurn(IrohConversationId(submission.conversationId))
+        return when {
+            submission.input.contentPartsJson != null -> IrohTurnSteeringOutcome.UnsupportedAttachment
+            activeTurn == null -> IrohTurnSteeringOutcome.NotActive("no_active_turn")
+            activeTurn.agentId != submission.agentId -> IrohTurnSteeringOutcome.WrongAgent
+            activeTurn.stopRequested -> IrohTurnSteeringOutcome.Cancelling
+            else -> IrohTurnSteeringOutcome.NotActive("active_turn_is_stale")
+        }
+    }
+
+    private suspend fun steerCaptured(
+        turn: IrohActiveTurn,
+        generation: Long,
+        submission: IrohTurnSubmission,
+    ): IrohTurnSteeringOutcome = try {
+        submitToCapturedTurn(turn, generation, submission, ready())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: IllegalStateException) {
+        IrohTurnSteeringOutcome.ReadyFailed(failure.message ?: failure.toString())
+    }
+
+    private suspend fun submitToCapturedTurn(
+        turn: IrohActiveTurn,
+        generation: Long,
+        submission: IrohTurnSubmission,
+        handle: IrohConnectionHandle,
+    ): IrohTurnSteeringOutcome {
+        val owner = AgentId(submission.agentId)
+        if (!isCurrentSteeringOwner(turn, generation, owner)) {
+            return IrohTurnSteeringOutcome.NotActive("active_turn_is_stale")
+        }
+        val engine = handle.turnEngine ?: return IrohTurnSteeringOutcome.EngineUnavailable
+        val command = IrohTurnDispatch(turn, submission.input).command(handle.sessionId)
+        val target = engine.captureActiveTurnInputTarget(command)
+            ?: return IrohTurnSteeringOutcome.NotActive("engine_has_no_active_turn")
+        return submitToCurrentCapture(engine, command, target, turn, generation, owner)
+    }
+
+    private suspend fun submitToCurrentCapture(
+        engine: AppServerTurnEngine,
+        command: TurnCommand,
+        target: com.letta.mobile.data.runtime.delivery.ActiveTurnInputTarget,
+        turn: IrohActiveTurn,
+        generation: Long,
+        agentId: AgentId,
+    ): IrohTurnSteeringOutcome = when {
+        !isCurrentSteeringOwner(turn, generation, agentId) -> IrohTurnSteeringOutcome.NotActive("active_turn_is_stale")
+        turn.stopRequested -> IrohTurnSteeringOutcome.Cancelling
+        else -> when (val result = engine.submitInputToActiveTurn(command, target)) {
+            is ActiveTurnInputSubmission.Accepted -> IrohTurnSteeringOutcome.Accepted
+            is ActiveTurnInputSubmission.Unacknowledged -> IrohTurnSteeringOutcome.Unacknowledged(result.reason)
+            is ActiveTurnInputSubmission.NotActive -> IrohTurnSteeringOutcome.NotActive(result.reason)
+            is ActiveTurnInputSubmission.Rejected -> IrohTurnSteeringOutcome.Rejected(result.failure.failureReason)
+        }
+    }
+
+    private fun isCurrentSteeringOwner(
+        turn: IrohActiveTurn,
+        generation: Long,
+        agentId: AgentId,
+    ): Boolean {
+        val token = turn.token
+        return currentGeneration() == generation &&
+            turn.token == token &&
+            turn.agentId == agentId.value &&
+            registry.getActiveTurn(token.conversationId) === turn
     }
 
     private fun reportBusyAdmission(
@@ -283,7 +384,7 @@ internal data class IrohTurnDispatch(
         backendId = BackendId("iroh-app-server"),
         runtimeId = RuntimeId("iroh:$sessionId"),
         agentId = AgentId(agentId),
-        conversationId = ConversationId(conversationId),
+        conversationId = RuntimeConversationId(conversationId),
         input = input,
     )
 }
