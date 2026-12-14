@@ -43410,6 +43410,7 @@ public final class com/letta/mobile/data/pairing/PairingFlow {
 	public synthetic fun <init> (Lcom/letta/mobile/data/pairing/PairingRedeemer;Lcom/letta/mobile/data/pairing/PairedHostStore;Ljava/lang/String;Lkotlin/jvm/functions/Function0;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun cancel ()V
 	public final fun confirm (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun expectNearbyHost-No5uszk (Ljava/lang/String;)V
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun reset ()V
 	public final fun retry (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -43607,6 +43608,7 @@ public final class com/letta/mobile/data/pairing/composition/PairingComposition 
 	public final fun inviteSession (Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/pairing/PairInviteSession;
 	public final fun joinApproval (Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;)Lcom/letta/mobile/data/pairing/join/machine/JoinApproval;
 	public final fun joinFlow ()Lcom/letta/mobile/data/pairing/PairingFlow;
+	public final fun nearbyHostDiscovery ()Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscovery;
 	public final fun nowMs ()J
 	public final fun selfNodeId (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -43620,10 +43622,15 @@ public abstract interface class com/letta/mobile/data/pairing/composition/Pairin
 	public abstract fun getAdminRpc ()Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;
 	public abstract fun getDeviceName ()Ljava/lang/String;
 	public abstract fun getHostStore ()Lcom/letta/mobile/data/pairing/PairedHostStore;
+	public fun getNearbyHostDiscovery ()Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryPort;
 	public abstract fun getNetwork ()Lcom/letta/mobile/data/pairing/composition/PairingNetwork;
 	public abstract fun getQrEncoder ()Lcom/letta/mobile/data/pairing/QrEncoder;
 	public abstract fun loadIdentityKey (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun nowMs ()J
+}
+
+public final class com/letta/mobile/data/pairing/composition/PairingPorts$DefaultImpls {
+	public static fun getNearbyHostDiscovery (Lcom/letta/mobile/data/pairing/composition/PairingPorts;)Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryPort;
 }
 
 public final class com/letta/mobile/data/pairing/composition/RelayPairingNetwork : com/letta/mobile/data/pairing/composition/PairingNetwork {
@@ -44296,6 +44303,108 @@ public final class com/letta/mobile/data/pairing/join/machine/PhoneApproveState$
 	public final fun getRequest ()Lcom/letta/mobile/data/pairing/join/JoinRequest;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/pairing/nearby/NearbyHost {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-q_ivACk ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy-s8TOfBE (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/pairing/nearby/NearbyHost;
+	public static synthetic fun copy-s8TOfBE$default (Lcom/letta/mobile/data/pairing/nearby/NearbyHost;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/pairing/nearby/NearbyHost;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDialAddress ()Ljava/lang/String;
+	public final fun getPeer-q_ivACk ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/pairing/nearby/NearbyHostDiscovery {
+	public static final field Companion Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscovery$Companion;
+	public static final field MAX_CANDIDATES I
+	public static final field MAX_SEARCH_MS I
+	public static final field MIN_SEARCH_MS I
+	public fun <init> (Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryPort;)V
+	public final fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun next (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun search (ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun select-d-y-eOs (Ljava/lang/String;)Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState;
+}
+
+public final class com/letta/mobile/data/pairing/nearby/NearbyHostDiscovery$Companion {
+}
+
+public abstract interface class com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryEvent {
+}
+
+public final class com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryEvent$Discovered : com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryEvent {
+	public fun <init> (Lcom/letta/mobile/data/pairing/nearby/NearbyHost;)V
+	public final fun component1 ()Lcom/letta/mobile/data/pairing/nearby/NearbyHost;
+	public final fun copy (Lcom/letta/mobile/data/pairing/nearby/NearbyHost;)Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryEvent$Discovered;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryEvent$Discovered;Lcom/letta/mobile/data/pairing/nearby/NearbyHost;ILjava/lang/Object;)Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryEvent$Discovered;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHost ()Lcom/letta/mobile/data/pairing/nearby/NearbyHost;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryEvent$Expired : com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryEvent {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-q_ivACk ()Ljava/lang/String;
+	public final fun copy-d-y-eOs (Ljava/lang/String;)Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryEvent$Expired;
+	public static synthetic fun copy-d-y-eOs$default (Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryEvent$Expired;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryEvent$Expired;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPeer-q_ivACk ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryPort {
+	public abstract fun startSearch (ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState {
+}
+
+public final class com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState$Idle : com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState {
+	public static final field INSTANCE Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState$Idle;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState$Searching : com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState {
+	public fun <init> (Ljava/util/List;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;)Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState$Searching;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState$Searching;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState$Searching;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHosts ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState$Selected : com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState {
+	public fun <init> (Lcom/letta/mobile/data/pairing/nearby/NearbyHost;)V
+	public final fun component1 ()Lcom/letta/mobile/data/pairing/nearby/NearbyHost;
+	public final fun copy (Lcom/letta/mobile/data/pairing/nearby/NearbyHost;)Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState$Selected;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState$Selected;Lcom/letta/mobile/data/pairing/nearby/NearbyHost;ILjava/lang/Object;)Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState$Selected;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getHost ()Lcom/letta/mobile/data/pairing/nearby/NearbyHost;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState$Unavailable : com/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState {
+	public static final field INSTANCE Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryState$Unavailable;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/pairing/nearby/NearbyHostDiscoverySubscription {
+	public abstract fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun next (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/pairing/status/PairEndpoint {

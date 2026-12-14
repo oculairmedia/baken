@@ -5,6 +5,7 @@ import com.letta.mobile.data.model.Agent
 import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.pairing.PairedHostStore
 import com.letta.mobile.data.pairing.QrEncoder
+import com.letta.mobile.data.pairing.nearby.nativeNearbyDiscovery
 import com.letta.mobile.data.pairing.composition.IrohPairingNetwork
 import com.letta.mobile.data.pairing.composition.PairingNetwork
 import com.letta.mobile.data.pairing.composition.PairingPorts
@@ -30,6 +31,7 @@ internal class DesktopPairingPorts(
     override suspend fun loadIdentityKey(): ByteArray = DesktopIrohIdentity.loadOrCreate()
 
     override val network: PairingNetwork = IrohPairingNetwork()
+    override val nearbyHostDiscovery = nativeNearbyDiscovery
 
     override val hostStore = PairedHostStore { host ->
         applyConfig(

@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "_contract": "nearby-join-request-v1 §11",
+  "protocol": "meridian/join-request/1",
+  "transport": {
+    "requesterInitiated": true,
+    "target": "pairing-enabled host",
+    "hostOutboundJoinProtocol": "meridian/join/1",
+    "hostOutboundDiscoverySupported": false
+  },
+  "request": {
+    "requestId": "6f6b4a2d-0d3e-4f72-9d2f-0b3c73704911",
+    "requester": {
+      "nodeId": "1111111111111111111111111111111111111111111111111111111111111111",
+      "displayName": "Nearby Browser"
+    },
+    "host": {
+      "nodeId": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    "nonce": "AQIDBAUGBwgJCgsMDQ4PEA",
+    "createdAtSec": 1700000000,
+    "expiresAtSec": 1700000090,
+    "requestedAccess": "desktop"
+  },
+  "ack": {
+    "accepted": true,
+    "requestId": "6f6b4a2d-0d3e-4f72-9d2f-0b3c73704911"
+  },
+  "codecLimits": {
+    "maxRequestBytes": 1024,
+    "maxAckBytes": 256,
+    "maxRequestIdChars": 128
+  },
+  "events": [
+    {
+      "topic": "pair.join.requests",
+      "requestId": "6f6b4a2d-0d3e-4f72-9d2f-0b3c73704911"
+    },
+    {
+      "topic": "pair.join.claim",
+      "requestId": "6f6b4a2d-0d3e-4f72-9d2f-0b3c73704911",
+      "claimantNodeId": "3333333333333333333333333333333333333333333333333333333333333333"
+    }
+  ],
+  "limits": {
+    "maxPending": 8,
+    "maxUnsolicitedPending": 4,
+    "maxPerRequester": 1,
+    "maxPerClaimant": 2,
+    "maxRememberedNonces": 1024,
+    "pendingTtlSec": 120,
+    "nonceBytes": 16
+  },
+  "outcomes": [
+    "queued",
+    "busy",
+    "expired",
+    "replayed",
+    "cancelled",
+    "claimed",
+    "not_allowed"
+  ]
+}
