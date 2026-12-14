@@ -58,11 +58,12 @@ class MoveCheckDriverTest {
         val file = directory.resolve("record.json")
         val report = MoveReport(file)
         val frame = Json.parseToJsonElement(
-            """{"reason":"refused","detail":["I5:private-record:cwd","profile/private-name","private-note"]}""",
+            """{"reason":"refused","detail":["I5:private-record:cwd","profile/private-name","private-note","U:private/"]}""",
         ).jsonObject
         assertFalse(report.step("move_ab") { throw MoveRefusal(frame) })
         val evidence = file.readText()
         assertTrue("refused" in evidence && "I5:cwd" in evidence && "profile" in evidence)
+        assertTrue("U:directory:715dc8493c36579a" in evidence)
         assertFalse("private" in evidence)
         val untrusted = Json.parseToJsonElement("""{"reason":"private"}""").jsonObject
         assertEquals("unknown_refusal", MoveRefusal(untrusted).reason)

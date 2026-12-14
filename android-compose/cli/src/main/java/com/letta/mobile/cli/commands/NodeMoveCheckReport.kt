@@ -1,6 +1,7 @@
 package com.letta.mobile.cli.commands.movecheck
 
 import java.io.File
+import java.security.MessageDigest
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -23,13 +24,26 @@ internal class MoveRefusal(frame: JsonObject) : Exception() {
         val rule = detail.substringBefore(':').takeIf { it in rules }
         val field = detail.substringAfterLast(':').takeIf { it in fields }
         when {
+            rule == "U" -> unclassified(detail.substringAfter(':'))
             rule != null -> listOfNotNull(rule, field).joinToString(":")
             detail.startsWith("profile/") -> "profile"
             else -> "path_or_other"
         }
     }.distinct().sorted()
 
+    // Compare the anonymous segment fingerprints with static filenames in the pinned runtime.
+    private fun unclassified(path: String): String {
+        val hash = MessageDigest.getInstance("SHA-256")
+        val kind = if (path.endsWith('/')) "directory" else "file"
+        val segments = path.trimEnd('/').split('/', limit = MAX_SEGMENTS)
+        return segments.joinToString("/", prefix = "U:$kind:") {
+            hash.digest(it.encodeToByteArray()).toHexString().take(FINGERPRINT_LENGTH)
+        }
+    }
+
     private companion object {
+        const val MAX_SEGMENTS = 6
+        const val FINGERPRINT_LENGTH = 16
         val reasons = setOf(
             "move_aborted", "not_holder", "unknown_target", "core_off", "invalid_params", "refused",
             "prepare_timeout", "quiesce_timeout", "top_up_timeout", "verify_timeout", "checkpoint_failed",
