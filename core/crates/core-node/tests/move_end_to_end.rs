@@ -37,6 +37,8 @@ struct FakeHost {
     specs: Mutex<Vec<AgentRuntime>>,
     // Simulates a new turn starting after quiesce but before checkpoint.
     checkpoint_busy: AtomicBool,
+    busy_once: AtomicBool,
+    quiesce_budgets: Mutex<Vec<Duration>>,
     turn_in_flight: AtomicBool,
     turn_finished: tokio::sync::Notify,
 }
@@ -146,6 +148,13 @@ impl RuntimeHost for FakeHost {
 
     async fn quiesce(&self, agent: &AgentId, timeout: Duration) -> Result<Quiesce, RuntimeError> {
         self.note(format!("quiesce {}", agent.as_str()));
+        self.quiesce_budgets
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(timeout);
+        if self.busy_once.swap(false, Ordering::SeqCst) {
+            return Ok(Quiesce::Busy);
+        }
         if self.turn_in_flight.load(Ordering::SeqCst)
             && tokio::time::timeout(timeout, self.turn_finished.notified())
                 .await
@@ -709,6 +718,38 @@ async fn the_holder_gate_reads_moving_while_a_move_waits_for_the_turn() {
     moved.await.expect("join").expect("move");
     gate_reads(&b.node, &agent, Gate::Active, "B to hold the agent").await;
     gate_reads(&a.node, &agent, Gate::NotHolder, "A to see B's epoch").await;
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+/// An early Busy is transient. This move has a different deadline from the membership policy.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_early_busy_is_polled_again_with_the_remaining_move_budget() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    options.quiesce_timeout_ms = 5_000;
+    a.host.busy_once.store(true, Ordering::SeqCst);
+    a.host.finish_turn();
+    a.node
+        .agent(&agent)
+        .move_to(b.node.id(), options)
+        .await
+        .expect("move after Busy");
+    gate_reads(&b.node, &agent, Gate::Active, "target to hold the agent").await;
+    {
+        let budgets = a
+            .host
+            .quiesce_budgets
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        assert_eq!(budgets.len(), 2);
+        assert!(
+            budgets[0] > Duration::from_millis(1_500),
+            "must honor move options"
+        );
+        assert!(budgets[0] <= Duration::from_secs(5));
+        assert!(budgets[1] <= budgets[0]);
+    }
     a.node.shutdown().await;
     b.node.shutdown().await;
 }

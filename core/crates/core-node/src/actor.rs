@@ -1103,6 +1103,33 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
+    /// The machine owns the deadline. A host can report Busy immediately or use the entire
+    /// remaining interval. An early refusal is retried only on a later actor tick.
+    async fn poll_quiesce(&mut self) -> Option<SourceEvent> {
+        let SourcePhase::Quiescing {
+            deadline_ms: Some(deadline),
+        } = *self.source.as_ref()?.machine.phase()
+        else {
+            return None;
+        };
+        let remaining = deadline.saturating_sub(self.now());
+        if remaining == 0 {
+            return Some(SourceEvent::Tick);
+        }
+        let timeout = Duration::from_millis(remaining);
+        let agent = self.agent.as_ref()?;
+        let host = &self.inner.host;
+        let idle = tokio::time::timeout(timeout, async {
+            matches!(host.quiesce(agent, timeout).await, Ok(Quiesce::Idle))
+                && host.checkpoint(agent).await.is_ok()
+        })
+        .await;
+        if self.now() >= deadline {
+            return Some(SourceEvent::Tick);
+        }
+        matches!(idle, Ok(true)).then_some(SourceEvent::TurnIdle)
+    }
+
     async fn perform_source(&mut self, action: SourceAction) -> Option<SourceEvent> {
         let target = self.source.as_ref()?.target;
         match action {
@@ -1119,21 +1146,7 @@ impl<S: Store + 'static> Actor<S> {
                 );
                 None
             }
-            SourceAction::GateMoving => {
-                // The gate reads `moving` from here (see `drive_source`), so the turn path admits
-                // no new input; wait for the turn in flight.
-                let agent = self.agent.clone()?;
-                let timeout =
-                    Duration::from_millis(self.inner.membership.view().policy().quiesce_timeout_ms);
-                // A failed host checkpoint means a turn is in flight after all (runtime-host-v1
-                // RH-7c): wait on like a busy quiesce, until the move's quiesce deadline.
-                match self.inner.host.quiesce(&agent, timeout).await {
-                    Ok(Quiesce::Idle) if self.inner.host.checkpoint(&agent).await.is_ok() => {
-                        Some(SourceEvent::TurnIdle)
-                    }
-                    _ => Some(SourceEvent::Tick),
-                }
-            }
+            SourceAction::GateMoving => self.poll_quiesce().await,
             SourceAction::GateReopen | SourceAction::TopUp => None,
             SourceAction::StopTurn => {
                 let agent = self.agent.clone()?;
@@ -1501,6 +1514,9 @@ impl<S: Store + 'static> Actor<S> {
     async fn on_tick(&mut self) {
         if self.source.is_some() {
             self.drive_source(SourceEvent::Tick).await;
+            if let Some(event) = self.poll_quiesce().await {
+                self.drive_source(event).await;
+            }
         }
         if self.target.is_some() {
             self.drive_target(TargetEvent::Tick).await;

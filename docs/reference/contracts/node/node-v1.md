@@ -111,6 +111,10 @@ gate (N-14a) before it admits input (node-protocol-v1 N-4.6a).
   through the runtime host (then `RuntimeHost::checkpoint`, runtime-host-v1 RH-7), flush and write the checkpoint;
   the tail reaches the target over the live `baken/log/1` session; on `verified`, write the seal and send `commit` (resent
   every 5 s until the target's `epoch_open` is canonical); then stop the runtime and the exporter.
+  The source sets one monotonic deadline from the move options when the target is prepared. An inbound
+  move request takes its initial timeout from policy. The host receives only the remaining budget on
+  each call. An early busy result or an unconfirmed idle checkpoint is retried on the next actor tick.
+  The original deadline still governs stop or abort.
 - N-14a **Gate while moving.** `Node::gate` reads `moving` for the agent from the moment the source sets its gate to
   `moving` (on `prepared`, before it asks the runtime host to quiesce) until the move ends, and so does the ffi
   `placement()` (`gate` and `state` `moving`, `retry_after_ms` 2000). An abort reopens it (`active`);
