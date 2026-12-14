@@ -997,6 +997,21 @@ tasks.configureEach {
     if (name == "prepareAppResources") dependsOn(stageDesktopRuntimePatches)
 }
 
+// CI invokes this integration test after jpackage has produced the host app image.
+tasks.register<JavaExec>("verifyDesktopRuntimePatches") {
+    group = "verification"
+    description = "Compare node.info patch counts and digests from the staged and packaged CLI."
+    dependsOn(prepareDesktopLettaCodeRuntime, stageDesktopRuntimePatches)
+    mustRunAfter("packageDistributionForCurrentOS")
+    mainClass.set("com.letta.mobile.desktop.runtime.StagedRuntimeCheck")
+    classpath = sourceSets.test.get().runtimeClasspath
+    args(
+        desktopBundledRuntimeDir.get().asFile.parentFile.absolutePath,
+        layout.buildDirectory.dir("compose/binaries/main/app").get().asFile.absolutePath,
+        desktopLettaCodeVersion,
+    )
+}
+
 /*
  * The native Rive mascot renderer (avatar/renderer-rive/native/desktop). It is built outside Gradle -
  * VS 2022 or Linux EGL/OpenGL, scripted by build-bridge.sh - and handed in by path:

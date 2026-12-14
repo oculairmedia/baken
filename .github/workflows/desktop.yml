@@ -204,7 +204,7 @@ jobs:
         # Packaging still captures Gradle script objects (Nucleus jpackage tasks
         # plus JBR verify actions). :desktop:run is configuration-cache safe;
         # this entry point is not, so keep the cache off here only.
-        run: ./gradlew --no-configuration-cache :desktop:packageDistributionForCurrentOS
+        run: ./gradlew --no-configuration-cache :desktop:packageDistributionForCurrentOS :desktop:verifyDesktopRuntimePatches
 
       - name: Save JetBrains Runtime download (main pushes only)
         if: success() && github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.jbr.outputs.cache-hit != 'true'
@@ -391,7 +391,7 @@ jobs:
         # Includes the native EGL/OpenGL Rive renderer; packaging rejects a missing bridge.
         env:
           BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
-        run: ./gradlew --no-configuration-cache :desktop:packageDistributionForCurrentOS
+        run: ./gradlew --no-configuration-cache :desktop:packageDistributionForCurrentOS :desktop:verifyDesktopRuntimePatches
 
       - name: Verify the shipped Linux desktop
         id: linux-smoke
