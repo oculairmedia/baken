@@ -1585,9 +1585,19 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
           cache-cleanup: on-success
 
+      - name: Build Linux core for the wrapper
+        id: wrapper-core
+        if: steps.wrapper_scope.outputs.run == 'true'
+        uses: ./.github/actions/baken-core
+
       - name: Build wrapper distribution
         if: steps.wrapper_scope.outputs.run == 'true'
-        run: ./gradlew :iroh-wrapper-cli:installDist
+        env:
+          BAKEN_CORE_LIBRARY: ${{ steps.wrapper-core.outputs.library }}
+        run: |
+          ./gradlew :iroh-wrapper-cli:installDist
+          test -s "$BAKEN_CORE_LIBRARY"
+          cmp "$BAKEN_CORE_LIBRARY" iroh-wrapper-cli/build/install/meridian-iroh-wrapper/lib/libbaken_core.so
 
       - name: Upload iroh-wrapper distribution
         if: steps.wrapper_scope.outputs.run == 'true' && github.event_name != 'pull_request'

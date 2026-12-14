@@ -32,6 +32,17 @@ nothing here changes it.
 - P-4 The endpoint's identity is the key at `NodeConfig.endpoint.secretKeyPath`, created on first use. It is the node's
   own key, never the key another endpoint of the same process binds (the desktop's Rust core slice has its own), so two
   endpoints never share a node id. A spec with `Paired` and no `secretKeyPath` is refused when the generation starts.
+- P-4a Map endpoint ids by authenticated service. The embedded host stores its pairing key in
+  `iroh-node.key` in the node state directory. The QR invite identifies that Kotlin endpoint for shell
+  sessions, chat and admin RPC. Keep the desktop's outbound client identity separate. The Rust
+  endpoint uses the identity selected in [node-v1 N-3a](../node/node-v1.md) for membership, placement,
+  log, blob and catalog sync. Both endpoints speak `/letta/appserver/0` for their respective control
+  sessions, so the ALPN alone cannot identify the service.
+- P-4b On a paired host offering `node.placement.get`, an authorized administrator can associate the
+  authenticated pairing endpoint with the response's `node_id` (that host's core). The returned
+  `placement.holder_node_id` can identify a different core. Only an independently paired endpoint
+  associated with that holder can receive chat. Discard the association on revocation, identity
+  change or replacement of the host session. An unknown holder grants no dial or admin authority.
 - P-5 `NodeEndpointConfig.relay` (`IrohRelayConfig`, default `Default`) is the relay mode the endpoint binds with.
 
 ## 3. Lifecycle

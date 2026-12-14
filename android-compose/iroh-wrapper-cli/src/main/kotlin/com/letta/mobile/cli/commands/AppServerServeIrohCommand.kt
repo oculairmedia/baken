@@ -13,6 +13,8 @@ import com.letta.mobile.cli.commands.mounts.HostCanvasRecords
 import com.letta.mobile.cli.commands.mounts.upgradePairedDevicesForCanvasMounts
 import com.letta.mobile.cli.commands.network.NetworkInterfaceFlags
 import com.letta.mobile.cli.commands.records.WrapperStoreOptions
+import com.letta.mobile.cli.commands.runtime.WrapperCoreBindings
+import com.letta.mobile.cli.commands.runtime.WrapperCoreOptions
 import com.letta.mobile.cli.meridian.MeridianToolsOptions
 import com.letta.mobile.cli.meridian.servesCli
 import com.letta.mobile.cli.process.hostNodePorts
@@ -37,7 +39,9 @@ import com.letta.mobile.data.node.NodeConfig
 import com.letta.mobile.data.node.NodeEndpointConfig
 import com.letta.mobile.data.node.NodeEndpointParts
 import com.letta.mobile.data.node.NodeToolsSocket
+import com.letta.mobile.data.node.core.runtime.AlwaysOnCore
 import com.letta.mobile.data.node.host.AppServerProcessSource
+import com.letta.mobile.data.node.placement.AgentPlacementGate
 import com.letta.mobile.data.node.host.NodeHostBindings
 import com.letta.mobile.data.node.NodeIdentityConfig
 import com.letta.mobile.data.node.info.NodeInfoWire
@@ -232,7 +236,7 @@ class AppServerServeIrohCommand : CliktCommand(
         "--runtime-patch-status-file",
         envvar = "LETTA_PATCH_STATUS_FILE",
         help = "Boot summary file the external App Server's patch loader writes (its LETTA_PATCH_STATUS_FILE); " +
-            "node.info reports the runtime patch set from it. Unset or unreadable means unknown. Ignored with --own-app-server.",
+            "node.info reports the runtime patch set from it. Unset or unreadable means unknown. Ignored with --own-app-server unless --core-node is set.",
     )
 
     private val subagentRegistryFile by option(
@@ -242,6 +246,8 @@ class AppServerServeIrohCommand : CliktCommand(
             "chips survive a controller restart and are reconciled against live state on the " +
             "next authoritative subagent snapshot (orphans become terminal, never spinners).",
     )
+
+    private val coreOptions by WrapperCoreOptions()
 
     private val ownAppServer by option(
         "--own-app-server",
@@ -381,6 +387,7 @@ class AppServerServeIrohCommand : CliktCommand(
         var notebookStore: NotebookLocalStore? = null
         var notebookProtocol: AutomergeIrohRepoProtocol? = null
         var ownedServer: LocalAppServerHost? = null
+        var core: AlwaysOnCore? = null
         var pluginHost: com.letta.mobile.data.plugin.host.PluginHostRuntime? = null
 
         runWithLifecycleCleanup(
@@ -394,6 +401,7 @@ class AppServerServeIrohCommand : CliktCommand(
                     cleanup = {
                         println("\n[iroh-app-server] Shutting down...")
                         runCatching { irohEndpoint?.shutdown() }
+                        runCatching { core?.shutdown() }
                         runCatching { notebookProtocol?.close() }
                         runCatching { notebookStore?.close() }
                         runCatching { pluginHost?.close() }
@@ -403,6 +411,7 @@ class AppServerServeIrohCommand : CliktCommand(
                 )
             },
         ) {
+            require(!coreOptions.enabled || ownAppServer) { "--core-node requires --own-app-server" }
             val authPolicy = resolveAuthPolicy()
             val pairingService = access.pairingService(::println, canvasMountsEnabled = enableCanvasMounts)
 
@@ -425,8 +434,18 @@ class AppServerServeIrohCommand : CliktCommand(
                 scope = scope,
             )
 
+            ownedServer = if (ownAppServer) ownedAppServerHost(scope, requireNotNull(backendDir)) else null
+            if (coreOptions.enabled) {
+                val bindings = WrapperCoreBindings(
+                    requireNotNull(ownedServer), requireNotNull(backendDir), lettaCommand, runtimePatchStatusFile,
+                )
+                core = coreOptions.bind(scope, bindings)
+            }
             val endpoint = node.endpoint(
-                NodeEndpointParts(authPolicy, pairingService, canvasRelay, listOfNotNull(notebookProtocol, a2a?.receiver)),
+                NodeEndpointParts(
+                    authPolicy, pairingService, canvasRelay, listOfNotNull(notebookProtocol, a2a?.receiver),
+                    placement = core?.placement ?: AgentPlacementGate.Open,
+                ),
             )
             irohEndpoint = endpoint
             endpoint.attachAppToolRelay(appToolRelay)
@@ -436,7 +455,6 @@ class AppServerServeIrohCommand : CliktCommand(
 
             // lgns8.18 (Path A, desktop): optionally run + OWN the App Server child on an
             // ephemeral loopback port, instead of connecting to an external URL.
-            ownedServer = if (ownAppServer) ownedAppServerHost(scope, requireNotNull(backendDir)) else null
             val ownedLease = ownedServer?.let { startOwnedAppServer(it, scope) }
 
             // Create the controller. With --own-app-server this connects the WS
@@ -444,6 +462,7 @@ class AppServerServeIrohCommand : CliktCommand(
             // external URL (null = Iroh-only/stub mode).
             val connection = ownedLease?.let { node.connect(it, registry) }
                 ?: node.connect(appServerUrl?.let(AppServerEndpoint::fromWebSocketUrl), registry)
+            core?.start(connection.controller)
             a2aClient.set(connection.client)
             if (connection.client != null) a2a?.wakeController?.set(connection.controller)
 
@@ -601,7 +620,11 @@ class AppServerServeIrohCommand : CliktCommand(
             serverUrl = appServerUrl.takeUnless { ownAppServer },
             pidFile = appServerPidFile?.let(java.nio.file.Path::of),
         ),
-        runtimePatches = runtimePatchSource(ownAppServer, runtimePatches, runtimePatchStatusFile),
+        runtimePatches = runtimePatchSource(
+            ownAppServer && (!coreOptions.enabled || runtimePatchStatusFile.isNullOrBlank()),
+            runtimePatches,
+            runtimePatchStatusFile,
+        ),
         // Built when the node starts the socket, not here: the registry must not be evaluated
         // before the canvas relay has supplied the host's canvas tools.
         toolsSocket = NodeToolsSocket { scope, client ->

@@ -263,7 +263,7 @@ class DefaultAppServerController(
     private val deviceState = DeviceStateChanger(client, TurnInboundSource(client, eventRouter))
 
     /** Turn engine instance. Created lazily and reused for all turns. */
-    private val turnEngine by lazy {
+    internal val turnEngine by lazy {
         AppServerTurnEngine(
             client = client,
             clientInfo = clientInfo,
