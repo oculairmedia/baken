@@ -37,6 +37,57 @@ fn stage(root: &Path) -> Materialized {
 }
 
 #[test]
+fn install_rebuilds_only_missing_current_transcript_metadata() {
+    let session = r#"{"type":"session","version":3,"id":"shared","cwd":"/tmp/source"}"#;
+    for (header, existing, expected) in [
+        (session, false, true),
+        (session, true, true),
+        (r#"{"type":"message","version":3,"id":"old"}"#, false, false),
+        (
+            r#"{"type":"session","version":4,"id":"future"}"#,
+            false,
+            false,
+        ),
+        ("", false, false),
+    ] {
+        let live = tempfile::tempdir().expect("live");
+        let temp = tempfile::tempdir().expect("staging");
+        let messages = conversation().replace("conversation.json", "messages.jsonl");
+        let cache = conversation().replace("conversation.json", "manifest.json");
+        put(temp.path(), &messages, &format!("{header}\n"));
+        let blob = messages.replace("messages.jsonl", "blobs/messages.jsonl");
+        put(temp.path(), &blob, session);
+        if existing {
+            put(live.path(), &cache, "local");
+        }
+        let staged = stage(temp.path());
+        install(temp.path(), live.path(), &staged).expect("install");
+        assert_eq!(
+            disk_manifest(live.path(), |_| true).expect("manifest"),
+            staged.manifest
+        );
+        let blob_marker = blob.replace("messages.jsonl", "manifest.json");
+        assert!(!live.path().join(blob_marker).exists());
+        let marker = live.path().join(cache);
+        assert_eq!(marker.exists(), expected);
+        if existing {
+            assert_eq!(fs::read_to_string(marker).expect("local"), "local");
+        } else if expected {
+            let metadata: serde_json::Value =
+                serde_json::from_slice(&fs::read(marker).expect("cache")).expect("json");
+            assert_eq!(
+                metadata,
+                serde_json::json!({
+                    "schema_version": 2,
+                    "message_format": "pi-session-entry-jsonl",
+                    "provider_stack": "pi-ai",
+                })
+            );
+        }
+    }
+}
+
+#[test]
 fn install_refuses_to_replace_another_agents_file() {
     let live = tempfile::tempdir().expect("live");
     let temp = tempfile::tempdir().expect("staging");
