@@ -368,6 +368,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [node.info: Node Info v1](reference/contracts/node.info/info-v1.md)
 
+### reference/contracts/pair.invite.create
+
+- [Pairing invite creation v1](reference/contracts/pair.invite.create/create-v1.md)
+
 ### reference/contracts/pins.get
 
 - [pins.get: pins v1](reference/contracts/pins.get/pins-v1.md)
