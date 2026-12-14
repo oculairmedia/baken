@@ -245,7 +245,10 @@ class BakenCoreMembershipContractTest {
             node("N1", genesis, network, readyHost()).use { a ->
                 node("N2", genesis, network, readyHost()).use { b ->
                     try {
-                        createAndMove(a, b)
+                        val agent = AgentId("agent-multinode")
+                        createAndMove(a, b, agent)
+                        assertEquals("active", b.placement(agent)?.gate)
+                        assertEquals("not_holder", a.placement(agent)?.gate)
                     } finally {
                         a.stop()
                         b.stop()
@@ -260,14 +263,13 @@ class BakenCoreMembershipContractTest {
         override suspend fun start(spec: AgentRuntimeSpec): String = "ws://127.0.0.1:0"
     }
 
-    private suspend fun createAndMove(a: CoreNodeHandle, b: CoreNodeHandle) {
+    private suspend fun createAndMove(a: CoreNodeHandle, b: CoreNodeHandle, agent: AgentId) {
         val source = CoreNodeId(a.start())
         val target = CoreNodeId(b.start())
         val members = CoreConstellationMembership(a, FixedIrohSecretKeyStore(seed("N1")))
         a.connect(b.address())
         members.admit(target, "desk two", MemberRole.DESKTOP).getOrThrow()
         withTimeout(JOIN_TIMEOUT) { b.membershipViews().first { it.statusOf(target) == MemberStatus.ACTIVE } }
-        val agent = AgentId("agent-multinode")
         a.createAgent(agent)
         assertEquals(source.hex, a.placement(agent)?.holderNodeId)
         withTimeout(JOIN_TIMEOUT) {
@@ -279,7 +281,6 @@ class BakenCoreMembershipContractTest {
                 while (node.placement(agent)?.holderNodeId != target.hex) delay(50.milliseconds)
             }
         }
-        assertEquals("active", b.placement(agent)?.gate)
     }
 
     @Test
@@ -289,6 +290,11 @@ class BakenCoreMembershipContractTest {
             val nodes = listOf("N1", "N2", "N3").map { node(it, genesis, network) }
             try {
                 checkThirdDevice(nodes)
+                val expected = setOf(publicKey("N1"), publicKey("N2"))
+                for (node in nodes) {
+                    val members = node.membership().members.filter { it.status == MemberStatus.ACTIVE }
+                    assertEquals(expected, members.map { it.nodeId }.toSet())
+                }
             } finally {
                 nodes.forEach { it.stop() }
                 nodes.forEach { it.close() }

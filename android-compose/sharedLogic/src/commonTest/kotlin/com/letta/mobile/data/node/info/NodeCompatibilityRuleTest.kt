@@ -93,7 +93,10 @@ class NodeCompatibilityRuleTest {
         for ((candidate, reference) in listOf(unknown to desktop, desktop to unknown, unknown to unknown, unknown to null)) {
             val verdict = NodeCompatibilityRule.evaluate(candidate, reference)
             assertEquals(NodeAvailability.LIMITED, verdict.availability)
-            assertEquals(listOf(NodeIncompatibilityKind.LETTA_CODE, NodeIncompatibilityKind.RUNTIME_PATCHES), verdict.reasons.map { it.kind })
+            assertEquals(
+                listOf(NodeIncompatibilityKind.LETTA_CODE, NodeIncompatibilityKind.RUNTIME_PATCHES),
+                verdict.reasons.map { it.kind },
+            )
             assertFalse(verdict.allows(NodeCapability.EXECUTE))
             assertFalse(verdict.allows(NodeCapability.STORE))
             assertTrue(verdict.allows(NodeCapability.CATALOG))
