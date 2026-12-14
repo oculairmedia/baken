@@ -12,7 +12,7 @@ Regenerate with `node scripts/appserver/generate-protocol-reference.mjs --write`
 | --- | --- |
 | Package | @letta-ai/letta-code |
 | Version | 0.34.98 |
-| Node | v24.18.0 |
+| Node | v24.22.1 |
 | Upstream source Git SHA | Unavailable: the inventory fixture does not record an upstream source Git SHA. |
 | Capture date (contract baseline) | 2026-12-12 |
 | Public declaration export | dist/types/types/app-server-protocol.d.ts |
@@ -25,9 +25,9 @@ The upstream source commit is distinct from the Git blob identities below. Hashe
 
 | Authoritative fixture | SHA-256 (LF-normalized bytes) | Git blob SHA-1 (LF-normalized bytes) |
 | --- | --- | --- |
-| android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | 613338eb1b6586e81f0329a270d8e53d9456871c9772fb77fb436cae4e56a770 | 0d63396d2714fbd0b2281de90e069528b2344c24 |
+| android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | 834c64902e863f4f55f53c6f6b8e0ee4db8d92049b784ff5260ef576bef30402 | 2b6893d0a7ce7c96582632d8106a8a4ceea2d130 |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | c7d8d0659b8be542b7e5d73965f2e62c990772c4d8726d0cc4ef7a8512778a7f | ce51240285a31579cc39c9e4fd984f55d121eaa0 |
-| android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json | 34123df102c49b80ee8fa064983101b833b114736f2aeabdc403e35812847553 | 92a37eec0e6f87125843c59dffa4e4c5b6132e19 |
+| android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json | a26ff6ed9f90eda757df8f414b7179bda60f33be880e3b286d62d325879e044b | bca407c5d6c27cbbeeefb2dd20f7fd4e097336ad |
 
 Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json), [admin ownership matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json) and [contract matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json). These source files may contain dated annotations; this generator does not upgrade their evidence dates.
 
