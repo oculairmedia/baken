@@ -809,6 +809,37 @@ async fn the_holder_gate_reads_moving_while_a_move_waits_for_the_turn() {
     b.node.shutdown().await;
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_with_a_blocked_transcript_is_refused_with_its_path() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    options.quiesce_timeout_ms = 10_000;
+    let dir = ConversationKey::Default {
+        agent: agent.as_str().into(),
+    }
+    .dir_name();
+    let path = format!("conversations/{dir}/messages.jsonl");
+    let line = format!("{{\"text\":\"sk-ant-api03-{}\"}}\n", "x".repeat(28));
+    append_file(&a.backend, &path, line.as_bytes()).expect("append blocked row");
+    a.host.finish_turn();
+    let holder = a.node.agent(&agent);
+    holder.checkpoint().await.expect("checkpoint");
+    eventually("replicate the finding", || {
+        tip(&b.node, &agent) == tip(&a.node, &agent)
+    })
+    .await;
+    let result = holder.move_to(b.node.id(), options).await;
+    assert!(matches!(
+        result,
+        Err(NodeError::MoveAborted { reason, detail })
+            if reason == "refused" && detail == [format!("E6:{path}:secret_pattern")]
+    ));
+    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
+    assert!(!layout::to_native(&b.backend, &path).exists());
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
 /// A finding introduced after prepare must still prevent the source sealing its epoch.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_finding_during_quiesce_refuses_the_move_before_the_seal() {
