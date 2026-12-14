@@ -7,6 +7,8 @@ import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.pairing.join.InMemoryJoinNetwork
 import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.pairing.join.JoinAccess
+import com.letta.mobile.data.pairing.join.JoinChannel
+import com.letta.mobile.data.pairing.join.JoinDialer
 import com.letta.mobile.data.pairing.join.JoinFixtures
 import com.letta.mobile.data.pairing.join.JoinFrame
 import com.letta.mobile.data.pairing.join.JoinNodeId
@@ -15,8 +17,10 @@ import com.letta.mobile.data.pairing.join.JoinPolicy
 import com.letta.mobile.data.pairing.join.JoinRefusalCode
 import com.letta.mobile.data.pairing.join.JoinRequest
 import com.letta.mobile.data.pairing.join.JoinRequestCodec
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -185,6 +189,43 @@ class PendingJoinsTest {
         runCurrent()
         assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(channel.receive())))
         assertEquals(JoinRefusalCode.EXPIRED, refusal { host.joins.confirm(started.pendingId, admin.nodeId, JoinAccess.CHAT) }())
+    }
+
+    @Test
+    fun concurrentDialsReservePerApproverCapacityBeforeEitherCompletes() = runTest {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val blockedDialer = JoinDialer { browser ->
+            entered.complete(Unit)
+            release.await()
+            object : JoinChannel {
+                override val remote = browser
+                override suspend fun send(frame: String) = Unit
+                override suspend fun receive(): String? = null
+                override suspend fun close() = Unit
+            }
+        }
+        val pairing = IrohPairingService(InMemoryPairedPeerStore(), nowMs = { nowMs })
+        val joins = PendingJoins(blockedDialer, pairing, { JoinFixtures.host }, backgroundScope, { nowMs })
+        val first = async { joins.admit(link(fresh(checkNotNull(JoinNodeId.parse("50".repeat(32))), 1)), admin) }
+        entered.await()
+        val second = async { joins.admit(link(fresh(checkNotNull(JoinNodeId.parse("51".repeat(32))), 2)), admin) }
+        runCurrent()
+        val extra = fresh(checkNotNull(JoinNodeId.parse("52".repeat(32))), 3)
+        assertEquals(JoinRefusalCode.BUSY, refusal { joins.admit(link(extra), admin) }())
+        release.complete(Unit)
+        first.await()
+        second.await()
+    }
+
+    @Test
+    fun failedDialReleasesReservedCapacity() = runTest {
+        val pairing = IrohPairingService(InMemoryPairedPeerStore(), nowMs = { nowMs })
+        val joins = PendingJoins(JoinDialer { error("dial failed") }, pairing, { JoinFixtures.host }, backgroundScope, { nowMs })
+        repeat(PendingJoins.MAX_PER_APPROVER + 1) { index ->
+            val request = fresh(checkNotNull(JoinNodeId.parse("%02x".format(0x60 + index).repeat(32))), index)
+            assertEquals(JoinRefusalCode.UNREACHABLE, refusal { joins.admit(link(request), admin) }())
+        }
     }
 
     @Test

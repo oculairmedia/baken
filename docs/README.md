@@ -349,6 +349,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [monitor.stop: Background process stop v1](reference/contracts/monitor.stop/process-v1.md)
 
+### reference/contracts/nearby-join
+
+- [Nearby Join Request v1](reference/contracts/nearby-join/nearby-join-request-v1.md)
+
 ### reference/contracts/node
 
 - [Move check v1 and node control methods v1](reference/contracts/node/move-check-v1.md)

@@ -4,6 +4,7 @@ import com.letta.mobile.data.pairing.composition.PairingComposition
 import com.letta.mobile.data.pairing.composition.PairingPorts
 import com.letta.mobile.ui.pairing.AgentChoice
 import com.letta.mobile.ui.pairing.InstallAndPairBindings
+import com.letta.mobile.ui.pairing.PairingLinks
 
 /**
  * What the install-and-pair card needs from the platform's shell: the
@@ -36,9 +37,8 @@ fun installAndPairBindings(ports: PairingPorts, shell: PairingShellPorts): Insta
         agents = shell.agents,
         onOpenChat = shell::openChat,
         nowMs = pairing::nowMs,
-        pendingLink = shell.pendingLink,
-        onPendingLinkConsumed = shell::consumePendingLink,
+        links = PairingLinks(shell.pendingLink, shell::consumePendingLink, shell::shareLink),
         selfNodeId = pairing::selfNodeId,
-        onShareLink = shell::shareLink,
+        nearbyHosts = ports.nearbyHostDiscovery,
     )
 }

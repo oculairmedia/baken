@@ -1,8 +1,6 @@
 package com.letta.mobile.ui.screens.config
 
 import com.letta.mobile.util.attr
-import android.content.ClipData
-import android.content.ClipboardManager
 import com.letta.mobile.platform.push.backgroundPushController
 import com.letta.mobile.ui.settings.push.pushSettingsContributions
 import android.content.Context
@@ -26,13 +24,13 @@ import ca.oculair.meridian.R
 import com.letta.mobile.data.settings.NotificationSettings
 import com.letta.mobile.data.shell.ShellDestination
 import com.letta.mobile.platform.BatteryOptimizationHelper
-import com.letta.mobile.util.flight.RotatingLineFile
-import com.letta.mobile.runtime.local.runtimeLifecycleLogFile
+import com.letta.mobile.runtime.local.copyRuntimeLifecycleLog
 import com.letta.mobile.ui.common.LocalSnackbarDispatcher
 import com.letta.mobile.ui.notify.LocalAttentionPrefs
 import com.letta.mobile.ui.screens.pairing.PairingViewModel
 import com.letta.mobile.ui.settings.BackendSettingsActions
 import com.letta.mobile.ui.settings.SavedBackends
+import com.letta.mobile.ui.settings.SettingsConnectionContext
 import com.letta.mobile.ui.settings.SettingsPageServices
 import com.letta.mobile.ui.settings.SettingsPageState
 import com.letta.mobile.ui.settings.rememberCoreNodeSettings
@@ -41,8 +39,11 @@ import com.letta.mobile.ui.shell.shellSettingsPage
 import com.letta.mobile.util.Telemetry
 
 /** Binds Android's services to the shared Settings page. */
-internal fun androidSettingsPage(onBack: () -> Unit, destinations: SettingsDestinations) =
-    ShellPageContent<ShellDestination.Settings> { destination, modifier ->
+internal fun androidSettingsPage(
+    onBack: () -> Unit,
+    destinations: SettingsDestinations,
+    connection: () -> com.letta.mobile.data.model.BackendConnectionStatus,
+) = ShellPageContent<ShellDestination.Settings> { destination, modifier ->
     val viewModel: ConfigViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val config by viewModel.backendConfig.collectAsStateWithLifecycle()
@@ -83,16 +84,10 @@ internal fun androidSettingsPage(onBack: () -> Unit, destinations: SettingsDesti
         onAdd = { added -> viewModel.addBackend(added, onSaved = { snackbar.dispatch(CONFIG_SAVED) }, onError = snackbar::dispatch) },
         onRemove = viewModel::removeBackend,
     )
-    shellSettingsPage(SettingsPageState(config, saved = saved), services, onBack = onBack).Content(destination, modifier)
-}
-
-/** Debug builds: puts the on-device runtime's lifecycle log on the clipboard; returns what to tell the user. */
-private fun copyRuntimeLifecycleLog(context: Context): String {
-    val text = RotatingLineFile(runtimeLifecycleLogFile(context)).read()
-    if (text.isBlank()) return "The runtime log is empty"
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return "No clipboard"
-    clipboard.setPrimaryClip(ClipData.newPlainText("letta runtime log", text))
-    return "Runtime log copied"
+    val activeConfig by viewModel.activeConfig.collectAsStateWithLifecycle()
+    val hosts = SettingsConnectionContext(activeConfig, backends)
+    val state = SettingsPageState(config, connection(), saved = saved, connectionContext = hosts)
+    shellSettingsPage(state, services, onBack = onBack).Content(destination, modifier)
 }
 
 @Composable

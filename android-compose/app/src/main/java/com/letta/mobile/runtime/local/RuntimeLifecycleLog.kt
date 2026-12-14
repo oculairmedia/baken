@@ -1,5 +1,7 @@
 package com.letta.mobile.runtime.local
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.util.Log
 import com.letta.mobile.util.flight.RotatingLineFile
@@ -40,3 +42,12 @@ class RuntimeLifecycleLog internal constructor(private val file: RotatingLineFil
 /** Where [RuntimeLifecycleLog] keeps its lines. */
 fun runtimeLifecycleLogFile(context: Context): File =
     File(File(context.filesDir, "embedded-lettacode"), "runtime-lifecycle.log")
+
+/** Copies the on-device debug log only on an explicit Settings action. */
+internal fun copyRuntimeLifecycleLog(context: Context): String {
+    val text = RuntimeLifecycleLog(context).read()
+    if (text.isBlank()) return "The runtime log is empty"
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return "No clipboard"
+    clipboard.setPrimaryClip(ClipData.newPlainText("letta runtime log", text))
+    return "Runtime log copied"
+}

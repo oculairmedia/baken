@@ -138,6 +138,9 @@ class ConfigViewModel @Inject constructor(
     /** letta-mobile-ckmub.2: every saved backend, for the shared Backend section's switch, add and remove. */
     val backends: StateFlow<List<LettaConfig>> = settingsRepository.configs
 
+    /** The persisted active entry, kept distinct from [backendConfig]'s temporary first-run editor. */
+    val activeConfig: StateFlow<LettaConfig?> = settingsRepository.activeConfig
+
     fun switchBackend(id: String) {
         viewModelScope.launch { settingsRepository.setActiveConfigId(id) }
     }

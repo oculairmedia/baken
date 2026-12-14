@@ -80,7 +80,8 @@ object PairingStrings {
         PairingError.MALFORMED -> "This pairing code is damaged or incomplete. Ask for a new one."
         PairingError.EXPIRED -> "This code expired. Ask for a new one."
         PairingError.HOST_UNREACHABLE -> "Can't reach the host. Check it is online."
-        PairingError.HOST_MISMATCH -> "The pairing link points at a different host than the code. Ask for a new one."
+        PairingError.HOST_MISMATCH ->
+            "The host doesn't match. Check your selected host or ask for a new pairing link."
         PairingError.INVITE_INVALID -> "This code was already used or cancelled. Ask for a new one."
         PairingError.DENIED -> "The host refused this device."
         PairingError.RATE_LIMITED -> "Too many attempts. Wait a minute, then try a new code."
@@ -204,7 +205,21 @@ object PairingStrings {
     }
 
     // Install-and-pair card (letta-mobile-dpv7m.3).
+    const val NEARBY_TITLE = "Nearby hosts"
+    const val NEARBY_BODY = "Search your local network for a host. Discovery does not connect or grant access."
+    const val NEARBY_SEARCH = "Search nearby"
+    const val NEARBY_EMPTY = "Searching nearby hosts…"
+    const val NEARBY_FINISHED = "Search finished. Search again to select a host."
+    const val NEARBY_NO_HOSTS = "No hosts found. Try again or use a pairing link."
+    const val NEARBY_UNAVAILABLE = "Nearby search is unavailable."
+    const val NEARBY_SEARCH_AGAIN = "Search again"
+    fun nearbyHost(host: com.letta.mobile.data.pairing.nearby.NearbyHost) =
+        "Unverified host ${host.peer.value.take(DEVICE_FINGERPRINT_CHARS)}"
+    fun nearbySelected(host: com.letta.mobile.data.pairing.nearby.NearbyHost) =
+        "Selected unverified host ${host.peer.value.take(DEVICE_FINGERPRINT_CHARS)}. Scan or paste its pairing link to verify it."
+
     const val JOIN_TITLE = "Connect to a host with a pairing link"
+    const val ADD_ANOTHER_DEVICE_TITLE = "Add another device"
     const val INSTALL_TITLE = "Get the ${PairLink.PRODUCT_NAME} app on the phone"
     const val INSTALL_BODY = "Scan with the phone's camera to download the Android app, then scan the pairing code below."
 
@@ -265,6 +280,13 @@ object PairingTags {
     const val REVOKE_ALL_OTHERS = "pairing_revoke_all_others"
     const val REVOKE_ALL_CONFIRM = "pairing_revoke_all_confirm"
     const val AGENT_SCOPE_NOTE = "pairing_agent_scope_note"
+    const val ADD_ANOTHER_DEVICE = "pairing_add_another_device"
+    const val NEARBY_SECTION = "pairing_nearby_section"
+    const val NEARBY_SEARCH = "pairing_nearby_search"
+    const val NEARBY_CANCEL = "pairing_nearby_cancel"
+    const val NEARBY_SEARCH_AGAIN = "pairing_nearby_search_again"
+
+    fun nearbyHost(host: com.letta.mobile.data.pairing.nearby.NearbyHost) = "pairing_nearby_${host.peer.value}"
 
     /** The "Pair a device" shell module, the workspace's view of the shared inviter. */
     const val SHELL_MODULE = "pairing_shell_module"

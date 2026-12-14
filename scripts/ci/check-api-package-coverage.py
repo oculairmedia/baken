@@ -98,6 +98,9 @@ BRAND_SOURCE_PACKAGE = re.compile(
 UNIFFI_SOURCE_ROOT = re.compile(r'\bkotlin\s*\.\s*srcDir\(\s*"(src/\w+/generated/uniffi)"\s*\)')
 
 
+MDNS_SOURCE_ROOT = re.compile(r'\bkotlin\.srcDir\("src/mdns(?:Main|Off|Test)/kotlin"\)')
+
+
 def generated_uniffi_packages(module):
     """Packages of the committed UniFFI bindings, when the module adds their root."""
     build_file = module / "build.gradle.kts"
@@ -134,6 +137,9 @@ def verify_standard_source_roots(module):
         build = code_without_comments(build_file.read_text(encoding="utf-8"))
         build = BRAND_SOURCE_ROOT.sub("BRAND_SOURCE_ROOT", build)
         build = UNIFFI_SOURCE_ROOT.sub("UNIFFI_SOURCE_ROOT", build)
+        build = MDNS_SOURCE_ROOT.sub("MDNS_SOURCE_ROOT", build)
+        if module.name == "sharedLogic" and 'target.compilations.create("mdnsBinding")' in build:
+            build = build.replace('defaultSourceSet.kotlin.srcDir(stage)', 'GENERATED_MDNS_BINDING')
         # Only this literal test receiver is known not to add a published source root.
         build = re.sub(
             r'\bkotlin\s*\.\s*sourceSets\s*\.\s*getByName\(\s*"commonTest"\s*\)'
@@ -165,7 +171,7 @@ def source_packages(module):
 def is_production_source_set(path):
     if not path.is_dir() or "test" in path.name.lower():
         return False
-    if re.fullmatch(r"main|.+Main|jvmAndAndroid", path.name):
+    if re.fullmatch(r"main|.+Main|jvmAndAndroid|mdnsOff", path.name):
         return True
     if language_source_files(path):
         raise ValueError(f"{path}: unrecognized production source set; update package discovery")
