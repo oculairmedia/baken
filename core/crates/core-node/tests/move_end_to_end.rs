@@ -581,6 +581,63 @@ async fn a_finding_in_the_latest_checkpoint_refuses_the_move() {
     b.node.shutdown().await;
 }
 
+/// Failover can recover the safe subset even when a planned move would refuse the checkpoint.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn failover_takes_over_with_findings_and_reports_them() {
+    use core_proto::bcbor::Value as Cbor;
+    let store = store_fixture();
+    let agent = AgentId::new(store.agent.clone());
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let policy = Cbor::Map(BTreeMap::from([(1, Cbor::Uint(1_000)), (2, Cbor::Uint(0))]));
+    let (constellation, ops) = membership(Some(policy));
+    let a = start_node(1, temp.path(), &network, constellation, &ops).await;
+    let b = start_node(2, temp.path(), &network, constellation, &ops).await;
+    store.write(&Gitoxide, &a.backend).expect("fixture store");
+    std::fs::write(a.backend.join("mystery.db"), b"unclassified").expect("finding");
+    a.node.create_agent(&agent).await.expect("create agent");
+    a.node.agent(&agent).checkpoint().await.expect("checkpoint");
+    a.node
+        .connect(NodeAddr::new(b.node.id()))
+        .await
+        .expect("connect");
+    b.node
+        .connect(NodeAddr::new(a.node.id()))
+        .await
+        .expect("connect");
+    eventually("B to replicate the checkpoint", || {
+        tip(&b.node, &agent).is_some() && tip(&b.node, &agent) == tip(&a.node, &agent)
+    })
+    .await;
+    assert!(
+        b.node
+            .failover_findings(&agent)
+            .expect("genesis")
+            .is_empty()
+    );
+    network.partition(
+        VerifiedPeer::Node(a.node.id()),
+        VerifiedPeer::Node(b.node.id()),
+    );
+    eventually("B to take over despite findings", || {
+        b.node.gate(&agent).ok() == Some(Gate::Active)
+            && b.host.calls().iter().any(|c| c.starts_with("start"))
+    })
+    .await;
+    b.node
+        .agent(&agent)
+        .checkpoint()
+        .await
+        .expect("new holder checkpoint");
+    assert_eq!(
+        b.node.failover_findings(&agent).expect("findings"),
+        ["U:mystery.db"]
+    );
+    assert!(!b.backend.join("mystery.db").exists());
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
 /// Failover and the returning holder: A is partitioned while it writes a turn; B claims by
 /// failover, materializes and holds; on healing, A sees B's epoch, stops (F4) and reports
 /// `fenced`, and B records A's stranded tail as a divergence.

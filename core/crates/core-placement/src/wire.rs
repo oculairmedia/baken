@@ -402,7 +402,7 @@ impl Fields<'_> {
             let extra = marker
                 .strip_prefix("…+")
                 .and_then(|n| n.parse::<u64>().ok());
-            if !extra.is_some_and(|n| n > 0) {
+            if extra.is_none_or(|n| n == 0) {
                 return Err(PlaceWireError::Field(key));
             }
         }

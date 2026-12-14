@@ -814,6 +814,42 @@ impl<S: Store + 'static> Node<S> {
         self.inner.record(core_log::hashes::log_id(agent))
     }
 
+    /// The findings inherited by the current failover epoch, from the last checkpoint
+    /// before the claim. Later clean checkpoints by the new holder do not hide them.
+    ///
+    /// # Errors
+    ///
+    /// A store or log error, including unavailable claim or checkpoint payloads.
+    pub fn failover_findings(&self, agent: &AgentId) -> Result<Vec<String>, NodeError> {
+        use core_log::payload::{Reason, kind};
+
+        let judge = self.inner.judge();
+        let log = AgentLog::new(core_log::hashes::log_id(agent), &judge);
+        self.inner.store.read(|txn| {
+            let line = log.canonical_line(txn)?;
+            let mut previous = line.iter().rev();
+            let Some(open) = previous.find(|e| e.kind == kind::EPOCH_OPEN) else {
+                return Ok(Vec::new());
+            };
+            let read = |entry: &core_store::StoredEntry| {
+                let bytes = txn.blob(&entry.payload_hash)?.ok_or_else(|| {
+                    StoreError::NotFound(format!("missing payload at seq {}", entry.seq))
+                })?;
+                Ok::<_, LogError>(Payload::decode(entry.kind, &bytes)?)
+            };
+            if !matches!(read(open)?, Payload::EpochOpen(epoch) if epoch.reason == Reason::Failover)
+            {
+                return Ok(Vec::new());
+            }
+            if let Some(entry) = previous.find(|e| e.kind == kind::CHECKPOINT)
+                && let Payload::Checkpoint(checkpoint) = read(entry)?
+            {
+                return Ok(checkpoint.h1_violations);
+            }
+            Ok(Vec::new())
+        })
+    }
+
     /// The input gate of `agent` on this node: `moving` while this node sources a move of it, from
     /// `prepared` (before the runtime quiesces) until the move ends (node-v1 N-14a).
     ///

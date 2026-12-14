@@ -109,7 +109,9 @@ gate (N-14a) before it admits input (node-protocol-v1 N-4.6a).
   transaction. Replicas index every canonical `feed_append` when their log changes.
 - N-14 **Move, source.** `check_request`, then placement's `MoveSource`: `prepare` to the target; on `prepared`, quiesce
   through the runtime host (then `RuntimeHost::checkpoint`, runtime-host-v1 RH-7), flush and write the checkpoint;
-  the tail reaches the target over the live `baken/log/1` session; on `verified`, write the seal and send `commit` (resent
+  after the idle fence, commit pending root and subagent memory edits before flushing. A failed
+  memory snapshot aborts before the seal. Every checkpoint includes the exporter's findings.
+  The tail reaches the target over the live `baken/log/1` session; on `verified`, write the seal and send `commit` (resent
   every 5 s until the target's `epoch_open` is canonical); then stop the runtime and the exporter.
   The source sets one monotonic deadline from the move options when the target is prepared. An inbound
   move request takes its initial timeout from policy. The host receives only the remaining budget on
@@ -123,7 +125,9 @@ gate (N-14a) before it admits input (node-protocol-v1 N-4.6a).
 - N-15 **Move, target.** `check_prepare` with the target's facts: store format, runtime parity, missing model-profile
   bindings (every `profile/…` model in the agent and conversation records of the line must have a `ModelProfile`
   binding), the latest checkpoint's `h1_violations`, and the replica's tip. On a checkpoint at the tip of the source's
-  epoch above the prepared position: materialize into `data/staging/<log id>` and verify; on `commit`, once the seal is
+  epoch above the prepared position: recheck findings and live path ownership before sending
+  verification. Report the bounded refusal details to the source. Install also checks all paths
+  before replacing any file (placement-v1 A1-11). Materialize into `data/staging/<log id>` and verify; on `commit`, once the seal is
   stored with its payload, claim `epoch_open {reason: move}` over the seal, install staging into the backend, and become
   holder.
 - N-16 **Fencing (F4).** A holder whose log shows a higher epoch (other than its own committed move) aborts the turn, stops
@@ -136,7 +140,9 @@ gate (N-14a) before it admits input (node-protocol-v1 N-4.6a).
   first sends `claim_request {epoch: (max_n_seen + 1, self), parent: its tip, reason: failover}` to every voter (voting
   itself when it is one), tallies the votes for exactly that claim, and claims with the certificate once `required` are
   in; it asks again after `stagger_ms × 2^attempt` (8 attempts, then a full `after_ms` window), and drops the claim when
-  the evaluator no longer says `claim` or the log moved past the request.
+  the evaluator no longer says `claim` or the log moved past the request. Failover tolerates
+  checkpoint findings but never replaces another agent's files. `Node::failover_findings` reads
+  the last checkpoint before the current failover claim, even after the new holder checkpoints.
 - N-18a **Restart** (C1 §5.5 crash table, from the log alone). A source whose segment is sealed (`ResendCommit`) never
   writes again: it sends `commit {seal}` every 5 s until the sealed-to epoch (or any higher one) is canonical. A holder
   of record (`ResumeAfterStartupCheck`) and a target whose seal has no open yet (`WriteOpen`) run the startup probe
@@ -164,7 +170,7 @@ gate (N-14a) before it admits input (node-protocol-v1 N-4.6a).
   The loader digest stands for the ids (runtime-host-v1 N-21). An empty list digests the empty string.
   Parities match only under placement-v1 P-31a: equal and known, so a parity with an `unknown` part
   matches nothing, itself included. Move prepare (N-15) and failover (N-18) apply that rule; node.info's client
-  compatibility rule (info-v1) is a separate, advisory check.
+  compatibility rule (info-v1) also requires known runtime identity for execution.
 
 ## 7. The catalog placement copy
 
