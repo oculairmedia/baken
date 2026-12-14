@@ -4,6 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.letta.mobile.data.objectverbs.ObjectRef
 import com.letta.mobile.data.objectverbs.ObjectVerbSnapshot
@@ -34,14 +38,13 @@ fun objectVerbMenus(
     return { ref, lens, desired ->
         val snapshot = registry.describe(ref, VerbContext(lens))
             ?.forRendering(CoreVerbProvider.KINDS, setOf(CoreVerbProvider.PIN))
-        snapshot?.menuItems(registry, desired, onOutcome).orEmpty()
+        snapshot?.menuItems(desired) { invokeObjectVerb(registry, it, onOutcome) }.orEmpty()
     }
 }
 
 private fun ObjectVerbSnapshot.menuItems(
-    registry: VerbRegistry,
     desired: Boolean?,
-    onOutcome: (VerbOutcome, (() -> Unit)?) -> Unit,
+    invoke: (VerbInvocation) -> Unit,
 ): List<LettaMenuItem> = verbs.sortedWith(compareBy({ it.order }, { it.id })).mapNotNull { verb ->
     val pinned = verb.toggle?.pinned ?: return@mapNotNull null
     if (desired == pinned) return@mapNotNull null
@@ -51,7 +54,7 @@ private fun ObjectVerbSnapshot.menuItems(
         label = verb.label + (verb.availability.reason?.let { " · $it" } ?: ""),
         icon = when (verb.icon) { "pin" -> LettaIcons.Pin; "pin-off" -> LettaIcons.PinOff; else -> null },
         enabled = enabled,
-        onClick = { if (enabled) invokeObjectVerb(registry, request, onOutcome) },
+        onClick = { if (enabled) invoke(request) },
     )
 }
 
@@ -76,6 +79,40 @@ fun ProvideObjectVerbs(
     val refs = pins?.references?.collectAsState()?.value
     val source = pins?.source?.collectAsState()?.value
     val available = pins?.store?.availability?.collectAsState()?.value
-    val menus = remember(pins, refs, source, available, onOutcome) { pins?.let { objectVerbMenus(it, onOutcome) } }
+    val session = pins?.agentSession?.collectAsState()?.value
+    val agents = session?.agents?.collectAsState()?.value
+    val scope = rememberCoroutineScope()
+    val menus = remember(pins, refs, source, available, session, agents, onOutcome) {
+        pins?.let { connectedMenus(it, scope, onOutcome) }
+    }
     CompositionLocalProvider(LocalObjectVerbs provides menus, content = content)
+}
+
+internal fun connectedMenus(
+    pins: PinBinding,
+    scope: CoroutineScope,
+    onOutcome: (VerbOutcome, (() -> Unit)?) -> Unit,
+): ObjectVerbMenus {
+    val ordinary = objectVerbMenus(pins, onOutcome)
+    val session = pins.agentSession.value ?: return ordinary
+    val registry = pins.registry
+    return { ref, lens, desired ->
+        if (ref.kind != "agent" || session.agents.value == null) {
+            ordinary(ref, lens, desired)
+        } else {
+            val snapshot = registry.describe(ref, VerbContext(lens))
+            snapshot?.menuItems(desired) { request ->
+                scope.launch {
+                    val current = pins.agentSession.value === session && pins.source.value == session.namespace
+                    if (!current) return@launch
+                    val result = runCatching { session.setPinned(ref, snapshot.facets.pinned != true) }
+                    (result.exceptionOrNull() as? CancellationException)?.let { throw it }
+                    val updated = registry.describe(ref, request.context) ?: return@launch
+                    val outcome = if (result.getOrNull() == true) VerbOutcome.Updated(updated)
+                    else VerbOutcome.Failed("Could not update pinned agents. Check your connection and try again.")
+                    onOutcome(outcome, null)
+                }
+            }.orEmpty()
+        }
+    }
 }

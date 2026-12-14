@@ -42970,6 +42970,17 @@ public final class com/letta/mobile/data/objectverbs/VerbToggleState$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public abstract interface class com/letta/mobile/data/objectverbs/binding/AgentPinSource {
+	public abstract fun followHost ()V
+	public abstract fun getAgents ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun getLocal ()Lkotlinx/coroutines/flow/StateFlow;
+	public abstract fun getNamespace ()Ljava/lang/String;
+	public abstract fun reorder (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun run (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun setPinned (Lcom/letta/mobile/data/objectverbs/ObjectRef;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun useLocal (Ljava/util/List;)V
+}
+
 public final class com/letta/mobile/data/objectverbs/binding/DevicePinSettingsStore : com/letta/mobile/data/storage/SecureSettingsStore {
 	public fun <init> (Lcom/letta/mobile/data/storage/SecureSettingsStore;)V
 	public fun clear ()V
@@ -42988,6 +42999,8 @@ public final class com/letta/mobile/data/objectverbs/binding/DevicePins {
 
 public final class com/letta/mobile/data/objectverbs/binding/PinBinding {
 	public fun <init> (Lcom/letta/mobile/data/pins/DevicePinStore;Lkotlinx/coroutines/flow/StateFlow;)V
+	public final fun followAgents (Lcom/letta/mobile/data/objectverbs/binding/AgentPinSource;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getAgentSession ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getReferences ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getRegistry ()Lcom/letta/mobile/data/objectverbs/registry/VerbRegistry;
 	public final fun getSource ()Lkotlinx/coroutines/flow/StateFlow;
@@ -44490,6 +44503,18 @@ public final synthetic class com/letta/mobile/data/pins/ScopedObjectRef$$seriali
 
 public final class com/letta/mobile/data/pins/ScopedObjectRef$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/pins/shared/AgentPinSession : com/letta/mobile/data/objectverbs/binding/AgentPinSource {
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/storage/SecureSettingsStore;Lcom/letta/mobile/data/pins/shared/SharedAgentPins;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun followHost ()V
+	public fun getAgents ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getLocal ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getNamespace ()Ljava/lang/String;
+	public fun reorder (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun run (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun setPinned (Lcom/letta/mobile/data/objectverbs/ObjectRef;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun useLocal (Ljava/util/List;)V
 }
 
 public final class com/letta/mobile/data/pins/shared/AgentPinsEditOutcome : java/lang/Enum {

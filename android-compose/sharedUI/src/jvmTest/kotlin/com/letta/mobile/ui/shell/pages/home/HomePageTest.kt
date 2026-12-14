@@ -3,6 +3,21 @@
 package com.letta.mobile.ui.shell.pages.home
 
 import com.letta.mobile.data.objectverbs.binding.withDevicePins
+import com.letta.mobile.data.home.HomePageController
+import com.letta.mobile.data.home.HomePageSource
+import com.letta.mobile.data.home.SettingsStoreHomePinStore
+import com.letta.mobile.data.pins.shared.AgentPinSession
+import com.letta.mobile.data.pins.shared.AgentPinsLink
+import com.letta.mobile.data.pins.shared.AgentPinsReply
+import com.letta.mobile.data.pins.shared.SharedAgentPins
+import com.letta.mobile.data.pins.wire.AgentPinsWire
+import com.letta.mobile.data.storage.InMemorySecureSettingsStore
+import com.letta.mobile.runtime.BackendId
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.serialization.json.JsonObject
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
@@ -276,6 +291,47 @@ class HomePageTest {
         onNodeWithTag(ComposerTestTags.SEND).performClick()
         assertEquals(listOf("prompt:plan my week"), navigation.events)
         onNodeWithTag(ComposerTestTags.SEND).assertDoesNotExist()
+    }
+
+    @Test
+    fun emptyLocalFavouritesCanReturnToServerFromCustomizeHome() = runComposeUiTest {
+        val settings = InMemorySecureSettingsStore().withDevicePins()
+        val store = SettingsStoreHomePinStore(settings, emptyList(), source = MutableStateFlow("fixture"))
+        val link = object : AgentPinsLink {
+            override val hostCapabilities = setOf(AgentPinsWire.CAPABILITY)
+            override val isConnected = true
+            override val connection = MutableStateFlow(true)
+            override val pushes = emptyFlow<JsonObject>()
+            override suspend fun call(method: String, params: JsonObject): AgentPinsReply {
+                check(method == AgentPinsWire.GET)
+                return AgentPinsReply(true, kotlinx.serialization.json.Json.parseToJsonElement("""{"revision":1,"agent_ids":[]}"""))
+            }
+        }
+        val session = AgentPinSession(BackendId("fixture"), settings, SharedAgentPins(link))
+        session.useLocal(emptyList())
+        val source = object : HomePageSource {
+            override val catalog = MutableStateFlow(HomeSearchCatalog())
+            override val stats = MutableStateFlow(HomeStats(loading = false))
+            override fun start() = Unit
+            override fun refresh() = Unit
+            override fun close() = Unit
+        }
+        val state = baseState(pins = emptyList(), available = emptySet())
+        setContent {
+            val scope = rememberCoroutineScope()
+            val controller = androidx.compose.runtime.remember { HomePageController(source, store, scope) }
+            LaunchedEffect(session) { store.binding.followAgents(session) }
+            MaterialTheme { HomePage(state, HomePageCallbacks(controller, navigation.navigation)) }
+        }
+        onNodeWithTag(HomePageTags.STATS_MENU).performClick()
+        onAllNodesWithText("Customize Home").filterToOne(hasAnyAncestor(isPopup())).performClick()
+        onNodeWithText("Use server favourites").performClick()
+        onNodeWithText("Pinned agents: server").assertExists()
+        assertEquals(false, session.local.value)
+        onNodeWithText("Customise on this device").performClick()
+        assertTrue(session.local.value)
+        onNodeWithTag(HomePageTags.EDIT_PINS).performClick()
+        onNodeWithText("Use server favourites").assertDoesNotExist()
     }
 
     @Test
