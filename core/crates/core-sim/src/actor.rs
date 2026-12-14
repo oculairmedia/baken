@@ -460,7 +460,6 @@ pub(crate) fn checkpoint_payload(node: &Node, log: LogId) -> Payload {
         store_format: STORE_FORMAT,
         runtime_parity: PARITY.into(),
         h1_violations: Vec::new(),
-        path_conflicts: Vec::new(),
     })
 }
 

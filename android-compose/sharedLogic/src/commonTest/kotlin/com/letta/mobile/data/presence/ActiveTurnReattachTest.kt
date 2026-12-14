@@ -66,6 +66,9 @@ class ActiveTurnReattachTest {
             ),
         )
         session.lifecycle(RuntimeRunStatus.Cancelled)
+        session.onEvent(
+            ActiveTurnRuntimeEvent(conversation, agent, RuntimeEventPayload.RunLifecycleChanged(RuntimeRunStatus.Cancelled), server),
+        )
         assertEquals(next, owner.state.value.identity())
         assertEquals(ActiveTurnPhase.Thinking, owner.state.value.phase)
         assertEquals(server.value, session.serverRunId(conversation, next))

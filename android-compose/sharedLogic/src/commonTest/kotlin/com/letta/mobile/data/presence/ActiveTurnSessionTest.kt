@@ -201,6 +201,28 @@ class ActiveTurnSessionTest {
     }
 
     @Test
+    fun terminalReadbackForAnEarlierServerBindingDoesNotEndTheLogicalTurn() = runTest {
+        val response = CompletableDeferred<List<Run>>()
+        val session = ActiveTurnSession(backgroundScope, readRuns = { _, _, run ->
+            assertEquals(RunId("first"), run)
+            response.await()
+        })
+        val owner = session.owner(conversation, agent)
+        val start = ActiveTurnRuntimeEvent(
+            conversation, agent, draft(RuntimeRunStatus.Started).payload, RunId("command"), RunId("first"),
+        )
+        session.onEvent(start)
+        val query = launch { session.reconcile(conversation, agent) }
+        runCurrent()
+        session.onEvent(start.copy(payload = draft(RuntimeRunStatus.Running).payload, serverRunId = RunId("second")))
+        response.complete(listOf(Run("first", agent.value, conversationId = conversation.value, status = "completed")))
+        query.join()
+        assertEquals(ActiveTurnPhase.Thinking, owner.state.value.phase)
+        assertEquals("second", session.serverRunId(conversation, ActiveTurnIdentity("command", "runtime:command")))
+        session.close()
+    }
+
+    @Test
     fun terminalReadbackClosesSameTurnAfterProgressChanges() = runTest {
         val response = CompletableDeferred<List<Run>>()
         val session = ActiveTurnSession(backgroundScope, readRuns = { c, a, run ->

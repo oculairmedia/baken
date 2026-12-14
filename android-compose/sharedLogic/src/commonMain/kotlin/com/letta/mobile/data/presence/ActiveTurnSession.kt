@@ -34,7 +34,8 @@ class ActiveTurnSession(
     private val deleted = mutableSetOf<ConversationId>()
     private val owners = mutableMapOf<ConversationId, ActiveTurnCoordinator>()
     private val openTools = mutableMapOf<Pair<ConversationId, ActiveTurnIdentity>, LinkedHashMap<String, String>>()
-    private val serverAliases = mutableSetOf<Pair<ConversationId, String>>()
+    // A server-only frame is usable only while that id has named exactly one logical turn.
+    private val serverAliases = mutableMapOf<Pair<ConversationId, String>, ActiveTurnIdentity?>()
     private val logicalTurns = mutableMapOf<Pair<ConversationId, String>, ActiveTurnIdentity>()
     /** Turns this owner shows only through the host's reports: their stream is gone, or this client never had it. */
     private val hostFollowed = mutableSetOf<Pair<ConversationId, ActiveTurnIdentity>>()
@@ -136,7 +137,7 @@ class ActiveTurnSession(
             val turn = logicalTurns.getOrPut(conversationId to key) { ActiveTurnIdentity(key, "runtime:$key") }
             val scoped = conversationId to turn
             val shown = matchesActiveTurn(current, turn)
-            if (bindsHostRun(shown, scoped in hostFollowed, scoped in serverRuns.value)) serverRuns.update { it + (scoped to run) }
+            if (bindsHostRun(shown, scoped in hostFollowed, scoped in serverRuns.value)) bindServer(conversationId, turn, run)
             owner.start(turn)
             // A turn this record (re)starts has no live stream here; a retired identity stays retired either way.
             if (!shown) hostFollowed += scoped
@@ -150,20 +151,31 @@ class ActiveTurnSession(
             val (conversationId, agentId, payload) = event
             if (!acceptsScope(conversationId, agentId)) return
             val run = event.runId?.value?.takeIf(String::isNotBlank) ?: return
-            // A server-only echo cannot start or finish a different logical command. After a
-            // host restart, a new command may legitimately bind that very same server run.
-            val key = conversationId to run
-            if (key !in logicalTurns && key in serverAliases) return
-            val turn = logicalTurns.getOrPut(key) { ActiveTurnIdentity(run, "runtime:$run") }
+            val server = event.serverRunId?.value?.takeIf(String::isNotBlank)
+            val turn = resolveTurn(conversationId, run, server) ?: return
             val owner = owner(conversationId, agentId)
-            event.serverRunId?.value?.takeIf(String::isNotBlank)?.let {
-                serverAliases += conversationId to it
-                serverRuns.update { runs -> runs + ((conversationId to turn) to it) }
-            }
+            if (server != null) bindServer(conversationId, turn, server)
             if (!acceptsProgress(owner.state.value, turn, payload)) return
             applyEvent(event, turn, owner)
             refresh(owner)
         }
+    }
+
+    private fun resolveTurn(conversation: ConversationId, run: String, server: String?): ActiveTurnIdentity? {
+        val key = conversation to run
+        logicalTurns[key]?.let { return it }
+        // A reconnect can emit only the server id. It must still be bound, and cannot be
+        // ambiguous after a restart. A new logical command never resolves via its server id.
+        if ((server == null || server == run) && key in serverAliases) {
+            return serverAliases[key]?.takeIf { serverRuns.value[conversation to it] == run }
+        }
+        return ActiveTurnIdentity(run, "runtime:$run").also { logicalTurns[key] = it }
+    }
+
+    private fun bindServer(conversation: ConversationId, turn: ActiveTurnIdentity, server: String) {
+        val key = conversation to server
+        serverAliases[key] = if (key in serverAliases && serverAliases[key] != turn) null else turn
+        serverRuns.update { it + ((conversation to turn) to server) }
     }
 
     private fun acceptsScope(conversationId: ConversationId, agentId: AgentId): Boolean {
@@ -242,7 +254,9 @@ class ActiveTurnSession(
         }
         kotlinx.atomicfu.locks.synchronized(lock) {
             // Progress of the same turn cannot invalidate authoritative closure; replacement identity does.
-            if (owner.state.value.identity() == captured.identity()) applyReconciledRuns(captured, server, runs)
+            if (owner.state.value.identity() != identity) return
+            if (identity != null && server != null && serverRuns.value[conversation to identity] != server.value) return
+            applyReconciledRuns(captured, server, runs)
         }
     }
 
