@@ -22,9 +22,7 @@ import com.letta.mobile.data.pairing.PairingFlow
 import com.letta.mobile.data.pairing.PairingState
 import com.letta.mobile.data.pairing.QrEncoder
 import com.letta.mobile.data.pairing.join.machine.JoinApproval
-import com.letta.mobile.data.pairing.join.machine.PhoneApproveState
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
-import kotlinx.coroutines.flow.MutableStateFlow
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.tokens.LettaTextStyles
 import kotlinx.coroutines.launch
@@ -86,15 +84,14 @@ private fun JoinHostSection(bindings: InstallAndPairBindings, onPasteBlocked: ()
     // A meridian://pair link opened from outside the app is consumed once, from memory; it stops at the trust prompt.
     // A browser's sign-in code pasted or opened here is approved through this device's host, when one is connected.
     val approval = remember(bindings.rpc) { bindings.rpc?.let { JoinApproval(it::invoke) { bindings.nowMs() / MS_PER_SEC } } }
-    val approving by (approval?.state ?: NO_APPROVAL).collectAsState()
+    val current = approval?.state?.collectAsState()?.value
     val actions = pairingScanActions(flow, scope, approval, bindings.onOpenChat)
     LaunchedEffect(bindings.pendingLink) {
         val link = bindings.pendingLink ?: return@LaunchedEffect
         bindings.onPendingLinkConsumed()
         actions.onSubmit(link)
     }
-    PairLinkField(enabled = state.acceptsInput() && approving == null, onSubmit = actions.onSubmit, onPasteBlocked = onPasteBlocked)
-    val current = approving
+    PairLinkField(enabled = state.acceptsInput() && current == null, onSubmit = actions.onSubmit, onPasteBlocked = onPasteBlocked)
     if (approval != null && current != null) {
         ApproveJoinCard(current, approveJoinActions(approval, scope))
     } else {
@@ -113,7 +110,6 @@ fun approveJoinActions(approval: JoinApproval, scope: kotlinx.coroutines.Corouti
     onDismiss = approval::reset,
 )
 
-private val NO_APPROVAL = MutableStateFlow<PhoneApproveState?>(null)
 private const val MS_PER_SEC = 1_000L
 
 /** The scanner's actions over a [PairingFlow]; [onOpenChat] after a successful pairing. */
