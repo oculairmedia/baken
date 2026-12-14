@@ -100,7 +100,7 @@ impl From<NodeError> for CoreError {
             NodeError::Runtime(error) => Self::RuntimeHost {
                 detail: error.to_string(),
             },
-            NodeError::MoveAborted(reason) => Self::MoveAborted { reason },
+            NodeError::MoveAborted { reason, .. } => Self::MoveAborted { reason },
             NodeError::Refused(reason) => Self::Refused { reason },
             // The node store holds a membership log start cannot use: a store problem for the host.
             NodeError::Membership(detail) => Self::Store {

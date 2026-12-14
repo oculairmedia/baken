@@ -7,6 +7,8 @@
 //! [`BindingsStore`] is deliberately not part of [`crate::Txn`], and its keys are a closed enum, so
 //! a replicated record has no way in and a binding has no way into the replicated areas.
 
+use std::collections::BTreeMap;
+
 use crate::error::StoreError;
 
 /// Which node-local value a binding holds.
@@ -98,6 +100,13 @@ pub trait BindingsStore: Send + Sync {
     ///
     /// A backend [`StoreError`].
     fn remove_binding(&self, key: &BindingKey) -> Result<bool, StoreError>;
+
+    /// Atomically replace the complete node-local table. Omitted keys are removed.
+    ///
+    /// # Errors
+    ///
+    /// An invalid key or backend error leaves the old table intact.
+    fn replace_bindings(&self, values: &BTreeMap<BindingKey, String>) -> Result<(), StoreError>;
 
     /// Every binding, ordered by stored key.
     ///

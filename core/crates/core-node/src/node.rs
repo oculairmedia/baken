@@ -26,7 +26,7 @@ use core_proto::closure::Closure;
 use core_proto::crypto::NodeKey;
 use core_proto::frames::{AdminRpcResponse, AuthResponse, ControlFrame, ErrorFrame, Pairing};
 use core_proto::{AgentId, NodeId};
-use core_store::{LogId, PayloadState, Store, StoreError};
+use core_store::{BindingKey, LogId, PayloadState, Store, StoreError};
 use thiserror::Error;
 use tokio::runtime::Runtime;
 use tokio::sync::{oneshot, watch};
@@ -56,8 +56,13 @@ pub enum NodeError {
     #[error("runtime: {0}")]
     Runtime(#[from] RuntimeError),
     /// A move ended without committing (the wire reason).
-    #[error("move aborted: {0}")]
-    MoveAborted(String),
+    #[error("move aborted: {reason}")]
+    MoveAborted {
+        /// The placement abort name.
+        reason: String,
+        /// A target refusal's bounded, host-neutral findings.
+        detail: Vec<String>,
+    },
     /// The request was refused (the reason).
     #[error("refused: {0}")]
     Refused(String),
@@ -92,6 +97,9 @@ pub struct NodeConfig {
     pub constellation: OpId,
     /// The membership ops the node holds at start.
     pub membership_ops: Vec<SignedOp>,
+    /// Complete node-local bindings to install before resuming any agent. None preserves
+    /// the store's existing table for callers that provision it directly.
+    pub bindings: Option<BTreeMap<BindingKey, String>>,
     /// Classes other nodes reported in node.info (failover ranking).
     pub peer_classes: BTreeMap<NodeId, NodeClass>,
     /// The agent actors' tick (move deadlines, failover, periodic checkpoints).
@@ -123,6 +131,7 @@ impl NodeConfig {
             worker_threads: 4,
             constellation,
             membership_ops,
+            bindings: None,
             peer_classes: BTreeMap::new(),
             tick: Duration::from_millis(500),
             watch_debounce: Duration::from_millis(200),
@@ -603,6 +612,9 @@ impl<S: Store + 'static> Node<S> {
     ) -> Result<Self, NodeError> {
         let backend_lease = BackendLease::acquire(config.backend_dir.clone()).await?;
         let membership = open_membership(&config, &store)?;
+        if let Some(bindings) = &config.bindings {
+            store.bindings().replace_bindings(bindings)?;
+        }
         let runtime = build_runtime(config.worker_threads)?;
         let id = config.key.node_id();
         let catalog = start_catalog(&runtime, id, &store, &membership).await?;

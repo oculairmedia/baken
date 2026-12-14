@@ -543,7 +543,7 @@ async fn a_finding_in_the_latest_checkpoint_refuses_the_move() {
 
     let refused = handle_a.move_to(b.node.id(), options()).await;
     assert!(
-        matches!(&refused, Err(NodeError::MoveAborted(reason)) if reason == "refused"),
+        matches!(&refused, Err(NodeError::MoveAborted { reason, detail }) if reason == "refused" && detail.iter().any(|path| path == "U:mystery.db")),
         "{refused:?}"
     );
     assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
@@ -663,6 +663,36 @@ async fn failover_then_the_returning_holder_is_fenced_and_its_tail_recorded() {
     b.node.shutdown().await;
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn bindings_given_at_start_replace_the_table() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let (constellation, ops) = membership(None);
+    let store = Arc::new(MemoryStore::new());
+    store
+        .bindings()
+        .set_binding(&BindingKey::HooksDir, "old")
+        .expect("seed");
+    let mut config = NodeConfig::new(
+        Arc::new(key(1)),
+        temp.path().join("backend"),
+        temp.path().join("data"),
+        constellation,
+        ops,
+    );
+    let profile = BindingKey::ModelProfile("profile/main".into());
+    config.bindings = Some(BTreeMap::from([(profile.clone(), "local".into())]));
+    let carrier = Arc::new(network.carrier(VerifiedPeer::Node(key(1).node_id())));
+    let node = Node::start(config, store, carrier, Arc::new(FakeHost::default()))
+        .await
+        .expect("start");
+    assert_eq!(
+        node.store().bindings().bindings().expect("bindings"),
+        vec![(profile, "local".into())]
+    );
+    node.shutdown().await;
+}
+
 /// Waits until `node`'s gate for `agent` reads `gate`.
 async fn gate_reads(node: &Node<MemoryStore>, agent: &AgentId, gate: Gate, what: &str) {
     eventually(what, || node.gate(agent).ok() == Some(gate)).await;
@@ -736,10 +766,34 @@ async fn a_finding_during_quiesce_refuses_the_move_before_the_seal() {
     a.host.finish_turn();
     assert!(matches!(
         moved.await.expect("join"),
-        Err(NodeError::MoveAborted(reason)) if reason == "refused"
+        Err(NodeError::MoveAborted { reason, detail }) if reason == "refused" && detail.iter().any(|path| path == "U:mystery.db")
     ));
     assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
     assert_eq!(b.node.gate(&agent).expect("gate"), Gate::NotHolder);
+    assert!(!b.host.calls().iter().any(|call| call.starts_with("start")));
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_onto_another_agents_conversation_is_refused_and_nothing_is_replaced() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, options) = holder_with_a_turn_in_flight(temp.path()).await;
+    let path = expand(
+        "conversations/{conv:local-conv-86c8046a-9245-4fd3-9a06-6fd7c3167c83}/conversation.json",
+        agent.as_str(),
+    );
+    let live = layout::to_native(&b.backend, &path);
+    std::fs::create_dir_all(live.parent().expect("parent")).expect("directory");
+    let other = br#"{"agent_id":"agent-other"}"#;
+    std::fs::write(&live, other).expect("foreign record");
+    a.host.finish_turn();
+    let result = a.node.agent(&agent).move_to(b.node.id(), options).await;
+    assert!(
+        matches!(result, Err(NodeError::MoveAborted { reason, detail }) if reason == "refused" && detail.contains(&path))
+    );
+    assert_eq!(std::fs::read(live).expect("record"), other);
+    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
     assert!(!b.host.calls().iter().any(|call| call.starts_with("start")));
     a.node.shutdown().await;
     b.node.shutdown().await;
@@ -815,7 +869,10 @@ async fn an_aborted_move_reopens_the_holder_gate() {
     gate_reads(&a.node, &agent, Gate::Moving, "A's gate to read moving").await;
     assert_eq!(
         aborted.await.expect("join"),
-        Err(NodeError::MoveAborted("quiesce_timeout".into()))
+        Err(NodeError::MoveAborted {
+            reason: "quiesce_timeout".into(),
+            detail: Vec::new()
+        })
     );
     assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
     a.node.shutdown().await;
@@ -913,7 +970,7 @@ async fn a_turn_in_flight_at_the_host_checkpoint_keeps_the_move_from_checkpointi
         .await;
 
     assert!(
-        matches!(&moved, Err(core_node::NodeError::MoveAborted(reason)) if reason.contains("quiesce_timeout")),
+        matches!(&moved, Err(core_node::NodeError::MoveAborted { reason, detail }) if reason == "quiesce_timeout" && detail.is_empty()),
         "the move must abort at its quiesce deadline, got {moved:?}"
     );
     assert!(a.host.calls().iter().any(|c| c.starts_with("checkpoint")));

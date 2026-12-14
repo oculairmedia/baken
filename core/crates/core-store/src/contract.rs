@@ -1199,6 +1199,20 @@ pub fn bindings_are_node_local<F: StoreFixture>(factory: &impl Fn() -> F) {
         bindings.set_binding(&BindingKey::ModelProfile(String::new()), "x"),
         Err(StoreError::Invalid(_))
     ));
+    let next = BTreeMap::from([(profile.clone(), "new".to_owned())]);
+    bindings.replace_bindings(&next).expect("replace table");
+    let mut invalid = next.clone();
+    invalid.insert(BindingKey::WorkspacePath(String::new()), "bad".into());
+    assert!(matches!(
+        bindings.replace_bindings(&invalid),
+        Err(StoreError::Invalid(_))
+    ));
+    assert_eq!(
+        bindings.bindings().expect("unchanged"),
+        vec![(profile, "new".into())]
+    );
+    bindings.replace_bindings(&BTreeMap::new()).expect("clear");
+    assert!(bindings.bindings().expect("list").is_empty());
     // Nothing a binding write does is visible to a replicated transaction.
     read(store, |txn| {
         assert!(txn.kv_scan_prefix(Namespace::SAMOD, b"")?.is_empty());

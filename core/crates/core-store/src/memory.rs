@@ -585,6 +585,15 @@ impl BindingsStore for MemoryBindings {
         Ok(self.lock().remove(&key.encode()?).is_some())
     }
 
+    fn replace_bindings(&self, values: &BTreeMap<BindingKey, String>) -> Result<(), StoreError> {
+        let next = values
+            .iter()
+            .map(|(key, value)| Ok((key.encode()?, value.clone())))
+            .collect::<Result<BTreeMap<_, _>, StoreError>>()?;
+        *self.lock() = next;
+        Ok(())
+    }
+
     fn bindings(&self) -> Result<Vec<(BindingKey, String)>, StoreError> {
         self.lock()
             .iter()

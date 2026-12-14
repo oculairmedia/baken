@@ -229,6 +229,7 @@ fn feed_heads(line: &[(Pos, Payload)]) -> BTreeMap<ConversationId, u64> {
 
 struct SourceMove {
     machine: MoveSource,
+    refusal_detail: Vec<String>,
     target: core_proto::NodeId,
     reply: Option<Reply<()>>,
 }
@@ -744,8 +745,13 @@ impl<S: Store + 'static> Actor<S> {
             PlaceMessage::Prepared { complete } => {
                 self.drive_source(SourceEvent::Prepared { complete }).await;
             }
-            PlaceMessage::Refused { reason, .. } => {
-                self.drive_source(SourceEvent::Refused(reason)).await;
+            PlaceMessage::Refused { reason, detail } => {
+                if let Some(source) = &mut self.source
+                    && source.target == from
+                {
+                    source.refusal_detail = detail;
+                    self.drive_source(SourceEvent::Refused(reason)).await;
+                }
             }
             PlaceMessage::Verified { checkpoint } => {
                 self.drive_source(SourceEvent::Verified(checkpoint)).await;
@@ -1061,6 +1067,7 @@ impl<S: Store + 'static> Actor<S> {
         self.inner.note_move(target, self.log_id);
         self.source = Some(SourceMove {
             machine,
+            refusal_detail: Vec::new(),
             target,
             reply: Some(reply),
         });
@@ -1109,7 +1116,10 @@ impl<S: Store + 'static> Actor<S> {
         };
         let outcome = match source.machine.phase() {
             SourcePhase::Done => Ok(()),
-            SourcePhase::Aborted(reason) => Err(NodeError::MoveAborted(reason.code().to_owned())),
+            SourcePhase::Aborted(reason) => Err(NodeError::MoveAborted {
+                reason: reason.code().to_owned(),
+                detail: source.refusal_detail.clone(),
+            }),
             _ => return,
         };
         let Some(mut source) = self.source.take() else {
@@ -1724,6 +1734,7 @@ impl<S: Store + 'static> Actor<S> {
         self.inner.note_move(to.claimant, self.log_id);
         self.source = Some(SourceMove {
             machine,
+            refusal_detail: Vec::new(),
             target: to.claimant,
             reply: None,
         });
