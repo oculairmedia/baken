@@ -71,9 +71,13 @@ class MoveCheckDriverTest {
 
             override suspend fun transfer(scratch: Scratch, target: String): Ownership {
                 check(fail != 6)
-                if (id == "b" && drain.complete(Unit) && abort) throw QuiesceTimeout()
+                if (id == "b") drainSlowTurn()
                 owner = Ownership(target, owner.epoch + 1)
                 return owner
+            }
+
+            private fun drainSlowTurn() {
+                if (drain.complete(Unit) && abort) throw QuiesceTimeout()
             }
 
             override suspend fun turn(scratch: Scratch, text: String) {
