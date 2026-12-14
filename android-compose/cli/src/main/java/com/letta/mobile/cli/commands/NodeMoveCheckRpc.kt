@@ -131,7 +131,9 @@ internal class MoveDial(
         } else {
             check(accepted.accepted)
             val finished = terminal.await()
-            check(finished.error == null && finished.stopReason != "requires_approval")
+            if (finished.error != null || finished.stopReason == "requires_approval") {
+                throw MoveTurnFailure(finished.stopReason, finished.error)
+            }
             finished.stopReason
         }
     }

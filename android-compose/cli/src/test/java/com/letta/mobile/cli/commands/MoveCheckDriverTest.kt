@@ -69,6 +69,14 @@ class MoveCheckDriverTest {
         assertEquals("unknown_refusal", MoveRefusal(untrusted).reason)
     }
 
+    @Test
+    fun turnFailureKeepsOnlyDiagnosticCategories() {
+        val failure = MoveTurnFailure("private", "Run private-id not found /tmp/sensitive")
+        assertEquals("turn_error", failure.reason)
+        assertEquals(listOf("run", "id", "not", "found"), failure.categories)
+        assertEquals("requires_approval", MoveTurnFailure("requires_approval", null).reason)
+    }
+
     private class Pairing(val fail: Int, val abort: Boolean = false, val missingMemory: Boolean = false) {
         val a = Fake("a")
         val b = Fake("b")

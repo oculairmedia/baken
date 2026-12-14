@@ -57,6 +57,30 @@ internal class MoveRefusal(frame: JsonObject) : Exception() {
     }
 }
 
+/** Report only known diagnostic categories, never a server message, identifier or file path. */
+internal class MoveTurnFailure(stop: String, error: String?) : Exception() {
+    val reason = stop.takeIf { it in stopReasons } ?: "turn_error"
+    val categories = error.orEmpty().take(MAX_INPUT).lowercase().split(delimiters)
+        .filter { it in known }.distinct().take(MAX_LABELS)
+
+    private companion object {
+        const val MAX_INPUT = 2048
+        const val MAX_LABELS = 24
+        val delimiters = Regex("[^a-z]+")
+        val stopReasons = setOf("requires_approval", "error", "failed", "cancelled", "end_turn", "max_tokens")
+        val known = setOf(
+            "run", "runs", "id", "duplicate", "exists", "missing", "found", "conflict", "invalid", "not",
+            "unknown", "failed", "unsupported", "unable", "cannot", "required", "initialize", "loading", "load",
+            "read", "write", "provider", "profile", "binding", "bound", "handle", "model", "models", "lmstudio",
+            "memory", "memfs", "git", "commit", "directory", "path", "file", "enoent", "eacces", "eexist",
+            "agent", "conversation", "transcript", "message", "messages", "tool", "tools", "context", "window",
+            "permission", "denied", "auth", "authentication", "api", "key", "credentials", "connection", "fetch",
+            "timeout", "network", "socket", "refused", "econnrefused", "database", "sqlite", "constraint",
+            "unique", "error", "unavailable", "undefined", "null", "state", "settings", "runtime", "session",
+        )
+    }
+}
+
 /** No command arguments, peer tokens, prompts or arbitrary server error text enter the CI log. */
 internal class MoveReport(
     private val file: File,
@@ -109,6 +133,10 @@ internal class MoveReport(
 
     private fun failure(error: Exception) = buildJsonObject {
         put("error", error.javaClass.simpleName)
+        if (error is MoveTurnFailure) {
+            put("reason", error.reason)
+            put("categories", JsonArray(error.categories.map { JsonPrimitive(it) }))
+        }
         if (error is MoveRefusal) {
             put("reason", error.reason)
             put("findings", JsonArray(error.findings.map { JsonPrimitive(it) }))
