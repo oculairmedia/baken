@@ -37,6 +37,9 @@ class StartupBenchmark {
     @get:Rule
     val benchmarkRule = MacrobenchmarkRule()
 
+    @get:Rule
+    val coreNode = CoreBenchmarkRule(TARGET_PACKAGE)
+
     @Test
     fun coldStartupCompilationNone() = startup(StartupMode.COLD, CompilationMode.None())
 

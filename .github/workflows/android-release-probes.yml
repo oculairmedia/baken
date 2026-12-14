@@ -70,9 +70,19 @@ jobs:
         with:
           cache-read-only: true
 
-      # Minified with the release rules, signed with the debug key: no secrets needed.
-      - name: Build the minified benchmark APK
-        run: ./gradlew :app:assemblePlayBenchmark --build-cache
+      - name: Stage the phone core for the benchmark packaging check
+        id: core
+        uses: ./.github/actions/baken-core
+        with:
+          abi: arm64-v8a
+
+      # Use release shrink rules and a debug signature.
+      - name: Build the minified benchmark APK and check its native library
+        env:
+          CORE_LIBS: ${{ steps.core.outputs.jni-libs }}
+        run: |
+          ./gradlew :app:assemblePlayBenchmark -PbakenCoreJniLibs="$CORE_LIBS" --build-cache
+          unzip -t app/build/outputs/apk/play/benchmark/app-play-benchmark.apk lib/arm64-v8a/libbaken_core.so
 
       - name: Enable KVM group perms
         run: |
