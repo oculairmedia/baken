@@ -240,7 +240,7 @@ async fn log_dial_refused(carrier: &InProcessCarrier, target: &NodeAddr) -> bool
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_joiner_learns_its_own_add_without_an_admitted_log_session() {
     let bench = Bench::new();
-    let chain = joiner_chain();
+    let mut chain = joiner_chain();
     let peer = bench.start(PEER, chain.first(3)).await;
     let joiner = bench.start(JOINER, chain.first(2)).await;
     assert!(peer.membership().view().is_member(&id(JOINER)));
@@ -255,6 +255,14 @@ async fn a_joiner_learns_its_own_add_without_an_admitted_log_session() {
     })
     .await;
     assert_eq!(stored(&joiner), 3);
+    chain.revoke(JOINER);
+    peer.add_membership_ops(vec![chain.ops.pop().expect("revoke")])
+        .await
+        .expect("revoke immediately after join");
+    eventually("the joiner learns the revocation", || {
+        stored(&joiner) == 4 && !joiner.membership().view().is_member(&id(JOINER))
+    })
+    .await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

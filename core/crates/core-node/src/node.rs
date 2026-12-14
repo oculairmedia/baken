@@ -462,6 +462,8 @@ impl<S: Store + 'static> Inner<S> {
         };
         match self.membership.view().admission(&peer) {
             Admission::Member => {
+                // An immediate revoke must reach the joiner even before its first log dial.
+                self.heard(peer);
                 let received = self.membership.receive(push.ops(), &push.heads);
                 self.answer_push(peer, received);
             }
