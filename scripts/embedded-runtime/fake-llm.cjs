@@ -20,6 +20,7 @@ const LOG = process.env.FAKE_LLM_LOG;
 if (!LOG) throw new Error('FAKE_LLM_LOG (the request log path) is required');
 const MODEL = process.env.FAKE_LLM_MODEL;
 if (!MODEL) throw new Error('FAKE_LLM_MODEL (the id /v1/models lists) is required');
+const moveCheck = process.env.FAKE_LLM_MOVE_CHECK === '1';
 const SHELL_TOOLS = ['Bash', 'bash', 'shell', 'Shell', 'ShellCommand', 'run_shell_command', 'exec_command'];
 const TOOL_ARGS = JSON.stringify({ command: 'echo NODE18-TOOL-$((6*7))', description: 'node18 smoke' });
 const READ_FILE = process.env.FAKE_LLM_READ_FILE || '/dev/null';
@@ -64,8 +65,12 @@ function streamReply(res, id, step) {
     chunk({ role: 'assistant', tool_calls: [{ index: 0, id: `call_${id}`, type: 'function', function: { name: step.shellTool, arguments: toolArgs(step) } }] });
     chunk({}, 'tool_calls');
   } else {
-    chunk({ role: 'assistant', content: 'NODE18-' });
-    chunk({ content: 'OK' });
+    if (step.reply) {
+      chunk({ role: 'assistant', content: step.reply });
+    } else {
+      chunk({ role: 'assistant', content: 'NODE18-' });
+      chunk({ content: 'OK' });
+    }
     chunk({}, 'stop');
   }
   res.write(`data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created: 0, model: MODEL, choices: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } })}\n\n`);
@@ -76,7 +81,7 @@ function streamReply(res, id, step) {
 function jsonReply(res, id, step) {
   const message = step.callTool
     ? { role: 'assistant', content: null, tool_calls: [{ id: `call_${id}`, type: 'function', function: { name: step.shellTool, arguments: toolArgs(step) } }] }
-    : { role: 'assistant', content: 'NODE18-OK' };
+    : { role: 'assistant', content: step.reply || 'NODE18-OK' };
   res.writeHead(200, { 'content-type': 'application/json' });
   res.end(JSON.stringify({
     id, object: 'chat.completion', created: 0, model: MODEL,
@@ -104,8 +109,18 @@ http.createServer((req, res) => {
     let parsed = {};
     try { parsed = JSON.parse(body); } catch { /* logged below as an empty request */ }
     const step = plan(parsed);
+    if (moveCheck) {
+      const messages = parsed.messages || [];
+      const user = messages.filter((message) => message.role === 'user').at(-1);
+      const busy = textOf(user?.content).includes('MOVE_CHECK_SLOW');
+      step.messages = messages;
+      step.callTool = false;
+      step.reply = busy ? 'MOVE_CHECK_DRAINED' : 'MOVE_CHECK_OK';
+    }
     const id = `chatcmpl-${++requests}`;
     fs.appendFileSync(LOG, `${JSON.stringify({ n: requests, url: req.url, stream: Boolean(parsed.stream), ...step })}\n`);
-    return parsed.stream ? streamReply(res, id, step) : jsonReply(res, id, step);
+    const answer = () => parsed.stream ? streamReply(res, id, step) : jsonReply(res, id, step);
+    if (step.reply === 'MOVE_CHECK_DRAINED') return setTimeout(answer, 5000);
+    return answer();
   });
 }).listen(port, '127.0.0.1', () => console.error(`fake llm on 127.0.0.1:${port}`));

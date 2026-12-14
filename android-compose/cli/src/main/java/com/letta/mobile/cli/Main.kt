@@ -6,6 +6,7 @@ import com.github.ajalt.clikt.core.subcommands
 import com.letta.mobile.cli.commands.DumpTimelineCommand
 import com.letta.mobile.cli.commands.RecordCursorStateCommand
 import com.letta.mobile.cli.commands.ReplayCommand
+import com.letta.mobile.cli.commands.movecheck.nodeCommands
 import com.letta.mobile.cli.commands.AppServerServeCommand
 import com.letta.mobile.cli.commands.AgentMessageCommand
 import com.letta.mobile.cli.commands.AgentMessageSendCommand
@@ -48,6 +49,7 @@ object Main {
             }
             LettaMobileCli()
                 .subcommands(
+                    nodeCommands(),
                     DumpTimelineCommand(),
                     ReplayCommand(),
                     RecordCursorStateCommand(),

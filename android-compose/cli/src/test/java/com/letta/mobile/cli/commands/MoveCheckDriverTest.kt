@@ -1,0 +1,108 @@
+package com.letta.mobile.cli.commands.movecheck
+
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+
+class MoveCheckDriverTest {
+    @Test
+    fun everyStepCanFailAndStopsTheRun(@TempDir directory: File) = runTest {
+        for (step in 1..13) {
+            val pair = Pairing(step)
+            val lines = mutableListOf<String>()
+            val file = directory.resolve("record.json")
+            val report = MoveReport(file) { lines.add(it) }
+            assertFalse(MoveCheckDriver(pair.a, pair.b, report).run(), "step $step")
+            assertEquals(step, lines.size)
+            assertTrue(lines.last().startsWith("MOVE_CHECK $step "))
+            assertTrue(" FAIL " in lines.last())
+            assertTrue(lines.dropLast(1).all { " PASS " in it })
+            assertEquals(step, Json.parseToJsonElement(file.readText()).jsonObject.getValue("steps").jsonArray.size)
+            assertEquals(if (step < 3) 0 else 1, pair.deletions)
+        }
+    }
+
+    @Test
+    fun bothBusyMoveOutcomesCompleteTheRoundTrip(@TempDir directory: File) = runTest {
+        for (abort in listOf(false, true)) {
+            val pair = Pairing(fail = 0, abort = abort)
+            val lines = mutableListOf<String>()
+            val report = MoveReport(directory.resolve("record.json")) { lines.add(it) }
+            assertTrue(MoveCheckDriver(pair.a, pair.b, report).run())
+            assertEquals(13, lines.size)
+            assertTrue(lines.all { " PASS " in it })
+            assertEquals(1, pair.deletions)
+        }
+    }
+
+    private class Pairing(val fail: Int, val abort: Boolean = false) {
+        val a = Fake("a")
+        val b = Fake("b")
+        var deletions = 0
+        var owner = Ownership("a", 1)
+        var fact = ""
+        var memory = ""
+        val drain = CompletableDeferred<Unit>()
+
+        inner class Fake(val id: String) : MoveHost {
+            private val requests = mutableListOf<String>()
+
+            override suspend fun receipt() = MoveReceipt(
+                id, "shared", if (fail == 1) emptySet() else setOf("a", "b"),
+                if (fail == 2) "unknown" else "letta-code@1+lcp:" + "a".repeat(64),
+            )
+
+            override suspend fun create() = Scratch("created", "conversation", "scratch")
+
+            override suspend fun adopt(scratch: Scratch): Ownership {
+                check(fail != 3)
+                return owner
+            }
+
+            override suspend fun owner(scratch: Scratch): Ownership? = owner.takeUnless { fail == 5 }
+
+            override suspend fun transfer(scratch: Scratch, target: String): Ownership {
+                check(fail != 6)
+                if (id == "b" && drain.complete(Unit) && abort) throw QuiesceTimeout()
+                owner = Ownership(target, owner.epoch + 1)
+                return owner
+            }
+
+            override suspend fun turn(scratch: Scratch, text: String) {
+                check(fail != 4)
+                if (text.startsWith("Remember")) fact = text
+                if (fail == 12 && owner.epoch == 3L) error("no return turn")
+                requests += if (fail == 8) text else "$text $fact $memory"
+                if (text == "MOVE_CHECK_SLOW") drain.await()
+            }
+
+            override suspend fun refusal(scratch: Scratch) =
+                if (fail == 9) "accepted" else "not_holder: agent lives on ${owner.holder}"
+
+            override suspend fun remember(scratch: Scratch, value: String) {
+                memory = value
+            }
+
+            override suspend fun snapshot(scratch: Scratch): Replica {
+                val epochs = (1L..owner.epoch).toList()
+                val observed = if (fail == 10 && epochs.size == 2) listOf(1L, 2L, 2L) else epochs
+                return Replica(listOf("hash"), observed, "digest", if (fail == 7) null else "digest", fail != 11)
+            }
+
+            override suspend fun prompts() = requests.toList()
+
+            override suspend fun delete(scratch: Scratch) {
+                deletions++
+                check(fail != 13 && id == owner.holder)
+            }
+        }
+    }
+}
