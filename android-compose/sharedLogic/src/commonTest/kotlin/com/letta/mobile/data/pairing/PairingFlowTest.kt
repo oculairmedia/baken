@@ -61,6 +61,21 @@ class PairingFlowTest {
     }
 
     @Test
+    fun selectedPeerRequiresTheWholeIdentityNotItsPrefixOrAddress() = runTest {
+        val flow = flow(::pairedOutcome)
+        flow.expectNearbyHost(com.letta.mobile.data.transport.identity.TransportPeerId(nodeId))
+        val other = nodeId.dropLast(1) + "0"
+        val mismatch = flow.submit(PairLink(envelope(node = other), "h:1").encode())
+        assertEquals(PairingState.Failed(PairingError.HOST_MISMATCH), mismatch)
+        flow.confirm()
+        assertEquals(0, dials)
+        assertTrue(sink.saved.isEmpty())
+        assertIs<PairingState.ConfirmHost>(flow.submit(PairLink(envelope(), "other:2").encode()))
+        assertIs<PairingState.Paired>(flow.confirm())
+        assertEquals(1, dials)
+    }
+
+    @Test
     fun scanStopsAtTheTrustPromptAndDialsOnlyAfterConnect() = runTest {
         val f = flow(::pairedOutcome)
         val prompt = assertIs<PairingState.ConfirmHost>(f.submit(PairLink(envelope(), "h:1").encode()))
