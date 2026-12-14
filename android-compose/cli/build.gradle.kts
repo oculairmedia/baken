@@ -55,10 +55,10 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-// The shared JVM classpath contributes runtime-desktop twice. Match the wrapper distribution
-// for library entries only, leaving duplicate scripts and application resources as errors.
+// The shared runtime classpath contributes runtime-desktop twice. Like the wrapper, resolve
+// duplicates on the distribution copy itself, before Gradle assigns destination paths.
 tasks.named<Sync>("installDist") {
-    filesMatching("lib/*.jar") { duplicatesStrategy = DuplicatesStrategy.EXCLUDE }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
 tasks.test {

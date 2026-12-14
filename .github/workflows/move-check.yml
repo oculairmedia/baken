@@ -52,7 +52,7 @@ jobs:
           BAKEN_CORE_LIBRARY: ${{ steps.native.outputs.library }}
         run: |
           cp -f local.properties.example local.properties
-          ./gradlew :cli:test --tests '*MoveCheckDriverTest' :cli:installDist :iroh-wrapper-cli:installDist
+          ./gradlew :cli:test --tests '*MoveCheckDriverTest' :cli:installDist :iroh-wrapper-cli:installDist --continue
       - name: MoveCheckStage1
         timeout-minutes: 14
         env:
