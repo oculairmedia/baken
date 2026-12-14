@@ -20,7 +20,9 @@ use backon::{ExponentialBuilder, Retryable as _};
 use core_catalog::model::{ActorRef, DirEntry, PlacementCopy};
 use core_catalog::registry::{RegistrySources, sync_registry};
 use core_catalog::view::{AgentDirView, ConstellationView, PlacementView};
-use core_catalog::write::{Genesis, advance_placement, put_dir_entry};
+use core_catalog::write::{
+    Genesis, advance_placement, put_dir_entry, remove_entry, set_entry, set_shell_doc,
+};
 use core_catalog::{CatalogError, CatalogView, DocClass, DocUrl, ViewContext};
 use core_log::AgentLog;
 use core_log::payload::{Payload, kind};
@@ -83,6 +85,75 @@ impl<S: Store + 'static> Inner<S> {
                 name: label.clone(),
             },
         )
+    }
+
+    fn writable_root(&self) -> Result<DocUrl, NodeError> {
+        let view = self.membership.view();
+        if !view.has_capability(&self.id, core_membership::Capability::CATALOG_WRITE) {
+            return Err(NodeError::Refused("catalog.write required".into()));
+        }
+        self.root_url()
+            .ok_or_else(|| NodeError::Refused("no catalog root".into()))
+    }
+
+    async fn shell_directory(&self, root: &DocUrl) -> Result<ConstellationView, NodeError> {
+        let directory = self.constellation(root).await?;
+        if !directory.header.writable
+            || directory.header.superseded_by.is_some()
+            || directory.header.constellation_id
+                != hex::encode(self.membership.constellation().as_bytes())
+        {
+            return Err(NodeError::Refused("incompatible catalog root".into()));
+        }
+        Ok(directory)
+    }
+
+    async fn create_shell(&self) -> Result<DocUrl, NodeError> {
+        let _guard = self.shell_creation.lock().await;
+        let root = self.writable_root()?;
+        let mut init = self
+            .root_genesis(&root)
+            .ok_or_else(|| NodeError::Refused("only the genesis node creates the shell".into()))?;
+        let directory = self.shell_directory(&root).await?;
+        if let Some(url) = directory.shell_doc {
+            return Ok(url.parse()?);
+        }
+        init.created_at_ms = i64::try_from(self.clock.wall_ms()).unwrap_or(i64::MAX);
+        init.name = None;
+        let shell = self.catalog.create(DocClass::Shell, &init).await?;
+        self.catalog
+            .write(&root, move |tx| set_shell_doc(tx, &shell))
+            .await?;
+        Ok(shell)
+    }
+
+    async fn write_shell(&self, key: String, value: Option<String>) -> Result<i64, NodeError> {
+        let root = self.writable_root()?;
+        let directory = self.shell_directory(&root).await?;
+        let url: DocUrl = directory
+            .shell_doc
+            .as_deref()
+            .ok_or_else(|| NodeError::Refused("no shell document".into()))?
+            .parse()?;
+        self.register_listed(&directory)?;
+        let CatalogView::Shell(view) = self.catalog.view(&url, &ViewContext::default()).await?
+        else {
+            return Err(NodeError::Refused("not a shell document".into()));
+        };
+        if !view.header.writable
+            || view.header.constellation_id != directory.header.constellation_id
+        {
+            return Err(NodeError::Refused("incompatible shell".into()));
+        }
+        let by = ActorRef::node(self.id.to_hex());
+        let now = i64::try_from(self.clock.wall_ms()).unwrap_or(i64::MAX);
+        Ok(self
+            .catalog
+            .write(&url, move |tx| match value {
+                Some(json) => set_entry(tx, &key, &json, &by, now),
+                None => remove_entry(tx, &key),
+            })
+            .await?)
     }
 
     /// Writes the placement copy of `log_id` in the background, retrying with backoff.
@@ -285,6 +356,35 @@ fn better(current: Option<PlacementView>, candidate: PlacementView) -> Placement
 }
 
 impl<S: Store + 'static> Node<S> {
+    /// Creates and publishes the constellation's single shell document, or returns its URL on retry.
+    ///
+    /// # Errors
+    ///
+    /// Refused outside the genesis node or without catalog write access. Catalog and store failures propagate.
+    pub async fn create_shell(&self) -> Result<DocUrl, NodeError> {
+        let inner = Arc::clone(&self.inner);
+        self.on_node(async move { inner.create_shell().await })
+            .await?
+    }
+
+    /// Sets a shell entry or removes it for `None`. Returns the new document revision.
+    ///
+    /// # Errors
+    ///
+    /// Refused for an empty key, an invalid JSON value, missing access or an incompatible document.
+    pub async fn write_shell(&self, key: String, value: Option<String>) -> Result<i64, NodeError> {
+        if key.trim().is_empty()
+            || value.as_ref().is_some_and(|json| {
+                json.len() > 8192 || serde_json::from_str::<serde_json::Value>(json).is_err()
+            })
+        {
+            return Err(NodeError::Refused("invalid shell entry".into()));
+        }
+        let inner = Arc::clone(&self.inner);
+        self.on_node(async move { inner.write_shell(key, value).await })
+            .await?
+    }
+
     /// Every agent the catalog lists, with the placement its agent document's copy proves
     /// (catalog-v1 §5: the highest verified copy, `effective` maxed with this node's log). Registers
     /// the documents the constellation lists on the way.

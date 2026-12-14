@@ -169,6 +169,7 @@ pub(crate) struct Inner<S> {
     moves: Mutex<BTreeMap<NodeId, LogId>>,
     /// Logs whose move this node is sourcing with its gate set to `moving` (node-v1 N-14a).
     moving: Mutex<BTreeSet<LogId>>,
+    pub(crate) shell_creation: tokio::sync::Mutex<()>,
     pub(crate) backend_jobs: BackendJobs,
 }
 
@@ -649,6 +650,7 @@ impl<S: Store + 'static> Node<S> {
             dial_failures: Mutex::new(BTreeMap::new()),
             moves: Mutex::new(BTreeMap::new()),
             moving: Mutex::new(BTreeSet::new()),
+            shell_creation: tokio::sync::Mutex::new(()),
             backend_jobs: backend_lease.jobs(),
         });
         resume_actors(&runtime, &inner).await?;
