@@ -95,3 +95,11 @@ fun AgentPlacement.toJson(): JsonObject = buildJsonObject {
     put("state", state)
     retryAfterMs?.let { put("retry_after_ms", it) }
 }
+
+/** RH-3. An absent log is ungoverned. An unfamiliar gate on a known log fails closed. */
+internal fun decidePlacement(gate: String?, placement: AgentPlacement?): InputAdmission = when {
+    gate == null && placement == null -> InputAdmission.Admit
+    placement == null -> InputAdmission.Unavailable
+    gate == "active" -> InputAdmission.Admit
+    else -> InputAdmission.Refused(placement)
+}
