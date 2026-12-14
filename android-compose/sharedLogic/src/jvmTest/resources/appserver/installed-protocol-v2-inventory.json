@@ -2,7 +2,7 @@
   "source": {
     "package": "@letta-ai/letta-code",
     "version": "0.34.98",
-    "node_version": "v24.18.0",
+    "node_version": "v24.22.1",
     "public_export": "dist/types/types/app-server-protocol.d.ts",
     "protocol_declaration": "dist/types/types/protocol_v2.d.ts",
     "protocol_sha256": "2029c3d77037766b07a6b83fab664adb2147fb355912ed3685679c2e7dcf94ff",

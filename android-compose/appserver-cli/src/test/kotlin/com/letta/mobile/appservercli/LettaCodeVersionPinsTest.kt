@@ -85,6 +85,32 @@ class LettaCodeVersionPinsTest {
     }
 
     @Test
+    fun desktopAndContractNodeVersionsSatisfyThePinnedPackageEngine() {
+        val matrix = Json.parseToJsonElement(read(CONTRACT_MATRIX)).jsonObject.getValue("baseline").jsonObject
+        val packages = Json.parseToJsonElement(read("desktop/runtime/package-lock.json")).jsonObject.getValue("packages").jsonObject
+        val engine = packages.getValue("node_modules/@letta-ai/letta-code").jsonObject.getValue("engines").jsonObject.string("node")
+        assertEquals(engine, matrix.string("package_engine"))
+        val desktop = Json.parseToJsonElement(read("desktop/runtime/runtime-manifest.json")).jsonObject.string("node")
+        assertEquals(desktop, first(Regex("""val desktopNodeVersion = "([^"]+)""""), read("desktop/build.gradle.kts")))
+        val minimums = engine.split("||").map { range ->
+            val caret = range.trim()
+            require(caret.startsWith("^")) { "Review the changed Node engine constraint $engine" }
+            nodeVersion(caret.drop(1))
+        }
+        for (pin in listOf(desktop, matrix.string("node").removePrefix("v"))) {
+            val version = nodeVersion(pin)
+            assertTrue(minimums.any { it.major == version.major && version >= it }, "Node $pin is outside $engine")
+        }
+    }
+
+    /** The locked package lists full, positive-major caret ranges, one per supported Node line. */
+    private fun nodeVersion(value: String): KotlinVersion {
+        val parts = value.split('.').map(String::toInt)
+        require(parts.size == 3 && parts.first() > 0)
+        return KotlinVersion(parts[0], parts[1], parts[2])
+    }
+
+    @Test
     fun theWireContractIsThePin() {
         assertEquals(pin, contract, "the contract matrix baseline.version must equal the pin")
     }
