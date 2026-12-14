@@ -66,6 +66,13 @@ function main() {
   assertEqual("inventory protocol corpus files", inventory.source.protocol_corpus_files, source.protocol_corpus_files);
   assertEqual("command union", inventory.commands, unions.commands);
   assertEqual("message union", inventory.messages, unions.messages);
+  for (const name of TELEPORT_V1_VENDORED) {
+    assertEqual(
+      `teleport-v1 vendored ${name}`,
+      readFileSync(join(packageRoot, "dist/types/types", name), "utf8"),
+      readFileSync(join(repositoryRoot, "docs/reference/contracts/teleport-v1/upstream", name), "utf8"),
+    );
+  }
 
   const probes = new Map(matrix.cli_probes.map((probe) => [probe.classification, probe]));
   for (const probe of matrix.cli_probes) {
@@ -96,6 +103,9 @@ export function resolveInstalledPackageRoot(candidate, expectedName) {
   }
   throw new Error(`Could not resolve installed package ${expectedName} from ${candidate}`);
 }
+
+// The teleport-v1 contract's frozen copies of upstream declarations: byte-identical to the pinned package.
+const TELEPORT_V1_VENDORED = ["teleport-protocol.d.ts", "runtime-scope.d.ts", "client-preferences.d.ts", "input-command.d.ts"];
 
 // Each CLI probe the matrix records, as the arguments that produce its fixture. The Node probe
 // runs the Node binary itself; the others run the package entrypoint with it.

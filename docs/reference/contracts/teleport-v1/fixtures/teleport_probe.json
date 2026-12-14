@@ -1,0 +1,32 @@
+{
+  "contract": "teleport-v1",
+  "discriminant": "teleport_probe",
+  "field": "type",
+  "upstream_interface": "TeleportProbeCommand",
+  "direction": "client_to_node",
+  "cases": [
+    {
+      "name": "minimal",
+      "frame": {
+        "type": "teleport_probe",
+        "request_id": "req-probe-1",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1"
+        }
+      }
+    },
+    {
+      "name": "acting-user",
+      "frame": {
+        "type": "teleport_probe",
+        "request_id": "req-probe-2",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1",
+          "acting_user_id": "user-emm"
+        }
+      }
+    }
+  ]
+}

@@ -156,6 +156,11 @@ object IrohPeerCapabilities {
         // letta-mobile-1n5py: queue controls act on the sender's own queued inputs.
         "remove_queue_item" -> CHAT_SEND
         "resume_queue" -> CHAT_SEND
+        // teleport-v1 T-4: the probe only reads. A teleport moves the agent's writer for every conversation it has, so
+        // starting or failing one is agent-wide: never a per-conversation grant such as the chat role's
+        // conversation.manage. admin.full until an agent-level move capability is decided.
+        "teleport_probe" -> CHAT_READ
+        "teleport_request", "teleport_failed" -> ADMIN_FULL
         "admin_rpc" -> null // resolved per-method via forAdminMethod
         else -> null
     }
