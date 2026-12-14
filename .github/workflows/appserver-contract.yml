@@ -48,6 +48,11 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/pinned" "@letta-ai/letta-code@${{ steps.pin.outputs.version }}" --no-audit --no-fund
           node scripts/appserver/verify-contract-baseline.mjs --package-root "$RUNNER_TEMP/pinned"
 
+      - name: Check batched memory reads against the pinned runtime
+        run: |
+          export LETTA_CLI_PATH_REAL="$RUNNER_TEMP/pinned/node_modules/@letta-ai/letta-code/letta.js"
+          node --test scripts/appserver/runtime-patches/test/patch-loader-memory-batched-read.test.ts
+
       - name: Warn when a newer release changes the protocol unions
         if: github.event_name != 'pull_request'
         run: |

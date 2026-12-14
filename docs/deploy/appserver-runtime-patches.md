@@ -93,14 +93,12 @@ tokens while a local subagent ran (external coding-agent workers already report 
 
 ## Conversation create reads its memory in one batch
 
-Creating a conversation compiles the system prompt, and `collectCommittedMemoryFiles` read every
-committed `.md` of the agent's memory repo with its own synchronous `git show HEAD:<path>` (one
-fork per file: ~1.2 s for 254 files on an idle App Server, 3.5 s at 100 MB RSS and 7.8 s at
-330 MB RSS, because fork cost grows with the App Server's size).
-
-| Patch | Effect |
-| --- | --- |
-| `lcp-memory-batched-read` | Reads every file the loop would read through one `git cat-file --batch` fed `HEAD:<path>` and hands the decoded text to the unchanged loop. Anything the batch cannot answer exactly as `git show` would (git failing, a missing or non-blob entry, a blob over `execFileSync`'s 1 MiB buffer, a truncated or desynchronised stream) is left out and takes the old per-file `git show`, so every failure keeps its old behaviour. The patched function spawns three git processes (`rev-parse`, `ls-tree`, `cat-file`) whatever the file count. Tests: `test/patch-loader-memory-batched-read.test.ts`. |
+The `lcp-memory-batched-read` patch uses one `git cat-file --batch` process for projected Markdown
+files. The 0.34.98 collector uses the revision selected by `rev-parse`, keeps the original signal
+and runs the batch asynchronously. The older synchronous collector uses `HEAD`. If Git fails,
+a frame is malformed, or the output exceeds 32 MiB, the original per-file reads handle the request.
+Missing and oversized blobs also use the original read path and retain that runtime's error behavior.
+The tests in `test/patch-loader-memory-batched-read.test.ts` exercise both memory formats.
 
 `lcp-live-tokens` adds one to the boot count. The tests, including a 1,000-lifecycle
 retention check, are in `test/patch-loader-live-tokens.test.ts`.
