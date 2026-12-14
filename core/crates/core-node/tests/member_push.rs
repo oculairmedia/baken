@@ -15,7 +15,7 @@ use core_membership::{
     CatalogRoot, MembershipLog, Op, OpHeader, OpId, OpPayload, Preset, PushLimits, SignedOp,
     proof_bundle,
 };
-use core_node::wire::{self, LOG_ALPN, MEMBER_ALPN, MemberPush};
+use core_node::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush};
 use core_node::{
     AgentRuntime, AppServerEndpoint, Node, NodeConfig, Quiesce, RuntimeError, RuntimeHost,
     RuntimeInfo,
@@ -238,6 +238,34 @@ async fn log_dial_refused(carrier: &InProcessCarrier, target: &NodeAddr) -> bool
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_joiner_learns_its_own_add_without_an_admitted_log_session() {
+    let bench = Bench::new();
+    let mut chain = joiner_chain();
+    let peer = bench.start(PEER, chain.first(3)).await;
+    let joiner = bench.start(JOINER, chain.first(2)).await;
+    assert!(peer.membership().view().is_member(&id(JOINER)));
+    assert!(!joiner.membership().view().is_member(&id(JOINER)));
+
+    joiner
+        .connect(NodeAddr::new(id(PEER)))
+        .await
+        .expect("connect");
+    eventually("the joiner obtains its missing add", || {
+        joiner.membership().view().is_member(&id(JOINER))
+    })
+    .await;
+    assert_eq!(stored(&joiner), 3);
+    chain.revoke(JOINER);
+    peer.add_membership_ops(vec![chain.ops.pop().expect("revoke")])
+        .await
+        .expect("revoke immediately after join");
+    eventually("the joiner learns the revocation", || {
+        stored(&joiner) == 4 && !joiner.membership().view().is_member(&id(JOINER))
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_joiner_the_peer_refuses_pushes_its_proof_and_is_admitted() {
     let bench = Bench::new();
     let chain = joiner_chain();
@@ -357,4 +385,41 @@ async fn a_revoked_node_is_refused_on_the_membership_protocol_and_the_log() {
     assert!(refused(&pushed), "{pushed:?}");
     assert!(log_dial_refused(&revoked, &target).await);
     assert_eq!(stored(&peer), chain.ops.len());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn revocation_closes_already_admitted_log_and_payload_streams() {
+    use tokio::io::AsyncReadExt;
+    use tokio::time::timeout;
+
+    let bench = Bench::new();
+    let mut chain = joiner_chain();
+    let peer = bench.start(PEER, chain.ops.clone()).await;
+    let client = bench.carrier(JOINER);
+    let target = NodeAddr::new(id(PEER));
+    let bound = Duration::from_secs(5);
+    let mut log = client.dial_stream(&target, LOG_ALPN).await.expect("active");
+    // The hello proves this is a running replication session, not just an accepted dial.
+    timeout(bound, log.stream.read_u8())
+        .await
+        .expect("hello deadline")
+        .expect("hello");
+    let blob = client
+        .dial_stream(&target, BLOB_ALPN)
+        .await
+        .expect("active");
+    chain.revoke(JOINER);
+    peer.add_membership_ops(vec![chain.ops.pop().expect("revoke")])
+        .await
+        .expect("publish");
+    for link in [log, blob] {
+        let closed = timeout(bound, link.control.closed())
+            .await
+            .expect("revocation closes the link");
+        assert_eq!(
+            closed,
+            LinkClosure::App(AppClose::from(Closure::PEER_NOT_ALLOWED))
+        );
+    }
+    assert!(log_dial_refused(&client, &target).await);
 }

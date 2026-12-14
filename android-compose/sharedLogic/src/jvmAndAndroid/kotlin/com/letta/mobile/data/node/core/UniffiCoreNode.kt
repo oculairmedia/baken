@@ -51,6 +51,8 @@ class UniffiCoreNode(
 
     override suspend fun connect(peer: PeerAddress) = node.connect(peer)
 
+    internal suspend fun runtimeParity(): String = withContext(blocking) { node.runtimeParity() }
+
     override suspend fun info(): NodeInfo = withContext(blocking) { node.info() }
 
     override suspend fun catalogDocuments(): List<CatalogDocument> = node.catalogDocuments()

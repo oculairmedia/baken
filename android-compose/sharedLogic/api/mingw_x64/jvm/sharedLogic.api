@@ -42162,7 +42162,11 @@ public final class com/letta/mobile/data/node/core/UniffiCoreNode$Companion {
 
 public final class com/letta/mobile/data/node/core/runtime/AlwaysOnCore {
 	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/node/core/runtime/CoreNodeRuntimeBindings;Ljava/io/File;Ljava/io/File;Lcom/letta/mobile/data/node/core/PlatformSignals;)V
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/node/core/runtime/CoreNodeRuntimeBindings;Ljava/io/File;Ljava/io/File;Lcom/letta/mobile/data/node/core/PlatformSignals;Lcom/letta/mobile/data/node/core/runtime/HeadlessCoreNetwork;)V
+	public final fun connectMember (Ljava/lang/String;Ljava/io/File;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getPlacement ()Lcom/letta/mobile/data/node/placement/AgentPlacementGate;
+	public final fun installControls (Lcom/letta/mobile/data/node/NodeComposition;)V
+	public final fun peerText (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun shutdown (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun start (Lcom/letta/mobile/data/controller/DefaultAppServerController;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -42188,6 +42192,11 @@ public final class com/letta/mobile/data/node/core/runtime/CoreRuntimeInfo {
 
 public final class com/letta/mobile/data/node/core/runtime/CoreRuntimeInfo$Companion {
 	public final fun packageVersion (Ljava/io/File;)Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/core/runtime/HeadlessCoreNetwork {
+	public fun <init> (Ljava/io/File;Ljava/lang/String;ZLjava/io/File;)V
+	public synthetic fun <init> (Ljava/io/File;Ljava/lang/String;ZLjava/io/File;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
 public final class com/letta/mobile/data/node/core/runtime/RuntimeModelProfiles {
