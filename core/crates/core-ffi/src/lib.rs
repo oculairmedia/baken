@@ -46,8 +46,9 @@ pub use ops::{
 };
 pub use records::{
     AgentRuntimeSpec, CatalogDocument, Member, MemberPreset, MemberStatus, MembershipView,
-    NodeClass, NodeEvent, NodeInfo, NodeOptions, PeerAddress, PlacementStatus, QuiesceOutcome,
-    RuntimeInfo, RuntimePatches, StoreFormat,
+    ModelProfileBinding, NodeBindings, NodeClass, NodeEvent, NodeInfo, NodeOptions, PeerAddress,
+    PlacementStatus, QuiesceOutcome, RuntimeInfo, RuntimePatches, StoreFormat,
+    WorkspacePathBinding,
 };
 pub use stream::{
     CatalogEvent, CatalogEventListener, MembershipListener, NodeEventListener, TaskHandle,

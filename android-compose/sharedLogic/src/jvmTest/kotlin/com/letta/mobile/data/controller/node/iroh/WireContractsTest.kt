@@ -3,6 +3,7 @@ package com.letta.mobile.data.controller.node.iroh
 import com.letta.mobile.data.controller.AppServerController
 import com.letta.mobile.data.controller.AppServerControllerState
 import com.letta.mobile.data.controller.node.iroh.push.pushContractRoutes
+import com.letta.mobile.data.node.control.NodeControlMethods
 import com.letta.mobile.data.plugin.host.PluginHostFixture
 import com.letta.mobile.data.storage.InMemoryAssetStore
 import com.letta.mobile.data.runtime.ConversationRowsSource
@@ -461,11 +462,7 @@ class WireContractsTest {
                     permissionModes = PermissionModePublisher(plugins.scope),
                 ),
             )
-            // Register the same optional route families as the production wrapper.
-            listOf(
-                voiceRoutes(dir), pinsRoutes(host), shellStateRoutes(host), serviceCredentialRoutes(dir), feedRoutes(host, dir),
-                pushContractRoutes(dir.toPath(), enrolled = host?.get("web_push_enrolled")?.jsonPrimitive?.boolean == true),
-            ).forEach { it.register(router) }
+            installAdditionalRoutes(router, dir, host)
             block(router)
             if (!ready) assertTrue(pairing.listInvites().isEmpty(), "an unavailable node must not store an invite")
         } finally {
@@ -473,6 +470,15 @@ class WireContractsTest {
             plugins.close()
             dir.deleteRecursively()
         }
+    }
+
+    private fun installAdditionalRoutes(router: AdminRpcRouter, dir: File, host: JsonObject?) {
+        // Register the same optional route families as the production wrapper.
+        listOf(
+            voiceRoutes(dir), pinsRoutes(host), shellStateRoutes(host), serviceCredentialRoutes(dir), feedRoutes(host, dir),
+            pushContractRoutes(dir.toPath(), enrolled = host?.get("web_push_enrolled")?.jsonPrimitive?.boolean == true),
+        ).forEach { it.register(router) }
+        NodeControlMethods({ null }) { error("agent lookup without a core") }.install(router)
     }
 
     private fun fullServices(

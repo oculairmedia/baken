@@ -2,6 +2,7 @@ package com.letta.mobile.data.node.core
 
 import com.letta.mobile.data.node.core.runtime.RuntimeModelProfiles
 import com.letta.mobile.data.node.core.runtime.CoreNodeRuntimeBindings
+import com.letta.mobile.core.ffi.ModelProfileBinding
 import com.letta.mobile.core.ffi.RuntimeInfo
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LocalAppServerLauncher
@@ -61,7 +62,10 @@ class CoreNodeRuntimeBindingsTest {
         val bindings = Bindings(idleAppServer(), File(dir, "letta.js"), backend, environment)
 
         assertEquals(RuntimeInfo("0.34.70", null, 3u, 1u, listOf("profile/main"), DIGEST), bindings.info.current())
-        assertEquals(backend, bindings.create().backendDir())
+        val runtime = bindings.create()
+        assertEquals(backend, runtime.backendDir())
+        val expected = ModelProfileBinding("profile/main", "lmstudio/x-main")
+        assertEquals(listOf(expected), runtime.localBindings?.invoke()?.modelProfiles)
     }
 
     @Test
@@ -79,6 +83,8 @@ class CoreNodeRuntimeBindingsTest {
         }
 
         assertEquals(listOf("profile/main"), bindings.info.current().models)
+        val profiles = bindings.create().localBindings?.invoke()?.modelProfiles
+        assertEquals(listOf(ModelProfileBinding("profile/main", "local/m")), profiles)
     }
 
     @Test

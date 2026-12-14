@@ -9,6 +9,8 @@ import com.letta.mobile.core.ffi.InProcessNetwork
 import com.letta.mobile.core.ffi.MemberPreset
 import com.letta.mobile.core.ffi.MemberStatus
 import com.letta.mobile.core.ffi.MembershipView
+import com.letta.mobile.core.ffi.ModelProfileBinding
+import com.letta.mobile.core.ffi.NodeBindings
 import com.letta.mobile.core.ffi.NodeClass
 import com.letta.mobile.core.ffi.NodeEvent
 import com.letta.mobile.core.ffi.NodeOptions
@@ -23,6 +25,7 @@ import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
 import com.letta.mobile.data.model.AgentId
 import java.io.File
 import java.nio.file.Files
+import java.util.Base64
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,7 +37,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.Assume.assumeTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -50,7 +53,7 @@ import kotlin.test.assertTrue
  * member from A once they connect.
  *
  * Runs only where the library is built: Gradle passes `bakenCore.libraryDir` (and points JNA at it)
- * when `core/target/ffi-release` holds one; elsewhere, including CI's Kotlin jobs, it is skipped.
+ * on the Linux and Windows native jobs. No native calls are made by jobs without the library.
  */
 class BakenCoreBridgeTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -59,13 +62,16 @@ class BakenCoreBridgeTest {
     @BeforeTest
     fun requireLibrary() {
         val libraryDir = System.getProperty("bakenCore.libraryDir")
-        assumeTrue("baken_core is not built; build core-ffi with the ffi-release profile to run this.", libraryDir != null)
+        assumeTrue(libraryDir != null, "build core-ffi with the ffi-release profile to run this")
     }
 
     @AfterTest
-    fun cleanUp() {
+    fun cleanUp(): Unit = runBlocking {
         scope.cancel()
-        dir.deleteRecursively()
+        // On Windows the native runtime may briefly hold SQLite handles after stop returns.
+        withTimeout(TIMEOUT_MS) {
+            while (dir.exists() && !dir.deleteRecursively()) delay(REPLICATION_POLL_MS)
+        }
     }
 
     @Test
@@ -121,6 +127,79 @@ class BakenCoreBridgeTest {
         }
     }
 
+    @Test
+    fun targetReportsMissingProfilesAndAcceptsTheMoveWhenBound(): Unit = runBlocking {
+        val profile = ModelProfileBinding("profile/default", "provider/model")
+        val refused = moveWithProfiles("unbound", emptyList())
+        assertEquals("refused", refused?.reason)
+        assertEquals(listOf(profile.profile), refused?.detail)
+        assertNull(moveWithProfiles("bound", listOf(profile)))
+    }
+
+    private suspend fun moveWithProfiles(
+        name: String,
+        profiles: List<ModelProfileBinding>,
+    ): CoreException.MoveAborted? {
+        val keyA = ByteArray(KEY_BYTES) { 1 }
+        val keyB = ByteArray(KEY_BYTES) { 2 }
+        val genesis = signGenesisOp(keyA, GenesisRequest("node-a", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
+        val add = signAddMemberOp(
+            keyA,
+            AddMemberRequest(genesis.opId, listOf(genesis.opId), nodeIdOfSecretKey(keyB), MemberPreset.DesktopNode, "node-b", 2uL),
+        )
+        val ops = listOf(genesis.envelope, add.envelope)
+        val agent = AgentId("agent-profile")
+        val record = Base64.getUrlEncoder().withoutPadding().encodeToString(agent.value.toByteArray())
+        val records = File(dir, "$name-a/backend/agents").apply { mkdirs() }
+        File(records, "$record.json").writeText("""{"model":"profile/default"}""")
+        val source = NodeBindings(emptyList(), emptyList(), null)
+        val target = NodeBindings(profiles, emptyList(), null)
+        InProcessNetwork().use { network ->
+            val pair = TestConstellation(genesis.opId, network)
+            pair.node("$name-a", keyA, ops, bindings = source).use { a ->
+                pair.node("$name-b", keyB, ops, bindings = target).use { b ->
+                    try {
+                        return moveReplicatedAgent(a, b, agent)
+                    } finally {
+                        a.stop()
+                        b.stop()
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun moveReplicatedAgent(
+        a: CoreNodeHandle,
+        b: CoreNodeHandle,
+        agent: AgentId,
+    ): CoreException.MoveAborted? {
+        val holder = a.start()
+        val next = CoreNodeId(b.start())
+        b.connect(a.address())
+        a.createAgent(agent)
+        val tip = requireNotNull(a.placement(agent)).tipSeq
+        withTimeout(TIMEOUT_MS) {
+            while (b.placement(agent)?.tipSeq != tip) delay(REPLICATION_POLL_MS)
+        }
+        return try {
+            a.moveAgent(agent, next)
+            withTimeout(TIMEOUT_MS) {
+                while (b.placement(agent)?.gate != "active") delay(REPLICATION_POLL_MS)
+            }
+            assertEquals(next.hex, b.placement(agent)?.holderNodeId)
+            null
+        } catch (refusal: CoreException.MoveAborted) {
+            assertEquals(holder, a.placement(agent)?.holderNodeId)
+            refusal
+        }
+    }
+
+    private object ReadyRuntimeHost : RuntimeHost by IdleRuntimeHost {
+        override fun info() = RuntimeInfo("0.34.98", listOf("lcp-memory-lf"), null, null, emptyList(), null)
+        override suspend fun start(spec: AgentRuntimeSpec): String = "ws://127.0.0.1:0"
+    }
+
     /** The constellation the test nodes join, over one in-process network. */
     private class TestConstellation(val id: String, val network: InProcessNetwork)
 
@@ -129,6 +208,7 @@ class BakenCoreBridgeTest {
         key: ByteArray,
         ops: List<ByteArray>,
         signals: PlatformSignals = PlatformSignals(emptyFlow(), emptyFlow()),
+        bindings: NodeBindings? = null,
     ): CoreNodeHandle = UniffiCoreNode.create(
         NodeOptions(
             backendDir = File(dir, "$name/backend").path,
@@ -140,9 +220,10 @@ class BakenCoreBridgeTest {
             membershipOps = ops,
             tickMs = 200uL,
             watchDebounceMs = 50uL,
+            bindings = bindings,
         ),
         Transport.InProcess(network),
-        IdleRuntimeHost,
+        if (bindings == null) IdleRuntimeHost else ReadyRuntimeHost,
         CorePlatformHooks(FixedIrohSecretKeyStore(key), signals, scope),
     )
 
@@ -168,6 +249,7 @@ class BakenCoreBridgeTest {
     private companion object {
         const val KEY_BYTES = 32
         const val CATALOG_ROOT_BYTES = 16
+        const val REPLICATION_POLL_MS = 50L
         const val TIMEOUT_MS = 20_000L
         const val SUBSCRIBE_SETTLE_MS = 500L
     }

@@ -1,7 +1,8 @@
 //! The records and enums that cross the boundary, and their conversions from the core's types.
 //! Ids cross as lowercase hex strings, agent ids as their text.
 
-use std::collections::HashMap;
+use core_store::BindingKey;
+use std::collections::{BTreeMap, HashMap};
 use std::net::SocketAddr;
 
 use core_carrier::NodeAddr;
@@ -30,6 +31,72 @@ impl From<NodeClass> for core_placement::NodeClass {
     }
 }
 
+/// The local provider handle for a replicated model profile.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ModelProfileBinding {
+    /// The qualified name, for example profile/default.
+    pub profile: String,
+    /// A provider handle, never a credential.
+    pub handle: String,
+}
+
+/// The local directory for a replicated workspace id.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct WorkspacePathBinding {
+    /// The workspace id.
+    pub id: String,
+    /// The path on this node.
+    pub path: String,
+}
+
+/// A complete replacement for the node-local bindings at start (RH-11).
+#[derive(Clone, Debug, Default, uniffi::Record)]
+pub struct NodeBindings {
+    /// Model profiles that can run on this node.
+    pub model_profiles: Vec<ModelProfileBinding>,
+    /// Workspace directories available here.
+    pub workspace_paths: Vec<WorkspacePathBinding>,
+    /// Local hooks directory, when configured.
+    pub hooks_dir: Option<String>,
+}
+
+impl NodeBindings {
+    pub(crate) fn to_core(&self) -> Result<BTreeMap<BindingKey, String>, CoreError> {
+        let mut result = BTreeMap::new();
+        let mut bind = |key: BindingKey, value: &str| {
+            key.encode()
+                .map_err(|_| CoreError::invalid("invalid binding name"))?;
+            if value.trim().is_empty() || value.contains(char::is_control) {
+                return Err(CoreError::invalid("invalid binding value"));
+            }
+            if result.insert(key, value.to_owned()).is_some() {
+                return Err(CoreError::invalid("duplicate binding"));
+            }
+            Ok(())
+        };
+        for item in &self.model_profiles {
+            if item
+                .profile
+                .strip_prefix("profile/")
+                .is_none_or(|id| id.trim().is_empty())
+                || item.handle.starts_with("profile/")
+            {
+                return Err(CoreError::invalid(
+                    "expected a profile name and a provider handle",
+                ));
+            }
+            bind(BindingKey::ModelProfile(item.profile.clone()), &item.handle)?;
+        }
+        for item in &self.workspace_paths {
+            bind(BindingKey::WorkspacePath(item.id.clone()), &item.path)?;
+        }
+        if let Some(path) = &self.hooks_dir {
+            bind(BindingKey::HooksDir, path)?;
+        }
+        Ok(result)
+    }
+}
+
 /// How a node is set up. The node key is not here: [`crate::PlatformHooks`] supplies it at start.
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct NodeOptions {
@@ -51,6 +118,9 @@ pub struct NodeOptions {
     pub tick_ms: u64,
     /// The backend watcher's debounce in milliseconds.
     pub watch_debounce_ms: u64,
+    /// Replace the complete binding table at start. Omission preserves stored bindings.
+    #[uniffi(default = None)]
+    pub bindings: Option<NodeBindings>,
 }
 
 /// Where a node can be dialled.

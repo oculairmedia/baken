@@ -1,5 +1,6 @@
 package com.letta.mobile.data.node.core
 
+import com.letta.mobile.core.ffi.NodeBindings
 import com.letta.mobile.core.ffi.RuntimeHost
 import com.letta.mobile.core.ffi.RuntimeInfo
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
@@ -19,6 +20,9 @@ class CoreNodeRuntime(
     private val turns: AppServerTurnLedger,
     info: () -> RuntimeInfo,
 ) {
+    /** Read the launch files when the node starts, off the UI thread. */
+    internal var localBindings: (() -> NodeBindings)? = null
+
     /** The core's runtime host. */
     val host: RuntimeHost = LocalAppServerRuntimeHost(
         appServer = appServer,

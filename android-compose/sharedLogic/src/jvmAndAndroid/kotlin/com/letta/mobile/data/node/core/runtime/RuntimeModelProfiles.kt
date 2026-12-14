@@ -32,12 +32,19 @@ object RuntimeModelProfiles {
         environment: Map<String, String>,
         readObject: (String) -> JsonObject? = { smallJsonObject(File(it)) },
     ): List<String> {
-        val catalog = environment[CATALOG_ENV]?.takeIf(String::isNotBlank)?.let(readObject) ?: return emptyList()
-        val bindings = environment[BINDINGS_ENV]?.takeIf(String::isNotBlank)?.let(readObject) ?: return emptyList()
-        return catalog.keys
-            .filter { id -> bindings[id]?.boundHandle() != null }
-            .map { id -> PREFIX + id }
-            .sorted()
+        return handles(environment, readObject).keys.toList()
+    }
+
+    /** The same snapshot supplies the runtime model list and the move target's bindings. */
+    internal fun handles(
+        environment: Map<String, String>,
+        readObject: (String) -> JsonObject?,
+    ): Map<String, String> {
+        val catalog = environment[CATALOG_ENV]?.takeIf(String::isNotBlank)?.let(readObject) ?: return emptyMap()
+        val bindings = environment[BINDINGS_ENV]?.takeIf(String::isNotBlank)?.let(readObject) ?: return emptyMap()
+        return catalog.keys.sorted().mapNotNull { id ->
+            bindings[id]?.boundHandle()?.let { handle -> (PREFIX + id) to handle }
+        }.toMap()
     }
 
     /** The provider handle a binding names, or null when it names none or another profile. */

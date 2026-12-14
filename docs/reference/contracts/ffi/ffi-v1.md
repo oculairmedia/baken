@@ -79,6 +79,12 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
   bind means n0's default relays plus pkarr/DNS address lookup and publishing of the home relay (never IPs), so peers
   can dial the node by NodeId alone. The single entry `"none"` turns relays off on any bind. See
   [rust-carrier-notes-v1.md](../node-carrier/rust-carrier-notes-v1.md), "Discovery and addresses".
+- F-8a At start, `NodeOptions.bindings` optionally supplies the full node-local table described in
+  [runtime-host-v1 RH-11](../node/runtime-host-v1.md). A missing table preserves the stored bindings. An empty
+  table clears them. A supplied table replaces the previous model profiles, workspace paths and hooks directory.
+  The node rejects duplicate keys and malformed entries before opening its store. Binding values never travel
+  to peers. A refused move carries the placement abort code in `reason` and the target's bounded findings in
+  `detail`, in order. Local aborts have an empty list.
 - F-9 Catalog views cross as JSON on purpose: the typed views are wide and still growing, and a JSON string keeps the
   boundary from churning with every additive field. The registry, membership, placement and node.info cross as records.
 - F-10 The membership view crosses as a whole snapshot on every change. Membership is small (a handful of devices);
@@ -200,7 +206,7 @@ constellation id and `parents`, the issuer's current heads (`membership_heads()`
 | `RuntimeHost { detail }` | the platform's runtime host failed |
 | `Platform { detail }` | the platform hooks failed (the node key) |
 | `Refused { reason }` | the node refused the request |
-| `MoveAborted { reason }` | a move ended without committing |
+| `MoveAborted { reason, detail }` | a move ended without committing |
 | `Stopped` | the node's runtime or an agent actor stopped during the call |
 
 ## 8. Size

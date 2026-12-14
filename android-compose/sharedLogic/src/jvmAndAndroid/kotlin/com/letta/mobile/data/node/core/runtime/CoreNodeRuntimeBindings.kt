@@ -1,5 +1,7 @@
 package com.letta.mobile.data.node.core.runtime
 
+import com.letta.mobile.core.ffi.ModelProfileBinding
+import com.letta.mobile.core.ffi.NodeBindings
 import com.letta.mobile.data.node.core.AppServerTurnLedger
 import com.letta.mobile.data.node.core.CoreNodeRuntime
 import com.letta.mobile.data.node.info.RuntimePatchStatusFileSource
@@ -32,11 +34,11 @@ abstract class CoreNodeRuntimeBindings {
     /** Working directory for a launch before the first process is running. Null inherits the host directory. */
     protected open fun launchWorkingDirectory(): File? = null
 
-    private fun availableModels(): List<String> {
+    private fun availableProfiles(): Map<String, String> {
         val running = appServer.runningLaunch
         val directory = if (running == null) launchWorkingDirectory() else running.workingDirectory?.let { File(it) }
         val environment = if (running == null) launchEnvironment() else System.getenv() + running.environment
-        return RuntimeModelProfiles.runnable(environment) { path ->
+        return RuntimeModelProfiles.handles(environment) { path ->
             smallJsonObject(directory?.resolve(path) ?: File(path))
         }
     }
@@ -53,11 +55,16 @@ abstract class CoreNodeRuntimeBindings {
     val info: CoreRuntimeInfo = CoreRuntimeInfo(
         lettaCodeVersion = { version },
         patches = RuntimePatchStatusFileSource { patchStatusFile()?.takeIf(File::isFile)?.readText() },
-        models = ::availableModels,
+        models = { availableProfiles().keys.toList() },
     )
 
     /** A runtime for one core node. */
-    fun create(): CoreNodeRuntime = CoreNodeRuntime(appServer, ::backendDir, turns, info::current)
+    fun create(): CoreNodeRuntime = CoreNodeRuntime(appServer, ::backendDir, turns, info::current).also { runtime ->
+        runtime.localBindings = {
+            val profiles = availableProfiles().map { (profile, handle) -> ModelProfileBinding(profile, handle) }
+            NodeBindings(profiles, emptyList(), null)
+        }
+    }
 
     private companion object {
         const val PACKAGE_JSON = "package.json"

@@ -14,6 +14,7 @@ import com.letta.mobile.data.node.host.AppServerProcessSource
 import com.letta.mobile.data.node.host.NodeHostBindings
 import com.letta.mobile.data.node.info.RuntimePatchSetSource
 import com.letta.mobile.data.node.info.RuntimePatchStatusFileSource
+import com.letta.mobile.data.node.core.CorePlacementGate
 import com.letta.mobile.data.node.placement.AgentPlacementGate
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
 import java.io.File
@@ -91,7 +92,7 @@ open class BundledRuntimeNode(
         appServer = appServer,
         placement = AgentPlacementGate { agent -> placement.admission(agent) },
         peers = peers,
-    )
+    ).also { spec -> spec.runningCore = { (placement as? CorePlacementGate)?.runningNode?.invoke() } }
 
     private fun nodeConfig(backendDirectory: File): NodeConfig = NodeConfig(
         modelExposureFile = File(stateDirectory, "model-exposure.json").path,

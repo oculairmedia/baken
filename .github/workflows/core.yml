@@ -164,7 +164,7 @@ jobs:
         env:
           BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         run: |
-          ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' \
+          ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' --tests '*BakenCoreBridgeTest' \
             "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
       - name: Generated Kotlin bindings match the library
         run: |
@@ -230,7 +230,7 @@ jobs:
         env:
           BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         run: |
-          ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' \
+          ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' --tests '*BakenCoreBridgeTest' \
             "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
       - name: Size report (report-only)
         shell: bash

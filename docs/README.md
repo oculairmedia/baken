@@ -364,9 +364,21 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [Node protocol v1: endpoint, session, auth, control lane and framing](reference/contracts/node-protocol/node-protocol-v1.md)
 
+### reference/contracts/node.agent.adopt
+
+- [node.agent.adopt v1](reference/contracts/node.agent.adopt/control-v1.md)
+
+### reference/contracts/node.agent.move
+
+- [node.agent.move v1](reference/contracts/node.agent.move/control-v1.md)
+
 ### reference/contracts/node.info
 
 - [node.info: Node Info v1](reference/contracts/node.info/info-v1.md)
+
+### reference/contracts/node.placement.get
+
+- [node.placement.get v1](reference/contracts/node.placement.get/control-v1.md)
 
 ### reference/contracts/pair.invite.create
 
