@@ -144,7 +144,7 @@ class PackageCoverageTest(unittest.TestCase):
         self.overview('\n\n'.join('# Package ' + name + '\n\n' + PROSE for name in ('example', 'example.mdns', 'example.off')))
         self.assertEqual((3, []), coverage.check(self.root))
 
-    def test_unrelated_explicit_production_root_still_fails_closed(self):
+    def test_explicit_production_root_still_fails_closed(self):
         self.write('android-compose/example/build.gradle.kts',
                    'kotlin.sourceSets.getByName("commonMain").kotlin.srcDir("extra")')
         self.assertIn('custom source roots', self.problems())

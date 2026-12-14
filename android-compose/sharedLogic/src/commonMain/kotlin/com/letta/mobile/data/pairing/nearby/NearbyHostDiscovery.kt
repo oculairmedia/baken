@@ -90,26 +90,30 @@ class NearbyHostDiscovery(private val port: NearbyHostDiscoveryPort?) {
             null
         }
         if (generation != searchGeneration || active !== subscription) return _state.value
+        if (event == null) {
+            closeSubscription()
+            if (generation == searchGeneration) {
+                candidates.clear()
+                publishUnlessSelected(terminal)
+            }
+        } else {
+            updateCandidates(event)
+            publishUnlessSelected(NearbyHostDiscoveryState.Searching(candidates.values.toList()))
+        }
+        return _state.value
+    }
+
+    private fun publishUnlessSelected(next: NearbyHostDiscoveryState) {
+        if (_state.value !is NearbyHostDiscoveryState.Selected) _state.value = next
+    }
+
+    private fun updateCandidates(event: NearbyHostDiscoveryEvent) {
         when (event) {
             is NearbyHostDiscoveryEvent.Discovered -> if (candidates.size < MAX_CANDIDATES && event.host.peer !in candidates) {
                 candidates[event.host.peer] = event.host
             }
             is NearbyHostDiscoveryEvent.Expired -> candidates.remove(event.peer)
-            null -> {
-                closeSubscription()
-                if (generation == searchGeneration) {
-                    candidates.clear()
-                    if (_state.value !is NearbyHostDiscoveryState.Selected) {
-                        _state.value = terminal
-                    }
-                }
-                return _state.value
-            }
         }
-        if (_state.value !is NearbyHostDiscoveryState.Selected) {
-            _state.value = NearbyHostDiscoveryState.Searching(candidates.values.toList())
-        }
-        return _state.value
     }
 
     /** Selects a visible candidate for the UI; it never dials, trusts, or saves it. */

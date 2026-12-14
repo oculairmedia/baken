@@ -76,6 +76,26 @@ class NearbyJoinCoordinatorTest {
     }
 
     @Test
+    fun emptyGrantRefusesAndClosesWelcomedChannel() = runTest {
+        val world = World(this)
+        world.pairing.setCapabilities(claimant.value, setOf(IrohPeerCapabilities.DEVICES_APPROVE))
+        val listener = world.network.listen(JoinFixtures.browser)
+        world.enqueue()
+        val channel = listener.accept()
+        world.coordinator.claim("nearby-1", claimant)
+        assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
+        assertFailsWith<com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError> {
+            world.coordinator.confirm("nearby-1", claimant)
+        }
+        assertEquals(0, world.pending.waiting)
+        assertEquals(0, world.coordinator.retained)
+        assertEquals(0, world.queue.waiting)
+        assertFalse(world.pairing.isPaired(JoinFixtures.browser.hex))
+        assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(channel.receive())))
+        assertEquals(null, channel.receive())
+    }
+
+    @Test
     fun changingReviewedScopeRequiresANewComparison() = runTest {
         for (changed in listOf(emptySet(), setOf("agent-2"), setOf("agent-1", "agent-2"), null)) {
             val world = World(this)
