@@ -81,7 +81,7 @@ fn messages() -> Vec<(&'static str, PlaceMessage)> {
         n: 2,
         claimant: node(2),
     };
-    vec![
+    let mut messages = vec![
         (
             "move_request",
             PlaceMessage::MoveRequest {
@@ -151,6 +151,13 @@ fn messages() -> Vec<(&'static str, PlaceMessage)> {
                 reason: "quiesce_timeout".into(),
             },
         ),
+    ];
+    messages.extend(claim_messages(e1, e2));
+    messages
+}
+
+fn claim_messages(e1: Epoch, e2: Epoch) -> Vec<(&'static str, PlaceMessage)> {
+    vec![
         (
             "claim_request",
             PlaceMessage::ClaimRequest {
