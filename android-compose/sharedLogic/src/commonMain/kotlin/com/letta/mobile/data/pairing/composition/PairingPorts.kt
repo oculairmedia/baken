@@ -2,6 +2,8 @@ package com.letta.mobile.data.pairing.composition
 
 import com.letta.mobile.data.pairing.nearby.NearbyHostDiscovery
 import com.letta.mobile.data.pairing.nearby.NearbyHostDiscoveryPort
+import com.letta.mobile.data.pairing.nearby.NearbyHost
+import com.letta.mobile.data.pairing.nearby.join.NearbyRequester
 import com.letta.mobile.data.pairing.PairInviteSession
 import com.letta.mobile.data.pairing.PairedHostStore
 import com.letta.mobile.data.pairing.PairingAdminRepository
@@ -61,6 +63,9 @@ interface PairingPorts {
      * the generated Iroh binding; no fallback may fabricate discovered hosts.
      */
     val nearbyHostDiscovery: NearbyHostDiscoveryPort? get() = null
+
+    /** Only transports that support a direct authenticated join supply a requester. */
+    fun requesterFor(host: NearbyHost): NearbyRequester? = null
 }
 
 private const val MS_PER_SEC = 1_000L

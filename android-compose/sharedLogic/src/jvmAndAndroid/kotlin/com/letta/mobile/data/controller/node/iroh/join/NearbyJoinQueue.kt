@@ -75,6 +75,11 @@ internal class NearbyJoinQueue(
         }
     }
 
+    fun requests(): List<Request> = synchronized(lock) {
+        reap()
+        entries.values.filter { it.claimant == null }.map { it.request }.sortedBy { it.createdAtSec }
+    }
+
     fun claim(requestId: NearbyRequestId, authenticatedClaimant: TransportPeerId): Request {
         synchronized(lock) {
             reap()

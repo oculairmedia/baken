@@ -88,6 +88,8 @@ class IrohNodeEndpoint(
     private val placementRefusal: suspend (AgentId) -> JsonObject? = { null },
 ) {
     private val alpn = binding.alpn
+    internal val nearbyJoins = protocolHandlers.filterIsInstance<com.letta.mobile.data.controller.node.iroh.join.NearbyJoinProtocol>()
+        .singleOrNull()?.coordinator
     private val relayConfig = binding.relayConfig
     private val bindAddr = binding.bindAddr
     private val secretKey = binding.secretKey
