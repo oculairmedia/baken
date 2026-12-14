@@ -396,6 +396,19 @@ class WireContractsTest {
         else -> rejectCalls("native")
     }
 
+    private fun fixtureBackend(dir: File, host: kotlinx.serialization.json.JsonObject?): File {
+        val backend = File(dir, "backend")
+        if (host?.get("visibility_index")?.jsonPrimitive?.boolean == true) {
+            LocalBackendFixtureStore.create(backend)
+            host.getValue("hidden_agent_ids").jsonArray.forEach { id ->
+                val agent = id.jsonPrimitive.content
+                require(agent.matches(Regex("[A-Za-z0-9_-]+")))
+                File(backend, "agents/$agent.json").writeText("""{"id":"$agent","hidden":true}""")
+            }
+        }
+        return backend
+    }
+
     private suspend fun withRouter(
         state: AppServerControllerState,
         host: kotlinx.serialization.json.JsonObject? = null,
@@ -408,15 +421,7 @@ class WireContractsTest {
         // Health must not query native data. Any accidental native call fails rather than
         // returning a permissive fake response for an id the App Server cannot resolve.
         val native = fixtureNative(host)
-        val backend = File(dir, "backend")
-        if (host?.get("visibility_index")?.jsonPrimitive?.boolean == true) {
-            LocalBackendFixtureStore.create(backend)
-            host.getValue("hidden_agent_ids").jsonArray.forEach { id ->
-                val agent = id.jsonPrimitive.content
-                require(agent.matches(Regex("[A-Za-z0-9_-]+")))
-                File(backend, "agents/$agent.json").writeText("""{"id":"$agent","hidden":true}""")
-            }
-        }
+        val backend = fixtureBackend(dir, host)
         // message.list serves every row through the turn identity ledger, as the wrapper wires it: a file store in
         // host state and the App Server's own rows. Every other family must never touch the ledger.
         val serving = host?.containsKey("messages") == true

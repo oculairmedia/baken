@@ -236,9 +236,9 @@ class ActiveTurnSession(
         }
         kotlinx.atomicfu.locks.synchronized(lock) {
             // Progress of the same turn cannot invalidate authoritative closure; replacement identity does.
-            if (owner.state.value.identity() != identity) return
-            if (identity != null && server != null && bindings.serverRuns.value[conversation to identity] != server.value) return
-            applyReconciledRuns(captured, server, runs)
+            val currentRun = identity?.let { bindings.serverRuns.value[conversation to it] }
+            val stillBound = server == null || currentRun == server.value
+            if (stillBound && owner.state.value.identity() == identity) applyReconciledRuns(captured, server, runs)
         }
     }
 
