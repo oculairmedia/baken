@@ -3,6 +3,9 @@ package com.letta.mobile.desktop.chat
 import com.letta.mobile.data.canvas.CanvasExternalTools
 import com.letta.mobile.data.canvas.CanvasSessionRegistry
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
+import com.letta.mobile.data.node.host.AgentMessagingBinding
+import com.letta.mobile.data.node.host.NodeHostBindings
+import com.letta.mobile.data.node.host.embeddedHostTools
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutTool
 import com.letta.mobile.data.controller.extras.ToolAudience
 import com.letta.mobile.data.controller.reconnect.ReconnectingClientListener
@@ -279,29 +282,26 @@ internal fun desktopTurnStackSpec(
     ),
 )
 
-/**
- * The desktop's own canvas_* tools, for an App Server it reaches directly. On Iroh the host answers
- * canvas_* for every runtime it serves (letta-mobile-aknkw), so the desktop offers none there.
- */
+/** Only the embedded host binds a sender. An Iroh client leaves every tool to the remote host. */
 internal fun desktopCanvasToolRegistry(
     isIroh: Boolean,
     canvasSessions: com.letta.mobile.data.canvas.CanvasSessionRegistry,
     agentToolsModes: AgentToolsModePolicy = desktopAgentToolsModePolicy(),
+    messaging: AgentMessagingBinding? = null,
 ): ExternalToolRegistry = agentToolsModes.withoutCli().apply(
-    ExternalToolRegistry.hostTools(
+    messaging.takeUnless { isIroh }.embeddedHostTools(
         if (isIroh) emptyList() else CanvasExternalTools.all(
             DesktopNotebookCanvasStore.documents, canvasSessions, mounts = DesktopCanvasMountClient.mounts::mountedCanvas,
         ) + ShellLayoutTool(),
     ),
 )
 
-/**
- * The desktop's `agent-tools-mode` (letta-mobile-jna0o.9): `-Dletta.agentToolsMode` or
- * `LETTA_AGENT_TOOLS_MODE` (native|cli|meta), with per-agent `agentId=mode` pairs in
- * `-Dletta.agentToolsModeOverrides` / `LETTA_AGENT_TOOLS_MODE_OVERRIDES`. Native unless set. A
- * direct App Server has no `meridian` CLI front door, so cli means native here
- * ([AgentToolsModePolicy.withoutCli]); a value that names no mode is reported and ignored.
- */
+internal fun desktopEmbeddedTools(
+    sessions: com.letta.mobile.data.canvas.CanvasSessionRegistry,
+    messaging: AgentMessagingBinding? = NodeHostBindings.current().agentMessaging(""),
+) = desktopCanvasToolRegistry(false, sessions, messaging = messaging)
+
+/** Parse the desktop defaults and per-agent overrides. Without a CLI, cli mode falls back to native. */
 internal fun desktopAgentToolsModePolicy(
     setting: (property: String, env: String) -> String? = { property, env -> System.getProperty(property) ?: System.getenv(env) },
 ): AgentToolsModePolicy = AgentToolsModePolicy.parse(
