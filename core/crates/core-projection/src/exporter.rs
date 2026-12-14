@@ -35,6 +35,7 @@ mod walk;
 
 use parts::{Change, push_objects, push_parts};
 use walk::Walker;
+pub use walk::orphan_findings;
 
 /// Content bytes per `file_put`, `file_append` or `git_objects` payload (E3, E8).
 pub const PART_BYTES: usize = 4 * 1024 * 1024;
