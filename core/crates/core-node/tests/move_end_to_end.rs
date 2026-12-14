@@ -745,6 +745,32 @@ async fn a_finding_during_quiesce_refuses_the_move_before_the_seal() {
     b.node.shutdown().await;
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_uncommitted_memory_edit_moves() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    options.quiesce_timeout_ms = 10_000;
+    let repo = layout::memfs_repo_of(&a.backend, agent.as_str()).expect("fixture memory");
+    let path = format!("{repo}/uncommitted.md");
+    std::fs::write(layout::to_native(&a.backend, &path), b"remember this").expect("edit");
+    a.host.finish_turn();
+    a.node
+        .agent(&agent)
+        .move_to(b.node.id(), options)
+        .await
+        .expect("move");
+    eventually("target runtime to start", || {
+        b.host.calls().iter().any(|call| call.starts_with("start"))
+    })
+    .await;
+    assert_eq!(
+        std::fs::read(layout::to_native(&b.backend, &path)).expect("moved edit"),
+        b"remember this"
+    );
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
 /// An early Busy is transient. This move has a different deadline from the membership policy.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_early_busy_is_polled_again_with_the_remaining_move_budget() {

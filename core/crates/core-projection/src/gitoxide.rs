@@ -64,7 +64,123 @@ fn algo_of(repo: &gix::Repository) -> Result<GitAlgo, GitError> {
     }
 }
 
+/// Snapshot regular files from the worktree. Building from an empty tree includes deletions.
+/// Git's excludes apply to new files only. Neither hooks nor executable filters are invoked.
+fn memory_tree(repo: &gix::Repository, dir: &Path) -> Result<ObjectId, GitError> {
+    let index = repo.index_or_load_from_head_or_empty().map_err(op)?;
+    if index
+        .entries()
+        .iter()
+        .any(|entry| entry.stage_raw() != 0 || entry.mode.is_submodule())
+    {
+        return Err(op("unmerged index or submodule in memory repository"));
+    }
+    let mut ignores = repo
+        .excludes(
+            &index,
+            None,
+            gix::worktree::stack::state::ignore::Source::WorktreeThenIdMappingIfNotSkipped,
+        )
+        .map_err(op)?;
+    let mut tree = repo.empty_tree().edit().map_err(op)?;
+    for item in walkdir::WalkDir::new(dir)
+        .sort_by_file_name()
+        .into_iter()
+        .filter_entry(|item| item.file_name() != ".git")
+    {
+        let item = item.map_err(op)?;
+        if item.file_type().is_dir() {
+            continue;
+        }
+        let path = crate::layout::to_relative(dir, item.path())
+            .ok_or_else(|| op("unsupported memory path"))?;
+        let tracked = index.entry_by_path(path.as_str().into());
+        if tracked.is_none() && ignores.at_path(&path, None).map_err(op)?.is_excluded() {
+            continue;
+        }
+        if !item.file_type().is_file() {
+            return Err(op("unsupported special file in memory repository"));
+        }
+        let kind = memory_file_kind(&item, tracked)?;
+        let id = repo
+            .write_blob_stream(std::fs::File::open(item.path()).map_err(op)?)
+            .map_err(op)?;
+        tree.upsert(&path, kind, id.detach()).map_err(op)?;
+    }
+    tree.write().map(gix::Id::detach).map_err(op)
+}
+
+fn memory_file_kind(
+    item: &walkdir::DirEntry,
+    tracked: Option<&gix::index::Entry>,
+) -> Result<gix::objs::tree::EntryKind, GitError> {
+    use gix::objs::tree::EntryKind;
+    if let Some(entry) = tracked {
+        let mode = entry
+            .mode
+            .to_tree_entry_mode()
+            .ok_or_else(|| op("invalid memory index mode"))?;
+        if !matches!(mode.kind(), EntryKind::Blob | EntryKind::BlobExecutable) {
+            return Err(op("unsupported tracked memory file"));
+        }
+        if cfg!(windows) {
+            return Ok(mode.kind());
+        }
+    }
+    let metadata = item.metadata().map_err(op)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        if metadata.permissions().mode() & 0o100 != 0 {
+            return Ok(EntryKind::BlobExecutable);
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = metadata;
+    Ok(EntryKind::Blob)
+}
+
 impl GitBackend for Gitoxide {
+    fn commit_memory(
+        &self,
+        dir: &Path,
+        node: &[u8; 32],
+        seconds: u64,
+    ) -> Result<Option<Vec<u8>>, GitError> {
+        if dir.is_symlink() || dir.join(".git").is_symlink() {
+            return Err(op("linked memory repository"));
+        }
+        let repo = open(dir)?;
+        let parent = repo.head().map_err(op)?.id().map(gix::Id::detach);
+        let original = repo.head_tree_id_or_empty().map_err(op)?.detach();
+        let tree = memory_tree(&repo, dir)?;
+        if original == tree {
+            return Ok(None);
+        }
+        let timestamp = format!("{seconds} +0000");
+        let identity = gix::actor::SignatureRef {
+            name: "Baken node".into(),
+            email: "node@baken.invalid".into(),
+            time: &timestamp,
+        };
+        let message = format!(
+            "checkpoint: uncommitted memory (node {})",
+            hex::encode(&node[..4])
+        );
+        let id = repo
+            .commit_as(identity, identity, "HEAD", message, tree, parent)
+            .map_err(op)?;
+        let mut index = repo.index_from_tree(&tree).map_err(op)?;
+        index
+            .write(
+                gix::index::write::Options::default(),
+                #[allow(clippy::default_trait_access)]
+                Default::default(),
+            )
+            .map_err(op)?;
+        Ok(Some(id.as_bytes().to_vec()))
+    }
+
     fn algo(&self, dir: &Path) -> Result<GitAlgo, GitError> {
         algo_of(&open(dir)?)
     }

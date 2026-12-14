@@ -532,6 +532,28 @@ impl<S: Store + 'static> Actor<S> {
         Ok(())
     }
 
+    /// RH-7b: after the host's idle fence, include working tree edits in the exported refs.
+    /// A regular periodic checkpoint never commits a live turn's unfinished edits.
+    async fn move_checkpoint(&mut self) -> Result<Pos, NodeError> {
+        use core_projection::{GitBackend as _, ProjectionError, layout};
+
+        let holder = self.holder.as_ref().ok_or(NodeError::Stopped)?;
+        let root = holder.exporter.root().to_path_buf();
+        let scope = holder.exporter.scope().clone();
+        let node = self.me();
+        let seconds = self.inner.clock.wall_ms() / 1000;
+        let job = self.inner.backend_jobs.spawn(move || {
+            for agent in scope {
+                if let Some(repo) = layout::checked_memory_repo(&root, &agent)? {
+                    Gitoxide.commit_memory(&repo, node.as_bytes(), seconds)?;
+                }
+            }
+            Ok::<_, ProjectionError>(())
+        })?;
+        job.await.map_err(|_| NodeError::Stopped)??;
+        self.write_checkpoint()
+    }
+
     fn write_checkpoint(&mut self) -> Result<Pos, NodeError> {
         self.flush()?;
         self.checkpoint_now()
@@ -1157,9 +1179,9 @@ impl<S: Store + 'static> Actor<S> {
                     Err(_) => Some(SourceEvent::CheckpointFailed),
                 }
             }
-            SourceAction::WriteCheckpoint => match self.write_checkpoint() {
+            SourceAction::WriteCheckpoint => match self.move_checkpoint().await {
                 Ok(pos) => Some(SourceEvent::CheckpointWritten(pos)),
-                Err(error) => Some(SourceEvent::PeerAborted(error.to_string())),
+                Err(_) => Some(SourceEvent::CheckpointFailed),
             },
             SourceAction::WriteSeal {
                 next_epoch,

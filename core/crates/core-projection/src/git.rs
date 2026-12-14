@@ -58,6 +58,19 @@ pub struct NodeGitConfig {
 
 /// Git access for the projection.
 pub trait GitBackend: Send + Sync {
+    /// Commit a quiescent memory working tree for a move, returning its new object id or
+    /// None when the tree still matches HEAD. The caller supplies UTC seconds (RH-7b).
+    ///
+    /// # Errors
+    ///
+    /// The working tree cannot be represented without loss, or a repository operation failed.
+    fn commit_memory(
+        &self,
+        dir: &Path,
+        node: &[u8; 32],
+        seconds: u64,
+    ) -> Result<Option<Vec<u8>>, GitError>;
+
     /// The object hash of the repository at `dir` (its work tree root).
     ///
     /// # Errors
