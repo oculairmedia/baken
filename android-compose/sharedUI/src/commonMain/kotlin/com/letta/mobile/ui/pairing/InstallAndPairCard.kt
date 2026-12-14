@@ -24,6 +24,8 @@ import com.letta.mobile.data.pairing.PairingState
 import com.letta.mobile.data.pairing.QrEncoder
 import com.letta.mobile.data.pairing.nearby.NearbyHostDiscovery
 import com.letta.mobile.data.pairing.nearby.NearbyHostDiscoveryPort
+import com.letta.mobile.data.pairing.nearby.NearbyHost
+import com.letta.mobile.data.pairing.nearby.join.NearbyRequester
 import com.letta.mobile.data.pairing.join.machine.JoinApproval
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import com.letta.mobile.ui.theme.LettaDimens
@@ -48,8 +50,11 @@ class InstallAndPairBindings(
     /** This device's own NodeId (groups "This device" in the list); null when unknown. */
     val selfNodeId: suspend () -> String? = { null },
     /** Optional, native bounded discovery; absent on platforms without the binding. */
-    val nearbyHosts: NearbyHostDiscoveryPort? = null,
+    val nearbyHosts: NearbyPairing? = null,
 )
+
+/** A search port and the requester bound to the selected direct address. */
+class NearbyPairing(val port: NearbyHostDiscoveryPort, val requester: (NearbyHost) -> NearbyRequester?)
 
 /** The current incoming link, its one-shot acknowledgement and the outgoing share action. */
 class PairingLinks(val pending: String? = null, val consume: () -> Unit = {}, val share: ((String) -> Unit)? = null)
@@ -73,6 +78,7 @@ internal fun InstallAndPairContent(
         Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
             JoinHostSection(bindings, onPasteBlocked)
             bindings.rpc?.let { rpc ->
+                NearbyApprovalSection(rpc)
                 HorizontalDivider(Modifier.padding(vertical = LettaDimens.Space.sm))
                 InstallAppSection(bindings.qrEncoder)
                 InviteSection(rpc, bindings)
@@ -84,16 +90,16 @@ internal fun InstallAndPairContent(
 @Composable
 private fun JoinHostSection(bindings: InstallAndPairBindings, onPasteBlocked: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val flow = remember(bindings.nearbyHosts) { bindings.joinFlow() }
+    val flow = remember(bindings.nearbyHosts?.port) { bindings.joinFlow() }
     val state by flow.state.collectAsState()
     // A meridian://pair link opened from outside the app is consumed once, from memory; it stops at the trust prompt.
     // A browser's sign-in code pasted or opened here is approved through this device's host, when one is connected.
     val approval = remember(bindings.rpc) { bindings.rpc?.let { JoinApproval(it::invoke) { bindings.nowMs() / MS_PER_SEC } } }
     val current = approval?.state?.collectAsState()?.value
     val actions = pairingScanActions(flow, scope, approval, bindings.onOpenChat)
-    bindings.nearbyHosts?.let { port ->
-        val discovery = remember(port) { NearbyHostDiscovery(port) }
-        NearbyHostsSection(discovery) { flow.expectNearbyHost(it?.peer) }
+    bindings.nearbyHosts?.let { nearby ->
+        val discovery = remember(nearby.port) { NearbyHostDiscovery(nearby.port) }
+        NearbyHostsSection(discovery, nearby.requester) { flow.expectNearbyHost(it?.peer) }
     }
     LaunchedEffect(bindings.links.pending) {
         val link = bindings.links.pending ?: return@LaunchedEffect

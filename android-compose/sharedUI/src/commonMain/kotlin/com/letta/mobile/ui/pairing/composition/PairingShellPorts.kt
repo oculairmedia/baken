@@ -5,6 +5,7 @@ import com.letta.mobile.data.pairing.composition.PairingPorts
 import com.letta.mobile.ui.pairing.AgentChoice
 import com.letta.mobile.ui.pairing.InstallAndPairBindings
 import com.letta.mobile.ui.pairing.PairingLinks
+import com.letta.mobile.ui.pairing.NearbyPairing
 
 /**
  * What the install-and-pair card needs from the platform's shell: the
@@ -39,6 +40,6 @@ fun installAndPairBindings(ports: PairingPorts, shell: PairingShellPorts): Insta
         nowMs = pairing::nowMs,
         links = PairingLinks(shell.pendingLink, shell::consumePendingLink, shell::shareLink),
         selfNodeId = pairing::selfNodeId,
-        nearbyHosts = ports.nearbyHostDiscovery,
+        nearbyHosts = ports.nearbyHostDiscovery?.let { NearbyPairing(it, ports::requesterFor) },
     )
 }

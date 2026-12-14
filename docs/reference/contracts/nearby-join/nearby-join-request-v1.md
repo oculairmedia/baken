@@ -84,4 +84,5 @@ Unknown `meridian/join-request/1` traffic must not be treated as `meridian/join/
 
 | File | Purpose |
 | --- | --- |
-| `nearby-join-request-v1.json` | Proposed wire-shaped request, queue acknowledgement, authenticated event shapes, and adopted existing queue limits. |
+| `nearby-join-request-v1.json` | Request transport, acknowledgement, and queue limits. |
+| `nearby-join-admin-rpc-v1.json` | Exact authenticated review, claim, confirm, and cancel RPC shapes. |

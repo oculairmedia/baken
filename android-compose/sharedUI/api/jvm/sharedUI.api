@@ -6263,12 +6263,12 @@ public final class com/letta/mobile/ui/pairing/CameraAccess : java/lang/Enum {
 
 public final class com/letta/mobile/ui/pairing/InstallAndPairBindings {
 	public static final field $stable I
-	public fun <init> (Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/pairing/QrEncoder;Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/ui/pairing/PairingLinks;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryPort;)V
-	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/pairing/QrEncoder;Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/ui/pairing/PairingLinks;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryPort;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/pairing/QrEncoder;Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/ui/pairing/PairingLinks;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/pairing/NearbyPairing;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/pairing/QrEncoder;Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/ui/pairing/PairingLinks;Lkotlin/jvm/functions/Function1;Lcom/letta/mobile/ui/pairing/NearbyPairing;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAgents ()Ljava/util/List;
 	public final fun getJoinFlow ()Lkotlin/jvm/functions/Function0;
 	public final fun getLinks ()Lcom/letta/mobile/ui/pairing/PairingLinks;
-	public final fun getNearbyHosts ()Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryPort;
+	public final fun getNearbyHosts ()Lcom/letta/mobile/ui/pairing/NearbyPairing;
 	public final fun getNowMs ()Lkotlin/jvm/functions/Function0;
 	public final fun getOnOpenChat ()Lkotlin/jvm/functions/Function0;
 	public final fun getQrEncoder ()Lcom/letta/mobile/data/pairing/QrEncoder;
@@ -6358,6 +6358,13 @@ public final class com/letta/mobile/ui/pairing/JoinTags {
 	public static final field CODES_DIFFER Ljava/lang/String;
 	public static final field INSTANCE Lcom/letta/mobile/ui/pairing/JoinTags;
 	public static final field NEW_CODE Ljava/lang/String;
+}
+
+public final class com/letta/mobile/ui/pairing/NearbyPairing {
+	public static final field $stable I
+	public fun <init> (Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryPort;Lkotlin/jvm/functions/Function1;)V
+	public final fun getPort ()Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryPort;
+	public final fun getRequester ()Lkotlin/jvm/functions/Function1;
 }
 
 public final class com/letta/mobile/ui/pairing/PairDeviceActions {
