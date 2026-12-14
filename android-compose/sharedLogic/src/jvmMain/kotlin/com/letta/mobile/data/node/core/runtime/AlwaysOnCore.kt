@@ -105,7 +105,11 @@ class AlwaysOnCore internal constructor(
         val node = checkNotNull(activation.node.value)
         val self = node.address().nodeId
         val peer = parsePeerAddress(peerText)
-        require(peer.nodeId != self && (!config.directOnly || peer.relay == null))
+        require(peer.nodeId != self)
+        if (config.directOnly && peer.relay != null) {
+            require(peer.direct.isNotEmpty()) { "Direct-only mode needs an address for this relay peer" }
+            peer.relay = null
+        }
         val view = node.membership()
         val active = view.members.filter { it.status == MemberStatus.ACTIVE }
         require(active.any { it.nodeId == peer.nodeId }) { "Core peer is not an active member" }

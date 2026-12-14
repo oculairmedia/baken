@@ -116,7 +116,10 @@ if (coreLibrary?.name == "libbaken_core.so") {
 tasks.test {
     useJUnitPlatform()
     inputs.property("coreNetworkTest", coreLibrary != null)
-    if (coreLibrary != null) inputs.file(coreLibrary)
+    if (coreLibrary != null) {
+        inputs.file(coreLibrary)
+        environment("BAKEN_CORE_LIBRARY", coreLibrary.absolutePath)
+    }
     // The native authority test's opt-in must invalidate cached skipped results.
     inputs.property("runNotebookNativeTests", providers.environmentVariable("RUN_NOTEBOOK_NATIVE_TESTS").orElse("false"))
 }

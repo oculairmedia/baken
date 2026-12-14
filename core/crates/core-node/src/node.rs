@@ -18,7 +18,7 @@ use core_log::allowlist::STORE_FORMAT;
 use core_log::driver::{Hub, Notice, run_session};
 use core_log::payload::Payload;
 use core_log::{AgentLog, LogError, Mode, Pos, SessionConfig, SessionEvent, SignedEntry};
-use core_membership::{Admission, MembershipView, OpId, PushLimits, SignedOp};
+use core_membership::{Admission, Capability, MembershipView, OpId, PushLimits, SignedOp};
 use core_placement::{Gate, NodeClass, PlaceMessage, PlacementRecord};
 use core_projection::ProjectionError;
 use core_proto::alpn::Alpn;
@@ -339,6 +339,34 @@ impl<S: Store + 'static> Inner<S> {
             mode: Mode::Live,
             store_format: STORE_FORMAT,
         }
+    }
+
+    /// A stream admitted by the carrier can outlive either party's membership. Check the current
+    /// grant before polling the exchange, then give loss of that grant priority over queued work.
+    pub(crate) async fn while_replicating(
+        &self,
+        peer: NodeId,
+        control: &dyn core_carrier::LinkControl,
+        exchange: impl Future<Output = ()>,
+    ) {
+        let mut view = self.membership.subscribe();
+        tokio::select! {
+            biased;
+            _ = view.wait_for(|members| {
+                !members.has_capability(&peer, Capability::NODE_REPLICATE)
+                    || !members.has_capability(&self.id, Capability::NODE_REPLICATE)
+            }) => control.close(Closure::PEER_NOT_ALLOWED.into()),
+            () = exchange => {}
+        }
+    }
+
+    async fn serve_log(self: &Arc<Self>, peer: NodeId, link: StreamLink) {
+        self.while_replicating(
+            peer,
+            link.control.as_ref(),
+            self.run_log_session(peer, link.stream),
+        )
+        .await;
     }
 
     /// Runs one `baken/log/1` session with `peer` over `stream` until it ends.
@@ -760,10 +788,13 @@ impl<S: Store + 'static> Node<S> {
                 let mut delays = schedule();
                 let mut activity = dialer.activity.subscribe();
                 loop {
+                    if dialer.membership.view().admission(&peer.id) == Admission::Refused {
+                        return;
+                    }
                     match dialer.carrier.dial_stream(&peer, LOG_ALPN).await {
                         Ok(link) => {
                             delays = schedule();
-                            dialer.run_log_session(peer.id, link.stream).await;
+                            dialer.serve_log(peer.id, link).await;
                         }
                         Err(error) => {
                             dialer.dial_failed(peer.id);
@@ -997,7 +1028,7 @@ struct LogHandler<S> {
 impl<S: Store + 'static> StreamHandler for LogHandler<S> {
     async fn serve(&self, link: StreamLink) {
         if let Some(peer) = link.control.remote().node_id().copied() {
-            self.inner.run_log_session(peer, link.stream).await;
+            self.inner.serve_log(peer, link).await;
         }
     }
 }
