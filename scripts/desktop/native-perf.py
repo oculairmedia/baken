@@ -259,10 +259,13 @@ def report_core_identity_ab(options: argparse.Namespace, exe: pathlib.Path) -> i
     """Compare two launch modes of the same packaged native image."""
     samples: dict[str, list[dict[str, float]]] = {"off": [], "identity": []}
     for index in range(options.runs):
-        for mode, runs in samples.items():
+        # Swap the first launch each pair so neither mode always inherits a warmer cache.
+        for mode in (samples if index % 2 == 0 else reversed(samples)):
             evidence = options.evidence / f"core-{mode}-{index + 1}"
             launch = PerfLaunch(exe, evidence, options.timeout, options.extra, evidence / "home")
-            runs.append(measure_core_identity_launch(launch, mode))
+            sample = measure_core_identity_launch(launch, mode)
+            samples[mode].append(sample)
+            print(f"Core identity {mode} sample {index + 1}: {json.dumps(sample, sort_keys=True)}")
 
     restart_home = options.evidence / "core-identity-1" / "home"
     check_core_identity_restarts(PerfLaunch(exe, options.evidence, options.timeout, options.extra, restart_home))
