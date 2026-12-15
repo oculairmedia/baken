@@ -125,6 +125,41 @@ class MoveCheckDriverTest {
         assertTrue(directory.listFiles().orEmpty().isEmpty())
     }
 
+    @Test
+    fun afterALostTransferReplyOnlyTheConfirmedWriterIsCleaned(@TempDir directory: File) = runTest {
+        val pair = Pairing(fail = 0)
+        val source = object : MoveHost by pair.a {
+            override suspend fun transfer(scratch: Scratch, target: String): Ownership {
+                pair.a.transfer(scratch, target)
+                error("reply lost after commit")
+            }
+        }
+        val file = directory.resolve("record.json")
+        assertFalse(MoveCheckDriver(source, pair.b, MoveReport(file) {}).run())
+        val result = Json.parseToJsonElement(file.readText()).jsonObject
+        assertEquals("deleted", result.getValue("cleanup_after_failure").jsonPrimitive.content)
+        assertEquals("b", pair.owner.holder)
+        assertEquals(1, pair.deletions)
+    }
+
+    @Test
+    fun conflictingOwnershipAfterTransferNeverDeletesEitherCopy(@TempDir directory: File) = runTest {
+        val pair = Pairing(fail = 0)
+        val target = object : MoveHost by pair.b {
+            override suspend fun owner(scratch: Scratch) = Ownership("a", 1)
+            override suspend fun snapshot(scratch: Scratch): Replica {
+                check(pair.owner.holder == "a")
+                return pair.b.snapshot(scratch)
+            }
+        }
+        val file = directory.resolve("record.json")
+        assertFalse(MoveCheckDriver(pair.a, target, MoveReport(file) {}).run())
+        val result = Json.parseToJsonElement(file.readText()).jsonObject
+        assertEquals("timed_out", result.getValue("cleanup_after_failure").jsonPrimitive.content)
+        assertEquals("b", pair.owner.holder)
+        assertEquals(0, pair.deletions)
+    }
+
     private class Pairing(val fail: Int, val abort: Boolean = false, val missingMemory: Boolean = false) {
         val a = Fake("a")
         val b = Fake("b")

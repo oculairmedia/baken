@@ -70,6 +70,7 @@ internal class LiveMoveHost(
     override suspend fun owner(scratch: Scratch): Ownership? {
         val result = dial.rpc("node.placement.get", scratch.params())
         val placement = result["placement"]?.takeUnless { it == JsonNull }?.jsonObject ?: return null
+        if (placement.text("state") != "active" || placement.text("agent_id") != scratch.agent) return null
         val holder = placement["holder_node_id"]?.jsonPrimitive?.contentOrNull ?: return null
         return Ownership(holder, placement.number())
     }

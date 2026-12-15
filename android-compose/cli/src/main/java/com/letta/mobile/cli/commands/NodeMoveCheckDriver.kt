@@ -64,12 +64,18 @@ internal class MoveCheckDriver(
     private var holder = a
     private var epoch = -1L
     private var deleted = false
+    private var transferAttempted = false
 
     suspend fun run(): Boolean = try {
         steps().all { (name, action) -> report.step(name, action) }
     } finally {
         if (::scratch.isInitialized && !deleted && !report.cleanupAttempted) {
-            withContext(NonCancellable) { report.cleanup { cleanup() } }
+            withContext(NonCancellable) {
+                report.cleanup {
+                    if (transferAttempted) recoverHolder()
+                    cleanup()
+                }
+            }
         }
     }
 
@@ -129,7 +135,24 @@ internal class MoveCheckDriver(
         return matchingLogs()
     }
 
-    private suspend fun moveOut(): JsonObject = opened(b, target.id, a.transfer(scratch, target.id))
+    private suspend fun moveOut(): JsonObject {
+        transferAttempted = true
+        return opened(b, target.id, a.transfer(scratch, target.id))
+    }
+
+    /** A transfer can commit even when the reply never reaches the driver. Never guess which store to clean. */
+    private suspend fun recoverHolder() {
+        awaitEvidence {
+            val placement = a.owner(scratch) ?: return@awaitEvidence false
+            if (placement.epoch < epoch || b.owner(scratch) != placement) return@awaitEvidence false
+            holder = when (placement.holder) {
+                source.id -> a
+                target.id -> b
+                else -> error("Unexpected scratch holder")
+            }
+            true
+        }
+    }
 
     private fun opened(node: MoveHost, expected: String, result: Ownership): JsonObject {
         check(result.holder == expected && result.epoch > epoch)
