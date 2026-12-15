@@ -117,8 +117,10 @@ class Session:
         self.line_done = ""                        # words of the same line already finalised on earlier items
         self.ended_users: set[str] = set()
         self.item_samples: dict[str, int] = {}    # reply item -> samples sent (for item.truncate clamping)
+        self.played_samples: dict[str, int] = {}  # reply item -> greatest host-confirmed played prefix
         self.tool_calls: dict[str, int | None] = {}   # call_id -> AmphionLive frame of the tool_call
         self.host_results: set[str] = set()           # host-originated call ids already answered (each is taken once)
+        self.host_progress: dict[str, str] = {}        # started host call id -> exact final user item
         self.final_users: set[str] = set()            # user items whose user.transcript.final was written
         self.tool_n = 0
         self._up_task: asyncio.Task | None = None
@@ -325,6 +327,10 @@ class Session:
                 raise bad("persona")
         if isinstance(persona, dict) and persona.get("introduce_by_name") not in (False, None) and not self.cfg.allow_null_persona:
             raise bad("persona")
+        # persona.closing (contract 9.5): the host's identity, rendered last. Optional; present and not a string is malformed.
+        closing = persona.get("closing") if isinstance(persona, dict) else None
+        if closing is not None and not isinstance(closing, str):
+            raise bad("persona")
 
         a_in, a_out = f["audio_in"], f["audio_out"]
 
@@ -366,7 +372,7 @@ class Session:
                 raise bad("tools")
 
         try:
-            rendered = render(text, f.get("context"), self.counter, delegate=bool(tool_names))
+            rendered = render(text, f.get("context"), self.counter, delegate=bool(tool_names), closing=closing)
         except ContextTooLarge as too_large:
             raise SetupFailed("context_too_large", False, too_large.detail) from None
         except InvalidContext:
@@ -594,7 +600,9 @@ class Session:
     async def _on_extension(self, t: str, f: dict) -> None:
         if self.upstream is None or not self.ready:
             return
-        if t == "tool.progress":
+        if t == "tool.progress" and str(f.get("call_id")).startswith(HOST_CALL_PREFIX):
+            await self._on_host_progress(f)
+        elif t == "tool.progress":
             text = f.get("text")
             if f.get("call_id") not in self.tool_calls or not isinstance(text, str):
                 await self.error("invalid_event", fatal=False, detail={"event": t})
@@ -609,6 +617,8 @@ class Session:
                 return
             await self._tool_note(f["call_id"], f"result done\n{text}")
             self.tool_calls.pop(f["call_id"], None)
+        elif t == "tool.error" and str(f.get("call_id")).startswith(HOST_CALL_PREFIX):
+            await self._on_host_error(f)
         elif t == "tool.error":
             if f.get("call_id") not in self.tool_calls:
                 await self.error("invalid_event", fatal=False, detail={"event": t})
@@ -616,7 +626,7 @@ class Session:
             await self._tool_note(f["call_id"], "result failed")
             self.tool_calls.pop(f["call_id"], None)
         elif t == "playback.progress":
-            return                                    # AmphionLive has no playback input; accepted, nothing to do
+            self._on_playback_progress(f)
         elif t == "item.truncate":
             await self._on_truncate(f)
         elif t == "input.text":
@@ -637,14 +647,45 @@ class Session:
             await self.error("invalid_event", fatal=False, detail={"event": "tool.result"})
             return
         self.host_results.add(call_id)
+        self.host_progress.pop(call_id, None)
         log.info("host delegation result for %s", line)
         await self._tool_note(call_id, f"result done\n{text}")
+
+    async def _on_host_error(self, f: dict) -> None:
+        """Close a host lookup that visibly started, without exposing its typed backend failure to the model."""
+        call_id, line = f["call_id"], f.get("in_reply_to")
+        if not isinstance(line, str) or self.host_progress.get(call_id) != line or call_id in self.host_results:
+            await self.error("invalid_event", fatal=False, detail={"event": "tool.error"})
+            return
+        self.host_results.add(call_id)
+        self.host_progress.pop(call_id, None)
+        log.info("host delegation failed for %s", line)
+        await self._tool_note(call_id, "result failed\nI couldn't finish that lookup.")
+
+    async def _on_host_progress(self, f: dict) -> None:
+        """A host-originated delegation has started (contract section 7): the host tells the model the line ``in_reply_to`` is
+        being looked up, before its result. It reaches the model as AmphionLive's interim tool note (``progress``, which its
+        tool hold already knows), without ``tool_call_frame``, so the model says it is looking and waits for the answer. Taken
+        only for a host id whose result has not been taken yet, for a user line this call finalised."""
+        call_id, text, line = f["call_id"], f.get("text"), f.get("in_reply_to")
+        if not self._takes_host_result(call_id, text, line) or call_id in self.host_progress:
+            await self.error("invalid_event", fatal=False, detail={"event": "tool.progress"})
+            return
+        self.host_progress[call_id] = line
+        log.info("host delegation started for %s", line)
+        await self._tool_note(call_id, f"progress\n{text}")
 
     def _takes_host_result(self, call_id: str, text: Any, line: Any) -> bool:
         """A host result is taken once per call id, for a user line (a string) this call finalised, with text within the cap."""
         if call_id in self.host_results or not isinstance(line, str) or line not in self.final_users:
             return False
-        return isinstance(text, str) and len(text) <= MAX_TOOL_RESULT_CHARS
+        return self.host_progress.get(call_id, line) == line and isinstance(text, str) and len(text) <= MAX_TOOL_RESULT_CHARS
+
+    def _on_playback_progress(self, f: dict) -> None:
+        item, played = f.get("item_id"), f.get("played_samples")
+        if item not in self.item_samples or not isinstance(played, int) or isinstance(played, bool) or played < 0:
+            return
+        self.played_samples[item] = max(self.played_samples.get(item, 0), min(played, self.item_samples[item]))
 
     async def _on_truncate(self, f: dict) -> None:
         item, played = f.get("item_id"), f.get("played_samples")
@@ -656,7 +697,10 @@ class Session:
         if r is not None and r.item_id == item and not r.closed:
             await self._cut(r, "host_truncate", "incomplete", truncate=played)    # item.truncated, then reply.done
         else:
-            await self.emit({"type": "item.truncated", "item_id": item, "played_samples": min(played, known[item])})
+            heard = min(played, known[item])
+            self.played_samples[item] = max(self.played_samples.get(item, 0), heard)
+            event = {"type": "item.truncated", "item_id": item, "played_samples": heard}
+            await self.emit(event)
 
     async def _tool_note(self, call_id: str, text: str) -> None:
         frame: dict[str, Any] = {"type": "input.text", "role": "tool", "text": text}
@@ -741,6 +785,7 @@ class Session:
         r = self.reply = Reply(self.reply_n, item)
         r.encoder = Pcm48ToOggOpus(self.out_rate)
         self.item_samples[r.item_id] = 0
+        self.played_samples[r.item_id] = 0
         ev = {"type": "reply.started", "response_id": r.response_id, "item_id": r.item_id}
         if item:
             ev["in_reply_to"] = item
@@ -794,7 +839,7 @@ class Session:
     def _done_event(self, r: Reply, status: str, stopped: bool) -> dict:
         done: dict[str, Any] = {"type": "reply.done", "response_id": r.response_id, "item_id": r.item_id,
                                 "status": status, "audio_samples": r.samples}
-        if r.text:
+        if r.text and not stopped:
             done["text"] = r.text
         if stopped:
             done["audio_stopped_ms"] = self.stamp()     # nothing of this item is written after this instant (r.muted)
@@ -830,8 +875,10 @@ class Session:
                 await self._write(ev)
                 record["barge_ms"] = ev["t_ms"]
             if truncate is not None:
-                await self._write({"type": "item.truncated", "item_id": r.item_id,
-                                   "played_samples": min(truncate, r.samples)})
+                heard = min(truncate, r.samples)
+                self.played_samples[r.item_id] = max(self.played_samples.get(r.item_id, 0), heard)
+                truncated = {"type": "item.truncated", "item_id": r.item_id, "played_samples": heard}
+                await self._write(truncated)
             done = self._done_event(r, status, True)
             await self._write(done)
             record["stopped_ms"] = done["audio_stopped_ms"]

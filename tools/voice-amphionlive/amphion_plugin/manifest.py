@@ -9,8 +9,10 @@ from .config import Config
 
 #: AmphionLive's server-side cap on session.start ``instructions`` (layout.session_context).
 AMPHION_INSTRUCTIONS_MAX_CHARS = 12_000
-#: Characters kept free for the plugin's own framing around persona + context ("Prior chat..." header, role labels,
-#: and the ~1,000-char delegation rule block in context.DELEGATION_RULE).
+#: Characters kept free for the plugin's own framing around persona + context: the ~400-char conversation style and
+#: ~1,000-char delegation rule (context.CONVERSATION_STYLE, context.DELEGATION_RULE), the "Prior chat..." header, role
+#: labels, and the paragraph separators between the parts, including the one before the host's ``persona.closing``. The
+#: closing's own text is host text: it is measured inside BUDGET_CHARS/BUDGET_TOKENS with the persona, not reserved here.
 FRAMING_OVERHEAD_CHARS = 2_000
 BUDGET_CHARS = AMPHION_INSTRUCTIONS_MAX_CHARS - FRAMING_OVERHEAD_CHARS
 CHARS_PER_TOKEN = 4.0
