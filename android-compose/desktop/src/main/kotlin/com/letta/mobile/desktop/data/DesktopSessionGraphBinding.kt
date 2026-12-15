@@ -27,6 +27,7 @@ fun desktopSessionGraphFactory(
     contextReadingSnapshots: ContextReadingSnapshots? = null,
     appServerOverride: () -> String? = { DesktopAppServerRuntimeConfig.fromProcess().serverUrl },
 ): HostSessionGraphFactory = HostSessionGraphFactory {
+    val directory = irohAgentDirectoryProvider()
     HostSessionBinding(
         platform = SessionPlatform.DESKTOP,
         // Routed as the node transport is bound: under the developer override a LOCAL config is a directly dialled App
@@ -34,7 +35,7 @@ fun desktopSessionGraphFactory(
         config = DesktopLocalNodeRoute.graphConfig(configProvider(), appServerOverride()),
         appServerClients = DesktopAppServerClients,
         channelTransport = channelTransportFactory(),
-        irohAgentDirectoryProvider = irohAgentDirectoryProvider,
+        irohAgentDirectoryProvider = { directory },
         contextReadingSnapshots = contextReadingSnapshots,
     )
 }
