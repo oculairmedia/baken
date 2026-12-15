@@ -5,6 +5,8 @@ import com.letta.mobile.data.runtime.delivery.DELIVERY_GATE_CLOSED_REASON
 import com.letta.mobile.data.runtime.delivery.INPUT_DELIVERY_GATE_MS
 import com.letta.mobile.data.runtime.delivery.InputAcceptance
 import com.letta.mobile.data.runtime.delivery.InputPlacementRefusal
+import com.letta.mobile.data.runtime.delivery.PlacementRetryDenied
+import com.letta.mobile.data.runtime.delivery.PlacementRetryGuard
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
 import com.letta.mobile.data.transport.appserver.AppServerApprovalResponseDecision
@@ -35,9 +37,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.time.Duration.Companion.milliseconds
@@ -431,15 +433,22 @@ internal class TurnInputSender(
         input: AppServerCommand.Input,
         originalRequest: String,
         first: InputAcceptance.Rejected,
+        lease: LeaseRef,
         stillPending: () -> Boolean,
     ): InputAcceptance {
         val wait = first.placement?.retryAfterMs ?: return first
         if (currentCoroutineContext()[TurnInputAcknowledgementListener]?.relaysInput == true || !stillPending()) return first
-        delay(wait.milliseconds)
+        lease.queuedInput.acknowledgement.deferPlacement(wait)
         currentCoroutineContext().ensureActive()
         val next = requestIdFactory()
         if (next.isBlank() || next == originalRequest || !stillPending()) return first
-        val retry = client.sendInputAwaitingAcceptance(input, next, deliveryGateMs, placementRetry = true)
+        val retry = try {
+            withContext(PlacementRetryGuard(lease.slot.retryEnqueue, stillPending)) {
+                client.sendInputAwaitingAcceptance(input, next, deliveryGateMs, placementRetry = true)
+            }
+        } catch (_: PlacementRetryDenied) {
+            first
+        }
         // This host already acknowledged the original request, even if it advertised no version.
         return if (retry is InputAcceptance.Unacknowledged && stillPending()) InputAcceptance.Unconfirmed else retry
     }
@@ -460,7 +469,7 @@ internal class TurnInputSender(
         val request = requestIdFactory()
         val first = client.sendInputAwaitingAcceptance(input, request, deliveryGateMs)
         if (first is InputAcceptance.Rejected) {
-            return retryPlacement(input, request, first) {
+            return retryPlacement(input, request, first, lease) {
                 connectionGeneration() == generation && durable.resumption.stillLinked(epoch) &&
                     lease.canRetryPlacement(input, generation)
             }

@@ -20,6 +20,7 @@ import com.letta.mobile.runtime.ToolApprovalScope
 import com.letta.mobile.runtime.ToolCallId
 import com.letta.mobile.runtime.TurnCommand
 import com.letta.mobile.runtime.TurnInput
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -71,6 +72,58 @@ class AppServerTurnEnginePlacementRetryTest {
         turn.join()
         assertEquals(RuntimeRunStatus.Completed, client.drafts.last().runLifecycleStatus())
         assertEquals(2, client.inputs.size)
+    }
+
+    @Test
+    fun relayTerminalsCannotConsumeTheRetryAndItsOwnLostAckStillTimesOut() = runTest {
+        val refused = CompletableDeferred<String>()
+        val client = RefusingHost { attempt -> if (attempt == 1) refused.await() else awaitCancellation() }
+        val turn = start(client)
+        val frames = TurnEngineTestFrames(scope)
+        val other = TestRun("run-ahead")
+        // One terminal is already waiting for the first ack. The relay's idle and finish follow the refusal.
+        client.emit(frames.streamDelta("stop_reason", other))
+        runCurrent()
+        refused.complete(moving)
+        runCurrent()
+        client.emit(frames.loopStatus(TestLoopState.WaitingOnInput))
+        client.emit(frames.turnFinished(other, turn = 1))
+        advanceTimeBy(RETRY_MS - 1)
+        runCurrent()
+        assertTrue(turn.isActive)
+        assertTrue(client.acks.isEmpty())
+        assertEquals(1, client.inputs.size)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(2, client.inputs.size)
+        val own = TestRun("run-own")
+        client.emit(frames.streamDelta("assistant_message", own))
+        client.emit(frames.turnFinished(own, turn = 2))
+        advanceTimeBy(InputAcknowledgementLatch.PRE_ACK_TERMINAL_WAIT_MS - 1)
+        runCurrent()
+        assertTrue(turn.isActive, "the second send has a fresh acknowledgement latch")
+        advanceTimeBy(2)
+        runCurrent()
+        assertTrue(turn.isCompleted)
+        assertEquals(RuntimeRunStatus.Completed, client.drafts.last().runLifecycleStatus())
+        assertEquals(2, client.inputs.size)
+    }
+
+    @Test
+    fun aRunBoundToThisPromptEndsTheTurnDuringBackoffWithoutResending() = runTest {
+        val client = RefusingHost { moving }
+        val turn = start(client)
+        val own = TestRun("run-own")
+        val active = TestLoopState.ProcessingApiResponse.frame(listOf(own))
+        val mapping = mapOf("run-own" to listOf("local-1"))
+        client.emit(active.copy(loopStatus = active.loopStatus.copy(clientMessageIdsByRunId = mapping)))
+        client.emit(own.turnFinished(turn = 1))
+        advanceTimeBy(RETRY_MS + 1)
+        runCurrent()
+        assertTrue(turn.isCompleted)
+        assertEquals(RuntimeRunStatus.Completed, client.drafts.last().runLifecycleStatus())
+        assertEquals(1, client.inputs.size)
     }
 
     @Test

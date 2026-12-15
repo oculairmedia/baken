@@ -631,7 +631,7 @@ class AppServerTurnEngine(
         runId: String?,
     ): AppServerInboundFrame.AbortMessageResponse {
         // letta-mobile-qygvv.2: an idle loop status after this reads as Cancelled, not Completed.
-        leases.peek(TurnRuntimeKey(runtime.agentId, runtime.conversationId))?.boundaryGate?.noteAbortRequested()
+        leases.peek(TurnRuntimeKey(runtime.agentId, runtime.conversationId))?.markAbortRequested()
         queueHygiene.noteAbortRequested(runtime)
         val response = client.abort(
             AppServerCommand.AbortMessage(

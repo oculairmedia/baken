@@ -7,6 +7,8 @@ import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.atomicfu.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The App Server's runtime key — `{agent_id, conversation_id}`.
@@ -46,6 +48,16 @@ internal class TurnLeaseSlot(val key: TurnRuntimeKey) {
 
     /** Authoritative turn boundaries for THIS key. */
     val boundaryGate = TurnBoundaryGate()
+
+    /** Orders only the final placement retry enqueue and the abort marker for this runtime. */
+    val retryEnqueue = Mutex()
+
+    suspend fun markAbortRequested() {
+        val token = lease?.token
+        retryEnqueue.withLock {
+            if (lease?.token == token) boundaryGate.noteAbortRequested()
+        }
+    }
 
     /** Lease -> server run binding for THIS key. */
     val runBinding = TurnRunBinding()
