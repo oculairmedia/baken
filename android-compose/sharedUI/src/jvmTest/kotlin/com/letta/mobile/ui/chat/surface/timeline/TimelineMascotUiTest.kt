@@ -70,7 +70,9 @@ class TimelineMascotUiTest {
 
     @Test
     fun loadingShowsTheAgentInsteadOfTheSkeleton() = runComposeUiTest {
+        mainClock.autoAdvance = false
         show(FakeMascotShell(agent), ChatUiState(agentId = agent))
+        mainClock.advanceTimeByFrame()
         onNodeWithTag(TimelineMascotTags.LOADING).assertExists()
         onNodeWithTag(ChatTimelineTags.SKELETON).assertDoesNotExist()
     }
