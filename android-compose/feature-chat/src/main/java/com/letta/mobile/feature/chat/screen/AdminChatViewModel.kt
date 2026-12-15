@@ -256,7 +256,7 @@ internal class AdminChatViewModel @Inject constructor(
         val source = chatApprovalController.approvals
         val approvals by androidx.compose.runtime.remember(source) { source.hostApprovals() }.collectAsState(source.currentHostApprovals())
         val binding by activeTurnPresentation.collectAsState()
-        val projected = com.letta.mobile.ui.chat.surface.timeline.presentActiveTurn(state, binding?.activeTurnCoordinator)
+        val projected = com.letta.mobile.ui.chat.presentation.presentActiveTurn(state, binding?.activeTurnCoordinator)
         val runs by runRegistry.runs.collectAsState()
         val visibleId = (state.conversationState as? ConversationState.Ready)?.conversationId
         return projected.copy(runPhase = runs[visibleId]?.phase).withHostApprovals(approvals)
