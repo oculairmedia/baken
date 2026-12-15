@@ -33,11 +33,11 @@ class TeleportBundleTest {
     @Test
     fun onlyResolvedSubagentEdgesExpandBreadthFirstAndTheDepthCutIsVisible() = runTest {
         val view = Evidence(bundle)
-        view.addChild("conv-z", "agent-z", "conv-c1")
-        view.addChild("conv-d3", "agent-d3", "conv-s2")
-        view.addChild("conv-d4", "agent-d4", "conv-d3")
+        view.addChild(TeleportRuntimeScope("agent-z", "conv-z"), "conv-c1")
+        view.addChild(TeleportRuntimeScope("agent-d3", "conv-d3"), "conv-s2")
+        view.addChild(TeleportRuntimeScope("agent-d4", "conv-d4"), "conv-d3")
         view.link("agent-linked")
-        view.addChild("conv-other", "agent-other", "conv-c0")
+        view.addChild(TeleportRuntimeScope("agent-other", "conv-other"), "conv-c0")
         val plan = assertNotNull(planTeleportBundle(key, view, 1.seconds))
         assertEquals(listOf("conv-c1", "conv-s1", "conv-z", "conv-s2", "conv-d3"), plan.conversations.map { it.conversationId })
         assertEquals(listOf(0, 1, 1, 2, 3), plan.conversations.map { it.depth })
@@ -52,12 +52,13 @@ class TeleportBundleTest {
     @Test
     fun aRunningChildFinishesBeforeCaptureAndItsFinalStateIsUsed() = runTest {
         val view = Evidence(bundle)
-        view.running("conv-s1")
+        val first = view.snapshot.tree.conversations.getValue("conv-s1")
+        view.running(first)
         view.onDrain = {
-            view.finished("conv-s1")
-            view.addChild("conv-late", "agent-late", "conv-s1")
-            view.running("conv-late")
-            view.onDrain = { view.finished("conv-late") }
+            view.finished(first)
+            val late = view.addChild(TeleportRuntimeScope("agent-late", "conv-late"), first.id)
+            view.running(late)
+            view.onDrain = { view.finished(late) }
         }
         val plan = assertNotNull(planTeleportBundle(key, view, 2.seconds))
         assertEquals(listOf("conv-s1", "conv-late"), view.waits)
@@ -69,7 +70,7 @@ class TeleportBundleTest {
     @Test
     fun timeoutOrAnUnconfirmedDrainNeverProducesACheckpoint() = runTest {
         val view = Evidence(bundle)
-        view.running("conv-s1")
+        view.running(view.snapshot.tree.conversations.getValue("conv-s1"))
         view.onDrain = { delay(2.seconds) }
         assertNull(planTeleportBundle(key, view, 1.seconds))
         view.onDrain = {}
@@ -147,12 +148,18 @@ class TeleportBundleTest {
                 "orphan":false,"status":"running","deletedAtMs":null}
              },"subagentLinks":{"sub":"conv-c1"},"violations":[]}
         """.trimIndent()
-        assertNull(TeleportSessionTree.fromCatalog("another", json))
-        val tree = assertNotNull(TeleportSessionTree.fromCatalog(key.agentId, json))
+        assertNull(TeleportSessionTree.fromCatalog(key.copy(agentId = "another"), json))
+        val tree = assertNotNull(TeleportSessionTree.fromCatalog(key, json))
         assertEquals(setOf(TeleportRuntimeScope("sub", "child")), tree.select(key)?.running)
-        val unknown = assertNotNull(TeleportSessionTree.fromCatalog(key.agentId, json.replace("running", "unknown")))
+        val unknown = assertNotNull(TeleportSessionTree.fromCatalog(key, json.replace("running", "unknown")))
         assertNull(unknown.select(key))
         assertNull(tree.copy(conversations = tree.conversations - "child").select(key))
+        val deleted = tree.conversations.getValue("child").copy(status = "done", deletedAtMs = 1L)
+        val pruned = tree.copy(conversations = tree.conversations + (deleted.id to deleted))
+        val selection = assertNotNull(pruned.select(key))
+        assertEquals(listOf(key.conversationId), selection.nodes.map { it.session.id })
+        assertTrue(selection.running.isEmpty() && !selection.truncated)
+        assertNull(pruned.copy(subagentLinks = mapOf("foreign" to "conv-c1")).select(key))
         val root = tree.conversations.getValue("conv-c1")
         val cyclic = root.copy(kind = "subagent", parentId = "child", status = "done")
         assertNull(tree.copy(conversations = tree.conversations + (root.id to cyclic)).select(key))
@@ -192,10 +199,12 @@ private class Evidence(private val fixture: TeleportBundleManifest) : TeleportBu
         snapshot = snapshot.copy(tree = snapshot.tree.copy(conversations = snapshot.tree.conversations + (node.id to node)))
     }
 
-    fun addChild(id: String, agent: String, parent: String) {
-        put(TeleportSession(id, agent, parent, "subagent", "done", false, null))
+    fun addChild(child: TeleportRuntimeScope, parent: String): TeleportSession {
+        val node = TeleportSession(child.conversationId, child.agentId, parent, "subagent", "done", false, null)
+        put(node)
         val transcript = fixture.conversations.last().transcript()
-        replicas[agent] = TeleportReplica(agent, 42uL, fixture.memfs, mapOf(id to transcript))
+        replicas[node.agentId] = TeleportReplica(node.agentId, 42uL, fixture.memfs, mapOf(node.id to transcript))
+        return node
     }
 
     fun link(agent: String) {
@@ -203,13 +212,12 @@ private class Evidence(private val fixture: TeleportBundleManifest) : TeleportBu
         replicas[agent] = TeleportReplica(agent, 24uL, fixture.memfs, mapOf("unrelated" to snapshot.transcript))
     }
 
-    fun running(id: String) = put(snapshot.tree.conversations.getValue(id).copy(status = "running"))
+    fun running(node: TeleportSession) = put(node.copy(status = "running"))
 
-    fun finished(id: String) {
-        val node = snapshot.tree.conversations.getValue(id)
+    fun finished(node: TeleportSession) {
         put(node.copy(status = "done"))
         val replica = replicas.getValue(node.agentId)
-        replicas[node.agentId] = replica.copy(transcripts = mapOf(id to snapshot.transcript.copy(sha256 = FINAL_HASH)))
+        replicas[node.agentId] = replica.copy(transcripts = mapOf(node.id to snapshot.transcript.copy(sha256 = FINAL_HASH)))
     }
 
     override suspend fun sessionTree(key: TeleportKey) = snapshot.tree
@@ -225,12 +233,12 @@ private class Evidence(private val fixture: TeleportBundleManifest) : TeleportBu
         return snapshot
     }
 
-    override suspend fun atTip(agentId: String) = replicas[agentId]
+    override suspend fun atTip(owner: TeleportReplicaRef) = replicas[owner.agentId]
 
     override suspend fun verifiedCheckpoint(key: TeleportKey) = snapshot.takeIf { verified }
 
-    override suspend fun atSequence(agentId: String, logSeq: ULong): TeleportReplica? {
-        reads.add(agentId to logSeq)
-        return replicas[agentId]
+    override suspend fun atSequence(pin: TeleportRelatedAgent): TeleportReplica? {
+        reads.add(pin.agentId to pin.logSeq)
+        return replicas[pin.agentId]
     }
 }

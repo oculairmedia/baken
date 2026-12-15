@@ -44,12 +44,13 @@ internal data class TeleportMemoryTree(val head: String, val files: List<Telepor
 
 @Serializable
 internal data class TeleportMemoryFile(val path: String, val sha256: String) {
-    fun valid(): Boolean {
+    fun valid(): Boolean = validMemoryPath() && SHA256.matches(sha256)
+
+    private fun validMemoryPath(): Boolean {
         val parts = path.split('/')
-        val memoryPath = parts.size >= 2 && parts.first() in setOf("system", "reference")
-        val safeSegments = parts.none { it.isBlank() || it == "." || it == ".." }
-        val safeCharacters = path.none { it == '\\' || it == ':' || it.isISOControl() }
-        return memoryPath && safeSegments && safeCharacters && SHA256.matches(sha256)
+        if (parts.size < 2 || parts.first() !in setOf("system", "reference")) return false
+        if (parts.any { it.isBlank() || it == "." || it == ".." }) return false
+        return path.none { it == '\\' || it == ':' || it.isISOControl() }
     }
 
     companion object {

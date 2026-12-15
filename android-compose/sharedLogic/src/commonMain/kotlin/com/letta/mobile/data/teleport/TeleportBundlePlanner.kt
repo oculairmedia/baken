@@ -5,6 +5,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 
+/** A related writer selected from the local tree and the root's own links. */
+internal data class TeleportReplicaRef(val agentId: String, val relation: TeleportRelation)
+
 /** Reads under the source's moving gate. Missing or ambiguous evidence is represented by null. */
 internal interface TeleportBundleSource {
     suspend fun sessionTree(key: TeleportKey): TeleportSessionTree?
@@ -16,7 +19,7 @@ internal interface TeleportBundleSource {
     suspend fun capture(key: TeleportKey, drained: TeleportSessionTree): TeleportCheckpoint?
 
     /** The canonical tip and the related content at that exact tip, read together. */
-    suspend fun atTip(agentId: String): TeleportReplica?
+    suspend fun atTip(owner: TeleportReplicaRef): TeleportReplica?
 }
 
 /** Plan H-1 before checkpointing. A timeout or missing evidence leaves the source in charge of aborting the move. */
@@ -49,18 +52,23 @@ private fun TeleportSelection.finished(waited: Set<TeleportRuntimeScope>): Boole
     return waited.all { it !in running && selected[it.conversationId] == it.agentId }
 }
 
-private fun TeleportCheckpoint.valid(expected: TeleportKey): Boolean {
+private fun TeleportCheckpoint.valid(expected: TeleportKey): Boolean =
+    matchesScope(expected) && validApprovals() && memfs.valid() && transcript.valid()
+
+private fun TeleportCheckpoint.matchesScope(expected: TeleportKey): Boolean {
     val identifiers = listOf(key.teleportId, key.agentId, key.conversationId)
+    return key == expected && identifiers.all { it.isNotBlank() } &&
+        linkedAgentIds.none { it.isBlank() || it == key.agentId }
+}
+
+private fun TeleportCheckpoint.validApprovals(): Boolean {
     val approvals = pendingApprovalToolCallIds
-    val linksValid = linkedAgentIds.none { it.isBlank() || it == key.agentId }
-    val approvalsValid = approvals.none { it.isBlank() } && approvals.distinct().size == approvals.size
-    val validScope = key == expected && identifiers.all { it.isNotBlank() } && linksValid
-    return validScope && approvalsValid && memfs.valid() && transcript.valid()
+    return approvals.none { it.isBlank() } && approvals.distinct().size == approvals.size
 }
 
 internal suspend fun TeleportCheckpoint.manifest(
     expected: TeleportKey,
-    read: suspend (String) -> TeleportReplica?,
+    read: suspend (TeleportReplicaRef) -> TeleportReplica?,
 ): TeleportBundleManifest? {
     val selection = tree.select(key)?.takeIf { valid(expected) && it.running.isEmpty() } ?: return null
     val replicas = selection.replicas(linkedAgentIds, read) ?: return null
@@ -71,26 +79,33 @@ internal suspend fun TeleportCheckpoint.manifest(
         conversationId = key.conversationId,
         memfs = memfs,
         conversations = conversations,
-        relatedAgents = replicas.map { (agent, replica) ->
-            val relation = if (agent in selection.dispatched) TeleportRelation.SUBAGENT else TeleportRelation.LINKED
-            TeleportRelatedAgent(agent, relation, replica.logSeq, replica.memfs)
-        },
+        relatedAgents = selection.relatedAgents(replicas),
         closure = TeleportClosure(TELEPORT_MAX_DEPTH, selection.truncated),
         pendingApprovalToolCallIds = pendingApprovalToolCallIds.toList(),
     )
 }
 
+private fun TeleportSelection.relatedAgents(replicas: Map<String, TeleportReplica>): List<TeleportRelatedAgent> =
+    replicas.map { (agent, replica) ->
+        TeleportRelatedAgent(agent, reference(agent).relation, replica.logSeq, replica.memfs)
+    }
+
+private fun TeleportSelection.reference(agent: String): TeleportReplicaRef {
+    val relation = if (agent in dispatched) TeleportRelation.SUBAGENT else TeleportRelation.LINKED
+    return TeleportReplicaRef(agent, relation)
+}
+
 /** Read each related agent once, even for multiple conversations. A link contributes only that agent's memory. */
 private suspend fun TeleportSelection.replicas(
     links: Set<String>,
-    read: suspend (String) -> TeleportReplica?,
+    read: suspend (TeleportReplicaRef) -> TeleportReplica?,
 ): Map<String, TeleportReplica>? {
     val agents = nodes.filter { it.depth == 1 }.mapTo(linkedSetOf()) { it.session.agentId }
     agents.addAll(links.sorted())
     agents.addAll(dispatched)
     val replicas = linkedMapOf<String, TeleportReplica>()
     for (agent in agents) {
-        val replica = read(agent) ?: return null
+        val replica = read(reference(agent)) ?: return null
         if (replica.agentId != agent || !replica.memfs.valid()) return null
         replicas[agent] = replica
     }

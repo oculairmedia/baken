@@ -6,7 +6,7 @@ internal interface TeleportBundleTarget {
     suspend fun verifiedCheckpoint(key: TeleportKey): TeleportCheckpoint?
 
     /** Fetch or read the canonical replica at exactly this sequence. A newer snapshot cannot substitute for it. */
-    suspend fun atSequence(agentId: String, logSeq: ULong): TeleportReplica?
+    suspend fun atSequence(pin: TeleportRelatedAgent): TeleportReplica?
 }
 
 /** An additional check before P-33 reports verified. Failure must prevent the source from sealing. */
@@ -20,8 +20,8 @@ internal suspend fun verifyTeleportBundle(
     val requested = bundle.relatedAgents.associateBy { it.agentId }
     val observed = checkpoint.manifest(key) { agent ->
         // Only the independently selected closure can cause a fetch, never a foreign agent added to H-1.
-        requested[agent]?.let { request ->
-            target.atSequence(agent, request.logSeq)?.takeIf { it.logSeq == request.logSeq }
+        requested[agent.agentId]?.takeIf { it.relation == agent.relation }?.let { request ->
+            target.atSequence(request)?.takeIf { it.logSeq == request.logSeq }
         }
     } ?: return false
     return observed.comparable() == bundle.comparable()
