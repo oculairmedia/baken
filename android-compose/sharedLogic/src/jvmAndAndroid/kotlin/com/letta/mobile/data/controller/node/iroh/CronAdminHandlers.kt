@@ -111,11 +111,12 @@ internal object CronAdminHandlers {
     }
 
     private fun registerMutations(router: AdminRpcRouter, nativeClient: AppServerClient?) {
-        registerTriggerAndUpdate(router, nativeClient)
+        registerTrigger(router, nativeClient)
+        registerUpdate(router, nativeClient)
         registerDeletes(router, nativeClient)
     }
 
-    private fun registerTriggerAndUpdate(router: AdminRpcRouter, nativeClient: AppServerClient?) {
+    private fun registerTrigger(router: AdminRpcRouter, nativeClient: AppServerClient?) {
         router.registerOwnedScoped("cron.trigger", taskOwner(nativeClient, TASK_ID)) { params, context ->
             val owner = router.triggerRefusal?.let { gate ->
                 val lookup: RecordOwnerLookup = { nativeClient?.triggerOwner(it) }
@@ -136,6 +137,9 @@ internal object CronAdminHandlers {
                 put("task", response.task ?: JsonNull)
             }
         }
+    }
+
+    private fun registerUpdate(router: AdminRpcRouter, nativeClient: AppServerClient?) {
         router.registerOwned("cron.update", taskOwner(nativeClient, TASK_ID)) { params ->
             val response = nativeClient.requireCronClient().cronUpdate(
                 AppServerCommand.CronUpdate(
@@ -161,13 +165,14 @@ internal object CronAdminHandlers {
         if (!id.isString || id.content.isBlank()) return null
         val request = AppServerCommand.CronGet(NativeAdmin.requestId(), id.content)
         val response = cronGet(request)
-        if (!response.success || !response.found || response.requestId != request.requestId) return null
-        return response.task?.ownerFor(id)
+        if (response.requestId != request.requestId) return null
+        return if (response.success && response.found) response.task?.ownerFor(id) else null
     }
 
     private fun JsonObject.ownerFor(id: JsonPrimitive): String? {
         val owner = this["agent_id"] as? JsonPrimitive ?: return null
-        if (this["id"] != id || ("agentId" in this && this["agentId"] != owner)) return null
+        if (this["id"] != id) return null
+        if (getOrElse("agentId") { owner } != owner) return null
         return owner.content.takeIf { owner.isString && it.isNotBlank() }
     }
 
@@ -193,33 +198,40 @@ internal object CronAdminHandlers {
     }
 
     private fun AdminRpcRequestContext.requireTriggerAccess(owner: AgentId? = null) {
-        val refresh = refreshFromConnection
-        val live = if (refresh == null) this else refresh() ?: adminError(AgentScopeGuard.DENIED)
-        if (live.authenticatedEndpointId != authenticatedEndpointId || live.pairedDevice != pairedDevice ||
-            !allowsTrigger(owner) || !live.allowsTrigger(owner)
-        ) adminError(AgentScopeGuard.DENIED)
+        val live = requireSamePairedPeer()
+        if (!allowsTrigger(owner) || !live.allowsTrigger(owner)) adminError(AgentScopeGuard.DENIED)
     }
 
     private fun AdminRpcRequestContext.allowsTrigger(owner: AgentId?): Boolean =
         authenticated && IrohPeerCapabilities.isAllowed(grantedCapabilities, IrohPeerCapabilities.SCHEDULE_MANAGE) &&
             IrohPeerCapabilities.isAgentInScope(authorizedAgentIds, owner?.value)
 
+    private fun AdminRpcRouter.taskAction(
+        method: String,
+        client: AppServerClient?,
+        action: suspend (AppServerClient, String, JsonObject?) -> JsonObject,
+    ) {
+        registerOwned(method, taskOwner(client, TASK_ID)) { params ->
+            action(client.requireCronClient(), params.requireParam(AdminParamKey(TASK_ID)), params)
+        }
+    }
+
     private fun registerPauseAndResume(router: AdminRpcRouter, nativeClient: AppServerClient?) {
-        router.registerOwned("cron.pause", taskOwner(nativeClient, TASK_ID)) { params ->
-            val response = nativeClient.requireCronClient().cronPause(
+        router.taskAction("cron.pause", nativeClient) { client, taskId, _ ->
+            val response = client.cronPause(
                 AppServerCommand.CronPause(
                     requestId = NativeAdmin.requestId(),
-                    taskId = params.requireParam(AdminParamKey("task_id")),
+                    taskId = taskId,
                 ),
             )
             if (!response.success) adminError(response.error ?: "cron_pause failed")
             buildJsonObject { put("task", response.task ?: JsonNull) }
         }
-        router.registerOwned("cron.resume", taskOwner(nativeClient, TASK_ID)) { params ->
-            val response = nativeClient.requireCronClient().cronResume(
+        router.taskAction("cron.resume", nativeClient) { client, taskId, params ->
+            val response = client.cronResume(
                 AppServerCommand.CronResume(
                     requestId = NativeAdmin.requestId(),
-                    taskId = params.requireParam(AdminParamKey("task_id")),
+                    taskId = taskId,
                     scheduledFor = param(params, AdminParamKey("scheduled_for")),
                 ),
             )
@@ -229,11 +241,11 @@ internal object CronAdminHandlers {
     }
 
     private fun registerDeletes(router: AdminRpcRouter, nativeClient: AppServerClient?) {
-        router.registerOwned("cron.delete", taskOwner(nativeClient, TASK_ID)) { params ->
-            val response = nativeClient.requireCronClient().cronDelete(
+        router.taskAction("cron.delete", nativeClient) { client, taskId, _ ->
+            val response = client.cronDelete(
                 AppServerCommand.CronDelete(
                     requestId = NativeAdmin.requestId(),
-                    taskId = params.requireParam(AdminParamKey("task_id")),
+                    taskId = taskId,
                 ),
             )
             if (!response.success) adminError(response.error ?: "cron_delete failed")

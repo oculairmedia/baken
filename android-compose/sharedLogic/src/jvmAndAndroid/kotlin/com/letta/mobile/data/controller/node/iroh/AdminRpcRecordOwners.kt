@@ -61,3 +61,13 @@ internal suspend fun boundedRecordOwner(ownerOf: RecordOwnerLookup, params: Json
     } catch (_: Exception) {
         null
     }
+
+/** Re-read the same connection before separately checking its old and current grants. */
+internal fun AdminRpcRequestContext.requireSamePairedPeer(): AdminRpcRequestContext {
+    val refresh = refreshFromConnection ?: return this
+    val live = refresh() ?: adminError(AgentScopeGuard.DENIED)
+    if (live.authenticatedEndpointId != authenticatedEndpointId || live.pairedDevice != pairedDevice) {
+        adminError(AgentScopeGuard.DENIED)
+    }
+    return live
+}

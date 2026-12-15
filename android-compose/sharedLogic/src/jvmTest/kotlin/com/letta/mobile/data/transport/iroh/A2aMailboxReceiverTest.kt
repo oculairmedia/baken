@@ -27,7 +27,7 @@ class A2aMailboxReceiverTest {
     fun authenticatedDefaultMessageStoresDurablyWithoutDispatching() = runBlocking {
         val store = RecordingMailboxStore()
         var dispatched = 0
-        val receiver = receiver(store) { _, _ ->
+        val receiver = store.receiver { _, _ ->
             dispatched++
             DeliveryOutcome(true)
         }
@@ -77,7 +77,7 @@ class A2aMailboxReceiverTest {
         val store = RecordingMailboxStore()
         val observed = mutableListOf<MailboxInboundMessage>()
         val checked = mutableListOf<AgentId>()
-        val receiver = receiver(store, onStored = { observed += it })
+        val receiver = store.receiver(onStored = { observed += it })
         val mail = message().copy(fromAgentId = "letta_sender", toAgentId = "letta_target")
         var reason: String? = "not_holder: agent lives on other"
         receiver.deliveryRefusal = { agent ->
@@ -99,7 +99,7 @@ class A2aMailboxReceiverTest {
         assertEquals(DeliveryOutcome(true, "duplicate_persisted"), receiver.respond(bare, mail.fromAgentId))
         val conflict = DeliveryOutcome(false, "conflicting_replay")
         assertEquals(conflict, receiver.respond(message(), "sender"))
-        val cold = this@A2aMailboxReceiverTest.receiver(store, onStored = { observed += it })
+        val cold = store.receiver(onStored = { observed += it })
         assertEquals(conflict, cold.respond(message(), "sender"))
         assertEquals(listOf(stored), store.messages)
         assertEquals(1, observed.size)
@@ -111,7 +111,7 @@ class A2aMailboxReceiverTest {
         val original = MailboxInboundMessage("m", "sender", "letta_target", "body", 1)
         store.store(original)
         val observed = mutableListOf<MailboxInboundMessage>()
-        val first = receiver(store, onStored = { observed += it })
+        val first = store.receiver(onStored = { observed += it })
         val alias = message().copy(toAgentId = original.toAgentId)
         val conflict = DeliveryOutcome(false, "conflicting_replay")
         val duplicate = DeliveryOutcome(true, "duplicate_persisted")
@@ -125,7 +125,7 @@ class A2aMailboxReceiverTest {
         val nested = alias.copy(toAgentId = "letta_letta_target")
         assertEquals(DeliveryOutcome(false, "target_not_authorized"), first.respond(nested, "sender"))
 
-        val restarted = receiver(store, onStored = { observed += it })
+        val restarted = store.receiver(onStored = { observed += it })
         assertEquals(conflict, restarted.respond(message().copy(fromAgentId = "letta_sender"), "letta_sender"))
         assertEquals(conflict, restarted.respond(message().copy(body = "changed"), "sender"))
         assertEquals(duplicate, restarted.respond(message(), "sender"))
@@ -144,13 +144,13 @@ class A2aMailboxReceiverTest {
         try {
             val journal = File(directory, "receipts.json")
             val store = RecordingMailboxStore()
-            val first = receiver(store, journal)
+            val first = store.receiver(journal)
             val refusal = "not_holder: agent lives on other"
             first.deliveryRefusal = { if (journal.exists()) refusal else null }
 
             assertEquals(DeliveryOutcome(false, refusal), first.respond(message(), "sender"))
             assertTrue(store.messages.isEmpty())
-            val restarted = receiver(store, journal)
+            val restarted = store.receiver(journal)
             assertEquals(DeliveryOutcome(true, "mailbox_stored"), restarted.respond(message(), "sender"))
             assertEquals(1, store.messages.size)
         } finally {
@@ -161,7 +161,7 @@ class A2aMailboxReceiverTest {
     @Test
     fun cancellationOrFailureDuringReservedAdmissionAllowsRetry() = runBlocking {
         val store = RecordingMailboxStore()
-        val receiver = receiver(store)
+        val receiver = store.receiver()
         val entered = CompletableDeferred<Unit>()
         var reads = 0
         receiver.deliveryRefusal = {
@@ -197,7 +197,7 @@ class A2aMailboxReceiverTest {
                 throw CancellationException("interrupted after write")
             }
         }
-        val receiver = receiver(store)
+        val receiver = store.receiver()
         assertFailsWith<CancellationException> { receiver.respond(message(), "sender") }
         assertEquals(DeliveryOutcome(true, "duplicate_persisted"), receiver.respond(message(), "sender"))
         assertEquals(1, backing.messages.size)
@@ -208,7 +208,7 @@ class A2aMailboxReceiverTest {
         for (reason in listOf("not_holder: agent lives on other", "placement_unavailable")) {
             val store = RecordingMailboxStore()
             val observed = mutableListOf<MailboxInboundMessage>()
-            val receiver = receiver(store, onStored = { observed += it })
+            val receiver = store.receiver(onStored = { observed += it })
             receiver.deliveryRefusal = { if (store.messages.isEmpty()) null else reason }
 
             assertEquals(DeliveryOutcome(true, "mailbox_stored"), receiver.respond(message(), "sender"))
@@ -223,7 +223,7 @@ class A2aMailboxReceiverTest {
     @Test
     fun cancellationDuringTheWakeCheckLeavesASettledReceipt() = runBlocking {
         val store = RecordingMailboxStore()
-        val receiver = receiver(store)
+        val receiver = store.receiver()
         receiver.deliveryRefusal = {
             if (store.messages.isNotEmpty()) throw CancellationException("owner stopped")
             null
@@ -241,9 +241,9 @@ class A2aMailboxReceiverTest {
         try {
             val journal = File(directory, "receipts.json")
             val store = RecordingMailboxStore()
-            assertEquals(DeliveryOutcome(true, "mailbox_stored"), receiver(store, journal = journal).respond(message(), "sender"))
+            assertEquals(DeliveryOutcome(true, "mailbox_stored"), store.receiver(journal = journal).respond(message(), "sender"))
 
-            val restarted = receiver(store, journal = journal)
+            val restarted = store.receiver(journal = journal)
             assertEquals(DeliveryOutcome(true, "duplicate_persisted"), restarted.respond(message(), "sender"))
             val conflict = restarted.respond(message().copy(body = "changed"), "sender")
             assertEquals(DeliveryOutcome(false, "conflicting_replay"), conflict)
@@ -257,7 +257,7 @@ class A2aMailboxReceiverTest {
     fun explicitTargetAndInboxCannotBypassMailbox() = runBlocking {
         val store = RecordingMailboxStore()
         var dispatched = 0
-        val receiver = receiver(store, conversations = listOf(conversation("thread"))) { _, decision ->
+        val receiver = store.receiver(conversations = listOf(conversation("thread"))) { _, decision ->
             dispatched++
             assertEquals("thread", (decision as IrohAgentMessageRouter.RoutingDecision.Deliver).conversationId)
             DeliveryOutcome(false, "application_input_accepted")
@@ -273,7 +273,7 @@ class A2aMailboxReceiverTest {
     @Test
     fun missingExplicitTargetDoesNotStoreOrDispatch() = runBlocking {
         val store = RecordingMailboxStore()
-        val receiver = receiver(store)
+        val receiver = store.receiver()
 
         assertEquals("direct_chat_delivery_retired", receiver.respond(message(conversationId = "missing"), "sender").reason)
         assertTrue(store.messages.isEmpty())
@@ -282,7 +282,7 @@ class A2aMailboxReceiverTest {
     @Test
     fun failedMailboxStorageReleasesReservationForRetryButRejectsPersistedReplay() = runBlocking {
         val store = FlakyMailboxStore()
-        val receiver = receiver(store)
+        val receiver = store.receiver()
 
         assertEquals("mailbox_store_failure", receiver.respond(message(), "sender").reason)
         assertEquals(DeliveryOutcome(true, "mailbox_stored"), receiver.respond(message(), "sender"))
@@ -374,8 +374,7 @@ class A2aMailboxReceiverTest {
     }
 }
 
-private fun receiver(
-    store: AgentMailboxStore,
+private fun AgentMailboxStore.receiver(
     journal: File? = null,
     conversations: List<IrohAgentMessageRouter.ConversationState> = emptyList(),
     onStored: (MailboxInboundMessage) -> Unit = {},
@@ -387,7 +386,7 @@ private fun receiver(
     conversationsFor = { conversations },
     onDeliver = onDeliver,
     authenticate = { message, peer -> message.fromAgentId == peer },
-    mailboxStore = store,
+    mailboxStore = this,
     journalFile = journal,
     onMailboxStored = onStored,
 )

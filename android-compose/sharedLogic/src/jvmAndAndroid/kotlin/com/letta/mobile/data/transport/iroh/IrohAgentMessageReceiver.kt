@@ -149,7 +149,7 @@ class IrohAgentMessageReceiver(
         if (mailboxStore != null && !message.usesMailboxRoute()) {
             return DeliveryOutcome(false, "direct_chat_delivery_retired")
         }
-        if (message.usesMailboxRoute() && (!message.hasUnambiguousRecipient() || !targetExists(message))) {
+        if (message.usesMailboxRoute() && !acceptsRecipient(message)) {
             Telemetry.event(
                 "A2aHost",
                 "a2a.target_rejected",
@@ -165,6 +165,9 @@ class IrohAgentMessageReceiver(
             else -> DeliveryOutcome(false, refusal)
         }
     }
+
+    private fun acceptsRecipient(message: IrohAgentMessage): Boolean =
+        message.hasUnambiguousRecipient() && targetExists(message)
 
     private suspend fun refusalFor(recipient: String): String? =
         deliveryRefusal?.invoke(AgentId(AgentIdNamespace.normalizeToBareId(recipient)))
@@ -235,7 +238,7 @@ class IrohAgentMessageReceiver(
         val committed = settle(message, outcome.reservationState(attempted))
         currentCoroutineContext().ensureActive()
         if (!committed) return DeliveryOutcome(false, "reservation_journal_failure")
-        if (attempted && outcome.delivered && inbound != null) notifyStored(inbound)
+        if (attempted && outcome.delivered) inbound?.let { notifyStored(it) }
         return outcome
     }
 

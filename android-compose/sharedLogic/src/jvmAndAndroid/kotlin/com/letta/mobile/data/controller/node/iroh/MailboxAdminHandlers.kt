@@ -86,13 +86,10 @@ private fun AdminRpcRequestContext.requireCurrentClaimAccess(
     recipient: MailboxParticipant,
     conversation: MailboxContextId,
 ) {
-    val refresh = refreshFromConnection
-    val live = if (refresh == null) this else refresh() ?: adminError(AgentScopeGuard.DENIED)
-    if (live.authenticatedEndpointId != authenticatedEndpointId || live.pairedDevice != pairedDevice ||
-        !live.canAccessConversation(conversation.value) ||
-        !IrohPeerCapabilities.isAllowed(grantedCapabilities, IrohPeerCapabilities.ADMIN_FULL) ||
-        !IrohPeerCapabilities.isAllowed(live.grantedCapabilities, IrohPeerCapabilities.ADMIN_FULL)
-    ) adminError(AgentScopeGuard.DENIED)
+    val live = requireSamePairedPeer()
+    if (!live.canAccessConversation(conversation.value)) adminError(AgentScopeGuard.DENIED)
+    if (!IrohPeerCapabilities.isAllowed(grantedCapabilities, IrohPeerCapabilities.ADMIN_FULL)) adminError(AgentScopeGuard.DENIED)
+    if (!IrohPeerCapabilities.isAllowed(live.grantedCapabilities, IrohPeerCapabilities.ADMIN_FULL)) adminError(AgentScopeGuard.DENIED)
     requireMailboxAccess(live, recipient)
 }
 
