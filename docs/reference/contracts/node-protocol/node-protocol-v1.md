@@ -229,6 +229,18 @@ that their fields pass through unchanged.
   the gate says: that turn is the one a move's quiesce waits for. An input without `request_id` that the gate refuses
   gets no answer. No client keeps a lock of its own: the node's answer is the only gate. Frames:
   `input-placement-refusal-v1.json`.
+- **N-4.6b Running turn on viewer attach.** When an authenticated viewer joins a conversation with a bound
+  running turn, the host replays `update_loop_status` with the exact `runtime.agent_id` and
+  `runtime.conversation_id`. Its `loop_status` contains `status:"PROCESSING_API_RESPONSE"`, `active_run_ids:[R]` and,
+  when the original prompt has a client message ID, `client_message_ids_by_run_id:{R:[C]}`.
+  For hosts without both `conversation_feed_v1` and `conversation_feed_push_v1`, a passive viewer may
+  restore Stop only from one unambiguous nonblank pair in the current connection. `C` identifies the
+  logical turn and `R` is the exact server run to abort. A missing mapping, the default conversation,
+  an engine-owned turn or a retired turn cannot create a binding. Replays are idempotent. A newer run
+  for the same prompt and scope supersedes the prior run. A delayed report cannot move Stop back to it.
+  A matching terminal or a final `WAITING_ON_INPUT` clears the binding. An intermediate approval round stays open.
+  Losing the connection detaches the viewer, allowing the next generation to replay the same turn.
+  Hosts with both feed capabilities continue to use the conversation feed for turn identity.
 
 ### 4.2 Error and denial frames
 

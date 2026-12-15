@@ -1,6 +1,7 @@
 package com.letta.mobile.data.transport.iroh
 
 import com.letta.mobile.util.attr
+import com.letta.mobile.data.transport.api.ReplayedHostTurns
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
 import com.letta.mobile.runtime.ConversationId
 import com.letta.mobile.util.Telemetry
@@ -10,6 +11,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Raw observer streams carry no generation on the wire. An existing stamp belongs to the local ready
+ * session and must survive buffering. The engine's separate per-dial stamps apply only to its events.
+ */
+internal fun AppServerReceivedFrame.forObserverGeneration(generation: Long): AppServerReceivedFrame? =
+    when (connectionGeneration) {
+        null -> copy(connectionGeneration = generation)
+        generation -> this
+        else -> null
+    }
 
 /**
  * Owns work that is scoped to one logical Iroh connection session.
@@ -22,6 +34,7 @@ internal class IrohConnectionSession(
     private val scope: CoroutineScope,
     private val ingestObserverFrame: suspend (AppServerReceivedFrame) -> Unit,
     private val resubscribe: suspend (IrohViewedConversation) -> Unit,
+    private val replayedTurns: ReplayedHostTurns,
 ) {
     private val generation = atomic(0L)
     val deviceStatuses get() = toolsets.deviceStatuses
@@ -52,7 +65,7 @@ internal class IrohConnectionSession(
     fun onReady(handle: IrohConnectionHandle) {
         readyCapabilities = handle.serverCapabilities.orEmpty()
         readyTicket = handle.ticket
-        val readyGeneration = nextGeneration()
+        val readyGeneration = nextGeneration(readyCapabilities)
         startObserverIngest(handle, readyGeneration)
         reSubscribeViewedConversation(readyGeneration)
     }
@@ -70,9 +83,10 @@ internal class IrohConnectionSession(
         }
     }
 
-    private fun nextGeneration(): IrohSessionGeneration {
+    private fun nextGeneration(capabilities: Set<String>? = null): IrohSessionGeneration {
         val next = generation.incrementAndGet()
         toolsets.clear(next)
+        replayedTurns.reset(next, capabilities)
         return IrohSessionGeneration(next)
     }
 
@@ -113,7 +127,7 @@ internal class IrohConnectionSession(
             runCatching {
                 streamFrames.collect { received ->
                     if (!isCurrent(readyGeneration)) return@collect
-                    val scoped = received.copy(connectionGeneration = readyGeneration.value)
+                    val scoped = received.forObserverGeneration(readyGeneration.value) ?: return@collect
                     toolsets.observe(scoped, currentGeneration())
                     ingestObserverFrame(scoped)
                 }
