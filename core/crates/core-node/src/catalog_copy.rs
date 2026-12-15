@@ -12,8 +12,8 @@
 //! over sync. The first holder of an agent creates its agent document and lists it in the
 //! constellation directory; later holders write the listed one.
 
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use backon::{ExponentialBuilder, Retryable as _};
@@ -21,16 +21,71 @@ use core_catalog::model::{ActorRef, DirEntry, PlacementCopy};
 use core_catalog::registry::{RegistrySources, sync_registry};
 use core_catalog::view::{AgentDirView, ConstellationView, PlacementView};
 use core_catalog::write::{
-    Genesis, advance_placement, put_dir_entry, remove_entry, set_entry, set_shell_doc,
+    Genesis, advance_placement, insert_divergences, put_dir_entry, remove_entry, set_entry,
+    set_shell_doc,
 };
-use core_catalog::{CatalogError, CatalogView, DocClass, DocUrl, ViewContext};
+use core_catalog::{Access, CatalogError, CatalogView, DocClass, DocPolicy, DocUrl, ViewContext};
 use core_log::AgentLog;
 use core_log::payload::{Payload, kind};
-use core_membership::OpPayload;
-use core_proto::AgentId;
-use core_store::{DocId, LogId, Store, StoreError, StoredEntry};
+use core_membership::{Capability, OpPayload};
+use core_placement::PlacementRecord;
+use core_proto::{AgentId, Epoch};
+use core_store::{DocId, LogId, PayloadState, Store, StoredEntry, Txn};
 
 use crate::node::{Inner, Node, NodeError};
+
+mod divergence;
+
+#[derive(Clone, Copy)]
+struct Writer {
+    root: DocUrl,
+    log_id: LogId,
+    epoch: Epoch,
+    tip: core_store::EntryHash,
+}
+
+/// The claimant of the prior epoch when its pointer is available.
+fn prior_holder(txn: &dyn Txn, open: &StoredEntry) -> Option<String> {
+    let bytes = txn.blob(&open.payload_hash).ok()??;
+    match Payload::decode(open.kind, &bytes).ok()? {
+        Payload::EpochOpen(payload) => payload.prior_epoch.map(|e| e.claimant.to_hex()),
+        _ => None,
+    }
+}
+
+/// A blob can arrive and its LogChanged can run after the canonical snapshot
+/// but before we subscribe. Serialize just the fresh indexed reads with taking
+/// a marker. Earlier arrivals are included now; later ones wake the copier.
+fn refresh_missing_recordings(
+    store: &impl Store,
+    pending: &Mutex<BTreeSet<LogId>>,
+    line: &mut [StoredEntry],
+) -> Result<(), NodeError> {
+    let mut missing = line
+        .iter_mut()
+        .filter(|entry| {
+            entry.kind == kind::DIVERGENCE && entry.payload_state == PayloadState::Missing
+        })
+        .peekable();
+    if missing.peek().is_none() {
+        return Ok(());
+    }
+    let mut waiting = pending
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    store.read(|txn| {
+        for entry in missing {
+            let current = txn
+                .entry(&entry.entry_hash)?
+                .ok_or_else(|| NodeError::Catalog("missing divergence header".into()))?;
+            entry.payload_state = current.payload_state;
+            if entry.payload_state == PayloadState::Missing {
+                waiting.insert(entry.log_id);
+            }
+        }
+        Ok(())
+    })
+}
 
 impl From<CatalogError> for NodeError {
     fn from(error: CatalogError) -> Self {
@@ -171,58 +226,143 @@ impl<S: Store + 'static> Inner<S> {
         });
     }
 
-    /// Writes the copy when this node holds `log_id` and the catalog's verified copy is older.
-    async fn write_placement_copy(&self, log_id: LogId) -> Result<(), NodeError> {
-        let (Some(root), Some((agent, copy))) = (self.root_url(), self.held_copy(log_id)?) else {
-            return Ok(());
-        };
-        let url = self.agent_doc(&root, &agent).await?;
-        self.catalog
-            .write(&url, move |tx| advance_placement(tx, &copy))
-            .await?;
+    /// A recording can arrive after the catalog backoff has run out. Take the
+    /// marker only once per notification and release it before starting a copy.
+    pub(crate) fn retry_catalog(self: &Arc<Self>, log_id: LogId) {
+        let waiting = self
+            .pending_catalog
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&log_id);
+        if waiting {
+            self.copy_placement(log_id);
+        }
+    }
+
+    /// Directory lookup and document sync can both suspend. Recheck authority
+    /// inside each document transaction against the same root and holder epoch.
+    fn check_writer(&self, writer: Writer, url: DocUrl) -> Result<(), CatalogError> {
+        // Only indexed reads under the Automerge document lock. The signed
+        // canonical line is verified outside that lock before publication.
+        let current = self
+            .store
+            .read(|txn| -> Result<bool, core_store::StoreError> {
+                let Some(row) = txn.placement(&writer.log_id)? else {
+                    return Ok(false);
+                };
+                Ok(row.epoch == writer.epoch
+                    && row.holder() == self.id
+                    && row.state == core_store::PlacementState::Active
+                    && txn.max_n_seen(&writer.log_id)? == Some(writer.epoch.n)
+                    && txn
+                        .segment(&writer.log_id, &writer.epoch)?
+                        .is_some_and(|segment| segment.head_hash == writer.tip))
+            })?;
+        let view = self.membership.view();
+        if !current
+            || view.catalog_root().map(|root| root.0) != Some(*writer.root.doc_id().as_bytes())
+            || !view.has_capability(&self.id, Capability::NODE_EXECUTE)
+            || !view.has_capability(&self.id, Capability::CATALOG_WRITE)
+            || self.catalog.policy().may(&self.id, &url.doc_id()) != Access::Write
+        {
+            return Err(CatalogError::NotPermitted(url.to_string()));
+        }
         Ok(())
     }
 
-    /// The copy of the current epoch's `epoch_open`, when this node may append to the log.
-    fn held_copy(&self, log_id: LogId) -> Result<Option<(AgentId, PlacementCopy)>, NodeError> {
-        let Some(record) = self.record(log_id)? else {
-            return Ok(None);
-        };
-        if !record.may_append(&self.id) {
-            return Ok(None);
+    /// Check the document actually opened after sync. Do not guess a winner
+    /// for a conflict on an immutable header field.
+    fn check_header(&self, class: DocClass, root: &serde_json::Value) -> Result<(), CatalogError> {
+        if root["schema"].as_str() != class.schema_v1()
+            || root["v"]
+                .as_i64()
+                .is_none_or(|v| v > core_catalog::view::KNOWN_MINOR)
+            || root["constellationId"] != hex::encode(self.membership.constellation().as_bytes())
+            || !root["supersededBy"].is_null()
+        {
+            return Err(CatalogError::Schema("incompatible catalog document".into()));
         }
-        let judge = self.judge();
-        let log = AgentLog::new(log_id, &judge);
-        let line = self.store.read(|txn| log.canonical_line(txn))?;
-        let Some(open) = line
-            .iter()
-            .find(|e| e.kind == kind::EPOCH_OPEN && e.epoch == record.epoch)
-        else {
-            return Ok(None);
-        };
-        let now = i64::try_from(self.clock.wall_ms()).unwrap_or(i64::MAX);
-        let copy = PlacementCopy::of_open(open, &self.id.to_hex(), now).map(|mut copy| {
-            copy.prev_holder = self.prior_holder(open);
-            copy
-        });
-        Ok(copy.map(|copy| (record.agent_id, copy)))
+        Ok(())
     }
 
-    /// The claimant of the epoch an `epoch_open` claimed over, from its payload when held.
-    fn prior_holder(&self, open: &StoredEntry) -> Option<String> {
-        let bytes = self
-            .store
-            .read::<_, StoreError>(|txn| txn.blob(&open.payload_hash))
-            .ok()??;
-        match Payload::decode(open.kind, &bytes).ok()? {
-            Payload::EpochOpen(payload) => payload.prior_epoch.map(|e| e.claimant.to_hex()),
-            _ => None,
+    /// Reconcile the tree even when the placement copy is already current.
+    /// Keep placement independent of a missing payload or rejected catalog field.
+    async fn write_placement_copy(self: &Arc<Self>, log_id: LogId) -> Result<(), NodeError> {
+        let Some(root) = self.root_url() else {
+            return Ok(());
+        };
+        let Some(record) = self.record(log_id)?.filter(|r| r.may_append(&self.id)) else {
+            return Ok(());
+        };
+        let writer = Writer {
+            root,
+            log_id,
+            epoch: record.epoch,
+            tip: record.tip.hash,
+        };
+        self.check_writer(writer, root)?;
+        let url = self.agent_doc(writer, &record.agent_id).await?;
+        let judge = self.judge();
+        let log = AgentLog::new(log_id, &judge);
+        let (copy, mut line) = self.store.read(|txn| {
+            let line = log.canonical_line(txn)?;
+            if line.last().map(|e| e.entry_hash) != Some(writer.tip) {
+                return Err(NodeError::Refused("holder tip changed".into()));
+            }
+            let open = line
+                .iter()
+                .find(|e| e.kind == kind::EPOCH_OPEN && e.epoch == record.epoch)
+                .ok_or_else(|| NodeError::Refused("holder superseded".into()))?;
+            let now = i64::try_from(self.clock.wall_ms()).unwrap_or(i64::MAX);
+            let mut copy = PlacementCopy::of_open(open, &self.id.to_hex(), now)
+                .ok_or_else(|| NodeError::Refused("missing epoch open".into()))?;
+            copy.prev_holder = prior_holder(txn, open);
+            Ok::<_, NodeError>((copy, line))
+        })?;
+        let branches = if line.iter().any(|entry| entry.kind == kind::DIVERGENCE) {
+            refresh_missing_recordings(self.store.as_ref(), &self.pending_catalog, &mut line)
+                .and_then(|()| {
+                    self.store
+                        .read(|txn| divergence::nodes(txn, &record, &line))
+                })
+        } else {
+            Ok(Vec::new())
+        };
+        drop(line);
+        let inner = Arc::clone(self);
+        self.catalog
+            .write(&url, move |tx| {
+                inner.check_writer(writer, url)?;
+                let canonical = core_catalog::canonical::canonical_view(tx);
+                inner.check_header(DocClass::Agent, &canonical)?;
+                advance_placement(tx, &copy)?;
+                inner.check_writer(writer, url)
+            })
+            .await?;
+        let nodes = branches?;
+        if !nodes.is_empty() {
+            let inner = Arc::clone(self);
+            self.catalog
+                .write(&url, move |tx| {
+                    inner.check_writer(writer, url)?;
+                    let canonical = core_catalog::canonical::canonical_view(tx);
+                    inner.check_header(DocClass::Agent, &canonical)?;
+                    insert_divergences(tx, record.agent_id.as_str(), writer.epoch, &nodes)?;
+                    inner.check_writer(writer, url)
+                })
+                .await?;
         }
+        Ok(())
     }
 
     /// The agent's listed document, or a new one listed in the directory.
-    async fn agent_doc(&self, root: &DocUrl, agent: &AgentId) -> Result<DocUrl, NodeError> {
-        let directory = self.constellation(root).await?;
+    async fn agent_doc(
+        self: &Arc<Self>,
+        writer: Writer,
+        agent: &AgentId,
+    ) -> Result<DocUrl, NodeError> {
+        let directory = self.shell_directory(&writer.root).await?;
+        self.check_writer(writer, writer.root)?;
         if let Some(url) = directory
             .agents
             .get(agent.as_str())
@@ -233,12 +373,12 @@ impl<S: Store + 'static> Inner<S> {
                 .register(DocClass::Agent, url.doc_id(), Some(agent.clone()))?;
             return Ok(url);
         }
-        self.create_agent_doc(root, &directory, agent).await
+        self.create_agent_doc(writer, &directory, agent).await
     }
 
     async fn create_agent_doc(
-        &self,
-        root: &DocUrl,
+        self: &Arc<Self>,
+        writer: Writer,
         directory: &ConstellationView,
         agent: &AgentId,
     ) -> Result<DocUrl, NodeError> {
@@ -262,8 +402,22 @@ impl<S: Store + 'static> Inner<S> {
             created_by: ActorRef::node(self.id.to_hex()),
             deleted_at_ms: None,
         };
+        let inner = Arc::clone(self);
         self.catalog
-            .write(root, move |tx| put_dir_entry(tx, &entry))
+            .write(&writer.root, move |tx| {
+                inner.check_writer(writer, writer.root)?;
+                // A deleted or concurrently created directory entry must not be replaced.
+                let root = core_catalog::canonical::canonical_view(tx);
+                inner.check_header(DocClass::Constellation, &root)?;
+                if core_catalog::canonical::values_of(&root["agents"])
+                    .iter()
+                    .any(|map| map.get(entry.agent_id.as_str()).is_some())
+                {
+                    return Err(CatalogError::Schema("agent already listed".into()));
+                }
+                put_dir_entry(tx, &entry)?;
+                inner.check_writer(writer, writer.root)
+            })
             .await?;
         Ok(url)
     }
@@ -396,5 +550,47 @@ impl<S: Store + 'static> Node<S> {
         let inner = Arc::clone(&self.inner);
         self.on_node(async move { inner.catalog_placements().await })
             .await?
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core_log::{EntryHeader, SignedEntry};
+    use core_proto::crypto::NodeKey;
+    use core_store::{EntryHash, MemoryStore};
+
+    #[test]
+    fn catalog_observes_a_recording_attached_before_the_wait_was_armed() {
+        let store = MemoryStore::new();
+        let pending = Mutex::new(BTreeSet::new());
+        let key = NodeKey::from_seed(&[1; 32]);
+        let payload = b"recording";
+        let header = EntryHeader {
+            log_id: LogId::from_bytes([2; 32]),
+            epoch: Epoch {
+                n: 1,
+                claimant: key.node_id(),
+            },
+            seq: 1,
+            prev: EntryHash::from_bytes([3; 32]),
+            kind: kind::DIVERGENCE,
+            flags: 0,
+            ts_ms: 1,
+            payload_len: payload.len() as u64,
+            payload_hash: core_log::hashes::payload_hash(payload),
+        };
+        let entry = SignedEntry::sign(header, &key)
+            .expect("signed")
+            .to_stored(PayloadState::Missing);
+        store.write(|tx| tx.put_entry(&entry)).expect("header");
+        let mut observed = [entry];
+        // The only notification ran before the copier registered its interest.
+        store
+            .write(|tx| tx.attach_payload(&observed[0].entry_hash, payload))
+            .expect("attach");
+        refresh_missing_recordings(&store, &pending, &mut observed).expect("fresh snapshot");
+        assert_eq!(observed[0].payload_state, PayloadState::Stored);
+        assert!(pending.lock().expect("pending").is_empty());
     }
 }

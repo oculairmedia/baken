@@ -511,6 +511,43 @@ pub fn put_node<T: Transactable>(doc: &mut T, node: &NewNode) -> Result<(), Cata
     Ok(())
 }
 
+/// Project signed divergence records into the current holder's document. A
+/// replay must never replace a conversation, including a hidden or deleted one.
+/// Check every concurrent container, not only the map that won the conflict.
+///
+/// # Errors
+///
+/// A stale placement, incompatible document or invalid node, or an Automerge error.
+pub fn insert_divergences<T: Transactable>(
+    doc: &mut T,
+    tree: &str,
+    epoch: Epoch,
+    nodes: &[NewNode],
+) -> Result<(), CatalogError> {
+    ensure_live(doc)?;
+    let root = canonical_view(doc);
+    if root["agentId"].as_str() != Some(tree)
+        || crate::view::verified_placement(&root) != Some(epoch)
+    {
+        return Err(CatalogError::Schema("stale divergence placement".into()));
+    }
+    let mut inserted = std::collections::BTreeSet::new();
+    for node in nodes {
+        if node.kind != crate::model::NodeKind::Divergence {
+            return Err(CatalogError::Schema("expected a divergence".into()));
+        }
+        let exists = ["conversations", "deleted"].into_iter().any(|key| {
+            crate::canonical::values_of(&root[key])
+                .iter()
+                .any(|map| map.get(node.id.as_str()).is_some())
+        });
+        if !exists && inserted.insert(node.id.as_str()) {
+            put_node(doc, node)?;
+        }
+    }
+    Ok(())
+}
+
 /// Sets a mutable node field: `title`, `titleSource`, `lastActivityAtMs` or `deletedAtMs`.
 ///
 /// # Errors
