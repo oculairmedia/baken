@@ -213,13 +213,6 @@ class ActiveTurnSession(
         snapshots.update { it + (state.conversationId to state) }
     }
 
-    private fun ActiveTurnState.boundRun(identity: ActiveTurnIdentity?): RunId? {
-        if (identity == null || phase == ActiveTurnPhase.Idle) return null
-        return kotlinx.atomicfu.locks.synchronized(lock) {
-            bindings.serverRuns.value[conversationId to identity]
-        }?.let(::RunId)
-    }
-
     /** Reconcile an exact captured identity before a recreated presentation can read it. */
     suspend fun reconcile(conversation: ConversationId, agent: AgentId) {
         val read = readRuns ?: return
@@ -227,7 +220,7 @@ class ActiveTurnSession(
         val owner = owner(conversation, agent)
         val captured = owner.state.value
         val identity = captured.identity()
-        val server = captured.boundRun(identity)
+        val server = kotlinx.atomicfu.locks.synchronized(lock) { bindings.boundRun(captured, identity) }
         // An active turn is read only by its server run, and the run store behind run.get never holds an
         // App Server run: that turn's own events are its only authority.
         if (server?.isAppServerRunId() ?: (captured.phase != ActiveTurnPhase.Idle)) return
@@ -334,6 +327,11 @@ private class SessionRunBindings {
     private val serverAliases = mutableMapOf<Pair<ConversationId, String>, ActiveTurnIdentity?>()
     private val logicalTurns = mutableMapOf<Pair<ConversationId, String>, ActiveTurnIdentity>()
     val serverRuns = MutableStateFlow<Map<Pair<ConversationId, ActiveTurnIdentity>, String>>(emptyMap())
+
+    fun boundRun(state: ActiveTurnState, identity: ActiveTurnIdentity?): RunId? {
+        if (identity == null || state.phase == ActiveTurnPhase.Idle) return null
+        return serverRuns.value[state.conversationId to identity]?.let(::RunId)
+    }
 
     fun known(conversation: ConversationId, run: String) = logicalTurns[conversation to run]
 
