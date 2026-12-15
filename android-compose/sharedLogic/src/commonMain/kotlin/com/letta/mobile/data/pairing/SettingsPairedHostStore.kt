@@ -2,8 +2,10 @@ package com.letta.mobile.data.pairing
 
 import com.letta.mobile.data.model.IrohServerAddress
 import com.letta.mobile.data.model.LettaConfig
-import com.letta.mobile.data.model.isIrohBackend
+import com.letta.mobile.data.model.pairedEndpointId
 import com.letta.mobile.data.repository.api.ISettingsRepository
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -37,7 +39,12 @@ class SettingsPairedHostStore(private val sink: BackendConfigSink) : PairedHostS
         },
     )
 
-    override suspend fun saveAndActivate(host: PairedHost) = pairingWrites.withLock {
+    override suspend fun saveAndActivate(host: PairedHost) {
+        saveAndActivateIfCurrent(host) { true }
+    }
+
+    /** Recheck after waiting for another pairing, and after a save that may ignore cancellation. */
+    internal suspend fun saveAndActivateIfCurrent(host: PairedHost, owns: suspend () -> Boolean): Boolean = pairingWrites.withLock {
         val endpoint = host.nodeId.lowercase()
         require(endpointId(host.serverUrl) == endpoint) { "Paired host and dial address disagree" }
         val config = LettaConfig(
@@ -46,8 +53,11 @@ class SettingsPairedHostStore(private val sink: BackendConfigSink) : PairedHostS
             serverUrl = host.serverUrl,
             accessToken = null,
         )
+        check(canWrite(owns))
         sink.save(config)
+        if (!canWrite(owns)) return@withLock false
         sink.activate(config.id)
+        true
     }
 
     private fun configIdFor(endpoint: String): String {
@@ -55,7 +65,7 @@ class SettingsPairedHostStore(private val sink: BackendConfigSink) : PairedHostS
         val ids = configs.groupingBy { it.id }.eachCount()
         // The settings sink replaces by id. Never reuse a key that could also identify another row.
         val existing = configs.firstOrNull {
-            it.id.isNotBlank() && ids[it.id] == 1 && it.remoteEndpointId() == endpoint
+            it.id.isNotBlank() && ids[it.id] == 1 && it.pairedEndpointId() == endpoint
         }
         if (existing != null) return existing.id
 
@@ -70,9 +80,6 @@ class SettingsPairedHostStore(private val sink: BackendConfigSink) : PairedHostS
         return candidate
     }
 
-    private fun LettaConfig.remoteEndpointId(): String? =
-        if (mode == LettaConfig.Mode.SELF_HOSTED && isIrohBackend()) endpointId(serverUrl) else null
-
     private fun endpointId(url: String): String? = try {
         IrohServerAddress.parse(url).endpointIdHex
     } catch (_: IllegalArgumentException) {
@@ -85,4 +92,19 @@ class SettingsPairedHostStore(private val sink: BackendConfigSink) : PairedHostS
         // Different pairing screens can wrap the same settings repository.
         val pairingWrites = Mutex()
     }
+}
+
+/** A single-step store has only one boundary. The settings store can also fence activation separately. */
+internal suspend fun PairedHostStore.saveForAttempt(host: PairedHost, owns: suspend () -> Boolean): Boolean {
+    if (this is SettingsPairedHostStore) return saveAndActivateIfCurrent(host, owns)
+    check(canWrite(owns))
+    saveAndActivate(host)
+    return true
+}
+
+private suspend fun canWrite(owns: suspend () -> Boolean): Boolean {
+    currentCoroutineContext().ensureActive()
+    val current = owns()
+    currentCoroutineContext().ensureActive()
+    return current
 }

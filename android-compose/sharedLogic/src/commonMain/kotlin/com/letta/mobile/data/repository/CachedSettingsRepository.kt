@@ -2,6 +2,9 @@ package com.letta.mobile.data.repository
 
 import com.letta.mobile.data.model.AppTheme
 import com.letta.mobile.data.model.LettaConfig
+import com.letta.mobile.data.model.pairedEndpointId
+import com.letta.mobile.data.pairing.confirmed.ConfirmedHostSession
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.model.ThemePreset
 import com.letta.mobile.data.model.appThemeNamed
 import com.letta.mobile.data.model.themePresetNamed
@@ -29,6 +32,8 @@ import com.letta.mobile.util.attr
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +45,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
@@ -64,6 +70,9 @@ open class CachedSettingsRepository(
     },
     private val hostAppearance: HostAppearance = HostAppearance.None,
 ) : ISettingsRepository {
+
+    /** Positive receipts live only as long as this settings owner. Loading stored addresses grants nothing. */
+    val confirmedHosts = ConfirmedHostSession()
 
     private val _configs = MutableStateFlow<List<LettaConfig>>(emptyList())
     override val configs: StateFlow<List<LettaConfig>> = _configs.asStateFlow()
@@ -114,7 +123,7 @@ open class CachedSettingsRepository(
     override fun getActiveConfig(): Flow<LettaConfig?> = activeConfig
 
     override suspend fun saveConfig(config: LettaConfig) = withContext(Dispatchers.Default) {
-        _configs.update { current ->
+        val previous = _configs.getAndUpdate { current ->
             val index = current.indexOfFirst { it.id == config.id }
             if (index >= 0) {
                 current.toMutableList().apply { this[index] = config }
@@ -122,8 +131,13 @@ open class CachedSettingsRepository(
                 current + config
             }
         }
+        val endpoint = config.pairedEndpointId().takeIf { config.accessToken.isNullOrBlank() }
+        previous.filter { it.id == config.id }.forEach { old ->
+            old.pairedEndpointId()?.takeUnless { it == endpoint }?.let { confirmedHosts.forget(TransportPeerId(it)) }
+        }
         persistConfigs(_configs.value)
         clearCachesBeforeActiveConfigChange(config)
+        currentCoroutineContext().ensureActive()
         _activeConfig.update { config }
         secureSettingsStore.putString(SettingsSecureKeys.ACTIVE_CONFIG_ID, config.id)
     }
@@ -131,12 +145,14 @@ open class CachedSettingsRepository(
     override suspend fun setActiveConfigId(id: String) = withContext(Dispatchers.Default) {
         val config = _configs.value.find { it.id == id } ?: return@withContext
         clearCachesBeforeActiveConfigChange(config)
+        currentCoroutineContext().ensureActive()
         _activeConfig.update { config }
         secureSettingsStore.putString(SettingsSecureKeys.ACTIVE_CONFIG_ID, id)
     }
 
     override suspend fun deleteConfig(id: String) = withContext(Dispatchers.Default) {
-        _configs.update { current -> current.filter { it.id != id } }
+        val previous = _configs.getAndUpdate { current -> current.filter { it.id != id } }
+        previous.filter { it.id == id }.forEach { row -> row.pairedEndpointId()?.let { confirmedHosts.forget(TransportPeerId(it)) } }
         persistConfigs(_configs.value)
         if (_activeConfig.value?.id == id) {
             val fallback = _configs.value.firstOrNull()
@@ -207,6 +223,7 @@ open class CachedSettingsRepository(
     }
 
     override suspend fun clearAllData() = withContext(Dispatchers.Default) {
+        confirmedHosts.clear()
         clearCachesBeforeActiveConfigChange(null)
         secureSettingsStore.clear()
         objectPins.store.reload()

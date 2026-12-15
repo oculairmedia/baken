@@ -6,7 +6,7 @@ import com.letta.mobile.data.pairing.PairedHost
 import com.letta.mobile.data.pairing.PairedHostStore
 
 /**
- * letta-mobile-wisqe S1b: a paired host becomes the web's backend, kept across reloads in
+ * A paired host becomes the web's backend, kept across reloads in
  * [store] and switched to at once through [config]. No credential is kept: the invite was
  * one-time and the browser authenticates by its NodeId from then on.
  */
@@ -14,9 +14,16 @@ internal class WebPairedHostStore(
     private val config: MutableState<LettaConfig>,
     private val store: WebSettingsStore,
 ) : PairedHostStore {
-    override suspend fun saveAndActivate(host: PairedHost) {
-        val paired = config.value.copy(mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = host.serverUrl, accessToken = null)
-        store.saveBackend(paired)
-        config.value = paired
+    override suspend fun saveAndActivate(host: PairedHost) = stage(host).invoke()
+
+    /** Commit in one browser turn after the final identity check and before leaving the sign-in page. */
+    fun stage(host: PairedHost): () -> Unit {
+        val original = config.value
+        val paired = original.copy(mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = host.serverUrl, accessToken = null)
+        return {
+            check(config.value === original) { "Backend selection changed during sign-in" }
+            store.savePairedBackend(paired)
+            config.value = paired
+        }
     }
 }

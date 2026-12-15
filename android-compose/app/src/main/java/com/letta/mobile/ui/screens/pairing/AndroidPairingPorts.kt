@@ -10,7 +10,7 @@ import com.letta.mobile.data.pairing.SettingsPairedHostStore
 import com.letta.mobile.data.pairing.composition.IrohPairingNetwork
 import com.letta.mobile.data.pairing.composition.PairingNetwork
 import com.letta.mobile.data.pairing.composition.PairingPorts
-import com.letta.mobile.data.repository.api.ISettingsRepository
+import com.letta.mobile.data.repository.SettingsRepository
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import com.letta.mobile.data.security.KeystoreIrohIdentityStore
 import com.letta.mobile.qr.ZxingQrEncoder
@@ -31,7 +31,7 @@ import kotlinx.coroutines.CoroutineScope
  */
 class AndroidPairingPorts @Inject constructor(
     @ApplicationContext private val context: Context,
-    settingsRepository: ISettingsRepository,
+    settingsRepository: SettingsRepository,
     override val adminRpc: AdminRpcInvoker,
 ) : PairingPorts {
     private val identity by lazy { KeystoreIrohIdentityStore.forApp(context) }
@@ -44,6 +44,7 @@ class AndroidPairingPorts @Inject constructor(
 
     override val network: PairingNetwork = IrohPairingNetwork()
 
+    override val confirmedHosts = settingsRepository.confirmedHosts
     override val hostStore: PairedHostStore = SettingsPairedHostStore(settingsRepository)
 
     override val deviceName: String = listOfNotNull(Build.MANUFACTURER, Build.MODEL)
