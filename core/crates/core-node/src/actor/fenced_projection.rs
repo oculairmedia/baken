@@ -181,7 +181,10 @@ mod tests {
         let key = NodeKey::from_seed(&[7; 32]);
         let header = EntryHeader {
             log_id: LogId::from_bytes([3; 32]),
-            epoch: Epoch::genesis(key.node_id()),
+            epoch: Epoch {
+                n: 1,
+                claimant: key.node_id(),
+            },
             seq: 1,
             prev: EntryHash::from_bytes([2; 32]),
             kind,

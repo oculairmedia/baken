@@ -793,11 +793,14 @@ async fn a_move_with_a_missing_canonical_file_keeps_the_open_pending() {
         agent,
         source,
         target,
-        ..
+        seal,
     } = crash_after_seal(&cluster).await;
     let log_id = core_log::hashes::log_id(&agent);
     let file = target
-        .read(|txn| txn.segment_entries(&log_id, &Epoch::genesis(id(1)), 0, usize::MAX))
+        .read(|txn| {
+            let source_epoch = txn.entry(&seal.hash)?.expect("replicated seal").epoch;
+            txn.segment_entries(&log_id, &source_epoch, 0, usize::MAX)
+        })
         .expect("source segment")
         .into_iter()
         .find(|entry| entry.kind == core_log::payload::kind::FILE_PUT)
