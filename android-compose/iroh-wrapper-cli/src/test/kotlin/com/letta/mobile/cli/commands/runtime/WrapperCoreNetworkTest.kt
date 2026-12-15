@@ -16,6 +16,7 @@ import com.letta.mobile.data.node.serveIrohCarrierLink
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LocalAppServerLauncher
 import java.io.File
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,6 +24,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -72,6 +74,18 @@ class WrapperCoreNetworkTest {
             host.shutdown()
             controller.close()
             endpoint.shutdown()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    @Timeout(90)
+    @EnabledIfSystemProperty(named = "bakenCoreLibrary", matches = ".+")
+    fun optedInReplicaReportsItsRuntimeAndRejectsNonHolderInput(@TempDir root: File) = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            withTimeout(60.seconds) { WrapperCoreReplica(root, scope).verify() }
+        } finally {
             scope.cancel()
         }
     }
