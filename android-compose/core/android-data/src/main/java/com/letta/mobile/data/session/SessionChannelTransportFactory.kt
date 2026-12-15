@@ -63,6 +63,7 @@ class SessionChannelTransportFactory @Inject constructor(
                 "mode" attr activeConfig?.mode?.name, "url" attr activeConfig?.serverUrl,
             )
         }
+        val connectConfig = { settingsRepository?.activeBackendFor(activeConfig)?.toConnectConfig() }
         return when (activeConfig.routedBackendKind()) {
             BackendKind.IROH -> {
                 reportChoice("iroh")
@@ -81,7 +82,7 @@ class SessionChannelTransportFactory @Inject constructor(
                     notebookPeers = {
                         NotebookPeerProvisioning.read(appContext.filesDir.toPath().resolve("notebooks/peers.json"))
                     },
-                    activeConfigProvider = { settingsRepository?.activeConfig?.value?.toConnectConfig() },
+                    activeConfigProvider = connectConfig,
                 ).also { transport ->
                     // Canvases ride beside the App Server on the same host; ends with this graph.
                     canvasClient?.attach(transport.readyHandle, scope)
@@ -92,7 +93,7 @@ class SessionChannelTransportFactory @Inject constructor(
                 canvasClient?.detach()
                 reportChoice("local-runtime")
                 val dialer = localRuntimeDialer?.get() ?: return NoOpChannelTransport()
-                directTransport(scope, settingsRepository, agentDefaults = null, dialer = dialer)
+                directTransport(scope, connectConfig, agentDefaults = null, dialer = dialer)
             }
             BackendKind.DIRECT_WS -> {
                 canvasClient?.detach()
@@ -100,7 +101,7 @@ class SessionChannelTransportFactory @Inject constructor(
                 val serverUrl = activeConfig?.serverUrl?.trim()?.takeIf { activeConfig.usesAppServerChannel() }
                     ?: return NoOpChannelTransport().also { reportChoice("noop-no-app-server") }
                 reportChoice("direct-ws")
-                directTransport(scope, settingsRepository, agentDefaults = agentDefaults?.forBackend(activeConfig)) { _ ->
+                directTransport(scope, connectConfig, agentDefaults = agentDefaults?.forBackend(activeConfig)) { _ ->
                     openDirectAppServerDial(AppServerWebSocketDial(serverUrl, activeConfig.accessToken), scope)
                 }
             }
@@ -110,7 +111,7 @@ class SessionChannelTransportFactory @Inject constructor(
     /** The channel over a direct ws:// App Server: the same transport as Iroh, dialled by [dialer]. */
     private fun directTransport(
         scope: CoroutineScope,
-        settingsRepository: ISettingsRepository?,
+        connectConfig: () -> IrohConnectConfig?,
         agentDefaults: AgentDefaultsRepository?,
         dialer: DirectAppServerDialer,
     ): IChannelTransport = IrohChannelTransport(
@@ -118,9 +119,13 @@ class SessionChannelTransportFactory @Inject constructor(
         externalToolRegistry = externalToolRegistry,
         agentDefaults = agentDefaults,
         directDialer = dialer,
-        activeConfigProvider = { settingsRepository?.activeConfig?.value?.toConnectConfig() },
+        activeConfigProvider = connectConfig,
     )
 }
+
+/** Only use credentials from a live settings snapshot that still belongs to this graph. */
+internal fun ISettingsRepository.activeBackendFor(captured: LettaConfig?): LettaConfig? =
+    activeConfig.value?.takeIf { it.backendConnectionKey() == captured?.backendConnectionKey() }
 
 private fun LettaConfig.toConnectConfig() = IrohConnectConfig(
     baseShimUrl = serverUrl,
