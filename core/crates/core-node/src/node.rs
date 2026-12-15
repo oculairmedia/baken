@@ -18,7 +18,9 @@ use core_log::allowlist::STORE_FORMAT;
 use core_log::driver::{Hub, Notice, run_session};
 use core_log::payload::Payload;
 use core_log::{AgentLog, LogError, Mode, Pos, SessionConfig, SessionEvent, SignedEntry};
-use core_membership::{Admission, Capability, MembershipView, OpId, PushLimits, SignedOp};
+use core_membership::{
+    Admission, Capability, MemberStatus, MembershipView, OpId, PushLimits, SignedOp,
+};
 use core_placement::{Gate, NodeClass, PlaceMessage, PlacementRecord};
 use core_projection::ProjectionError;
 use core_proto::alpn::Alpn;
@@ -373,6 +375,20 @@ impl<S: Store + 'static> Inner<S> {
         .await;
     }
 
+    /// An explicitly configured peer may have a sibling add that we have not seen yet.
+    /// Probe control admission without sending a frame. Only the pinned peer's refusal
+    /// permits a proof, whether the carrier reports it during the dial or just after.
+    async fn refused_on_control(&self, peer: &NodeAddr) -> bool {
+        match self.carrier.dial(peer, Alpn::AppServer.as_bytes()).await {
+            Err(error) => refused_as_stranger(&error),
+            Ok(probe) => {
+                let closed = tokio::time::timeout(PROBE_CLOSE_TIMEOUT, probe.link.closed()).await;
+                probe.link.close(AppClose::closed());
+                closed.is_ok_and(|reason| reason == LinkClosure::from(Closure::PEER_NOT_ALLOWED))
+            }
+        }
+    }
+
     /// A freshly added device may hold only genesis. Exchange heads with a known member
     /// on the membership protocol so we can learn our own add before opening the log.
     async fn exchange_with(self: &Arc<Self>, peer: &NodeAddr, members: &MembershipView) -> bool {
@@ -380,6 +396,11 @@ impl<S: Store + 'static> Inner<S> {
             if members.is_member(&peer.id) {
                 let heads = MemberPush::of_ops(self.membership.heads(), &[]);
                 let _ = wire::send_one(&*self.carrier, peer, MEMBER_ALPN, heads.encode()).await;
+            } else if members.status(&peer.id).is_none()
+                && members.is_member(&self.id)
+                && self.refused_on_control(peer).await
+            {
+                self.push_proof(peer).await;
             }
             return false;
         }
@@ -497,7 +518,19 @@ impl<S: Store + 'static> Inner<S> {
             heads: self.membership.heads(),
             envelopes,
         };
-        let _ = wire::send_one(&*self.carrier, peer, MEMBER_ALPN, push.encode()).await;
+        // A revoke or rotation can land while the admission probe or proof dial is in flight.
+        let mut view = self.membership.subscribe();
+        tokio::select! {
+            biased;
+            _ = view.wait_for(|members| {
+                !members.is_member(&self.id)
+                    || matches!(
+                        members.status(&peer.id),
+                        Some(MemberStatus::Revoked | MemberStatus::Rotated { .. })
+                    )
+            }) => {}
+            _ = wire::send_one(&*self.carrier, peer, MEMBER_ALPN, push.encode()) => {}
+        }
     }
 
     /// Applies a new membership view: the catalog's policy and registry, then every actor.
@@ -517,11 +550,11 @@ impl<S: Store + 'static> Inner<S> {
     }
 
     /// Inserts membership ops this node's host hands it (an op it signed, or one it got out of
-    /// band). When any is new, the change takes effect as for a pushed op, and every peer the node
-    /// knows (dialled or heard from) gets the node's ops; a peer that already holds them ignores
-    /// the push. A failed store write is returned after the ops before it take effect, so the host
-    /// can hand the ops again.
+    /// band). New ops go to connected members, including a member receiving its own revocation.
+    /// An unknown peer cannot receive the full log through this path. A failed store write is
+    /// returned after the ops before it take effect, so the host can hand the ops again.
     fn add_membership_ops(self: &Arc<Self>, ops: Vec<SignedOp>) -> Result<bool, NodeError> {
+        let previous = self.membership.view();
         let (fresh, failed) = match self.membership.insert(ops) {
             Ok(fresh) => (fresh, None),
             Err(failed) => (failed.fresh, Some(failed.error)),
@@ -531,8 +564,13 @@ impl<S: Store + 'static> Inner<S> {
             let mut peers: BTreeSet<NodeId> = lock(&self.peers).keys().copied().collect();
             peers.extend(lock(&self.heard).keys().copied());
             peers.remove(&self.id);
+            let members = self.membership.view();
             for peer in peers {
-                self.push_members(peer);
+                if members.is_member(&peer)
+                    || (previous.is_member(&peer) && members.admission(&peer) == Admission::Refused)
+                {
+                    self.push_members(peer);
+                }
             }
         }
         failed.map_or(Ok(fresh), |error| Err(persist_error(error)))
@@ -597,6 +635,9 @@ fn build_runtime(worker_threads: usize) -> Result<Runtime, NodeError> {
         .build()
         .map_err(|_| NodeError::Stopped)
 }
+
+/// A peer that accepts the empty control probe has no reason to close first.
+const PROBE_CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// How long a node waits before it answers a membership push whose write failed.
 const MEMBER_RETRY_DELAY: Duration = Duration::from_secs(5);
@@ -798,6 +839,8 @@ impl<S: Store + 'static> Node<S> {
     }
 
     /// Keeps a `baken/log/1` session (and a catalog sync) with `peer`, redialling with backoff.
+    /// Supply only a host-selected peer. Its authenticated refusal of a control dial can
+    /// trigger a bounded membership proof even before its own add has arrived.
     ///
     /// # Errors
     ///
@@ -861,8 +904,8 @@ impl<S: Store + 'static> Node<S> {
 
     /// Inserts membership ops the host hands the running node (for example an add op an admin
     /// signed against [`Membership::heads`]). Returns whether any was new; a new op re-evaluates
-    /// the view, updates the catalog's policy, wakes every agent actor and is pushed to every peer
-    /// the node knows over `baken/member/1`. Ops that are already held or do not verify change
+    /// the view, updates the catalog's policy, wakes every agent actor and is pushed to connected
+    /// members over `baken/member/1`. Ops that are already held or do not verify change
     /// nothing.
     ///
     /// # Errors
