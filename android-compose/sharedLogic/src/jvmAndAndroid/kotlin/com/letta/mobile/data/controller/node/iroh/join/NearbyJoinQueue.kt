@@ -37,16 +37,16 @@ internal class NearbyJoinQueue(
                 "displayName=$displayName)"
     }
 
-    internal data class Queued(val requestId: NearbyRequestId)
+    /** Identity is specific to this admission. A requester may reuse the opaque ID with a fresh nonce. */
+    internal class Queued(val requestId: NearbyRequestId, val deadlineMs: Long)
     internal data class Cancellation(val claimant: TransportPeerId?)
 
     internal enum class Result { BUSY, EXPIRED, REPLAYED, NOT_ALLOWED, CLAIMED }
 
-    private data class Entry(
-        val request: Request,
-        val deadlineMs: Long,
-        var claimant: TransportPeerId? = null,
-    )
+    private class Entry(val request: Request, val deadlineMs: Long) {
+        val admission = Queued(request.requestId, deadlineMs)
+        var claimant: TransportPeerId? = null
+    }
 
     private val lock = Any()
     private val entries = mutableMapOf<NearbyRequestId, Entry>()
@@ -67,18 +67,18 @@ internal class NearbyJoinQueue(
             if (nonceExpiry.size >= MAX_REMEMBERED_NONCES) fail(Result.BUSY)
             if (admissionBudget.size >= MAX_ADMISSIONS_PER_WINDOW) fail(Result.BUSY)
             val deadlineMs = admissionDeadlineMs(request)
-            entries[request.requestId] = Entry(request, deadlineMs)
+            val entry = Entry(request, deadlineMs)
+            entries[request.requestId] = entry
             nonceExpiry[request.nonce] = replayDeadlineMs(request, deadlineMs)
             requesterExpiry[request.requester] = deadlineMs
             admissionBudget.addLast(nowMs())
-            return Queued(request.requestId)
+            return entry.admission
         }
     }
 
-    fun claim(requestId: NearbyRequestId, authenticatedClaimant: TransportPeerId): Request {
+    fun claim(admission: Queued, authenticatedClaimant: TransportPeerId): Request {
         synchronized(lock) {
-            reap()
-            val entry = entries[requestId] ?: fail(Result.EXPIRED)
+            val entry = current(admission) ?: fail(Result.EXPIRED)
             if (entry.claimant != null) fail(Result.CLAIMED)
             if (entries.values.count { it.claimant == authenticatedClaimant } >= MAX_PER_APPROVER) {
                 fail(Result.BUSY)
@@ -95,33 +95,33 @@ internal class NearbyJoinQueue(
         if (!fresh(request, nonce)) fail(Result.EXPIRED)
     }
 
-    fun complete(requestId: NearbyRequestId, authenticatedClaimant: TransportPeerId): Request = synchronized(lock) {
-        reap()
-        val entry = entries[requestId] ?: fail(Result.EXPIRED)
+    fun complete(admission: Queued, authenticatedClaimant: TransportPeerId): Request = synchronized(lock) {
+        val entry = current(admission) ?: fail(Result.EXPIRED)
         if (entry.claimant != authenticatedClaimant) fail(Result.NOT_ALLOWED)
         remove(entry)
         entry.request
     }
 
-    fun cancelClaim(requestId: NearbyRequestId, authenticatedClaimant: TransportPeerId): Boolean = synchronized(lock) {
-        reap()
-        val entry = entries[requestId] ?: return@synchronized false
+    fun cancelClaim(admission: Queued, authenticatedClaimant: TransportPeerId): Boolean = synchronized(lock) {
+        val entry = current(admission) ?: return@synchronized false
         if (entry.claimant != authenticatedClaimant) fail(Result.NOT_ALLOWED)
         remove(entry)
         true
     }
 
-    fun cancel(requestId: NearbyRequestId, authenticatedRequester: JoinNodeId): Cancellation? = synchronized(lock) {
-        reap()
-        val entry = entries[requestId] ?: return@synchronized null
+    fun cancel(admission: Queued, authenticatedRequester: JoinNodeId): Cancellation? = synchronized(lock) {
+        val entry = current(admission) ?: return@synchronized null
         if (entry.request.requester != authenticatedRequester) fail(Result.NOT_ALLOWED)
         remove(entry)
         Cancellation(entry.claimant)
     }
 
-    fun contains(requestId: NearbyRequestId): Boolean = synchronized(lock) {
+    fun contains(admission: Queued): Boolean = synchronized(lock) { current(admission) != null }
+
+    /** Caller holds the queue lock across this identity check and the mutation it authorizes. */
+    private fun current(admission: Queued): Entry? {
         reap()
-        entries.containsKey(requestId)
+        return entries[admission.requestId]?.takeIf { it.admission === admission }
     }
 
     internal val waiting: Int get() = synchronized(lock) {

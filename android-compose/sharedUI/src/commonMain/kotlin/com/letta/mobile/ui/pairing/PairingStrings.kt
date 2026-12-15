@@ -81,7 +81,9 @@ object PairingStrings {
         PairingError.EXPIRED -> "This code expired. Ask for a new one."
         PairingError.HOST_UNREACHABLE -> "Can't reach the host. Check it is online."
         PairingError.HOST_MISMATCH ->
-            "The host doesn't match. Check your selected host or ask for a new pairing link."
+            "The link and code name different hosts. Ask for a new pairing link."
+        PairingError.SELECTION_MISMATCH ->
+            "Use the selected host's pairing link, or choose Clear selection to pair with another host."
         PairingError.INVITE_INVALID -> "This code was already used or cancelled. Ask for a new one."
         PairingError.DENIED -> "The host refused this device."
         PairingError.RATE_LIMITED -> "Too many attempts. Wait a minute, then try a new code."

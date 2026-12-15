@@ -28,6 +28,9 @@ enum class PairingError {
 
     /** Paired, but the host could not be saved on this device. */
     SAVE_FAILED,
+
+    /** The invite is for a different device than the one selected in the nearby list. */
+    SELECTION_MISMATCH,
 }
 
 /** A host this device is paired with; [serverUrl] is what the session layer dials. */
@@ -137,7 +140,7 @@ class PairingFlow(
         }
         val expected = expectedHost
         return when {
-            expected != null && !invite.nodeId.equals(expected.value, ignoreCase = true) -> fail(PairingError.HOST_MISMATCH)
+            expected != null && !invite.nodeId.equals(expected.value, ignoreCase = true) -> fail(PairingError.SELECTION_MISMATCH)
             isExpired(invite) -> fail(PairingError.EXPIRED)
             else -> {
                 candidate = invite

@@ -66,7 +66,7 @@ class PairingFlowTest {
         flow.expectNearbyHost(com.letta.mobile.data.transport.identity.TransportPeerId(nodeId))
         val other = nodeId.dropLast(1) + "0"
         val mismatch = flow.submit(PairLink(envelope(node = other), "h:1").encode())
-        assertEquals(PairingState.Failed(PairingError.HOST_MISMATCH), mismatch)
+        assertEquals(PairingState.Failed(PairingError.SELECTION_MISMATCH), mismatch)
         flow.confirm()
         assertEquals(0, dials)
         assertTrue(sink.saved.isEmpty())

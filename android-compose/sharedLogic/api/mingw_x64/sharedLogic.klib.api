@@ -2486,6 +2486,7 @@ final enum class com.letta.mobile.data.pairing/PairingError : kotlin/Enum<com.le
     enum entry NOT_A_PAIRING_CODE // com.letta.mobile.data.pairing/PairingError.NOT_A_PAIRING_CODE|null[0]
     enum entry RATE_LIMITED // com.letta.mobile.data.pairing/PairingError.RATE_LIMITED|null[0]
     enum entry SAVE_FAILED // com.letta.mobile.data.pairing/PairingError.SAVE_FAILED|null[0]
+    enum entry SELECTION_MISMATCH // com.letta.mobile.data.pairing/PairingError.SELECTION_MISMATCH|null[0]
     enum entry UNSUPPORTED_VERSION // com.letta.mobile.data.pairing/PairingError.UNSUPPORTED_VERSION|null[0]
 
     final val entries // com.letta.mobile.data.pairing/PairingError.entries|#static{}entries[0]

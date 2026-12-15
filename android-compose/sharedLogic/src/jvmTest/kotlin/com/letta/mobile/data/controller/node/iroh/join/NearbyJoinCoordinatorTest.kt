@@ -59,9 +59,8 @@ class NearbyJoinCoordinatorTest {
         requestedAccess = JoinAccess.DESKTOP,
     )
 
-    private suspend fun World.enqueue() = network.dialer(JoinFixtures.host).dial(JoinFixtures.browser).also {
-        coordinator.enqueue(request(), it)
-    }
+    private suspend fun World.enqueue() =
+        coordinator.enqueue(request(), network.dialer(JoinFixtures.host).dial(JoinFixtures.browser))
 
     @Test
     fun successfulClaimUsesCurrentGrantAndScopeOnSharedPendingPath() = runTest {
@@ -132,26 +131,48 @@ class NearbyJoinCoordinatorTest {
     }
 
     @Test
+    fun aLateRequesterCancellationCannotRemoveAReusedRequest() = runTest {
+        val world = World(this)
+        val listener = world.network.listen(JoinFixtures.browser)
+        val first = world.enqueue()
+        val originalChannel = listener.accept()
+        assertTrue(world.coordinator.cancelRequester(first, JoinFixtures.browser))
+        assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(originalChannel.receive())))
+
+        nowMs += NearbyJoinQueue.REQUESTER_COOLDOWN_MS
+        val replacement = world.coordinator.enqueue(
+            request().copy(nonce = JoinFixtures.otherNonce.text),
+            world.network.dialer(JoinFixtures.host).dial(JoinFixtures.browser),
+        )
+        val replacementChannel = listener.accept()
+        assertFalse(world.coordinator.cancelRequester(first, JoinFixtures.browser))
+        assertEquals(1, world.coordinator.retained)
+        assertTrue(world.coordinator.cancelRequester(replacement, JoinFixtures.browser))
+        assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(replacementChannel.receive())))
+        assertEquals(0, world.coordinator.retained)
+    }
+
+    @Test
     fun requesterCancellationClearsBeforeAndAfterClaim() = runTest {
         val before = World(this)
         val listener = before.network.listen(JoinFixtures.browser)
-        before.enqueue()
+        val first = before.enqueue()
         val channel = listener.accept()
-        assertTrue(before.coordinator.cancelRequester(NearbyRequestId("nearby-1"), JoinFixtures.browser))
+        assertTrue(before.coordinator.cancelRequester(first, JoinFixtures.browser))
         assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(channel.receive())))
         assertEquals(0, before.coordinator.retained)
 
         nowMs += 1_000
         val after = World(this)
         val second = after.network.listen(JoinFixtures.browser)
-        after.coordinator.enqueue(
+        val next = after.coordinator.enqueue(
             request().copy(requestId = NearbyRequestId("nearby-2"), nonce = JoinFixtures.otherNonce.text),
             after.network.dialer(JoinFixtures.host).dial(JoinFixtures.browser),
         )
         val claimedChannel = second.accept()
         after.coordinator.claim(NearbyRequestId("nearby-2"), claimant)
         claimedChannel.receive()
-        assertTrue(after.coordinator.cancelRequester(NearbyRequestId("nearby-2"), JoinFixtures.browser))
+        assertTrue(after.coordinator.cancelRequester(next, JoinFixtures.browser))
         assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(claimedChannel.receive())))
         assertEquals(0, after.pending.waiting)
         assertEquals(0, after.coordinator.retained)
@@ -185,8 +206,8 @@ class NearbyJoinCoordinatorTest {
                 kotlinx.coroutines.awaitCancellation()
             }
         }
-        world.coordinator.enqueue(request(), blocked)
-        val cancelled = async { world.coordinator.cancelRequester(request().requestId, JoinFixtures.browser) }
+        val queued = world.coordinator.enqueue(request(), blocked)
+        val cancelled = async { world.coordinator.cancelRequester(queued, JoinFixtures.browser) }
         runCurrent()
         assertFalse(cancelled.isCompleted)
         advanceTimeBy(2_000)
@@ -262,6 +283,87 @@ class NearbyJoinCoordinatorTest {
         assertEquals(0, world.coordinator.retained)
         assertEquals(0, world.queue.waiting)
         assertEquals(0, world.pending.waiting)
+    }
+
+    @Test
+    fun expiredDecisionCannotConfirmOrCancelAReplacementDuringRefusal() = runTest {
+        for (confirm in listOf(true, false)) {
+            val world = World(this)
+            val listener = world.network.listen(JoinFixtures.browser)
+            val delegate = world.network.dialer(JoinFixtures.host).dial(JoinFixtures.browser)
+            val refusing = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val blocked = object : JoinChannel by delegate {
+                override suspend fun send(frame: String) {
+                    if (JoinFrame.decode(frame) == JoinFrame.Refused) {
+                        refusing.complete(Unit)
+                        release.await()
+                    }
+                    delegate.send(frame)
+                }
+            }
+            val id = world.coordinator.enqueue(request(), blocked).requestId
+            val old = listener.accept()
+            world.coordinator.claim(id, claimant)
+            assertTrue(JoinFrame.decode(checkNotNull(old.receive())) is JoinFrame.Welcome)
+            runCurrent()
+            nowMs += JoinPolicy.PENDING_TTL_SEC * 1_000 + NearbyJoinQueue.REQUESTER_COOLDOWN_MS
+            val decision = async {
+                if (confirm) {
+                    assertResult(NearbyJoinQueue.Result.EXPIRED) { world.coordinator.confirm(id, claimant) }
+                } else {
+                    assertFalse(world.coordinator.cancelClaim(id, claimant))
+                }
+            }
+            refusing.await()
+            world.coordinator.enqueue(
+                request().copy(nonce = JoinFixtures.otherNonce.text),
+                world.network.dialer(JoinFixtures.host).dial(JoinFixtures.browser),
+            )
+            val replacement = listener.accept()
+            world.coordinator.claim(id, claimant)
+            assertTrue(JoinFrame.decode(checkNotNull(replacement.receive())) is JoinFrame.Welcome)
+            release.complete(Unit)
+            decision.await()
+            assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(old.receive())))
+            assertFalse(world.pairing.isPaired(JoinFixtures.browser.hex))
+            assertEquals(1, world.pending.waiting)
+            assertTrue(world.coordinator.cancelClaim(id, claimant))
+            assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(replacement.receive())))
+        }
+    }
+
+    @Test
+    fun delayedMismatchCannotClearAReplacementClaimByTheSameApprover() = runTest {
+        val world = World(this)
+        val listener = world.network.listen(JoinFixtures.browser)
+        val original = request()
+        val channel = world.network.dialer(JoinFixtures.host).dial(original.requester)
+        val first = world.coordinator.enqueue(original, channel)
+        val peer = listener.accept()
+        world.coordinator.claim(first.requestId, claimant)
+        assertTrue(JoinFrame.decode(checkNotNull(peer.receive())) is JoinFrame.Welcome)
+
+        // Pause cancellation between queue removal and state cleanup, then reproduce the queue
+        // side of a second enqueue and claim before that enqueue publishes its inbound state.
+        assertTrue(world.queue.cancelClaim(first, claimant))
+        nowMs += NearbyJoinQueue.REQUESTER_COOLDOWN_MS
+        val next = original.copy(nonce = JoinFixtures.otherNonce.text)
+        val replacement = world.queue.enqueue(next, next.requester)
+        assertEquals(next, world.queue.claim(replacement, claimant))
+        assertEquals(1, world.coordinator.retained)
+        assertEquals(1, world.pending.waiting)
+
+        // The original PendingJoins watcher still has the first channel and its terminal callback.
+        peer.send(JoinFrame.encode(JoinFrame.Mismatch))
+        runCurrent()
+
+        assertEquals(null, peer.receive())
+        assertEquals(0, world.pending.waiting)
+        assertEquals(0, world.coordinator.retained)
+        assertEquals(1, world.queue.waiting)
+        assertEquals(next, world.queue.complete(replacement, claimant))
+        assertFalse(world.pairing.isPaired(original.requester.hex))
     }
 
     @Test

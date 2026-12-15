@@ -24,7 +24,11 @@ class NearbyHostsTest {
     @Test
     fun mismatchOffersBothRecoveryPaths() {
         assertEquals(
-            "The host doesn't match. Check your selected host or ask for a new pairing link.",
+            "Use the selected host's pairing link, or choose Clear selection to pair with another host.",
+            PairingStrings.error(PairingError.SELECTION_MISMATCH),
+        )
+        assertEquals(
+            "The link and code name different hosts. Ask for a new pairing link.",
             PairingStrings.error(PairingError.HOST_MISMATCH),
         )
     }

@@ -80,12 +80,7 @@ class PendingJoins(
 
     suspend fun admit(link: String, approver: Approver): Started {
         val request = freshRequest(link, nowMs() / MS_PER_SEC)
-        val deadline = reserve(request, approver)
-        return try {
-            start(request, approver, dial(request), deadline)
-        } finally {
-            release(approver)
-        }
+        return start(request, approver) { dial(request) }
     }
 
     internal suspend fun admitInbound(
@@ -99,25 +94,36 @@ class PendingJoins(
             channel.close()
             refuse(JoinRefusalCode.UNREACHABLE)
         }
-        val deadline = minOf(deadlineMs, reserve(request, approver))
-        return try {
-            start(request, approver, channel, deadline, onTerminal)
-        } finally {
-            release(approver)
-        }
+        return start(request, approver, deadlineMs, onTerminal) { channel }
     }
 
     private suspend fun start(
         request: JoinRequest,
         approver: Approver,
-        channel: JoinChannel,
-        deadlineMs: Long,
+        deadlineMs: Long = Long.MAX_VALUE,
         onTerminal: suspend () -> Unit = {},
+        openChannel: suspend () -> JoinChannel,
     ): Started {
-        val hostNonce = checkNotNull(HostNonce.of(randomBytes()))
-        val id = PendingJoinId(checkNotNull(JoinRandom.encode(randomBytes())))
-        val entry = Pending(id, request, approver, channel, deadlineMs)
-        val welcome = JoinFrame.encode(JoinFrame.Welcome(request.nonce.text, hostNonce.text))
+        val deadline = minOf(deadlineMs, reserve(request, approver))
+        var welcomed: Pending? = null
+        val hostNonce: HostNonce
+        try {
+            val channel = openChannel()
+            hostNonce = checkNotNull(HostNonce.of(randomBytes()))
+            val id = PendingJoinId(checkNotNull(JoinRandom.encode(randomBytes())))
+            val frame = JoinFrame.encode(JoinFrame.Welcome(request.nonce.text, hostNonce.text))
+            sendWelcome(channel, deadline, frame)
+            welcomed = Pending(id, request, approver, channel, deadline)
+        } finally {
+            finishReservation(approver, welcomed)
+        }
+        val entry = checkNotNull(welcomed)
+        entry.watcher = scope.launch { watch(entry, onTerminal) }
+        event("join.welcomed", entry)
+        return Started(entry.id, hostId(), hostNonce, request)
+    }
+
+    private suspend fun sendWelcome(channel: JoinChannel, deadlineMs: Long, welcome: String) {
         runCatching {
             withTimeoutOrNull(deadlineMs - nowMs()) { channel.send(welcome) }
         }.getOrElse { failure ->
@@ -128,10 +134,6 @@ class PendingJoins(
             channel.close()
             refuse(JoinRefusalCode.EXPIRED)
         }
-        pending[entry.id] = entry
-        entry.watcher = scope.launch { watch(entry, onTerminal) }
-        event("join.welcomed", entry)
-        return Started(entry.id, hostId(), hostNonce, request)
     }
 
     suspend fun confirm(pendingId: PendingJoinId, approverId: TransportPeerId, access: JoinAccess): PairedPeer {
@@ -183,11 +185,13 @@ class PendingJoins(
         now + JoinPolicy.PENDING_TTL_SEC * MS_PER_SEC
     }
 
-    private fun release(approver: Approver) = synchronized(reservationLock) {
+    /** A successful welcome transfers its slot to pending. Failure or cancellation simply frees it. */
+    private fun finishReservation(approver: Approver, welcomed: Pending?) = synchronized(reservationLock) {
         check(reserved > 0) { "join reservation released twice" }
         reserved -= 1
         val remaining = checkNotNull(reservedByApprover[approver.nodeId]) - 1
         if (remaining == 0) reservedByApprover.remove(approver.nodeId) else reservedByApprover[approver.nodeId] = remaining
+        if (welcomed != null) pending[welcomed.id] = welcomed
     }
 
     private suspend fun dial(request: JoinRequest): JoinChannel {
