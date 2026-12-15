@@ -5,12 +5,13 @@ use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
 use core_carrier::{Carrier, NodeAddr, StreamLink, VerifiedPeer};
-use core_node::wire::LOG_ALPN;
+use core_node::{MoveOptions, wire::LOG_ALPN};
 use tokio::io::AsyncReadExt as _;
 
 use super::{
     Cbor, Cluster, FakeHost, Gate, SealedMove, connect, crash_after_seal, create_on, eventually,
-    fixture, id, layout, pending_install, probe_peer, quorum_of_three, record,
+    fixture, id, layout, pending_install, probe_peer, quorum_of_three, record, seal_in_both, tip,
+    view,
 };
 
 impl FakeHost {
@@ -320,4 +321,85 @@ async fn interrupted_attach(uncertain_stop: bool) {
     );
     b.node.shutdown().await;
     c.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_new_live_move_retires_the_restart_parked_for_an_older_epoch() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let a = cluster.start(1, None).await;
+    let agent = create_on(&a, &fixture()).await;
+    let before_seal = Arc::clone(&a.store);
+    a.node.shutdown().await;
+
+    // B has the real signed handoff. A returns with a pre-seal copy of its store.
+    let target = Arc::new(before_seal.backup());
+    let members = view(cluster.constellation, &cluster.ops);
+    seal_in_both(&members, &agent, &before_seal.backup(), &target);
+    let b = cluster.start(2, Some(target)).await;
+    eventually("B to accept the sealed handoff", || {
+        b.node.gate(&agent).ok() == Some(Gate::Active)
+    })
+    .await;
+    let a = cluster
+        .start_with_host(1, Some(before_seal), FakeHost::blocked_start())
+        .await;
+    eventually("A to attempt its old epoch", || {
+        a.host.count("refused") == 1
+    })
+    .await;
+    let pending = pending_inventory(&cluster, 1).await;
+    a.host.fail_once_then_allow_start();
+    eventually("A to detach and park its retry", || {
+        a.host.count("stop ") == 1
+    })
+    .await;
+    connect(&b, &a).await;
+    eventually("A to learn B's signed open", || {
+        tip(&a, &agent) == tip(&b, &agent) && a.node.gate(&agent).ok() == Some(Gate::NotHolder)
+    })
+    .await;
+
+    let options = MoveOptions {
+        quiesce_timeout_ms: 10_000,
+        stop_turn: false,
+    };
+    let epoch = tokio::time::timeout(
+        Duration::from_secs(30),
+        b.node.agent(&agent).move_to_epoch(id(1), options),
+    )
+    .await
+    .expect("move deadline")
+    .expect("B moved the writer back to A");
+    assert_eq!(epoch.claimant, id(1));
+    assert_eq!(record(&a, &agent).expect("new owner").epoch, epoch);
+    assert!(a.node.agent(&agent).flush().await.is_err());
+    assert!(pending_install(&a, &agent).is_none());
+    assert_eq!(a.host.count("start "), 0, "inventory still outstanding");
+    assert_eq!(a.node.gate(&agent).expect("closed"), Gate::Moving);
+
+    drop(pending);
+    eventually("new epoch admitted", || {
+        a.node.gate(&agent).ok() == Some(Gate::Active)
+    })
+    .await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    a.node
+        .agent(&agent)
+        .flush()
+        .await
+        .expect("still serving the new epoch");
+    assert_eq!(record(&a, &agent).expect("writer").epoch, epoch);
+    assert_eq!(
+        a.host.count("start "),
+        1,
+        "no second attach from the old probe"
+    );
+    assert_eq!(
+        a.host.count("stop "),
+        1,
+        "only the failed initial attempt detached"
+    );
+    a.node.shutdown().await;
+    b.node.shutdown().await;
 }
