@@ -23,7 +23,7 @@ internal interface TeleportExecutor {
     suspend fun outcomeOf(key: TeleportKey): TeleportReady?
 
     /** In-flight conversations on this agent, including accepted work without a confirmed terminal. */
-    fun activeConversationIds(agentId: String): Set<String>
+    fun activeConversations(scope: TeleportRuntimeScope): Set<TeleportRuntimeScope>
 
     /** Guarantees for a scope this node holds. The responder checks concurrent turns separately. */
     suspend fun guaranteesFor(scope: TeleportRuntimeScope): TeleportGuarantees?
@@ -76,7 +76,7 @@ internal class TeleportResponder(private val executor: TeleportExecutor?) {
     }
 
     private fun TeleportExecutor.anotherConversationBusy(scope: TeleportRuntimeScope) =
-        activeConversationIds(scope.agentId).any { it != scope.conversationId }
+        activeConversations(scope).any { it.agentId == scope.agentId && it.conversationId != scope.conversationId }
 
     private fun refusal(command: TeleportRequest, reason: String = UNSUPPORTED) = TeleportReady(
         clientPreferences = JsonObject(emptyMap()),

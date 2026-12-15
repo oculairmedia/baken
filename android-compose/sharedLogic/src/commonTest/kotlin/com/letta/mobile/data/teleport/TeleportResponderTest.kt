@@ -28,8 +28,7 @@ class TeleportResponderTest {
         val runs = mutableListOf<TeleportKey>()
         val active = mutableSetOf<TeleportRuntimeScope>()
 
-        override fun activeConversationIds(agentId: String) =
-            active.filter { it.agentId == agentId }.map { it.conversationId }.toSet()
+        override fun activeConversations(scope: TeleportRuntimeScope): Set<TeleportRuntimeScope> = active
 
         override suspend fun outcomeOf(key: TeleportKey) = ledger[key]
 
@@ -50,7 +49,8 @@ class TeleportResponderTest {
     private class AfterTheMoveExecutor(private val known: TeleportKey, private val outcome: TeleportReady) : TeleportExecutor {
         override suspend fun outcomeOf(key: TeleportKey) = outcome.takeIf { key == known }
 
-        override fun activeConversationIds(agentId: String): Set<String> = error("unexpected busy check for $agentId")
+        override fun activeConversations(scope: TeleportRuntimeScope): Set<TeleportRuntimeScope> =
+            error("unexpected busy check for $scope")
 
         override suspend fun guaranteesFor(scope: TeleportRuntimeScope): TeleportGuarantees? = null
 
