@@ -1098,7 +1098,15 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     fn on_fenced(&mut self, from: core_proto::NodeId, report: core_placement::FencedReport) {
-        if self.holder.is_none() || !self.inner.membership.view().is_member(&from) {
+        if report.epoch.claimant != from {
+            return;
+        }
+        let view = self.inner.membership.view();
+        if self.holder.is_none()
+            || !view.has_capability(&self.me(), Capability::NODE_EXECUTE)
+            || !view.is_member(&from)
+        {
+            self.pending_fences.finish(report);
             return;
         }
         let judge = self.inner.judge();
@@ -1664,6 +1672,13 @@ impl<S: Store + 'static> Actor<S> {
 
     async fn on_tick(&mut self) {
         self.tick_moves().await;
+        // A failed store commit need not produce another LogChanged. Recheck one
+        // due report through the normal authorization path, outside a move.
+        if self.source.is_none()
+            && let Some(report) = self.pending_fences.retry_due(tokio::time::Instant::now())
+        {
+            self.on_fenced(report.epoch.claimant, report);
+        }
         if let Some(holder) = &self.holder
             && holder.checkpoint_due_ms.is_some_and(|t| t <= self.now())
         {

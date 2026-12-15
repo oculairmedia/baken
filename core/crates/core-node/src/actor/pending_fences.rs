@@ -1,21 +1,31 @@
 //! Bounded wait for a verified old holder's log segment (placement-v1 P-51).
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use core_log::{AgentLog, ClaimJudge, SignedEntry};
 use core_placement::fenced::{FencedAssessment, FencedReport, assess};
 use core_proto::crypto::NodeKey;
 use core_proto::{Epoch, NodeId};
-use core_store::{EntryHash, Store};
+use core_store::{EntryHash, Store, StoreError};
+use tokio::time::Instant;
 
 use super::fenced_projection::{Failure, recording_update};
 
 // An authenticated peer can still report an arbitrary missing head. Bound memory per agent.
 const MAX_PENDING: usize = 64;
+const STORE_RETRY: Duration = Duration::from_secs(5);
+
+#[derive(Clone, Copy)]
+enum Wait {
+    Payload(EntryHash),
+    RetryAt(Instant),
+    Recording,
+}
 
 /// Only a report from the authenticated claimant authorizes a retry. The store's
 /// divergence rows describe observed forks, including ones nobody has reported.
 #[derive(Default)]
-pub(super) struct PendingFences(BTreeMap<Epoch, (FencedReport, EntryHash)>);
+pub(super) struct PendingFences(BTreeMap<Epoch, (FencedReport, Wait)>);
 
 impl PendingFences {
     /// Reassess against the same snapshot that will receive the signed entries. A
@@ -73,23 +83,56 @@ impl PendingFences {
             }
             Ok(entries)
         });
-        if let Err(Failure::Missing(hash)) = result {
-            self.defer(report, hash);
-            return Ok(Vec::new());
+        match result {
+            Err(Failure::Missing(hash)) => self.defer(report, Wait::Payload(hash)),
+            Err(
+                Failure::Store(StoreError::Backend(_))
+                | Failure::Log(core_log::LogError::Store(StoreError::Backend(_))),
+            ) => {
+                self.defer(report, Wait::RetryAt(Instant::now() + STORE_RETRY));
+            }
+            terminal => {
+                self.finish(report);
+                return terminal;
+            }
         }
-        result
+        Ok(Vec::new())
     }
 
-    fn defer(&mut self, report: FencedReport, missing: EntryHash) {
+    // Only settle the exact authenticated report. A newer head may already be waiting.
+    pub(super) fn finish(&mut self, report: FencedReport) {
+        if self
+            .0
+            .get(&report.epoch)
+            .is_some_and(|(old, _)| *old == report)
+        {
+            self.0.remove(&report.epoch);
+        }
+    }
+
+    pub(super) fn retry_due(&mut self, now: Instant) -> Option<FencedReport> {
+        let (_, report, wait) = self
+            .0
+            .values_mut()
+            .filter_map(|(report, wait)| match *wait {
+                Wait::RetryAt(due) if due <= now => Some((due, *report, wait)),
+                _ => None,
+            })
+            .min_by_key(|(due, _, _)| *due)?;
+        *wait = Wait::Recording;
+        Some(report)
+    }
+
+    fn defer(&mut self, report: FencedReport, wait: Wait) {
         self.0
             .entry(report.epoch)
             .and_modify(|(old, waiting)| {
                 if old.head.seq < report.head.seq || old.head == report.head {
                     *old = report;
-                    *waiting = missing;
+                    *waiting = wait;
                 }
             })
-            .or_insert((report, missing));
+            .or_insert((report, wait));
         if self.0.len() > MAX_PENDING {
             self.0.pop_first();
         }
@@ -97,32 +140,40 @@ impl PendingFences {
 
     pub(super) fn ready_in(&mut self, store: &impl Store) -> Vec<FencedReport> {
         self.ready(|hash| {
-            store
-                .read(|txn| {
-                    let Some(entry) = txn.entry(hash)? else {
-                        return Ok(false);
-                    };
-                    Ok::<_, core_store::StoreError>(match entry.payload_state {
-                        core_store::PayloadState::Missing => false,
-                        core_store::PayloadState::Pruned => true,
-                        core_store::PayloadState::Stored => {
-                            txn.blob_len(&entry.payload_hash)?.is_some()
-                        }
-                    })
+            store.read(|txn| {
+                let Some(entry) = txn.entry(hash)? else {
+                    return Ok(false);
+                };
+                Ok::<_, core_store::StoreError>(match entry.payload_state {
+                    core_store::PayloadState::Missing => false,
+                    core_store::PayloadState::Pruned => true,
+                    core_store::PayloadState::Stored => {
+                        txn.blob_len(&entry.payload_hash)?.is_some()
+                    }
                 })
-                .unwrap_or(false)
+            })
         })
     }
 
-    fn ready(&mut self, mut complete: impl FnMut(&EntryHash) -> bool) -> Vec<FencedReport> {
+    fn ready(
+        &mut self,
+        mut complete: impl FnMut(&EntryHash) -> Result<bool, StoreError>,
+    ) -> Vec<FencedReport> {
         let mut ready = Vec::new();
-        self.0.retain(|_, (report, missing)| {
-            if complete(missing) {
-                ready.push(*report);
-                false
-            } else {
-                true
+        self.0.retain(|_, (report, wait)| {
+            let Wait::Payload(hash) = wait else {
+                return true;
+            };
+            match complete(hash) {
+                Ok(true) => {
+                    *wait = Wait::Recording;
+                    ready.push(*report);
+                }
+                Ok(false) => {}
+                Err(StoreError::Backend(_)) => *wait = Wait::RetryAt(Instant::now() + STORE_RETRY),
+                Err(_) => return false,
             }
+            true
         });
         ready
     }
@@ -149,7 +200,7 @@ mod tests {
                 hash: EntryHash::from_bytes([7; 32]),
             },
         };
-        pending.defer(report, report.head.hash);
+        pending.defer(report, Wait::Payload(report.head.hash));
         pending.defer(
             FencedReport {
                 head: Pos {
@@ -158,14 +209,17 @@ mod tests {
                 },
                 ..report
             },
-            EntryHash::from_bytes([6; 32]),
+            Wait::Payload(EntryHash::from_bytes([6; 32])),
         );
-        assert!(pending.ready(|_| false).is_empty());
+        assert!(pending.ready(|_| Ok(false)).is_empty());
         assert_eq!(
-            pending.ready(|hash| *hash == report.head.hash),
+            pending.ready(|hash| Ok(*hash == report.head.hash)),
             vec![report]
         );
-        assert!(pending.ready(|_| true).is_empty());
+        assert!(pending.ready(|_| Ok(true)).is_empty());
+        assert!(pending.0.contains_key(&report.epoch), "held until settled");
+        pending.finish(report);
+        assert!(pending.0.is_empty());
     }
 
     fn position(entry: &SignedEntry) -> Pos {
@@ -331,6 +385,113 @@ mod tests {
             Some("shared")
         );
         Ok(())
+    }
+
+    /// Fail after the closure has appended a divergence, before any changes commit.
+    struct FailedCommit<'a>(&'a MemoryStore);
+
+    impl Store for FailedCommit<'_> {
+        fn read<T, E: From<StoreError>>(
+            &self,
+            f: impl FnOnce(&dyn core_store::Txn) -> Result<T, E>,
+        ) -> Result<T, E> {
+            self.0.read(f)
+        }
+
+        fn write<T, E: From<StoreError>>(
+            &self,
+            f: impl FnOnce(&mut dyn core_store::Txn) -> Result<T, E>,
+        ) -> Result<T, E> {
+            self.0.write(|txn| {
+                f(txn)?;
+                Err(StoreError::Backend("commit failed".into()).into())
+            })
+        }
+
+        fn bindings(&self) -> &dyn core_store::BindingsStore {
+            self.0.bindings()
+        }
+
+        fn schema_version(&self) -> u32 {
+            self.0.schema_version()
+        }
+    }
+
+    #[test]
+    fn failed_commit_retries_the_authenticated_report_after_backoff() -> Result<(), Failure> {
+        let agent = AgentId::new("agent-retry");
+        let log = AgentLog::for_agent(&agent, &StructuralJudge);
+        let old = NodeKey::from_seed(&[1; 32]);
+        let holder = NodeKey::from_seed(&[2; 32]);
+        let fixture = delayed_blobs(&log, agent, &old, &holder)?;
+        let replica = &fixture.replica;
+        let report = fixture.report;
+        let mut pending = PendingFences::default();
+        let attempt = |queue: &mut PendingFences| {
+            queue.record(replica, &log, &holder, old.node_id(), report, 9)
+        };
+        assert!(attempt(&mut pending)?.is_empty());
+        for (entry, value) in [&fixture.prefix, &fixture.tail] {
+            replica.write(|txn| log.receive(txn, entry, &Incoming::Inline(value.encode())))?;
+        }
+        assert_eq!(pending.ready_in(replica), [report]);
+        let before = Instant::now();
+        let failed = pending.record(
+            &FailedCommit(replica),
+            &log,
+            &holder,
+            old.node_id(),
+            report,
+            8,
+        )?;
+        assert!(failed.is_empty());
+        let rows = replica.read(|txn| txn.divergences(&report.log_id))?;
+        assert_eq!(rows[0].recorded_entry, None);
+        assert!(pending.ready_in(replica).is_empty());
+        assert!(pending.retry_due(before).is_none());
+        let later = Instant::now() + STORE_RETRY;
+        assert_eq!(pending.retry_due(later), Some(report));
+        assert!(pending.retry_due(later).is_none());
+
+        // A second missing dependency replaces the backoff, even if it was
+        // available during the rolled-back attempt.
+        let prefix = fixture.prefix.0.hash();
+        replica.write(|txn| txn.set_payload_state(&prefix, PayloadState::Missing))?;
+        assert!(attempt(&mut pending)?.is_empty());
+        assert!(pending.ready_in(replica).is_empty());
+        assert!(pending.retry_due(later + STORE_RETRY).is_none());
+        replica.write(|txn| txn.set_payload_state(&prefix, PayloadState::Stored))?;
+        assert_eq!(pending.ready_in(replica), [report]);
+        assert_eq!(attempt(&mut pending)?.len(), 1);
+        assert!(pending.0.is_empty());
+        assert!(attempt(&mut pending)?.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn a_failed_read_retries_but_a_retired_report_stays_retired() {
+        let report = FencedReport {
+            log_id: LogId::from_bytes([1; 32]),
+            epoch: Epoch::genesis(NodeKey::from_seed(&[3; 32]).node_id()),
+            head: Pos {
+                seq: 4,
+                hash: EntryHash::from_bytes([4; 32]),
+            },
+        };
+        let mut pending = PendingFences::default();
+        pending.defer(report, Wait::Payload(report.head.hash));
+        assert!(
+            pending
+                .ready(|_| Err(StoreError::Backend("busy".into())))
+                .is_empty()
+        );
+        assert_eq!(
+            pending.retry_due(Instant::now() + STORE_RETRY),
+            Some(report)
+        );
+        pending.finish(report);
+        assert!(pending.retry_due(Instant::now() + STORE_RETRY).is_none());
+        assert!(pending.0.is_empty());
     }
 
     #[test]
