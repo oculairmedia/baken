@@ -93,8 +93,9 @@ internal class IrohWasmAppServerTransport private constructor(
         target: HostId,
         use: suspend CoroutineScope.(AppServerTransport, () -> Boolean) -> T?,
     ): T? {
-        val eligible = primaryHost == primary && target != primary && canLend
-        if (!eligible || revokeSibling != null || !live()) return null
+        val selected = primaryHost == primary && target != primary
+        val eligible = selected && canLend && revokeSibling == null
+        if (!eligible || !live()) return null
         var lost = false
         return try {
             coroutineScope {
@@ -135,8 +136,7 @@ internal class IrohWasmAppServerTransport private constructor(
         revokeSibling?.invoke()
     }
 
-    private fun live(): Boolean =
-        parentScope.isActive && connected.value && bridge.state() == IrohStreamState.CONNECTED
+    private fun live(): Boolean = parentScope.isActive && connected.value && bridge.state() == IrohStreamState.CONNECTED
 
     private suspend fun awaitDial(): Boolean = try {
         withTimeoutOrNull(30.seconds) {
