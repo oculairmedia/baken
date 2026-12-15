@@ -23,7 +23,15 @@ private class NodeMoveCheck : CliktCommand(name = "move-check") {
         val out = File(env("OUT")).apply { mkdirs() }
         val record = out.resolve("record.json")
         require(!record.exists()) { "Choose a fresh output directory" }
-        val driver = MoveCheckDriver(host(first, "A"), host(second, "B"), MoveReport(record))
+        val source = host(first, "A")
+        val pairedTurn = if (stage == "1" && System.getenv("BAKEN_MOVE_CHECK_PAIRED_TURN") == "1") {
+            check(System.getenv("GITHUB_ACTIONS") == "true")
+            PrepareMoveCheck.requireScratchHosts(File(env("ROOT")), first, second)
+            source::pairedTurn
+        } else {
+            null
+        }
+        val driver = MoveCheckDriver(source, host(second, "B"), MoveReport(record), pairedTurn)
         if (!runBlocking { driver.run() }) throw ProgramResult(1)
     }
 

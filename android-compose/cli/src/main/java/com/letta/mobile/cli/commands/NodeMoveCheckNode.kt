@@ -87,6 +87,11 @@ internal class LiveMoveHost(
         dial.send(scratch, text, expectRefusal = false)
     }
 
+    suspend fun pairedTurn(scratch: Scratch, text: String) {
+        check(created == scratch.agent && scratch.name == name && scratch.conversation.isNotBlank())
+        dial.pairedTurn(scratch, text)
+    }
+
     override suspend fun refusal(scratch: Scratch) = dial.send(scratch, "Check previous writer", expectRefusal = true)
 
     override suspend fun remember(scratch: Scratch, value: String) {
