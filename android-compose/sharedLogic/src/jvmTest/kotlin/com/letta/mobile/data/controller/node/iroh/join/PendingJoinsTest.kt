@@ -23,6 +23,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -246,6 +248,56 @@ class PendingJoinsTest {
         assertEquals(JoinRefusalCode.BUSY, refusal { joins.admit(extra, admin) }())
         assertTrue(joins.cancel(first.pendingId, admin.nodeId))
         assertTrue(joins.cancel(otherStarted.pendingId, admin.nodeId))
+        assertEquals(0, joins.waiting)
+    }
+
+    @Test
+    fun aStalledDialExpiresAndFreesBothReservedSlots() = runTest {
+        val host = host()
+        var attempts = 0
+        val dialer = JoinDialer {
+            attempts++
+            if (attempts <= PendingJoins.MAX_PER_APPROVER) awaitCancellation()
+            error("fresh dial reached")
+        }
+        val joins = PendingJoins(dialer, host.pairing, { JoinFixtures.host }, backgroundScope, { nowMs + testScheduler.currentTime })
+        val stalled = List(PendingJoins.MAX_PER_APPROVER) { index ->
+            async(start = CoroutineStart.UNDISPATCHED) {
+                refusal { joins.admit(link(fresh(JoinFixtures.browser, index)), admin) }()
+            }
+        }
+        val extra = link(fresh(JoinFixtures.browser, PendingJoins.MAX_PER_APPROVER))
+        advanceTimeBy(JoinPolicy.PENDING_TTL_SEC * 1_000 - 1)
+        assertEquals(JoinRefusalCode.BUSY, refusal { joins.admit(extra, admin) }())
+        advanceTimeBy(1)
+        runCurrent()
+        stalled.forEach { assertEquals(JoinRefusalCode.EXPIRED, it.await()) }
+        assertEquals(0, joins.waiting)
+        assertEquals(JoinRefusalCode.UNREACHABLE, refusal { joins.admit(extra, admin) }())
+        assertEquals(PendingJoins.MAX_PER_APPROVER + 1, attempts)
+    }
+
+    @Test
+    fun aSlowDialDoesNotGiveWelcomeAnotherFullDeadline() = runTest {
+        val host = host()
+        val lifetime = JoinPolicy.PENDING_TTL_SEC * 1_000
+        var closes = 0
+        val dialer = JoinDialer { browser ->
+            delay(lifetime - 1)
+            object : JoinChannel {
+                override val remote = browser
+                override suspend fun send(frame: String): Unit = awaitCancellation()
+                override suspend fun receive(): String? = error("no pending entry")
+                override suspend fun close() { closes++ }
+            }
+        }
+        val joins = PendingJoins(dialer, host.pairing, { JoinFixtures.host }, backgroundScope, { nowMs + testScheduler.currentTime })
+        val result = async(start = CoroutineStart.UNDISPATCHED) { refusal { joins.admit(link(), admin) }() }
+        advanceTimeBy(lifetime)
+        runCurrent()
+        assertTrue(result.isCompleted)
+        assertEquals(JoinRefusalCode.EXPIRED, result.await())
+        assertEquals(1, closes)
         assertEquals(0, joins.waiting)
     }
 
