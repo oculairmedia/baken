@@ -2,13 +2,16 @@
 
 mod common;
 
-use common::{agent, genesis_payload, key, node};
-use core_log::payload::Checkpoint;
+use common::{agent, epoch, genesis_payload, key, node};
+use core_log::hashes::payload_hash;
+use core_log::payload::{Checkpoint, kind};
 use core_log::prune::{FeedRetention, prune};
 use core_log::teleport::{ABORTED, HANDOFF, Handoff, Record, Replay};
-use core_log::{AgentLog, LogError, Payload, Pos, StructuralJudge};
+use core_log::{
+    AgentLog, EntryHeader, HeaderError, LogError, Payload, Pos, SignedEntry, StructuralJudge,
+};
 use core_proto::{AgentId, Epoch};
-use core_store::{MemoryStore, Store};
+use core_store::{MemoryStore, PayloadState, Store, StoredEntry};
 use serde_json::Value;
 
 const VECTORS: &str =
@@ -69,15 +72,19 @@ fn lookup(store: &MemoryStore) -> Option<Replay> {
         .expect("history")
 }
 
-fn checkpoint(store: &MemoryStore) -> Pos {
-    let payload = Payload::Checkpoint(Checkpoint {
+fn checkpoint_payload() -> Payload {
+    Payload::Checkpoint(Checkpoint {
         manifest: vec![],
         refs: vec![],
         feed_heads: vec![],
         store_format: 1,
         runtime_parity: "p".into(),
         h1_violations: vec![],
-    });
+    })
+}
+
+fn checkpoint(store: &MemoryStore) -> Pos {
+    let payload = checkpoint_payload();
     let entry = store
         .write(|txn| log().append(txn, &key(1), &payload, 3))
         .expect("checkpoint");
@@ -164,6 +171,75 @@ fn only_a_seal_to_the_intended_target_settles_a_remote_handoff() {
             destination == 2
         );
     }
+}
+
+#[test]
+fn a_seal_to_the_right_device_at_the_wrong_epoch_does_not_settle() {
+    for number in [1, 3] {
+        let store = source();
+        append(&store, &record(Some(2))).expect("handoff");
+        let pos = checkpoint(&store);
+        store
+            .write(|txn| log().seal(txn, &key(1), Some(epoch(number, 2)), pos, 4))
+            .expect("seal");
+        assert!(matches!(lookup(&store), Some(Replay::Pending(_))));
+    }
+}
+
+// Load the checkpoint directly so the stored evidence can disagree with what
+// was signed, while the real holder still seals the original checkpoint hash.
+fn replay_checkpoint(
+    bytes: &[u8],
+    damage: impl FnOnce(&mut StoredEntry, &mut Option<Vec<u8>>),
+) -> Result<Option<Replay>, LogError> {
+    let store = source();
+    let handoff = append(&store, &record(Some(2))).expect("handoff");
+    let header = EntryHeader {
+        seq: handoff.header().seq + 1,
+        prev: handoff.hash(),
+        kind: kind::CHECKPOINT,
+        ts_ms: 3,
+        payload_len: bytes.len() as u64,
+        payload_hash: payload_hash(bytes),
+        ..*handoff.header()
+    };
+    let signed = SignedEntry::sign(header, &key(1)).expect("signed checkpoint");
+    let pos = Pos {
+        seq: header.seq,
+        hash: signed.hash(),
+    };
+    let mut row = signed.to_stored(PayloadState::Missing);
+    let mut payload = Some(bytes.to_vec());
+    damage(&mut row, &mut payload);
+    store
+        .write(|txn| txn.append_canonical(&row, payload.as_deref()))
+        .expect("checkpoint row");
+    store
+        .write(|txn| log().seal(txn, &key(1), Some(epoch(2, 2)), pos, 4))
+        .expect("seal");
+    store.read(|txn| log().teleport_replay(txn, "conv-c1", "tp-shared"))
+}
+
+#[test]
+fn a_valid_seal_cannot_vouch_for_a_corrupt_checkpoint_signature() {
+    let bytes = checkpoint_payload().encode();
+    let replay = replay_checkpoint(&bytes, |row, _| row.signature[0] ^= 1);
+    assert!(matches!(
+        replay,
+        Err(LogError::Header(HeaderError::BadSignature))
+    ));
+}
+
+#[test]
+fn a_sealed_checkpoint_needs_its_original_decodable_payload() {
+    let bytes = checkpoint_payload().encode();
+    let missing = replay_checkpoint(&bytes, |_, payload| *payload = None);
+    assert!(matches!(missing, Err(LogError::PayloadMismatch)));
+    let changed = replay_checkpoint(&bytes, |_, payload| payload.as_mut().unwrap()[0] ^= 1);
+    assert!(matches!(changed, Err(LogError::PayloadMismatch)));
+    // A correctly signed empty BCBOR map is not a checkpoint.
+    let malformed = replay_checkpoint(&[0xa0], |_, _| {});
+    assert!(matches!(malformed, Err(LogError::Payload(_))));
 }
 
 #[test]

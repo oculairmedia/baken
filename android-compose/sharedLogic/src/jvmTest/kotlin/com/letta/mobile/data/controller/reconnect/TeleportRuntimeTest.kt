@@ -185,11 +185,11 @@ class TeleportRuntimeTest {
         val state = MutableStateFlow<AppServerConnectionState>(AppServerConnectionState.Ready)
         val generation = AppServerClientGeneration(socket.client, state) { }
         val reconnecting = ReconnectingAppServerClient(connect = { generation })
-        assertNull(reconnecting.teleportRuntime(1.seconds))
+        assertNull(reconnecting.teleportRuntime(1.seconds) { true })
         val job = reconnecting.start(backgroundScope)
         try {
             reconnecting.state.first { it is ReconnectingClientState.Ready }
-            val bound = checkNotNull(reconnecting.teleportRuntime(1.seconds))
+            val bound = checkNotNull(reconnecting.teleportRuntime(1.seconds) { true })
             socket.reply = { command ->
                 emit(response(command, arm = true, accepted = true))
                 state.value = AppServerConnectionState.Failed(terminal = true, reason = null)
@@ -200,6 +200,33 @@ class TeleportRuntimeTest {
             assertEquals("runtime_start", socket.sent.single().text("type"))
             assertFailsWith<IllegalStateException> { bound.request(request) }
             assertEquals(1, socket.sent.size)
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun losingProcessOwnershipWithdrawsAQueuedWriteEvenWhenTheSocketIsReady() = runTest {
+        val socket = RuntimeSocket()
+        val state = MutableStateFlow<AppServerConnectionState>(AppServerConnectionState.Ready)
+        val generation = AppServerClientGeneration(socket.client, state) { }
+        val reconnecting = ReconnectingAppServerClient(connect = { generation })
+        val job = reconnecting.start(backgroundScope)
+        try {
+            reconnecting.state.first { it is ReconnectingClientState.Ready }
+            var owned = true
+            val pin = checkNotNull(reconnecting.teleportRuntime(1.seconds) { owned })
+            val queued = CompletableDeferred<() -> String?>()
+            socket.hold = queued
+            val call = async { pin.request(request) }
+            val encode = queued.await()
+            owned = false
+            assertTrue(call.isActive)
+            assertNull(encode())
+            assertNull(reconnecting.teleportRuntime(1.seconds) { owned })
+            assertFailsWith<IllegalStateException> { pin.request(request) }
+            call.cancelAndJoin()
+            assertTrue(socket.sent.isEmpty())
         } finally {
             job.cancelAndJoin()
         }

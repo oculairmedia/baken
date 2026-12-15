@@ -84,6 +84,53 @@ class LocalAppServerHostTest {
     }
 
     @Test
+    fun releasedLeaseLosesItsChildEvenWhileAnotherOwnerKeepsItRunning() = hosted { f ->
+        val first = f.host.acquire()
+        val other = f.host.acquire()
+        assertEquals(17L, LocalAppServerHost.activeProcessId(first))
+        first.close()
+        assertNull(LocalAppServerHost.activeProcessId(first))
+        assertEquals(17L, LocalAppServerHost.activeProcessId(other))
+        assertTrue(f.latest.isAlive)
+        f.host.close()
+        assertNull(LocalAppServerHost.activeProcessId(other))
+    }
+
+    @Test
+    fun replacingADeadChildCannotRebindItsLeaseEvenWhenThePidIsRecycled() = hosted { f ->
+        val original = f.host.acquire()
+        val pid = LocalAppServerHost.activeProcessId(original)
+        assertEquals(17L, pid)
+        val dead = f.latest
+        dead.alive = false
+        assertNull(LocalAppServerHost.activeProcessId(original))
+
+        val replacement = f.host.acquire()
+        assertEquals(2, f.launches.size)
+        assertEquals(pid, LocalAppServerHost.activeProcessId(replacement))
+        // Even a stale liveness probe reporting the recycled PID as alive cannot reclaim this lease.
+        dead.alive = true
+        assertNull(LocalAppServerHost.activeProcessId(original))
+    }
+
+    @Test
+    fun missingAndInvalidProcessIdentitiesCannotProveOwnership() = hosted { f ->
+        val lease = f.host.acquire()
+        for (invalid in listOf(null, 0L, -1L)) {
+            f.latest.processId = invalid
+            assertNull(LocalAppServerHost.activeProcessId(lease))
+        }
+    }
+
+    @Test
+    fun singleLaunchCannotActAsAnIndependentChildEvenWithAPid() = hosted(singleLaunch = true) { f ->
+        val lease = f.host.acquire()
+        assertTrue(f.latest.isAlive)
+        assertEquals(17L, f.latest.processId)
+        assertNull(LocalAppServerHost.activeProcessId(lease))
+    }
+
+    @Test
     fun earlyExitIsReportedAndHostStaysRestartable() = hosted { f ->
         f.failNextStart = 23
 
@@ -565,7 +612,8 @@ class LocalAppServerHostTest {
      * [stdoutLines] null = a server that never writes or closes stdout; [exitCode] set = one that
      * has already exited.
      */
-    private class FakeProcess(stdoutLines: List<String>?, exitCode: Int? = null) : LocalAppServerProcess {
+    private class FakeProcess(stdoutLines: List<String>?, exitCode: Int? = null) : LocalAppServerChild {
+        override var processId: Long? = 17L
         private val exit = CompletableDeferred<Int?>()
         private val stderrLines = Channel<String>(Channel.UNLIMITED)
         private val stdoutChannel = Channel<String>(Channel.UNLIMITED)

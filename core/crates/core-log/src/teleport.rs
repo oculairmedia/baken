@@ -3,7 +3,7 @@
 
 use core_proto::bcbor;
 use core_proto::crypto::NodeKey;
-use core_proto::{AgentId, NodeId};
+use core_proto::{AgentId, Epoch, NodeId};
 use core_store::{LogId, LogStore, PayloadState, StoredEntry};
 use serde_json::Value;
 
@@ -247,9 +247,22 @@ fn replay_at<S: LogStore + ?Sized>(
     record.replay(store, entry, following).map(Some)
 }
 
-fn follows(entry: &StoredEntry, previous: &StoredEntry, expected_kind: u16) -> bool {
-    let linked = entry.prev == previous.entry_hash && entry.epoch == previous.epoch;
-    entry.kind == expected_kind && linked
+fn verified_successor<S: LogStore + ?Sized>(
+    store: &S,
+    previous: &StoredEntry,
+    entry: &StoredEntry,
+) -> Result<Payload, LogError> {
+    if entry.log_id != previous.log_id
+        || entry.epoch != previous.epoch
+        || entry.prev != previous.entry_hash
+        || previous.seq.checked_add(1) != Some(entry.seq)
+    {
+        return Err(LogError::ChainMismatch(
+            "broken teleport commit chain".into(),
+        ));
+    }
+    let bytes = verified_bytes(store, entry)?;
+    Ok(Payload::decode(entry.kind, &bytes)?)
 }
 
 fn committed<S: LogStore + ?Sized>(
@@ -261,20 +274,31 @@ fn committed<S: LogStore + ?Sized>(
     let [checkpoint, seal, ..] = following else {
         return Ok(false);
     };
-    if !follows(checkpoint, handoff, kind::CHECKPOINT)
-        || !follows(seal, checkpoint, kind::EPOCH_SEAL)
-    {
+    if checkpoint.kind != kind::CHECKPOINT || seal.kind != kind::EPOCH_SEAL {
         return Ok(false);
     }
-    let bytes = verified_bytes(store, seal)?;
-    let Payload::EpochSeal(value) = Payload::decode(seal.kind, &bytes)? else {
+    let Payload::Checkpoint(_) = verified_successor(store, handoff, checkpoint)? else {
+        return Err(LogError::PayloadMismatch);
+    };
+    let Payload::EpochSeal(value) = verified_successor(store, checkpoint, seal)? else {
         return Err(LogError::PayloadMismatch);
     };
     let expected = Pos {
         seq: checkpoint.seq,
         hash: checkpoint.entry_hash,
     };
-    Ok(value.checkpoint == expected && value.next_epoch.is_some_and(|e| e.claimant == target))
+    // F4 made the active epoch the source's maximum at prepare. Replay can run on
+    // a replica whose own maximum has already advanced beyond the P-31 proposal.
+    let next = Epoch {
+        n: handoff
+            .epoch
+            .n
+            .checked_add(1)
+            .filter(|n| *n <= crate::EPOCH_N_LIMIT)
+            .ok_or_else(invalid)?,
+        claimant: target,
+    };
+    Ok(value.checkpoint == expected && value.next_epoch == Some(next))
 }
 
 impl<J: ClaimJudge + ?Sized> AgentLog<'_, J> {
@@ -335,12 +359,10 @@ mod tests {
     use crate::{EntryHeader, LogError, SignedEntry};
     use core_proto::crypto::NodeKey;
     use core_proto::{AgentId, Epoch};
-    use core_store::{EntryHash, PayloadState};
+    use core_store::{EntryHash, MemoryStore, PayloadState, Store};
 
-    #[test]
-    fn equal_length_replacement_is_not_signed_content() {
-        let key = NodeKey::from_seed(&[1; 32]);
-        let header = EntryHeader {
+    fn seal_header(key: &NodeKey) -> EntryHeader {
+        EntryHeader {
             log_id: log_id(&AgentId::new("agent-a")),
             epoch: Epoch {
                 n: 1,
@@ -353,7 +375,54 @@ mod tests {
             ts_ms: 2,
             payload_len: 3,
             payload_hash: payload_hash(b"one"),
+        }
+    }
+
+    #[test]
+    fn matching_previous_hash_requires_the_same_log_epoch_and_next_sequence() {
+        let key = NodeKey::from_seed(&[1; 32]);
+        let header = seal_header(&key);
+        let checkpoint = SignedEntry::sign(
+            EntryHeader {
+                kind: kind::CHECKPOINT,
+                ..header
+            },
+            &key,
+        )
+        .unwrap()
+        .to_stored(PayloadState::Stored);
+        let next = EntryHeader {
+            prev: checkpoint.entry_hash,
+            seq: checkpoint.seq + 1,
+            ..header
         };
+        let store = MemoryStore::new();
+        for invalid in [
+            EntryHeader {
+                log_id: log_id(&AgentId::new("agent-b")),
+                ..next
+            },
+            EntryHeader {
+                epoch: next.epoch.next(key.node_id()),
+                ..next
+            },
+            EntryHeader {
+                seq: next.seq + 1,
+                ..next
+            },
+        ] {
+            let seal = SignedEntry::sign(invalid, &key)
+                .unwrap()
+                .to_stored(PayloadState::Stored);
+            let replay = store.read(|txn| super::verified_successor(txn, &checkpoint, &seal));
+            assert!(matches!(replay, Err(LogError::ChainMismatch(_))));
+        }
+    }
+
+    #[test]
+    fn equal_length_replacement_is_not_signed_content() {
+        let key = NodeKey::from_seed(&[1; 32]);
+        let header = seal_header(&key);
         let entry = SignedEntry::sign(header, &key)
             .expect("signed header")
             .to_stored(PayloadState::Stored);

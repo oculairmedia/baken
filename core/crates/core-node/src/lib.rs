@@ -29,6 +29,7 @@ pub mod host;
 pub mod info;
 pub mod membership;
 mod node;
+mod teleport;
 pub mod wire;
 
 pub use actor::{AgentHandle, FeedEntry};

@@ -197,14 +197,14 @@ class ReconnectingAppServerClient(
     private val connectionEpochSeq = kotlinx.atomicfu.atomic(0L)
 
     /** Pin the runtime lane once. A handoff may never follow this client's next socket. */
-    internal fun teleportRuntime(timeout: Duration): TeleportRuntime? {
+    internal fun teleportRuntime(timeout: Duration, ownsProcess: () -> Boolean): TeleportRuntime? {
         val ready = _state.value as? ReconnectingClientState.Ready ?: return null
         val generation = current ?: return null
         val client = generation.client as? DefaultAppServerClient ?: return null
         // Pipe stamps include failed recoveries. The public ready epoch counts only successes.
         val stamp = pipeGenerationSeq.value - 1
         return client.teleportRuntime(stamp, timeout) {
-            current === generation && _state.value === ready && generation.connectionState.value.isReady
+            current === generation && _state.value === ready && generation.connectionState.value.isReady && ownsProcess()
         }
     }
 

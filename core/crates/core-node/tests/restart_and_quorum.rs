@@ -664,3 +664,70 @@ async fn an_unknown_runtime_parity_does_not_match_for_failover() {
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn replay_is_available_before_a_restarting_holder_can_write() {
+    use core_log::teleport::{Record, Replay};
+    use core_proto::ConversationId;
+
+    let temp = tempfile::tempdir().expect("tempdir");
+    let policy = Cbor::Map(BTreeMap::from([(5, quorum_of_three())]));
+    let cluster = Cluster::new(temp.path(), Some(policy));
+    let first = cluster.start(1, None).await;
+    let agent = create_on(&first, &fixture()).await;
+    let store = Arc::clone(&first.store);
+    first.node.shutdown().await;
+
+    // The last durable write before the crash was the H-2 reply. Whitespace is significant
+    // here because a later reader must return the original bytes, not a reconstructed reply.
+    let conversation = ConversationId::new("conv-test");
+    let mut ready = serde_json::json!({
+        "type": "teleport_ready", "teleport_id": "attempt",
+        "runtime": {"agent_id": agent.as_str(), "conversation_id": conversation.as_str()},
+        "success": false, "error": "verify_failed", "active_turn": false, "client_preferences": {}
+    })
+    .to_string();
+    ready.push('\n');
+    let aborted = Record {
+        conversation_id: conversation.as_str().into(),
+        teleport_id: "attempt".into(),
+        ready,
+        handoff: None,
+    };
+    let membership = view(cluster.constellation, &cluster.ops);
+    let judge = MembershipJudge::new(&membership, Some(&agent));
+    let log = AgentLog::for_agent(&agent, &judge);
+    store
+        .write(|txn| log.append_teleport(txn, &key(1), &aborted, 1_764_300_000_000))
+        .expect("signed abort");
+
+    // No other voters are connected. Replay must neither wait for them nor wake the host.
+    let restarted = cluster.start(1, Some(store)).await;
+    let node = &restarted.node;
+    let prior = tip(&restarted, &agent).expect("tip");
+    let result = node
+        .teleport_replay(&agent, &conversation, "attempt")
+        .expect("read");
+    let Some(Replay::Settled(found)) = result else {
+        panic!("lost the abort at restart")
+    };
+    assert_eq!(found.ready, aborted.ready);
+    assert!(found.handoff.is_none());
+    assert!(
+        node.teleport_replay(&agent, &conversation, "fresh")
+            .expect("unseen")
+            .is_none()
+    );
+    assert!(
+        node.teleport_replay(&agent, &ConversationId::new("other"), "attempt")
+            .expect("other")
+            .is_none()
+    );
+    assert!(matches!(
+        node.teleport_replay(&agent, &conversation, " "),
+        Err(NodeError::Refused(_))
+    ));
+    assert_eq!(tip(&restarted, &agent), Some(prior));
+    assert!(!restarted.host.started());
+    restarted.node.shutdown().await;
+}

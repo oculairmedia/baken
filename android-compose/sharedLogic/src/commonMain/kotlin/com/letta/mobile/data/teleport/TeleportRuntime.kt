@@ -74,13 +74,14 @@ internal class TeleportRuntime(
 
     /**
      * Pre-arm a different process. On admission return the exact payload for the outcome ledger.
-     * Only an explicit refusal returns null.
+     * A runtime refusal or withdrawn permission before the input is sent returns null.
      * A lost acknowledgement throws: the target may already be running the continuation.
      */
     suspend fun continueOnTarget(
         request: TeleportRequest,
         ready: TeleportReady,
         source: TeleportSource,
+        admit: () -> Boolean = { true },
     ): String? = withTimeout(minOf(timeout, 60.seconds)) {
         request.key.requireNamedScope()
         require(ready.success && source.deviceId.isNotBlank() && source.connectionName.isNotBlank())
@@ -91,7 +92,8 @@ internal class TeleportRuntime(
             it.responseTo(start, "runtime_start_response", ready) &&
                 (it.matchesScope(ready.runtime) || (it["success"] == JsonPrimitive(false) && "runtime" !in it))
         }
-        if (!response.confirmed("success")) return@withTimeout null
+        // A client can still abort while runtime_start is in flight. The input is the point of no return.
+        if (!response.confirmed("success") || !admit()) return@withTimeout null
         val input = ready.continueInput(nextId(), source)
         val receipt = exchange(input) {
             it.responseTo(input, "input_accepted", ready) && it.matchesScope(ready.runtime)
