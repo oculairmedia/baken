@@ -131,7 +131,7 @@ class SessionManagerTest {
                 if (graph.capturedConfig == middle) settings.activeConfigState.value = last
             }
         }
-        val manager = SessionManager(settings, racing, backgroundScope)
+        val manager = SessionManager(settings, racing, managerScope = backgroundScope)
         runCurrent()
         settings.activeConfigState.value = middle
         runCurrent()
@@ -147,11 +147,13 @@ class SessionManagerTest {
             settingsRepository = settings
             graphParentScope = { backgroundScope }
         }
-        val manager = SessionManager(settings, factory, backgroundScope)
+        val manager = SessionManager(settings, factory, managerScope = backgroundScope)
         runCurrent()
         val graph = manager.current
         settings.activeConfigState.value = null
         assertTrue(!manager.isBound(graph))
+        // The settings check rejects the old graph before the scheduled rebuild runs.
+        assertTrue(manager.current === graph)
         runCurrent()
         assertNotEquals(graph.id, manager.current.id)
         assertTrue(graph.scope.coroutineContext.job.isCancelled)

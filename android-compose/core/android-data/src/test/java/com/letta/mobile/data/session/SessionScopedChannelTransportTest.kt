@@ -170,7 +170,7 @@ class SessionScopedChannelTransportTest {
                 every { graph.channelTransport } returns transport
             }
         }
-        val manager = SessionManager(settings, factory, backgroundScope)
+        val manager = SessionManager(settings, factory, managerScope = backgroundScope)
         return SessionScopedChannelTransport(manager, backgroundScope, FrameCollectorOverflowReconciler { _, _ ->
             RecentMessagesReconcileOutcome.Applied(0)
         })
