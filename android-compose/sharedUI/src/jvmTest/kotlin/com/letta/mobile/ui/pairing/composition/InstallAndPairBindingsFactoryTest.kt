@@ -10,6 +10,7 @@ import com.letta.mobile.data.pairing.QrModules
 import com.letta.mobile.data.pairing.RedeemOutcome
 import com.letta.mobile.data.pairing.composition.PairingNetwork
 import com.letta.mobile.data.pairing.composition.PairingPorts
+import com.letta.mobile.data.pairing.confirmed.ConfirmedHostSession
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import com.letta.mobile.ui.pairing.AgentChoice
 import kotlinx.coroutines.test.runTest
@@ -21,7 +22,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 
-/** letta-mobile-wisqe.1: every slot of the install-and-pair card is bound from the platform's ports. */
+/** Every slot of the install-and-pair card is bound from the platform's ports. */
 @OptIn(ExperimentalEncodingApi::class)
 class InstallAndPairBindingsFactoryTest {
     private val nodeId = "ab".repeat(30) + "cdef"
@@ -42,6 +43,7 @@ class InstallAndPairBindingsFactoryTest {
             override fun nodeIdOf(secretKey: ByteArray): String = "self-${secretKey.single()}"
         }
         override val hostStore = PairedHostStore { saved += it }
+        override val confirmedHosts = ConfirmedHostSession()
         override val deviceName = "laptop"
         override val adminRpc = AdminRpcInvoker { _, _ -> null }
         override val qrEncoder = QrEncoder { QrModules(1) { _, _ -> true } }

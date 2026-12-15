@@ -56,6 +56,7 @@ internal data class DesktopIrohLink(
 /** The desktop shell's long-lived services: config, session graph, transports and controllers. */
 internal data class DesktopShellCore(
     val bootstrap: DesktopConfigBootstrap,
+    val confirmedHosts: com.letta.mobile.data.pairing.confirmed.ConfirmedHostSession,
     /** Follows transport publishes too, which rebuild the graph without going through applyConfig. */
     val sessionGraph: State<SharedSessionRepositoryGraph>,
     val layout: DesktopShellLayout,
@@ -120,6 +121,7 @@ internal fun rememberDesktopShellCore(): DesktopShellCore {
     DesktopLocalRuntimeLifecycleEffect(chatController = chatController)
     return DesktopShellCore(
         bootstrap = bootstrap,
+        confirmedHosts = remember(bootstrap.secureSettingsStore) { com.letta.mobile.data.pairing.confirmed.ConfirmedHostSession() },
         sessionGraph = sessionGraph,
         layout = layout,
         chatScope = chatScope,
