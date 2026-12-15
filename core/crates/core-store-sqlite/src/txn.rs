@@ -1,5 +1,7 @@
 //! One transaction over the node database: the [`core_store`] area traits as SQL.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use core_proto::{AgentId, ConversationId, Epoch, NodeId};
 use core_store::kv::KvEntry;
 use core_store::log::check_promise;
@@ -845,6 +847,38 @@ impl FeedJournal for SqliteTxn<'_> {
                 })
             },
         )
+    }
+
+    fn feed_rows_by_entry(
+        &self,
+        entries: &BTreeSet<EntryHash>,
+    ) -> Result<BTreeMap<EntryHash, FeedRow>, StoreError> {
+        let mut found = BTreeMap::new();
+        if entries.is_empty() {
+            return Ok(found);
+        }
+        // The primary key is (conversation_id, feed_seq). Stream the table once
+        // for the whole batch, retaining only matches and checking for duplicates.
+        let mut statement = self
+            .connection
+            .prepare_cached("SELECT entry_hash, conversation_id, feed_seq FROM feed_row")
+            .sql()?;
+        let mut rows = statement.query([]).sql()?;
+        while let Some(row) = rows.next().sql()? {
+            let hash = EntryHash::from_bytes(bytes(row, 0)?);
+            if !entries.contains(&hash) {
+                continue;
+            }
+            let mapping = FeedRow {
+                conversation_id: ConversationId::new(row.get::<_, String>(1).sql()?),
+                feed_seq: uint(row, 2)?,
+                entry_hash: hash,
+            };
+            if found.insert(hash, mapping).is_some() {
+                return Err(StoreError::Corrupt("ambiguous feed entry mapping".into()));
+            }
+        }
+        Ok(found)
     }
 
     fn feed_head(&self, conversation_id: &ConversationId) -> Result<Option<u64>, StoreError> {
