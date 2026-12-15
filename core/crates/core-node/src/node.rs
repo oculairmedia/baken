@@ -1166,6 +1166,17 @@ struct SessionHandler<S> {
     inner: Arc<Inner<S>>,
 }
 
+fn authenticate_session(accepted: &AcceptedLink, auth: core_proto::frames::Auth) -> AuthResponse {
+    let Some(request_id) = auth.request_id else {
+        accepted.link.on_peer_capabilities(&[]);
+        return AuthResponse::refused(None, core_proto::auth::AuthErrorCode::RequestIdRequired);
+    };
+    accepted
+        .link
+        .on_peer_capabilities(auth.capabilities.as_deref().unwrap_or_default());
+    AuthResponse::accepted(request_id, Vec::new(), Pairing::NotReported)
+}
+
 impl<S: Store + 'static> SessionHandler<S> {
     fn admin(&self, frame: &core_proto::frames::AdminRpc) -> AdminRpcResponse {
         let request_id = frame
@@ -1214,22 +1225,8 @@ impl<S: Store + 'static> SessionHandler<S> {
             let reply = match ControlFrame::parse(frame.as_str()) {
                 Err(error) => ControlFrame::Error(ErrorFrame::parse_failure(error.diagnostic())),
                 Ok(ControlFrame::Auth(auth)) => {
-                    let response = match auth.request_id {
-                        None => AuthResponse::refused(
-                            None,
-                            core_proto::auth::AuthErrorCode::RequestIdRequired,
-                        ),
-                        Some(request_id) => {
-                            AuthResponse::accepted(request_id, Vec::new(), Pairing::NotReported)
-                        }
-                    };
+                    let response = authenticate_session(&accepted, auth);
                     authenticated = response.success;
-                    let advertised = auth.capabilities.as_deref().unwrap_or_default();
-                    accepted.link.on_peer_capabilities(if authenticated {
-                        advertised
-                    } else {
-                        &[]
-                    });
                     ControlFrame::AuthResponse(response)
                 }
                 Ok(other) if !authenticated => ControlFrame::Error(ErrorFrame::unauthorized(

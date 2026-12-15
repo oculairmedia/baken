@@ -69,17 +69,22 @@ async fn a_member_finds_a_document_over_iroh_and_a_stranger_is_refused() {
     let _dialer = b
         .dial(Arc::new(b_endpoint.carrier()), a_endpoint.addr())
         .expect("dial");
+    // A local handle can precede the first Automerge change. Wait for the document
+    // under the same deadline and verify the exact snapshot we observed.
     let found = tokio::time::timeout(Duration::from_secs(20), async {
         loop {
-            if let Ok(Some(_)) = b.find(&url).await {
-                break;
+            if let Ok(view) = b.canonical(&url).await
+                && view.get("agentId").is_some()
+            {
+                break view;
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
     })
-    .await;
-    assert!(found.is_ok(), "b found the agent doc over iroh");
-    assert_eq!(b.canonical(&url).await.expect("view")["agentId"], "agent-a");
+    .await
+    .expect("b found the agent doc over iroh");
+    assert_eq!(found["agentId"], "agent-a");
+    assert_eq!(found, a.canonical(&url).await.expect("source document"));
 
     // A stranger is closed by the connection hook before any handler runs.
     let stranger = IrohNode::bind(IrohConfig::loopback([9; 32]), Protocols::none())
