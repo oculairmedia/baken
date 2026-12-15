@@ -39,7 +39,7 @@ use crate::blob::{BlobHandler, Blobs};
 use crate::clock::NodeClock;
 use crate::host::{RuntimeError, RuntimeHost};
 use crate::info::{NodeInfo, node_info, runtime_parity};
-use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply, Received};
+use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply};
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
 /// Why a node operation failed.
@@ -448,18 +448,26 @@ impl<S: Store + 'static> Inner<S> {
             SessionEvent::Stored { log_id, .. } | SessionEvent::Evaluated { log_id, .. } => {
                 self.actor(*log_id).send(Command::LogChanged);
             }
-            SessionEvent::MembershipDiffers => self.push_members(peer),
+            SessionEvent::MembershipDiffers => self.push_members(peer, MemberStatus::Active),
             _ => {}
         }
     }
 
-    /// Pushes every membership op to `peer` (anti-entropy).
-    fn push_members(self: &Arc<Self>, peer: NodeId) {
+    /// Capture this update before spawning. A queued member sync cannot turn into a
+    /// revocation notice or outlive either side's authorization during the dial.
+    fn push_members(self: &Arc<Self>, peer: NodeId, expected: MemberStatus) {
         let push = MemberPush::of_ops(self.membership.heads(), &self.membership.ops());
+        let mut view = self.membership.subscribe();
         let inner = Arc::clone(self);
         tokio::spawn(async move {
             let target = inner.addr(peer);
-            let _ = wire::send_one(&*inner.carrier, &target, MEMBER_ALPN, push.encode()).await;
+            tokio::select! {
+                biased;
+                _ = view.wait_for(|members| {
+                    !members.is_member(&inner.id) || members.status(&peer) != Some(expected)
+                }) => {}
+                _ = wire::send_one(&*inner.carrier, &target, MEMBER_ALPN, push.encode()) => {}
+            }
         });
     }
 
@@ -469,7 +477,7 @@ impl<S: Store + 'static> Inner<S> {
         let inner = Arc::clone(self);
         tokio::spawn(async move {
             tokio::time::sleep(MEMBER_RETRY_DELAY).await;
-            inner.push_members(peer);
+            inner.push_members(peer, MemberStatus::Active);
         });
     }
 
@@ -481,28 +489,33 @@ impl<S: Store + 'static> Inner<S> {
         let Some(push) = MemberPush::decode(body) else {
             return;
         };
-        match self.membership.view().admission(&peer) {
+        let previous = self.membership.view();
+        let received = match previous.admission(&peer) {
             Admission::Member => {
                 // An immediate revoke must reach the joiner even before its first log dial.
                 self.heard(peer);
-                let received = self.membership.receive(push.ops(), &push.heads);
-                self.answer_push(peer, received);
+                self.membership.receive(push.ops(), &push.heads)
             }
             Admission::Stranger => {
-                if let Ok(received) = self.membership.receive_proof(peer, &push) {
-                    self.answer_push(peer, received);
+                let Ok(received) = self.membership.receive_proof(peer, &push) else {
+                    return;
+                };
+                if self.membership.view().is_member(&peer) {
+                    self.heard(peer);
                 }
+                received
             }
-            Admission::Refused => {}
+            Admission::Refused => return,
+        };
+        if received.changed {
+            self.publish_membership(&previous, Some(peer));
         }
+        self.answer_push(peer, received.reply);
     }
 
-    fn answer_push(self: &Arc<Self>, peer: NodeId, received: Received) {
-        if received.changed {
-            self.membership_changed();
-        }
-        match received.reply {
-            PushReply::Now => self.push_members(peer),
+    fn answer_push(self: &Arc<Self>, peer: NodeId, reply: PushReply) {
+        match reply {
+            PushReply::Now => self.push_members(peer, MemberStatus::Active),
             PushReply::Later => self.push_members_later(peer),
             PushReply::None => {}
         }
@@ -549,6 +562,30 @@ impl<S: Store + 'static> Inner<S> {
         }
     }
 
+    /// A fresh insert triggers a flood, regardless of where the ops arrived. The sender
+    /// gets its own heads-based reply, including any delayed retry after a partial write.
+    fn publish_membership(self: &Arc<Self>, previous: &MembershipView, sender: Option<NodeId>) {
+        self.membership_changed();
+        let members = self.membership.view();
+        if !members.is_member(&self.id) {
+            return;
+        }
+        let mut peers: BTreeSet<_> = self.peer_ids().into_iter().collect();
+        peers.remove(&self.id);
+        if let Some(sender) = sender {
+            peers.remove(&sender);
+        }
+        for peer in peers {
+            match members.status(&peer) {
+                Some(MemberStatus::Active) => self.push_members(peer, MemberStatus::Active),
+                Some(MemberStatus::Revoked) if previous.is_member(&peer) => {
+                    self.push_members(peer, MemberStatus::Revoked);
+                }
+                _ => {}
+            }
+        }
+    }
+
     /// Inserts membership ops this node's host hands it (an op it signed, or one it got out of
     /// band). New ops go to connected members, including a member receiving its own revocation.
     /// An unknown peer cannot receive the full log through this path. A failed store write is
@@ -560,18 +597,7 @@ impl<S: Store + 'static> Inner<S> {
             Err(failed) => (failed.fresh, Some(failed.error)),
         };
         if fresh {
-            self.membership_changed();
-            let mut peers: BTreeSet<NodeId> = lock(&self.peers).keys().copied().collect();
-            peers.extend(lock(&self.heard).keys().copied());
-            peers.remove(&self.id);
-            let members = self.membership.view();
-            for peer in peers {
-                if members.is_member(&peer)
-                    || (previous.is_member(&peer) && members.admission(&peer) == Admission::Refused)
-                {
-                    self.push_members(peer);
-                }
-            }
+            self.publish_membership(&previous, None);
         }
         failed.map_or(Ok(fresh), |error| Err(persist_error(error)))
     }
