@@ -107,7 +107,7 @@ fn install_neither_overwrites_nor_creates_receiver_grants() {
             if grant == missing {
                 assert!(!path.exists());
             } else {
-                assert!(fs::read(path).expect("local grant") == b"receiver");
+                assert_eq!(fs::read(path).expect("local grant"), b"receiver");
             }
         }
     }
@@ -134,7 +134,10 @@ fn a_grant_in_a_supplied_manifest_refuses_the_whole_install() {
             install(temp.path(), live.path(), &staged),
             Err(ProjectionError::PathConflict(vec![grant.to_owned()]))
         );
-        assert!(fs::read(live.path().join(grant)).expect("local grant") == b"receiver");
+        assert_eq!(
+            fs::read(live.path().join(grant)).expect("local grant"),
+            b"receiver"
+        );
         assert!(!live.path().join(agent).exists());
         assert!(!live.path().join(conversation()).exists());
     }
