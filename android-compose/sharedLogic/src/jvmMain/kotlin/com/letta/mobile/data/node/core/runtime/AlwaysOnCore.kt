@@ -47,7 +47,7 @@ class AlwaysOnCore internal constructor(
         directory: File,
         library: File,
         signals: PlatformSignals,
-    ) : this(scope, bindings, directory, library, signals, null)
+    ) : this(scope, bindings, HostLaunch(directory, library, signals, null))
 
     /** With [network], keep the Kotlin endpoint online under its original key and derive a separate core key. */
     constructor(
@@ -57,25 +57,12 @@ class AlwaysOnCore internal constructor(
         library: File,
         signals: PlatformSignals,
         network: HeadlessCoreNetwork?,
-    ) : this(
-        CoreNodeActivation(
-            scope,
-            network?.let { FileIrohSecretKeyStore(it.endpointKey.path).forCoreEndpoint(true) }
-                ?: FileIrohSecretKeyStore(directory.resolve("iroh-core.key").path),
-            CoreNodeActivationConfig(
-                directory,
-                BakenCoreNative(
-                    CoreNodeSpec(NodeClass.ALWAYS_ON, "headless", 1u, signals, bindings.create()),
-                    bindAddress = network?.bind ?: "127.0.0.1:0",
-                    locateLibrary = { library.takeIf(File::isFile) },
-                    relays = if (network?.directOnly == true) listOf("none") else emptyList(),
-                    bootstrap = network?.membership,
-                ),
-                "BakenAlwaysOnCore",
-            ),
-        ),
+    ) : this(scope, bindings, HostLaunch(directory, library, signals, network))
+
+    private constructor(scope: CoroutineScope, bindings: CoreNodeRuntimeBindings, launch: HostLaunch) : this(
+        launch.activation(scope, bindings),
         requireNotNull(bindings.turns as? TurnLedgerRegistry) { "Host requires a live turn registry" },
-        network,
+        launch.network,
     )
 
     /** Only an explicitly networked host exposes placement controls to authenticated administrators. */
@@ -157,4 +144,30 @@ class AlwaysOnCore internal constructor(
     private companion object {
         const val START_TIMEOUT_MS = 30_000L
     }
+}
+
+/** Files, signals and optional network settings for one owned host. */
+private class HostLaunch(
+    private val directory: File,
+    private val library: File,
+    private val signals: PlatformSignals,
+    val network: HeadlessCoreNetwork?,
+) {
+    fun activation(scope: CoroutineScope, bindings: CoreNodeRuntimeBindings) =
+        CoreNodeActivation(
+            scope,
+            network?.let { FileIrohSecretKeyStore(it.endpointKey.path).forCoreEndpoint(true) }
+                ?: FileIrohSecretKeyStore(directory.resolve("iroh-core.key").path),
+            CoreNodeActivationConfig(
+                directory,
+                BakenCoreNative(
+                    CoreNodeSpec(NodeClass.ALWAYS_ON, "headless", 1u, signals, bindings.create()),
+                    bindAddress = network?.bind ?: "127.0.0.1:0",
+                    locateLibrary = { library.takeIf(File::isFile) },
+                    relays = if (network?.directOnly == true) listOf("none") else emptyList(),
+                    bootstrap = network?.membership,
+                ),
+                "BakenAlwaysOnCore",
+            ),
+        )
 }
