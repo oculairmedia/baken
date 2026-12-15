@@ -88,6 +88,8 @@ jobs:
           if grep -Eq '^core/|^docs/reference/contracts/|^android-compose/sharedLogic/src/jvmAndAndroid/generated/uniffi/|^\.github/workflows/core\.yml$|^\.github/actions/baken-core/' <<<"$changed"; then
             rust=true
             host=true
+          elif grep -Eq '^android-compose/iroh-wrapper-cli/((build|core-library)\.gradle\.kts$|src/(main|test)/kotlin/com/letta/mobile/cli/commands/(runtime/|AppServerServeIrohCommand\.kt$))' <<<"$changed"; then
+            host=true
           elif grep -Eq '^android-compose/sharedLogic/(build\.gradle\.kts$|src/(commonMain|jvmMain|jvmAndAndroid|jvmTest)/kotlin/com/letta/mobile/data/node/core/|src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/Iroh(NodeIdentity|SecretKeyStore)\.kt$)|^android-compose/gradle/libs\.versions\.toml$' <<<"$changed"; then
             host=true
           fi
@@ -166,11 +168,23 @@ jobs:
         run: |
           ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' --tests '*BakenCoreBridgeTest' --tests '*BakenCoreFailoverTest' \
             "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
-      - name: Verify the two headless Iroh identities and the published peer address
+      - name: Verify the staged wrapper library, peer identities and non-holder refusal
         working-directory: android-compose
         env:
           BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
-        run: ./gradlew :iroh-wrapper-cli:test --tests '*WrapperCoreNetworkTest'
+        run: |
+          ./gradlew :iroh-wrapper-cli:test --tests '*WrapperCoreNetworkTest' :iroh-wrapper-cli:installDist
+          cmp "$BAKEN_CORE_LIBRARY" iroh-wrapper-cli/build/install/meridian-iroh-wrapper/lib/libbaken_core.so
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+          reports = Path("iroh-wrapper-cli/build/test-results/test")
+          cases = [case for report in reports.glob("TEST-*WrapperCoreNetworkTest.xml")
+                   for case in ElementTree.parse(report).iter("testcase")
+                   if case.get("name", "").startswith("optedInReplicaReportsItsRuntimeAndRejectsNonHolderInput")]
+          if len(cases) != 1 or cases[0].find("skipped") is not None:
+              raise SystemExit("Expected one executed native non-holder regression")
+          PY
       - name: Generated Kotlin bindings match the library
         run: |
           # The shipped Linux library has its symbols stripped, and UniFFI reads its metadata from them:
