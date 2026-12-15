@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -28,6 +29,7 @@ pub(super) fn stage_checkpoint<S: Store + 'static>(
     log_id: LogId,
     staging: &Path,
     checkpoint: Pos,
+    reversible: bool,
 ) -> Result<Option<CheckedStage>, NodeError> {
     let line = inner.canonical(log_id, Some(checkpoint.seq))?;
     let Some((pos, Payload::Checkpoint(expected))) = line.last() else {
@@ -54,6 +56,11 @@ pub(super) fn stage_checkpoint<S: Store + 'static>(
     } else {
         Some(PrepareRefusal::H1Violations(expected.h1_violations.clone()))
     };
+    // A sealed move must reach the durable pending-open path. Reporting a new
+    // mismatch during rematerialization would keep the target in a rebuild loop.
+    if reversible && refusal.is_none() && mismatch.is_none() {
+        check_deleted(&inner.config.backend_dir, &line, &materialized)?;
+    }
     Ok(Some(CheckedStage {
         materialized,
         mismatch,
@@ -83,9 +90,11 @@ pub(super) fn install_pending<S: Store + 'static>(
     verify_move(&intent.line, &materialized)?;
     let backend = &inner.config.backend_dir;
     check_destinations(backend, &materialized)?;
+    check_deleted(backend, &intent.line, &materialized)?;
     intent.before_install(inner, log_id)?;
     install(staging, backend, &materialized)?;
     verify_files(backend, &materialized)?;
+    check_deleted(backend, &intent.line, &materialized)?;
     remove_staging_dir(staging).map_err(|error| ProjectionError::Io(error.to_string()))?;
     intent.finish(inner, log_id)?;
     Ok(true)
@@ -148,6 +157,80 @@ fn check_destinations(root: &Path, expected: &Materialized) -> Result<(), Projec
     }
     for repo in &expected.repos {
         checked_path(root, &format!("{repo}/.git"))?;
+    }
+    Ok(())
+}
+
+// A manifest describes files that must exist. Only a signed delete proves that an
+// earlier replicated path must be absent. Do not infer deletion from an omission.
+fn check_deleted(
+    root: &Path,
+    line: &[(Pos, Payload)],
+    expected: &Materialized,
+) -> Result<(), ProjectionError> {
+    let mut deleted = BTreeSet::new();
+    let mut owners = BTreeSet::new();
+    for (_, payload) in line {
+        match payload {
+            Payload::FileDelete { path } if core_log::allowlist::is_replicated(path) => {
+                deleted.insert(path.as_str());
+            }
+            Payload::EpochOpen(open) if open.reason == Reason::Genesis => {
+                owners.extend(open.agent_id.iter().map(|agent| agent.as_str().to_owned()));
+            }
+            _ => {}
+        }
+    }
+    if deleted.is_empty() {
+        return Ok(());
+    }
+    for file in &expected.manifest {
+        // A later signed put or append restores the path.
+        deleted.remove(file.path.as_str());
+        owners.extend(layout::agent_of_record(&file.path));
+    }
+    let mut present = BTreeSet::new();
+    for path in deleted {
+        if layout::agent_of_record(path)
+            .or_else(|| layout::settings_owner(path))
+            .is_some_and(|owner| !owners.contains(&owner))
+        {
+            continue;
+        }
+        let file = checked_path(root, path)?;
+        match file.symlink_metadata() {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(ProjectionError::Io(error.to_string())),
+            Ok(_) => {}
+        }
+        if let Some(dir) = layout::conversation_dir(path) {
+            checked_path(root, &format!("conversations/{dir}/conversation.json"))?;
+        }
+        present.insert(path);
+    }
+    if present.is_empty() {
+        return Ok(());
+    }
+
+    // A conversation can have a different owner now. Use the same tree check as installation.
+    // Foreign files may stay in place, but an in-scope file would be exported as a fresh put.
+    let records: Vec<_> = owners
+        .iter()
+        .map(|agent| layout::agent_record_path(agent))
+        .collect();
+    let foreign: BTreeSet<_> = conflicts(
+        root,
+        records
+            .iter()
+            .map(String::as_str)
+            .chain(present.iter().copied()),
+    )?
+    .into_iter()
+    .collect();
+    if present.iter().any(|path| !foreign.contains(*path)) {
+        return Err(ProjectionError::Io(
+            "deleted replicated file still present".into(),
+        ));
     }
     Ok(())
 }
@@ -242,4 +325,58 @@ fn materialize_line(
         },
     )
     .materialize(line.iter().map(|(_, payload)| payload), staging)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ManifestEntry, Materialized, Payload, Pos, check_deleted, layout};
+    use core_projection::testing::write_file;
+    use core_store::EntryHash;
+
+    #[test]
+    fn explicit_deletes_respect_the_current_owner_and_never_touch_grants() {
+        let tmp = tempfile::tempdir().expect("backend");
+        let root = tmp.path();
+        let record = layout::agent_record_path("agent-a");
+        let expected = Materialized {
+            manifest: vec![ManifestEntry {
+                path: record,
+                sha256: [0; 32],
+                len: 0,
+            }],
+            ..Materialized::default()
+        };
+        let name = layout::ConversationKey::Conversation {
+            id: "chat".to_owned(),
+        }
+        .dir_name();
+        let conversation = format!("conversations/{name}/conversation.json");
+        let transcript = format!("conversations/{name}/messages.jsonl");
+        write_file(root, &conversation, br#"{"agent_id":"agent-b"}"#).expect("another owner");
+        write_file(root, &transcript, b"history").expect("foreign transcript");
+        write_file(root, "permissions.json", b"keep").expect("local setting");
+        let removed = |path: &str, byte: u8| {
+            (
+                Pos {
+                    seq: u64::from(byte),
+                    hash: EntryHash::from_bytes([byte; 32]),
+                },
+                Payload::FileDelete {
+                    path: path.to_owned(),
+                },
+            )
+        };
+        let line = [removed(&transcript, 1), removed("permissions.json", 2)];
+        check_deleted(root, &line, &expected).expect("foreign and local paths do not block");
+        write_file(root, &conversation, br#"{"agentId":"agent-a"}"#).expect("returned ownership");
+        assert!(check_deleted(root, &line, &expected).is_err());
+        assert_eq!(
+            std::fs::read(root.join("permissions.json")).expect("grant"),
+            b"keep"
+        );
+        assert_eq!(
+            std::fs::read(layout::to_native(root, &transcript)).expect("history"),
+            b"history"
+        );
+    }
 }

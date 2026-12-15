@@ -914,6 +914,76 @@ async fn a_move_onto_another_agents_conversation_is_refused_and_nothing_is_repla
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_return_move_cannot_publish_a_deleted_file_from_the_previous_holder() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    options.quiesce_timeout_ms = 10_000;
+    let relative = expand("reflection-settings/{agent_b64}.json", agent.as_str());
+    let old = layout::to_native(&a.backend, &relative);
+    let current = layout::to_native(&b.backend, &relative);
+    let original = std::fs::read(&old).expect("initial settings");
+    a.host.finish_turn();
+    a.node
+        .agent(&agent)
+        .move_to(b.node.id(), options)
+        .await
+        .expect("move to B");
+    gate_reads(&b.node, &agent, Gate::Active, "B serving").await;
+    assert_eq!(std::fs::read(&current).expect("B settings"), original);
+
+    let writer = b.node.agent(&agent);
+    std::fs::remove_file(&current).expect("delete on B");
+    writer.checkpoint().await.expect("checkpoint deletion");
+    eventually("A replicated the deletion", || {
+        tip(&a.node, &agent) == tip(&b.node, &agent)
+    })
+    .await;
+    let before = a
+        .host
+        .calls()
+        .iter()
+        .filter(|call| call.starts_with("start"))
+        .count();
+    let result = writer.move_to(a.node.id(), options).await;
+    assert!(
+        matches!(&result, Err(NodeError::MoveAborted { reason, .. }) if reason == "verify_failed"),
+        "{result:?}"
+    );
+    assert_eq!(
+        a.host
+            .calls()
+            .iter()
+            .filter(|call| call.starts_with("start"))
+            .count(),
+        before
+    );
+    assert_eq!(b.node.gate(&agent).expect("source gate"), Gate::Active);
+    assert_eq!(a.node.gate(&agent).expect("target gate"), Gate::NotHolder);
+    assert_eq!(std::fs::read(&old).expect("retired copy"), original);
+    assert!(!current.exists());
+
+    // A legitimate later put supersedes the delete. No manual change to the receiver is needed.
+    let restored = br#"{"reflection":"restored by B"}"#;
+    std::fs::write(&current, restored).expect("restore on B");
+    writer
+        .checkpoint()
+        .await
+        .expect("checkpoint restored settings");
+    eventually("A replicated the new put", || {
+        tip(&a.node, &agent) == tip(&b.node, &agent)
+    })
+    .await;
+    writer
+        .move_to(a.node.id(), options)
+        .await
+        .expect("move back after later put");
+    gate_reads(&a.node, &agent, Gate::Active, "A serving the restored file").await;
+    assert_eq!(std::fs::read(&old).expect("new settings"), restored);
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_uncommitted_memory_edit_moves() {
     let temp = tempfile::tempdir().expect("tempdir");
     let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
