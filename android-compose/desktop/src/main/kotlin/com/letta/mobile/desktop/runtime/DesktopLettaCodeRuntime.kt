@@ -166,8 +166,7 @@ internal object DesktopLocalRuntimeHost {
     }
 
     /** `~/.letta-mobile/local-backend` unless overridden — see [DesktopLocalBackendDirectorySettings]. */
-    fun defaultBackendDirectory(): File =
-        File(System.getProperty("user.home"), ".letta-mobile/local-backend")
+    fun defaultBackendDirectory(): File = DesktopLocalBackendDirectorySettings.defaultDirectory()
 
     /**
      * Directory the bundled local runtime uses for its data (agents,

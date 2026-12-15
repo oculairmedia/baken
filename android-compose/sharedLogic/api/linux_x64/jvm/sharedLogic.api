@@ -25188,6 +25188,22 @@ public final class com/letta/mobile/data/desktop/lifecycle/DesktopLoginStatus$Co
 	public final fun getUnavailable ()Lcom/letta/mobile/data/desktop/lifecycle/DesktopLoginStatus;
 }
 
+public final class com/letta/mobile/data/desktop/lifecycle/DesktopNodeClaim {
+	public static final field INSTANCE Lcom/letta/mobile/data/desktop/lifecycle/DesktopNodeClaim;
+	public final fun acquire (Ljava/io/File;)Z
+	public final fun directory (Ljava/io/File;)Ljava/nio/file/Path;
+}
+
+public final class com/letta/mobile/data/desktop/lifecycle/DesktopNodeLaunch {
+	public static final field INSTANCE Lcom/letta/mobile/data/desktop/lifecycle/DesktopNodeLaunch;
+	public final fun claim (Ljava/io/File;[Ljava/lang/String;)Z
+	public final fun collectRestores (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/desktop/lifecycle/DesktopNodeLaunchKt {
+	public static final fun localNodeStatus (ZLcom/letta/mobile/data/runtime/supervisor/RuntimeHealth;)Lcom/letta/mobile/data/settings/SettingsRow$Info;
+}
+
 public final class com/letta/mobile/data/desktop/lifecycle/DesktopStallMonitor {
 	public fun <init> (Lkotlin/jvm/functions/Function1;)V
 	public final fun onResponsive ()V
@@ -42251,6 +42267,7 @@ public class com/letta/mobile/data/node/embedded/BundledRuntimeNode {
 	public final fun setPlacement (Lcom/letta/mobile/data/node/placement/AgentPlacementGate;)V
 	public final fun setTools (Lkotlin/jvm/functions/Function0;)V
 	public final fun spec ()Lcom/letta/mobile/data/node/embedded/EmbeddedNodeSpec;
+	public final fun stopAndJoin (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/node/embedded/BundledRuntimeNode$Companion {
