@@ -98,8 +98,8 @@ impl<S: Store + 'static> Inner<S> {
 
     async fn shell_directory(&self, root: &DocUrl) -> Result<ConstellationView, NodeError> {
         let directory = self.constellation(root).await?;
-        if !directory.header.writable
-            || directory.header.superseded_by.is_some()
+        let writable = directory.header.writable && directory.header.superseded_by.is_none();
+        if !writable
             || directory.header.constellation_id
                 != hex::encode(self.membership.constellation().as_bytes())
         {

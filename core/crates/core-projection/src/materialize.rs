@@ -273,25 +273,34 @@ pub fn conflicts<'a>(
     let mut directories = BTreeMap::new();
     let mut blocked = Vec::new();
     for path in paths {
-        let foreign = if classify(path) != PathClass::Replicated {
-            true
-        } else if let Some(owner) = layout::settings_owner(path) {
-            !tree.contains(&owner)
-        } else if let Some(dir) = layout::conversation_dir(path) {
-            match directories.entry(dir) {
-                std::collections::btree_map::Entry::Occupied(e) => *e.get(),
-                std::collections::btree_map::Entry::Vacant(e) => {
-                    *e.insert(foreign_conversation(live, dir, &tree)?)
-                }
-            }
-        } else {
-            false
-        };
-        if foreign {
+        if conflicts_with_tree(live, path, &tree, &mut directories)? {
             blocked.push(path.to_owned());
         }
     }
     Ok(blocked)
+}
+
+fn conflicts_with_tree<'a>(
+    live: &Path,
+    path: &'a str,
+    tree: &BTreeSet<String>,
+    directories: &mut BTreeMap<&'a str, bool>,
+) -> Result<bool, ProjectionError> {
+    if classify(path) != PathClass::Replicated {
+        return Ok(true);
+    }
+    if let Some(owner) = layout::settings_owner(path) {
+        return Ok(!tree.contains(&owner));
+    }
+    let Some(dir) = layout::conversation_dir(path) else {
+        return Ok(false);
+    };
+    Ok(match directories.entry(dir) {
+        std::collections::btree_map::Entry::Occupied(e) => *e.get(),
+        std::collections::btree_map::Entry::Vacant(e) => {
+            *e.insert(foreign_conversation(live, dir, tree)?)
+        }
+    })
 }
 
 fn foreign_conversation(

@@ -201,21 +201,7 @@ impl PlaceMessage {
                 diffs,
                 refs_mismatch,
             } => {
-                put(
-                    1,
-                    Value::Array(
-                        diffs
-                            .iter()
-                            .map(|(path, expected, actual)| {
-                                Value::Array(vec![
-                                    Value::Text(path.clone()),
-                                    bytes(expected),
-                                    actual.map_or(Value::Null, |a| bytes(&a)),
-                                ])
-                            })
-                            .collect(),
-                    ),
-                );
+                put(1, Value::Array(diffs.iter().map(diff_value).collect()));
                 put(2, Value::Bool(*refs_mismatch));
             }
             Self::Commit { seal } => put(1, Value::Bytes(seal.clone())),
@@ -289,19 +275,7 @@ impl PlaceMessage {
             return Err(PlaceWireError::Field(0));
         };
         let f = Fields(&map);
-        let kind = f.uint(0)?;
-        let allowed: u64 = match kind {
-            1 | 4 | 6 => 2,
-            2 => 5,
-            3 | 5 | 7 | 8 | 10 | 11 => 1,
-            9 => 4,
-            12 => 3,
-            other => return Err(PlaceWireError::UnknownType(other)),
-        };
-        if let Some(extra) = map.keys().find(|k| **k > allowed && **k < 64) {
-            return Err(PlaceWireError::Field(*extra));
-        }
-        Ok(match kind {
+        Ok(match f.message_kind()? {
             1 => Self::MoveRequest {
                 log_id: LogId::from_bytes(f.bytes32(1)?),
                 target: NodeId::from_bytes(f.bytes32(2)?),
@@ -360,13 +334,47 @@ impl PlaceMessage {
     }
 }
 
+fn diff_value((path, expected, actual): &Diff) -> Value {
+    Value::Array(vec![
+        Value::Text(path.clone()),
+        bytes(expected),
+        actual.map_or(Value::Null, |a| bytes(&a)),
+    ])
+}
+
 fn bytes(b: &[u8]) -> Value {
     Value::Bytes(b.to_vec())
+}
+
+fn valid_overflow_marker(last: Option<&Value>) -> bool {
+    let Some(Value::Text(marker)) = last else {
+        return false;
+    };
+    marker
+        .strip_prefix("…+")
+        .and_then(|n| n.parse::<u64>().ok())
+        .is_some_and(|n| n > 0)
 }
 
 struct Fields<'a>(&'a BTreeMap<u64, Value>);
 
 impl Fields<'_> {
+    fn message_kind(&self) -> Result<u64, PlaceWireError> {
+        let kind = self.uint(0)?;
+        let allowed: u64 = match kind {
+            1 | 4 | 6 => 2,
+            2 => 5,
+            3 | 5 | 7 | 8 | 10 | 11 => 1,
+            9 => 4,
+            12 => 3,
+            other => return Err(PlaceWireError::UnknownType(other)),
+        };
+        if let Some(extra) = self.0.keys().find(|k| **k > allowed && **k < 64) {
+            return Err(PlaceWireError::Field(*extra));
+        }
+        Ok(kind)
+    }
+
     fn get(&self, key: u64) -> Result<&Value, PlaceWireError> {
         self.0.get(&key).ok_or(PlaceWireError::Field(key))
     }
@@ -395,16 +403,8 @@ impl Fields<'_> {
         if items.is_empty() || items.len() > DETAIL_LIMIT + 1 {
             return Err(PlaceWireError::Field(key));
         }
-        if items.len() > DETAIL_LIMIT {
-            let Some(Value::Text(marker)) = items.last() else {
-                return Err(PlaceWireError::Field(key));
-            };
-            let extra = marker
-                .strip_prefix("…+")
-                .and_then(|n| n.parse::<u64>().ok());
-            if extra.is_none_or(|n| n == 0) {
-                return Err(PlaceWireError::Field(key));
-            }
+        if items.len() > DETAIL_LIMIT && !valid_overflow_marker(items.last()) {
+            return Err(PlaceWireError::Field(key));
         }
         items
             .iter()

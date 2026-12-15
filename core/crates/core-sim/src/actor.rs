@@ -870,7 +870,6 @@ fn vote(world: &World, name: u8, request: &ClaimRequest) -> Option<core_placemen
 // ----- messages -----
 
 /// Handles one `baken/place/1` message from `peer` at node `name`.
-#[allow(clippy::too_many_lines)]
 pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: PlaceMessage) {
     let node = world.node(name);
     if !node.is_up() {
@@ -878,30 +877,7 @@ pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: Place
     }
     let now = world.now_ms();
     node.st.borrow_mut().heard.insert(peer, now);
-    let source_log = |node: &Node| -> Option<LogId> {
-        node.st
-            .borrow()
-            .agents
-            .iter()
-            .find(|(_, a)| a.source.as_ref().is_some_and(|(t, _)| *t == peer))
-            .map(|(log, _)| *log)
-    };
-    let source_event = |event: SourceEvent| {
-        if let Some(log) = source_log(node) {
-            let taken = agent_take_source(node, log);
-            if let Some((target, source)) = taken {
-                drive_source(
-                    world,
-                    name,
-                    log,
-                    target,
-                    source,
-                    Vec::new(),
-                    VecDeque::from([event]),
-                );
-            }
-        }
-    };
+    let source_event = |event| on_source_event(world, name, peer, event);
     match message {
         PlaceMessage::Prepare {
             log_id,
@@ -910,16 +886,6 @@ pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: Place
             store_format,
             runtime_parity,
         } => {
-            let Some(view) = view(node) else { return };
-            let record = record(node, log_id);
-            let facts = TargetFacts {
-                store_format: STORE_FORMAT,
-                runtime_parity: PARITY.into(),
-                missing_profiles: Vec::new(),
-                h1_violations: Vec::new(),
-                path_conflicts: Vec::new(),
-                replica: record.as_ref().map(|r| r.tip),
-            };
             let prepare = Prepare {
                 log_id,
                 from,
@@ -927,70 +893,17 @@ pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: Place
                 store_format,
                 runtime_parity,
             };
-            match check_prepare(&prepare, &view, &node.id, &facts) {
-                Ok(complete) => {
-                    node.st.borrow_mut().targets.insert(
-                        log_id,
-                        TargetMove {
-                            source: peer,
-                            from,
-                            prepared_seq: complete.seq,
-                            machine: MoveTarget::new(prepare, now),
-                        },
-                    );
-                    send_place(world, name, peer, &PlaceMessage::Prepared { complete });
-                    crash_point(world, name, MovePoint::TargetAfterPrepared);
-                }
-                Err(refusal) => send_place(
-                    world,
-                    name,
-                    peer,
-                    &PlaceMessage::Refused {
-                        reason: refusal.code().into(),
-                        detail: refusal.detail(),
-                    },
-                ),
-            }
+            on_prepare(world, name, peer, prepare, now);
         }
         PlaceMessage::Prepared { complete } => source_event(SourceEvent::Prepared { complete }),
         PlaceMessage::Refused { reason, .. } => source_event(SourceEvent::Refused(reason)),
         PlaceMessage::Verified { checkpoint } => source_event(SourceEvent::Verified(checkpoint)),
         PlaceMessage::VerifyFailed { .. } => source_event(SourceEvent::VerifyFailed),
-        PlaceMessage::Abort { reason } => {
-            if source_log(node).is_some() {
-                source_event(SourceEvent::PeerAborted(reason));
-            } else {
-                let log = node
-                    .st
-                    .borrow()
-                    .targets
-                    .iter()
-                    .find(|(_, t)| t.source == peer)
-                    .map(|(log, _)| *log);
-                if let Some(log) = log {
-                    let mv = node.st.borrow_mut().targets.remove(&log);
-                    if let Some(mv) = mv {
-                        drive_target(world, name, log, mv, vec![TargetEvent::PeerAborted(reason)]);
-                    }
-                }
-            }
+        PlaceMessage::Abort { reason } if source_log(node, peer).is_some() => {
+            source_event(SourceEvent::PeerAborted(reason));
         }
-        PlaceMessage::Commit { seal } => {
-            let Ok(entry) = SignedEntry::from_bytes(&seal) else {
-                return;
-            };
-            let log = entry.header().log_id;
-            let pos = Pos {
-                seq: entry.header().seq,
-                hash: entry.hash(),
-            };
-            if node.st.borrow().targets.contains_key(&log) {
-                agent_mut(node, log, |a| a.pending_commit = Some(pos));
-                target_tick(world, name, log);
-            } else {
-                recover(world, name, log);
-            }
-        }
+        PlaceMessage::Abort { reason } => abort_target(world, name, peer, reason),
+        PlaceMessage::Commit { seal } => on_commit(world, name, &seal),
         PlaceMessage::ClaimRequest {
             log_id,
             epoch,
@@ -1023,6 +936,110 @@ pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: Place
         PlaceMessage::ClaimRefused { .. }
         | PlaceMessage::MoveRequest { .. }
         | PlaceMessage::Fenced(_) => {}
+    }
+}
+
+fn source_log(node: &Node, peer: NodeId) -> Option<LogId> {
+    node.st
+        .borrow()
+        .agents
+        .iter()
+        .find(|(_, a)| a.source.as_ref().is_some_and(|(t, _)| *t == peer))
+        .map(|(log, _)| *log)
+}
+
+fn on_source_event(world: &World, name: u8, peer: NodeId, event: SourceEvent) {
+    let node = world.node(name);
+    let Some(log) = source_log(node, peer) else {
+        return;
+    };
+    let Some((target, source)) = agent_take_source(node, log) else {
+        return;
+    };
+    drive_source(
+        world,
+        name,
+        log,
+        target,
+        source,
+        Vec::new(),
+        VecDeque::from([event]),
+    );
+}
+
+fn on_prepare(world: &World, name: u8, peer: NodeId, prepare: Prepare, now: u64) {
+    let node = world.node(name);
+    let log_id = prepare.log_id;
+    let from = prepare.from;
+    let Some(view) = view(node) else { return };
+    let record = record(node, log_id);
+    let facts = TargetFacts {
+        store_format: STORE_FORMAT,
+        runtime_parity: PARITY.into(),
+        missing_profiles: Vec::new(),
+        h1_violations: Vec::new(),
+        path_conflicts: Vec::new(),
+        replica: record.as_ref().map(|r| r.tip),
+    };
+    match check_prepare(&prepare, &view, &node.id, &facts) {
+        Ok(complete) => {
+            node.st.borrow_mut().targets.insert(
+                log_id,
+                TargetMove {
+                    source: peer,
+                    from,
+                    prepared_seq: complete.seq,
+                    machine: MoveTarget::new(prepare, now),
+                },
+            );
+            send_place(world, name, peer, &PlaceMessage::Prepared { complete });
+            crash_point(world, name, MovePoint::TargetAfterPrepared);
+        }
+        Err(refusal) => send_place(
+            world,
+            name,
+            peer,
+            &PlaceMessage::Refused {
+                reason: refusal.code().into(),
+                detail: refusal.detail(),
+            },
+        ),
+    }
+}
+
+fn abort_target(world: &World, name: u8, peer: NodeId, reason: String) {
+    let node = world.node(name);
+    let log = node
+        .st
+        .borrow()
+        .targets
+        .iter()
+        .find(|(_, t)| t.source == peer)
+        .map(|(log, _)| *log);
+    let Some(log) = log else {
+        return;
+    };
+    let mv = node.st.borrow_mut().targets.remove(&log);
+    if let Some(mv) = mv {
+        drive_target(world, name, log, mv, vec![TargetEvent::PeerAborted(reason)]);
+    }
+}
+
+fn on_commit(world: &World, name: u8, seal: &[u8]) {
+    let node = world.node(name);
+    let Ok(entry) = SignedEntry::from_bytes(seal) else {
+        return;
+    };
+    let log = entry.header().log_id;
+    let pos = Pos {
+        seq: entry.header().seq,
+        hash: entry.hash(),
+    };
+    if node.st.borrow().targets.contains_key(&log) {
+        agent_mut(node, log, |a| a.pending_commit = Some(pos));
+        target_tick(world, name, log);
+    } else {
+        recover(world, name, log);
     }
 }
 

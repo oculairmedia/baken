@@ -403,9 +403,13 @@ async fn move_pair(agent: &str, target: Option<NodeBindings>) -> MovePair {
         .expect("connect");
     if target.is_some() {
         let records = dir.path().join("node1/backend/agents");
-        std::fs::create_dir_all(&records).expect("agent records");
         let file = format!("{}.json", URL_SAFE_NO_PAD.encode(agent));
-        std::fs::write(records.join(file), br#"{"model":"profile/default"}"#).expect("profile");
+        tokio::task::spawn_blocking(move || {
+            std::fs::create_dir_all(&records).expect("agent records");
+            std::fs::write(records.join(file), br#"{"model":"profile/default"}"#).expect("profile");
+        })
+        .await
+        .expect("write fixture");
     }
     a.create_agent(agent.into()).await.expect("create");
     eventually("B to replicate the agent's log", || async {

@@ -261,6 +261,18 @@ struct TestNode {
     backend: PathBuf,
 }
 
+fn assert_source_kept_ownership(source: &TestNode, target: &TestNode, agent: &AgentId) {
+    assert_eq!(source.node.gate(agent).expect("gate"), Gate::Active);
+    assert_eq!(target.node.gate(agent).expect("gate"), Gate::NotHolder);
+    assert!(
+        !target
+            .host
+            .calls()
+            .iter()
+            .any(|call| call.starts_with("start"))
+    );
+}
+
 async fn start_node(
     n: u8,
     root: &Path,
@@ -563,9 +575,7 @@ async fn a_finding_in_the_latest_checkpoint_refuses_the_move() {
         matches!(&refused, Err(NodeError::MoveAborted { reason, detail }) if reason == "refused" && detail.iter().any(|path| path == "U:mystery.db")),
         "{refused:?}"
     );
-    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
-    assert_eq!(b.node.gate(&agent).expect("gate"), Gate::NotHolder);
-    assert!(!b.host.calls().iter().any(|c| c.starts_with("start")));
+    assert_source_kept_ownership(&a, &b, &agent);
 
     std::fs::remove_file(&stray).expect("remove stray file");
     handle_a.checkpoint().await.expect("clean checkpoint");
@@ -873,9 +883,7 @@ async fn a_finding_during_quiesce_refuses_the_move_before_the_seal() {
         moved.await.expect("join"),
         Err(NodeError::MoveAborted { reason, detail }) if reason == "refused" && detail.iter().any(|path| path == "U:mystery.db")
     ));
-    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
-    assert_eq!(b.node.gate(&agent).expect("gate"), Gate::NotHolder);
-    assert!(!b.host.calls().iter().any(|call| call.starts_with("start")));
+    assert_source_kept_ownership(&a, &b, &agent);
     a.node.shutdown().await;
     b.node.shutdown().await;
 }

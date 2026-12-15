@@ -85,18 +85,22 @@ pub fn runtime_env(
         ENV_BACKEND_DIR.to_owned(),
         backend_dir.to_string_lossy().into_owned(),
     )]);
-    for (name, map) in [
-        (ENV_MODEL_PROFILE_BINDINGS, profiles),
-        (ENV_WORKSPACE_PATHS, workspaces),
-    ] {
-        if !map.is_empty() {
-            env.insert(
-                name.to_owned(),
-                serde_json::Value::Object(map.into_iter().collect()).to_string(),
-            );
-        }
-    }
+    expose_bindings(&mut env, ENV_MODEL_PROFILE_BINDINGS, profiles);
+    expose_bindings(&mut env, ENV_WORKSPACE_PATHS, workspaces);
     env
+}
+
+fn expose_bindings(
+    env: &mut BTreeMap<String, String>,
+    name: &str,
+    entries: BTreeMap<String, serde_json::Value>,
+) {
+    if !entries.is_empty() {
+        env.insert(
+            name.to_owned(),
+            serde_json::Value::Object(entries.into_iter().collect()).to_string(),
+        );
+    }
 }
 
 /// The outcome of a quiesce request.

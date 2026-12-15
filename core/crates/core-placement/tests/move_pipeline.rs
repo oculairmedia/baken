@@ -522,76 +522,48 @@ fn prepare_checks_version_profiles_h1_and_replica() {
         path_conflicts: Vec::new(),
         replica: Some(pos(9, 9)),
     };
+    let check = |me: u8, facts: &TargetFacts| check_prepare(&prepare, &view, &node(me), facts);
+    assert_eq!(check(2, &good), Ok(pos(9, 9)));
+    assert_eq!(check(4, &good), Err(PrepareRefusal::NotEligible));
+    assert_eq!(check(3, &good), Err(PrepareRefusal::BadEpoch));
+
+    let wrong_format = TargetFacts {
+        store_format: 2,
+        ..good.clone()
+    };
+    assert_eq!(check(2, &wrong_format), Err(PrepareRefusal::StoreFormat));
+    let wrong_runtime = TargetFacts {
+        runtime_parity: "other".into(),
+        ..good.clone()
+    };
+    assert_eq!(check(2, &wrong_runtime), Err(PrepareRefusal::RuntimeParity));
+    let missing_profile = TargetFacts {
+        missing_profiles: vec!["opus".into()],
+        ..good.clone()
+    };
     assert_eq!(
-        check_prepare(&prepare, &view, &node(2), &good),
-        Ok(pos(9, 9))
-    );
-    let refuse = |facts: TargetFacts, me: u8| check_prepare(&prepare, &view, &node(me), &facts);
-    assert_eq!(refuse(good.clone(), 4), Err(PrepareRefusal::NotEligible));
-    assert_eq!(refuse(good.clone(), 3), Err(PrepareRefusal::BadEpoch));
-    assert_eq!(
-        refuse(
-            TargetFacts {
-                store_format: 2,
-                ..good.clone()
-            },
-            2
-        ),
-        Err(PrepareRefusal::StoreFormat)
-    );
-    assert_eq!(
-        refuse(
-            TargetFacts {
-                runtime_parity: "other".into(),
-                ..good.clone()
-            },
-            2
-        ),
-        Err(PrepareRefusal::RuntimeParity)
-    );
-    assert_eq!(
-        refuse(
-            TargetFacts {
-                missing_profiles: vec!["opus".into()],
-                ..good.clone()
-            },
-            2
-        ),
+        check(2, &missing_profile),
         Err(PrepareRefusal::MissingProfiles(vec!["opus".into()]))
     );
+
+    // Resolve one blocker at a time to exercise refusal precedence.
+    let mut blocked = TargetFacts {
+        h1_violations: vec!["x".into(), "y".into()],
+        path_conflicts: vec!["path".into()],
+        replica: None,
+        ..good
+    };
     assert_eq!(
-        refuse(
-            TargetFacts {
-                h1_violations: vec!["x".into(), "y".into()],
-                path_conflicts: vec!["path".into()],
-                replica: None,
-                ..good.clone()
-            },
-            2
-        ),
+        check(2, &blocked),
         Err(PrepareRefusal::H1Violations(vec!["x".into(), "y".into()]))
     );
+    blocked.h1_violations.clear();
     assert_eq!(
-        refuse(
-            TargetFacts {
-                path_conflicts: vec!["path".into()],
-                replica: None,
-                ..good.clone()
-            },
-            2
-        ),
+        check(2, &blocked),
         Err(PrepareRefusal::PathConflicts(vec!["path".into()]))
     );
-    assert_eq!(
-        refuse(
-            TargetFacts {
-                replica: None,
-                ..good
-            },
-            2
-        ),
-        Err(PrepareRefusal::NoReplica)
-    );
+    blocked.path_conflicts.clear();
+    assert_eq!(check(2, &blocked), Err(PrepareRefusal::NoReplica));
 }
 
 /// `placement-v1-parity.json`: an unknown runtime parity matches nothing, at prepare and for

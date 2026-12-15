@@ -5,100 +5,27 @@
 
 use std::collections::BTreeSet;
 
-use core_catalog::model::PlacementCopy;
+use core_log::Reason;
 use core_log::payload::kind;
 use core_log::prune::FeedRetention;
-use core_log::{Payload, Reason};
-use core_membership::{CapSet, Preset};
-use core_placement::feed::{
-    CursorVerdict, FeedCursor, JournalView, ResyncReason, classify, continuity_epoch, cursor_line,
-    feed_epoch,
-};
+use core_membership::Preset;
+use core_placement::feed::ResyncReason;
 use core_proto::Epoch;
 use core_sim::model::{LOG_ALPN, PLACE_ALPN, REDIAL_MS};
-use core_sim::{MovePoint, NodeSpec, Policy, Refusal, Sim, run};
+use core_sim::{MovePoint, MoveRefusal, NodeSpec, Policy, Refusal, Sim, run};
 use core_store::{EntryHash, PayloadState, PlacementState, Store};
+
+mod helpers;
+
+use helpers::{
+    Client, LiveCopies, desktop_caps, desktops, divergent_turns, exchange, fast, manual, members,
+    replica,
+};
 
 const AGENT: &str = "agent-alpha";
 const CONV: &str = "conv-1";
 const MIN: u64 = 60_000;
 const HOUR: u64 = 60 * MIN;
-
-fn desktops(n: u8) -> Vec<NodeSpec> {
-    (1..=n).map(NodeSpec::desktop).collect()
-}
-
-fn desktop_caps() -> CapSet {
-    Preset::DesktopNode.capabilities()
-}
-
-/// Founder 1 adds every other node as a desktop node and sets `policy`.
-fn members(sim: &Sim, others: &[u8], policy: &Policy) {
-    for n in others {
-        sim.add(1, *n, desktop_caps()).expect("add");
-    }
-    sim.policy(1, policy).expect("policy");
-}
-
-fn manual() -> Policy {
-    Policy {
-        manual: true,
-        ..Policy::default()
-    }
-}
-
-fn fast() -> Policy {
-    Policy::auto(MIN, 10_000)
-}
-
-fn line_hashes(sim: &Sim, node: u8) -> Vec<EntryHash> {
-    sim.analysis(node, AGENT)
-        .line
-        .iter()
-        .map(|e| e.entry_hash)
-        .collect()
-}
-
-fn canonical_epoch(sim: &Sim, node: u8) -> Option<Epoch> {
-    sim.record(node, AGENT).map(|r| r.epoch)
-}
-
-/// The epoch whose feed epoch `node` serves (C1 §7.3).
-fn continuity(sim: &Sim, node: u8) -> Epoch {
-    let line = sim.analysis(node, AGENT).line;
-    sim.with_store(node, |store| store.read(|txn| continuity_epoch(&line, txn)))
-        .expect("read")
-        .expect("a continuity epoch")
-}
-
-fn opens(sim: &Sim, node: u8, reason: Reason) -> Vec<core_log::EpochOpen> {
-    let analysis = sim.analysis(node, AGENT);
-    let mut out = Vec::new();
-    for segment in &analysis.segments {
-        let entries = sim.with_store(node, |s| {
-            s.read(|t| t.segment_entries(&Sim::log_id(AGENT), &segment.epoch, 0, usize::MAX))
-                .expect("read")
-        });
-        for entry in entries.iter().filter(|e| e.kind == kind::EPOCH_OPEN) {
-            if let Some(Payload::EpochOpen(open)) = sim.payload_of(node, entry)
-                && open.reason == reason
-            {
-                out.push(open);
-            }
-        }
-    }
-    out
-}
-
-fn divergence_payloads(sim: &Sim, node: u8) -> Vec<core_log::payload::DivergencePayload> {
-    sim.canonical_payloads(node, AGENT)
-        .into_iter()
-        .filter_map(|(_, p)| match p {
-            Some(Payload::Divergence(d)) => Some(*d),
-            _ => None,
-        })
-        .collect()
-}
 
 #[test]
 fn s01_join_and_replicate() {
@@ -138,9 +65,9 @@ fn background_phones_keep_live_sessions_and_membership_then_redial_on_resume() {
         sim.set_foreground(2, false);
         sim.turn(1, AGENT, CONV, 1).expect("live turn");
         sim.advance(REDIAL_MS / 2).await;
-        let live = line_hashes(&sim, 2);
+        let live = replica(&sim, 2).line_hashes();
         assert!(live.len() > 1);
-        assert_eq!(live, line_hashes(&sim, 1));
+        assert_eq!(live, replica(&sim, 1).line_hashes());
 
         sim.sever(1, 2);
         sim.advance(REDIAL_MS / 2).await;
@@ -150,12 +77,19 @@ fn background_phones_keep_live_sessions_and_membership_then_redial_on_resume() {
         sim.advance(3 * REDIAL_MS).await;
         assert_ne!(previous, sim.view(2));
         assert_eq!(sim.view(1), sim.view(2));
-        assert_ne!(live, line_hashes(&sim, 1));
-        assert_eq!(live, line_hashes(&sim, 2), "phone redial is deferred");
+        assert_ne!(live, replica(&sim, 1).line_hashes());
+        assert_eq!(
+            live,
+            replica(&sim, 2).line_hashes(),
+            "phone redial is deferred"
+        );
 
         sim.set_foreground(2, true);
         sim.advance(REDIAL_MS / 2).await;
-        assert_eq!(line_hashes(&sim, 2), line_hashes(&sim, 1));
+        assert_eq!(
+            replica(&sim, 2).line_hashes(),
+            replica(&sim, 1).line_hashes()
+        );
     });
 }
 
@@ -174,7 +108,10 @@ fn background_desktop_redials_a_background_phone_at_normal_cadence() {
         sim.turn(1, AGENT, CONV, 1).expect("offline turn");
         sim.advance(2 * REDIAL_MS).await;
         assert!(sim.entry_count(2, AGENT) > 1);
-        assert_eq!(line_hashes(&sim, 2), line_hashes(&sim, 1));
+        assert_eq!(
+            replica(&sim, 2).line_hashes(),
+            replica(&sim, 1).line_hashes()
+        );
     });
 }
 
@@ -194,8 +131,8 @@ fn s02_catch_up_after_a_day() {
         sim.restart(2);
         sim.quiesce().await;
         assert_eq!(
-            line_hashes(&sim, 2),
-            line_hashes(&sim, 1),
+            replica(&sim, 2).line_hashes(),
+            replica(&sim, 1).line_hashes(),
             "no gap, no duplicate"
         );
         assert!(sim.rejected(2).is_empty());
@@ -211,7 +148,7 @@ fn s03_kill_holder_mid_turn() {
         sim.tool_call(1, AGENT, CONV, "tool-1", false)
             .expect("tool call");
         sim.advance(3_000).await;
-        let acked = line_hashes(&sim, 1);
+        let acked = replica(&sim, 1).line_hashes();
         sim.crash(1);
         sim.advance(3 * MIN).await;
         let holders = sim.holders(AGENT);
@@ -220,11 +157,11 @@ fn s03_kill_holder_mid_turn() {
         assert_ne!(holder, 1);
         // L7: every entry the old holder had acked is on every replica's canonical line.
         for node in [2, 3] {
-            let line = line_hashes(&sim, node);
+            let line = replica(&sim, node).line_hashes();
             assert_eq!(&line[..acked.len()], &acked[..]);
         }
         // D2: the failover epoch_open lists the tool call that started and never finished.
-        let failovers = opens(&sim, holder, Reason::Failover);
+        let failovers = replica(&sim, holder).opens(Reason::Failover);
         assert_eq!(failovers.len(), 1);
         assert!(
             failovers[0]
@@ -249,7 +186,7 @@ fn s04_move_clean() {
         sim.file_put(1, AGENT, &[("agents/agent-alpha.json", edit)])
             .expect("edit");
         sim.advance(2_000).await;
-        let before = line_hashes(&sim, 1);
+        let before = replica(&sim, 1).line_hashes();
         sim.move_agent(1, AGENT, 2).expect("move");
         sim.advance(10_000).await;
         assert_eq!(sim.holders(AGENT), vec![2]);
@@ -265,10 +202,48 @@ fn s04_move_clean() {
             Err(Refusal::Gate("not_holder"))
         );
         // D3: a move keeps the feed epoch.
-        assert_eq!(continuity(&sim, 2).n, 1);
+        assert_eq!(replica(&sim, 2).continuity().n, 1);
         sim.quiesce().await;
-        let line = line_hashes(&sim, 1);
+        let line = replica(&sim, 1).line_hashes();
         assert_eq!(&line[..before.len()], &before[..]);
+    });
+}
+
+#[test]
+fn competing_handoffs_leave_one_writer_and_each_turn_once() {
+    run(401, &desktops(3), 1, |sim| async move {
+        members(&sim, &[2, 3], &manual());
+        sim.create_agent(1, AGENT).expect("genesis");
+        let first = sim.turn(1, AGENT, CONV, 1).expect("turn before move");
+        sim.quiesce().await;
+        let before = replica(&sim, 1).line_hashes();
+        let original = replica(&sim, 1).canonical_epoch().expect("genesis epoch");
+        let next = original.next(sim.id(2));
+
+        // No yield between requests: the first prepare is still in flight.
+        sim.move_agent(1, AGENT, 2).expect("first handoff");
+        assert_eq!(sim.move_agent(1, AGENT, 3), Err(MoveRefusal::Busy));
+        sim.quiesce().await;
+
+        assert_eq!(sim.holders(AGENT), vec![2]);
+        for node in [1, 3] {
+            assert_eq!(
+                sim.turn(node, AGENT, CONV, 1),
+                Err(Refusal::Gate("not_holder"))
+            );
+        }
+        let last = sim.turn(2, AGENT, CONV, 1).expect("turn after move");
+        sim.quiesce().await;
+
+        for node in [1, 2, 3] {
+            let copy = replica(&sim, node);
+            assert_eq!(copy.canonical_epoch(), Some(next));
+            assert_eq!(copy.opens(Reason::Move).len(), 1);
+            assert!(copy.line_hashes().starts_with(&before));
+            // A one-message turn ends in a single feed append. Compare both acknowledged hashes in order.
+            let feed = copy.feed_positions();
+            assert_eq!(feed, [(original, first.hash), (next, last.hash)]);
+        }
     });
 }
 
@@ -278,9 +253,9 @@ fn s05_move_crash_matrix() {
         run(50 + i as u64, &desktops(2), 1, |sim| async move {
             members(&sim, &[2], &manual());
             sim.create_agent(1, AGENT).expect("genesis");
-            sim.turn(1, AGENT, CONV, 5).expect("turn");
+            let first = sim.turn(1, AGENT, CONV, 5).expect("turn");
             sim.advance(2_000).await;
-            let before = line_hashes(&sim, 1);
+            let before = replica(&sim, 1).line_hashes();
             let crashed = if point.on_source() { 1 } else { 2 };
             sim.crash_at(crashed, point);
             sim.move_agent(1, AGENT, 2).expect("move");
@@ -298,13 +273,26 @@ fn s05_move_crash_matrix() {
             assert_eq!(sim.holders(AGENT), vec![expected], "{point:?}");
             // P4: the post-move canonical line holds every entry from before the seal.
             for node in [1, 2] {
-                let line: BTreeSet<EntryHash> = line_hashes(&sim, node).into_iter().collect();
+                let line: BTreeSet<EntryHash> =
+                    replica(&sim, node).line_hashes().into_iter().collect();
                 assert!(before.iter().all(|h| line.contains(h)), "{point:?}");
             }
             // One holder, and it takes turns; nothing is doubled.
-            sim.turn(expected, AGENT, CONV, 2)
+            let last = sim
+                .turn(expected, AGENT, CONV, 2)
                 .expect("turn after the move");
             sim.quiesce().await;
+            // Each acknowledged turn ends with its last feed entry (five messages, then two).
+            // Hash containment alone would miss a duplicate with a new sequence number.
+            let feed = replica(&sim, expected).feed_positions();
+            assert_eq!(feed.len(), 7, "{point:?}");
+            assert_eq!(feed[4].1, first.hash, "{point:?}");
+            assert_eq!(feed[6].1, last.hash, "{point:?}");
+            assert_eq!(
+                replica(&sim, 3 - expected).feed_positions(),
+                feed,
+                "{point:?}"
+            );
         });
     }
 }
@@ -359,7 +347,7 @@ fn s07_partition_both_run_unequal_n() {
             assert_eq!(analysis.divergences.len(), 1);
             assert_eq!(analysis.divergences[0].tail.len(), 3 * 2 + 2);
         }
-        assert_eq!(divergence_payloads(&sim, 1).len(), 1);
+        assert_eq!(replica(&sim, 1).divergence_payloads().len(), 1);
     });
 }
 
@@ -384,7 +372,7 @@ fn s07_partition_both_run_equal_n() {
         assert_eq!(sim.holders(AGENT), vec![winner]);
         for node in [1, 2] {
             assert_eq!(
-                canonical_epoch(&sim, node),
+                replica(&sim, node).canonical_epoch(),
                 Some(Epoch {
                     n: 2,
                     claimant: sim.id(winner)
@@ -417,7 +405,7 @@ fn s08_simultaneous_claims() {
         assert_eq!(sim.holders(AGENT), vec![winner]);
         let claimed: usize = [1, 2, 3]
             .iter()
-            .map(|n| opens(&sim, *n, Reason::Failover).len())
+            .map(|n| replica(&sim, *n).opens(Reason::Failover).len())
             .max()
             .unwrap_or(0);
         assert_eq!(claimed, 3, "every candidate claimed at once");
@@ -472,7 +460,8 @@ fn s09_quorum_3_voters() {
         sim.quiesce().await;
         assert_eq!(sim.holders(AGENT), vec![holder]);
         // P7: one certified failover claim.
-        let certified: Vec<_> = opens(&sim, holder, Reason::Failover)
+        let certified: Vec<_> = replica(&sim, holder)
+            .opens(Reason::Failover)
             .into_iter()
             .filter(|o| o.votes.len() >= 2)
             .collect();
@@ -492,7 +481,7 @@ fn s10_revoke_stolen_holder() {
         assert_eq!(sim.holders(AGENT), vec![2]);
         sim.turn(2, AGENT, CONV, 2).expect("turn at the new holder");
         sim.advance(2_000).await;
-        let e2 = canonical_epoch(&sim, 1).expect("epoch");
+        let e2 = replica(&sim, 1).canonical_epoch().expect("epoch");
         sim.partition(&[&[1, 3], &[2]]);
         sim.revoke(1, 2).expect("revoke");
         sim.advance(2_000).await;
@@ -514,8 +503,11 @@ fn s10_revoke_stolen_holder() {
         let holders: Vec<u8> = sim.holders(AGENT).into_iter().filter(|n| *n != 2).collect();
         assert_eq!(holders.len(), 1);
         let holder = holders[0];
-        assert_eq!(canonical_epoch(&sim, holder).map(|e| e.n), Some(3));
-        let recorded = divergence_payloads(&sim, holder);
+        assert_eq!(
+            replica(&sim, holder).canonical_epoch().map(|e| e.n),
+            Some(3)
+        );
+        let recorded = replica(&sim, holder).divergence_payloads();
         assert!(recorded.iter().any(|d| d.from_revoked));
         sim.heal();
         sim.advance(10_000).await;
@@ -549,16 +541,9 @@ fn s11_restore_from_backup() {
         sim.heal();
         sim.quiesce().await;
         // L9: the equivocation is recorded with one id on both nodes.
-        let ids = |node: u8| -> BTreeSet<_> {
-            sim.analysis(node, AGENT)
-                .divergences
-                .iter()
-                .filter(|d| d.inputs.equivocation)
-                .map(|d| d.inputs.id())
-                .collect()
-        };
-        assert_eq!(ids(1).len(), 1);
-        assert_eq!(ids(1), ids(2));
+        let ids = replica(&sim, 1).equivocation_ids();
+        assert_eq!(ids.len(), 1);
+        assert_eq!(ids, replica(&sim, 2).equivocation_ids());
         assert_eq!(sim.holders(AGENT), vec![1]);
         sim.turn(1, AGENT, CONV, 1)
             .expect("the holder keeps writing");
@@ -579,7 +564,7 @@ fn s12_phone_only_candidate() {
         let record = sim.record(2, AGENT).expect("record");
         assert_eq!(record.epoch.n, 1);
         assert_eq!(record.holder(), Some(sim.id(1)));
-        assert!(opens(&sim, 2, Reason::Failover).is_empty());
+        assert!(replica(&sim, 2).opens(Reason::Failover).is_empty());
     });
     // ... and never in manual mode.
     run(121, &desktops(2), 1, |sim| async move {
@@ -608,76 +593,6 @@ fn s12_phone_only_candidate() {
     });
 }
 
-/// A feed v1 client following one conversation (C1 §7).
-#[derive(Default)]
-struct Client {
-    cursor: Option<FeedCursor>,
-    seen: Vec<u64>,
-    resyncs: Vec<ResyncReason>,
-    lagging: u32,
-}
-
-impl Client {
-    fn read(&mut self, sim: &Sim, node: u8) {
-        let analysis = sim.analysis(node, AGENT);
-        let epoch = continuity(sim, node);
-        let feed: Vec<(u64, EntryHash)> = analysis
-            .line
-            .iter()
-            .filter(|e| e.kind == kind::FEED_APPEND)
-            .filter_map(|e| match sim.payload_of(node, e) {
-                Some(Payload::FeedAppend {
-                    conversation_id,
-                    feed_seq,
-                    ..
-                }) if conversation_id.as_str() == CONV => Some((feed_seq, e.entry_hash)),
-                _ => None,
-            })
-            .collect();
-        let head = feed.last().map_or(0, |(s, _)| *s);
-        let line_at_cursor = self.cursor.as_ref().and_then(|c| {
-            feed.iter()
-                .find(|(s, _)| *s == c.seq)
-                .map(|(_, h)| cursor_line(h))
-        });
-        let journal = JournalView {
-            feed_epoch: feed_epoch(&epoch),
-            base_seq: 0,
-            head_seq: head,
-            line_at_cursor,
-            is_holder: sim.holders(AGENT).contains(&node),
-        };
-        let verdict = classify(self.cursor.as_ref(), &journal);
-        let jump = |seq: u64| FeedCursor {
-            epoch: journal.feed_epoch,
-            seq,
-            line: feed
-                .iter()
-                .find(|(s, _)| *s == seq)
-                .map(|(_, h)| cursor_line(h)),
-        };
-        match verdict {
-            CursorVerdict::Replay => {
-                let from = self.cursor.as_ref().map_or(0, |c| c.seq);
-                for (seq, _) in feed.iter().filter(|(s, _)| *s > from) {
-                    let expected = self.seen.last().map_or(1, |s| s + 1);
-                    assert_eq!(*seq, expected, "no gap, no duplicate");
-                    self.seen.push(*seq);
-                }
-                self.cursor = Some(jump(head));
-            }
-            CursorVerdict::Lagging => self.lagging += 1,
-            CursorVerdict::Snapshot(reason) => {
-                if reason != ResyncReason::NoCursor {
-                    self.resyncs.push(reason);
-                }
-                self.seen = feed.iter().map(|(s, _)| *s).collect();
-                self.cursor = Some(jump(head));
-            }
-        }
-    }
-}
-
 #[test]
 fn s13_feed_continuity() {
     run(13, &desktops(3), 1, |sim| async move {
@@ -686,13 +601,15 @@ fn s13_feed_continuity() {
         sim.turn(1, AGENT, CONV, 3).expect("turn");
         sim.advance(2_000).await;
         let mut client = Client::default();
-        client.read(&sim, 3);
+        let b = replica(&sim, 2);
+        let c = replica(&sim, 3);
+        client.read(&c);
         // A move A to B: no resync.
         sim.move_agent(1, AGENT, 2).expect("move");
         sim.advance(10_000).await;
         sim.turn(2, AGENT, CONV, 3).expect("turn at B");
         sim.advance(2_000).await;
-        client.read(&sim, 3);
+        client.read(&c);
         assert!(client.resyncs.is_empty(), "a move never resyncs");
         // A failover B to A: one epoch_changed resync.
         sim.crash(2);
@@ -700,7 +617,7 @@ fn s13_feed_continuity() {
         assert_eq!(sim.holders(AGENT), vec![1]);
         sim.turn(1, AGENT, CONV, 3).expect("turn after failover");
         sim.advance(2_000).await;
-        client.read(&sim, 3);
+        client.read(&c);
         assert_eq!(client.resyncs, vec![ResyncReason::EpochChanged]);
         // B comes back, catches up, then lags behind while the client switches C to B.
         sim.restart(2);
@@ -708,12 +625,12 @@ fn s13_feed_continuity() {
         sim.partition(&[&[1, 3], &[2]]);
         sim.turn(1, AGENT, CONV, 2).expect("turn");
         sim.advance(2_000).await;
-        client.read(&sim, 3);
-        client.read(&sim, 2);
+        client.read(&c);
+        client.read(&b);
         assert_eq!(client.lagging, 1, "the lagging replica answers lagging");
         sim.heal();
         sim.quiesce().await;
-        client.read(&sim, 2);
+        client.read(&b);
         assert_eq!(client.resyncs, vec![ResyncReason::EpochChanged]);
         assert_eq!(client.seen.last().copied(), Some(3 + 3 + 3 + 2));
     });
@@ -735,8 +652,8 @@ fn s14_backpressure() {
         sim.delay(1, 2, 0);
         sim.quiesce().await;
         assert_eq!(
-            line_hashes(&sim, 2),
-            line_hashes(&sim, 1),
+            replica(&sim, 2).line_hashes(),
+            replica(&sim, 1).line_hashes(),
             "L5: no gap, no duplicate"
         );
         assert!(sim.rejected(2).is_empty());
@@ -871,20 +788,7 @@ fn s17_subagent_moves_with_dispatcher() {
 #[test]
 fn s18_divergence_both_sides_write_catalog() {
     run(18, &desktops(3), 1, |sim| async move {
-        members(&sim, &[2, 3], &fast());
-        sim.create_agent(1, AGENT).expect("genesis");
-        sim.turn(1, AGENT, CONV, 2).expect("turn");
-        sim.advance(2_000).await;
-        sim.partition(&[&[1], &[2, 3]]);
-        sim.turn(1, AGENT, CONV, 2).expect("old side");
-        sim.advance(3 * MIN).await;
-        let holder = sim
-            .holders(AGENT)
-            .into_iter()
-            .find(|n| *n != 1)
-            .expect("a failover holder");
-        sim.turn(holder, AGENT, CONV, 2).expect("new side");
-        sim.heal();
+        let holder = divergent_turns(&sim).await;
         // Both sides detect the divergence from their own computation before the holder's
         // divergence entry is required: every node computes the same catalog node id and inputs.
         sim.advance(3_000).await;
@@ -899,7 +803,7 @@ fn s18_divergence_both_sides_write_catalog() {
             .collect();
         assert!(computed.windows(2).all(|w| w[0] == w[1]), "D5");
         sim.quiesce().await;
-        let recorded = divergence_payloads(&sim, holder);
+        let recorded = replica(&sim, holder).divergence_payloads();
         assert_eq!(recorded.len(), 1);
         assert_eq!(recorded[0].conversations.len(), 1);
         assert_eq!(recorded[0].conversations[0].catalog_node_id, computed[0].1);
@@ -918,20 +822,7 @@ fn s18_divergence_both_sides_write_catalog() {
 #[test]
 fn s18_recorded_divergence_survives_failover() {
     run(181, &desktops(3), 1, |sim| async move {
-        members(&sim, &[2, 3], &fast());
-        sim.create_agent(1, AGENT).expect("genesis");
-        sim.turn(1, AGENT, CONV, 2).expect("turn");
-        sim.advance(2_000).await;
-        sim.partition(&[&[1], &[2, 3]]);
-        sim.turn(1, AGENT, CONV, 2).expect("old side");
-        sim.advance(3 * MIN).await;
-        let holder = sim
-            .holders(AGENT)
-            .into_iter()
-            .find(|n| *n != 1)
-            .expect("a failover holder");
-        sim.turn(holder, AGENT, CONV, 2).expect("new side");
-        sim.heal();
+        let holder = divergent_turns(&sim).await;
         sim.quiesce().await;
         let analysis = sim.analysis(holder, AGENT);
         assert_eq!(analysis.divergences.len(), 1);
@@ -957,7 +848,8 @@ fn s18_recorded_divergence_survives_failover() {
                     .with_store(node, |s| s.read(|t| t.divergence(&id)).expect("read"))
                     .expect("a divergence record");
                 assert_eq!(record.recorded_entry, Some(entry), "{phase}: node {node}");
-                let entries = divergence_payloads(&sim, node)
+                let entries = replica(&sim, node)
+                    .divergence_payloads()
                     .iter()
                     .filter(|p| p.divergence_id == id)
                     .count();
@@ -982,51 +874,6 @@ fn s18_recorded_divergence_survives_failover() {
     });
 }
 
-/// The live nodes of a scenario, whose placement copies are checked against the log.
-struct LiveCopies<'a> {
-    sim: &'a Sim,
-    nodes: &'a [u8],
-}
-
-impl LiveCopies<'_> {
-    /// The placement copy `node`'s holder would write: its canonical epoch's `epoch_open`.
-    fn copy_on(&self, node: u8) -> PlacementCopy {
-        let epoch = canonical_epoch(self.sim, node).expect("a canonical epoch");
-        let analysis = self.sim.analysis(node, AGENT);
-        let open = analysis
-            .line
-            .iter()
-            .find(|e| e.kind == kind::EPOCH_OPEN && e.epoch == epoch)
-            .expect("the canonical epoch_open");
-        PlacementCopy::of_open(open, "sim", 0).expect("an epoch_open copy")
-    }
-
-    /// Every live node's copy verifies to its canonical epoch and names the holder of record; a
-    /// copy whose signer is not the claimant never verifies.
-    fn check(&self, holder: u8) -> PlacementCopy {
-        let copies: Vec<PlacementCopy> = self.nodes.iter().map(|n| self.copy_on(*n)).collect();
-        let holder_hex = core_sim::model::node_id(holder).to_hex();
-        let other = core_sim::model::node_id(if holder == 1 { 2 } else { 1 }).to_hex();
-        for (node, copy) in self.nodes.iter().zip(&copies) {
-            assert_eq!(
-                copy.verify(AGENT),
-                canonical_epoch(self.sim, *node),
-                "node {node}"
-            );
-            assert_eq!(copy.holder, holder_hex, "node {node}");
-            let mut forged = copy.clone();
-            forged.signer.clone_from(&other);
-            assert_eq!(forged.verify(AGENT), None, "node {node}: forged signer");
-            assert_eq!(
-                copy.verify("agent-other"),
-                None,
-                "node {node}: another agent's log"
-            );
-        }
-        copies[0].clone()
-    }
-}
-
 #[test]
 fn s20_placement_copy_follows_the_log() {
     run(19, &desktops(3), 1, |sim| async move {
@@ -1037,11 +884,11 @@ fn s20_placement_copy_follows_the_log() {
             sim: &sim,
             nodes: &[1, 2, 3],
         };
-        let genesis = all.check(1);
+        let genesis = all.check(sim.id(1));
         sim.move_agent(1, AGENT, 2).expect("move");
         sim.advance(10_000).await;
         sim.quiesce().await;
-        let moved = all.check(2);
+        let moved = all.check(sim.id(2));
         assert!(
             moved.verify(AGENT) > genesis.verify(AGENT),
             "a move raises the epoch"
@@ -1055,7 +902,7 @@ fn s20_placement_copy_follows_the_log() {
             sim: &sim,
             nodes: &[1, 3],
         };
-        let failover = survivors.check(holder);
+        let failover = survivors.check(sim.id(holder));
         // The reader's max rule: the failover copy beats the stale copy a lagging reader holds.
         assert!(failover.verify(AGENT) > moved.verify(AGENT));
     });
@@ -1092,20 +939,8 @@ fn the_same_seed_and_steps_give_the_same_run() {
 /// which the replica's `complete_seq` passes the entry and its line folds like the holder's.
 #[test]
 fn s19_payload_by_hash() {
-    use core_log::blob::{Assembly, BlobMessage, FetchError, Step, attach, chunks, lookup};
+    use core_log::blob::{FetchError, Step, attach, lookup};
     use core_log::{AgentLog, StructuralJudge};
-
-    fn exchange(bytes: &[u8], entry: &core_store::StoredEntry) -> Result<Step, FetchError> {
-        let mut assembly = Assembly::new(entry);
-        let mut step = assembly.push(BlobMessage::Blob {
-            hash: entry.payload_hash,
-            len: bytes.len() as u64,
-        })?;
-        for chunk in chunks(bytes) {
-            step = assembly.push(chunk)?;
-        }
-        Ok(step)
-    }
 
     run(19, &desktops(2), 1, |sim| async move {
         members(&sim, &[2], &Policy::default());
