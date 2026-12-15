@@ -24,6 +24,10 @@ import com.letta.mobile.data.node.carrier.NodePeerAcceptor
 import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.data.node.carrier.NodePeerLink
 import com.letta.mobile.data.node.carrier.NodeSession
+import com.letta.mobile.data.node.control.probeTeleport
+import com.letta.mobile.data.teleport.TeleportProbe
+import com.letta.mobile.data.teleport.TeleportProbeResponse
+import com.letta.mobile.data.teleport.TeleportRuntimeScope
 import com.letta.mobile.data.transport.appserver.AppServerProtocol
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.runtime.BackendId
@@ -172,6 +176,20 @@ class InProcessNodeRealNodeTest {
         assertEquals(IrohPeerCapabilities.CHAT_SEND, deniedCommand.text("capability"))
 
         assertEquals(true, reader.adminRpc("health.check", null).json.bool("success"), "a permitted call still succeeds")
+
+        val probe = TeleportProbe(reader.nextRequestId(), TeleportRuntimeScope(AGENT, CONVERSATION))
+        val answer = reader.probeTeleport(probe).getOrThrow()
+        assertEquals(
+            TeleportProbeResponse(
+                probe.requestId, probe.runtime, supported = false, drainsAcceptedInputs = false,
+                idempotentContinuation = false, transfersTerminalConsumers = false,
+            ),
+            answer,
+        )
+        pairing.setCapabilities(READER.value, setOf(IrohPeerCapabilities.MEMORY_READ))
+        val deniedProbe = reader.probeTeleport(probe.copy(requestId = reader.nextRequestId()))
+        assertTrue(deniedProbe.isFailure, "loss of chat.read must not look like an unsupported node")
+        assertEquals(null, reader.closure.value, "the same session was still open")
 
         val admin = open()
         assertEquals(true, admin.request(runtimeStart(admin.nextRequestId())).json.bool("success"), "the local shell holds every grant")
