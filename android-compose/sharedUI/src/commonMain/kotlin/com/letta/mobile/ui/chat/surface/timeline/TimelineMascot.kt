@@ -34,7 +34,7 @@ internal fun TimelineLoading(agentId: String?, modifier: Modifier = Modifier) {
         return
     }
     Box(modifier.fillMaxSize().testTag(TimelineMascotTags.LOADING), contentAlignment = Alignment.Center) {
-        MascotLoading(agentId)
+        MascotLoading(agentId, animateMascot = true)
     }
 }
 
