@@ -13,10 +13,13 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -135,28 +138,44 @@ class CanvasMountFailureTest {
     }
 
     @Test
-    fun aDeadlineAfterTheMoveIsOutcomeUnknownAndResolveThenReturnsTheCommittedCanvas() = runBlocking {
+    fun aDeadlineAfterTheMoveIsOutcomeUnknownAndResolveThenReturnsTheCommittedCanvas() = runTest {
         val root = Files.createTempDirectory("canvas-mount-deadline-after")
         val release = CountDownLatch(1)
-        val hooks = DurableHostFileHooks(afterMove = { release.await() })
+        val moved = CountDownLatch(1)
+        val hooks = DurableHostFileHooks(afterMove = {
+            moved.countDown()
+            release.await()
+        })
         val stuck = granted(MountHarness(root, HarnessOptions(hooks = hooks, deadline = SHORT)))
         try {
-            val reply = stuck.call(CanvasMountRoute.REPLACE, bindingParams(AGENT_A, CONV_A, NEXT), PEER)
+            // Only the caller's deadline uses virtual time. The host runs the real atomic move
+            // on its own dispatcher before this test lets the clock advance.
+            val call = async(start = CoroutineStart.UNDISPATCHED) {
+                stuck.call(CanvasMountRoute.REPLACE, bindingParams(AGENT_A, CONV_A, NEXT), PEER)
+            }
+            assertTrue(moved.await(10, TimeUnit.SECONDS), "the store never reached the commit point")
+            val reply = call.await()
             assertEquals(CanvasMountWire.OUTCOME_UNKNOWN, reply.status)
         } finally {
             release.countDown()
         }
-        val resolved = granted(MountHarness(root)).call(CanvasMountRoute.RESOLVE, bindingParams(AGENT_A, CONV_A), PEER)
+        val resolved = withContext(Dispatchers.Default) {
+            granted(MountHarness(root)).call(CanvasMountRoute.RESOLVE, bindingParams(AGENT_A, CONV_A), PEER)
+        }
         assertEquals(NEXT.value, resolved.canvas)
     }
 
     @Test
-    fun aDeadlineWhileCheckingTheBindWinnerIsOutcomeUnknownBecauseTheBindCommitted() = runBlocking {
+    fun aDeadlineWhileCheckingTheBindWinnerIsOutcomeUnknownBecauseTheBindCommitted() = runTest {
         val root = Files.createTempDirectory("canvas-mount-deadline-winner")
         val harness = granted(MountHarness(root, HarnessOptions(deadline = SHORT)))
         // Lookup 1 authorizes the proposal; lookup 2, the winner check after storage, never answers.
         harness.canvases.hangFromCall = 2
-        val reply = harness.call(CanvasMountRoute.BIND, bindingParams(AGENT_A, CONV_A, NEXT), PEER)
+        val call = async(start = CoroutineStart.UNDISPATCHED) {
+            harness.call(CanvasMountRoute.BIND, bindingParams(AGENT_A, CONV_A, NEXT), PEER)
+        }
+        assertTrue(harness.canvases.hangingLookup.await(10, TimeUnit.SECONDS), "winner check did not start")
+        val reply = call.await()
         assertEquals(CanvasMountWire.OUTCOME_UNKNOWN, reply.status)
         assertEquals(NEXT, harness.store().readBinding(AGENT_A, CONV_A))
     }
