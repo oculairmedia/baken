@@ -72641,19 +72641,6 @@ public abstract interface class com/letta/mobile/data/transport/api/RuntimeTurnE
 	public abstract fun reportHostTurns (Ljava/util/List;)V
 }
 
-public final class com/letta/mobile/data/transport/api/SteeringTarget {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/transport/api/SteeringTarget;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/transport/api/SteeringTarget;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/transport/api/SteeringTarget;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAgentId ()Ljava/lang/String;
-	public final fun getConversationId ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
 public abstract interface class com/letta/mobile/data/transport/api/SubagentScopeAwareChannelTransport {
 	public fun dismissSubagent-mymyBZk (Lcom/letta/mobile/data/repository/api/SubagentParentScope;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun receivesSubagentPushes (Lcom/letta/mobile/data/repository/api/SubagentParentScope;)Z
@@ -82043,6 +82030,12 @@ public final class com/letta/mobile/data/voice/audio/device/RecoveringFrameSourc
 	public fun frames ()Lkotlinx/coroutines/flow/Flow;
 	public fun getEchoCancelled ()Z
 	public fun getFormat ()Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;
+}
+
+public final class com/letta/mobile/data/voice/audio/opus/LiveOpusCodec : com/letta/mobile/data/voice/audio/opus/OpusCodec {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/audio/opus/LiveOpusCodec;
+	public fun newDecoder (I)Lcom/letta/mobile/data/voice/audio/opus/OpusDecoder;
+	public fun newEncoder (II)Lcom/letta/mobile/data/voice/audio/opus/OpusEncoder;
 }
 
 public final class com/letta/mobile/data/voice/audio/opus/OggOpusKt {
