@@ -37,7 +37,7 @@ import kotlin.test.assertTrue
  * The Memory destination's header at a phone (360dp), either side of the 720dp breakpoint (700dp,
  * 760dp) and a wide desktop (1200dp): the shell picks the agent, so the page draws no picker and the
  * Blocks | Files switch is the first row under the title; the counts are said once, by the legend
- * chips, and the context bar sits directly under the switch with the chips below it.
+ * chips. The context bar shares the controls row when it fits and wraps below on a phone.
  */
 class MemoryScopeGeometryTest {
     private val graph = MemoryGraphRenderTest()
@@ -65,15 +65,20 @@ class MemoryScopeGeometryTest {
     }
 
     @Test
-    fun theContextBarSitsDirectlyUnderBlocksAndFilesAtEveryWidth() = WIDTHS.forEach { width ->
+    fun theContextBarWrapsOnlyWhenItCannotFitBesideTheControls() = WIDTHS.forEach { width ->
         showBlocks(width) {
-            val switchBottom = switchBounds().bottom
+            val switch = switchBounds()
             val context = onNodeWithTag(MEMORY_CONTEXT_BAR_TAG).getBoundsInRoot()
             val chipsTop = onNodeWithText(LEGEND_CHIPS.first()).getBoundsInRoot().top
-            assertTrue(
-                context.top >= switchBottom && context.top - switchBottom <= LettaDimens.Space.sm + EPSILON,
-                "at ${width}dp the context bar is one header gap under the switch (gap ${context.top - switchBottom})",
-            )
+            if (width == 360) {
+                assertTrue(context.top >= switch.bottom && context.top - switch.bottom <= LettaDimens.Space.sm + EPSILON)
+            } else {
+                val search = onNodeWithText("Search").getBoundsInRoot()
+                assertTrue(context.left >= search.right, "at ${width}dp context must clear the Search action")
+                assertTrue(context.top < switch.bottom && context.bottom > switch.top, "at ${width}dp share the controls row")
+            }
+            assertTrue(context.right <= width.dp && context.right > context.left)
+            assertTrue(chipsTop >= switch.bottom)
             assertTrue(chipsTop >= context.bottom, "at ${width}dp the legend chips sit below the context bar")
         }
     }
@@ -118,7 +123,7 @@ class MemoryScopeGeometryTest {
     private companion object {
         const val BELOW = 700
         const val HEIGHT = 820
-        val WIDTHS = listOf(360, BELOW, 760, 1200)
+        val WIDTHS = listOf(360, 535, BELOW, 760, 1200)
         val EPSILON = 1.dp
 
         /** The deleted stats row's labels ("0 Skills 3 Blocks 2 Schedules 1 Channels"). */
