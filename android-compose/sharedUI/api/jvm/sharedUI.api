@@ -1199,6 +1199,10 @@ public final class com/letta/mobile/ui/chat/fontscale/ChatFontZoomGesturesKt {
 	public static final fun chatFontZoomGestures (Landroidx/compose/ui/Modifier;Lcom/letta/mobile/ui/canvas/WheelZoomRegions;Landroidx/compose/runtime/MutableFloatState;)Landroidx/compose/ui/Modifier;
 }
 
+public final class com/letta/mobile/ui/chat/presentation/ActiveTurnPresentationKt {
+	public static final fun presentActiveTurn (Lcom/letta/mobile/ui/chat/render/ChatUiState;Lcom/letta/mobile/data/presence/ActiveTurnCoordinator;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/ui/chat/render/ChatUiState;
+}
+
 public final class com/letta/mobile/ui/chat/provenance/AgentMessageProvenanceLabelKt {
 	public static final fun AgentMessageProvenanceLabel-FV1VA1c (Lcom/letta/mobile/data/messaging/AgentMessageProvenance;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/graphics/Color;Landroidx/compose/runtime/Composer;II)V
 	public static final fun AgentMessageProvenanceMetadata-RPmYEkk (Lcom/letta/mobile/data/messaging/AgentMessageProvenance;JLandroidx/compose/runtime/Composer;I)V

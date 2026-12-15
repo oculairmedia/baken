@@ -164,7 +164,7 @@ class AdminChatViewModelStartupTest {
                     if (opens == 0) {
                         assertFalse("Opening must happen inside the constructor", constructorReturned)
                     } else {
-                        assertEquals("Replacing must retire the constructor's job", 1, closes)
+                        assertEquals("The visible lease stays open until replacement publishes", 0, closes)
                     }
                     assertEquals(agent.id.value, agentId)
                     assertEquals("conversation-startup", conversationId)
@@ -187,6 +187,7 @@ class AdminChatViewModelStartupTest {
             presentation.clearViewport()
             presentation.requestTail()
             assertEquals(2, opens)
+            assertEquals("Publishing replacement retires the old collector", 1, closes)
             assertSame(presentation, vm.pagingPresentation.value)
             vm.viewModelScope.cancel()
             assertEquals("Both presentation jobs must remain owned", 2, closes)
