@@ -222,9 +222,17 @@ internal class IrohDialer(
             observerStreamFrames = dial.streamFrames,
             connectionAlive = { dial.connectionState.value.isReady },
             adminRpcStreamCall = dial.adminRpcStream,
+            close = { reason ->
+                dial.pairedIdentity?.value = null
+                attached.close(reason)
+            },
         )
+        if (endpoint != null && config.token.isBlank()) {
+            handle.pairedEndpoint = dial.pairedIdentity?.let { endpoint to it }
+        }
         lossWatch = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             val ended = dial.connectionState.first { it is AppServerConnectionState.Failed } as AppServerConnectionState.Failed
+            dial.pairedIdentity?.value = null
             if (endpoint != null && ended.terminal) {
                 onSessionDenied(handle)
             } else {
