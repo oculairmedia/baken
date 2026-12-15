@@ -136,12 +136,11 @@ impl Record {
         require(ready["active_turn"].is_boolean())?;
         require(ready["success"] == self.handoff.is_some())?;
         require(ready.get("continuation").is_none_or(valid_continuation))?;
-        match &self.handoff {
-            Some(handoff) => handoff.check(&ready, source),
-            None => {
-                let message = ready["error"].as_str().ok_or_else(invalid)?;
-                require(!message.trim().is_empty())
-            }
+        if let Some(handoff) = &self.handoff {
+            handoff.check(&ready, source)
+        } else {
+            let message = ready["error"].as_str().ok_or_else(invalid)?;
+            require(!message.trim().is_empty())
         }
     }
 
