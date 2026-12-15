@@ -134,11 +134,8 @@ async fn start_refuses_a_bad_stored_membership_log_with_its_own_error() {
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_member_reads_node_info_and_a_stranger_is_refused() {
+async fn session_node(network: &InProcessNetwork, temp: &tempfile::TempDir) -> Node<MemoryStore> {
     let genesis = genesis(1);
-    let temp = tempfile::tempdir().expect("tempdir");
-    let network = InProcessNetwork::new();
     let id = key(1).node_id();
     let node = Node::start(
         NodeConfig::new(
@@ -155,6 +152,16 @@ async fn a_member_reads_node_info_and_a_stranger_is_refused() {
     .await
     .expect("start");
     network.serve(id, node.protocols());
+
+    node
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_member_reads_node_info_and_a_stranger_is_refused() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let id = key(1).node_id();
+    let node = session_node(&network, &temp).await;
 
     // The node's own shell (in process) is a paired peer.
     let shell = network.carrier(VerifiedPeer::LocalShell);
@@ -196,5 +203,122 @@ async fn a_member_reads_node_info_and_a_stranger_is_refused() {
             .is_ok_and(|closure| closure.app().is_some_and(|c| c.code == 4403)),
     };
     assert!(closed, "the stranger is refused 4403");
+    node.shutdown().await;
+}
+
+async fn exchange(link: &mut core_carrier::DialedLink, text: &str) -> Value {
+    link.link
+        .send_control(Frame::new(text.to_owned()))
+        .await
+        .expect("send");
+    let (_, frame) = tokio::time::timeout(Duration::from_secs(5), link.inbound.recv())
+        .await
+        .expect("reply deadline")
+        .expect("reply");
+    serde_json::from_str(frame.as_str()).expect("json")
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn refused_reauthentication_requires_a_new_successful_auth() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let node = session_node(&network, &temp).await;
+    let mut shell = network
+        .carrier(VerifiedPeer::LocalShell)
+        .dial(&NodeAddr::new(key(1).node_id()), Alpn::AppServer.as_bytes())
+        .await
+        .expect("dial");
+    let auth = r#"{"type":"auth","request_id":"first","capabilities":["frame_part"]}"#;
+    let info = r#"{"type":"admin_rpc","request_id":"before","method":"node.info"}"#;
+    assert_eq!(exchange(&mut shell, auth).await["success"], true);
+    assert_eq!(exchange(&mut shell, info).await["success"], true);
+    let refused = exchange(&mut shell, r#"{"type":"auth"}"#).await;
+    assert_eq!(refused["success"], false);
+    let denied = exchange(
+        &mut shell,
+        r#"{"type":"admin_rpc","request_id":"denied","method":"node.info"}"#,
+    )
+    .await;
+    assert_eq!(denied["message"], "unauthorized");
+    assert!(denied.get("result").is_none());
+    let retry = exchange(&mut shell, r#"{"type":"auth","request_id":"retry"}"#).await;
+    assert_eq!(retry["success"], true);
+    let restored = exchange(
+        &mut shell,
+        r#"{"type":"admin_rpc","request_id":"after","method":"node.info"}"#,
+    )
+    .await;
+    assert_eq!(restored["success"], true);
+    node.shutdown().await;
+}
+
+fn member_change(parent: &SignedOp, payload: OpPayload) -> SignedOp {
+    SignedOp::sign(
+        &Op {
+            header: OpHeader {
+                constellation: Some(genesis(1).id()),
+                issuer: key(1).node_id(),
+                parents: BTreeSet::from([parent.id()]),
+                ts_ms: 2,
+            },
+            payload,
+            extensions: BTreeMap::new(),
+        },
+        &key(1),
+    )
+    .expect("signed membership update")
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn membership_revocation_closes_an_idle_authenticated_peer_only() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let node = session_node(&network, &temp).await;
+    let addr = NodeAddr::new(key(1).node_id());
+    let peer = key(2).node_id();
+    let add = member_change(
+        &genesis(1),
+        OpPayload::Add {
+            subject: peer,
+            caps: Preset::DesktopNode.capabilities(),
+            name: None,
+        },
+    );
+    let revoke = member_change(
+        &add,
+        OpPayload::Revoke {
+            subject: peer,
+            reason: None,
+        },
+    );
+    assert!(node.add_membership_ops(vec![add]).await.expect("admit"));
+    let mut remote = network
+        .carrier(VerifiedPeer::Node(peer))
+        .dial(&addr, Alpn::AppServer.as_bytes())
+        .await
+        .expect("peer");
+    let mut local = network
+        .carrier(VerifiedPeer::LocalShell)
+        .dial(&addr, Alpn::AppServer.as_bytes())
+        .await
+        .expect("local");
+    for link in [&mut remote, &mut local] {
+        let reply = exchange(link, r#"{"type":"auth","request_id":"start"}"#).await;
+        assert_eq!(reply["success"], true);
+    }
+    assert!(node.add_membership_ops(vec![revoke]).await.expect("revoke"));
+    let close = tokio::time::timeout(Duration::from_secs(5), remote.link.closed())
+        .await
+        .expect("idle peer still connected");
+    assert_eq!(
+        close,
+        core_carrier::LinkClosure::from(core_proto::closure::Closure::PEER_REVOKED)
+    );
+    let live = exchange(
+        &mut local,
+        r#"{"type":"admin_rpc","request_id":"alive","method":"node.info"}"#,
+    )
+    .await;
+    assert_eq!(live["success"], true);
     node.shutdown().await;
 }

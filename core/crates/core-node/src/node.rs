@@ -1166,6 +1166,17 @@ struct SessionHandler<S> {
     inner: Arc<Inner<S>>,
 }
 
+fn authenticate_session(accepted: &AcceptedLink, auth: core_proto::frames::Auth) -> AuthResponse {
+    let Some(request_id) = auth.request_id else {
+        accepted.link.on_peer_capabilities(&[]);
+        return AuthResponse::refused(None, core_proto::auth::AuthErrorCode::RequestIdRequired);
+    };
+    accepted
+        .link
+        .on_peer_capabilities(auth.capabilities.as_deref().unwrap_or_default());
+    AuthResponse::accepted(request_id, Vec::new(), Pairing::NotReported)
+}
+
 impl<S: Store + 'static> SessionHandler<S> {
     fn admin(&self, frame: &core_proto::frames::AdminRpc) -> AdminRpcResponse {
         let request_id = frame
@@ -1193,41 +1204,31 @@ impl<S: Store + 'static> SessionHandler<S> {
             None => AdminRpcResponse::failed(request_id, "method is required"),
         }
     }
-}
 
-#[async_trait]
-impl<S: Store + 'static> ProtocolHandler for SessionHandler<S> {
-    async fn serve(&self, mut accepted: AcceptedLink) {
-        let peer = accepted.link.remote();
-        let paired = match peer {
-            VerifiedPeer::LocalShell => true,
-            VerifiedPeer::Node(id) => self.inner.membership.view().is_member(&id),
+    fn close_if_revoked(&self, accepted: &AcceptedLink) -> bool {
+        let VerifiedPeer::Node(id) = accepted.link.remote() else {
+            return false;
         };
+        if self.inner.membership.view().is_member(&id) {
+            return false;
+        }
+        accepted.link.close(Closure::PEER_REVOKED.into());
+        true
+    }
+
+    async fn control(&self, mut accepted: AcceptedLink) {
         let mut authenticated = false;
         while let Some(frame) = accepted.control.recv().await {
+            if self.close_if_revoked(&accepted) {
+                break;
+            }
             let reply = match ControlFrame::parse(frame.as_str()) {
                 Err(error) => ControlFrame::Error(ErrorFrame::parse_failure(error.diagnostic())),
-                Ok(ControlFrame::Auth(auth)) => match auth.request_id {
-                    None => ControlFrame::AuthResponse(AuthResponse::refused(
-                        None,
-                        core_proto::auth::AuthErrorCode::RequestIdRequired,
-                    )),
-                    Some(request_id) if paired => {
-                        authenticated = true;
-                        if let Some(capabilities) = &auth.capabilities {
-                            accepted.link.on_peer_capabilities(capabilities);
-                        }
-                        ControlFrame::AuthResponse(AuthResponse::accepted(
-                            request_id,
-                            Vec::new(),
-                            Pairing::NotReported,
-                        ))
-                    }
-                    Some(request_id) => ControlFrame::AuthResponse(AuthResponse::refused(
-                        Some(request_id),
-                        core_proto::auth::AuthErrorCode::PairingRequired,
-                    )),
-                },
+                Ok(ControlFrame::Auth(auth)) => {
+                    let response = authenticate_session(&accepted, auth);
+                    authenticated = response.success;
+                    ControlFrame::AuthResponse(response)
+                }
                 Ok(other) if !authenticated => ControlFrame::Error(ErrorFrame::unauthorized(
                     other.request_id().map(core_proto::RequestId::new).as_ref(),
                 )),
@@ -1238,14 +1239,34 @@ impl<S: Store + 'static> ProtocolHandler for SessionHandler<S> {
                     ControlFrame::Error(ErrorFrame::unknown_command_type(Some(other.type_name())))
                 }
             };
-            if accepted
-                .link
-                .send_control(Frame::new(reply.to_json()))
-                .await
-                .is_err()
+            if self.close_if_revoked(&accepted)
+                || accepted
+                    .link
+                    .send_control(Frame::new(reply.to_json()))
+                    .await
+                    .is_err()
             {
                 break;
             }
+        }
+    }
+}
+
+#[async_trait]
+impl<S: Store + 'static> ProtocolHandler for SessionHandler<S> {
+    async fn serve(&self, accepted: AcceptedLink) {
+        let VerifiedPeer::Node(id) = accepted.link.remote() else {
+            return self.control(accepted).await;
+        };
+        // A blocked reader or writer must not keep a revoked session alive.
+        let mut members = self.inner.membership.subscribe();
+        let link = Arc::clone(&accepted.link);
+        tokio::select! {
+            biased;
+            _ = members.wait_for(|view| !view.is_member(&id)) => {
+                link.close(Closure::PEER_REVOKED.into());
+            }
+            () = self.control(accepted) => {}
         }
     }
 }
