@@ -31,6 +31,7 @@ pub mod judge;
 pub mod payload;
 pub mod prune;
 pub mod replicator;
+pub mod teleport;
 pub mod value;
 pub mod wire;
 

@@ -1,5 +1,6 @@
 package com.letta.mobile.data.transport.appserver
 
+import com.letta.mobile.data.teleport.TeleportWriter
 import com.letta.mobile.data.timeline.timelineIoDispatcher
 import com.letta.mobile.data.transport.delivery.AppServerDeliveryDrainTimeoutException
 import io.ktor.client.HttpClient
@@ -53,7 +54,9 @@ class KtorAppServerWebSocketTransport(
     private val bearerToken: String? = null,
     private val protocol: AppServerProtocol = AppServerProtocol,
 ) : AppServerTransport {
-    private val controlCommandQueue = Channel<AppServerCommand>(Channel.BUFFERED)
+    // Both forms share one ordered writer. A revoked teleport can withdraw its queued frame.
+    private val controlCommandQueue = Channel<() -> String?>(Channel.BUFFERED)
+    internal val teleportWriter = TeleportWriter { encode -> controlCommandQueue.send(encode) }
     private val delivery = AppServerInboundDelivery()
 
     // One generation: its own Job so tearing it down never cancels the caller's scope.
@@ -87,7 +90,7 @@ class KtorAppServerWebSocketTransport(
     }
 
     override suspend fun sendControl(command: AppServerCommand) {
-        controlCommandQueue.send(command)
+        controlCommandQueue.send { protocol.encodeCommand(command) }
     }
 
     suspend fun close() {
@@ -132,8 +135,9 @@ class KtorAppServerWebSocketTransport(
         // control responses or timeline deltas would corrupt client state.
         val session = delivery.open(this)
         val sender = launch {
-            for (command in controlCommandQueue) {
-                send(Frame.Text(protocol.encodeCommand(command)))
+            for (encode in controlCommandQueue) {
+                val text = encode() ?: continue
+                send(Frame.Text(text))
             }
         }
         var reachedEndOfStream = false
