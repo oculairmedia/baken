@@ -110,10 +110,10 @@ impl Handoff {
         self.check_bundle(ready)?;
         let next = object(&self.continuation)?;
         let origin = &next["source"];
-        require(origin["device_id"] == source.to_hex() && origin["connection_name"].is_string())?;
-        require(
-            next["kind"] == "teleport_continue" && next["teleport_id"] == ready["teleport_id"],
-        )?;
+        require(origin["device_id"] == source.to_hex())?;
+        require(origin["connection_name"].is_string())?;
+        require(next["kind"] == "teleport_continue")?;
+        require(next["teleport_id"] == ready["teleport_id"])?;
         require(next.get("continuation") == ready.get("continuation"))?;
         require(next["client_preferences"] == ready["client_preferences"])
     }
@@ -132,16 +132,16 @@ impl Record {
     fn validate(&self, log: LogId, source: NodeId) -> Result<(), LogError> {
         let ready = object(&self.ready)?;
         self.check_scope(log, &ready)?;
-        require(ready["client_preferences"].is_object() && ready["active_turn"].is_boolean())?;
+        require(ready["client_preferences"].is_object())?;
+        require(ready["active_turn"].is_boolean())?;
         require(ready["success"] == self.handoff.is_some())?;
         require(ready.get("continuation").is_none_or(valid_continuation))?;
         match &self.handoff {
             Some(handoff) => handoff.check(&ready, source),
-            None => require(
-                ready["error"]
-                    .as_str()
-                    .is_some_and(|s| !s.trim().is_empty()),
-            ),
+            None => {
+                let message = ready["error"].as_str().ok_or_else(invalid)?;
+                require(!message.trim().is_empty())
+            }
         }
     }
 
@@ -225,19 +225,24 @@ impl Record {
     }
 }
 
+// The agent is already fixed by the canonical log being replayed.
+struct ReplayKey<'a> {
+    conversation: &'a str,
+    teleport: &'a str,
+}
+
 fn replay_at<S: LogStore + ?Sized>(
     store: &S,
     entry: &StoredEntry,
     following: &[StoredEntry],
-    conversation: &str,
-    teleport: &str,
+    key: &ReplayKey<'_>,
 ) -> Result<Option<Replay>, LogError> {
     if !matches!(entry.kind, HANDOFF | ABORTED) {
         return Ok(None);
     }
     // Validate every teleport record encountered, even when its key turns out to differ.
     let record = Record::read(store, entry)?;
-    if record.teleport_id != teleport || record.conversation_id != conversation {
+    if record.teleport_id != key.teleport || record.conversation_id != key.conversation {
         return Ok(None);
     }
     record.replay(store, entry, following).map(Some)
@@ -286,9 +291,13 @@ impl<J: ClaimJudge + ?Sized> AgentLog<'_, J> {
         teleport: &str,
     ) -> Result<Option<Replay>, LogError> {
         let line = self.canonical_line(store)?;
+        let key = ReplayKey {
+            conversation,
+            teleport,
+        };
         let mut pending = None;
         for (index, entry) in line.iter().enumerate() {
-            match replay_at(store, entry, &line[index + 1..], conversation, teleport)? {
+            match replay_at(store, entry, &line[index + 1..], &key)? {
                 None => {}
                 settled @ Some(Replay::Settled(_)) => return Ok(settled),
                 Some(Replay::Pending(_)) if pending.is_some() => return Err(invalid()),

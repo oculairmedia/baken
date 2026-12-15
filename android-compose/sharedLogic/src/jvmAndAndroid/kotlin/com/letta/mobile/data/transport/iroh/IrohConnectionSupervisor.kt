@@ -352,9 +352,9 @@ class IrohConnectionSupervisor(
 
     // A cancelled dial can finish after another dial for the same configuration has started.
     private fun isDialSuperseded(config: IrohConnectConfig, result: CompletableDeferred<IrohConnectionHandle>): Boolean {
-        if (closed || stopped || dialJob?.isCancelled == true) return true
-        if (dialConfig != config || currentConfig != config) return true
-        return dialResult !== result
+        if (closed || stopped) return true
+        if (dialResult !== result || dialJob?.isCancelled == true) return true
+        return dialConfig != config || currentConfig != config
     }
 
     private fun clearInFlightDial() {
@@ -411,19 +411,22 @@ class IrohConnectionSupervisor(
             // session that the host closes right away is no better than a failed dial.
             failureCount = 0
             readyAt = timeSource.markNow()
-            val elapsed = reconnect?.startedAt?.elapsedNow()
+            val outage = reconnect?.startedAt?.elapsedNow()
             reconnect = null
             clearInFlightDial()
             transitionTo(IrohConnectionState.Ready(handle), "ready")
-            if (elapsed != null) {
-                Telemetry.event(
-                    "IrohSupervisor", "reconnect.ready",
-                    "carrier" attr if (handle.openConnection != null) "iroh" else "direct",
-                    durationMs = elapsed.inWholeMilliseconds,
-                )
-            }
+            outage?.let { reportRecovery(handle, it) }
             result.settleSuccess(handle)
         }
+    }
+
+    private fun reportRecovery(handle: IrohConnectionHandle, elapsed: kotlin.time.Duration) {
+        val carrier = if (handle.openConnection != null) "iroh" else "direct"
+        Telemetry.event(
+            "IrohSupervisor", "reconnect.ready",
+            "carrier" attr carrier,
+            durationMs = elapsed.inWholeMilliseconds,
+        )
     }
 
     /** Record a dial failure: auth failures are terminal, everything else degrades + schedules a redial. Runs under the mutex. */

@@ -147,20 +147,11 @@ impl<'a> Change<'a> {
         batch: &mut StagedBatch,
         scanner: &SecretScanner,
     ) -> Result<(Option<&'static str>, bool), ProjectionError> {
-        let path = self.path;
         let mut check = (self.remaining > PART_BYTES as u64).then(|| StreamCheck::new(scanner));
         let mut bytes = Vec::new();
         let mut too_large = false;
         loop {
-            let carried = bytes.len();
-            let take = usize::try_from(self.remaining)
-                .unwrap_or(usize::MAX)
-                .min(PART_BYTES - carried);
-            bytes.resize(carried + take, 0);
-            let chunk = &mut bytes[carried..];
-            file.read_exact(chunk)
-                .map_err(|e| ProjectionError::io(std::path::Path::new(path), &e))?;
-            self.remaining -= take as u64;
+            let chunk = self.read_new_bytes(file, &mut bytes)?;
             if let Some(scan) = &mut check {
                 scan.update(chunk);
             } else if let Some(rule) = scanner.check(chunk) {
@@ -178,6 +169,24 @@ impl<'a> Change<'a> {
             }
         }
         Ok((check.and_then(StreamCheck::finish), too_large))
+    }
+
+    // Carried bytes still form part of the next line, but the scanner already saw them.
+    fn read_new_bytes<'buf>(
+        &mut self,
+        file: &mut File,
+        bytes: &'buf mut Vec<u8>,
+    ) -> Result<&'buf [u8], ProjectionError> {
+        let carried = bytes.len();
+        let take = usize::try_from(self.remaining)
+            .unwrap_or(usize::MAX)
+            .min(PART_BYTES - carried);
+        bytes.resize(carried + take, 0);
+        let chunk = &mut bytes[carried..];
+        file.read_exact(chunk)
+            .map_err(|e| ProjectionError::io(std::path::Path::new(self.path), &e))?;
+        self.remaining -= take as u64;
+        Ok(chunk)
     }
 
     fn check_final_line(&self, bytes: &[u8]) -> Result<(), ProjectionError> {
