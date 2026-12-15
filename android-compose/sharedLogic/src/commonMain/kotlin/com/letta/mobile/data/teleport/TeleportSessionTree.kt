@@ -27,17 +27,20 @@ internal data class TeleportSessionTree(
         var cursor = 0
         while (cursor < selected.size) {
             val (parent, depth) = selected[cursor++]
-            // Tombstones account for retained dispatch links, but never enter the live closure.
-            val records = children[parent.id].orEmpty()
-            if (!records.map { it.agentId }.containsAll(dispatches[parent.id].orEmpty())) return null
-            val direct = records.filter { it.deletedAtMs == null }.sortedBy { it.id }
+            val direct = liveChildren(children[parent.id].orEmpty(), dispatches[parent.id].orEmpty()) ?: return null
             if (depth == TELEPORT_MAX_DEPTH) {
                 truncated = truncated || direct.isNotEmpty()
-                continue
+            } else if (!appendChildren(direct, depth + 1, seen, selected)) {
+                return null
             }
-            if (!appendChildren(direct, depth + 1, seen, selected)) return null
         }
         return TeleportSelection(selected, truncated)
+    }
+
+    private fun liveChildren(records: List<TeleportSession>, dispatchedAgents: List<String>): List<TeleportSession>? {
+        // Tombstones prove retained dispatches, but only live children enter the closure or mark it truncated.
+        if (!records.map { it.agentId }.containsAll(dispatchedAgents)) return null
+        return records.filter { it.deletedAtMs == null }.sortedBy { it.id }
     }
 
     private fun appendChildren(
@@ -57,10 +60,12 @@ internal data class TeleportSessionTree(
         if (status != "agent" || header["schema"] != JsonPrimitive("baken.catalog.agent/1")) return false
         if (agentId != key.agentId || !root.isLiveRootFor(agentId)) return false
         if (conversations.any { (id, node) -> id != node.id }) return false
-        return violations.none { violation ->
-            val path = violation["path"] as? JsonPrimitive
-            path == null || path.content.removePrefix("/").substringBefore('/') in TREE_FIELDS
-        }
+        return violations.none(::affectsTree)
+    }
+
+    private fun affectsTree(violation: JsonObject): Boolean {
+        val path = violation["path"] as? JsonPrimitive ?: return true
+        return path.content.removePrefix("/").substringBefore('/') in TREE_FIELDS
     }
 
     companion object {

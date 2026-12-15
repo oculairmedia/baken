@@ -48,9 +48,9 @@ internal data class TeleportMemoryFile(val path: String, val sha256: String) {
 
     private fun validMemoryPath(): Boolean {
         val parts = path.split('/')
-        if (parts.size < 2 || parts.first() !in setOf("system", "reference")) return false
-        if (parts.any { it.isBlank() || it == "." || it == ".." }) return false
-        return path.none { it == '\\' || it == ':' || it.isISOControl() }
+        if (parts.size < 2 || parts.first() !in MEMORY_ROOTS) return false
+        if (parts.any { it.isBlank() || it in RELATIVE_SEGMENTS }) return false
+        return path.none { it in RESERVED_PATH_CHARS || it.isISOControl() }
     }
 
     companion object {
@@ -109,5 +109,8 @@ internal data class TeleportCheckpoint(
     val pendingApprovalToolCallIds: List<String>,
 )
 
+private val MEMORY_ROOTS = setOf("system", "reference")
+private val RELATIVE_SEGMENTS = setOf(".", "..")
+private val RESERVED_PATH_CHARS = setOf('\\', ':')
 private val SHA256 = Regex("[0-9a-f]{64}")
 private val GIT_OID = Regex("[0-9a-f]{40}|[0-9a-f]{64}")
