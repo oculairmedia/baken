@@ -157,7 +157,9 @@ class IrohAdminRpcAgentSourceScopedSweepTest {
         for (offset in listOf(0, 50)) {
             missing = offset
             assertFailsWith<IllegalStateException> { source.listAgents() }
-            val stop = event("roster.sweepStopped")
+            val stop = Telemetry.snapshot().single {
+                it.name == "roster.sweepStopped" && it.attrs["offset"]?.numberOrNull == offset
+            }
             assertEquals("noResult", stop.attrs["stop"]?.textOrNull)
             assertEquals(offset, stop.attrs["mergedSize"]?.numberOrNull)
             assertTrue(Telemetry.snapshot().none { it.name == "roster.completeness" })
