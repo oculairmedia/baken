@@ -158,13 +158,13 @@ jobs:
           java-version: |
             17
             21
-      - name: Run the Kotlin core contracts (membership, runtime host)
+      - name: Run the Kotlin core contracts (membership, runtime host, loopback failover)
         shell: bash
         working-directory: android-compose
         env:
           BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         run: |
-          ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' --tests '*BakenCoreBridgeTest' \
+          ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' --tests '*BakenCoreBridgeTest' --tests '*BakenCoreFailoverTest' \
             "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
       - name: Verify the two headless Iroh identities and the published peer address
         working-directory: android-compose
@@ -229,13 +229,13 @@ jobs:
           java-version: |
             17
             21
-      - name: Run the Kotlin core contracts (membership, runtime host)
+      - name: Run the Kotlin core contracts (membership, runtime host, loopback failover)
         shell: bash
         working-directory: android-compose
         env:
           BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         run: |
-          ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' --tests '*BakenCoreBridgeTest' \
+          ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' --tests '*BakenCoreBridgeTest' --tests '*BakenCoreFailoverTest' \
             "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
       - name: Size report (report-only)
         shell: bash
