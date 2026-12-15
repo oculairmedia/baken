@@ -115,23 +115,57 @@ fn covers(old: &DivergencePayload, new: &DivergencePayload, divergence: &Diverge
             .all(|a| divergence.tail.contains(&a.started_at.hash))
 }
 
+/// R-61 proves the final manifest, but the fork may predate the replacement.
+/// Only an in-prefix checkpoint after the last omitted put can certify this fold.
+fn compaction_proof(prefix: &[StoredEntry]) -> Result<Option<EntryHash>, Failure> {
+    let Some(pruned) = prefix.iter().rposition(|entry| {
+        entry.kind == kind::FILE_PUT && entry.payload_state == PayloadState::Pruned
+    }) else {
+        return Ok(None);
+    };
+    let after = &prefix[pruned + 1..];
+    let checkpoint = after
+        .iter()
+        .rposition(|entry| entry.kind == kind::CHECKPOINT)
+        .ok_or(Failure::Invalid)?;
+    let retained = after[..checkpoint]
+        .iter()
+        .any(|entry| entry.kind == kind::FILE_PUT);
+    let linked = prefix[0].seq == 0
+        && prefix[0].kind == kind::EPOCH_OPEN
+        && prefix.windows(2).all(|pair| {
+            let (parent, child) = (&pair[0], &pair[1]);
+            parent.log_id == child.log_id
+                && parent.seq.checked_add(1) == Some(child.seq)
+                && parent.entry_hash == child.prev
+                && (child.kind == kind::EPOCH_OPEN) == (child.epoch != parent.epoch)
+        });
+    if !retained || !linked || after[checkpoint].is_compactable() {
+        return Err(Failure::Invalid);
+    }
+    Ok(Some(after[checkpoint].entry_hash))
+}
+
 fn canonical_payloads<S: LogStore + ?Sized>(
     store: &S,
     prefix: &[StoredEntry],
 ) -> Result<Vec<Payload>, Failure> {
+    let proof = compaction_proof(prefix)?;
     let mut canonical = Vec::new();
     let mut fold = StateFold::new();
     for entry in prefix {
         let Some(value) = payload(store, entry)? else {
-            // R-61 only proves the final manifest. The replacement put can
-            // be *after* the fork, and the pruned header has no path.
-            if entry.kind == kind::FILE_PUT {
-                return Err(Failure::Invalid);
-            }
             continue;
         };
         // diff_lines tolerates a bad fold. A signed recording must not.
         fold.apply(&value).map_err(|_| Failure::Invalid)?;
+        if proof == Some(entry.entry_hash)
+            && !matches!(&value, Payload::Checkpoint(checkpoint)
+                if checkpoint.store_format == core_log::allowlist::STORE_FORMAT
+                    && fold.matches(checkpoint))
+        {
+            return Err(Failure::Invalid);
+        }
         canonical.push(value);
     }
     Ok(canonical)
@@ -225,6 +259,76 @@ mod tests {
                 canonical_payloads(txn, &[put]),
                 Err(Failure::Invalid)
             ));
+            Ok(())
+        })
+    }
+
+    #[test]
+    fn a_compacted_fork_needs_its_own_reconstructible_checkpoint() -> Result<(), Failure> {
+        use core_log::payload::Checkpoint;
+        use core_log::prune::{FeedRetention, prune};
+        use core_log::{AgentLog, EpochOpen, Reason, StructuralJudge};
+        use core_proto::AgentId;
+
+        let agent = AgentId::new("agent-compact");
+        let log = AgentLog::for_agent(&agent, &StructuralJudge);
+        let key = NodeKey::from_seed(&[3; 32]);
+        let open = EpochOpen {
+            agent_id: Some(agent),
+            reason: Reason::Genesis,
+            prior_epoch: None,
+            votes: vec![],
+            store_format: 1,
+            runtime_parity: None,
+            prior_head_seen: None,
+            uncertain: vec![],
+        };
+        let mut fold = StateFold::new();
+        let checkpoint = |state: &StateFold| Checkpoint {
+            manifest: state.manifest(),
+            refs: state.refs(),
+            feed_heads: vec![],
+            store_format: 1,
+            runtime_parity: "p".into(),
+            h1_violations: vec![],
+        };
+        let old = Payload::file_put("agents/YQ.json", br#"{"v":1}"#.to_vec(), false);
+        let new = Payload::file_put("agents/YQ.json", br#"{"v":2}"#.to_vec(), false);
+        MemoryStore::new().write(|txn| {
+            log.genesis(txn, &key, open, 1)?;
+            let pruned = log.append(txn, &key, &old, 2)?;
+            fold.apply(&old).expect("initial state");
+            let initial = Payload::Checkpoint(checkpoint(&fold));
+            log.append(txn, &key, &initial, 3)?;
+            log.append(txn, &key, &new, 4)?;
+            fold.apply(&new).expect("replacement");
+            let proof = Payload::Checkpoint(checkpoint(&fold));
+            log.append(txn, &key, &proof, 5)?;
+            assert_eq!(prune(&log, txn, FeedRetention::default())?, [pruned.hash()]);
+            let prefix = log.canonical_line(txn)?;
+            assert_eq!(prefix[1].payload_state, PayloadState::Pruned);
+
+            // A replacement after the fork is not evidence. Nor is a
+            // replacement before the fork with its checkpoint still outside it.
+            for end in [2, 3, 4] {
+                assert!(matches!(
+                    canonical_payloads(txn, &prefix[..end]),
+                    Err(Failure::Invalid)
+                ));
+            }
+            let rebuilt = canonical_payloads(txn, &prefix)?;
+            assert_eq!(&rebuilt[1..], &[initial.clone(), new, proof]);
+
+            // Even a signed checkpoint must actually match the reconstructed bytes.
+            log.append(txn, &key, &initial, 6)?;
+            let mismatch = log.canonical_line(txn)?;
+            assert!(matches!(
+                canonical_payloads(txn, &mismatch),
+                Err(Failure::Invalid)
+            ));
+            let mut damaged = prefix;
+            damaged.last_mut().expect("proof").signature[0] ^= 1;
+            assert!(canonical_payloads(txn, &damaged).is_err());
             Ok(())
         })
     }
