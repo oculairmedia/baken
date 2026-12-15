@@ -35,6 +35,7 @@ internal class RouterFeedHost(
     private val scope: CoroutineScope,
     private val directory: Path = Files.createTempDirectory("feed-host"),
     private val frameBudgetMs: Long = 16,
+    private val retention: FeedRetention = FeedRetention(),
 ) {
     private var startedAt = EPOCH
     val registry = ConnectionRegistry()
@@ -53,7 +54,7 @@ internal class RouterFeedHost(
     }
 
     private fun start(pushes: Boolean) {
-        journal = FeedJournalStore(directory, FeedRetention()) { startedAt }
+        journal = FeedJournalStore(directory, retention) { startedAt }
         router = AdminRpcRouter().also { FeedRoutes.forHost(journal, pushes).register(it) }
         pusher = FeedPusher(scope, journal, { registry.viewersFor(it.value) }, registry::isViewed, frameBudgetMs).takeIf { pushes }
     }
@@ -90,6 +91,9 @@ internal class RouterFeedHost(
         /** Every `feed_delta` frame the host wrote to this device. */
         val received = mutableListOf<JsonObject>()
 
+        /** Every RPC this viewer attempted, including any unexpected action during catch-up. */
+        val methods = mutableListOf<String>()
+
         override val connectionId: String get() = endpoint
         override val hostCapabilities: Set<String> get() = if (connected.value) router.featureCapabilities else emptySet()
         override val connection: Flow<String?> get() = connected.map { up -> "session#$epoch".takeIf { up } }
@@ -125,6 +129,7 @@ internal class RouterFeedHost(
         }
 
         override suspend fun call(method: String, params: JsonObject): FeedReply {
+            methods += method
             if (!connected.value) error("link is down")
             if (method == ConversationFeedWire.SUBSCRIBE) reads += params
             val invocation = AdminRpcInvocation("r", method, params, context())
