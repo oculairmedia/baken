@@ -81,6 +81,39 @@ class NodeControlMethodsTest {
     }
 
     @Test
+    fun malformedControlRequestsFailBeforeAnyMutation() = host.runTest {
+        for (method in fixture.keys) {
+            val valid = request(method)
+            val malformed = listOf(
+                null,
+                JsonObject(valid - "agent_id"),
+                JsonObject(valid + ("agent_id" to JsonPrimitive(" "))),
+                JsonObject(valid + ("agent_id" to JsonPrimitive(false))),
+                JsonObject(valid + ("extra" to JsonPrimitive("value"))),
+            )
+            for (params in malformed) {
+                assertRefusal(method, "invalid_params", call(method, params = params))
+            }
+        }
+        val missingTarget = JsonObject(request(MOVE) - "target_node_id")
+        assertRefusal(MOVE, "invalid_params", call(MOVE, params = missingTarget))
+        assertNull(core.status)
+        assertEquals(0, core.moves)
+    }
+
+    @Test
+    fun routerDistinguishesForeignAgentsFromMethodsMissingOnOlderHosts() = host.runTest {
+        val foreign = owner.copy(authorizedAgentIds = setOf("another-agent"))
+        val olderHost = AdminRpcRouter()
+        for (method in fixture.keys) {
+            assertRefusal(method, "forbidden: agent not in this device's scope", call(method, foreign))
+            assertRefusal(method, "Unknown method: $method", call(method, routes = olderHost))
+        }
+        assertNull(core.status)
+        assertEquals(0, core.moves)
+    }
+
+    @Test
     fun losingTheAdminGrantDuringLookupCannotCreateAnAgent() = host.runTest {
         var live = owner
         val session = owner.copy().also { it.refreshFromConnection = { live } }
@@ -145,13 +178,27 @@ class NodeControlMethodsTest {
 
     private fun expected(method: String) = fixture.getValue(method).jsonObject.getValue("response").jsonArray.first()
 
+    private fun assertRefusal(method: String, error: String, reply: JsonObject) {
+        val refusal = fixture.getValue(method).jsonObject.getValue("errors").jsonArray
+            .single { it.jsonObject["error"] == JsonPrimitive(error) }.jsonObject
+        val envelope = mapOf(
+            "type" to JsonPrimitive("admin_rpc_response"),
+            "request_id" to JsonPrimitive("test"),
+            "success" to JsonPrimitive(false),
+        )
+        assertEquals(JsonObject(envelope + refusal), reply, method)
+    }
+
+    private fun request(method: String) =
+        fixture.getValue(method).jsonObject.getValue("request").jsonArray.single().jsonObject
+
     private suspend fun call(
         method: String,
         context: AdminRpcRequestContext = owner,
         routes: AdminRpcRouter = router,
+        params: JsonObject? = request(method),
     ): JsonObject {
-        val args = fixture.getValue(method).jsonObject.getValue("request").jsonArray.single().jsonObject
-        val invocation = AdminRpcInvocation("test", method, args, context)
+        val invocation = AdminRpcInvocation("test", method, params, context)
         return Json.parseToJsonElement(routes.dispatch(invocation)).jsonObject
     }
 

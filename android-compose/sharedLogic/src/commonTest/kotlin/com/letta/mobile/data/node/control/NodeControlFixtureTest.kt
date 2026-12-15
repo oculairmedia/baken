@@ -19,7 +19,7 @@ class NodeControlFixtureTest {
         for ((method, fixture) in fixtures) {
             val cases = fixture.jsonObject
             assertEquals(setOf("request", "response", "errors"), cases.keys)
-            roundTrip(cases.getValue("errors"), ControlError.serializer())
+            checkErrors(method, cases.getValue("errors"))
             val request = cases.getValue("request")
             val response = cases.getValue("response")
             if (method == "node.agent.move") roundTrip(request, MoveRequest.serializer())
@@ -30,6 +30,19 @@ class NodeControlFixtureTest {
                 "node.placement.get" -> checkPlacements(response.jsonArray)
             }
         }
+    }
+
+    private fun checkErrors(method: String, errors: JsonElement) {
+        val replies = roundTrip(errors, ControlError.serializer())
+        val required = setOf(
+            ControlError("core_off"),
+            ControlError("permission_denied"),
+            ControlError("invalid_params"),
+            ControlError("forbidden", capability = "admin.full"),
+            ControlError("forbidden: agent not in this device's scope"),
+            ControlError("Unknown method: $method"),
+        )
+        assertEquals(emptySet(), required - replies.toSet(), "Missing $method refusals")
     }
 
     private fun checkPlacements(response: JsonArray) {
