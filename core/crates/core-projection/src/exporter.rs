@@ -1,4 +1,4 @@
-//! The exporter (C1 Ã‚Â§6.1, rules E1-E9): the holder turns letta-code's file changes into log
+//! The exporter (C1 §6.1, rules E1-E9): the holder turns letta-code's file changes into log
 //! payloads.
 //!
 //! The holder retains incremental file hashes and git identities. Each scan stages its parts
@@ -24,7 +24,7 @@ use core_log::payload::{Checkpoint, Payload};
 use core_proto::ConversationId;
 
 use crate::ProjectionError;
-use crate::git::{GitBackend, Head};
+use crate::git::{GitBackend, Head, ObjectWalk};
 use crate::layout::{self, AGENTS_DIR, CONVERSATIONS_DIR, is_transcript};
 use crate::lint::{SecretScanner, h1_lint};
 
@@ -145,12 +145,16 @@ impl<G: GitBackend> StreamingExporter<G> {
                 records.apply(payload)?;
             }
         }
+        self.seed_findings(&records);
+        Ok(())
+    }
+
+    fn seed_findings(&mut self, records: &StateFold) {
         for entry in records.manifest() {
             if let Some(content) = records.file(&entry.path) {
                 self.set_findings(&entry.path, h1_lint(&entry.path, content));
             }
         }
-        Ok(())
     }
 
     /// The findings of the latest scan (E9), sorted and de-duplicated: what the next checkpoint's
@@ -260,34 +264,43 @@ impl<G: GitBackend> StreamingExporter<G> {
             if let Some(change) = Change::detect(&mut file, path, self.files.get(path))
                 .map_err(|error| ProjectionError::io(&native, &error))?
             {
-                let mark = batch.mark();
-                let (blocked, too_large) = change.stage(&mut file, path, batch, &self.scanner)?;
-                if let Some(rule) = blocked {
-                    batch.discard_since(mark)?;
-                    batch.blocked.push(Blocked {
-                        path: path.clone(),
-                        rule,
-                    });
-                    self.set_findings(path, vec![format!("E6:{path}:{rule}")]);
-                } else if too_large {
-                    batch.blocked.push(Blocked {
-                        path: path.clone(),
-                        rule: TOO_LARGE,
-                    });
-                    self.set_findings(path, vec![format!("E8:{path}:{TOO_LARGE}")]);
-                } else {
-                    let findings = if is_record(path) {
-                        batch.lint_record(path, mark)?
-                    } else {
-                        Vec::new()
-                    };
-                    self.set_findings(path, findings);
-                }
+                self.stage_change(change, &mut file, batch)?;
             }
         }
         for path in self.files.keys().filter(|path| !seen.contains(*path)) {
             batch.push(&Payload::FileDelete { path: path.clone() })?;
         }
+        Ok(())
+    }
+
+    fn stage_change(
+        &mut self,
+        change: Change<'_>,
+        file: &mut std::fs::File,
+        batch: &mut StagedBatch,
+    ) -> Result<(), ProjectionError> {
+        let path = change.path;
+        let mark = batch.mark();
+        let (blocked, too_large) = change.stage(file, batch, &self.scanner)?;
+        let findings = if let Some(rule) = blocked {
+            batch.discard_since(mark)?;
+            batch.blocked.push(Blocked {
+                path: path.to_owned(),
+                rule,
+            });
+            vec![format!("E6:{path}:{rule}")]
+        } else if too_large {
+            batch.blocked.push(Blocked {
+                path: path.to_owned(),
+                rule: TOO_LARGE,
+            });
+            vec![format!("E8:{path}:{TOO_LARGE}")]
+        } else if is_record(path) {
+            batch.lint_record(path, mark)?
+        } else {
+            Vec::new()
+        };
+        self.set_findings(path, findings);
         Ok(())
     }
 
@@ -344,9 +357,11 @@ impl<G: GitBackend> StreamingExporter<G> {
         let mark = batch.mark();
         let mut objects = ObjectBatch::new(batch, repo, algo, &self.scanner);
         let oversized = self.git.visit_objects_since(
-            &dir,
-            &tips,
-            &|oid: &[u8]| self.objects.contains(&(repo.to_owned(), oid.to_vec())),
+            ObjectWalk {
+                dir: &dir,
+                tips: &tips,
+                known: &|oid: &[u8]| self.objects.contains(&(repo.to_owned(), oid.to_vec())),
+            },
             PART_BYTES as u64,
             &mut |object| objects.add(object),
         )?;

@@ -17,7 +17,7 @@ static ABSOLUTE_PATH: LazyLock<Regex> = LazyLock::new(|| {
 
 /// The deny-scanner's shapes (E6). A provider key shape counts only at the start of a token: at the
 /// start of the bytes or after a byte that is not a letter, digit, `_` or `-`, so the `sk-` inside
-/// `task-â€¦` or `ask-â€¦`, or an `AKIA` inside a base64 run, is not a key.
+/// `task-…` or `ask-…`, or an `AKIA` inside a base64 run, is not a key.
 static SECRET: LazyLock<BytesRegex> = LazyLock::new(|| {
     BytesRegex::new(concat!(
         r"(?:^|(?-u:[^A-Za-z0-9_-]))(?:",
@@ -191,6 +191,10 @@ impl<'a> StreamCheck<'a> {
                 return;
             }
         }
+        self.check_bindings(bytes);
+    }
+
+    fn check_bindings(&mut self, bytes: &[u8]) {
         if self.binding || self.scanner.bindings.is_empty() {
             return;
         }

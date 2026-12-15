@@ -48,6 +48,14 @@ impl FileStamp {
         }
     }
 
+    fn can_match(&self, end: u64, transcript: bool) -> bool {
+        if transcript {
+            self.len <= end
+        } else {
+            self.len == end
+        }
+    }
+
     fn matches(&self, file: &mut File) -> io::Result<bool> {
         let mut bytes = file.take(self.len);
         let mut prefix = blake3::Hasher::new();
@@ -86,17 +94,18 @@ fn complete_length(file: &mut File, mut end: u64) -> io::Result<u64> {
     Ok(0)
 }
 
-pub(super) struct Change {
+pub(super) struct Change<'a> {
+    pub(super) path: &'a str,
     offset: Option<u64>,
     remaining: u64,
     lines: bool,
 }
 
-impl Change {
+impl<'a> Change<'a> {
     /// Leave the reader at the start of the change, whether a rewrite or an append.
     pub(super) fn detect(
         file: &mut File,
-        path: &str,
+        path: &'a str,
         prior: Option<&FileStamp>,
     ) -> io::Result<Option<Self>> {
         let lines = super::is_transcript(path);
@@ -111,10 +120,11 @@ impl Change {
         }
         file.rewind()?;
         if let Some(old) = prior
-            && (old.len == end || (lines && old.len < end))
+            && old.can_match(end, lines)
             && old.matches(file)?
         {
             return Ok((end > old.len).then_some(Self {
+                path,
                 offset: Some(old.len),
                 remaining: end - old.len,
                 lines,
@@ -122,6 +132,7 @@ impl Change {
         }
         file.rewind()?;
         Ok(Some(Self {
+            path,
             offset: None,
             remaining: end,
             lines,
@@ -133,10 +144,10 @@ impl Change {
     pub(super) fn stage(
         mut self,
         file: &mut File,
-        path: &str,
         batch: &mut StagedBatch,
         scanner: &SecretScanner,
     ) -> Result<(Option<&'static str>, bool), ProjectionError> {
+        let path = self.path;
         let mut check = (self.remaining > PART_BYTES as u64).then(|| StreamCheck::new(scanner));
         let mut bytes = Vec::new();
         let mut too_large = false;
@@ -155,28 +166,9 @@ impl Change {
             } else if let Some(rule) = scanner.check(chunk) {
                 return Ok((Some(rule), false));
             }
-            if self.lines
-                && self.remaining == 0
-                && !bytes.is_empty()
-                && bytes.last() != Some(&b'\n')
-            {
-                return Err(ProjectionError::Io(format!(
-                    "{path} changed while scanning"
-                )));
-            }
+            self.check_final_line(&bytes)?;
             if !too_large {
-                let end = if self.lines && self.remaining != 0 {
-                    bytes.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1)
-                } else {
-                    bytes.len()
-                };
-                if end == 0 && !bytes.is_empty() {
-                    too_large = true;
-                } else {
-                    batch.file(path, self.offset, &bytes[..end])?;
-                    self.offset = Some(self.offset.unwrap_or_default() + end as u64);
-                    bytes.drain(..end);
-                }
+                too_large = !self.emit_part(&mut bytes, batch)?;
             }
             if self.remaining == 0 {
                 break;
@@ -186,5 +178,35 @@ impl Change {
             }
         }
         Ok((check.and_then(StreamCheck::finish), too_large))
+    }
+
+    fn check_final_line(&self, bytes: &[u8]) -> Result<(), ProjectionError> {
+        if self.lines && self.remaining == 0 && bytes.last().is_some_and(|&b| b != b'\n') {
+            return Err(ProjectionError::Io(format!(
+                "{} changed while scanning",
+                self.path
+            )));
+        }
+        Ok(())
+    }
+
+    // No complete line fits. Continue scanning subsequent bytes for a higher-priority refusal.
+    fn emit_part(
+        &mut self,
+        bytes: &mut Vec<u8>,
+        batch: &mut StagedBatch,
+    ) -> Result<bool, ProjectionError> {
+        let end = if self.lines && self.remaining != 0 {
+            bytes.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1)
+        } else {
+            bytes.len()
+        };
+        if end == 0 && !bytes.is_empty() {
+            return Ok(false);
+        }
+        batch.file(self.path, self.offset, &bytes[..end])?;
+        self.offset = Some(self.offset.unwrap_or_default() + end as u64);
+        bytes.drain(..end);
+        Ok(true)
     }
 }
