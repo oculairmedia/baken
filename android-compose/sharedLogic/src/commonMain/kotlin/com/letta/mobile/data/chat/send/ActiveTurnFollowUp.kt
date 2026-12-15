@@ -46,7 +46,9 @@ internal suspend fun WsChatBridge.submitFollowUp(
     send: QueuedChatSend,
     owner: QueuedSendId,
 ): ActiveTurnSteeringOutcome? = runCatching {
-    steerActiveTurn(agent, ConversationId(send.conversationId.value), send.text, send.id.value, ownerMessageId = owner.value)
+    steerActiveTurn(
+        agent, ConversationId(send.conversationId.value), send.text, send.id.value, ownerMessageId = SentMessageId(owner.value),
+    )
 }.getOrElse { failure ->
     if (failure !is Exception || failure is CancellationException) throw failure
     ActiveTurnSteeringOutcome.Unknown("connection interrupted")

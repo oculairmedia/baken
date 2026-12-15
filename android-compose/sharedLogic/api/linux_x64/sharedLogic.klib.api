@@ -75837,7 +75837,7 @@ final class com.letta.mobile.data.transport/WsChatBridge { // com.letta.mobile.d
     final suspend fun awaitConnected(): com.letta.mobile.data.transport/WsConnectionState.Connected // com.letta.mobile.data.transport/WsChatBridge.awaitConnected|awaitConnected(){}[0]
     final suspend fun connect(kotlin/String, kotlin/String, kotlin/String, kotlin/String) // com.letta.mobile.data.transport/WsChatBridge.connect|connect(kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
     final suspend fun disconnect() // com.letta.mobile.data.transport/WsChatBridge.disconnect|disconnect(){}[0]
-    final suspend fun steerActiveTurn(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, kotlin/String, kotlin/String, kotlin/String): com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome? // com.letta.mobile.data.transport/WsChatBridge.steerActiveTurn|steerActiveTurn(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;kotlin.String;kotlin.String;kotlin.String){}[0]
+    final suspend fun steerActiveTurn(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, kotlin/String, kotlin/String, com.letta.mobile.data.chat.sentruns/SentMessageId): com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome? // com.letta.mobile.data.transport/WsChatBridge.steerActiveTurn|steerActiveTurn(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;kotlin.String;kotlin.String;com.letta.mobile.data.chat.sentruns.SentMessageId){}[0]
 }
 
 final class com.letta.mobile.data.voice.activation/ActivationKeyClassifier { // com.letta.mobile.data.voice.activation/ActivationKeyClassifier|null[0]

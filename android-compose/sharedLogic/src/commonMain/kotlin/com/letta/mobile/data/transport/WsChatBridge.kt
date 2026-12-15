@@ -2,6 +2,7 @@ package com.letta.mobile.data.transport
 
 import com.letta.mobile.util.attr
 
+import com.letta.mobile.data.chat.sentruns.SentMessageId
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.LettaMessage
@@ -156,9 +157,9 @@ class WsChatBridge(
         conversationId: ConversationId,
         text: String,
         otid: String,
-        ownerMessageId: String,
+        ownerMessageId: SentMessageId,
     ): ActiveTurnSteeringOutcome? = transport.steerActiveTurn(
-        SteeringTarget(agentId.value, conversationId.value, ownerMessageId), text, otid,
+        SteeringTarget(agentId.value, conversationId.value, ownerMessageId.value), text, otid,
     )
 
     /**

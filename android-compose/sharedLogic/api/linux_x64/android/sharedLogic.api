@@ -69431,7 +69431,7 @@ public final class com/letta/mobile/data/transport/WsChatBridge {
 	public final fun probeNow ()V
 	public final fun send (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Z)Z
 	public static synthetic fun send$default (Lcom/letta/mobile/data/transport/WsChatBridge;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZILjava/lang/Object;)Z
-	public final fun steerActiveTurn-0Hipx9k (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun steerActiveTurn-uX-gJoY (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class com/letta/mobile/data/transport/WsConnectionState {
