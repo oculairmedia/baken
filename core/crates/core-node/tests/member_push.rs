@@ -10,8 +10,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use core_carrier::in_process::{InProcessCarrier, InProcessNetwork};
 use core_carrier::{
-    AcceptedLink, AppClose, Carrier, CarrierError, LinkClosure, NodeAddr, ProtocolHandler,
-    Protocols, StreamHandler, StreamLink, VerifiedPeer,
+    AcceptedLink, AccessDecision, AccessHook, AppClose, Carrier, CarrierError, LinkClosure,
+    NodeAddr, ProtocolHandler, Protocols, StreamHandler, StreamLink, VerifiedPeer,
 };
 use core_membership::proof::ProofError;
 use core_membership::{
@@ -28,7 +28,7 @@ use core_proto::closure::Closure;
 use core_proto::crypto::NodeKey;
 use core_proto::{AgentId, NodeId};
 use core_store::{MemoryStore, Store};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 
 struct IdleHost;
 
@@ -271,6 +271,68 @@ async fn a_joiner_learns_its_own_add_without_an_admitted_log_session() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_add_and_revoke_cross_a_relay_while_both_log_sessions_stay_open() {
+    const SYNC_MARKER: u8 = 4;
+    let bench = Bench::new();
+    let mut chain = joiner_chain();
+    let admin = bench.start(ADMIN, chain.ops.clone()).await;
+    let leaf = bench.start(JOINER, chain.ops.clone()).await;
+    bench.network.partition(
+        VerifiedPeer::Node(admin.id()),
+        VerifiedPeer::Node(leaf.id()),
+    );
+
+    // Only the relay has this extra head. Both ends must receive it through the initial
+    // log hellos before the admin writes anything that needs forwarding.
+    chain.add(SYNC_MARKER);
+    let relay = bench.start(PEER, chain.ops.clone()).await;
+    for target in [&admin, &leaf] {
+        relay
+            .connect(NodeAddr::new(target.id()))
+            .await
+            .expect("log dial");
+    }
+    eventually("both ends synced with the relay", || {
+        [&admin, &leaf]
+            .iter()
+            .all(|node| node.membership().view().is_member(&id(SYNC_MARKER)))
+    })
+    .await;
+
+    let subject = bench.carrier(STRANGER);
+    let target = NodeAddr::new(leaf.id());
+    assert!(log_dial_refused(&subject, &target).await);
+    chain.add(STRANGER);
+    admin
+        .add_membership_ops(vec![chain.ops.last().expect("add").clone()])
+        .await
+        .expect("add");
+    eventually("the leaf admits the new member", || {
+        leaf.membership().view().is_member(&id(STRANGER))
+    })
+    .await;
+    let admitted = subject
+        .dial_stream(&target, LOG_ALPN)
+        .await
+        .expect("member");
+
+    chain.revoke(STRANGER);
+    admin
+        .add_membership_ops(vec![chain.ops.pop().expect("revoke")])
+        .await
+        .expect("revoke");
+    let closed = tokio::time::timeout(Duration::from_secs(5), admitted.control.closed())
+        .await
+        .expect("the leaf closes the revoked member's stream");
+    assert_eq!(closed, LinkClosure::App(Closure::PEER_NOT_ALLOWED.into()));
+    assert!(log_dial_refused(&subject, &target).await);
+    for node in [&relay, &leaf] {
+        assert_eq!(node.membership().view(), admin.membership().view());
+        assert_eq!(stored(node), stored(&admin));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sibling_adds_converge_from_one_explicit_connection() {
     let bench = Bench::new();
     // The two adds share a parent. Neither bundle contains the other device's add.
@@ -320,6 +382,86 @@ impl StreamHandler for ProbePeer {
             let _ = self.pushes.send(body);
         }
     }
+}
+
+/// Hold membership dials before any bytes can flow, including a member's reply.
+struct HoldDial(mpsc::UnboundedSender<oneshot::Sender<()>>);
+
+#[async_trait]
+impl AccessHook for HoldDial {
+    async fn check(&self, _: &VerifiedPeer, _: &[u8]) -> AccessDecision {
+        let (release, wait) = oneshot::channel();
+        self.0.send(release).expect("observe dial");
+        wait.await.expect("release dial");
+        AccessDecision::Admit
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_revoke_cancels_a_held_sync_and_only_the_final_notice_can_arrive() {
+    use tokio::time::timeout;
+
+    let bench = Bench::new();
+    let mut chain = joiner_chain();
+    let admin = bench.start(ADMIN, chain.ops.clone()).await;
+    let (hold, mut dials) = mpsc::unbounded_channel();
+    let (pushes, mut received) = mpsc::unbounded_channel();
+    let probe = ProbePeer {
+        control: mpsc::unbounded_channel().0,
+        pushes,
+    };
+    bench.network.serve(
+        id(PEER),
+        Protocols::builder()
+            .access(HoldDial(hold))
+            .accept_stream(MEMBER_ALPN, probe)
+            .build(),
+    );
+
+    // A member missing all heads is owed a full reply. Revoke while that dial is suspended.
+    let bound = Duration::from_secs(5);
+    wire::send_one(
+        &bench.carrier(PEER),
+        &NodeAddr::new(admin.id()),
+        MEMBER_ALPN,
+        push_of(vec![]),
+    )
+    .await
+    .expect("request sync");
+    let mut stale = timeout(bound, dials.recv())
+        .await
+        .expect("sync deadline")
+        .expect("sync dial");
+    chain.revoke(PEER);
+    let revoke = chain.ops.last().expect("revoke").clone();
+    let head = revoke.id();
+    admin
+        .add_membership_ops(vec![revoke])
+        .await
+        .expect("revoke");
+    timeout(bound, stale.closed())
+        .await
+        .expect("stale dial cancelled");
+    let notice = timeout(bound, dials.recv())
+        .await
+        .expect("notice deadline")
+        .expect("notice dial");
+
+    // A subsequent grant must never get into that notice or prompt another push to the peer.
+    chain.add(STRANGER);
+    admin
+        .add_membership_ops(vec![chain.ops.pop().expect("add")])
+        .await
+        .expect("later add");
+    notice.send(()).expect("release only the notice");
+    let body = timeout(bound, received.recv())
+        .await
+        .expect("delivery deadline")
+        .expect("notice");
+    let push = MemberPush::decode(&body).expect("member push");
+    assert_eq!(push.heads, vec![head]);
+    assert_eq!(push.envelopes.len(), chain.ops.len());
+    stays("no more pushes to the revoked peer", || dials.is_empty()).await;
 }
 
 async fn next_probe(controls: &mut mpsc::UnboundedReceiver<AcceptedLink>) -> AcceptedLink {
