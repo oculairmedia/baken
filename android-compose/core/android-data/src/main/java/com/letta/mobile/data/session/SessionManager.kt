@@ -9,12 +9,9 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-
-internal fun defaultSessionManagerScope(): CoroutineScope =
-    CoroutineScope(SupervisorJob() + Dispatchers.IO)
+import kotlinx.coroutines.plus
 
 /**
  * Android session graph provider: shared rebuild semantics from
@@ -31,10 +28,11 @@ class SessionManager internal constructor(
     constructor(
         settingsRepository: ISettingsRepository,
         sessionGraphFactory: DefaultSessionRepositoryGraphFactory,
+        @ProcessScope processScope: CoroutineScope,
     ) : this(
         settingsRepository = settingsRepository,
         sessionGraphFactory = sessionGraphFactory,
-        managerScope = defaultSessionManagerScope(),
+        managerScope = processScope + Dispatchers.IO,
     )
 
     private val keyLock = Any()
