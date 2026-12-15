@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import com.letta.mobile.ui.browser.BrowserPaneControls
 import com.letta.mobile.ui.browser.BrowserToolbar
 import com.letta.mobile.ui.browser.BrowserToolbarActions
+import com.letta.mobile.ui.browser.BrowserToolbarState
 import com.letta.mobile.ui.browser.isBrowserUrl
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -25,6 +26,9 @@ import com.letta.mobile.data.shell.layout.ShellViews
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutEditResult
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutEdits
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutOp
+import com.letta.mobile.ui.components.foundation.LettaInlineNotice
+import com.letta.mobile.ui.components.foundation.LettaNotice
+import com.letta.mobile.ui.components.foundation.LettaNoticeAction
 import com.letta.mobile.ui.markdown.LocalBrowserUriHandler
 import com.letta.mobile.ui.markdown.LocalBackgroundLink
 
@@ -55,6 +59,17 @@ internal val LocalPlacementTabs = staticCompositionLocalOf<ShellPlacementTabs?> 
 @Composable
 internal fun rememberPlacementTabs(store: ShellLayoutConfigStore?): ShellPlacementTabs =
     remember(store) { ShellPlacementTabs() }
+
+/** A history event updates navigation without starting a load or clearing a main-frame failure. */
+internal fun BrowserToolbarState.withBrowserHistory(
+    url: String?,
+    canGoBack: Boolean,
+    canGoForward: Boolean,
+): BrowserToolbarState = copy(
+    currentUrl = url?.takeIf(::isBrowserUrl) ?: currentUrl,
+    canGoBack = canGoBack,
+    canGoForward = canGoForward,
+)
 
 internal expect fun browserPaneSupported(): Boolean
 
@@ -137,9 +152,16 @@ internal fun ShellBrowserModule(slot: ModuleSlot, modifier: Modifier) {
         if (store != null) {
             Row { BrowserPlacementActions(store, lane, slot, close) }
         }
-        if (url != null && browserPaneSupported()) {
+        if (url != null && LocalBrowserSupport.current()) {
             BrowserPaneWithToolbar(url, external, Modifier.fillMaxWidth().weight(1f), close)
-        } else Text("Browser unavailable")
+        } else {
+            LettaInlineNotice(
+                notice = LettaNotice("Browser unavailable"),
+                action = url?.let { saved ->
+                    LettaNoticeAction("Open externally", onClick = { external.openUri(saved) })
+                },
+            )
+        }
     }
 }
 

@@ -8,20 +8,62 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.letta.mobile.data.shell.layout.ModuleSlot
 import com.letta.mobile.data.shell.layout.ShellViews
+import com.letta.mobile.ui.browser.BrowserToolbar
+import com.letta.mobile.ui.browser.BrowserToolbarActions
+import com.letta.mobile.ui.browser.BrowserToolbarState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class BrowserPaneRecompositionTest {
+    @Test
+    fun sameDocumentHistoryUpdatesTheAddressAndActionsWithoutClearingErrors() = runDesktopComposeUiTest(width = 640, height = 240) {
+        val first = "https://example.test/dashboard"
+        val next = "$first#activity"
+        var state by mutableStateOf(BrowserToolbarState(currentUrl = first, error = "offline"))
+        val opened = mutableListOf<String>()
+        val actions = BrowserToolbarActions(openExternal = { opened += it })
+        setContent { BrowserToolbar(first, state, actions) }
+
+        val back = onNodeWithContentDescription("Back")
+        val forward = onNodeWithContentDescription("Forward")
+        val address = onNodeWithContentDescription("Browser address")
+        back.assertIsNotEnabled()
+        runOnIdle { state = state.withBrowserHistory(next, canGoBack = true, canGoForward = false) }
+        address.assertTextContains(next)
+        back.assertIsEnabled()
+        forward.assertIsNotEnabled()
+        onNodeWithText("Load failed: offline").assertIsDisplayed()
+        onNodeWithContentDescription("Open externally").performClick()
+        assertEquals(listOf(next), opened)
+
+        runOnIdle { state = state.withBrowserHistory(first, canGoBack = false, canGoForward = true) }
+        address.assertTextContains(first)
+        back.assertIsNotEnabled()
+        forward.assertIsEnabled()
+        runOnIdle { state = state.withBrowserHistory("file:///private", canGoBack = false, canGoForward = true) }
+        address.assertTextContains(first)
+        onNodeWithContentDescription("Open externally").performClick()
+        assertEquals(listOf(next, first), opened)
+    }
+
     @Test
     fun recompositionAndResizeKeepTheBrowserPaneMounted() = runDesktopComposeUiTest(width = 640, height = 480) {
         var recomposition by mutableIntStateOf(0)

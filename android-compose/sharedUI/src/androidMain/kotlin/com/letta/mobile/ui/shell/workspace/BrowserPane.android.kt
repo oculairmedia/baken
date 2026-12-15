@@ -30,7 +30,7 @@ internal actual fun BrowserPane(
     onClose: (() -> Unit)?,
     controls: BrowserPaneControls,
 ) {
-    key(url) {
+    key(url, controls) {
         val navigation = remember { BrowserPaneNavigation() }
         navigation.Bind(onClose)
         AndroidView(
@@ -41,47 +41,45 @@ internal actual fun BrowserPane(
                     settings.allowContentAccess = false
                     // Dashboards run scripts in this separate profile, without a native plugin bridge.
                     settings.javaScriptEnabled = true
-                    webViewClient = BrowserPaneClient(controls)
+                    val client = BrowserPaneClient(controls)
+                    webViewClient = client
                     navigation.attach(this, url)
+                    client.refresh(this)
                 }
             },
             modifier = modifier,
-            update = { view -> controls.bind(view.toolbarState(), view.toolbarActions()) },
             onRelease = navigation::release,
         )
     }
 }
 
 private class BrowserPaneClient(private val controls: BrowserPaneControls) : WebViewClient() {
-    private var error: String? = null
+    fun refresh(view: WebView, url: String? = view.url, state: BrowserToolbarState = controls.state) {
+        val history = state.withBrowserHistory(url ?: view.url, view.canGoBack(), view.canGoForward())
+        controls.bind(history, view.toolbarActions())
+    }
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
         !isBrowserUrl(request.url.toString())
 
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-        error = null
-        controls.bind(view.toolbarState(isLoading = true), view.toolbarActions())
+        refresh(view, url, BrowserToolbarState(isLoading = true))
+    }
+
+    override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+        refresh(view, url)
     }
 
     override fun onPageFinished(view: WebView, url: String?) {
-        controls.bind(view.toolbarState(error = error), view.toolbarActions())
+        refresh(view, view.url ?: url, controls.state.copy(isLoading = false))
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, receivedError: WebResourceError) {
         if (request.isForMainFrame) {
-            error = receivedError.description.toString()
-            controls.bind(view.toolbarState(error = error), view.toolbarActions())
+            refresh(view, state = controls.state.copy(isLoading = false, error = receivedError.description.toString()))
         }
     }
 }
-
-private fun WebView.toolbarState(isLoading: Boolean = progress < 100, error: String? = null) = BrowserToolbarState(
-    currentUrl = url.orEmpty(),
-    canGoBack = canGoBack(),
-    canGoForward = canGoForward(),
-    isLoading = isLoading,
-    error = error,
-)
 
 private fun WebView.toolbarActions() = BrowserToolbarActions(
     back = ::goBack,
