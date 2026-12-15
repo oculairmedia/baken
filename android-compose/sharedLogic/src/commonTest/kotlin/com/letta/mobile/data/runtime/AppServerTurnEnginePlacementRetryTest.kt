@@ -29,6 +29,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -82,7 +83,7 @@ class AppServerTurnEnginePlacementRetryTest {
             assertEquals(2, client.inputs.size)
             val expected = AppServerProtocol.json.parseToJsonElement("{$refusal}").jsonObject
             val ack = client.acks.single()
-            assertEquals(expected.filterKeys { it != "accepted" && it != "error" }, ack.placementFields)
+            assertEquals(JsonObject(expected.filterKeys { it != "accepted" && it != "error" }), ack.placementFields)
             assertEquals(RuntimeRunStatus.Failed, client.drafts.last().runLifecycleStatus())
         }
     }
