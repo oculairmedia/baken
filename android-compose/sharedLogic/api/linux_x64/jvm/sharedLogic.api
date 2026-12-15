@@ -19178,6 +19178,18 @@ public final class com/letta/mobile/data/chat/voicecall/filing/VoiceCallFilings 
 	public final fun observe-1iDlvEA (Ljava/lang/String;Ljava/util/List;)V
 }
 
+public final class com/letta/mobile/data/clientstore/AgentPinSession : com/letta/mobile/data/objectverbs/binding/AgentPinSource {
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/storage/SecureSettingsStore;Lcom/letta/mobile/data/pins/shared/SharedAgentPins;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun followHost ()V
+	public fun getAgents ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getLocal ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun getNamespace ()Ljava/lang/String;
+	public fun reorder (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun run (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun setPinned (Lcom/letta/mobile/data/objectverbs/ObjectRef;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun useLocal (Ljava/util/List;)V
+}
+
 public final class com/letta/mobile/data/clientstore/BackgroundPushPreferences {
 	public fun <init> (Lcom/letta/mobile/data/storage/SecureSettingsStore;)V
 	public final fun getPreference ()Lkotlinx/coroutines/flow/StateFlow;
@@ -45444,18 +45456,6 @@ public final synthetic class com/letta/mobile/data/pins/ScopedObjectRef$$seriali
 
 public final class com/letta/mobile/data/pins/ScopedObjectRef$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
-}
-
-public final class com/letta/mobile/data/pins/shared/AgentPinSession : com/letta/mobile/data/objectverbs/binding/AgentPinSource {
-	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/storage/SecureSettingsStore;Lcom/letta/mobile/data/pins/shared/SharedAgentPins;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun followHost ()V
-	public fun getAgents ()Lkotlinx/coroutines/flow/StateFlow;
-	public fun getLocal ()Lkotlinx/coroutines/flow/StateFlow;
-	public fun getNamespace ()Ljava/lang/String;
-	public fun reorder (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun run (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun setPinned (Lcom/letta/mobile/data/objectverbs/ObjectRef;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun useLocal (Ljava/util/List;)V
 }
 
 public final class com/letta/mobile/data/pins/shared/AgentPinsEditOutcome : java/lang/Enum {

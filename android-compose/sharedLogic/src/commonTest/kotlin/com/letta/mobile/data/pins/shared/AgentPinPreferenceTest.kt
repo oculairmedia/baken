@@ -1,5 +1,7 @@
 package com.letta.mobile.data.pins.shared
 
+import com.letta.mobile.data.clientstore.AgentPinPreference
+
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import com.letta.mobile.runtime.BackendId

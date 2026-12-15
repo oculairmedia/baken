@@ -1,4 +1,6 @@
-package com.letta.mobile.data.pins.shared
+package com.letta.mobile.data.clientstore
+
+import com.letta.mobile.data.pins.shared.AgentPinsState
 
 import com.letta.mobile.data.flow.DerivedStateFlow
 import com.letta.mobile.data.model.AgentId

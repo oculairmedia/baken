@@ -6,7 +6,7 @@ import com.letta.mobile.data.objectverbs.binding.withDevicePins
 import com.letta.mobile.data.home.HomePageController
 import com.letta.mobile.data.home.HomePageSource
 import com.letta.mobile.data.home.SettingsStoreHomePinStore
-import com.letta.mobile.data.pins.shared.AgentPinSession
+import com.letta.mobile.data.clientstore.AgentPinSession
 import com.letta.mobile.data.pins.shared.AgentPinsLink
 import com.letta.mobile.data.pins.shared.AgentPinsReply
 import com.letta.mobile.data.pins.shared.SharedAgentPins
