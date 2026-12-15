@@ -11,7 +11,7 @@
 //! aborts the turn, stops the runtime and the exporter, and reports `fenced` to the new holder,
 //! which records the stranded tail as a divergence.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -291,19 +291,32 @@ fn discard_divergent_rows(
 ) -> Result<(), fenced_projection::Failure> {
     use fenced_projection::Failure;
 
+    let mut retired = BTreeSet::new();
     for hash in divergences.iter().flat_map(|d| &d.tail) {
         let entry = txn.entry(hash)?.ok_or(Failure::Invalid)?;
         if entry.log_id != log_id || entry.entry_hash != *hash {
             return Err(Failure::Invalid);
         }
-        if entry.kind != kind::FEED_APPEND || entry.payload_state != PayloadState::Stored {
+        if entry.kind != kind::FEED_APPEND {
             continue;
         }
-        let payload = history_payload(txn, &entry)?.ok_or(Failure::Invalid)?;
-        let row = feed_row(*hash, &payload).ok_or(Failure::Invalid)?;
-        if indexed_hash(txn, &row)? == Some(*hash) {
-            txn.delete_feed_row(&row.conversation_id, row.feed_seq)?;
+        match history_payload(txn, &entry) {
+            Ok(Some(payload)) => {
+                let row = feed_row(*hash, &payload).ok_or(Failure::Invalid)?;
+                if indexed_hash(txn, &row)? == Some(*hash) {
+                    txn.delete_feed_row(&row.conversation_id, row.feed_seq)?;
+                }
+            }
+            // This row may have been compacted while it still belonged to the active line.
+            // The verified losing header identifies its exact mapping without the body.
+            Ok(None) | Err(Failure::Missing(_)) => {
+                retired.insert(*hash);
+            }
+            Err(error) => return Err(error),
         }
+    }
+    for row in txn.feed_rows_by_entry(&retired)?.values() {
+        txn.delete_feed_row(&row.conversation_id, row.feed_seq)?;
     }
     Ok(())
 }
@@ -331,7 +344,13 @@ impl HolderSeed {
             .checked_sub(*head)
             .and_then(|n| n.checked_sub(u64::from(appended)))
             .ok_or(Invalid)?;
-        self.unassigned_prunes = self.unassigned_prunes.checked_sub(skipped).ok_or(Invalid)?;
+        // Older writers allocated from the local index, so a reclassified tail
+        // could leave a gap on the signed line. A later signed append establishes
+        // its own sequence, never the contents of the gap. Still require proof
+        // for every compacted position and any increase from a checkpoint alone.
+        if !appended || self.unassigned_prunes != 0 {
+            self.unassigned_prunes = self.unassigned_prunes.checked_sub(skipped).ok_or(Invalid)?;
+        }
         *head = seq;
         Ok(())
     }
@@ -1009,21 +1028,24 @@ impl<S: Store + 'static> Actor<S> {
         Ok(seq)
     }
 
-    /// Replicas index the journal from the canonical line (idempotent).
-    fn index_feed(&self) -> Result<(), NodeError> {
-        let line = self.inner.canonical(self.log_id, None)?;
-        let rows: Vec<FeedRow> = line
-            .iter()
-            .filter_map(|(pos, payload)| feed_row(pos.hash, payload))
-            .collect();
-        if rows.is_empty() {
-            return Ok(());
-        }
+    /// Reclassify losing rows and index the new line in one snapshot. A replica
+    /// need not become the holder before it can serve the corrected journal.
+    fn index_feed(&self) -> Result<(), fenced_projection::Failure> {
+        let judge = self.inner.judge();
+        let log = AgentLog::new(self.log_id, &judge);
         self.inner.store.write(|txn| {
-            for row in &rows {
-                index_row(txn, row)?;
+            let analysis = log.analyze(&*txn)?;
+            discard_divergent_rows(txn, self.log_id, &analysis.divergences)?;
+            for entry in analysis.line {
+                if entry.kind == kind::FEED_APPEND && entry.payload_state == PayloadState::Stored {
+                    let payload =
+                        history_payload(txn, &entry)?.ok_or(fenced_projection::Failure::Invalid)?;
+                    let row = feed_row(entry.entry_hash, &payload)
+                        .ok_or(fenced_projection::Failure::Invalid)?;
+                    index_row(txn, &row)?;
+                }
             }
-            Ok::<_, NodeError>(())
+            Ok(())
         })
     }
 
@@ -1052,9 +1074,6 @@ impl<S: Store + 'static> Actor<S> {
         let Some(record) = self.record() else {
             return;
         };
-        if self.holder.is_none() {
-            let _ = self.index_feed();
-        }
         self.advance_source(&record).await;
         // F4: a holder that sees a higher epoch stops at once.
         if let Some(holder) = &self.holder
@@ -1064,6 +1083,9 @@ impl<S: Store + 'static> Actor<S> {
             let held = holder.epoch;
             self.fence_holder().await;
             self.report_fenced(&record, held);
+        }
+        if self.holder.is_none() {
+            let _ = self.index_feed();
         }
         self.advance_target(&record).await;
         // Blob completion sends LogChanged. A delayed install must pass the startup probe

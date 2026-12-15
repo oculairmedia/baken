@@ -832,11 +832,13 @@ impl FeedJournal for SqliteTxn<'_> {
         after: Option<u64>,
         limit: usize,
     ) -> Result<Vec<FeedRow>, StoreError> {
-        let after = after.map(|seq| int(seq.min(i64::MAX as u64))).transpose()?;
+        // Keep both parts of the primary key usable for a range seek during
+        // recovery. Every stored feed sequence is unsigned, including zero.
+        let after = after.map_or(-1, |seq| i64::try_from(seq).unwrap_or(i64::MAX));
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         self.rows(
             "SELECT conversation_id, feed_seq, entry_hash FROM feed_row \
-             WHERE conversation_id = ?1 AND (?2 IS NULL OR feed_seq > ?2) \
+             WHERE conversation_id = ?1 AND feed_seq > ?2 \
              ORDER BY feed_seq LIMIT ?3",
             params![conversation_id.as_str(), after, limit],
             |row| {

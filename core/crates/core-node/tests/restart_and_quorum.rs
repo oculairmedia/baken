@@ -588,6 +588,43 @@ mod feed_recovery {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_signed_gap_from_an_older_writer_keeps_its_high_water_without_fabricating_an_entry() {
+        use core_log::{AgentLog, Payload, StructuralJudge};
+
+        let temp = tempfile::tempdir().expect("tempdir");
+        let cluster = Cluster::new(temp.path(), None);
+        let (agent, store, first) = interrupted_index(&cluster, false).await;
+        let log = AgentLog::for_agent(&agent, &StructuralJudge);
+        // The old allocator counted a row from the losing branch and signed 3.
+        let third = turn(&agent, 3);
+        let payload = Payload::FeedAppend {
+            conversation_id: first.conversation_id.clone(),
+            feed_seq: 3,
+            turn: third.turn,
+            entry_kind: third.kind,
+            entry: third.entry,
+            replaces_feed_seq: None,
+        };
+        store
+            .write(|txn| log.append(txn, &super::key(1), &payload, 1_764_300_000_000))
+            .expect("previously signed sequence");
+        let a = cluster.start(1, Some(store)).await;
+        eventually("writer restored from signed history", || {
+            a.node.gate(&agent).ok() == Some(Gate::Active)
+        })
+        .await;
+        let writer = a.node.agent(&agent);
+        assert_eq!(writer.append_feed(turn(&agent, 4)).await.expect("next"), 4);
+        let journal = rows(&a, &first.conversation_id);
+        assert_eq!(journal[0], first);
+        assert_eq!(
+            journal.iter().map(|row| row.feed_seq).collect::<Vec<_>>(),
+            vec![1, 3, 4]
+        );
+        a.node.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_missing_index_row_is_repaired_before_the_holder_starts() {
         let temp = tempfile::tempdir().expect("tempdir");
         let cluster = Cluster::new(temp.path(), None);
@@ -720,6 +757,13 @@ mod feed_recovery {
         let store = Arc::clone(&a.store);
         a.node.shutdown().await;
 
+        // Retention preceded failover. The losing row is still indexed but now only
+        // its signed header can identify it. C will remain a replica throughout.
+        store
+            .write(|txn| txn.prune_payload(&original[1].entry_hash))
+            .expect("prune the previously active tail");
+        let replica = Arc::new(store.backup());
+
         // B's real claim makes both later A entries divergent, leaving the old index intact.
         super::probe_peer::NewHolder::claim(&cluster, &agent, &store, &fork);
         assert_eq!(
@@ -743,6 +787,15 @@ mod feed_recovery {
                 .is_err()
         );
         assert_eq!(rows(&b, &shared), protected);
+        let c = cluster.start(3, Some(replica)).await;
+        super::connect(&c, &b).await;
+        eventually("replica to replace its losing feed row", || {
+            rows(&c, &conversation) == repaired
+        })
+        .await;
+        assert!(!c.host.started());
+        assert_eq!(rows(&c, &shared), protected);
+        c.node.shutdown().await;
         b.node.shutdown().await;
     }
 }
