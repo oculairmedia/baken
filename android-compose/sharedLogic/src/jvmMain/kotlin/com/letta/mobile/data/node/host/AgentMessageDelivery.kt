@@ -34,9 +34,9 @@ object AgentMessageDelivery {
      */
     suspend fun send(message: IrohAgentMessage, identityDir: File, addressStore: File): AgentSendResult {
         val resolver = IrohAgentAddressResolver(HostEndpointAddressStore(addressStore))
-        val resolution = resolver.resolve(message.toAgentId)
-        if (resolution is AddressResolution.Unavailable) {
-            return AgentSendResult.Unaddressable(message.toAgentId, resolution.reason)
+        val destination = when (val resolution = resolver.resolve(message.toAgentId)) {
+            is AddressResolution.Found -> resolution.address.nodeIdHex
+            is AddressResolution.Unavailable -> return AgentSendResult.Unaddressable(message.toAgentId, resolution.reason)
         }
         val identity = IrohAgentIdentity.loadOrCreate(message.fromAgentId, identityDir)
         val endpoint = Endpoint.bind(
@@ -50,7 +50,7 @@ object AgentMessageDelivery {
             // online() has no bound of its own: with no reachable relay it would wait forever.
             val online = withTimeoutOrNull(ONLINE_TIMEOUT_MS) { endpoint.online() } != null
             return if (online) {
-                IrohAgentMessageSender(endpoint, resolver).send(message)
+                IrohAgentMessageSender(endpoint, resolver).sendTo(message, destination)
             } else {
                 AgentSendResult.Failed(message.toAgentId, "relay_unreachable")
             }

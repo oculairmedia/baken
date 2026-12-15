@@ -36,11 +36,64 @@ class HostEndpointAddressStoreBackendMembershipTest {
         directAddrs = listOf("192.168.50.90:4501"),
     )
 
+    private val hostRow = "host:330415cc=${hostAddr.toWire()}"
+
     /** In-memory subclass — no on-disk backend, no iroh binding. */
     private class FakeBackendAdminStore(
         private val present: Set<String>,
     ) : LocalBackendAdminStore(File.createTempFile("xmpqm-fake-backend", "")) {
         override fun agentExists(agentId: String): Boolean = agentId in present
+    }
+
+    @Test
+    fun `different full node ids sharing a host key cannot route in either order`() {
+        val other = hostAddr.copy(nodeIdHex = hostAddr.nodeIdHex.dropLast(1) + "0")
+        val collision = "host:330415cc=${other.toWire()}"
+        assertNoRoute("$hostRow\n$collision\n")
+        assertNoRoute("$collision\n$hostRow\n")
+        val otherHost = "host:aaaaaaaa=${"aa".repeat(32)}"
+        assertNoRoute("$hostRow\n$otherHost\n")
+        assertNoRoute("$otherHost\n$hostRow\n")
+    }
+
+    @Test
+    fun `conflicting addresses and corrupt host rows cannot hide behind a usable endpoint`() {
+        val stale = "host:330415cc=${hostAddr.nodeIdHex}@192.168.50.90:60008"
+        for (row in listOf(stale, "host:broken", "host:=bad", "host:blank=", "host:empty=@127.0.0.1:1")) {
+            assertNoRoute("$hostRow\n$row\n")
+            assertNoRoute("$row\n$hostRow\n")
+        }
+    }
+
+    @Test
+    fun `reading legacy and repeated identical rows does not rewrite the book`() {
+        val legacy = "agent-1=${"aa".repeat(32)}\n"
+        assertNoRoute(legacy)
+        val contents = "$legacy$hostRow\n$hostRow\n"
+        tmpKv.writeText(contents)
+        val store = HostEndpointAddressStore(tmpKv)
+        assertEquals(true, store.hasPublishedHost())
+        val found = assertIs<AddressResolution.Found>(store.resolve("agent-1"))
+        assertEquals(hostAddr.copy(agentId = "agent-1"), found.address)
+        assertEquals(contents, tmpKv.readText())
+    }
+
+    @Test
+    fun `a short test id still resolves without advertising a live endpoint`() {
+        val store = HostEndpointAddressStore(tmpKv)
+        store.register(hostAddr.copy(nodeIdHex = "aabb"))
+        val found = assertIs<AddressResolution.Found>(store.resolve("agent-1"))
+        assertEquals("aabb", found.address.nodeIdHex)
+        assertEquals(false, store.hasPublishedHost())
+    }
+
+    private fun assertNoRoute(contents: String) {
+        tmpKv.writeText(contents)
+        val store = HostEndpointAddressStore(tmpKv)
+        val refused = assertIs<AddressResolution.Unavailable>(store.resolve("agent-1"))
+        assertEquals("unknown_host", refused.reason)
+        assertEquals(false, store.hasPublishedHost())
+        assertEquals(contents, tmpKv.readText())
     }
 
     @Test

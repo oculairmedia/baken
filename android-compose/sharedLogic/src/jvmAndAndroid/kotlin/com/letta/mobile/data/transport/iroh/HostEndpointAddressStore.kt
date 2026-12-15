@@ -17,11 +17,10 @@ import java.io.File
  *
  * This store splits identity from reachability. Reachability is a HOST property
  * (the wrapper's Endpoint is one); identity is a membership property (does this
- * agentId exist in the local backend dir?). The kv file holds EXACTLY ONE line
- * — `host:<hostKey>=<wire>` — regardless of how many agents share the host. A
- * second host (per-host routing) is additive: another `host:<k>=<wire>` line
- * keyed by `hostKey`, with membership resolved separately per host. NOT built
- * today (YAGNI for Phase 1) — but the layout supports it without a rewrite.
+ * agentId exist in the local backend dir?). The wrapper writes one
+ * `host:<hostKey>=<wire>` line regardless of how many agents share the host.
+ * Backend membership cannot choose between different host publications, so
+ * a conflicting or malformed host row makes the book unavailable.
  *
  * The [IrohAgentAddressStore] interface is unchanged, so callers (resolver,
  * CLI send command, sender tests) move not at all. The change is behind the
@@ -41,13 +40,7 @@ class HostEndpointAddressStore(
 
     @Synchronized
     override fun register(address: IrohAgentAddress) {
-        // hostKey = first 8 hex chars of the node id. One wrapper = one node id
-        // = one hostKey today. The 8-char prefix is just an identifier, NOT a
-        // security claim — collisions across truly-distinct node ids are
-        // astronomically unlikely in 8 hex chars (2^32 space) and would only
-        // cause two hosts to share an entry, which is fine because both rows
-        // would carry the same wire shape and the membership check still gates
-        // per-agent reachability.
+        // Keep the short label for file compatibility. Only the wire contains the complete endpoint id.
         val hostKey = address.nodeIdHex.take(HOST_KEY_LENGTH)
         val record = "host:$hostKey=${address.toWire()}"
         file.parentFile?.let { if (!it.exists()) it.mkdirs() }
@@ -88,9 +81,8 @@ class HostEndpointAddressStore(
     }
 
     /**
-     * Read the kv file and return the single `host:`-prefixed record. Returns
-     * null if the file does not exist OR if no host record exists yet (e.g.
-     * a legacy file with only per-agent rows has not been migrated by a write).
+     * Read the only distinct `host:` publication. Missing, legacy-only, malformed
+     * and conflicting publications all leave the sender without a route.
      *
      * Migrate-on-write is owned by [register]; here we just READ. A legacy
      * per-agent file present at startup means the wrapper has not bound since
@@ -100,7 +92,15 @@ class HostEndpointAddressStore(
      */
     private fun readHostRecord(): HostRecord? {
         if (!file.exists()) return null
-        return file.useLines { it.firstNotNullOfOrNull(::parseHostLine) }
+        return file.useLines { lines ->
+            // Compare complete publications, including the full node id and direct addresses. Check uniqueness
+            // before parsing so a malformed host row cannot be discarded in favour of another endpoint.
+            lines.map { it.trim() }
+                .filter { it.startsWith(HOST_PREFIX) }
+                .distinct()
+                .singleOrNull()
+                ?.let(::parseHostLine)
+        }
     }
 
     /** A sender can only be offered once this host has published a usable endpoint id. */
@@ -114,13 +114,11 @@ class HostEndpointAddressStore(
     }
 
     private fun parseHostLine(line: String): HostRecord? {
-        val trimmed = line.trim()
-        if (!trimmed.startsWith(HOST_PREFIX)) return null
-        val eq = trimmed.indexOf('=', HOST_PREFIX.length)
+        val eq = line.indexOf('=', HOST_PREFIX.length)
         if (eq <= HOST_PREFIX.length) return null
-        val key = trimmed.substring(HOST_PREFIX.length, eq)
-        val wire = trimmed.substring(eq + 1)
-        if (key.isEmpty() || wire.isEmpty()) return null
+        val key = line.substring(HOST_PREFIX.length, eq)
+        val wire = line.substring(eq + 1)
+        if (key.isBlank() || wire.substringBefore('@').isBlank()) return null
         return HostRecord(key, wire)
     }
 
