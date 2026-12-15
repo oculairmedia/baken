@@ -6,7 +6,7 @@ mod common;
 use automerge::AutoCommit;
 use common::{doc, node};
 use core_catalog::canonical::canonical_view;
-use core_catalog::model::{ActorRef, Detail, NewNode, NodeKind};
+use core_catalog::model::{ActorRef, Detail, DirEntry, NewNode, NodeKind};
 use core_catalog::write::{self, Genesis};
 use core_catalog::{CatalogError, DocClass, ViewContext, secrets, view};
 use proptest::prelude::*;
@@ -43,15 +43,15 @@ fn call() -> impl Strategy<Value = Call> {
     ]
 }
 
-fn agent_doc() -> AutoCommit {
+fn catalog_doc(class: DocClass) -> AutoCommit {
     let mut d = doc(1);
     write::genesis(
         &mut d,
-        DocClass::Agent,
+        class,
         &Genesis {
             constellation_id: "c".repeat(64),
             created_at_ms: 0,
-            agent_id: Some("agent-a".into()),
+            agent_id: (class == DocClass::Agent).then(|| "agent-a".into()),
             name: None,
         },
     )
@@ -97,12 +97,69 @@ fn apply(d: &mut AutoCommit, call: &Call) {
     };
 }
 
+#[test]
+fn shell_entry_keys_cannot_mask_secret_values() {
+    let mut shell = catalog_doc(DocClass::Shell);
+    let by = ActorRef::node(node(1).to_hex());
+    let before = canonical_view(&shell);
+    for key in ["$bytes", "layout/$bytes"] {
+        let result = write::set_entry(&mut shell, key, r#""Bearer example""#, &by, 1);
+        assert!(matches!(
+            result,
+            Err(CatalogError::Refused {
+                reason: "secret",
+                ..
+            })
+        ));
+    }
+    assert_eq!(canonical_view(&shell), before);
+    assert_eq!(canonical_view(&shell)["entries"], serde_json::json!({}));
+    write::set_entry(&mut shell, "layout/$bytes", "true", &by, 2).expect("ordinary key");
+    assert_eq!(
+        canonical_view(&shell)["entries"]["layout/$bytes"]["valueJson"],
+        "true"
+    );
+}
+
+#[test]
+fn directory_field_keys_are_checked_before_the_write() {
+    let mut directory = catalog_doc(DocClass::Constellation);
+    let entry = DirEntry {
+        agent_id: "agent-a".into(),
+        kind: "standard".into(),
+        name: "Example".into(),
+        description: None,
+        avatar_token: None,
+        doc_url: None,
+        tree_agent_id: None,
+        created_at_ms: 0,
+        created_by: ActorRef::node(node(1).to_hex()),
+        deleted_at_ms: None,
+    };
+    write::put_dir_entry(&mut directory, &entry).expect("directory entry");
+    let before = canonical_view(&directory);
+    for (key, expected) in [
+        ("/tmp/example", "absolute_path"),
+        ("Bearer example", "secret"),
+    ] {
+        let result = write::set_dir_field(
+            &mut directory,
+            &entry.agent_id,
+            key,
+            &serde_json::json!(true),
+        );
+        assert!(matches!(result, Err(CatalogError::Refused { path, reason })
+            if reason == expected && !path.contains(key)));
+        assert_eq!(canonical_view(&directory), before);
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(48))]
 
     #[test]
     fn random_api_calls_leave_no_path_secret_or_violation(calls in proptest::collection::vec(call(), 0..40)) {
-        let mut d = agent_doc();
+        let mut d = catalog_doc(DocClass::Agent);
         for call in &calls {
             apply(&mut d, call);
         }
@@ -132,10 +189,7 @@ proptest! {
             Just("file:///etc".to_owned()),
         ],
     ) {
-        let mut d = agent_doc();
-        let before = canonical_view(&d);
-        let refused = write::set_node_field(&mut d, "conv-x", "title", &serde_json::json!(secret));
-        prop_assert!(refused.is_err());
+        let mut d = catalog_doc(DocClass::Agent);
         let node = NewNode {
             id: path.clone(),
             agent_id: "agent-a".into(),
@@ -150,9 +204,22 @@ proptest! {
             deleted_at_ms: None,
             detail: Detail::None {},
         };
+        let existing = NewNode {
+            id: "conv-x".into(),
+            title: None,
+            ..node.clone()
+        };
+        write::put_node(&mut d, &existing).expect("existing conversation");
+        let before = canonical_view(&d);
+        let refused = write::set_node_field(&mut d, &existing.id, "title", &serde_json::json!(secret));
+        prop_assert!(refused.is_err());
+        prop_assert!(
+            matches!(refused, Err(CatalogError::Refused { reason: "secret", .. })),
+            "{refused:?}"
+        );
         let refused_node = write::put_node(&mut d, &node);
         prop_assert!(
-            matches!(refused_node, Err(CatalogError::Refused { .. })),
+            matches!(refused_node, Err(CatalogError::Refused { reason: "absolute_path", .. })),
             "{refused_node:?}"
         );
         prop_assert_eq!(canonical_view(&d), before);
