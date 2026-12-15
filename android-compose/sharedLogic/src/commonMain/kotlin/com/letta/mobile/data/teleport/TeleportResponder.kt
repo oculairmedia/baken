@@ -22,12 +22,16 @@ internal interface TeleportExecutor {
      */
     suspend fun outcomeOf(key: TeleportKey): TeleportReady?
 
-    /** What this node guarantees if it teleports [scope] now; null when it cannot teleport it. */
+    /** In-flight conversations on this agent, including accepted work without a confirmed terminal. */
+    fun activeConversations(scope: TeleportRuntimeScope): Set<TeleportRuntimeScope>
+
+    /** Guarantees for a scope this node holds. The responder checks concurrent turns separately. */
     suspend fun guaranteesFor(scope: TeleportRuntimeScope): TeleportGuarantees?
 
     /**
      * Runs [request] to its outcome. Called only for an unknown key and a scope [guaranteesFor] answered for; a
      * concurrent duplicate of the same key must attach to the same run (L-4), never start a second move.
+     * The preflight snapshot does not fence new inputs. Drain work admitted before the moving gate closes.
      */
     suspend fun teleport(request: TeleportRequest): TeleportReady
 
@@ -50,7 +54,9 @@ internal class TeleportResponder(private val executor: TeleportExecutor?) {
     }
 
     private suspend fun probe(command: TeleportProbe): TeleportProbeResponse {
-        val guarantees = executor?.guaranteesFor(command.runtime)
+        val guarantees = executor?.run {
+            guaranteesFor(command.runtime)?.takeUnless { anotherConversationBusy(command.runtime) }
+        }
         return TeleportProbeResponse(
             requestId = command.requestId,
             runtime = command.runtime,
@@ -64,21 +70,32 @@ internal class TeleportResponder(private val executor: TeleportExecutor?) {
     private suspend fun request(command: TeleportRequest): TeleportReady {
         val runner = executor ?: return refusal(command)
         runner.outcomeOf(command.key)?.let { return it }
-        if (runner.guaranteesFor(command.runtime) == null) return refusal(command)
-        return runner.teleport(command)
+        val reason = when {
+            runner.guaranteesFor(command.runtime) == null -> UNSUPPORTED
+            runner.anotherConversationBusy(command.runtime) -> BUSY
+            else -> return runner.teleport(command)
+        }
+        // A concurrent copy may have claimed the key while the scope check suspended.
+        return runner.outcomeOf(command.key) ?: refusal(command, reason)
     }
 
-    private fun refusal(command: TeleportRequest) = TeleportReady(
+    private fun TeleportExecutor.anotherConversationBusy(scope: TeleportRuntimeScope) =
+        activeConversations(scope).any { it.agentId == scope.agentId && it.conversationId != scope.conversationId }
+
+    private fun refusal(command: TeleportRequest, reason: String = UNSUPPORTED) = TeleportReady(
         clientPreferences = JsonObject(emptyMap()),
         teleportId = command.teleportId,
         runtime = command.runtime,
         success = false,
         activeTurn = false,
-        error = UNSUPPORTED,
+        error = reason,
     )
 
     companion object {
         /** The refusal of a request with an unknown key for a scope this node cannot teleport (contract T-1). */
         const val UNSUPPORTED = "Teleport is not supported on this node"
+
+        /** Withhold the identity and content of the other conversation. No move has started. */
+        const val BUSY = "Another conversation of this agent has a turn in progress"
     }
 }
