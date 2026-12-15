@@ -127,6 +127,7 @@ internal class IrohNodeLink private constructor(
         core.read(control.recv(), controlFrames, { MAX_REASSEMBLED_BYTES }, closeAtEnd = false)
         core.read(push.recv(), pushFrames, { MAX_REASSEMBLED_BYTES }, closeAtEnd = false)
         core.watchConnection()
+        core.observeOutbound(connection)
     }
 
     override val node: NodePeerIdentity = NodePeerIdentity(IrohDiagnostics.endpointIdHex(connection.remoteId()))

@@ -36,6 +36,59 @@ class NodeSessionLifecycleTest {
     }
 
     @Test
+    fun anotherResponseTypeCannotAuthenticate() = rejectsMalformedAuth(
+        """{"type":"admin_rpc_response","request_id":"7","success":true}""",
+    )
+
+    @Test
+    fun aQuotedBooleanCannotAuthenticate() = rejectsMalformedAuth(
+        """{"type":"auth_response","request_id":"7","success":"true"}""",
+    )
+
+    @Test
+    fun aNumericIdCannotImpersonateAStringRequestId() = rejectsMalformedAuth(
+        """{"type":"auth_response","request_id":7,"success":true}""",
+    )
+
+    @Test
+    fun aMissingSuccessFlagDoesNotEchoThePeersError() = rejectsMalformedAuth(
+        """{"type":"auth_response","request_id":"7","error":"untrusted text"}""",
+    )
+
+    private fun rejectsMalformedAuth(reply: String) = onLoopback { carrier, scope, node ->
+        val opening = scope.async {
+            runCatching { NodeSession.open(carrier, request, scope) { "7" } }.exceptionOrNull()
+        }
+        node.authReceived.await()
+        node.answerLate("unrelated-request")
+        node.answer(NodeFrame.decode(reply))
+        val failure = opening.await()
+        assertEquals(
+            NodeCarrierFailure.AuthRejected("malformed_auth_response"),
+            (failure as? NodeCarrierException)?.failure,
+        )
+        assertEquals(NodeLinkClosure.NORMAL, node.closure.await())
+    }
+
+    @Test
+    fun legacyHostOmitsTheListWithoutAdvertisingAnyFeatures() = onLoopback { carrier, scope, node ->
+        val opening = scope.async { NodeSession.open(carrier, request, scope) { "7" } }
+        node.authReceived.await()
+        node.answer(NodeFrame.decode("""{"type":"auth_response","request_id":"7","success":true}"""))
+        val session = opening.await()
+        assertEquals(null, session.advertisedHostCapabilities)
+        assertEquals(emptySet(), session.capabilities.host)
+        session.close()
+    }
+
+    @Test
+    fun anExplicitlyEmptyHostListIsNotLegacy() = onLoopback(answerAuth = true) { carrier, scope, _ ->
+        val session = NodeSession.open(carrier, request, scope)
+        assertEquals(emptySet<String>(), session.advertisedHostCapabilities)
+        session.close()
+    }
+
+    @Test
     fun cancellingTheRoutingScopeClosesTheLink() = onLoopback(answerAuth = true) { carrier, scope, node ->
         val routing = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val session = NodeSession.open(carrier, request, routing)
@@ -107,7 +160,9 @@ private class LifecycleNode(private val answerAuth: Boolean, private val endless
     private val served = CompletableDeferred<NodePeerLink>()
 
     /** Answers [requestId] on the control lane now, after its caller may have given up. */
-    suspend fun answerLate(requestId: String) = served.await().sendControl(authAccepted(requestId))
+    suspend fun answerLate(requestId: String) = answer(authAccepted(requestId))
+
+    internal suspend fun answer(frame: NodeFrame) = served.await().sendControl(frame)
 
     override suspend fun serve(link: NodePeerLink) {
         served.complete(link)

@@ -76,6 +76,10 @@ import javax.inject.Singleton
 abstract class AppModule {
     companion object {
         @Provides
+        fun provideRemoteNodeSessions(): com.letta.mobile.data.transport.iroh.RemoteNodeSessionOpener =
+            com.letta.mobile.data.node.remoteNodeSessions
+
+        @Provides
         fun provideConversationListingFactory(): ConversationListingFactory = repositoryConversationListingFactory()
 
         @Provides

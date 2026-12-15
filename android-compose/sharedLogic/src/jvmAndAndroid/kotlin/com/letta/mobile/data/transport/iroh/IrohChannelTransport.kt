@@ -127,6 +127,8 @@ class IrohChannelTransport(
     private val syncBudget: SyncBudgetPolicy = SyncBudgetPolicy.Unlimited,
     // letta-mobile-by4vm.110.6: dial a plain ws:// App Server instead of an Iroh host.
     private val directDialer: DirectAppServerDialer? = null,
+    // Remote shells use the existing endpoint for the node session and side protocols.
+    remoteSessions: RemoteNodeSessionOpener? = null,
 ) : IChannelTransport, RedialAwareChannelTransport, LivenessProbingChannelTransport,
     FrameCollectorOverflowAwareChannelTransport, SubagentScopeAwareChannelTransport,
     CronControlTransport {
@@ -253,6 +255,8 @@ class IrohChannelTransport(
         agentDefaults = agentDefaults,
         notebookHandlerFactory = notebookHandlerFactory,
         syncBudget = syncBudget,
+        remoteSessions = remoteSessions,
+        onSessionDenied = { handle -> supervisor.onPeerRefused(handle) },
     )
 
     // Explicit type: this field and `livenessProbe` reference each other through

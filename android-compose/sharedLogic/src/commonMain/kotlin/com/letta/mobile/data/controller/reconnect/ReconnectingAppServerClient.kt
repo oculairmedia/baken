@@ -102,7 +102,7 @@ enum class GiveUpKind {
     /** The transport reported a terminal close (policy violation, 401/403 upgrade, 426). */
     Rejected,
 
-    /** The pre-attempt probe classified the server as rejecting the token. */
+    /** The preflight probe or the connection handshake reported an authentication refusal. */
     Authentication,
 
     /** The pre-attempt probe classified the server as not an App Server this client can use. */
@@ -110,6 +110,12 @@ enum class GiveUpKind {
 }
 
 class AppServerNotConnectedException(message: String) : IllegalStateException(message)
+
+/**
+ * The server explicitly refused authentication during connection setup. [ReconnectingAppServerClient]
+ * stops retrying until the caller restarts it. Use a credential-free message suitable for diagnostics.
+ */
+class AppServerAuthenticationException(message: String, cause: Throwable? = null) : IllegalStateException(message, cause)
 
 /**
  * [AppServerClient] facade that survives socket loss and App Server process
@@ -335,6 +341,8 @@ class ReconnectingAppServerClient(
             connect()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
+        } catch (e: AppServerAuthenticationException) {
+            return GenerationOutcome.Terminal(e.message, GiveUpKind.Authentication)
         } catch (e: Exception) {
             return GenerationOutcome.NeverReady("connect failed: ${e.message}")
         }
