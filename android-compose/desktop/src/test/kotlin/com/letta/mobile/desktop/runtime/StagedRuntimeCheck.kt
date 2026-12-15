@@ -24,14 +24,16 @@ internal object StagedRuntimeCheck {
     private const val RECEIPT_MARKER = "// baken-runtime-v1 "
     private const val RECEIPT_TAIL_BYTES = 1024L
     private const val TIMEOUT_SECONDS = 45L
+    private const val ARGUMENT_COUNT = 4
 
     @JvmStatic
     fun main(args: Array<String>) {
-        val (staged, images, version, applied) = args
+        require(args.size == ARGUMENT_COUNT) { "Expected staged path, images path, version and patch count" }
+        val (staged, images, version) = args
         val packaged = File(images).walkTopDown().maxDepth(6)
             .filter { it.name == "resources" && it.resolve("letta-code-runtime").isDirectory }
             .single()
-        val expected = applied.toInt()
+        val expected = args.last().toInt()
         assertTrue(expected > 0, "missing patch count for the runtime pin")
         val stagedPatches = verify(File(staged), version, expected)
         val shipped = verify(packaged, version, expected)
