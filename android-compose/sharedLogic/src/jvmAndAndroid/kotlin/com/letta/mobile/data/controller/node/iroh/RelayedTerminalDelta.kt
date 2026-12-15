@@ -1,7 +1,8 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.runtime.TurnInputAcknowledgementListener
+import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
 import com.letta.mobile.data.transport.appserver.AppServerStopReason
-import com.letta.mobile.data.transport.appserver.AppServerTurnBoundary
 import com.letta.mobile.runtime.RunId
 import com.letta.mobile.runtime.RuntimeEventPayload
 import com.letta.mobile.runtime.RuntimeRunStatus
@@ -45,17 +46,30 @@ internal fun relayedTerminalDelta(payload: RuntimeEventPayload.RunLifecycleChang
         null -> null
     }
 
-/** A delta the phone ends a run on: a terminal-boundary stop_reason, an error, a terminal loop_error. */
+/**
+ * A terminal consumed by the engine, or the positive reply to an abort of this exact run.
+ * Stream stop reasons already travel as admitted raw drafts, so never reinsert one that
+ * the fanout's parent or frame-ownership check rejected.
+ */
+internal fun TurnInputAcknowledgementListener.confirmedTerminalDelta(payload: RuntimeEventPayload?): JsonObject? =
+    when (val frame = terminalFor(payload)) {
+        is AppServerInboundFrame.StreamDelta ->
+            (frame.delta as? JsonObject)?.takeUnless { it.wireString("message_type") == STOP_REASON }
+        is AppServerInboundFrame.TurnFinished -> terminalDelta(STOP_REASON, frame.runId?.takeIf { it.isNotBlank() }?.let(::RunId)) {
+            put(STOP_REASON, frame.stopReason)
+            frame.error?.let { put("message", it) }
+        }
+        else -> confirmedAbort?.let { run -> terminalDelta(STOP_REASON, run) { put(STOP_REASON, "cancelled") } }
+    }
+
+/** Recoverable notices and pauses for approval do not settle the feed. */
 internal fun deltaEndsRun(delta: JsonObject): Boolean = when (delta.wireString("message_type")) {
-    STOP_REASON -> AppServerStopReason.boundaryOf(delta.wireString(STOP_REASON)) !in OPEN_BOUNDARIES
-    "error_message" -> true
-    "loop_error" -> delta.wireString("is_terminal") != "false"
+    STOP_REASON -> AppServerStopReason.isTerminal(delta.wireString(STOP_REASON) ?: delta.wireString("reason"))
+    "error_message", "loop_error" -> delta.wireString("is_terminal") != "false"
     else -> false
 }
 
 private const val STOP_REASON = "stop_reason"
-
-private val OPEN_BOUNDARIES = setOf(AppServerTurnBoundary.AwaitingApproval, AppServerTurnBoundary.Continuing)
 
 private fun terminalDelta(type: String, runId: RunId?, fields: JsonObjectBuilder.() -> Unit): JsonObject =
     buildJsonObject {

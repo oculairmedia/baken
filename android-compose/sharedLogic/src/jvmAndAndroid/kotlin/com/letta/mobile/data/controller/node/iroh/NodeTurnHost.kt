@@ -252,7 +252,7 @@ class NodeTurnHost internal constructor(
                 turn.body()
             } finally {
                 noteClientTurnEnded(turn, clientRuns, clientTurns)
-                turn.journal.close(terminalObserved = turn.fanout.anyTerminalWritten)
+                turn.journal.close(terminalObserved = turn.fanout.serverTerminalObserved)
             }
         }
         job.invokeOnCompletion { live.decrementAndGet() }
@@ -364,7 +364,7 @@ private fun detachTurn(turn: NodeTurn, job: Job, liveTurns: Int) {
             "IrohNode", "turn.detached_journaled",
             "conversationId" attr turn.conversationId,
             "clientMessageId" attr (turn.clientMessageId ?: "<none>"),
-            "serverTerminal" attr turn.fanout.anyTerminalWritten,
+            "serverTerminal" attr turn.fanout.serverTerminalObserved,
             "cause" attr (cause?.let { it::class.simpleName } ?: ""),
         )
     }

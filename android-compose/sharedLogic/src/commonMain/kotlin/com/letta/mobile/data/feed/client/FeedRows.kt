@@ -30,7 +30,6 @@ import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 
 /**
@@ -69,7 +68,7 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
 
     /** Folds [entry] into the rows and returns the messages it carried (for a consumer that ingests them itself). */
     fun apply(entry: FeedDelta): List<LettaMessage> {
-        if (entry.kind == ConversationFeedWire.KIND_TURN_CLOSED) settleClosedTurn(entry.turn, entry.payload.endedTheTurn())
+        if (entry.kind == ConversationFeedWire.KIND_TURN_CLOSED) settleClosedTurn(entry.turn, entry.payload.terminalObserved())
         if (entry.kind != ConversationFeedWire.KIND_STREAM_DELTA) return emptyList()
         val payload = entry.payload
         if (payload == null) {
@@ -128,10 +127,6 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
         while (toolCallsByTurn.size > MAX_OPEN_TURNS) toolCallsByTurn.remove(toolCallsByTurn.keys.first())
     }
 
-    /** Whether a `turn_closed` payload says the turn really ended (a terminal went through), not that the host stopped watching. */
-    private fun JsonObject?.endedTheTurn(): Boolean =
-        (this?.get(TERMINAL_OBSERVED) as? JsonPrimitive)?.booleanOrNull ?: true
-
     /** One open turn's calls; approvals are kept apart because only a terminal close may settle them. */
     private class OpenTurnCalls {
         val plain = mutableSetOf<String>()
@@ -166,7 +161,6 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
 
     companion object {
         private const val TAG = "FeedRows"
-        private const val TERMINAL_OBSERVED = "terminal_observed"
 
         /** Most approvals carried over non-terminal closes; the oldest is forgotten past it. */
         private const val MAX_CARRIED_APPROVALS = 64

@@ -1,6 +1,12 @@
 package com.letta.mobile.data.runtime
 
 import com.letta.mobile.data.runtime.delivery.InputAcceptance
+import com.letta.mobile.data.transport.appserver.AppServerCommand
+import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
+import com.letta.mobile.runtime.RunId
+import com.letta.mobile.runtime.RuntimeEventDraft
+import com.letta.mobile.runtime.RuntimeEventPayload
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -42,9 +48,51 @@ class TurnInputAcknowledgementListener(
     /** A relay forwards placement hints to the originating client, which owns the one retry budget. */
     internal var relaysInput: Boolean = false
 
+    // The processor stamps a copy of the draft, retaining its lifecycle payload. Match by
+    // identity so a discarded or speculative draft cannot lend its provenance to another.
+    private val terminal = atomic<Pair<RuntimeEventPayload, AppServerInboundFrame>?>(null)
+    private val abortedRun = atomic<String?>(null)
+
+    internal fun observeMappedTerminal(frame: AppServerInboundFrame, drafts: List<RuntimeEventDraft>) {
+        if (frame !is AppServerInboundFrame.StreamDelta && frame !is AppServerInboundFrame.TurnFinished) return
+        val lifecycle = drafts.lastOrNull()?.payload as? RuntimeEventPayload.RunLifecycleChanged ?: return
+        terminal.value = lifecycle to frame
+    }
+
+    internal fun terminalFor(payload: RuntimeEventPayload?): AppServerInboundFrame? =
+        terminal.value?.takeIf { it.first === payload }?.second
+
+    internal val confirmedAbort: RunId? get() = abortedRun.value?.let(::RunId)
+
+    /** A response names the request, but only its command names the run. */
+    internal fun observeAbort(command: AppServerCommand.AbortMessage, response: AppServerInboundFrame.AbortMessageResponse) {
+        val run = command.runId
+        if (run.isNullOrBlank()) return
+        if (!response.success || !response.aborted) return
+        if (response.answers(command)) abortedRun.value = run
+    }
+
     suspend fun acknowledge(ack: TurnInputAcknowledgement) = onAcknowledged(ack)
 
     companion object Key : CoroutineContext.Key<TurnInputAcknowledgementListener>
+}
+
+private fun AppServerInboundFrame.AbortMessageResponse.answers(command: AppServerCommand.AbortMessage): Boolean {
+    if (requestId.isBlank()) return false
+    return requestId == command.requestId && runtime == command.runtime
+}
+
+/** Both sides of an abort RPC must name the same live lease, run and connection. */
+internal fun TurnLease.stillOwnsAbort(slot: TurnLeaseSlot?, requestedRun: String?, generation: Long): Boolean {
+    val current = slot?.lease ?: return false
+    if (requestedRun.isNullOrBlank() || runId != requestedRun) return false
+    if (phase != TurnLeasePhase.Streaming) return false
+    return current.sameAbortOwner(this) && !current.isBehind(generation)
+}
+
+private fun TurnLease.sameAbortOwner(original: TurnLease): Boolean {
+    if (token != original.token || connectionGeneration != original.connectionGeneration) return false
+    return runId == original.runId && phase == original.phase
 }
 
 /** The acknowledgement a relayed client should see for this engine-side [InputAcceptance]. */
