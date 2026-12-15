@@ -80,7 +80,13 @@ internal data class TeleportTargetScope(
     }
 }
 
-private data class ObservedProbe(val session: TeleportProbeSession, val answer: TeleportTargetAnswer)
+private data class ObservedProbe(val session: TeleportProbeSession, val answer: TeleportTargetAnswer) {
+    fun answerFor(current: TeleportProbeSession, device: CoreNodeId): TeleportTargetAnswer? {
+        if (current !== session || current.authenticatedDevice != device) return null
+        if (answer.supported && !current.remoteRoute) return null
+        return answer
+    }
+}
 
 /** Each probe belongs to this request and this exact authenticated session. Never cache a result between calls. */
 internal suspend fun TeleportTargetScope.discover(
@@ -102,10 +108,7 @@ internal suspend fun TeleportTargetScope.discover(
     return TeleportTargetsResult(candidates.map { member ->
         val answer = answers[member.id]?.let { observation ->
             val session = sessions?.current(roster.constellation, member.id) ?: return@let null
-            observation.answer.takeIf {
-                session === observation.session && session.authenticatedDevice == member.id &&
-                    (!it.supported || session.remoteRoute)
-            }
+            observation.answerFor(session, member.id)
         }
         TeleportTargetRow(member.id.hex, member.name, answer != null, answer)
     })
@@ -121,10 +124,15 @@ private suspend fun TeleportProbeSession.readAnswer(runtime: TeleportRuntimeScop
         }
     } ?: return null
     if (response.requestId != request.requestId || response.runtime != runtime) return null
-    val claims = response.drainsAcceptedInputs || response.idempotentContinuation || response.transfersTerminalConsumers
-    if ((response.supported && !remoteRoute) || (!response.supported && claims)) return null
+    if (!acceptsClaims(response)) return null
     return TeleportTargetAnswer(
         response.supported, response.drainsAcceptedInputs,
         response.idempotentContinuation, response.transfersTerminalConsumers,
     )
+}
+
+private fun TeleportProbeSession.acceptsClaims(response: TeleportProbeResponse): Boolean {
+    if (response.supported) return remoteRoute
+    val claims = response.drainsAcceptedInputs || response.idempotentContinuation || response.transfersTerminalConsumers
+    return !claims
 }
