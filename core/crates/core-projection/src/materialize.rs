@@ -10,6 +10,8 @@
 //!    with the checkpoint: the manifest check is the backstop against any rewrite (L12).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs::File;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use core_log::fold::StateFold;
@@ -423,7 +425,19 @@ fn move_path(from: &Path, to: &Path) -> Result<(), ProjectionError> {
         return Ok(());
     }
     // Across volumes: copy, then remove the staging copy.
-    if from.is_dir() {
+    copy_path(from, to, std::io::copy)
+}
+
+fn copy_path(
+    from: &Path,
+    to: &Path,
+    mut copy: impl FnMut(&mut File, &mut File) -> io::Result<u64>,
+) -> Result<(), ProjectionError> {
+    if from
+        .symlink_metadata()
+        .map_err(|e| ProjectionError::io(from, &e))?
+        .is_dir()
+    {
         for entry in WalkDir::new(from) {
             let entry = entry.map_err(|e| ProjectionError::Io(e.to_string()))?;
             let relative = entry
@@ -434,16 +448,56 @@ fn move_path(from: &Path, to: &Path) -> Result<(), ProjectionError> {
             if entry.file_type().is_dir() {
                 std::fs::create_dir_all(&target).map_err(|e| ProjectionError::io(&target, &e))?;
             } else {
-                std::fs::copy(entry.path(), &target)
+                publish_copy(entry.path(), &target, &mut copy)
                     .map_err(|e| ProjectionError::io(&target, &e))?;
             }
         }
         std::fs::remove_dir_all(from).map_err(|e| ProjectionError::io(from, &e))?;
     } else {
-        std::fs::copy(from, to).map_err(|e| ProjectionError::io(to, &e))?;
+        publish_copy(from, to, copy).map_err(|e| ProjectionError::io(to, &e))?;
         std::fs::remove_file(from).map_err(|e| ProjectionError::io(from, &e))?;
     }
     Ok(())
+}
+
+/// Never expose a partial record: on restart, an unreadable owner must block installation.
+fn publish_copy(
+    from: &Path,
+    to: &Path,
+    copy: impl FnOnce(&mut File, &mut File) -> io::Result<u64>,
+) -> io::Result<()> {
+    if !from.symlink_metadata()?.is_file() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let mut source = File::open(from)?;
+    let expected = source.metadata()?;
+    let parent = to.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    // On Windows, tempfile marks a new file temporary and persist resets its read-only bit.
+    // Use an ordinary exclusive handle there so rename preserves the staged permissions.
+    #[cfg(windows)]
+    let mut temporary = tempfile::Builder::new().make_in(parent, |path| File::create_new(path))?;
+    #[cfg(not(windows))]
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+
+    let copied = copy(&mut source, temporary.as_file_mut())?;
+    let written = temporary.as_file().metadata()?;
+    if copied != expected.len() || written.len() != expected.len() {
+        return Err(io::ErrorKind::UnexpectedEof.into());
+    }
+    temporary
+        .as_file()
+        .set_permissions(expected.permissions())?;
+    let result = temporary
+        .as_file()
+        .sync_all()
+        .and_then(|()| std::fs::rename(temporary.path(), to));
+    if result.is_ok() {
+        temporary.disable_cleanup(true);
+    } else {
+        // A read-only file on Windows would otherwise survive the temporary file's cleanup.
+        let _ = temporary.as_file().set_permissions(written.permissions());
+    }
+    result
 }
 
 #[cfg(test)]
@@ -481,5 +535,114 @@ mod marker_tests {
         })
         .expect("local marker wins");
         assert_eq!(std::fs::read(marker).expect("local metadata"), b"local");
+    }
+}
+
+#[cfg(test)]
+mod copy_tests {
+    use std::fs;
+    use std::io::{self, Write as _};
+
+    use super::{conflicts, copy_path, layout};
+    use crate::ProjectionError;
+
+    #[test]
+    fn short_copy_keeps_the_live_owner_readable_for_retry() {
+        let stage = tempfile::tempdir().expect("staging");
+        let live = tempfile::tempdir().expect("live");
+        let dir = layout::ConversationKey::Conversation {
+            id: "shared".into(),
+        }
+        .dir_name();
+        let relative = format!("conversations/{dir}/conversation.json");
+        let from = stage.path().join("conversation.json");
+        let to = layout::to_native(live.path(), &relative);
+        let parent = to.parent().expect("conversation directory");
+        fs::create_dir_all(parent).expect("mkdir");
+        let old = br#"{"agentId":"agent-one","name":"old"}"#;
+        let new = br#"{"agent_id":"agent-one","name":"new"}"#;
+        fs::write(&to, old).expect("original");
+        fs::write(&from, new).expect("staged");
+
+        let failed = copy_path(&from, &to, |_, file| {
+            file.write_all(b"{")?;
+            assert_eq!(fs::read(&to)?, old);
+            Ok(1)
+        });
+        assert!(matches!(failed, Err(ProjectionError::Io(_))));
+        assert_eq!(fs::read(&from).expect("retained source"), new);
+        assert_eq!(fs::read(&to).expect("original intact"), old);
+        assert_eq!(fs::read_dir(parent).expect("no debris").count(), 1);
+
+        let agent = layout::agent_record_path("agent-one");
+        assert!(
+            conflicts(live.path(), [agent.as_str(), &relative])
+                .expect("retry preflight")
+                .is_empty()
+        );
+        copy_path(&from, &to, io::copy).expect("retry");
+        assert_eq!(fs::read(to).expect("installed"), new);
+        assert!(!from.exists());
+    }
+
+    #[test]
+    fn interrupted_tree_copy_leaves_no_partial_file_and_retries_with_source_permissions() {
+        let stage = tempfile::tempdir().expect("staging");
+        let live = tempfile::tempdir().expect("live");
+        let from = stage.path().join("repo");
+        let to = live.path().join("repo");
+        let entry = "nested/data.bin";
+        fs::create_dir_all(from.join("nested")).expect("mkdir");
+        let bytes = b"\0\xff\r\npayload";
+        fs::write(from.join(entry), bytes).expect("staged");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            fs::set_permissions(from.join(entry), fs::Permissions::from_mode(0o751)).expect("mode");
+        }
+        let permissions = fs::metadata(from.join(entry))
+            .expect("source")
+            .permissions();
+        let failed = copy_path(&from, &to, |_, file| {
+            file.write_all(&bytes[..1])?;
+            assert!(!to.join(entry).exists());
+            Err(io::ErrorKind::Interrupted.into())
+        });
+        assert!(matches!(failed, Err(ProjectionError::Io(_))));
+        assert_eq!(fs::read(from.join(entry)).expect("retained source"), bytes);
+        assert_eq!(
+            fs::read_dir(to.join("nested")).expect("no debris").count(),
+            0
+        );
+
+        copy_path(&from, &to, io::copy).expect("retry tree");
+        assert!(!from.exists());
+        assert_eq!(fs::read(to.join(entry)).expect("installed"), bytes);
+        assert_eq!(
+            fs::metadata(to.join(entry)).expect("file").permissions(),
+            permissions
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn replacement_keeps_a_read_only_source_read_only_on_windows() {
+        let dir = tempfile::tempdir().expect("directory");
+        let from = dir.path().join("source");
+        let to = dir.path().join("destination");
+        fs::write(&from, b"object").expect("source");
+        let writable = fs::metadata(&from).expect("source").permissions();
+        let mut readonly = writable.clone();
+        readonly.set_readonly(true);
+        fs::set_permissions(&from, readonly).expect("read-only");
+        super::publish_copy(&from, &to, io::copy).expect("install read-only object");
+        assert!(
+            fs::metadata(&to)
+                .expect("installed")
+                .permissions()
+                .readonly()
+        );
+        fs::set_permissions(from, writable.clone()).expect("allow source cleanup");
+        fs::set_permissions(to, writable).expect("allow target cleanup");
     }
 }
