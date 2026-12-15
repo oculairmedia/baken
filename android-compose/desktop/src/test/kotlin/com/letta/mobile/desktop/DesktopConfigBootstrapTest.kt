@@ -2,6 +2,7 @@ package com.letta.mobile.desktop
 
 import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
+import com.letta.mobile.data.transport.api.IChannelTransport
 import com.letta.mobile.data.transport.api.NoOpChannelTransport
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
 import com.letta.mobile.desktop.data.DesktopLettaConfigStore
@@ -34,14 +35,14 @@ class DesktopConfigBootstrapTest {
             bootstrap.applyConfig(b)
             val pending = provider.current
             assertTrue(previous.isClosed)
-            assertNotSame(first.transport, pending.channelTransport)
+            assertNotSame<IChannelTransport?>(first.transport, pending.channelTransport)
             assertFailsWith<IllegalStateException> { pending.agentRepository.countAgents() }
             assertFalse(bootstrap.publish(generation, first))
             assertSame(pending, provider.current)
 
             assertTrue(bootstrap.publish(bootstrap.generation, second))
             assertTrue(pending.isClosed)
-            assertSame(second.transport, provider.current.channelTransport)
+            assertSame<IChannelTransport?>(second.transport, provider.current.channelTransport)
             assertEquals(2, provider.current.agentRepository.countAgents())
             assertEquals(1, retained.agentRepository.countAgents())
         } finally {
@@ -90,12 +91,12 @@ class DesktopConfigBootstrapTest {
             assertTrue(bootstrap.publish(original, link))
             bootstrap.applyConfig(a.copy(id = "renamed"))
             assertEquals(original, bootstrap.generation)
-            assertSame(link.transport, provider.current.channelTransport)
+            assertSame<IChannelTransport?>(link.transport, provider.current.channelTransport)
             assertEquals(1, provider.current.agentRepository.countAgents())
 
             bootstrap.applyConfig(bootstrap.activeConfig.copy(accessToken = "rotated"))
             assertFalse(bootstrap.publish(original, link))
-            assertNotSame(link.transport, provider.current.channelTransport)
+            assertNotSame<IChannelTransport?>(link.transport, provider.current.channelTransport)
             assertFailsWith<IllegalStateException> { provider.current.agentRepository.countAgents() }
         } finally {
             provider.current.close()
