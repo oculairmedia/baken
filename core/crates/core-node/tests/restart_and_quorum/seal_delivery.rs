@@ -1,4 +1,5 @@
 //! A verified receiver can lose the control message after the source publishes the seal.
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -9,7 +10,8 @@ use core_carrier::{
     AppClose, Carrier, CarrierError, DialedLink, LinkClosure, NodeAddr, StreamLink, VerifiedPeer,
 };
 use core_log::{SignedEntry, payload::kind};
-use core_node::{FeedEntry, MoveOptions, wire};
+use core_membership::{Capability, OpPayload};
+use core_node::{FeedEntry, MoveOptions, NodeError, wire};
 use core_placement::{Gate, PlaceMessage};
 use core_proto::{AgentId, ConversationId, Epoch};
 use core_store::{EntryHash, PayloadState, Store};
@@ -18,7 +20,7 @@ use tokio::sync::mpsc;
 use tokio::time::timeout;
 
 use super::{
-    Cluster, FakeHost, TestNode, connect, create_on, eventually, fixture, id, pending_install,
+    Cluster, FakeHost, TestNode, connect, create_on, eventually, fixture, id, op, pending_install,
     record, tip,
 };
 
@@ -140,6 +142,95 @@ async fn a_stale_preparation_cannot_block_recovery_from_the_signed_seal() {
     move_without_commit(Delivery::StalePrepare).await;
 }
 
+fn start_move(a: &TestNode, agent: &AgentId) -> tokio::task::JoinHandle<Result<Epoch, NodeError>> {
+    let writer = a.node.agent(agent);
+    tokio::spawn(async move {
+        writer
+            .move_to_epoch(
+                id(2),
+                MoveOptions {
+                    quiesce_timeout_ms: 10_000,
+                    stop_turn: false,
+                },
+            )
+            .await
+    })
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn delayed_verified_cannot_seal_to_a_target_that_lost_execution() {
+    target_lost_grant(Capability::NODE_EXECUTE).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn delayed_verified_cannot_seal_to_a_target_that_lost_storage() {
+    target_lost_grant(Capability::STORE).await;
+}
+
+async fn target_lost_grant(removed: &str) {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let (a, mut source) = Exchange::start(&cluster, 1).await;
+    let (b, mut target) = Exchange::start(&cluster, 2).await;
+    let agent = create_on(&a, &fixture()).await;
+    let before = record(&a, &agent).expect("holder");
+    connect(&a, &b).await;
+    eventually("replica", || tip(&b, &agent) == Some(before.tip)).await;
+    let moving = start_move(&a, &agent);
+    prepare_receiver(&mut source, &a, &mut target, &b).await;
+    let verified = target.next().await;
+    let PlaceMessage::Verified { checkpoint } = verified else {
+        panic!("expected verified");
+    };
+    assert_eq!(tip(&a, &agent), Some(checkpoint));
+    assert_eq!(a.node.gate(&agent).expect("admission"), Gate::Moving);
+
+    // B really verified the checkpoint. It remains an authenticated member, but
+    // A has learned that B is no longer an eligible move destination.
+    let removal = op(
+        OpPayload::Grant {
+            subject: id(2),
+            caps_add: BTreeSet::new(),
+            caps_remove: BTreeSet::from([Capability::new(removed).expect("capability")]),
+        },
+        BTreeSet::from([cluster.ops.last().expect("head").id()]),
+        Some(cluster.constellation),
+        4,
+    );
+    let members = a.node.membership();
+    assert!(members.insert([removal]).expect("withdraw grant"));
+    let view = members.view();
+    assert!(view.is_member(&id(2)));
+    assert!(!view.has_capability(&id(2), removed));
+    target.deliver(&a, &verified).await;
+
+    let abort = source.next().await;
+    assert_eq!(
+        abort,
+        PlaceMessage::Abort {
+            reason: "checkpoint_failed".into(),
+        }
+    );
+    source.deliver(&b, &abort).await;
+    assert_eq!(
+        timeout(WAIT, moving)
+            .await
+            .expect("abort")
+            .expect("move task"),
+        Err(NodeError::MoveAborted {
+            reason: "checkpoint_failed".into(),
+            detail: Vec::new(),
+        })
+    );
+    let after = record(&a, &agent).expect("source retained");
+    assert_eq!(after.epoch, before.epoch);
+    assert_eq!(after.tip, checkpoint);
+    assert_eq!(a.node.gate(&agent).expect("admission"), Gate::Active);
+    assert!(!b.host.started());
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
 async fn move_without_commit(delivery: Delivery) {
     let temp = tempfile::tempdir().expect("tempdir");
     let cluster = Cluster::new(temp.path(), None);
@@ -153,18 +244,7 @@ async fn move_without_commit(delivery: Delivery) {
     } else {
         None
     };
-    let writer = a.node.agent(&agent);
-    let moving = tokio::spawn(async move {
-        writer
-            .move_to_epoch(
-                id(2),
-                MoveOptions {
-                    quiesce_timeout_ms: 10_000,
-                    stop_turn: false,
-                },
-            )
-            .await
-    });
+    let moving = start_move(&a, &agent);
     verify_receiver(delivery, &mut source, &a, &mut target, &b, missing).await;
     let commit = source.next().await;
     let PlaceMessage::Commit { seal } = &commit else {
@@ -214,6 +294,22 @@ async fn move_without_commit(delivery: Delivery) {
     b.node.shutdown().await;
 }
 
+async fn prepare_receiver(
+    source: &mut Exchange,
+    a: &TestNode,
+    target: &mut Exchange,
+    b: &TestNode,
+) -> (PlaceMessage, PlaceMessage) {
+    let prepare = source.next().await;
+    assert!(matches!(prepare, PlaceMessage::Prepare { .. }));
+    reject_wrong_epoch(source, b, target, &prepare).await;
+    source.deliver(b, &prepare).await;
+    let prepared = target.next().await;
+    assert!(matches!(prepared, PlaceMessage::Prepared { .. }));
+    target.deliver(a, &prepared).await;
+    (prepare, prepared)
+}
+
 async fn verify_receiver(
     delivery: Delivery,
     source: &mut Exchange,
@@ -222,13 +318,7 @@ async fn verify_receiver(
     b: &TestNode,
     missing: Option<EntryHash>,
 ) {
-    let prepare = source.next().await;
-    assert!(matches!(prepare, PlaceMessage::Prepare { .. }));
-    reject_wrong_epoch(source, b, target, &prepare).await;
-    source.deliver(b, &prepare).await;
-    let prepared = target.next().await;
-    assert!(matches!(prepared, PlaceMessage::Prepared { .. }));
-    target.deliver(a, &prepared).await;
+    let (prepare, prepared) = prepare_receiver(source, a, target, b).await;
     let verified = target.next().await;
     let PlaceMessage::Verified { checkpoint } = verified else {
         panic!("expected verified");

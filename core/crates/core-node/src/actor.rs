@@ -1421,6 +1421,16 @@ impl<S: Store + 'static> Actor<S> {
                         checkpoint,
                         ts,
                     },
+                    |record| {
+                        // A signed grant may change while the target verifies the checkpoint.
+                        check_request(
+                            record,
+                            &self.inner.membership.view(),
+                            &self.me(),
+                            &prepare.proposed.claimant,
+                        )
+                        .is_ok()
+                    },
                 )
             })
             .ok()?;
