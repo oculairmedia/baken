@@ -529,13 +529,12 @@ class IrohChannelTransport(
         )
         Telemetry.event(
             "IrohTrace", "transport.connect.begin",
-            "baseShimUrl" attr baseShimUrl,
             "forced" attr DEBUG_FORCE_IROH_URL.isNotBlank(),
             "state" attr state.value::class.simpleName,
         )
         supervisor.refreshConfig()
-        val handle = supervisor.ready()
-        Telemetry.event("IrohTrace", "transport.connect.done", "state" attr "connected", "sessionId" attr handle.sessionId)
+        supervisor.ready()
+        Telemetry.event("IrohTrace", "transport.connect.done", "state" attr "connected")
     }
 
     override fun send(

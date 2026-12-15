@@ -1,9 +1,14 @@
 package com.letta.mobile.data.transport.iroh
 
+import com.letta.mobile.util.Telemetry
+import com.letta.mobile.util.TelemetryRecorder
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -63,6 +68,83 @@ class IrohConnectionSupervisorTest {
         assertEquals(2, dials)
     }
 
+
+    @Test
+    fun recoveryMeasuresOneOutageAcrossBackoffFailedDialAndHandshakeWithoutPrivateFields() = runTest {
+        val recorder = TelemetryRecorder()
+        Telemetry.installRecorder(recorder).use {
+            var dials = 0
+            val supervisor = supervisor(config = { configA }) {
+                dials++
+                if (dials == 2) {
+                    delay(20.milliseconds)
+                    error("private-host dial failure")
+                }
+                delay(30.milliseconds)
+                fakeHandle(it, "private-session")
+            }
+            val first = supervisor.ready()
+            assertTrue(recorder.recoveries().isEmpty())
+            advanceTimeBy(70)
+            supervisor.onConnectionLost("private-host lost", first)
+            assertNotSame(first, supervisor.ready())
+            supervisor.onConnectionLost("private-host duplicate", first)
+            supervisor.close("private-host shutdown")
+            assertEquals(3, dials)
+        }
+        val recovery = recorder.recoveries().single()
+        // The initial dial and the time spent connected are outside the outage.
+        assertEquals(500L + 20L + 1_000L + 30L, recovery.durationMs)
+        assertEquals(setOf("carrier"), recovery.attrs.keys)
+        assertEquals("direct", recovery.attrs.getValue("carrier").toString())
+        assertTrue(recorder.snapshot().none { "private-" in it.toLine() || configA.baseShimUrl in it.toLine() })
+    }
+
+    @Test
+    fun cancelledDialCannotInstallOrCountItsLateResultOnTheSameConfiguration() = runTest {
+        val recorder = TelemetryRecorder()
+        Telemetry.installRecorder(recorder).use {
+            var dials = 0
+            val supervisor = supervisor(config = { configA }) {
+                dials++
+                val attempt = dials
+                if (attempt == 2) withContext(NonCancellable) { delay(250.milliseconds) }
+                if (attempt == 3) delay(500.milliseconds)
+                fakeHandle(it, "attempt-$attempt")
+            }
+            supervisor.onConnectionLost("lost", supervisor.ready())
+            advanceTimeBy(500)
+            runCurrent()
+            assertEquals(2, dials)
+            supervisor.disconnect("private-disconnect")
+            assertEquals("attempt-3", supervisor.ready().sessionId)
+            supervisor.close()
+        }
+        assertTrue(recorder.recoveries().isEmpty())
+        assertTrue(recorder.snapshot().none { "private-disconnect" in it.toLine() })
+    }
+
+    @Test
+    fun replacingTheConfigurationDuringBackoffDoesNotCountAsRecovery() = runTest {
+        val recorder = TelemetryRecorder()
+        Telemetry.installRecorder(recorder).use {
+            var config = configA
+            val supervisor = supervisor(config = { config }) { fakeHandle(it, "private-session") }
+            supervisor.onConnectionLost("lost", supervisor.ready())
+            config = configB
+            supervisor.refreshConfig()
+            assertEquals(configB, supervisor.ready().config)
+            assertTrue(recorder.recoveries().isEmpty())
+            advanceTimeBy(10_000) // a stable session resets the rapid-close backoff
+            supervisor.onConnectionLost("lost again")
+            supervisor.ready()
+            supervisor.close()
+        }
+        assertEquals(500L, recorder.recoveries().single().durationMs)
+    }
+
+    private fun TelemetryRecorder.recoveries() =
+        snapshot().filter { it.tag == "IrohSupervisor" && it.name == "reconnect.ready" }
 
     @Test
     fun connectionLostInvalidatesReadyHandleBeforeRetry() = runTest {

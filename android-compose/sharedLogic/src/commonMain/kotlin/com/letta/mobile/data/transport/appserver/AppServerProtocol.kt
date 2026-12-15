@@ -135,13 +135,18 @@ object AppServerProtocol {
         }
         return AppServerReceivedFrame(
             channel = resolvedChannel,
-            frame = decodeInboundFrame(parsed).also { frame ->
-                if (resolvedChannel == AppServerChannel.Control && frame is AppServerInboundFrame.InputAccepted && !frame.accepted) {
-                    frame.placementRefusal = raw.inputPlacementRefusal()
-                }
-            },
+            frame = parsed.decodeOn(resolvedChannel),
             raw = raw,
         )
+    }
+
+    private fun ParsedInboundFrame.decodeOn(channel: AppServerChannel): AppServerInboundFrame {
+        val frame = decodeInboundFrame(this)
+        if (channel != AppServerChannel.Control) return frame
+        if (frame is AppServerInboundFrame.InputAccepted && !frame.accepted) {
+            frame.placementRefusal = raw.inputPlacementRefusal()
+        }
+        return frame
     }
 
     private fun malformedFrame(

@@ -106,11 +106,14 @@ internal class InputAcknowledgementLatch {
     suspend fun awaitBefore(received: AppServerReceivedFrame, ownership: RunOwnership) {
         refusedTail = null
         val current = attempt.value
-        if (ownership == RunOwnership.Own || current?.isCompleted == true || !received.canEndTurn()) return
-        if (current != null) {
-            withTimeoutOrNull(PRE_ACK_TERMINAL_WAIT_MS.milliseconds) { current.await() } ?: current.complete(Unit)
+        if (ownership == RunOwnership.Own || current?.isCompleted == true) return
+        if (!received.canEndTurn()) return
+        if (current == null) {
+            refusedTail = received
+            return
         }
-        if (current == null || current !== attempt.value) refusedTail = received
+        withTimeoutOrNull(PRE_ACK_TERMINAL_WAIT_MS.milliseconds) { current.await() } ?: current.complete(Unit)
+        if (current !== attempt.value) refusedTail = received
     }
 
     private fun AppServerReceivedFrame.canEndTurn(): Boolean = when (frame) {
