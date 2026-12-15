@@ -2,7 +2,13 @@ package com.letta.mobile.cli.commands.movecheck
 
 import com.letta.mobile.data.node.core.parsePeerAddress
 import java.io.File
+import java.nio.file.Files
 import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -36,7 +42,7 @@ internal class LiveMoveHost(
         return MoveReceipt(id, data.text("constellation"), active.keys, data.text("parity"))
     }
 
-    override suspend fun create(): Scratch {
+    override suspend fun createAgent(): Scratch {
         check(created == null)
         val agent = dial.rpc("agent.create", buildJsonObject {
             put("name", name)
@@ -47,13 +53,12 @@ internal class LiveMoveHost(
         val id = agent.text("id")
         require(id.isNotBlank() && tagged(agent) && agent.text("name") == name)
         created = id
-        return try {
-            val thread = dial.rpc("conversation.create", buildJsonObject { put("agent_id", id) })
-            Scratch(id, thread.text("id"), name)
-        } catch (failure: Exception) {
-            delete(Scratch(id, "", name))
-            throw failure
-        }
+        return Scratch(id, "", name)
+    }
+
+    override suspend fun createConversation(scratch: Scratch): String {
+        check(created == scratch.agent)
+        return dial.rpc("conversation.create", scratch.params()).text("id")
     }
 
     override suspend fun adopt(scratch: Scratch): Ownership {
@@ -97,15 +102,10 @@ internal class LiveMoveHost(
     }
 
     override suspend fun snapshot(scratch: Scratch): Replica {
-        val process = ProcessBuilder(
-            "bash", observer.absolutePath, "--snapshot", directory.absolutePath, scratch.agent, scratch.conversation,
-        ).redirectError(ProcessBuilder.Redirect.INHERIT).start()
-        val result = try {
-            val text = process.inputStream.bufferedReader().use { it.readText() }
-            check(process.waitFor() == 0)
-            Json.parseToJsonElement(text).jsonObject
-        } finally {
-            process.destroy()
+        val result = observeReplica(directory) { output ->
+            ProcessBuilder(
+                "bash", observer.absolutePath, "--snapshot", directory.absolutePath, scratch.agent, scratch.conversation,
+            ).redirectError(ProcessBuilder.Redirect.INHERIT).redirectOutput(output).start()
         }
         return Replica(
             result.getValue("hashes").jsonArray.map { it.jsonPrimitive.content },
@@ -136,5 +136,25 @@ internal class LiveMoveHost(
 
     private companion object {
         const val TAG = "baken:move-check"
+    }
+}
+
+/** Redirect stdout so neither a full pipe nor a stalled writer can hold the step open past its deadline. */
+internal suspend fun observeReplica(directory: File, start: (File) -> Process): JsonObject = withContext(Dispatchers.IO) {
+    val output = Files.createTempFile(directory.toPath(), ".move-snapshot-", ".json")
+    try {
+        val process = start(output.toFile())
+        try {
+            check(runInterruptible { process.waitFor(20, TimeUnit.SECONDS) }) { "Snapshot observer timed out" }
+            check(process.exitValue() == 0)
+            Json.parseToJsonElement(Files.readString(output)).jsonObject
+        } finally {
+            if (process.isAlive) withContext(NonCancellable) {
+                process.destroyForcibly()
+                check(process.waitFor(5, TimeUnit.SECONDS)) { "Snapshot observer did not exit" }
+            }
+        }
+    } finally {
+        Files.deleteIfExists(output)
     }
 }

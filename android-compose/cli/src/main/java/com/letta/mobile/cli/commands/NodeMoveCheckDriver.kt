@@ -35,7 +35,8 @@ internal data class Ownership(val holder: String, val epoch: Long)
 
 internal interface MoveHost {
     suspend fun receipt(): MoveReceipt
-    suspend fun create(): Scratch
+    suspend fun createAgent(): Scratch
+    suspend fun createConversation(scratch: Scratch): String
     suspend fun adopt(scratch: Scratch): Ownership
     suspend fun owner(scratch: Scratch): Ownership?
     suspend fun transfer(scratch: Scratch, target: String): Ownership
@@ -108,7 +109,9 @@ internal class MoveCheckDriver(
     }
 
     private suspend fun adopt(): JsonObject {
-        scratch = a.create()
+        // Register the verified agent for bounded cleanup before the next dial can be cancelled.
+        scratch = a.createAgent()
+        scratch = scratch.copy(conversation = a.createConversation(scratch))
         return opened(a, source.id, a.adopt(scratch))
     }
 

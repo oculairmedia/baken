@@ -1,11 +1,15 @@
 package com.letta.mobile.cli.commands.movecheck
 
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -77,6 +81,50 @@ class MoveCheckDriverTest {
         assertEquals("requires_approval", MoveTurnFailure("requires_approval", null).reason)
     }
 
+    @Test
+    fun aTimedOutConversationStillDeletesTheVerifiedAgent(@TempDir directory: File) = runTest {
+        val pair = Pairing(fail = 0)
+        val source = object : MoveHost by pair.a {
+            override suspend fun createConversation(scratch: Scratch): String = awaitCancellation()
+
+            override suspend fun delete(scratch: Scratch) {
+                delay(1)
+                assertEquals("created", scratch.agent)
+                pair.a.delete(scratch)
+            }
+        }
+        val file = directory.resolve("record.json")
+        val report = MoveReport(file) {}
+        assertFalse(MoveCheckDriver(source, pair.b, report).run())
+        val record = Json.parseToJsonElement(file.readText()).jsonObject
+        assertEquals(3, record.getValue("steps").jsonArray.size)
+        assertEquals("deleted", record.getValue("cleanup_after_failure").jsonPrimitive.content)
+        assertEquals(1, pair.deletions)
+    }
+
+    @Test
+    fun aStalledObserverIsStoppedAndReapedWithoutWaitingForStdout(@TempDir directory: File) = runTest {
+        var stopped = false
+        var reaped = false
+        val stalled = object : Process() {
+            override fun getOutputStream(): java.io.OutputStream = error("unexpected stdin")
+            override fun getInputStream(): java.io.InputStream = error("blocked stdout")
+            override fun getErrorStream(): java.io.InputStream = error("inherited stderr")
+            override fun waitFor(): Int = error("unbounded wait")
+            override fun waitFor(timeout: Long, unit: TimeUnit): Boolean {
+                assertTrue(unit.toSeconds(timeout) in 1L..30L)
+                reaped = stopped
+                return stopped
+            }
+            override fun exitValue(): Int = if (stopped) 1 else throw IllegalThreadStateException()
+            override fun destroy() { stopped = true }
+        }
+        val failure = runCatching { observeReplica(directory) { stalled } }.exceptionOrNull()
+        assertEquals("Snapshot observer timed out", failure?.message)
+        assertTrue(stopped && reaped)
+        assertTrue(directory.listFiles().orEmpty().isEmpty())
+    }
+
     private class Pairing(val fail: Int, val abort: Boolean = false, val missingMemory: Boolean = false) {
         val a = Fake("a")
         val b = Fake("b")
@@ -94,7 +142,9 @@ class MoveCheckDriverTest {
                 if (fail == 2) "unknown" else "letta-code@1+lcp:" + "a".repeat(64),
             )
 
-            override suspend fun create() = Scratch("created", "conversation", "scratch")
+            override suspend fun createAgent() = Scratch("created", "", "scratch")
+
+            override suspend fun createConversation(scratch: Scratch) = "conversation"
 
             override suspend fun adopt(scratch: Scratch): Ownership {
                 check(fail != 3)
