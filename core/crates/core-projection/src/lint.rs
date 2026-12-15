@@ -5,6 +5,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 use regex::bytes::Regex as BytesRegex;
+use regex_automata::dfa::{Automaton, dense};
+use regex_automata::util::{primitives::StateID, syntax};
 use serde_json::Value;
 
 use crate::layout::{AGENTS_DIR, CONVERSATIONS_DIR};
@@ -15,7 +17,7 @@ static ABSOLUTE_PATH: LazyLock<Regex> = LazyLock::new(|| {
 
 /// The deny-scanner's shapes (E6). A provider key shape counts only at the start of a token: at the
 /// start of the bytes or after a byte that is not a letter, digit, `_` or `-`, so the `sk-` inside
-/// `task-…` or `ask-…`, or an `AKIA` inside a base64 run, is not a key.
+/// `task-â€¦` or `ask-â€¦`, or an `AKIA` inside a base64 run, is not a key.
 static SECRET: LazyLock<BytesRegex> = LazyLock::new(|| {
     BytesRegex::new(concat!(
         r"(?:^|(?-u:[^A-Za-z0-9_-]))(?:",
@@ -47,8 +49,53 @@ pub fn h1_lint(path: &str, content: &[u8]) -> Vec<String> {
     if !is_agent && !is_conversation {
         return Vec::new();
     }
-    let Ok(Value::Object(record)) = serde_json::from_slice::<Value>(content) else {
-        return Vec::new();
+    record_lint(path, content).unwrap_or_default()
+}
+
+const PATH_FIELDS: [&str; 5] = [
+    "cwd",
+    "description",
+    "memory_dir",
+    "memoryDir",
+    "MEMORY_DIR",
+];
+
+/// Skip system prompts and other unrelated record data without copying it into a JSON tree.
+struct LintFields;
+
+impl<'de> serde::de::Visitor<'de> for LintFields {
+    type Value = serde_json::Map<String, Value>;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("a backend record")
+    }
+
+    fn visit_map<M: serde::de::MapAccess<'de>>(
+        self,
+        mut fields: M,
+    ) -> Result<Self::Value, M::Error> {
+        let mut record = serde_json::Map::new();
+        while let Some(key) = fields.next_key::<String>()? {
+            if key == "model" || PATH_FIELDS.contains(&key.as_str()) {
+                record.insert(key, fields.next_value()?);
+            } else {
+                fields.next_value::<serde::de::IgnoredAny>()?;
+            }
+        }
+        Ok(record)
+    }
+}
+
+pub(crate) fn record_lint(path: &str, reader: impl std::io::Read) -> std::io::Result<Vec<String>> {
+    use serde::Deserializer as _;
+    let mut decoder = serde_json::Deserializer::from_reader(reader);
+    let record = match decoder
+        .deserialize_map(LintFields)
+        .and_then(|fields| decoder.end().map(|()| fields))
+    {
+        Ok(record) => record,
+        Err(error) if error.is_io() => return Err(error.into()),
+        Err(_) => return Ok(Vec::new()),
     };
     let mut findings = Vec::new();
     if let Some(Value::String(model)) = record.get("model")
@@ -57,20 +104,14 @@ pub fn h1_lint(path: &str, content: &[u8]) -> Vec<String> {
     {
         findings.push(format!("I2:{path}:model"));
     }
-    for field in [
-        "cwd",
-        "description",
-        "memory_dir",
-        "memoryDir",
-        "MEMORY_DIR",
-    ] {
+    for field in PATH_FIELDS {
         if let Some(Value::String(text)) = record.get(field)
             && ABSOLUTE_PATH.is_match(text)
         {
             findings.push(format!("I5:{path}:{field}"));
         }
     }
-    findings
+    Ok(findings)
 }
 
 /// The secret deny-scanner (E6): provider key shapes, `Authorization:` headers, PEM private keys,
@@ -107,6 +148,75 @@ impl SecretScanner {
                     .any(|window| window == value.as_slice())
             })
             .then_some("binding_value")
+    }
+}
+
+// The header and PEM expressions have unbounded whitespace. A fixed overlap at
+// part boundaries cannot reproduce a whole-change scan. Carry the DFA state instead.
+static STREAM_SECRET: LazyLock<dense::DFA<Vec<u32>>> = LazyLock::new(|| {
+    dense::Builder::new()
+        .syntax(syntax::Config::new().utf8(false))
+        .thompson(regex_automata::nfa::thompson::Config::new().utf8(false))
+        .build(SECRET.as_str())
+        .expect("the byte scanner's regular expression")
+});
+
+/// The state of one deny scan across arbitrarily split bytes, including token boundaries.
+pub(crate) struct StreamCheck<'a> {
+    scanner: &'a SecretScanner,
+    state: StateID,
+    secret: bool,
+    binding: bool,
+    suffix: Vec<u8>,
+}
+
+impl<'a> StreamCheck<'a> {
+    pub(crate) fn new(scanner: &'a SecretScanner) -> Self {
+        Self {
+            scanner,
+            state: STREAM_SECRET
+                .start_state_forward(&regex_automata::Input::new(b""))
+                .expect("start"),
+            secret: false,
+            binding: false,
+            suffix: Vec::new(),
+        }
+    }
+
+    pub(crate) fn update(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.state = STREAM_SECRET.next_state(self.state, byte);
+            if STREAM_SECRET.is_match_state(self.state) {
+                self.secret = true;
+                return;
+            }
+        }
+        if self.binding || self.scanner.bindings.is_empty() {
+            return;
+        }
+        self.suffix.extend_from_slice(bytes);
+        let mut overlap = 0;
+        for value in &self.scanner.bindings {
+            if self
+                .suffix
+                .windows(value.len())
+                .any(|candidate| candidate == value.as_slice())
+            {
+                self.binding = true;
+                return;
+            }
+            overlap = overlap.max(value.len() - 1);
+        }
+        self.suffix
+            .drain(..self.suffix.len().saturating_sub(overlap));
+    }
+
+    pub(crate) fn finish(self) -> Option<&'static str> {
+        if self.secret || STREAM_SECRET.is_match_state(STREAM_SECRET.next_eoi_state(self.state)) {
+            Some("secret_pattern")
+        } else {
+            self.binding.then_some("binding_value")
+        }
     }
 }
 
@@ -183,6 +293,31 @@ mod tests {
             "MAKIA0123456789ABCDEF",
         ] {
             assert_eq!(scanner.check(text.as_bytes()), None, "{text}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod streaming_tests {
+    use super::{SecretScanner, StreamCheck};
+
+    #[test]
+    fn every_byte_split_agrees_with_the_whole_change() {
+        let scanner = SecretScanner::new(["my-local-binding".into()]);
+        for bytes in [
+            b"my-local-binding".as_slice(),
+            b"Authorization:       Bearer    a1234567",
+            b"\xff-----BEGIN A VERY LONG PRIVATE KEY-----",
+            b"task-ant-0123456789abcdef",
+            b"sk-ant-0123456789abcdef",
+            b"my-local-binding Authorization: Basic abcdefgh",
+        ] {
+            for cut in 0..=bytes.len() {
+                let mut stream = StreamCheck::new(&scanner);
+                stream.update(&bytes[..cut]);
+                stream.update(&bytes[cut..]);
+                assert_eq!(stream.finish(), scanner.check(bytes));
+            }
         }
     }
 }
