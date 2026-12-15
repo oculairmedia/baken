@@ -65,6 +65,38 @@ class BrowserPaneRecompositionTest {
     }
 
     @Test
+    fun fragmentFinishKeepsStopUntilTheDocumentCompletesOrTheUserStopsIt() = runDesktopComposeUiTest(width = 640, height = 240) {
+        val first = "https://example.test/dashboard"
+        val fragment = "$first#activity"
+        var state by mutableStateOf(BrowserToolbarState(currentUrl = first, isLoading = true))
+        val actions = BrowserToolbarActions(stop = { state = state.withBrowserProgress(45, stopped = true) })
+        setContent { BrowserToolbar(first, state, actions) }
+
+        val stop = onNodeWithContentDescription("Stop loading")
+        val reload = onNodeWithContentDescription("Refresh")
+        runOnIdle {
+            state = state.withBrowserHistory(fragment, canGoBack = true, canGoForward = false)
+                .withBrowserProgress(45)
+        }
+        onNodeWithContentDescription("Browser address").assertTextContains(fragment)
+        onNodeWithContentDescription("Back").assertIsEnabled()
+        stop.assertIsDisplayed()
+        reload.assertDoesNotExist()
+
+        runOnIdle { state = state.withBrowserProgress(100) }
+        stop.assertDoesNotExist()
+        reload.assertIsDisplayed()
+
+        runOnIdle { state = state.copy(isLoading = true) }
+        stop.performClick()
+        runOnIdle { state = state.withBrowserProgress(65) }
+        stop.assertDoesNotExist()
+        reload.assertIsDisplayed()
+        runOnIdle { state = state.copy(error = "offline").withBrowserProgress(100) }
+        onNodeWithText("Load failed: offline").assertIsDisplayed()
+    }
+
+    @Test
     fun recompositionAndResizeKeepTheBrowserPaneMounted() = runDesktopComposeUiTest(width = 640, height = 480) {
         var recomposition by mutableIntStateOf(0)
         var width by mutableIntStateOf(640)

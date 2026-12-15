@@ -71,6 +71,12 @@ internal fun BrowserToolbarState.withBrowserHistory(
     canGoForward = canGoForward,
 )
 
+private const val COMPLETE_PROGRESS = 100
+
+/** Only a new page start can enter the loading state. Late progress must not undo Stop or a main-frame error. */
+internal fun BrowserToolbarState.withBrowserProgress(progress: Int, stopped: Boolean = false): BrowserToolbarState =
+    if (isLoading && (stopped || progress >= COMPLETE_PROGRESS)) copy(isLoading = false) else this
+
 internal expect fun browserPaneSupported(): Boolean
 
 internal val LocalBrowserSupport = staticCompositionLocalOf<() -> Boolean> { ::browserPaneSupported }

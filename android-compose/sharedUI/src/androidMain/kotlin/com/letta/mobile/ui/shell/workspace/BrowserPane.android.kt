@@ -7,6 +7,7 @@ import com.letta.mobile.ui.browser.isBrowserUrl
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -43,6 +44,11 @@ internal actual fun BrowserPane(
                     settings.javaScriptEnabled = true
                     val client = BrowserPaneClient(controls)
                     webViewClient = client
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onProgressChanged(view: WebView, newProgress: Int) {
+                            client.progressChanged(view, newProgress)
+                        }
+                    }
                     navigation.attach(this, url)
                     client.refresh(this)
                 }
@@ -56,7 +62,18 @@ internal actual fun BrowserPane(
 private class BrowserPaneClient(private val controls: BrowserPaneControls) : WebViewClient() {
     fun refresh(view: WebView, url: String? = view.url, state: BrowserToolbarState = controls.state) {
         val history = state.withBrowserHistory(url ?: view.url, view.canGoBack(), view.canGoForward())
-        controls.bind(history, view.toolbarActions())
+        controls.bind(history, view.toolbarActions {
+            view.stopLoading()
+            val stopped = controls.state.withBrowserProgress(view.progress, stopped = true)
+            refresh(view, stopped.currentUrl, stopped)
+        })
+    }
+
+    fun progressChanged(view: WebView, progress: Int) {
+        val previous = controls.state
+        // A queued completion must not finish a newer document that has already started.
+        val updated = previous.withBrowserProgress(minOf(progress, view.progress))
+        if (updated != previous) refresh(view, updated.currentUrl, updated)
     }
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
@@ -71,7 +88,8 @@ private class BrowserPaneClient(private val controls: BrowserPaneControls) : Web
     }
 
     override fun onPageFinished(view: WebView, url: String?) {
-        refresh(view, view.url ?: url, controls.state.copy(isLoading = false))
+        // Chromium can finish a fragment navigation while the original document is still loading.
+        refresh(view, view.url ?: url, controls.state.withBrowserProgress(view.progress))
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, receivedError: WebResourceError) {
@@ -81,10 +99,10 @@ private class BrowserPaneClient(private val controls: BrowserPaneControls) : Web
     }
 }
 
-private fun WebView.toolbarActions() = BrowserToolbarActions(
+private fun WebView.toolbarActions(stop: () -> Unit) = BrowserToolbarActions(
     back = ::goBack,
     forward = ::goForward,
     reload = ::reload,
-    stop = ::stopLoading,
+    stop = stop,
     navigate = ::loadUrl,
 )
