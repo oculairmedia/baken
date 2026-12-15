@@ -10,25 +10,34 @@ import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
 import com.letta.mobile.data.transport.appserver.AppServerTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 internal class IrohWasmAppServerTransport private constructor(
     private val bridge: IrohWasmBridge,
     private val parentScope: CoroutineScope,
+    private val primaryHost: HostId?,
 ) : AppServerTransport {
     private val control = MutableSharedFlow<AppServerReceivedFrame>(extraBufferCapacity = FRAME_BUFFER)
     private val stream = MutableSharedFlow<AppServerReceivedFrame>(extraBufferCapacity = FRAME_BUFFER)
@@ -37,6 +46,9 @@ internal class IrohWasmAppServerTransport private constructor(
     private var controlPump: Job? = null
     private var streamPump: Job? = null
     private var closed = false
+    private var authSent = false
+    private var canLend = false
+    private var revokeSibling: (() -> Unit)? = null
 
     override val controlFrames: Flow<AppServerReceivedFrame> = control.onSubscription { startControlPump() }
     override val streamFrames: Flow<AppServerReceivedFrame> = stream.onSubscription { startStreamPump() }
@@ -60,7 +72,12 @@ internal class IrohWasmAppServerTransport private constructor(
     }
 
     override suspend fun sendControl(command: AppServerCommand) {
-        check(connected.value) { "Iroh App Server transport is disconnected" }
+        check(connected.value && parentScope.isActive) { "Iroh App Server transport is disconnected" }
+        if (command is AppServerCommand.Auth) {
+            if (authSent) retireSibling()
+            canLend = !authSent && command.token.isEmpty()
+            authSent = true
+        }
         bridge.sendControl(IrohWireFrame(AppServerProtocol.encodeCommand(command)))
     }
 
@@ -70,9 +87,72 @@ internal class IrohWasmAppServerTransport private constructor(
         return IrohWasmCanvasRelayLink(hostId, bridge.openCanvasRelay())
     }
 
+    /** A second read channel on the same identity. Its owner supplies the independently paired target. */
+    internal suspend fun <T : Any> withSibling(
+        primary: HostId,
+        target: HostId,
+        use: suspend CoroutineScope.(AppServerTransport, () -> Boolean) -> T?,
+    ): T? {
+        val eligible = primaryHost == primary && target != primary && canLend
+        if (!eligible || revokeSibling != null || !live()) return null
+        var lost = false
+        return try {
+            coroutineScope {
+                ensureActive()
+                val pending = bridge.beginSibling(target.value) ?: return@coroutineScope null
+                val child = IrohWasmAppServerTransport(pending, this, primaryHost = null)
+                val owner = this
+                fun invalidate() {
+                    lost = true
+                    owner.cancel()
+                }
+                revokeSibling = ::invalidate
+                try {
+                    fun current() = canLend && live() && child.live()
+                    if (!child.awaitDial() || !current()) return@coroutineScope null
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        child.connected.first { !it }
+                        invalidate()
+                    }
+                    use(child, ::current).takeIf { current() }
+                } finally {
+                    coroutineContext.cancelChildren()
+                    child.close()
+                }
+            }.takeIf { canLend && live() } // The primary may have closed during asynchronous child disposal.
+        } catch (cancelled: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            if (!lost) throw cancelled
+            null
+        } finally {
+            revokeSibling = null
+        }
+    }
+
+    /** Invalidate outstanding reads before detach or reauthentication, even while a dial is in flight. */
+    internal fun retireSibling() {
+        canLend = false
+        revokeSibling?.invoke()
+    }
+
+    private fun live(): Boolean =
+        parentScope.isActive && connected.value && bridge.state() == IrohStreamState.CONNECTED
+
+    private suspend fun awaitDial(): Boolean = try {
+        withTimeoutOrNull(30.seconds) {
+            bridge.awaitSibling()
+            true
+        } == true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: IllegalStateException) {
+        false
+    }
+
     suspend fun close() {
         if (closed) return
         closed = true
+        retireSibling()
         connected.value = false
         withContext(NonCancellable) {
             controlPump?.cancelAndJoin()
@@ -109,6 +189,7 @@ internal class IrohWasmAppServerTransport private constructor(
         } catch (error: Throwable) {
             failure.value = error.message ?: "Iroh App Server stream failed"
         } finally {
+            retireSibling()
             connected.value = false
         }
     }
@@ -120,6 +201,9 @@ internal class IrohWasmAppServerTransport private constructor(
 
         /** Dials [address]; with [secretKeyHex] as that identity, else as this browser's persistent one. */
         suspend fun connect(address: IrohServerAddress, scope: CoroutineScope, secretKeyHex: String? = null): IrohWasmAppServerTransport =
-            IrohWasmAppServerTransport(IrohWasmBridge.connect(address, secretKeyHex), scope)
+            IrohWasmAppServerTransport(
+                IrohWasmBridge.connect(address, secretKeyHex), scope,
+                primaryHost = HostId(address.endpointIdHex).takeIf { secretKeyHex == null },
+            )
     }
 }

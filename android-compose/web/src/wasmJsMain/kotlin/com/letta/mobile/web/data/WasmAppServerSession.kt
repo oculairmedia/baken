@@ -17,6 +17,7 @@ import com.letta.mobile.data.runtime.PermissionModeRegistry
 import com.letta.mobile.data.runtime.permissionGovernedTurnStackSpec
 import com.letta.mobile.data.runtime.attachTurnStack
 import com.letta.mobile.data.transport.appserver.AppServerCommand
+import com.letta.mobile.data.transport.appserver.AppServerTransport
 import com.letta.mobile.data.transport.appserver.AppServerWebSocketDial
 import com.letta.mobile.data.transport.appserver.DefaultAppServerClient
 import com.letta.mobile.data.transport.appserver.openAppServerWebSocket
@@ -100,6 +101,18 @@ internal class WasmAppServerSession(
         response.result
     }
 
+    /** Lend the authenticated Iroh link for one explicitly selected read. No turn stack or credential is copied. */
+    internal suspend fun <T : Any> withSibling(
+        primary: HostId,
+        target: HostId,
+        use: suspend CoroutineScope.(AppServerTransport, () -> Boolean) -> T?,
+    ): T? {
+        val owner = irohChat ?: return null
+        return link.iroh?.withSibling(primary, target) { transport, current ->
+            use(transport) { irohChat === owner && current() }
+        }?.takeIf { irohChat === owner }
+    }
+
     suspend fun close() {
         withContext(NonCancellable) {
             onTransportDisconnected()
@@ -110,6 +123,7 @@ internal class WasmAppServerSession(
     /** Lets go of everything this session holds over its link; [close] also ends the link. */
     internal suspend fun onTransportDisconnected() {
         withContext(NonCancellable) {
+            link.iroh?.retireSibling()
             releaseIrohChat()
             router.detach()
         }
@@ -126,6 +140,7 @@ internal class WasmAppServerLink(
     val close: suspend () -> Unit,
     /** letta-mobile-ckmub.17.9: the host's canvas relay, from this connection's endpoint; Iroh only. */
     val canvasRelay: CanvasRelayDial? = null,
+    val iroh: IrohWasmAppServerTransport? = null,
 )
 
 /** What a session serves on top of its [WasmAppServerLink]: its turn engine and the reads and writes it makes. */
@@ -181,6 +196,7 @@ private suspend fun openIrohLink(config: LettaConfig, scope: CoroutineScope): Wa
         label = "Iroh",
         close = transport::close,
         canvasRelay = CanvasRelayDial { transport.openCanvasRelay(HostId(address.endpointIdHex)) },
+        iroh = transport.takeIf { config.accessToken.isNullOrBlank() },
     )
 }
 
