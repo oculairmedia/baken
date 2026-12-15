@@ -52,13 +52,18 @@ private fun TeleportSelection.finished(waited: Set<TeleportRuntimeScope>): Boole
     return waited.all { it !in running && selected[it.conversationId] == it.agentId }
 }
 
-private fun TeleportCheckpoint.valid(expected: TeleportKey): Boolean =
-    matchesScope(expected) && validApprovals() && memfs.valid() && transcript.valid()
+private fun TeleportCheckpoint.readySelection(expected: TeleportKey): TeleportSelection? {
+    val selection = tree.select(key) ?: return null
+    if (!matchesScope(expected) || !validApprovals()) return null
+    if (!memfs.valid() || !transcript.valid()) return null
+    return selection.takeIf { it.running.isEmpty() }
+}
 
 private fun TeleportCheckpoint.matchesScope(expected: TeleportKey): Boolean {
+    if (key != expected) return false
     val identifiers = listOf(key.teleportId, key.agentId, key.conversationId)
-    return key == expected && identifiers.all { it.isNotBlank() } &&
-        linkedAgentIds.none { it.isBlank() || it == key.agentId }
+    if (identifiers.any { it.isBlank() }) return false
+    return linkedAgentIds.none { it.isBlank() || it == key.agentId }
 }
 
 private fun TeleportCheckpoint.validApprovals(): Boolean {
@@ -70,7 +75,7 @@ internal suspend fun TeleportCheckpoint.manifest(
     expected: TeleportKey,
     read: suspend (TeleportReplicaRef) -> TeleportReplica?,
 ): TeleportBundleManifest? {
-    val selection = tree.select(key)?.takeIf { valid(expected) && it.running.isEmpty() } ?: return null
+    val selection = readySelection(expected) ?: return null
     val replicas = selection.replicas(linkedAgentIds, read) ?: return null
     val conversations = selection.conversations(transcript, replicas) ?: return null
     return TeleportBundleManifest(

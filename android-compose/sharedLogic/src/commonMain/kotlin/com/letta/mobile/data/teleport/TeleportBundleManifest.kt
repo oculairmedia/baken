@@ -36,8 +36,11 @@ internal data class TeleportClosure(@SerialName("max_depth") val maxDepth: Int, 
 
 @Serializable
 internal data class TeleportMemoryTree(val head: String, val files: List<TeleportMemoryFile>) {
-    fun valid(): Boolean = GIT_OID.matches(head) &&
-        files.map { it.path }.distinct().size == files.size && files.all { it.valid() }
+    fun valid(): Boolean {
+        if (!GIT_OID.matches(head)) return false
+        if (files.mapTo(mutableSetOf()) { it.path }.size != files.size) return false
+        return files.all { it.valid() }
+    }
 
     fun canonical(): TeleportMemoryTree = copy(files = files.sortedBy { it.path })
 }
@@ -49,8 +52,12 @@ internal data class TeleportMemoryFile(val path: String, val sha256: String) {
     private fun validMemoryPath(): Boolean {
         val parts = path.split('/')
         if (parts.size < 2 || parts.first() !in MEMORY_ROOTS) return false
-        if (parts.any { it.isBlank() || it in RELATIVE_SEGMENTS }) return false
-        return path.none { it in RESERVED_PATH_CHARS || it.isISOControl() }
+        return parts.all(::validSegment)
+    }
+
+    private fun validSegment(segment: String): Boolean {
+        if (segment.isBlank() || segment in RELATIVE_SEGMENTS) return false
+        return segment.none { it in RESERVED_PATH_CHARS || it.isISOControl() }
     }
 
     companion object {
