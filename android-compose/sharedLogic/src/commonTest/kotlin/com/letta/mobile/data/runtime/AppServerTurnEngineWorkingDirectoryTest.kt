@@ -1,6 +1,7 @@
 package com.letta.mobile.data.runtime
 
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
@@ -53,6 +54,22 @@ class AppServerTurnEngineWorkingDirectoryTest {
         val client = RecordingCwdClient(cwdMap = emptyMap())
         startTurn(client, StoredAgentDefaults(InMemorySecureSettingsStore()))
         assertNull(client.cwd)
+    }
+
+    @Test
+    fun theSameAgentOnAnotherHostCannotStartWithThePreviousHostsDefault() = runTest {
+        val defaults = StoredAgentDefaults(InMemorySecureSettingsStore())
+        val linux = LettaConfig("same", LettaConfig.Mode.SELF_HOSTED, "iroh://" + "a".repeat(64))
+        val other = linux.copy(serverUrl = "iroh://" + "b".repeat(64))
+        val linuxDefaults = checkNotNull(defaults.forBackend(linux))
+        linuxDefaults.setCwd(COMMAND.agentId, "/work/repo")
+        val elsewhere = RecordingCwdClient(emptyMap())
+        startTurn(elsewhere, checkNotNull(defaults.forBackend(other)))
+        assertNull(elsewhere.cwd)
+
+        val back = RecordingCwdClient(emptyMap())
+        startTurn(back, checkNotNull(defaults.forBackend(linux)))
+        assertEquals("/work/repo", back.cwd)
     }
 
     private fun TestScope.startTurn(client: RecordingCwdClient, defaults: AgentDefaultsRepository) {

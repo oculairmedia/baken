@@ -3,11 +3,15 @@ package com.letta.mobile.data.transport.iroh
 import com.letta.mobile.data.controller.fanout.RuntimeSessionLink
 import com.letta.mobile.data.controller.reconnect.AppServerNotConnectedException
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.runtime.AppServerTurnEngine
 import com.letta.mobile.data.runtime.SESSION_RECONNECT_GRACE_MS
+import com.letta.mobile.data.runtime.StoredAgentDefaults
 import com.letta.mobile.data.runtime.TurnFailureNotices
 import com.letta.mobile.data.runtime.delivery.INPUT_DELIVERY_GATE_MS
 import com.letta.mobile.data.runtime.delivery.INPUT_DELIVERY_UNCONFIRMED_REASON
+import com.letta.mobile.data.runtime.forBackend
+import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import com.letta.mobile.data.runtime.terminalReasonKind
 import com.letta.mobile.data.transport.appserver.AppServerChannel
 import com.letta.mobile.data.transport.appserver.AppServerClient
@@ -228,6 +232,30 @@ class IrohTransportEngineTest {
     }
 
     @Test
+    fun anEffectiveDialOverrideCannotSendTheConfiguredPeersFolderToAnotherHost() = runTest {
+        val endpoint = "ab".repeat(32)
+        val config = LettaConfig("host", LettaConfig.Mode.SELF_HOSTED, "iroh://$endpoint")
+        val defaults = checkNotNull(StoredAgentDefaults(InMemorySecureSettingsStore()).forBackend(config))
+        defaults.setCwd(COMMAND.agentId, "/work")
+        val dialer = IrohDialer(backgroundScope, onConnectionLost = { _, _ -> }, agentDefaults = defaults)
+        val requested = IrohConnectConfig(config.serverUrl, "", "device", CLIENT_VERSION)
+        val targets = listOf("$endpoint@one:1234" to "/work", "cd".repeat(32) to null)
+        for ((ticket, expected) in targets) {
+            val client = DialClient()
+            val handle = dialer.attachDial(IrohDialAttachment(requested, ticket, client, serverCapabilities = null))
+            val turn = startTurn(checkNotNull(handle.turnEngine))
+            try {
+                assertEquals(expected, client.runtimeStartCommands.single().cwd)
+            } finally {
+                dialer.endSessionTurns()
+                handle.close(LOST)
+                runCurrent()
+                turn.job.join()
+            }
+        }
+    }
+
+    @Test
     fun callsWhileNoDialIsBoundFailAtOnce() = runTest {
         val host = IrohTransportEngine(backgroundScope, externalToolRegistry = null)
         assertFailsWith<AppServerNotConnectedException> { host.client.runtimeStart(runtimeStart()) }
@@ -334,6 +362,9 @@ class IrohTransportEngineTest {
         fun emit(frame: AppServerInboundFrame.StreamDelta) {
             check(inbound.tryEmit(receivedFrame(frame)))
         }
+
+        override suspend fun getCwdMap(command: AppServerCommand.GetCwdMap) =
+            AppServerInboundFrame.GetCwdMapResponse(command.requestId, success = true)
 
         override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart): AppServerInboundFrame.RuntimeStartResponse {
             runtimeStartCommands += command

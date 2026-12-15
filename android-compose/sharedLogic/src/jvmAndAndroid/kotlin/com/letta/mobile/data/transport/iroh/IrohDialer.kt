@@ -36,6 +36,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import com.letta.mobile.data.runtime.AgentDefaultsRepository
+import com.letta.mobile.data.runtime.StoredAgentDefaults
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
@@ -145,7 +146,7 @@ internal class IrohDialer(
         openConnection: (suspend (alpn: ByteArray) -> Connection)? = null,
         closeResources: suspend (reason: String) -> Unit = {},
     ): IrohConnectionHandle {
-        val client = attachment.client
+        val client = attachment.clientFor(agentDefaults)
         val engine = transportEngine.engine(attachment.config.clientVersion)
         val bound = transportEngine.startDial(client) { router ->
             // letta-mobile-by4vm.50: per dial, since event_seq is the dial's.
@@ -381,4 +382,13 @@ internal class IrohDialAttachment(
     val client: AppServerClient,
     val serverCapabilities: Set<String>?,
     val transport: IrohAppServerTransport? = null,
-)
+) {
+    /** A redial can switch the target while get_cwd_map is suspended. Check the actual dial on the send side. */
+    fun clientFor(defaults: AgentDefaultsRepository?): AppServerClient {
+        if (defaults == null || (defaults as? StoredAgentDefaults)?.matchesDial(ticket) == true) return client
+        return object : AppServerClient by client {
+            override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) =
+                client.runtimeStart(command.copy(cwd = null))
+        }
+    }
+}
