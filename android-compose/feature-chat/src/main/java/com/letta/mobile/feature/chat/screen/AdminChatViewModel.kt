@@ -759,11 +759,12 @@ internal class AdminChatViewModel @Inject constructor(
                 return
             }
             val retained = com.letta.mobile.ui.chat.surface.timeline.retainOpeningPresentation(
-                _pagingPresentation.value,
+                _pagingPresentation.value?.takeIf { it.hasBoundRoute },
                 canonicalRoute?.first,
                 conversationId,
             )
             val retainedJob = visiblePresentationJob.takeIf { retained != null }
+            val previousOpening = canonicalPresentationJob
             if (retained == null) stopTimelineObserverLocked()
             bindActiveTurn(null, conversationId)
             val capturedRuntime = selectedRuntime
@@ -806,6 +807,7 @@ internal class AdminChatViewModel @Inject constructor(
                 }
             }
             canonicalPresentationJob = presentationJob
+            com.letta.mobile.ui.chat.surface.timeline.cancelSupersededOpening(previousOpening, visiblePresentationJob)
         }
         canonicalPresentationJob?.start()
     }

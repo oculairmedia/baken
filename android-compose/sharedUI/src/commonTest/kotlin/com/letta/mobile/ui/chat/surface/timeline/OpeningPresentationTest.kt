@@ -4,12 +4,31 @@ import kotlin.test.Test
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 
 class OpeningPresentationTest {
+    @Test
+    fun aNewOpenCancelsPendingWorkButPreservesVisibleContent() {
+        val visible = Job()
+        val pending = Job()
+        try {
+            cancelSupersededOpening(visible, visible)
+            assertTrue(visible.isActive)
+            cancelSupersededOpening(pending, visible)
+            assertFalse(pending.isActive)
+            assertTrue(visible.isActive)
+        } finally {
+            visible.cancel()
+            pending.cancel()
+        }
+    }
+
     @Test
     fun cancellationReleasesThePreviousCollectorExactlyOnce() = runTest {
         var closed = 0

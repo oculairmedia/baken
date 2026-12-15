@@ -2064,6 +2064,7 @@ public final class com/letta/mobile/ui/chat/surface/timeline/ChatTimelineSnapsho
 }
 
 public final class com/letta/mobile/ui/chat/surface/timeline/OpeningPresentationKt {
+	public static final fun cancelSupersededOpening (Lkotlinx/coroutines/Job;Lkotlinx/coroutines/Job;)V
 	public static final fun releaseOpeningPresentation (Lkotlinx/coroutines/Job;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static final fun retainOpeningPresentation (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
 }
