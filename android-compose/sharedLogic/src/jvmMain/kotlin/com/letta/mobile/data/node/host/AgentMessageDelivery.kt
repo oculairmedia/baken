@@ -1,5 +1,6 @@
 package com.letta.mobile.data.node.host
 
+import com.letta.mobile.data.model.HostId
 import com.letta.mobile.data.transport.iroh.AddressResolution
 import com.letta.mobile.data.transport.iroh.AgentSendResult
 import com.letta.mobile.data.transport.iroh.HostEndpointAddressStore
@@ -35,7 +36,7 @@ object AgentMessageDelivery {
     suspend fun send(message: IrohAgentMessage, identityDir: File, addressStore: File): AgentSendResult {
         val resolver = IrohAgentAddressResolver(HostEndpointAddressStore(addressStore))
         val destination = when (val resolution = resolver.resolve(message.toAgentId)) {
-            is AddressResolution.Found -> resolution.address.nodeIdHex
+            is AddressResolution.Found -> HostId(resolution.address.nodeIdHex)
             is AddressResolution.Unavailable -> return AgentSendResult.Unaddressable(message.toAgentId, resolution.reason)
         }
         val identity = IrohAgentIdentity.loadOrCreate(message.fromAgentId, identityDir)

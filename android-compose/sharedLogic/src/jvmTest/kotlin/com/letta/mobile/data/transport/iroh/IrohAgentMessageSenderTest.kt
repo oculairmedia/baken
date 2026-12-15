@@ -1,6 +1,7 @@
 package com.letta.mobile.data.transport.iroh
 
 import com.letta.mobile.data.controller.node.iroh.LocalBackendAdminStore
+import com.letta.mobile.data.model.HostId
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -34,7 +35,7 @@ class IrohAgentMessageSenderTest {
 
     @Test
     fun changedHostDuringEndpointSetupRefusesBeforeDialEvenWithTheSameShortPrefix() = runBlocking {
-        val expected = "ab".repeat(32)
+        val expected = HostId("ab".repeat(32))
         val replacement = "ab".repeat(31) + "cd"
         val store = HostEndpointAddressStore(tmp)
         store.register(IrohAgentAddress("host", replacement))
@@ -54,18 +55,19 @@ class IrohAgentMessageSenderTest {
     @Test
     fun beforeWritingTheBodyBothTheBoundPeerAndCurrentDestinationMustMatch() {
         val intended = IrohAgentAddress("recipient", "ab".repeat(32))
+        val peer = HostId(intended.nodeIdHex)
         val other = "ab".repeat(31) + "cd"
         val store = HostEndpointAddressStore(tmp)
         val sender = IrohAgentMessageSender({ error("no endpoint") }, IrohAgentAddressResolver(store))
         store.register(intended)
-        assertEquals("unexpected_peer", sender.routeRefusal(intended, other)?.reason)
-        assertEquals("unexpected_peer", sender.routeRefusal(intended, "")?.reason)
+        assertEquals("unexpected_peer", sender.routeRefusal(intended, HostId(other))?.reason)
+        assertEquals("unexpected_peer", sender.routeRefusal(intended, HostId(""))?.reason)
         store.register(intended.copy(directAddrs = listOf("127.0.0.1:9910")))
-        assertNull(sender.routeRefusal(intended, intended.nodeIdHex.uppercase()))
+        assertNull(sender.routeRefusal(intended, HostId(peer.value.uppercase())))
         store.register(intended.copy(nodeIdHex = other))
-        assertEquals("route_changed", sender.routeRefusal(intended, intended.nodeIdHex)?.reason)
+        assertEquals("route_changed", sender.routeRefusal(intended, peer)?.reason)
         tmp.writeText("")
-        assertEquals("unknown_host", sender.routeRefusal(intended, intended.nodeIdHex)?.reason)
+        assertEquals("unknown_host", sender.routeRefusal(intended, peer)?.reason)
     }
 
     @Test

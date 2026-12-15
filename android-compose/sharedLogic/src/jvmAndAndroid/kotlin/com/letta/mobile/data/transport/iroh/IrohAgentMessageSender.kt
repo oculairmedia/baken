@@ -1,5 +1,7 @@
 package com.letta.mobile.data.transport.iroh
 
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.HostId
 import com.letta.mobile.util.runCatchingCancellable
 import computer.iroh.Endpoint
 import kotlin.time.Duration.Companion.milliseconds
@@ -48,13 +50,13 @@ class IrohAgentMessageSender(
     suspend fun send(message: IrohAgentMessage): AgentSendResult = sendTo(message, expectedNodeId = null)
 
     /** Endpoint setup can suspend. Recheck the intended peer before dialing and before writing the envelope. */
-    internal suspend fun sendTo(message: IrohAgentMessage, expectedNodeId: String?): AgentSendResult {
+    internal suspend fun sendTo(message: IrohAgentMessage, expectedNodeId: HostId?): AgentSendResult {
         val address = when (val resolution = resolver.resolve(message.toAgentId)) {
             is AddressResolution.Found -> resolution.address
             is AddressResolution.Unavailable ->
                 return AgentSendResult.Unaddressable(message.toAgentId, resolution.reason)
         }
-        if (address.agentId != message.toAgentId || !address.matchesNode(expectedNodeId)) {
+        if (!address.isRouteFor(AgentId(message.toAgentId), expectedNodeId)) {
             return AgentSendResult.Unaddressable(message.toAgentId, "route_changed")
         }
         return runCatchingCancellable {
@@ -65,7 +67,7 @@ class IrohAgentMessageSender(
                 val bi = conn.openBi()
                 bi.use { stream ->
                     val sendStream = stream.send()
-                    val peer = IrohDiagnostics.endpointIdHex(conn.remoteId())
+                    val peer = HostId(IrohDiagnostics.endpointIdHex(conn.remoteId()))
                     routeRefusal(address, peer)?.let { return@runCatchingCancellable it }
                     currentCoroutineContext().ensureActive()
                     IrohFrameCodec.write(sendStream, message.encode())
@@ -82,22 +84,23 @@ class IrohAgentMessageSender(
     }
 
     /** Direct address hints may rotate. The intended recipient and authenticated endpoint must stay the same. */
-    internal fun routeRefusal(address: IrohAgentAddress, peer: String): AgentSendResult.Unaddressable? {
-        val current = resolver.resolve(address.agentId)
+    internal fun routeRefusal(address: IrohAgentAddress, peer: HostId): AgentSendResult.Unaddressable? {
+        val recipient = AgentId(address.agentId)
+        val current = resolver.resolve(recipient.value)
         val reason = when {
-            peer.isBlank() || !address.matchesNode(peer) -> "unexpected_peer"
+            peer.value.isBlank() || !address.matchesNode(peer) -> "unexpected_peer"
             current is AddressResolution.Unavailable -> current.reason
-            current is AddressResolution.Found && current.address.isRouteFor(address.agentId, peer) -> return null
+            current is AddressResolution.Found && current.address.isRouteFor(recipient, peer) -> return null
             else -> "route_changed"
         }
-        return AgentSendResult.Unaddressable(address.agentId, reason)
+        return AgentSendResult.Unaddressable(recipient.value, reason)
     }
 
-    private fun IrohAgentAddress.isRouteFor(recipient: String, peer: String): Boolean =
-        agentId == recipient && matchesNode(peer)
+    private fun IrohAgentAddress.isRouteFor(recipient: AgentId, peer: HostId?): Boolean =
+        agentId == recipient.value && matchesNode(peer)
 
-    private fun IrohAgentAddress.matchesNode(id: String?): Boolean =
-        id == null || nodeIdHex.equals(id, ignoreCase = true)
+    private fun IrohAgentAddress.matchesNode(host: HostId?): Boolean =
+        host == null || nodeIdHex.equals(host.value, ignoreCase = true)
 
     internal fun classifyAck(
         message: IrohAgentMessage,
