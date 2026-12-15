@@ -126,7 +126,8 @@ internal class MoveDial(
 
     suspend fun send(scratch: Scratch, message: String, expectRefusal: Boolean): String = call { client ->
         val runtime = start(client, scratch, AppServerPermissionMode.Standard)
-        sendTurn(client, runtime, message, expectRefusal)
+        val evidence = if (expectRefusal) TurnEvidence.Refusal else TurnEvidence.Completion
+        sendTurn(client, MoveTurnCheck(runtime, message, evidence))
     }
 
     /** Only the CI fixture's first fact turn runs as a newly paired device. */
@@ -173,7 +174,7 @@ internal class MoveDial(
             check(!denied.success && denied.error == "forbidden")
             // Setting a permission mode is itself a conversation-management write.
             val runtime = start(client, scratch, mode = null)
-            sendTurn(client, runtime, text, expectRefusal = false, expectedReply = "MOVE_CHECK_OK")
+            sendTurn(client, MoveTurnCheck(runtime, text, TurnEvidence.PairedFact))
         }
     }
 
@@ -217,29 +218,23 @@ internal class MoveDial(
         return runtime
     }
 
-    private suspend fun sendTurn(
-        client: DefaultAppServerClient,
-        runtime: AppServerRuntimeScope,
-        text: String,
-        expectRefusal: Boolean,
-        expectedReply: String? = null,
-    ) = coroutineScope {
+    private suspend fun sendTurn(client: DefaultAppServerClient, turn: MoveTurnCheck) = coroutineScope {
         val terminal = async(start = CoroutineStart.UNDISPATCHED) {
-            awaitTerminal(client, runtime, expectedReply)
+            awaitTerminal(client, turn)
         }
-        val input = AppServerInputMessage.userText(text = text, clientMessageId = requestId())
+        val input = AppServerInputMessage.userText(text = turn.text, clientMessageId = requestId())
         val accepted = client.inputAwaitingAcceptance(
             AppServerCommand.Input(
-                runtime, AppServerInputPayload.CreateMessage(messages = listOf(input)), requestId = requestId(),
+                turn.runtime, AppServerInputPayload.CreateMessage(messages = listOf(input)), requestId = requestId(),
             ),
         )
-        if (expectRefusal) {
+        if (turn.evidence == TurnEvidence.Refusal) {
             terminal.cancel()
             check(!accepted.accepted)
             checkNotNull(accepted.error)
         } else {
             check(accepted.accepted)
-            if (expectedReply != null) check(accepted.runtime == runtime)
+            if (turn.evidence == TurnEvidence.PairedFact) check(accepted.runtime == turn.runtime)
             val finished = terminal.await()
             if (finished.error != null || finished.stopReason == "requires_approval") {
                 throw MoveTurnFailure(finished.stopReason, finished.error)
@@ -250,31 +245,52 @@ internal class MoveDial(
 
     private suspend fun awaitTerminal(
         client: DefaultAppServerClient,
-        runtime: AppServerRuntimeScope,
-        expectedReply: String?,
+        turn: MoveTurnCheck,
     ): AppServerInboundFrame.TurnFinished {
-        var replyMatched = expectedReply == null
-        val terminal = client.events.first { event ->
-            val frame = event.frame
-            if (frame.runtime != runtime) return@first false
-            if (expectedReply != null && frame is AppServerInboundFrame.StreamDelta) {
-                val delta = frame.delta as? JsonObject
-                if (delta != null && delta["message_type"] == JsonPrimitive("assistant_message")) {
-                    replyMatched = delta["content"] == JsonPrimitive(expectedReply)
-                }
-            }
-            frame is AppServerInboundFrame.TurnFinished
-        }.frame as AppServerInboundFrame.TurnFinished
-        if (expectedReply != null && terminal.stopReason in setOf("error", "failed", "cancelled")) {
-            throw MoveTurnFailure(terminal.stopReason, terminal.error)
-        }
-        if (terminal.error == null && terminal.stopReason != "requires_approval") check(replyMatched)
+        val event = client.events.first { turn.observeUntilFinished(it.frame) }
+        val terminal = event.frame as AppServerInboundFrame.TurnFinished
+        turn.verifyTerminal(terminal)
         return terminal
     }
 
     private companion object {
         const val RPC_MS = 120_000L
         fun requestId(): String = UUID.randomUUID().toString()
+    }
+}
+
+private enum class TurnEvidence { Completion, Refusal, PairedFact }
+
+/** One send owns its reply evidence, even while another turn is draining on a different dial. */
+private class MoveTurnCheck(
+    val runtime: AppServerRuntimeScope,
+    val text: String,
+    val evidence: TurnEvidence,
+) {
+    private var replyMatched = false
+
+    fun observeUntilFinished(frame: AppServerInboundFrame): Boolean {
+        if (frame.runtime != runtime) return false
+        if (evidence == TurnEvidence.PairedFact && frame is AppServerInboundFrame.StreamDelta) {
+            observeReply(frame)
+        }
+        return frame is AppServerInboundFrame.TurnFinished
+    }
+
+    /** Only the latest assistant message in this scope can satisfy the scripted reply. */
+    private fun observeReply(frame: AppServerInboundFrame.StreamDelta) {
+        val delta = frame.delta as? JsonObject ?: return
+        if (delta["message_type"] == JsonPrimitive("assistant_message")) {
+            replyMatched = delta["content"] == JsonPrimitive("MOVE_CHECK_OK")
+        }
+    }
+
+    fun verifyTerminal(terminal: AppServerInboundFrame.TurnFinished) {
+        if (evidence != TurnEvidence.PairedFact) return
+        if (terminal.stopReason in setOf("error", "failed", "cancelled")) {
+            throw MoveTurnFailure(terminal.stopReason, terminal.error)
+        }
+        if (terminal.error == null && terminal.stopReason != "requires_approval") check(replyMatched)
     }
 }
 

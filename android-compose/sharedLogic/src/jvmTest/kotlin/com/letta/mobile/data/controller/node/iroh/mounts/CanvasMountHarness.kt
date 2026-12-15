@@ -26,6 +26,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -125,6 +126,8 @@ internal class ScriptedCanvases(private val delegate: HostCanvasDirectory = InMe
 
     @Volatile var hangFromCall: Int = Int.MAX_VALUE
 
+    val hangingLookup = CountDownLatch(1)
+
     /** How many reads (single entries and whole listings) reached the directory. */
     val reads = AtomicInteger()
 
@@ -136,7 +139,10 @@ internal class ScriptedCanvases(private val delegate: HostCanvasDirectory = InMe
     override suspend fun get(canvasId: CanvasId): HostCanvasEntry? {
         reads.incrementAndGet()
         val call = calls.incrementAndGet()
-        if (call >= hangFromCall) awaitCancellation()
+        if (call >= hangFromCall) {
+            hangingLookup.countDown()
+            awaitCancellation()
+        }
         failure?.takeIf { call >= failFromCall }?.let { throw it }
         return delegate.get(canvasId)
     }

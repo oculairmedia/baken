@@ -374,20 +374,6 @@ internal class IrohObserverIngestor(
         engineOwnedSkipTelemetry.endTurn()
     }
 
-    private fun isTerminalCandidate(streamDelta: AppServerInboundFrame.StreamDelta): Boolean {
-        val delta = streamDelta.delta as? JsonObject ?: return true
-        return when (delta.string("message_type")) {
-            null -> true
-            "stop_reason", "loop_error", "error_message" -> true
-            else -> false
-        }
-    }
-
-    private fun engineOwnedDeltaType(streamDelta: AppServerInboundFrame.StreamDelta): String {
-        val delta = streamDelta.delta as? JsonObject ?: return "<non-object>"
-        return delta.string("message_type") ?: "<untyped>"
-    }
-
     private suspend fun resubscribe(subscription: ObserverSubscription) {
         if (connectionGeneration() != subscription.generation) return
         Telemetry.event(
@@ -453,11 +439,6 @@ internal class IrohObserverIngestor(
             "messageType" attr (delta?.string("message_type") ?: ""),
         )
         return true
-    }
-
-    private fun isUsageOnly(delta: JsonObject?): Boolean = when (delta?.string("message_type")) {
-        "usage_statistics", "ping", "heartbeat" -> true
-        else -> false
     }
 
     private fun isRetiredObserverTurnFinished(
@@ -571,20 +552,6 @@ internal class IrohObserverIngestor(
                 ),
             )
         }
-
-    private fun isContinuingStopReason(delta: JsonObject): Boolean {
-        if (delta.string("message_type") != "stop_reason") return false
-        val reason = delta["stop_reason"]?.jsonPrimitive?.contentOrNull
-            ?: delta["reason"]?.jsonPrimitive?.contentOrNull
-        val boundary = AppServerStopReason.boundaryOf(reason)
-        return boundary == AppServerTurnBoundary.AwaitingApproval ||
-            boundary == AppServerTurnBoundary.Continuing
-    }
-
-    private fun isTerminalDeltaObject(delta: JsonObject?): Boolean = when (delta?.string("message_type")) {
-        "stop_reason", "loop_error", "error_message" -> true
-        else -> false
-    }
 
     private suspend fun projectEngineOwnedObserverDelta(
         scope: AppServerRuntimeScope,
@@ -820,9 +787,6 @@ internal class IrohObserverIngestor(
         private val DEVICE_PUSH_JSON = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
 
-        private fun JsonObject.string(key: String): String? =
-            this[key]?.jsonPrimitive?.contentOrNull
-
         private fun observerTurnCommand(agentId: String, conversationId: String): TurnCommand =
             TurnCommand(
                 backendId = BackendId("iroh-app-server"),
@@ -870,3 +834,35 @@ internal data class ViewedConversationRequest(val method: String, val path: Stri
 internal data class ObserverResubscribeRequest(val generation: Long)
 internal data class ObserverFrameRequest(val received: AppServerReceivedFrame, val expectedGeneration: Long? = null)
 internal data class SubagentRpcScope(val conversationId: String, val agentId: String?)
+
+private fun JsonObject.string(key: String): String? =
+    this[key]?.jsonPrimitive?.contentOrNull
+
+private fun isTerminalCandidate(streamDelta: AppServerInboundFrame.StreamDelta): Boolean {
+    val delta = streamDelta.delta as? JsonObject ?: return true
+    return delta.string("message_type") == null || isTerminalDeltaObject(delta)
+}
+
+private fun engineOwnedDeltaType(streamDelta: AppServerInboundFrame.StreamDelta): String {
+    val delta = streamDelta.delta as? JsonObject ?: return "<non-object>"
+    return delta.string("message_type") ?: "<untyped>"
+}
+
+private fun isUsageOnly(delta: JsonObject?): Boolean = when (delta?.string("message_type")) {
+    "usage_statistics", "ping", "heartbeat" -> true
+    else -> false
+}
+
+private fun isContinuingStopReason(delta: JsonObject): Boolean {
+    if (delta.string("message_type") != "stop_reason") return false
+    val reason = delta["stop_reason"]?.jsonPrimitive?.contentOrNull
+        ?: delta["reason"]?.jsonPrimitive?.contentOrNull
+    val boundary = AppServerStopReason.boundaryOf(reason)
+    return boundary == AppServerTurnBoundary.AwaitingApproval ||
+        boundary == AppServerTurnBoundary.Continuing
+}
+
+private fun isTerminalDeltaObject(delta: JsonObject?): Boolean = when (delta?.string("message_type")) {
+    "stop_reason", "loop_error", "error_message" -> true
+    else -> false
+}

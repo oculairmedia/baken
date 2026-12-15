@@ -150,7 +150,9 @@ class FeedTimelineSource(
                 val reason = FeedResync.Reconnected.takeIf { follower.cursor != null }
                 if (catchUp(reason, session)) caughtUp = session
             }
-            if (session === caughtUp && session.isActive && frame != null) follow(frame, session)
+            if (session === caughtUp && session.isActive) {
+                frame?.let { follow(it, session) }
+            }
         }
     }
 
