@@ -60,21 +60,32 @@ object AgentScopeGuard {
 
     fun filterResult(scope: Set<String>?, method: String, result: JsonElement): JsonElement {
         if (scope == null) return result
-        val isAgentMethod = method.startsWith("agent.")
         return when (result) {
-            is JsonArray -> filterArray(scope, isAgentMethod, result)
-            is JsonObject -> filterListFields(scope, isAgentMethod, result)
+            is JsonArray -> filterArray(scope, method.startsWith("agent."), result)
+            is JsonObject -> filterListFields(scope, method, result)
             else -> result
         }
     }
 
-    private fun filterListFields(scope: Set<String>, isAgentMethod: Boolean, result: JsonObject): JsonObject {
+    private fun filterListFields(scope: Set<String>, method: String, result: JsonObject): JsonObject {
         if (LIST_KEYS.none { result[it] is JsonArray }) return result
         return JsonObject(
             result.mapValues { (key, value) ->
-                if (key in LIST_KEYS && value is JsonArray) filterArray(scope, isAgentMethod, value) else value
+                when {
+                    key !in LIST_KEYS || value !is JsonArray -> value
+                    method == "cron.list" && key == "tasks" -> JsonArray(value.filter { taskInScope(scope, it) })
+                    else -> filterArray(scope, method.startsWith("agent."), value)
+                }
             },
         )
+    }
+
+    // A cron task can expose the prompt. Both spellings of the owner must agree when present.
+    private fun taskInScope(scope: Set<String>, row: JsonElement): Boolean {
+        val task = row as? JsonObject ?: return false
+        val owners = AGENT_ID_KEYS.mapNotNull { task[it] }.distinct()
+        val owner = owners.singleOrNull() as? JsonPrimitive ?: return false
+        return owner.isString && owner.content.isNotBlank() && owner.content in scope
     }
 
     private fun filterArray(scope: Set<String>, isAgentMethod: Boolean, rows: JsonArray): JsonArray =

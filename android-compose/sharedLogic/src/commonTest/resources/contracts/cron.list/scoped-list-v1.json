@@ -1,0 +1,319 @@
+{
+  "method": "cron.list",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/CronAdminHandlers.kt",
+  "cases": [
+    {
+      "name": "only-identified-in-scope-tasks",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_list"
+            },
+            "response": {
+              "type": "cron_list_response",
+              "success": true,
+              "tasks": [
+                {
+                  "id": "task-other",
+                  "agent_id": "agent-other",
+                  "prompt": "Review",
+                  "recurring": true,
+                  "cron": "0 9 * * *"
+                },
+                {
+                  "id": "task-mine",
+                  "agent_id": "agent-mine",
+                  "prompt": "Check in",
+                  "recurring": true,
+                  "cron": "0 8 * * *"
+                },
+                {
+                  "id": "task-unassigned",
+                  "prompt": "Unassigned"
+                },
+                {
+                  "id": "task-null",
+                  "agent_id": null
+                },
+                {
+                  "id": "task-conflict",
+                  "agent_id": "agent-mine",
+                  "agentId": "agent-other"
+                },
+                {
+                  "id": "task-blank",
+                  "agent_id": ""
+                },
+                null,
+                "invalid",
+                {
+                  "id": "task-legacy",
+                  "agentId": "agent-mine"
+                },
+                {
+                  "id": "task-number",
+                  "agent_id": 17
+                },
+                {
+                  "id": "task-object",
+                  "agent_id": {},
+                  "agentId": "agent-mine"
+                },
+                {
+                  "id": "task-both",
+                  "agentId": "agent-mine",
+                  "agent_id": "agent-mine"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "params": {},
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "tasks": [
+            {
+              "id": "task-mine",
+              "agent_id": "agent-mine",
+              "prompt": "Check in",
+              "recurring": true,
+              "cron": "0 8 * * *"
+            },
+            {
+              "id": "task-legacy",
+              "agentId": "agent-mine"
+            },
+            {
+              "id": "task-both",
+              "agentId": "agent-mine",
+              "agent_id": "agent-mine"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "unscoped-retains-the-native-rows",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_list"
+            },
+            "response": {
+              "type": "cron_list_response",
+              "success": true,
+              "tasks": [
+                {
+                  "id": "task-other",
+                  "agent_id": "agent-other",
+                  "prompt": "Review",
+                  "recurring": true,
+                  "cron": "0 9 * * *"
+                },
+                {
+                  "id": "task-mine",
+                  "agent_id": "agent-mine",
+                  "prompt": "Check in",
+                  "recurring": true,
+                  "cron": "0 8 * * *"
+                },
+                {
+                  "id": "task-unassigned",
+                  "prompt": "Unassigned"
+                },
+                {
+                  "id": "task-null",
+                  "agent_id": null
+                },
+                {
+                  "id": "task-conflict",
+                  "agent_id": "agent-mine",
+                  "agentId": "agent-other"
+                },
+                {
+                  "id": "task-blank",
+                  "agent_id": ""
+                },
+                null,
+                "invalid",
+                {
+                  "id": "task-legacy",
+                  "agentId": "agent-mine"
+                },
+                {
+                  "id": "task-number",
+                  "agent_id": 17
+                },
+                {
+                  "id": "task-object",
+                  "agent_id": {},
+                  "agentId": "agent-mine"
+                },
+                {
+                  "id": "task-both",
+                  "agentId": "agent-mine",
+                  "agent_id": "agent-mine"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "params": {},
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "tasks": [
+            {
+              "id": "task-other",
+              "agent_id": "agent-other",
+              "prompt": "Review",
+              "recurring": true,
+              "cron": "0 9 * * *"
+            },
+            {
+              "id": "task-mine",
+              "agent_id": "agent-mine",
+              "prompt": "Check in",
+              "recurring": true,
+              "cron": "0 8 * * *"
+            },
+            {
+              "id": "task-unassigned",
+              "prompt": "Unassigned"
+            },
+            {
+              "id": "task-null",
+              "agent_id": null
+            },
+            {
+              "id": "task-conflict",
+              "agent_id": "agent-mine",
+              "agentId": "agent-other"
+            },
+            {
+              "id": "task-blank",
+              "agent_id": ""
+            },
+            null,
+            "invalid",
+            {
+              "id": "task-legacy",
+              "agentId": "agent-mine"
+            },
+            {
+              "id": "task-number",
+              "agent_id": 17
+            },
+            {
+              "id": "task-object",
+              "agent_id": {},
+              "agentId": "agent-mine"
+            },
+            {
+              "id": "task-both",
+              "agentId": "agent-mine",
+              "agent_id": "agent-mine"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "foreign-filter-denied-before-read",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": []
+      },
+      "params": {
+        "agent_id": "agent-other"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "forbidden: agent not in this device's scope"
+      }
+    },
+    {
+      "name": "native-filters-forwarded",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_list",
+              "agent_id": "agent-mine",
+              "conversation_id": "conv-1"
+            },
+            "response": {
+              "type": "cron_list_response",
+              "success": true,
+              "tasks": [
+                {
+                  "id": "task-mine",
+                  "agent_id": "agent-mine",
+                  "prompt": "Check in",
+                  "recurring": true,
+                  "cron": "0 8 * * *"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "params": {
+        "agent_id": "agent-mine",
+        "conversation_id": "conv-1"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "tasks": [
+            {
+              "id": "task-mine",
+              "agent_id": "agent-mine",
+              "prompt": "Check in",
+              "recurring": true,
+              "cron": "0 8 * * *"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

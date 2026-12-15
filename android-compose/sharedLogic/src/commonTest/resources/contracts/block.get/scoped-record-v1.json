@@ -1,0 +1,222 @@
+{
+  "method": "block.get",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/ToolAdminHandlers.kt",
+  "cases": [
+    {
+      "name": "scoped-owner",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "block_agents": [
+          {
+            "agent_id": "agent-other",
+            "blocks": {
+              "human": "Visitor"
+            }
+          },
+          {
+            "agent_id": "agent-mine",
+            "blocks": {
+              "persona": "Editor",
+              "human": "Author"
+            }
+          }
+        ]
+      },
+      "params": {
+        "block_id": "block-06e9f060caca982fe5e14a92"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "id": "block-06e9f060caca982fe5e14a92",
+          "label": "human",
+          "value": "Author",
+          "description": null,
+          "metadata": null,
+          "limit": 5000,
+          "created_by_id": null,
+          "last_updated_by_id": null,
+          "is_template": false,
+          "template_name": null,
+          "preserve_on_migration": false,
+          "read_only": false,
+          "tags": [],
+          "hidden": null,
+          "project_id": null,
+          "template_id": null,
+          "base_template_id": null,
+          "deployment_id": null,
+          "entity_id": null
+        }
+      }
+    },
+    {
+      "name": "foreign-block-with-in-scope-hint",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "block_agents": [
+          {
+            "agent_id": "agent-other",
+            "blocks": {
+              "human": "Visitor"
+            }
+          },
+          {
+            "agent_id": "agent-mine",
+            "blocks": {
+              "persona": "Editor",
+              "human": "Author"
+            }
+          }
+        ]
+      },
+      "params": {
+        "block_id": "block-fc20620e73f515002bb9277f",
+        "agent_id": "agent-mine"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "forbidden: agent not in this device's scope"
+      }
+    },
+    {
+      "name": "unresolved-owner",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "block_agents": [
+          {
+            "agent_id": "agent-other",
+            "blocks": {
+              "human": "Visitor"
+            }
+          },
+          {
+            "agent_id": "agent-mine",
+            "blocks": {
+              "persona": "Editor",
+              "human": "Author"
+            }
+          }
+        ]
+      },
+      "params": {
+        "block_id": "block-000000000000000000000000"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "forbidden: agent not in this device's scope"
+      }
+    },
+    {
+      "name": "unscoped-other-agent",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "block_agents": [
+          {
+            "agent_id": "agent-other",
+            "blocks": {
+              "human": "Visitor"
+            }
+          },
+          {
+            "agent_id": "agent-mine",
+            "blocks": {
+              "persona": "Editor",
+              "human": "Author"
+            }
+          }
+        ]
+      },
+      "params": {
+        "block_id": "block-fc20620e73f515002bb9277f"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "id": "block-fc20620e73f515002bb9277f",
+          "label": "human",
+          "value": "Visitor",
+          "description": null,
+          "metadata": null,
+          "limit": 5000,
+          "created_by_id": null,
+          "last_updated_by_id": null,
+          "is_template": false,
+          "template_name": null,
+          "preserve_on_migration": false,
+          "read_only": false,
+          "tags": [],
+          "hidden": null,
+          "project_id": null,
+          "template_id": null,
+          "base_template_id": null,
+          "deployment_id": null,
+          "entity_id": null
+        }
+      }
+    },
+    {
+      "name": "unscoped-missing-block",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "block_agents": [
+          {
+            "agent_id": "agent-other",
+            "blocks": {
+              "human": "Visitor"
+            }
+          },
+          {
+            "agent_id": "agent-mine",
+            "blocks": {
+              "persona": "Editor",
+              "human": "Author"
+            }
+          }
+        ]
+      },
+      "params": {
+        "block_id": "block-000000000000000000000000"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "block block-000000000000000000000000 not found"
+      }
+    }
+  ]
+}
