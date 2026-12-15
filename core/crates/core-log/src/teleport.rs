@@ -52,6 +52,10 @@ fn invalid() -> LogError {
     ShapeError::Invalid("invalid teleport log record".into()).into()
 }
 
+fn require(valid: bool) -> Result<(), LogError> {
+    valid.then_some(()).ok_or_else(invalid)
+}
+
 fn object(raw: &str) -> Result<Value, LogError> {
     serde_json::from_str::<Value>(raw)
         .ok()
@@ -94,64 +98,64 @@ fn valid_continuation(data: &Value) -> bool {
 }
 
 impl Handoff {
-    fn check(&self, ready: &Value, source: NodeId) -> Result<(), LogError> {
+    fn check_bundle(&self, ready: &Value) -> Result<(), LogError> {
         let bundle = object(&self.bundle)?;
         let scope = &ready["runtime"];
-        if bundle["agent_id"] != scope["agent_id"]
-            || bundle["conversation_id"] != scope["conversation_id"]
-            || bundle["teleport_id"] != ready["teleport_id"]
-        {
-            return Err(invalid());
-        }
+        require(bundle["agent_id"] == scope["agent_id"])?;
+        require(bundle["conversation_id"] == scope["conversation_id"])?;
+        require(bundle["teleport_id"] == ready["teleport_id"])
+    }
+
+    fn check(&self, ready: &Value, source: NodeId) -> Result<(), LogError> {
+        self.check_bundle(ready)?;
         let next = object(&self.continuation)?;
         let origin = &next["source"];
-        if origin["device_id"] != source.to_hex() || !origin["connection_name"].is_string() {
-            return Err(invalid());
-        }
-        if next["kind"] != "teleport_continue"
-            || next["teleport_id"] != ready["teleport_id"]
-            || next.get("continuation") != ready.get("continuation")
-            || next["client_preferences"] != ready["client_preferences"]
-        {
-            return Err(invalid());
-        }
-        Ok(())
+        require(origin["device_id"] == source.to_hex() && origin["connection_name"].is_string())?;
+        require(
+            next["kind"] == "teleport_continue" && next["teleport_id"] == ready["teleport_id"],
+        )?;
+        require(next.get("continuation") == ready.get("continuation"))?;
+        require(next["client_preferences"] == ready["client_preferences"])
     }
 }
 
 impl Record {
-    fn validate(&self, log: LogId, source: NodeId) -> Result<(), LogError> {
-        let ready = object(&self.ready)?;
+    fn check_scope(&self, log: LogId, ready: &Value) -> Result<(), LogError> {
         let scope = &ready["runtime"];
         let agent = scope["agent_id"].as_str().ok_or_else(invalid)?;
-        if self.teleport_id.trim().is_empty()
-            || self.conversation_id.trim().is_empty()
-            || agent.trim().is_empty()
-            || log_id(&AgentId::new(agent)) != log
-            || ready["type"] != "teleport_ready"
-            || ready["teleport_id"] != self.teleport_id
-            || scope["conversation_id"] != self.conversation_id
-            || !ready["client_preferences"].is_object()
-            || !ready["active_turn"].is_boolean()
-            || ready["success"] != self.handoff.is_some()
-        {
-            return Err(invalid());
-        }
-        if ready
-            .get("continuation")
-            .is_some_and(|value| !valid_continuation(value))
-        {
-            return Err(invalid());
-        }
-        if let Some(handoff) = &self.handoff {
-            handoff.check(&ready, source)?;
-        } else if ready["error"].as_str().is_none_or(|s| s.trim().is_empty()) {
-            return Err(invalid());
-        }
-        Ok(())
+        require(!self.teleport_id.trim().is_empty() && !self.conversation_id.trim().is_empty())?;
+        require(!agent.trim().is_empty() && log_id(&AgentId::new(agent)) == log)?;
+        require(ready["type"] == "teleport_ready" && ready["teleport_id"] == self.teleport_id)?;
+        require(scope["conversation_id"] == self.conversation_id)
     }
 
-    fn payload(&self) -> Payload {
+    fn validate(&self, log: LogId, source: NodeId) -> Result<(), LogError> {
+        let ready = object(&self.ready)?;
+        self.check_scope(log, &ready)?;
+        require(ready["client_preferences"].is_object() && ready["active_turn"].is_boolean())?;
+        require(ready["success"] == self.handoff.is_some())?;
+        require(ready.get("continuation").is_none_or(valid_continuation))?;
+        match &self.handoff {
+            Some(handoff) => handoff.check(&ready, source),
+            None => require(
+                ready["error"]
+                    .as_str()
+                    .is_some_and(|s| !s.trim().is_empty()),
+            ),
+        }
+    }
+
+    fn check_reuse(&self, prior: Option<&Replay>) -> Result<(), LogError> {
+        match prior {
+            None => Ok(()),
+            Some(Replay::Pending(_)) if self.handoff.is_none() => Ok(()),
+            Some(_) => Err(LogError::ChainMismatch(
+                "teleport key already in use".into(),
+            )),
+        }
+    }
+
+    fn payload(&self) -> Result<Payload, LogError> {
         let (kind, data) = if let Some(handoff) = &self.handoff {
             (
                 HANDOFF,
@@ -174,10 +178,9 @@ impl Record {
                 ]),
             )
         };
-        Payload::Unknown {
-            kind,
-            bytes: bcbor::encode(&data),
-        }
+        let bytes = bcbor::encode(&data);
+        require(bytes.len() as u64 <= MAX_PAYLOAD)?;
+        Ok(Payload::Unknown { kind, bytes })
     }
 
     fn read<S: LogStore + ?Sized>(store: &S, entry: &StoredEntry) -> Result<Self, LogError> {
@@ -203,22 +206,59 @@ impl Record {
         record.validate(entry.log_id, entry.epoch.claimant)?;
         Ok(record)
     }
+
+    fn replay<S: LogStore + ?Sized>(
+        self,
+        store: &S,
+        entry: &StoredEntry,
+        following: &[StoredEntry],
+    ) -> Result<Replay, LogError> {
+        let Some(handoff) = &self.handoff else {
+            return Ok(Replay::Settled(self));
+        };
+        if handoff.target == entry.epoch.claimant
+            || committed(store, entry, following, handoff.target)?
+        {
+            return Ok(Replay::Settled(self));
+        }
+        Ok(Replay::Pending(self))
+    }
+}
+
+fn replay_at<S: LogStore + ?Sized>(
+    store: &S,
+    entry: &StoredEntry,
+    following: &[StoredEntry],
+    conversation: &str,
+    teleport: &str,
+) -> Result<Option<Replay>, LogError> {
+    if !matches!(entry.kind, HANDOFF | ABORTED) {
+        return Ok(None);
+    }
+    // Validate every teleport record encountered, even when its key turns out to differ.
+    let record = Record::read(store, entry)?;
+    if record.teleport_id != teleport || record.conversation_id != conversation {
+        return Ok(None);
+    }
+    record.replay(store, entry, following).map(Some)
+}
+
+fn follows(entry: &StoredEntry, previous: &StoredEntry, expected_kind: u16) -> bool {
+    let linked = entry.prev == previous.entry_hash && entry.epoch == previous.epoch;
+    entry.kind == expected_kind && linked
 }
 
 fn committed<S: LogStore + ?Sized>(
     store: &S,
-    line: &[StoredEntry],
+    handoff: &StoredEntry,
+    following: &[StoredEntry],
     target: NodeId,
 ) -> Result<bool, LogError> {
-    let [handoff, checkpoint, seal, ..] = line else {
+    let [checkpoint, seal, ..] = following else {
         return Ok(false);
     };
-    if checkpoint.kind != kind::CHECKPOINT
-        || seal.kind != kind::EPOCH_SEAL
-        || checkpoint.prev != handoff.entry_hash
-        || seal.prev != checkpoint.entry_hash
-        || seal.epoch != handoff.epoch
-        || checkpoint.epoch != handoff.epoch
+    if !follows(checkpoint, handoff, kind::CHECKPOINT)
+        || !follows(seal, checkpoint, kind::EPOCH_SEAL)
     {
         return Ok(false);
     }
@@ -248,24 +288,12 @@ impl<J: ClaimJudge + ?Sized> AgentLog<'_, J> {
         let line = self.canonical_line(store)?;
         let mut pending = None;
         for (index, entry) in line.iter().enumerate() {
-            if !matches!(entry.kind, HANDOFF | ABORTED) {
-                continue;
+            match replay_at(store, entry, &line[index + 1..], conversation, teleport)? {
+                None => {}
+                settled @ Some(Replay::Settled(_)) => return Ok(settled),
+                Some(Replay::Pending(_)) if pending.is_some() => return Err(invalid()),
+                first @ Some(Replay::Pending(_)) => pending = first,
             }
-            let record = Record::read(store, entry)?;
-            if record.teleport_id != teleport || record.conversation_id != conversation {
-                continue;
-            }
-            if let Some(handoff) = &record.handoff
-                && handoff.target != entry.epoch.claimant
-                && !committed(store, &line[index..], handoff.target)?
-            {
-                if pending.is_some() {
-                    return Err(invalid());
-                }
-                pending = Some(Replay::Pending(record));
-                continue;
-            }
-            return Ok(Some(Replay::Settled(record)));
         }
         Ok(pending)
     }
@@ -283,22 +311,11 @@ impl<J: ClaimJudge + ?Sized> AgentLog<'_, J> {
         ts_ms: u64,
     ) -> Result<SignedEntry, LogError> {
         record.validate(self.log_id(), key.node_id())?;
-        match self.teleport_replay(store, &record.conversation_id, &record.teleport_id)? {
-            None => {}
-            Some(Replay::Pending(_)) if record.handoff.is_none() => {}
-            Some(_) => {
-                return Err(LogError::ChainMismatch(
-                    "teleport key already in use".into(),
-                ));
-            }
-        }
-        let payload = record.payload();
-        if let Payload::Unknown { bytes, .. } = &payload
-            && bytes.len() as u64 > MAX_PAYLOAD
-        {
-            return Err(invalid());
-        }
-        self.append(store, key, &payload, ts_ms)
+        record.check_reuse(
+            self.teleport_replay(store, &record.conversation_id, &record.teleport_id)?
+                .as_ref(),
+        )?;
+        self.append(store, key, &record.payload()?, ts_ms)
     }
 }
 

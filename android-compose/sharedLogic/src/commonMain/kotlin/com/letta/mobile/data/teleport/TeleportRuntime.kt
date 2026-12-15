@@ -19,6 +19,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
+/** The device and connection name are one provenance record for the continued turn. */
+internal data class TeleportSource(val deviceId: String, val connectionName: String)
+
 /** The owning App Server socket serializes these commands in its normal control queue. */
 internal fun interface TeleportWriter {
     suspend fun enqueueTeleport(encode: () -> String?)
@@ -70,30 +73,30 @@ internal class TeleportRuntime(
     }
 
     /**
-     * Pre-arm a different process, then await admission. Only an explicit refusal returns false.
+     * Pre-arm a different process. On admission return the exact payload for the outcome ledger.
+     * Only an explicit refusal returns null.
      * A lost acknowledgement throws: the target may already be running the continuation.
      */
     suspend fun continueOnTarget(
         request: TeleportRequest,
         ready: TeleportReady,
-        sourceId: String,
-        sourceName: String,
-    ): Boolean = withTimeout(minOf(timeout, 60.seconds)) {
+        source: TeleportSource,
+    ): String? = withTimeout(minOf(timeout, 60.seconds)) {
         request.key.requireNamedScope()
-        require(ready.success && sourceId.isNotBlank() && sourceName.isNotBlank())
+        require(ready.success && source.deviceId.isNotBlank() && source.connectionName.isNotBlank())
         require(ready.runtime == request.runtime && ready.teleportId == request.teleportId)
-        require(ready.continuation == null || ready.continuation["approvals"] is JsonArray)
+        ready.continuation?.requireValidContinuation()
         val start = ready.preArm(nextId())
         val response = exchange(start) {
             it.responseTo(start, "runtime_start_response", ready) &&
                 (it.matchesScope(ready.runtime) || (it["success"] == JsonPrimitive(false) && "runtime" !in it))
         }
-        if (!response.confirmed("success")) return@withTimeout false
-        val input = ready.continueInput(nextId(), sourceId, sourceName)
+        if (!response.confirmed("success")) return@withTimeout null
+        val input = ready.continueInput(nextId(), source)
         val receipt = exchange(input) {
             it.responseTo(input, "input_accepted", ready) && it.matchesScope(ready.runtime)
         }
-        receipt.confirmed("accepted")
+        if (receipt.confirmed("accepted")) input.getValue("payload").toString() else null
     }
 
     private suspend fun exchange(command: JsonObject, matches: (JsonObject) -> Boolean): JsonObject = coroutineScope {
@@ -110,6 +113,14 @@ internal class TeleportRuntime(
         val job = context.job
         writer.enqueueTeleport { if (job.isCancelled || !current()) null else frame.toString() }
     }
+}
+
+// Validate the same fields as the durable ledger before the target can start a turn.
+private fun JsonObject.requireValidContinuation() {
+    val approvals = this["approvals"]
+    require(approvals is JsonArray && approvals.all { it is JsonObject })
+    val consumers = this["terminal_consumer_ids"] ?: return
+    require(consumers is JsonArray && consumers.all { it is JsonPrimitive && it.isString })
 }
 
 private fun TeleportKey.requireNamedScope() {
@@ -148,7 +159,7 @@ private fun TeleportReady.preArm(id: String): JsonObject = buildJsonObject {
     mode?.let { put("mode", it) }
 }
 
-private fun TeleportReady.continueInput(id: String, sourceId: String, sourceName: String): JsonObject = buildJsonObject {
+private fun TeleportReady.continueInput(id: String, source: TeleportSource): JsonObject = buildJsonObject {
     put("type", "input")
     put("request_id", id)
     put("runtime", TeleportWire.json.encodeToJsonElement(TeleportRuntimeScope.serializer(), runtime))
@@ -157,8 +168,8 @@ private fun TeleportReady.continueInput(id: String, sourceId: String, sourceName
         put("client_preferences", clientPreferences)
         put("teleport_id", teleportId)
         put("source", buildJsonObject {
-            put("device_id", sourceId)
-            put("connection_name", sourceName)
+            put("device_id", source.deviceId)
+            put("connection_name", source.connectionName)
         })
         continuation?.let { put("continuation", it) }
     })

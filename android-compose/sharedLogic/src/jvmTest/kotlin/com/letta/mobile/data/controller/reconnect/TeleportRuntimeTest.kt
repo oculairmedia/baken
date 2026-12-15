@@ -6,6 +6,7 @@ import com.letta.mobile.data.teleport.TeleportFailed
 import com.letta.mobile.data.teleport.TeleportFixture
 import com.letta.mobile.data.teleport.TeleportReady
 import com.letta.mobile.data.teleport.TeleportRequest
+import com.letta.mobile.data.teleport.TeleportSource
 import com.letta.mobile.data.teleport.TeleportWire
 import com.letta.mobile.data.teleport.TeleportWriter
 import com.letta.mobile.data.teleport.text
@@ -83,7 +84,7 @@ class TeleportRuntimeTest {
             emit(JsonObject(refusal + ("runtime" to active.getValue("runtime").jsonObject.changed("conversation_id", "other"))))
             emit(response(command, arm, true), generation = null)
         }
-        assertTrue(socket.continueTurn(supplied))
+        val admitted = requireNotNull(socket.continueTurn(supplied))
         assertEquals(listOf("runtime_start", "input"), socket.sent.map { it.text("type") })
         val (start, input) = socket.sent
         assertEquals(request.teleportId, start.text("teleport_id"))
@@ -98,6 +99,7 @@ class TeleportRuntimeTest {
         )
         val actual = input.getValue("payload").jsonObject
         assertEquals(JsonObject(expected), actual)
+        assertEquals(actual.toString(), admitted)
         assertEquals(supplied.continuation.toString(), actual.getValue("continuation").toString())
         assertEquals(supplied.clientPreferences.toString(), actual.getValue("client_preferences").toString())
     }
@@ -105,7 +107,11 @@ class TeleportRuntimeTest {
     @Test
     fun neverPreArmsForAnUnrelatedOrMalformedReady() = runTest {
         val socket = RuntimeSocket()
+        fun malformed(fields: String) = ready.copy(continuation = TeleportWire.json.parseToJsonElement(fields).jsonObject)
         val invalid = listOf(
+            malformed("""{"approvals":[null]}"""),
+            malformed("""{"approvals":[],"terminal_consumer_ids":"id"}"""),
+            malformed("""{"approvals":[],"terminal_consumer_ids":[42]}"""),
             ready.copy(teleportId = "other"),
             ready.copy(runtime = ready.runtime.copy(actingUserId = "other")),
             ready.copy(runtime = ready.runtime.copy(agentId = "other")),
@@ -121,8 +127,16 @@ class TeleportRuntimeTest {
     fun refusalStopsAtTheRejectedStepAndMissingAdmissionNeverResends() = runTest {
         val denied = RuntimeSocket()
         denied.reply = { command -> emit(response(command, arm = true, accepted = false)) }
-        assertFalse(denied.continueTurn(ready))
+        assertNull(denied.continueTurn(ready))
         assertEquals("runtime_start", denied.sent.single().text("type"))
+
+        val refused = RuntimeSocket()
+        refused.reply = { command ->
+            val arm = command.text("type") == "runtime_start"
+            emit(response(command, arm, accepted = arm))
+        }
+        assertNull(refused.continueTurn(ready))
+        assertEquals(listOf("runtime_start", "input"), refused.sent.map { it.text("type") })
 
         val missing = RuntimeSocket()
         missing.reply = { command ->
@@ -181,7 +195,7 @@ class TeleportRuntimeTest {
                 state.value = AppServerConnectionState.Failed(terminal = true, reason = null)
             }
             assertFailsWith<IllegalStateException> {
-                bound.continueOnTarget(request, ready, requireNotNull(source.text("device_id")), "source")
+                bound.continueOnTarget(request, ready, TeleportSource(requireNotNull(source.text("device_id")), "source"))
             }
             assertEquals("runtime_start", socket.sent.single().text("type"))
             assertFailsWith<IllegalStateException> { bound.request(request) }
@@ -204,9 +218,11 @@ class TeleportRuntimeTest {
         assertEquals(0, socket.controlFrames.subscriptionCount.value)
     }
 
-    private suspend fun RuntimeSocket.continueTurn(message: TeleportReady): Boolean =
+    private suspend fun RuntimeSocket.continueTurn(message: TeleportReady): String? =
         runtime().continueOnTarget(
-            request, message, requireNotNull(source.text("device_id")), requireNotNull(source.text("connection_name")),
+            request,
+            message,
+            TeleportSource(requireNotNull(source.text("device_id")), requireNotNull(source.text("connection_name"))),
         )
 
     private fun response(command: JsonObject, arm: Boolean, accepted: Boolean) = buildJsonObject {
