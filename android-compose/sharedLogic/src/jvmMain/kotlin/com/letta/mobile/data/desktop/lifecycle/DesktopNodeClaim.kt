@@ -21,16 +21,13 @@ import java.nio.file.attribute.PosixFilePermissions
 
 /** Process-lifetime desktop ownership of each backend, independent of window and session lifetimes. */
 object DesktopNodeClaim {
-    private class Claim(val lock: FileLock, val identity: Any)
-
-    // A FileLock retains its channel. Do not reopen the same file on a repeated claim. On POSIX,
-    // closing another descriptor for that file can release the process's lock.
-    private val claims = mutableMapOf<Path, Claim>()
+    // One owner for the entire JVM. Sessions and windows may come and go while the process
+    // still owns a backend. A second registry could release a POSIX lock by closing another descriptor.
+    private val process = ProcessClaims()
 
     /** Returns true when this process holds [backend]. Busy or inaccessible storage returns false. */
-    @Synchronized
     fun acquire(backend: File): Boolean = try {
-        hold(directory(backend).resolve("writer.lock"))
+        process.hold(directory(backend).resolve("writer.lock"))
     } catch (_: OverlappingFileLockException) {
         false
     } catch (_: IOException) {
@@ -86,30 +83,47 @@ object DesktopNodeClaim {
         }
     }
 
-    private fun hold(path: Path): Boolean {
-        val before = identity(path)
-        claims[path]?.let { return it.lock.isValid && it.identity == before }
-        val channel = open(path)
-        try {
-            val lock = channel.tryLock() ?: return false
-            validate(path.parent)
-            val after = identity(path) ?: throw unavailable()
-            if (before != null && before != after) throw unavailable()
-            claims[path] = Claim(lock, after)
-            return true
-        } finally {
-            if (path !in claims) channel.close()
+    /** Each live file lock keeps its channel open until process exit. */
+    private class ProcessClaims {
+        private class Claim(val lock: FileLock, val identity: BasicFileAttributes)
+
+        private val claims = mutableMapOf<Path, Claim>()
+
+        @Synchronized
+        fun hold(path: Path): Boolean {
+            val before = identity(path)
+            claims[path]?.let { return it.lock.isValid && it.identity.matches(before) }
+            val channel = open(path)
+            try {
+                val lock = channel.tryLock() ?: return false
+                validate(path.parent)
+                val after = identity(path) ?: throw unavailable()
+                if (before != null && !before.matches(after)) throw unavailable()
+                claims[path] = Claim(lock, after)
+                return true
+            } finally {
+                if (path !in claims) channel.close()
+            }
         }
     }
 
-    private fun identity(path: Path): Any? = try {
+    // File keys are provider-specific. Compare the original keys directly, using creation
+    // time only when neither snapshot has a key.
+    private fun BasicFileAttributes.matches(other: BasicFileAttributes?): Boolean {
+        if (other == null) return false
+        val key = fileKey()
+        val candidate = other.fileKey()
+        return if (key == null && candidate == null) creationTime() == other.creationTime() else key == candidate
+    }
+
+    private fun identity(path: Path): BasicFileAttributes? = try {
         val attrs = Files.readAttributes(path, BasicFileAttributes::class.java, NOFOLLOW_LINKS)
         if (!attrs.isRegularFile || attrs.isOther) throw unavailable()
         // A hard link from another backend would let closing its descriptor unlock this one.
         if ("unix" in path.fileSystem.supportedFileAttributeViews() &&
             Files.getAttribute(path, "unix:nlink", NOFOLLOW_LINKS) != 1
         ) throw unavailable()
-        attrs.fileKey() ?: attrs.creationTime()
+        attrs
     } catch (_: NoSuchFileException) {
         null
     }
