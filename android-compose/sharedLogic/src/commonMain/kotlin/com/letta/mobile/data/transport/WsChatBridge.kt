@@ -150,14 +150,15 @@ class WsChatBridge(
         )
     }
 
-    /** Delivers text to an already-owned turn; null means the transport does not support steering. */
+    /** Delivers text to an already-owned turn; null permits ordinary submission. */
     suspend fun steerActiveTurn(
         agentId: AgentId,
         conversationId: ConversationId,
         text: String,
         otid: String,
+        ownerMessageId: String,
     ): ActiveTurnSteeringOutcome? = transport.steerActiveTurn(
-        SteeringTarget(agentId.value, conversationId.value), text, otid,
+        SteeringTarget(agentId.value, conversationId.value, ownerMessageId), text, otid,
     )
 
     /**

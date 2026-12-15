@@ -73783,16 +73783,19 @@ final class com.letta.mobile.data.transport.api/RedialWhileTurnActive { // com.l
 }
 
 final class com.letta.mobile.data.transport.api/SteeringTarget { // com.letta.mobile.data.transport.api/SteeringTarget|null[0]
-    constructor <init>(kotlin/String, kotlin/String) // com.letta.mobile.data.transport.api/SteeringTarget.<init>|<init>(kotlin.String;kotlin.String){}[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String) // com.letta.mobile.data.transport.api/SteeringTarget.<init>|<init>(kotlin.String;kotlin.String;kotlin.String){}[0]
 
     final val agentId // com.letta.mobile.data.transport.api/SteeringTarget.agentId|{}agentId[0]
         final fun <get-agentId>(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.agentId.<get-agentId>|<get-agentId>(){}[0]
     final val conversationId // com.letta.mobile.data.transport.api/SteeringTarget.conversationId|{}conversationId[0]
         final fun <get-conversationId>(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+    final val ownerMessageId // com.letta.mobile.data.transport.api/SteeringTarget.ownerMessageId|{}ownerMessageId[0]
+        final fun <get-ownerMessageId>(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.ownerMessageId.<get-ownerMessageId>|<get-ownerMessageId>(){}[0]
 
     final fun component1(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.component1|component1(){}[0]
     final fun component2(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.component2|component2(){}[0]
-    final fun copy(kotlin/String = ..., kotlin/String = ...): com.letta.mobile.data.transport.api/SteeringTarget // com.letta.mobile.data.transport.api/SteeringTarget.copy|copy(kotlin.String;kotlin.String){}[0]
+    final fun component3(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ...): com.letta.mobile.data.transport.api/SteeringTarget // com.letta.mobile.data.transport.api/SteeringTarget.copy|copy(kotlin.String;kotlin.String;kotlin.String){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/SteeringTarget.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/SteeringTarget.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.toString|toString(){}[0]
@@ -75834,7 +75837,7 @@ final class com.letta.mobile.data.transport/WsChatBridge { // com.letta.mobile.d
     final suspend fun awaitConnected(): com.letta.mobile.data.transport/WsConnectionState.Connected // com.letta.mobile.data.transport/WsChatBridge.awaitConnected|awaitConnected(){}[0]
     final suspend fun connect(kotlin/String, kotlin/String, kotlin/String, kotlin/String) // com.letta.mobile.data.transport/WsChatBridge.connect|connect(kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
     final suspend fun disconnect() // com.letta.mobile.data.transport/WsChatBridge.disconnect|disconnect(){}[0]
-    final suspend fun steerActiveTurn(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, kotlin/String, kotlin/String): com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome? // com.letta.mobile.data.transport/WsChatBridge.steerActiveTurn|steerActiveTurn(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;kotlin.String;kotlin.String){}[0]
+    final suspend fun steerActiveTurn(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, kotlin/String, kotlin/String, kotlin/String): com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome? // com.letta.mobile.data.transport/WsChatBridge.steerActiveTurn|steerActiveTurn(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;kotlin.String;kotlin.String;kotlin.String){}[0]
 }
 
 final class com.letta.mobile.data.voice.activation/ActivationKeyClassifier { // com.letta.mobile.data.voice.activation/ActivationKeyClassifier|null[0]

@@ -1,5 +1,6 @@
 package com.letta.mobile.data.runtime
 
+import com.letta.mobile.data.model.MessageId
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
@@ -39,13 +40,25 @@ internal class TurnRunBinding {
     private val boundRunIds = mutableSetOf<String>()
     private var leaseToken: Long? = null
     private var clientMessageId: String? = null
+    private var inputStarted = false
 
     /** Starts binding for a new lease that sent [leaseClientMessageId] (null: nothing to bind). */
     fun beginLease(token: Long, leaseClientMessageId: String?): Unit = synchronized(lock) {
         if (leaseToken == token) return@synchronized
         leaseToken = token
         clientMessageId = leaseClientMessageId?.takeIf { it.isNotBlank() }
+        inputStarted = false
         boundRunIds.clear()
+    }
+
+    /** A started acknowledgement or an exact dequeue permits steering. A queued owner can only withdraw itself. */
+    fun noteInputStarted(token: Long): Unit = synchronized(lock) {
+        if (leaseToken == token) inputStarted = true
+    }
+
+    /** Check the immutable input owner even when the server has promoted or replaced the run id. */
+    fun ownsStartedInput(token: Long, ownerMessage: MessageId): Boolean = synchronized(lock) {
+        inputStarted && leaseToken == token && clientMessageId == ownerMessage.value
     }
 
     /**

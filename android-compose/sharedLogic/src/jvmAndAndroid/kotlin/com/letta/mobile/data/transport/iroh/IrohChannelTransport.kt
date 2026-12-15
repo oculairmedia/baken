@@ -14,8 +14,6 @@ import com.letta.mobile.util.attr
 import com.letta.mobile.data.canvas.NotebookLocalStore
 import com.letta.mobile.data.controller.SyncBudgetPolicy
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
-import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.transport.ChannelTransportState
 import com.letta.mobile.data.repository.DEBUG_FORCE_IROH_URL
 import com.letta.mobile.data.repository.api.SubagentParentScope
@@ -571,9 +569,8 @@ class IrohChannelTransport(
         target: SteeringTarget,
         text: String,
         otid: String,
-    ): ActiveTurnSteeringOutcome = when (val outcome = turnDispatcher.steerActiveTurn(
-        agentId = AgentId(target.agentId),
-        conversationId = ConversationId(target.conversationId),
+    ): ActiveTurnSteeringOutcome? = when (val outcome = turnDispatcher.steerActiveTurn(
+        target = target,
         input = TurnInput.UserMessage(
             localMessageId = otid,
             text = text,
@@ -582,8 +579,11 @@ class IrohChannelTransport(
         IrohTurnSteeringOutcome.Accepted -> ActiveTurnSteeringOutcome.Accepted
         is IrohTurnSteeringOutcome.Unacknowledged -> ActiveTurnSteeringOutcome.Unknown(outcome.reason)
         is IrohTurnSteeringOutcome.ReadyFailed -> ActiveTurnSteeringOutcome.Unknown(outcome.reason)
+        is IrohTurnSteeringOutcome.NotActive -> when (outcome.reason) {
+            "no_active_turn", "steering_unsupported", "engine_has_no_active_turn" -> null
+            else -> ActiveTurnSteeringOutcome.Rejected
+        }
         is IrohTurnSteeringOutcome.Rejected,
-        is IrohTurnSteeringOutcome.NotActive,
         IrohTurnSteeringOutcome.EngineUnavailable,
         IrohTurnSteeringOutcome.WrongAgent,
         IrohTurnSteeringOutcome.UnsupportedAttachment,

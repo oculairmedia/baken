@@ -83,8 +83,8 @@ interface IChannelTransport {
 
     /**
      * Delivers plain text to an already-owned active turn without starting or replacing a turn.
-     * Null means this transport does not support steering; callers must decide whether normal
-     * submission is safe before attempting it.
+     * Null means there is no active turn or the transport does not support steering.
+     * In either case nothing was submitted and the ordinary admission path remains available.
      */
     suspend fun steerActiveTurn(
         target: SteeringTarget,
@@ -181,8 +181,15 @@ interface IChannelTransport {
     ): ServerFrame.SubagentTodosResponse
 }
 
-/** Wire address captured for a steering request, never resolved from the foreground chat. */
-data class SteeringTarget(val agentId: String, val conversationId: String)
+/** Address captured before steering, independent of the foreground chat. */
+data class SteeringTarget(
+    /** Agent that owns the active turn. */
+    val agentId: String,
+    /** Conversation that admitted the original send. */
+    val conversationId: String,
+    /** Original local message ID, stable through promotion to a server run. */
+    val ownerMessageId: String,
+)
 
 /** What the active turn acknowledged about a follow-up. */
 sealed interface ActiveTurnSteeringOutcome {
@@ -190,8 +197,11 @@ sealed interface ActiveTurnSteeringOutcome {
     data object Accepted : ActiveTurnSteeringOutcome
     /** The host definitely did not accept the input; normal queueing remains safe. */
     data object Rejected : ActiveTurnSteeringOutcome
-    /** Delivery cannot be proven either way; never replay this input automatically. */
-    data class Unknown(val reason: String) : ActiveTurnSteeringOutcome
+    /** Delivery cannot be proven either way. Never replay this input automatically. */
+    data class Unknown(
+        /** Diagnostic describing why delivery could not be confirmed. */
+        val reason: String,
+    ) : ActiveTurnSteeringOutcome
 }
 
 interface RedialAwareChannelTransport {

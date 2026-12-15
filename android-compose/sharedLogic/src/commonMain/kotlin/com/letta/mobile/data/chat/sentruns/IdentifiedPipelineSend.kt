@@ -6,6 +6,13 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 
+/** A probe can reserve this send's id without yet accepting it into either delivery path. */
+internal interface SendIdentityBookkeeping {
+    fun probeOtid(): String
+    fun nextOtid(): String
+    fun refuse(otid: String)
+}
+
 /**
  * A send pipeline's identified send: one text sent through the pipeline's own locked send, and the
  * otid it was enqueued under.
@@ -20,24 +27,15 @@ import kotlinx.coroutines.withContext
  * the send fails (a timeline write, say): the failure goes to [failedAfterAccept] and the caller
  * still receives the otid. A failure before the send was accepted reaches the caller, with no otid.
  */
-internal interface SendIdentityBookkeeping {
-    fun nextOtid(): String
-    fun refuse(otid: String)
-}
-
 internal class IdentifiedPipelineSend(
     private val scope: CoroutineScope,
     private val generateOtid: () -> String,
     private val failedAfterAccept: (Throwable) -> Unit,
     private val target: () -> String?,
     private val sendLocked: suspend (text: String, target: String?, identity: SendIdentityBookkeeping) -> Unit,
-) : SendIdentityBookkeeping {
-    private val ordinarySend = SendAttempt(generateOtid, reuseTaken = false)
-
-    /** Preserve the pipeline's serialized bookkeeping for ordinary composer sends. */
-    override fun nextOtid(): String = ordinarySend.nextOtid()
-
-    override fun refuse(otid: String) = ordinarySend.refuse(otid)
+) {
+    /** Ordinary sends also need an id isolated from other suspended steering probes. */
+    fun ordinarySend(): SendIdentityBookkeeping = SendAttempt(generateOtid)
 
     /** This send as an [IdentifiedChatSend] over the pipeline's sent-run [ledger]. */
     fun binding(ledger: SentRunLedger): IdentifiedChatSend =
@@ -50,11 +48,11 @@ internal class IdentifiedPipelineSend(
     }
 
     /**
-     * Reserve bookkeeping under [lock], then let the coordinator perform the send under its own
-     * lifecycle lock. This keeps an active-turn acknowledgement from blocking terminal handling.
+     * The coordinator owns lifecycle serialization. Waiting for an active-turn acknowledgement
+     * must leave that lock available to terminal handling.
      */
     private suspend fun enqueue(outgoing: OutgoingText, ledger: SentRunLedger): SentMessageId? {
-        val attempt = SendAttempt(generateOtid, reuseTaken = true)
+        val attempt = SendAttempt(generateOtid)
         val failure = runCatching {
             sendLocked(outgoing.text, outgoing.conversation, attempt)
         }.exceptionOrNull()
@@ -72,7 +70,7 @@ internal class IdentifiedPipelineSend(
         ledger: SentRunLedger,
         attempt: SendAttempt,
     ): SentMessageId {
-        val sent = attempt.takenId()?.takeIf(ledger::wasSent) ?: throw failure
+        val sent = attempt.acceptedId()?.takeIf(ledger::wasSent) ?: throw failure
         failedAfterAccept(failure)
         return sent
     }
@@ -80,20 +78,19 @@ internal class IdentifiedPipelineSend(
 
 private class SendAttempt(
     private val generateOtid: () -> String,
-    private val reuseTaken: Boolean,
 ) : SendIdentityBookkeeping {
     private var taken: String? = null
-    private var refused = false
+    private var accepted = false
 
-    override fun nextOtid(): String = taken?.takeIf { reuseTaken } ?: generateOtid().also { taken = it }
+    override fun probeOtid(): String = taken ?: generateOtid().also { taken = it }
+
+    override fun nextOtid(): String = probeOtid().also { accepted = true }
 
     override fun refuse(otid: String) {
-        if (otid == taken) refused = true
+        if (otid == taken) accepted = false
     }
 
-    fun takenId(): SentMessageId? = taken?.let(::SentMessageId)
-
-    fun acceptedId(): SentMessageId? = takenId()?.takeUnless { refused }
+    fun acceptedId(): SentMessageId? = taken?.takeIf { accepted }?.let(::SentMessageId)
 }
 
 /** A text to send and the conversation it goes to, as read in the caller's turn. */

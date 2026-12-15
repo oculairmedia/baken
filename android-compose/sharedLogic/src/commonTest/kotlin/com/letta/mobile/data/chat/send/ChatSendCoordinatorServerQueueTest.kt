@@ -121,8 +121,9 @@ internal class ChatSendCoordinatorServerQueueTest : ChatSendCoordinatorServerQue
     @Test
     fun heldSteeringAcknowledgementDoesNotBlockTerminalOrStopAndKeepsItsIdentity() = runTest(UnconfinedTestDispatcher()) {
         val timeline = RecordingTimelineWriter()
+        val ui = RecordingUiSink()
         val transport = FakeChannelTransport(mutableListOf(true), activeChatTurn = true)
-        val chat = coordinator(timeline, RecordingUiSink(), transport, backgroundScope) { CONVERSATION }
+        val chat = coordinator(timeline, ui, transport, backgroundScope) { CONVERSATION }
         chat.send("first").join()
         chat.deliver(startFrame(TurnRun("active-turn", "active-run")))
         transport.steeringOutcome = com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome.Accepted
@@ -135,8 +136,10 @@ internal class ChatSendCoordinatorServerQueueTest : ChatSendCoordinatorServerQue
         assertEquals(listOf("follow-up"), transport.steered.map { it.text })
         val steeredOtid = transport.steered.single().otid
         assertNotEquals(timeline.externalLocals.single().otid, steeredOtid)
+        assertEquals(timeline.externalLocals.single().otid, transport.steered.single().ownerMessageId)
 
         chat.lifecycle(RuntimeRunStatus.Completed, localContext.copy(turnId = "active-turn", runId = "active-run"))
+        assertEquals(1, ui.turnsFinished.size, "the terminal must settle before steering returns")
         assertEquals(com.letta.mobile.data.transport.api.TurnStopOutcome.Stopped, chat.cancel()?.await())
         transport.steeringRelease!!.complete(Unit)
         followUp.join()

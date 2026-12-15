@@ -16,6 +16,7 @@ import com.letta.mobile.data.runtime.delivery.DeliveryFailureNotices
 import com.letta.mobile.data.runtime.TurnFailureNotices
 import com.letta.mobile.data.repository.api.IConversationRepository
 import com.letta.mobile.data.timeline.RecentMessagesReconcileOutcome
+import com.letta.mobile.data.timeline.api.PendingSendReservation
 import com.letta.mobile.data.timeline.api.TimelineExternalTransportWriter
 import com.letta.mobile.data.transport.BridgeTurnStatus
 import com.letta.mobile.data.transport.WsChatBridge
@@ -274,7 +275,7 @@ class ChatSendCoordinator(
         // (and so attaches) before its turn's first frame can arrive.
         eventSubscription.claimForSend()
         return scope.launch {
-            sendWithActiveTurnSteering(text, attachments, targetConversationId?.let(::ConversationId), identified)
+            sendWithActiveTurnSteering(text, attachments, targetConversationId?.let(::ConversationId), identified.ordinarySend())
         }
     }
 
@@ -288,78 +289,46 @@ class ChatSendCoordinator(
         targetConversation: ConversationId?,
         identity: SendIdentityBookkeeping,
     ) {
-        val candidate = turnStateMutex.withLock {
-            activeTurnSteeringCandidate(text, attachments, targetConversation, identity)
+        val reservation = PendingSendReservation()
+        val (owner, pending) = turnStateMutex.withLock {
+            val owner = targetConversation?.takeIf { text.isNotBlank() && attachments.isEmpty() }
+                ?.let { turnRegistry.steeringOwner(it, queuedSends, wsChatBridge) }
+                ?: return sendInternalLocked(text, attachments, targetConversation, identity)
+            val send = QueuedChatSend(QueuedSendId(identity.probeOtid()), owner.conversationId, text)
+            if (!timelineRepository.admitFollowUp(send, agentId, reservation, foreground)) return
+            turnRegistry.sentRuns.followUps.reserve(send.messageId, owner.messageId, send.conversationId.value)
+            owner.id to send
         }
-        if (candidate != null && handleActiveTurnSteering(candidate, text, identity)) return
-        turnStateMutex.withLock { sendInternalLocked(text, attachments, targetConversation, identity) }
+
+        val outcome = try {
+            wsChatBridge.submitFollowUp(AgentId(agentId), pending, owner)
+        } catch (cancelled: CancellationException) {
+            finishFollowUp(pending, reservation, identity, ActiveTurnSteeringOutcome.Unknown("interrupted"))
+            throw cancelled
+        }
+        finishFollowUp(pending, reservation, identity, outcome)
+        if (outcome == null) {
+            turnStateMutex.withLock { sendInternalLocked(text, attachments, targetConversation, identity) }
+        }
     }
 
-    private suspend fun handleActiveTurnSteering(
-        candidate: Pair<ConversationId, QueuedSendId>,
-        text: String,
+    private suspend fun finishFollowUp(
+        pending: QueuedChatSend,
+        reservation: PendingSendReservation,
         identity: SendIdentityBookkeeping,
-    ): Boolean = when (val outcome = wsChatBridge.steerActiveTurn(
-        AgentId(agentId),
-        candidate.first,
-        text,
-        candidate.second.value,
-    )) {
-        ActiveTurnSteeringOutcome.Accepted -> {
-            timelineRepository.appendExternalTransportLocal(
-                agentId, candidate.first.value, text, candidate.second.value, emptyList(),
-            )
-            postSendReconciler.schedule(candidate.first.value, candidate.second.value)
-            true
+        outcome: ActiveTurnSteeringOutcome?,
+    ) = withContext(NonCancellable) {
+        turnStateMutex.withLock {
+            val keep = outcome != null && outcome != ActiveTurnSteeringOutcome.Rejected
+            turnRegistry.sentRuns.followUps.resolve(pending.messageId, keep)
+            if (keep) {
+                identity.nextOtid()
+                postSendReconciler.schedule(pending.conversationId.value, pending.id.value, skipWhileLive = false)
+            }
+            timelineRepository.completeFollowUp(pending, agentId, reservation, outcome)
+            foreground.followUpNotice(ConversationId(pending.conversationId.value), outcome)
         }
-        ActiveTurnSteeringOutcome.Rejected -> {
-            identity.refuse(candidate.second.value)
-            foreground.sendFailed(candidate.first, "Follow-up was rejected")
-            true
-        }
-        is ActiveTurnSteeringOutcome.Unknown -> {
-            identity.refuse(candidate.second.value)
-            // An unacknowledged input could already be executing; replaying it would duplicate it.
-            foreground.sendFailed(
-                candidate.first,
-                "Could not confirm follow-up delivery: ${outcome.reason}",
-            )
-            true
-        }
-        null -> false
     }
-
-    private fun activeTurnSteeringCandidate(
-        text: String,
-        attachments: List<MessageContentPart.Image>,
-        targetConversation: ConversationId?,
-        identity: SendIdentityBookkeeping,
-    ): Pair<ConversationId, QueuedSendId>? {
-        val conversation = targetConversation?.takeIf { it.value.isNotBlank() } ?: return null
-        val queue = queuedSends.queueFor(QueueConversationId(conversation.value))
-        val state = turnRegistry.peekState(conversation)
-        if (!canSteerActiveTurn(text, attachments, queue, state, conversation)) return null
-        return conversation to QueuedSendId(identity.nextOtid())
-    }
-
-    private fun canSteerActiveTurn(
-        text: String,
-        attachments: List<MessageContentPart.Image>,
-        queue: ConversationSendQueue,
-        state: ConversationTurnState?,
-        conversation: ConversationId,
-    ): Boolean = hasSteerableContent(text, attachments) &&
-        queue.isReadyForActiveTurnSteering() &&
-        state?.isSteerableActiveTurn() == true &&
-        wsChatBridge.hasActiveChatTurn(conversation.value)
-
-    private fun hasSteerableContent(text: String, attachments: List<MessageContentPart.Image>): Boolean =
-        text.isNotBlank() && attachments.isEmpty()
-
-    private fun ConversationSendQueue.isReadyForActiveTurnSteering(): Boolean = isEmpty && !paused
-
-    private fun ConversationTurnState.isSteerableActiveTurn(): Boolean =
-        !reachedTerminal && inFlightSend != null
 
     private suspend fun sendInternalLocked(
         text: String,
@@ -537,9 +506,9 @@ class ChatSendCoordinator(
         val state = turnRegistry.stateFor(ConversationId(pending.conversationId.value))
         val previousSend = state.inFlightSend?.takeUnless { state.reachedTerminal || it.id == pending.id }
         // Null is a refusal before acceptance: the send leaves the queue, and it has no identity to report.
-        val identity = submittingIdentity?.takeIf { it.first == pending.id.value }?.second ?: identified
+        val identity = submittingIdentity?.takeIf { it.first == pending.id.value }?.second
         val accepted = reserveAndAcceptSend(pending, state)
-            ?: return true.also { identity.refuse(pending.id.value) }
+            ?: return true.also { identity?.refuse(pending.id.value) }
         Telemetry.event(
             "IrohTrace", "dispatchPendingSend.bridgeSend.done",
             "conversationId" attr pending.conversationId.value,

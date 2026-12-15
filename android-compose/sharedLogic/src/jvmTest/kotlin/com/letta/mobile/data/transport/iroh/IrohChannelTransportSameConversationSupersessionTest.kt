@@ -3,8 +3,7 @@ package com.letta.mobile.data.transport.iroh
 import com.letta.mobile.data.transport.api.SteeringTarget
 import com.letta.mobile.data.transport.iroh.steering.IrohTurnSteeringOutcome
 
-import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.MessageId
 import com.letta.mobile.data.runtime.AppServerTurnEngine
 import com.letta.mobile.runtime.TurnInput
 import com.letta.mobile.data.transport.ServerFrame
@@ -33,6 +32,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -53,11 +53,15 @@ class IrohChannelTransportSameConversationSupersessionTest {
         clientScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
     }
 
-    private fun transportWith(client: ScriptedClient): IrohChannelTransport {
+    private fun transportWith(
+        client: ScriptedClient,
+        capabilities: Set<String>? = setOf(ACTIVE_TURN_INPUT_CAPABILITY),
+    ): IrohChannelTransport {
         val engine = AppServerTurnEngine(
             client = client,
             requestIdFactory = { "runtime-start-1" },
         )
+        client.engine = engine
         return IrohChannelTransport(
             scope = clientScope,
             activeConfigProvider = { IrohConnectConfig("iroh://ticket", "", "device", "test") },
@@ -67,6 +71,7 @@ class IrohChannelTransportSameConversationSupersessionTest {
                     ticket = "ticket",
                     sessionId = "session-1",
                     turnEngine = engine,
+                    serverCapabilities = capabilities,
                     close = {},
                 )
             },
@@ -95,11 +100,13 @@ class IrohChannelTransportSameConversationSupersessionTest {
                 token = IrohTurnToken(IrohConversationId(CONV_1), 1L, IrohTurnId("turn-a")),
                 runId = IrohRunId("run-a"),
                 agentId = IrohAgentId(AGENT),
-                localMessageId = com.letta.mobile.data.model.MessageId("otid-1"),
+                localMessageId = MessageId("otid-1"),
             ),
         ) as IrohTryStartResult.Started).turn
         val steering = clientScope.async(start = CoroutineStart.UNDISPATCHED) {
-            dispatcher.steerActiveTurn(AgentId(AGENT), ConversationId(CONV_1), TurnInput.UserMessage("otid-2", "second-message"))
+            dispatcher.steerActiveTurn(
+                SteeringTarget(AGENT, CONV_1, "otid-1"), TurnInput.UserMessage("otid-2", "second-message"),
+            )
         }
 
         assertTrue(registry.finish(activeA.token))
@@ -108,7 +115,7 @@ class IrohChannelTransportSameConversationSupersessionTest {
                 token = IrohTurnToken(IrohConversationId(CONV_1), 1L, IrohTurnId("turn-b")),
                 runId = IrohRunId("run-b"),
                 agentId = IrohAgentId(AGENT),
-                localMessageId = com.letta.mobile.data.model.MessageId("otid-3"),
+                localMessageId = MessageId("otid-3"),
             ),
         ) as IrohTryStartResult.Started).turn
         ready.complete(
@@ -123,6 +130,45 @@ class IrohChannelTransportSameConversationSupersessionTest {
 
         assertEquals("otid-3", activeB.logicalRunId, "the delayed steering send cannot replace successor B")
         assertEquals(activeB, registry.getActiveTurn(IrohConversationId(CONV_1)))
+    }
+
+    @Test
+    fun legacyHostAndAbsentTurnLeaveOrdinaryAdmissionAvailable(): Unit = runBlocking {
+        val client = ScriptedClient()
+        val transport = transportWith(client, capabilities = null)
+        val frames = CopyOnWriteArrayList<ServerFrame>()
+        val collector = clientScope.async(start = CoroutineStart.UNDISPATCHED) { transport.events.collect { frames.add(it) } }
+        try {
+            val target = SteeringTarget(AGENT, CONV_1, "otid-1")
+            assertNull(transport.steerActiveTurn(target, "before", "before-id"))
+            val first = startFirstTurn(transport, client, frames)
+            assertNull(transport.steerActiveTurn(target, "unsupported", "otid-2"))
+            assertFalse(client.secondInputEntered.isCompleted)
+            assertFirstTurnOwnershipIsPreserved(transport, first.id)
+        } finally {
+            collector.cancel()
+            transport.disconnect()
+        }
+    }
+
+    @Test
+    fun steeringCapturedForAnEarlierOwnerCannotFollowAReusedConversation(): Unit = runBlocking {
+        val client = ScriptedClient()
+        val transport = transportWith(client)
+        val frames = CopyOnWriteArrayList<ServerFrame>()
+        val collector = clientScope.async(start = CoroutineStart.UNDISPATCHED) { transport.events.collect { frames.add(it) } }
+        try {
+            val first = startFirstTurn(transport, client, frames)
+            assertEquals(
+                ActiveTurnSteeringOutcome.Rejected,
+                transport.steerActiveTurn(SteeringTarget(AGENT, CONV_1, "retired"), "stale input", "otid-2"),
+            )
+            assertFalse(client.secondInputEntered.isCompleted)
+            assertFirstTurnOwnershipIsPreserved(transport, first.id)
+        } finally {
+            collector.cancel()
+            transport.disconnect()
+        }
     }
 
     @Test
@@ -142,7 +188,7 @@ class IrohChannelTransportSameConversationSupersessionTest {
 
             assertEquals(
                 ActiveTurnSteeringOutcome.Rejected,
-                transport.steerActiveTurn(SteeringTarget(AGENT, CONV_1), "second-message", "otid-2"),
+                transport.steerActiveTurn(SteeringTarget(AGENT, CONV_1, "otid-1"), "second-message", "otid-2"),
             )
             assertEquals(1, transport.activeTurnsCount())
         } finally {
@@ -178,9 +224,15 @@ class IrohChannelTransportSameConversationSupersessionTest {
         frames: List<ServerFrame>,
     ): RunningTurn {
         transport.send(AGENT, CONV_1, "first-message", "otid-1", null, false)
-        withTimeout(3.seconds) { client.firstInputEntered.await() }
         withTimeout(3.seconds) {
-            while (frames.none { it is ServerFrame.TurnStarted }) delay(10.milliseconds)
+            client.firstInputEntered.await()
+            val turn = requireNotNull(transport.turnRegistry().getActiveTurn(IrohConversationId(CONV_1)))
+            val command = IrohTurnDispatch(turn, TurnInput.UserMessage("otid-1", "first-message")).command("session-1")
+            while (client.engine.captureActiveTurnInputTarget(command, MessageId("otid-1")) == null ||
+                frames.none { it is ServerFrame.TurnStarted }
+            ) {
+                delay(10.milliseconds)
+            }
         }
 
         val started = frames.filterIsInstance<ServerFrame.TurnStarted>().single()
@@ -211,7 +263,7 @@ class IrohChannelTransportSameConversationSupersessionTest {
         assertEquals(framesBefore, frames.size, "a declined send publishes no error or terminal")
         assertEquals(
             ActiveTurnSteeringOutcome.Unknown("unsupported"),
-            transport.steerActiveTurn(SteeringTarget(AGENT, CONV_1), "second-message", "otid-2"),
+            transport.steerActiveTurn(SteeringTarget(AGENT, CONV_1, "otid-1"), "second-message", "otid-2"),
         )
         withTimeout(3.seconds) { client.secondInputEntered.await() }
         assertEquals(framesBefore, frames.size, "steering emits neither a second turn nor a terminal")
@@ -259,7 +311,6 @@ class IrohChannelTransportSameConversationSupersessionTest {
         firstTurn: RunningTurn,
     ) {
         client.emitStopReason(CONV_1, FIRST_RUN_ID, seq = 2)
-        client.releaseFirstInput.complete(Unit)
         withTimeout(3.seconds) {
             while (frames.filterIsInstance<ServerFrame.TurnDone>().none { it.turnId == firstTurn.id }) {
                 delay(10.milliseconds)
@@ -311,7 +362,7 @@ class IrohChannelTransportSameConversationSupersessionTest {
 
         val firstInputEntered = CompletableDeferred<Unit>()
         val secondInputEntered = CompletableDeferred<Unit>()
-        val releaseFirstInput = CompletableDeferred<Unit>()
+        lateinit var engine: AppServerTurnEngine
         private val inputCount = java.util.concurrent.atomic.AtomicInteger()
 
         val abortCommands = CopyOnWriteArrayList<AppServerCommand.AbortMessage>()
@@ -328,16 +379,22 @@ class IrohChannelTransportSameConversationSupersessionTest {
             )
 
         override suspend fun input(command: AppServerCommand.Input) {
-            if (inputCount.incrementAndGet() == 1) {
-                firstInputEntered.complete(Unit)
-                releaseFirstInput.await()
-            } else {
-                secondInputEntered.complete(Unit)
-            }
+            secondInputEntered.complete(Unit)
         }
 
-        override suspend fun inputAwaitingAcceptance(command: AppServerCommand.Input): AppServerInboundFrame.InputAccepted =
-            inputAccepted ?: throw UnsupportedOperationException("input acceptance unsupported")
+        override suspend fun inputAwaitingAcceptance(command: AppServerCommand.Input): AppServerInboundFrame.InputAccepted {
+            if (inputCount.incrementAndGet() == 1) {
+                firstInputEntered.complete(Unit)
+                return AppServerInboundFrame.InputAccepted(
+                    requestId = requireNotNull(command.requestId),
+                    runtime = command.runtime,
+                    accepted = true,
+                    disposition = "started",
+                )
+            }
+            return inputAccepted?.copy(requestId = requireNotNull(command.requestId))
+                ?: throw UnsupportedOperationException("input acceptance unsupported")
+        }
 
         override suspend fun sync(command: AppServerCommand.Sync): AppServerInboundFrame.SyncResponse =
             error("sync unused")

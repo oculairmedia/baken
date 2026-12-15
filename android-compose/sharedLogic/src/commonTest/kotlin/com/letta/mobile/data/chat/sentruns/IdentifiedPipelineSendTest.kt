@@ -32,12 +32,21 @@ class IdentifiedPipelineSendTest {
         val pipeline = IdentifiedPipelineSend(
             backgroundScope, { "otid-${++sequence}" }, {}, { null },
         ) { _, _, identity ->
+            assertEquals("otid-1", identity.probeOtid())
             assertEquals("otid-1", identity.nextOtid())
             assertEquals("otid-1", identity.nextOtid())
         }
 
         assertEquals(SentMessageId("otid-1"), pipeline.binding(SentRunLedger()).sendIdentified("hello"))
         assertEquals(1, sequence)
+    }
+
+    @Test
+    fun probingAloneDoesNotAcceptAnInput() = runTest {
+        val pipeline = IdentifiedPipelineSend(backgroundScope, { "probe" }, {}, { null }) { _, _, identity ->
+            assertEquals("probe", identity.probeOtid())
+        }
+        assertEquals(null, pipeline.binding(SentRunLedger()).sendIdentified("hello"))
     }
 
     @Test

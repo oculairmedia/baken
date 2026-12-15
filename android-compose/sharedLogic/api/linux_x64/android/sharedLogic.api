@@ -69431,7 +69431,7 @@ public final class com/letta/mobile/data/transport/WsChatBridge {
 	public final fun probeNow ()V
 	public final fun send (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Z)Z
 	public static synthetic fun send$default (Lcom/letta/mobile/data/transport/WsChatBridge;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZILjava/lang/Object;)Z
-	public final fun steerActiveTurn-iqmQdKE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun steerActiveTurn-0Hipx9k (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class com/letta/mobile/data/transport/WsConnectionState {
@@ -70081,14 +70081,16 @@ public abstract interface class com/letta/mobile/data/transport/api/RuntimeTurnE
 }
 
 public final class com/letta/mobile/data/transport/api/SteeringTarget {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/transport/api/SteeringTarget;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/transport/api/SteeringTarget;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/transport/api/SteeringTarget;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/transport/api/SteeringTarget;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/transport/api/SteeringTarget;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/transport/api/SteeringTarget;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgentId ()Ljava/lang/String;
 	public final fun getConversationId ()Ljava/lang/String;
+	public final fun getOwnerMessageId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

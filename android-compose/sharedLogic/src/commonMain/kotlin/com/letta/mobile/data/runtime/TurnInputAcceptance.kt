@@ -344,9 +344,12 @@ internal suspend fun observeQueueProgress(
 ): QueueRemovalDisposition? {
     lease.queuedInput.acknowledgement.awaitBefore(received, ownership)
     val removal = (received.frame as? AppServerInboundFrame.UpdateQueue)?.let(lease.queuedInput::removalIn)
-    if (removal == QueueRemovalDisposition.Dequeued && lease.queuedInput.markStarted()) {
-        leaveQueued(lease, "update_queue")
-        onDequeued()
+    if (removal == QueueRemovalDisposition.Dequeued) {
+        // A dequeue can beat the queued acknowledgement, in which case there is no queued phase to leave.
+        val wasQueued = lease.queuedInput.markStarted()
+        if (wasQueued) leaveQueued(lease, "update_queue")
+        lease.slot.runBinding.noteInputStarted(lease.token)
+        if (wasQueued) onDequeued()
     }
     return removal
 }
@@ -403,6 +406,7 @@ internal class TurnInputSender(
         val fields = durable.delivery.fieldsFor(client.serverInfo.value, command)
         val acceptance = confirmedOrUnconfirmed(sendResumably(input.withDurableFields(fields), fields, lease), lease)
         val failure = acceptance.recordAndFailure(command.conversationId)
+        if (acceptance == InputAcceptance.Started) lease.slot.runBinding.noteInputStarted(lease.token)
         // letta-mobile-qygvv.12: before the queued draft, so a relaying node acks before it forwards.
         reportInputAcknowledgement(acceptance.toAcknowledgement())
         if (acceptance == InputAcceptance.Queued) enterQueued(command, lease, emit)

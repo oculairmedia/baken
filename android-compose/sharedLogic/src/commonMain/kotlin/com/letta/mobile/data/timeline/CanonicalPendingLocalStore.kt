@@ -10,6 +10,7 @@ import com.letta.mobile.data.timeline.api.OUTBOX_MAX_BYTES
 import com.letta.mobile.data.timeline.api.confirmOutboxEcho
 import com.letta.mobile.data.timeline.api.OutboxTransition
 import com.letta.mobile.data.timeline.api.OutboxTransitions
+import com.letta.mobile.data.timeline.api.PendingSendReservation
 import com.letta.mobile.data.timeline.api.readOutbox
 import com.letta.mobile.data.timeline.api.replacing
 import com.letta.mobile.data.timeline.api.toOutboxEntry
@@ -88,6 +89,10 @@ class CanonicalPendingLocalStore(
         val reservation = reserve(scope, record)
         var accepted = false
         try {
+            if (accept is PendingSendReservation) {
+                val held = reservation ?: return false
+                accept.capture { event -> release(scope, held, event) }
+            }
             accepted = accept()
         } finally {
             // Runs for a refusal and for a throw alike; a throw still propagates unchanged.
@@ -125,14 +130,23 @@ class CanonicalPendingLocalStore(
             existing to dispatched
         }
 
-    /** Undoes [reservation] only while the entry is still exactly what it wrote. */
-    private suspend fun release(scope: TimelineScope, reservation: Pair<OutboxEntry?, OutboxEntry>?) {
+    /** Restore a refusal or record uncertain delivery only while the exact reservation remains. */
+    private suspend fun release(
+        scope: TimelineScope,
+        reservation: Pair<OutboxEntry?, OutboxEntry>?,
+        outcome: OutboxEvent = OutboxEvent.TransportRejected,
+    ) {
         val (before, written) = reservation ?: return
         store.transaction(scope) {
-            val previous = readOutbox(timelineCurrentTimeMillis())
+            val now = timelineCurrentTimeMillis()
+            val previous = readOutbox(now)
             if (previous.none { it == written }) return@transaction
-            val restored = when (before) {
-                null -> previous.filterNot { it.otid == written.otid }
+            val restored = when {
+                outcome == OutboxEvent.Disconnected -> {
+                    val unknown = written.after(listOf(outcome), now) ?: return@transaction
+                    previous.replacing(written.otid, unknown)
+                }
+                before == null -> previous.filterNot { it.otid == written.otid }
                 else -> previous.replacing(written.otid, before)
             }
             commit(restored)

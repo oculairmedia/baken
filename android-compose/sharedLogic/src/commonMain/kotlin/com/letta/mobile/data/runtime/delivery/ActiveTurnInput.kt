@@ -11,7 +11,7 @@ internal sealed interface ActiveTurnInputSubmission {
     /** The input was not sent because this engine no longer owns the requested active turn. */
     data class NotActive(val reason: String) : ActiveTurnInputSubmission
 
-    /** The server refused the input, or delivery could not be confirmed. */
+    /** The server explicitly refused the input. */
     data class Rejected(val failure: InputAcceptance.Failure) : ActiveTurnInputSubmission
 }
 
@@ -22,6 +22,8 @@ internal data class ActiveTurnInputTarget(
     val leaseToken: Long,
     val connectionGeneration: Long,
     val actingUserId: String?,
+    /** Original client message id that acquired the lease, retained through server run promotion. */
+    val ownerMessage: String,
 )
 
 internal fun InputAcceptance.toActiveTurnSubmission(): ActiveTurnInputSubmission = when (this) {

@@ -1,6 +1,9 @@
 package com.letta.mobile.data.session
 
 import com.letta.mobile.data.timeline.RecentMessagesReconcileOutcome
+import com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome
+import com.letta.mobile.data.transport.api.IChannelTransport
+import com.letta.mobile.data.transport.api.SteeringTarget
 import com.letta.mobile.testutil.FakeChannelTransport
 import io.mockk.every
 import io.mockk.mockk
@@ -9,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,7 +32,7 @@ import org.junit.Test
  */
 class SessionScopedChannelTransportOwnershipTest {
 
-    private fun wrapperOver(fake: FakeChannelTransport): SessionScopedChannelTransport {
+    private fun wrapperOver(fake: IChannelTransport): SessionScopedChannelTransport {
         val graph = mockk<SessionGraph>(relaxed = true)
         every { graph.channelTransport } returns fake
         val sessionManager = mockk<SessionManager>(relaxed = true)
@@ -41,6 +45,26 @@ class SessionScopedChannelTransportOwnershipTest {
                 RecentMessagesReconcileOutcome.Applied(0)
             },
         )
+    }
+
+    @Test
+    fun `steering passes the captured owner and uncertain result through the live session once`() = runTest {
+        val calls = mutableListOf<Triple<SteeringTarget, String, String>>()
+        val unknown = ActiveTurnSteeringOutcome.Unknown("connection_lost")
+        val transport = object : IChannelTransport by FakeChannelTransport() {
+            override suspend fun steerActiveTurn(
+                target: SteeringTarget,
+                text: String,
+                otid: String,
+            ): ActiveTurnSteeringOutcome {
+                calls += Triple(target, text, otid)
+                return unknown
+            }
+        }
+        val target = SteeringTarget("agent-a", "conv-a", "original")
+        val wrapper = wrapperOver(transport)
+        assertEquals(unknown, wrapper.steerActiveTurn(target, "follow-up", "otid-2"))
+        assertEquals(listOf(Triple(target, "follow-up", "otid-2")), calls)
     }
 
     @Test
