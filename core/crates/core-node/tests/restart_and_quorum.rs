@@ -15,7 +15,8 @@ use core_carrier::in_process::InProcessNetwork;
 use core_carrier::{NodeAddr, VerifiedPeer};
 use core_log::{AgentLog, Incoming, Pos, SignedEntry};
 use core_membership::{
-    CatalogRoot, MembershipLog, MembershipView, Op, OpHeader, OpId, OpPayload, Preset, SignedOp,
+    Capability, CatalogRoot, MembershipLog, MembershipView, Op, OpHeader, OpId, OpPayload, Preset,
+    SignedOp,
 };
 use core_node::{
     AgentRuntime, AppServerEndpoint, Node, NodeConfig, NodeError, Quiesce, RuntimeError,
@@ -333,7 +334,7 @@ fn fixture() -> FixtureStore {
     FixtureStore::from_json(&fixture)
 }
 
-/// Node 1 creates the agent over the fixture store and holds it.
+/// The chosen node creates the agent over the fixture store and holds it.
 async fn create_on(a: &TestNode, store: &FixtureStore) -> AgentId {
     let agent = AgentId::new(store.agent.clone());
     store.write(&Gitoxide, &a.backend).expect("fixture store");
@@ -371,6 +372,91 @@ async fn a_create_whose_runtime_did_not_start_is_finished_by_creating_again() {
     let again = a.node.create_agent(&agent).await;
     assert!(matches!(again, Err(NodeError::Refused(_))), "{again:?}");
     a.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn losing_execution_stops_the_only_holder_even_when_placement_disappears() {
+    let subject = id(2);
+    let execute = Capability::new(Capability::NODE_EXECUTE).expect("capability");
+    for change in [
+        OpPayload::Revoke {
+            subject,
+            reason: None,
+        },
+        OpPayload::Grant {
+            subject,
+            caps_add: BTreeSet::new(),
+            caps_remove: BTreeSet::from([execute]),
+        },
+    ] {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let cluster = Cluster::new(temp.path(), None);
+        let node = cluster.start(2, None).await;
+        let agent = create_on(&node, &fixture()).await;
+        let holder = node.node.agent(&agent);
+        let before = record(&node, &agent).expect("sole holder");
+        assert_eq!(before.epoch.claimant, subject);
+        assert_eq!(node.node.gate(&agent).expect("gate"), Gate::Active);
+
+        let remains_member = matches!(change, OpPayload::Grant { .. });
+        let removal = op(
+            change,
+            BTreeSet::from([cluster.ops.last().expect("head").id()]),
+            Some(cluster.constellation),
+            4,
+        );
+        if remains_member {
+            // No actor command accompanies this direct update.
+            assert!(
+                node.node
+                    .membership()
+                    .insert([removal])
+                    .expect("remove execution")
+            );
+        } else {
+            assert!(
+                node.node
+                    .add_membership_ops(vec![removal])
+                    .await
+                    .expect("revoke")
+            );
+        }
+        let view = node.node.membership().view();
+        assert_eq!(view.is_member(&subject), remains_member);
+        assert!(!view.has_capability(&subject, Capability::NODE_EXECUTE));
+        assert_eq!(node.node.placement(&agent).expect("placement"), None);
+        assert_eq!(node.node.gate(&agent).expect("gate"), Gate::Placeless);
+
+        // No host command should be needed to stop the runtime and its watcher.
+        eventually("revoked holder to stop", || {
+            node.host
+                .calls
+                .lock()
+                .expect("calls")
+                .iter()
+                .any(|call| call.starts_with("stop "))
+        })
+        .await;
+        assert!(holder.checkpoint().await.is_err());
+        assert_eq!(
+            *node.host.calls.lock().expect("calls"),
+            [
+                format!("start {}", agent.as_str()),
+                format!("abort {}", agent.as_str()),
+                format!("stop {}", agent.as_str())
+            ]
+        );
+        let segment = node
+            .store
+            .read(|txn| txn.segment(&holder.log_id(), &before.epoch))
+            .expect("segment")
+            .expect("old log retained");
+        assert_eq!(
+            (segment.head_seq, segment.head_hash),
+            (before.tip.seq, before.tip.hash)
+        );
+        node.node.shutdown().await;
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

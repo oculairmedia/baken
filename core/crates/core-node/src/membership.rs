@@ -1,7 +1,7 @@
 //! The node's membership: the signed op log it holds, the view evaluated from it, the claim judge
 //! over the current view, and the access query the carrier's hook asks.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
@@ -57,6 +57,9 @@ pub struct Received {
 
 /// The membership state of one node.
 pub struct Membership {
+    // Order local writer transactions with the whole insert, from persistence
+    // through watch publication. Neither side takes this lock inside the store.
+    updates: RwLock<()>,
     log: Mutex<MembershipLog>,
     view: watch::Sender<Arc<MembershipView>>,
     persist: Option<Persist>,
@@ -68,7 +71,7 @@ impl std::fmt::Debug for Membership {
             .field("log", &self.log)
             .field("view", &self.view)
             .field("persistent", &self.persist.is_some())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -110,6 +113,7 @@ impl Membership {
     fn with_log(log: MembershipLog, persist: Option<Persist>) -> Self {
         let view = Arc::new(log.evaluate().view);
         Self {
+            updates: RwLock::new(()),
             log: Mutex::new(log),
             view: watch::Sender::new(view),
             persist,
@@ -124,6 +128,12 @@ impl Membership {
     #[must_use]
     pub fn view(&self) -> Arc<MembershipView> {
         Arc::clone(&self.view.borrow())
+    }
+
+    /// Keep the published view current for one synchronous local writer transaction.
+    pub(crate) fn while_current<T>(&self, action: impl FnOnce(&MembershipView) -> T) -> T {
+        let _read = self.updates.read().unwrap_or_else(PoisonError::into_inner);
+        action(&self.view())
     }
 
     /// Changes of the view.
@@ -179,6 +189,7 @@ impl Membership {
     /// never received, so inserting them again retries the write. The caller decides how to
     /// retry: an op signed on this node has no other source.
     pub fn insert(&self, ops: impl IntoIterator<Item = SignedOp>) -> Result<bool, WriteFailed> {
+        let _update = self.updates.write().unwrap_or_else(PoisonError::into_inner);
         let mut log = self.log();
         let mut fresh = false;
         let mut failed = None;
@@ -385,6 +396,44 @@ mod tests {
         let mut expected = vec![genesis.id(), add.id()];
         expected.sort();
         assert_eq!(ids, expected);
+    }
+
+    #[test]
+    fn a_writer_waiting_on_a_persisted_revoke_observes_its_published_view() {
+        use std::sync::mpsc::channel;
+        use std::time::Duration;
+
+        let (genesis, add) = genesis_and_add();
+        let subject = key(2).node_id();
+        let revoke = op(
+            OpPayload::Revoke {
+                subject,
+                reason: None,
+            },
+            BTreeSet::from([add.id()]),
+            Some(genesis.id()),
+        );
+        let store = Arc::new(MemoryStore::default());
+        let members = Membership::open(genesis.id(), [genesis, add], store).expect("open");
+        // Pause the insert after the first op is persisted, before publishing
+        // the batch. The previous view must no longer admit a new write.
+        let (persisted, saved) = channel();
+        let (resume, paused) = channel();
+        let tail = std::iter::from_fn(move || {
+            persisted.send(()).expect("announce write");
+            paused.recv_timeout(Duration::from_secs(5)).expect("resume");
+            None
+        });
+        std::thread::scope(|scope| {
+            let update = scope.spawn(|| members.insert(std::iter::once(revoke).chain(tail)));
+            saved.recv_timeout(Duration::from_secs(5)).expect("persist");
+            assert!(members.view().is_member(&subject));
+            assert!(members.updates.try_read().is_err());
+            let writer = scope.spawn(|| members.while_current(|view| view.is_member(&subject)));
+            resume.send(()).expect("publish");
+            assert!(update.join().expect("insert").expect("revoke"));
+            assert!(!writer.join().expect("writer"));
+        });
     }
 
     #[test]
