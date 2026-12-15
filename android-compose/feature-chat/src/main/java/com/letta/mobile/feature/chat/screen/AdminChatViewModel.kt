@@ -766,7 +766,10 @@ internal class AdminChatViewModel @Inject constructor(
             if (!force && sameSelection && !fresh) {
                 return
             }
-            stopTimelineObserverLocked()
+            val retained = openingPresentation(_pagingPresentation.value, conversationId)
+            // The old lease remains visible until replacement, but must not outlive this handoff.
+            val retainedJob = canonicalPresentationJob.takeIf { retained != null }
+            if (retained == null) stopTimelineObserverLocked()
             bindActiveTurn(null, conversationId)
             val capturedRuntime = selectedRuntime
             val hostOpen = pagingHost.openCanonical
@@ -782,7 +785,7 @@ internal class AdminChatViewModel @Inject constructor(
                     startTimelineObserver(conversationId)
                 },
             )
-            _pagingPresentation.value = status()
+            if (retained == null) _pagingPresentation.value = status()
             val presentationJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
                 try {
                     val viewport = canonicalViewports[conversationId]
@@ -797,6 +800,7 @@ internal class AdminChatViewModel @Inject constructor(
                         if (canonicalRoute != route) return@launch
                         bindActiveTurn(presentation, conversationId)
                         presentation.hasBoundRoute = true
+                        presentation.conversationId = conversationId
                         presentation.routeTarget = target
                         presentation.viewport = if (target == null) viewport else null
                         presentation.saveViewport = { if (_pagingPresentation.value === presentation) canonicalViewports[conversationId] = it }
@@ -809,6 +813,7 @@ internal class AdminChatViewModel @Inject constructor(
                             }
                         }
                         _pagingPresentation.value = presentation
+                        retainedJob?.cancelAndJoin()
                         kotlinx.coroutines.awaitCancellation()
                     } finally {
                         presentation.close()
@@ -817,6 +822,10 @@ internal class AdminChatViewModel @Inject constructor(
                     throw cancelled
                 } catch (failure: Exception) {
                     if (canonicalRoute == route) _pagingPresentation.value = status(failure.message ?: "Could not open conversation")
+                } finally {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                        retainedJob?.cancelAndJoin()
+                    }
                 }
             }
             canonicalPresentationJob = presentationJob

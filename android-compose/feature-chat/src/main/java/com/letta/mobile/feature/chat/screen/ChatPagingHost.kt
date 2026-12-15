@@ -69,6 +69,11 @@ class ChatPagingPresentation(
      */
     val canonical: com.letta.mobile.data.timeline.CanonicalTimelinePresentation? = null,
 ) {
+    /**
+     * The conversation this UI lease belongs to. An opening handoff can retain it only for this
+     * exact conversation; otherwise a fast route change could show a different transcript.
+     */
+    internal var conversationId: String? = null
     /** Session-owned turn; presentation disposal must never clear or retire it. */
     var activeTurnCoordinator: com.letta.mobile.data.presence.ActiveTurnCoordinator? = null
     /** Exact-turn abort supplied by the same captured session, returning transport acceptance. */
