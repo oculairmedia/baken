@@ -15,7 +15,7 @@ use core_placement::feed::{
     feed_epoch,
 };
 use core_proto::Epoch;
-use core_sim::model::{LOG_ALPN, PLACE_ALPN};
+use core_sim::model::{LOG_ALPN, PLACE_ALPN, REDIAL_MS};
 use core_sim::{MovePoint, NodeSpec, Policy, Refusal, Sim, run};
 use core_store::{EntryHash, PayloadState, PlacementState, Store};
 
@@ -121,6 +121,60 @@ fn s01_join_and_replicate() {
         sim.quiesce().await;
         assert_eq!(sim.entry_count(2, AGENT), 1 + 5 * 2 + 5 * 3 * 2);
         assert_eq!(sim.view(1), sim.view(2));
+    });
+}
+
+#[test]
+fn background_phones_keep_live_sessions_and_membership_then_redial_on_resume() {
+    let specs = [NodeSpec::phone(1), NodeSpec::phone(2)];
+    run(1201, &specs, 1, |sim| async move {
+        members(&sim, &[2], &manual());
+        sim.create_agent(1, AGENT).expect("genesis");
+        sim.advance(2 * REDIAL_MS).await;
+        assert_eq!(sim.entry_count(2, AGENT), 1);
+
+        // Either peer can dial. Put both in the background before breaking their link.
+        sim.set_foreground(1, false);
+        sim.set_foreground(2, false);
+        sim.turn(1, AGENT, CONV, 1).expect("live turn");
+        sim.advance(REDIAL_MS / 2).await;
+        let live = line_hashes(&sim, 2);
+        assert!(live.len() > 1);
+        assert_eq!(live, line_hashes(&sim, 1));
+
+        sim.sever(1, 2);
+        sim.advance(REDIAL_MS / 2).await;
+        let previous = sim.view(2);
+        sim.policy(1, &fast()).expect("membership update");
+        sim.turn(1, AGENT, CONV, 1).expect("offline turn");
+        sim.advance(3 * REDIAL_MS).await;
+        assert_ne!(previous, sim.view(2));
+        assert_eq!(sim.view(1), sim.view(2));
+        assert_ne!(live, line_hashes(&sim, 1));
+        assert_eq!(live, line_hashes(&sim, 2), "phone redial is deferred");
+
+        sim.set_foreground(2, true);
+        sim.advance(REDIAL_MS / 2).await;
+        assert_eq!(line_hashes(&sim, 2), line_hashes(&sim, 1));
+    });
+}
+
+#[test]
+fn background_desktop_redials_a_background_phone_at_normal_cadence() {
+    let specs = [NodeSpec::desktop(1), NodeSpec::phone(2)];
+    run(1202, &specs, 1, |sim| async move {
+        members(&sim, &[2], &manual());
+        sim.create_agent(1, AGENT).expect("genesis");
+        sim.advance(2 * REDIAL_MS).await;
+        assert_eq!(sim.entry_count(2, AGENT), 1);
+        sim.set_foreground(1, false);
+        sim.set_foreground(2, false);
+        sim.sever(1, 2);
+        sim.advance(REDIAL_MS / 2).await;
+        sim.turn(1, AGENT, CONV, 1).expect("offline turn");
+        sim.advance(2 * REDIAL_MS).await;
+        assert!(sim.entry_count(2, AGENT) > 1);
+        assert_eq!(line_hashes(&sim, 2), line_hashes(&sim, 1));
     });
 }
 

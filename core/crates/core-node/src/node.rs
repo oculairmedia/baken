@@ -704,7 +704,7 @@ impl<S: Store + 'static> Node<S> {
             blobs: Blobs::new(),
             actors: Mutex::new(BTreeMap::new()),
             peers: Mutex::new(BTreeMap::new()),
-            activity: crate::LinkActivity::new(),
+            activity: crate::LinkActivity::default(),
             heard: Mutex::new(BTreeMap::new()),
             dial_failures: Mutex::new(BTreeMap::new()),
             moves: Mutex::new(BTreeMap::new()),
@@ -817,7 +817,6 @@ impl<S: Store + 'static> Node<S> {
                         .build()
                 };
                 let mut delays = schedule();
-                let mut activity = dialer.activity.subscribe();
                 loop {
                     let members = dialer.membership.view();
                     if members.admission(&peer.id) == Admission::Refused
@@ -830,7 +829,7 @@ impl<S: Store + 'static> Node<S> {
                     }
                     let delay = delays.next().unwrap_or(Duration::from_secs(30));
                     if dialer.config.class == NodeClass::Phone {
-                        crate::redial::wait(delay, &mut activity).await;
+                        dialer.activity.wait_for_redial(delay).await;
                     } else {
                         tokio::time::sleep(delay).await;
                     }

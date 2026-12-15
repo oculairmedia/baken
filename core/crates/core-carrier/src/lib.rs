@@ -27,6 +27,7 @@ mod frame;
 mod identity;
 pub mod in_process;
 mod link;
+mod redial;
 mod router;
 mod stream;
 
@@ -42,5 +43,6 @@ pub use link::{
     AcceptedLink, CallLane, CallSource, Carrier, DialedLink, FrameSink, FrameSource, InboundSource,
     Link, LinkControl, PeerLink,
 };
+pub use redial::LinkActivity;
 pub use router::{ProtocolHandler, Protocols, ProtocolsBuilder};
 pub use stream::{ByteStream, StreamHandler, StreamLink};
