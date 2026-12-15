@@ -293,6 +293,9 @@ class SessionScopedChannelTransport internal constructor(
     private val current: IChannelTransport
         get() = sessionManager.current.channelTransport
 
+    private val bound: IChannelTransport?
+        get() = sessionManager.current.takeIf(sessionManager::isBound)?.channelTransport
+
     // dir4k (z5vfy PR-2): authoritative active-turn ownership must pass THROUGH
     // the session-scoped wrapper to the live transport. Without this override the
     // wrapper inherited IChannelTransport's default (false), swallowing the real
@@ -319,7 +322,13 @@ class SessionScopedChannelTransport internal constructor(
         get() = current.hostNodeId
 
     override suspend fun connect(baseShimUrl: String, token: String, deviceId: String, clientVersion: String): Unit =
-        sessionManager.withCurrentSession { it.channelTransport.connect(baseShimUrl, token, deviceId, clientVersion) }
+        sessionManager.withBoundSession { graph ->
+            val captured = graph.capturedConfig
+            require(captured != null && captured.serverUrl == baseShimUrl && captured.accessToken.orEmpty() == token) {
+                "Connection request does not match the selected backend"
+            }
+            graph.channelTransport.connect(baseShimUrl, token, deviceId, clientVersion)
+        }
 
     override fun send(
         agentId: String,
@@ -328,25 +337,34 @@ class SessionScopedChannelTransport internal constructor(
         otid: String?,
         contentParts: JsonArray?,
         startNewConversation: Boolean,
-    ): Boolean = current.send(agentId, conversationId, text, otid, contentParts, startNewConversation)
+    ): Boolean = bound?.send(agentId, conversationId, text, otid, contentParts, startNewConversation) ?: false
 
     override fun cancel(conversationId: String): kotlinx.coroutines.Deferred<com.letta.mobile.data.transport.api.TurnStopOutcome>? =
-        current.cancel(conversationId)
-    override fun bye(): Boolean = current.bye()
-    override fun subscribe(runId: String, cursor: Long): Boolean = current.subscribe(runId, cursor)
+        bound?.cancel(conversationId)
+    override fun bye(): Boolean = bound?.bye() ?: false
+    override fun subscribe(runId: String, cursor: Long): Boolean = bound?.subscribe(runId, cursor) ?: false
     override suspend fun adminRpc(method: String, path: String, body: String?): com.letta.mobile.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse =
-        sessionManager.withCurrentSession { it.channelTransport.adminRpc(method, path, body) }
+        sessionManager.withBoundSession { it.channelTransport.adminRpc(method, path, body) }
     override fun adminRpcStream(
         method: String,
         params: kotlinx.serialization.json.JsonObject,
-    ): kotlinx.coroutines.flow.Flow<kotlinx.serialization.json.JsonObject> = current.adminRpcStream(method, params)
+    ): kotlinx.coroutines.flow.Flow<kotlinx.serialization.json.JsonObject> {
+        val graph = sessionManager.current
+        return flow {
+            sessionManager.requireBound(graph)
+            graph.channelTransport.adminRpcStream(method, params).collect { frame ->
+                sessionManager.requireBound(graph)
+                emit(frame)
+            }
+        }
+    }
     override suspend fun disconnect(): Unit = sessionManager.withCurrentSession { it.channelTransport.disconnect() }
 
     override suspend fun sendCronList(
         agentId: String?,
         conversationId: String?,
         timeoutMs: Long,
-    ): ServerFrame.CronListResponse = sessionManager.withCurrentSession { it.channelTransport.sendCronList(agentId, conversationId, timeoutMs) }
+    ): ServerFrame.CronListResponse = sessionManager.withBoundSession { it.channelTransport.sendCronList(agentId, conversationId, timeoutMs) }
 
     override suspend fun sendCronAdd(
         agentId: String,
@@ -360,27 +378,27 @@ class SessionScopedChannelTransport internal constructor(
         timezone: String?,
         conversationId: String?,
         timeoutMs: Long,
-    ): ServerFrame.CronAddResponse = sessionManager.withCurrentSession { it.channelTransport.sendCronAdd(
+    ): ServerFrame.CronAddResponse = sessionManager.withBoundSession { it.channelTransport.sendCronAdd(
         agentId, name, description, prompt, recurring, cron, every, at, timezone, conversationId, timeoutMs,
     ) }
 
     override suspend fun sendCronGet(taskId: String, timeoutMs: Long): ServerFrame.CronGetResponse =
-        sessionManager.withCurrentSession { it.channelTransport.sendCronGet(taskId, timeoutMs) }
+        sessionManager.withBoundSession { it.channelTransport.sendCronGet(taskId, timeoutMs) }
 
     override suspend fun sendCronDelete(taskId: String, timeoutMs: Long): ServerFrame.CronDeleteResponse =
-        sessionManager.withCurrentSession { it.channelTransport.sendCronDelete(taskId, timeoutMs) }
+        sessionManager.withBoundSession { it.channelTransport.sendCronDelete(taskId, timeoutMs) }
 
     override suspend fun sendCronDeleteAll(agentId: String, timeoutMs: Long): ServerFrame.CronDeleteAllResponse =
-        sessionManager.withCurrentSession { it.channelTransport.sendCronDeleteAll(agentId, timeoutMs) }
+        sessionManager.withBoundSession { it.channelTransport.sendCronDeleteAll(agentId, timeoutMs) }
 
     override suspend fun sendSubagentList(all: Boolean, timeoutMs: Long): ServerFrame.SubagentListResponse =
-        sessionManager.withCurrentSession { it.channelTransport.sendSubagentList(all, timeoutMs) }
+        sessionManager.withBoundSession { it.channelTransport.sendSubagentList(all, timeoutMs) }
 
     override suspend fun sendSubagentListForScope(
         scope: SubagentParentScope,
         all: Boolean,
         timeoutMs: Long,
-    ): ServerFrame.SubagentListResponse = sessionManager.withCurrentSession {
+    ): ServerFrame.SubagentListResponse = sessionManager.withBoundSession {
         it.channelTransport.sendSubagentListFor(scope, all, timeoutMs)
     }
 
@@ -388,7 +406,7 @@ class SessionScopedChannelTransport internal constructor(
         current.receivesSubagentPushesFor(scope)
 
     override suspend fun sendSubagentTodos(toolCallId: String, timeoutMs: Long): ServerFrame.SubagentTodosResponse =
-        sessionManager.withCurrentSession { it.channelTransport.sendSubagentTodos(toolCallId, timeoutMs) }
+        sessionManager.withBoundSession { it.channelTransport.sendSubagentTodos(toolCallId, timeoutMs) }
 
     fun close() {
         proxyScope.cancel()
