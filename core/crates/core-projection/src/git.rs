@@ -98,6 +98,30 @@ pub trait GitBackend: Send + Sync {
         known: &dyn Fn(&[u8]) -> bool,
     ) -> Result<Vec<GitObject>, GitError>;
 
+    /// Visits the same objects, allowing the exporter to release each body after staging.
+    /// Backends can override this to traverse incrementally. Returns true if a body exceeded
+    /// the limit and traversal stopped. The caller must then discard the entire repository.
+    ///
+    /// # Errors
+    ///
+    /// An unreadable object or a failure reported by the visitor.
+    fn visit_objects_since(
+        &self,
+        dir: &Path,
+        tips: &[Vec<u8>],
+        known: &dyn Fn(&[u8]) -> bool,
+        limit: u64,
+        visit: &mut dyn FnMut(GitObject) -> Result<(), GitError>,
+    ) -> Result<bool, GitError> {
+        for object in self.objects_since(dir, tips, known)? {
+            if object.content.len() as u64 > limit {
+                return Ok(true);
+            }
+            visit(object)?;
+        }
+        Ok(false)
+    }
+
     /// Creates an empty repository at `dir` with the node-local configuration.
     ///
     /// # Errors

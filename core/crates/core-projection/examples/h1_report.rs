@@ -19,10 +19,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use core_log::payload::Payload;
+use core_projection::exporter::StreamingExporter;
 use core_projection::exporter::orphan_findings;
 use core_projection::layout::{AGENTS_DIR, agent_of_record};
 use core_projection::lint::SecretScanner;
-use core_projection::{Gitoxide, PART_BYTES, StoreExporter};
+use core_projection::{Gitoxide, PART_BYTES, ProjectionError};
 
 /// What the report adds up over every agent.
 #[derive(Default)]
@@ -36,13 +37,16 @@ struct Report {
 }
 
 impl Report {
-    /// Adds one agent's export: its payload sizes and its findings.
-    fn add(&mut self, payloads: &[Payload], findings: &[String]) {
-        self.payloads += payloads.len();
-        self.largest = payloads
-            .iter()
-            .map(content_len)
-            .fold(self.largest, usize::max);
+    fn scan(&mut self, exporter: &mut StreamingExporter<Gitoxide>) -> Result<(), ProjectionError> {
+        let mut batch = exporter.scan()?;
+        for item in batch.payloads()? {
+            self.largest = self.largest.max(content_len(&item?));
+            self.payloads += 1;
+        }
+        Ok(())
+    }
+
+    fn add_findings(&mut self, findings: &[String]) {
         for finding in findings {
             let kind = finding.split(':').next().unwrap_or_default().to_owned();
             if matches!(kind.as_str(), "U" | "E8" | "O") {
@@ -89,7 +93,7 @@ fn main() -> ExitCode {
         ..Report::default()
     };
     match orphan_findings(&root) {
-        Ok(findings) => report.add(&[], &findings),
+        Ok(findings) => report.add_findings(&findings),
         Err(error) => {
             eprintln!("conversation audit failed: {error}");
             report.failed += 1;
@@ -108,17 +112,14 @@ fn main() -> ExitCode {
 
 /// Exports `agent` and adds it to `report`; with `all`, prints its findings.
 fn report_agent(root: &Path, agent: &str, all: bool, report: &mut Report) {
-    let mut exporter = StoreExporter::new(root, Gitoxide, agent, SecretScanner::default());
-    let batch = match exporter.scan() {
-        Ok(batch) => batch,
-        Err(error) => {
-            eprintln!("{agent}: scan failed: {error}");
-            report.failed += 1;
-            return;
-        }
-    };
+    let mut exporter = StreamingExporter::new(root, Gitoxide, agent, SecretScanner::default());
+    if let Err(error) = report.scan(&mut exporter) {
+        eprintln!("{agent}: scan failed: {error}");
+        report.failed += 1;
+        return;
+    }
     let findings = exporter.findings();
-    report.add(&batch.payloads, &findings);
+    report.add_findings(&findings);
     if all && !findings.is_empty() {
         println!("{agent}:\n  {}", findings.join("\n  "));
     }

@@ -27,6 +27,15 @@ pub const REFLECTION_SETTINGS_DIR: &str = "reflection-settings";
 /// The directory of per-agent metadata Meridian keeps for the App Server.
 pub const AGENT_METADATA_DIR: &str = "meridian/agent-metadata";
 
+/// A transcript is a direct child of a conversation. A blob may share its filename.
+pub(crate) fn is_transcript(path: &str) -> bool {
+    let mut parts = path.split('/');
+    matches!(
+        (parts.next(), parts.next(), parts.next(), parts.next()),
+        (Some(CONVERSATIONS_DIR), Some(_), Some(TRANSCRIPT), None)
+    )
+}
+
 /// What a backend path is, for the exporter and the watcher.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PathClass {

@@ -13,13 +13,18 @@ testing = []
 
 [dependencies]
 base64.workspace = true
+blake3.workspace = true
 core-log.workspace = true
 core-proto.workspace = true
 gix.workspace = true
 hex.workspace = true
 notify-debouncer-mini.workspace = true
 regex.workspace = true
+regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "dfa-build", "dfa-search", "unicode-perl"] }
+serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 walkdir.workspace = true
 
@@ -28,8 +33,6 @@ core-projection = { path = ".", features = ["testing"] }
 core-store.workspace = true
 core-testkit.workspace = true
 proptest.workspace = true
-serde.workspace = true
-tempfile.workspace = true
 
 [lints]
 workspace = true

@@ -458,6 +458,9 @@ fn an_object_over_the_part_size_blocks_its_repository() {
     let agent = "agent-a";
     let repo = format!("memfs/{agent}/memory");
     let mut files = std::collections::BTreeMap::new();
+    // Force one object batch to be staged before the last blob exceeds the limit.
+    files.insert("a.md".to_owned(), "a".repeat(PART_BYTES / 2 + 1));
+    files.insert("b.md".to_owned(), "b".repeat(PART_BYTES / 2 + 1));
     files.insert("big.md".to_owned(), "z".repeat(PART_BYTES + 1));
     commit(
         &Gitoxide,
@@ -546,4 +549,40 @@ fn a_rescan_does_not_keep_the_previous_owner_of_a_named_conversation() {
             .iter()
             .any(|p| matches!(p, Payload::FilePut { .. } | Payload::FileAppend { .. }))
     );
+}
+
+#[test]
+fn a_late_secret_straddling_parts_discards_the_entire_file_and_can_be_retried() {
+    let temp = tempfile::tempdir().expect("backend");
+    let root = temp.path();
+    let path = transcript_of("agent-a");
+    let mut body = b"Authorization:".to_vec();
+    body.resize(PART_BYTES - 1, b' ');
+    body.extend_from_slice(b"\nBearer abcdefgh\n");
+    write_file(root, &path, &body).expect("transcript");
+    let mut holder = exporter(root, "agent-a");
+    let batch = holder.scan().expect("blocked scan");
+    assert!(batch.is_empty());
+    assert_eq!(batch.blocked[0].rule, "secret_pattern");
+    assert!(holder.checkpoint(vec![], "x").manifest.is_empty());
+    write_file(root, &path, b"safe\n").expect("repair");
+    let retry = holder.scan().expect("retry");
+    assert_eq!(
+        retry.payloads,
+        vec![Payload::file_put(&path, b"safe\n".to_vec(), false)]
+    );
+    assert!(holder.findings().is_empty());
+}
+
+#[test]
+fn orphan_audit_ignores_non_directories_and_unknown_keys() {
+    let temp = tempfile::tempdir().expect("backend");
+    let conversations = temp.path().join("conversations");
+    std::fs::create_dir_all(conversations.join("!invalid!")).expect("unknown key");
+    let default = ConversationKey::Default {
+        agent: "orphan".into(),
+    }
+    .dir_name();
+    std::fs::write(conversations.join(default), b"not a directory").expect("plain file");
+    assert!(orphan_findings(temp.path()).expect("audit").is_empty());
 }

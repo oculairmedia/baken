@@ -33,8 +33,9 @@ use core_placement::pipeline::{
 };
 use core_placement::voter::{CastError, ClaimRequest, Tally, VoterView, cast_vote};
 use core_placement::{PlaceMessage, PlacementRecord, SignedVote, SourceRecovery, TargetRecovery};
+use core_projection::exporter::StreamingExporter;
 use core_projection::lint::SecretScanner;
-use core_projection::{BackendWatcher, Gitoxide, Materialized, StoreExporter, diff_lines};
+use core_projection::{BackendWatcher, Gitoxide, Materialized, diff_lines};
 use core_proto::{AgentId, ConversationId, Epoch};
 use core_store::{BindingKey, EntryHash, FeedRow, LogId, PayloadState, Store};
 use tokio::sync::{mpsc, oneshot};
@@ -218,7 +219,7 @@ pub(crate) fn spawn<S: Store + 'static>(inner: Arc<Inner<S>>, log_id: LogId) -> 
 }
 
 struct Holder {
-    exporter: StoreExporter<Gitoxide>,
+    exporter: StreamingExporter<Gitoxide>,
     epoch: Epoch,
     feed_heads: BTreeMap<ConversationId, u64>,
     since_checkpoint: u64,
@@ -465,7 +466,7 @@ impl<S: Store + 'static> Actor<S> {
                 let backend = &inner.config.backend_dir;
                 target_projection::ensure_dir(backend)
                     .map_err(|e| NodeError::Refused(e.to_string()))?;
-                let mut exporter = StoreExporter::new(
+                let mut exporter = StreamingExporter::new(
                     backend,
                     Gitoxide,
                     record.agent_id.as_str(),
@@ -509,19 +510,19 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
-    fn append(&mut self, payloads: &[Payload]) -> Result<Vec<SignedEntry>, NodeError> {
-        if payloads.is_empty() {
-            return Ok(Vec::new());
-        }
+    fn append(
+        &mut self,
+        payloads: impl Iterator<Item = Result<Payload, core_projection::ProjectionError>>,
+    ) -> Result<Vec<SignedEntry>, NodeError> {
         let judge = self.inner.judge();
         let log = AgentLog::new(self.log_id, &judge);
         let key = Arc::clone(&self.inner.key);
         let ts = self.inner.clock.wall_ms();
         let entries = self.inner.store.write(|txn| {
+            // One transaction for the entire scan. Only signed headers outlive each payload.
             payloads
-                .iter()
-                .map(|payload| log.append(txn, &key, payload, ts))
-                .collect::<Result<Vec<_>, _>>()
+                .map(|payload| Ok(log.append(txn, &key, &payload?, ts)?))
+                .collect::<Result<Vec<_>, NodeError>>()
         })?;
         self.inner.publish(self.log_id, &entries);
         if let Some(holder) = &mut self.holder {
@@ -543,8 +544,14 @@ impl<S: Store + 'static> Actor<S> {
         let Some(holder) = &mut self.holder else {
             return Err(NodeError::Refused("not_holder".into()));
         };
-        let batch = holder.exporter.scan()?;
-        if let Err(error) = self.append(&batch.payloads) {
+        let staged = holder.exporter.scan().map_err(NodeError::from);
+        let result = staged.and_then(|mut batch| {
+            if !batch.is_empty() {
+                self.append(batch.payloads()?)?;
+            }
+            Ok(())
+        });
+        if let Err(error) = result {
             // The exporter counted the batch as exported: rebuild it from the log.
             self.reseed()?;
             return Err(error);
@@ -564,8 +571,13 @@ impl<S: Store + 'static> Actor<S> {
         if let (Some(holder), Some(agent)) = (&mut self.holder, &self.agent) {
             let backend = holder.exporter.root().to_path_buf();
             let scope = holder.exporter.scope().clone();
-            let mut exporter =
-                StoreExporter::new(&backend, Gitoxide, agent.as_str(), SecretScanner::default());
+            let bindings = self.inner.store.bindings().bindings()?;
+            let mut exporter = StreamingExporter::new(
+                &backend,
+                Gitoxide,
+                agent.as_str(),
+                SecretScanner::new(bindings.into_iter().map(|(_, value)| value)),
+            );
             for agent in scope {
                 exporter.add_subagent(&agent);
             }
@@ -612,7 +624,7 @@ impl<S: Store + 'static> Actor<S> {
             .map(|(c, s)| (c.clone(), *s))
             .collect();
         let checkpoint = holder.exporter.checkpoint(heads, &self.inner.parity);
-        let entries = self.append(&[Payload::Checkpoint(checkpoint)])?;
+        let entries = self.append(std::iter::once(Ok(Payload::Checkpoint(checkpoint))))?;
         if let Some(holder) = &mut self.holder {
             holder.since_checkpoint = 0;
             holder.checkpoint_due_ms = None;

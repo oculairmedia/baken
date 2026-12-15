@@ -180,33 +180,38 @@ pub fn orphan_findings(root: &Path) -> std::io::Result<Vec<String>> {
     }
     let mut findings = Vec::new();
     for entry in std::fs::read_dir(directory)? {
-        let entry = entry?;
-        if !entry.file_type()?.is_dir() {
-            continue;
-        }
-        let dir = entry.file_name();
-        let Some(name) = dir.to_str() else { continue };
-        let owner = match conversation_key(name) {
-            Some(ConversationKey::Default { agent }) => Owner::Agent(agent),
-            Some(ConversationKey::Conversation { .. }) => {
-                read_owner(&entry.path().join("conversation.json"))
-            }
-            None => continue,
-        };
-        let orphan = match owner {
-            Owner::Agent(id) => !root
-                .join(layout::agent_record_path(&id))
-                .symlink_metadata()
-                .is_ok_and(|meta| meta.is_file()),
-            Owner::AgentFree => false,
-            Owner::Unknown => true,
-        };
-        if orphan {
-            findings.push(format!("O:{CONVERSATIONS_DIR}/{name}/"));
+        if let Some(path) = orphan_path(root, &entry?)? {
+            findings.push(path);
         }
     }
     findings.sort();
     Ok(findings)
+}
+
+/// Classify just this directory, without changing any agent's export scope.
+fn orphan_path(root: &Path, entry: &std::fs::DirEntry) -> std::io::Result<Option<String>> {
+    if !entry.file_type()?.is_dir() {
+        return Ok(None);
+    }
+    let Ok(name) = entry.file_name().into_string() else {
+        return Ok(None);
+    };
+    let owner = match conversation_key(&name) {
+        Some(ConversationKey::Default { agent }) => Owner::Agent(agent),
+        Some(ConversationKey::Conversation { .. }) => {
+            read_owner(&entry.path().join("conversation.json"))
+        }
+        None => return Ok(None),
+    };
+    let orphan = match owner {
+        Owner::Agent(id) => !root
+            .join(layout::agent_record_path(&id))
+            .symlink_metadata()
+            .is_ok_and(|meta| meta.is_file()),
+        Owner::AgentFree => false,
+        Owner::Unknown => true,
+    };
+    Ok(orphan.then(|| format!("O:{CONVERSATIONS_DIR}/{name}/")))
 }
 
 /// The conversation directory a path inside `conversations/<dir>/` names.

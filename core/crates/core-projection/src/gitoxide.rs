@@ -217,16 +217,35 @@ impl GitBackend for Gitoxide {
         tips: &[Vec<u8>],
         known: &dyn Fn(&[u8]) -> bool,
     ) -> Result<Vec<GitObject>, GitError> {
+        let mut out = Vec::new();
+        self.visit_objects_since(dir, tips, known, u64::MAX, &mut |object| {
+            out.push(object);
+            Ok(())
+        })?;
+        Ok(out)
+    }
+
+    fn visit_objects_since(
+        &self,
+        dir: &Path,
+        tips: &[Vec<u8>],
+        known: &dyn Fn(&[u8]) -> bool,
+        limit: u64,
+        visit: &mut dyn FnMut(GitObject) -> Result<(), GitError>,
+    ) -> Result<bool, GitError> {
         let repo = open(dir)?;
         let mut seen: BTreeSet<ObjectId> = BTreeSet::new();
         let mut queue: VecDeque<ObjectId> = VecDeque::new();
         for tip in tips {
             queue.push_back(oid(tip)?);
         }
-        let mut out = Vec::new();
         while let Some(id) = queue.pop_front() {
             if !seen.insert(id) || known(id.as_bytes()) {
                 continue;
+            }
+            // Refuse a giant blob from its header before allocating the uncompressed body.
+            if limit != u64::MAX && repo.find_header(id).map_err(op)?.size() > limit {
+                return Ok(true);
             }
             let object = repo.find_object(id).map_err(op)?;
             let kind = object.kind;
@@ -253,13 +272,13 @@ impl GitBackend for Gitoxide {
                 }
                 Kind::Blob => {}
             }
-            out.push(GitObject {
+            visit(GitObject {
                 oid: id.as_bytes().to_vec(),
                 kind: kind_code(kind),
                 content: data,
-            });
+            })?;
         }
-        Ok(out)
+        Ok(false)
     }
 
     fn init(&self, dir: &Path, config: &NodeGitConfig) -> Result<(), GitError> {
