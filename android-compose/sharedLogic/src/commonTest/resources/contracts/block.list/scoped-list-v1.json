@@ -1,0 +1,235 @@
+{
+  "method": "block.list",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/ToolAdminHandlers.kt",
+  "cases": [
+    {
+      "name": "scope-before-limit",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "block_agents": [
+          {
+            "agent_id": "agent-other",
+            "blocks": {
+              "human": "Visitor"
+            }
+          },
+          {
+            "agent_id": "agent-mine",
+            "blocks": {
+              "persona": "Editor",
+              "human": "Author"
+            }
+          }
+        ]
+      },
+      "params": {
+        "limit": 1
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "blocks": [
+            {
+              "id": "block-06e9f060caca982fe5e14a92",
+              "label": "human",
+              "value": "Author",
+              "description": null,
+              "metadata": null,
+              "limit": 5000,
+              "created_by_id": null,
+              "last_updated_by_id": null,
+              "is_template": false,
+              "template_name": null,
+              "preserve_on_migration": false,
+              "read_only": false,
+              "tags": [],
+              "hidden": null,
+              "project_id": null,
+              "template_id": null,
+              "base_template_id": null,
+              "deployment_id": null,
+              "entity_id": null
+            }
+          ],
+          "total": 2,
+          "offset": 0,
+          "limit": 1,
+          "has_more": true
+        }
+      }
+    },
+    {
+      "name": "scope-before-offset",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "block_agents": [
+          {
+            "agent_id": "agent-other",
+            "blocks": {
+              "human": "Visitor"
+            }
+          },
+          {
+            "agent_id": "agent-mine",
+            "blocks": {
+              "persona": "Editor",
+              "human": "Author"
+            }
+          }
+        ]
+      },
+      "params": {
+        "limit": "1",
+        "offset": "1"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "blocks": [
+            {
+              "id": "block-7e085befb253fb29fe9ec868",
+              "label": "persona",
+              "value": "Editor",
+              "description": null,
+              "metadata": null,
+              "limit": 5000,
+              "created_by_id": null,
+              "last_updated_by_id": null,
+              "is_template": false,
+              "template_name": null,
+              "preserve_on_migration": false,
+              "read_only": false,
+              "tags": [],
+              "hidden": null,
+              "project_id": null,
+              "template_id": null,
+              "base_template_id": null,
+              "deployment_id": null,
+              "entity_id": null
+            }
+          ],
+          "total": 2,
+          "offset": 1,
+          "limit": 1,
+          "has_more": false
+        }
+      }
+    },
+    {
+      "name": "empty-scope",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": []
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "block_agents": [
+          {
+            "agent_id": "agent-other",
+            "blocks": {
+              "human": "Visitor"
+            }
+          },
+          {
+            "agent_id": "agent-mine",
+            "blocks": {
+              "persona": "Editor",
+              "human": "Author"
+            }
+          }
+        ]
+      },
+      "params": {},
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "blocks": [],
+          "total": 0,
+          "offset": 0,
+          "limit": 50,
+          "has_more": false
+        }
+      }
+    },
+    {
+      "name": "unscoped-first-page",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "block_agents": [
+          {
+            "agent_id": "agent-other",
+            "blocks": {
+              "human": "Visitor"
+            }
+          },
+          {
+            "agent_id": "agent-mine",
+            "blocks": {
+              "persona": "Editor",
+              "human": "Author"
+            }
+          }
+        ]
+      },
+      "params": {
+        "limit": 1
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "blocks": [
+            {
+              "id": "block-fc20620e73f515002bb9277f",
+              "label": "human",
+              "value": "Visitor",
+              "description": null,
+              "metadata": null,
+              "limit": 5000,
+              "created_by_id": null,
+              "last_updated_by_id": null,
+              "is_template": false,
+              "template_name": null,
+              "preserve_on_migration": false,
+              "read_only": false,
+              "tags": [],
+              "hidden": null,
+              "project_id": null,
+              "template_id": null,
+              "base_template_id": null,
+              "deployment_id": null,
+              "entity_id": null
+            }
+          ],
+          "total": 3,
+          "offset": 0,
+          "limit": 1,
+          "has_more": true
+        }
+      }
+    }
+  ]
+}

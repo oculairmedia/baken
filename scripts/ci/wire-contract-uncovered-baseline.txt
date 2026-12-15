@@ -13,8 +13,6 @@ block.create_agent
 block.delete
 block.delete_agent
 block.detach
-block.get
-block.list
 block.list_agent
 block.update
 block.update_agent
@@ -30,13 +28,8 @@ conversation.recompile
 conversation.restore
 conversation.update
 cron.add
-cron.delete
 cron.delete_all
-cron.get
-cron.list
 cron.runs
-cron.trigger
-cron.update
 folder.list
 goal.command
 goal.get
@@ -97,9 +90,6 @@ reflection.run
 run.get
 run.list
 schedule.create
-schedule.delete
-schedule.get
-schedule.list
 secret.apply
 secret.list
 skill.install

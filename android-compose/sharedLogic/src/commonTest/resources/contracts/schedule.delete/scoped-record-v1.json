@@ -1,0 +1,241 @@
+{
+  "method": "schedule.delete",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/ScheduleAdminHandlers.kt",
+  "cases": [
+    {
+      "name": "scoped-owner",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_get",
+              "task_id": "task-mine"
+            },
+            "response": {
+              "type": "cron_get_response",
+              "success": true,
+              "found": true,
+              "task": {
+                "id": "task-mine",
+                "agent_id": "agent-mine",
+                "prompt": "Check in",
+                "recurring": true,
+                "cron": "0 8 * * *"
+              }
+            }
+          },
+          {
+            "command": {
+              "type": "cron_delete",
+              "task_id": "task-mine"
+            },
+            "response": {
+              "type": "cron_delete_response",
+              "success": true,
+              "found": true
+            }
+          }
+        ]
+      },
+      "params": {
+        "schedule_id": "task-mine"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "deleted": true,
+          "id": "task-mine"
+        }
+      }
+    },
+    {
+      "name": "foreign-owner-with-in-scope-hint",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_get",
+              "task_id": "task-other"
+            },
+            "response": {
+              "type": "cron_get_response",
+              "success": true,
+              "found": true,
+              "task": {
+                "id": "task-other",
+                "agent_id": "agent-other",
+                "prompt": "Review",
+                "recurring": true,
+                "cron": "0 9 * * *"
+              }
+            }
+          }
+        ]
+      },
+      "params": {
+        "schedule_id": "task-other",
+        "agent_id": "agent-mine"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "forbidden: agent not in this device's scope"
+      }
+    },
+    {
+      "name": "missing-record",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_get",
+              "task_id": "task-missing"
+            },
+            "response": {
+              "type": "cron_get_response",
+              "success": true,
+              "found": false
+            }
+          }
+        ]
+      },
+      "params": {
+        "schedule_id": "task-missing"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "forbidden: agent not in this device's scope"
+      }
+    },
+    {
+      "name": "record-without-owner",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_get",
+              "task_id": "task-unassigned"
+            },
+            "response": {
+              "type": "cron_get_response",
+              "success": true,
+              "found": true,
+              "task": {
+                "id": "task-unassigned",
+                "prompt": "Unassigned"
+              }
+            }
+          }
+        ]
+      },
+      "params": {
+        "schedule_id": "task-unassigned"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "forbidden: agent not in this device's scope"
+      }
+    },
+    {
+      "name": "unscoped-no-ownership-read",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_delete",
+              "task_id": "task-other"
+            },
+            "response": {
+              "type": "cron_delete_response",
+              "success": true,
+              "found": true
+            }
+          }
+        ]
+      },
+      "params": {
+        "schedule_id": "task-other"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "deleted": true,
+          "id": "task-other"
+        }
+      }
+    },
+    {
+      "name": "unscoped-missing-record",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_delete",
+              "task_id": "task-missing"
+            },
+            "response": {
+              "type": "cron_delete_response",
+              "success": true,
+              "found": false
+            }
+          }
+        ]
+      },
+      "params": {
+        "schedule_id": "task-missing"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "scheduled message task-missing not found"
+      }
+    }
+  ]
+}

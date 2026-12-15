@@ -1,0 +1,336 @@
+{
+  "method": "schedule.list",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/ScheduleAdminHandlers.kt",
+  "cases": [
+    {
+      "name": "foreign-and-ownerless-rows-before-limit",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_list"
+            },
+            "response": {
+              "type": "cron_list_response",
+              "success": true,
+              "tasks": [
+                {
+                  "id": "task-other",
+                  "agent_id": "agent-other",
+                  "prompt": "Review",
+                  "recurring": true,
+                  "cron": "0 9 * * *"
+                },
+                {
+                  "id": "task-unassigned",
+                  "prompt": "Unassigned"
+                },
+                {
+                  "id": "task-mine",
+                  "agent_id": "agent-mine",
+                  "prompt": "Check in",
+                  "recurring": true,
+                  "cron": "0 8 * * *"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "params": {
+        "limit": 1
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "scheduled_messages": [
+            {
+              "id": "task-mine",
+              "agent_id": "agent-mine",
+              "message": {
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Check in"
+                  }
+                ],
+                "callback_url": null,
+                "include_return_message_types": [],
+                "max_steps": null
+              },
+              "next_scheduled_time": null,
+              "schedule": {
+                "type": "recurring",
+                "cron_expression": "0 8 * * *"
+              }
+            }
+          ],
+          "has_next_page": false
+        }
+      }
+    },
+    {
+      "name": "cursor-skips-hidden-rows",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_list"
+            },
+            "response": {
+              "type": "cron_list_response",
+              "success": true,
+              "tasks": [
+                {
+                  "id": "task-mine",
+                  "agent_id": "agent-mine",
+                  "prompt": "Check in",
+                  "recurring": true,
+                  "cron": "0 8 * * *"
+                },
+                {
+                  "id": "task-other",
+                  "agent_id": "agent-other",
+                  "prompt": "Review",
+                  "recurring": true,
+                  "cron": "0 9 * * *"
+                },
+                {
+                  "id": "task-unassigned",
+                  "prompt": "Unassigned"
+                },
+                {
+                  "id": "task-once",
+                  "agent_id": "agent-mine",
+                  "description": "Reminder",
+                  "scheduled_for": "2026-01-01T00:00:00Z"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "params": {
+        "limit": "1",
+        "after": "task-mine"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "scheduled_messages": [
+            {
+              "id": "task-once",
+              "agent_id": "agent-mine",
+              "message": {
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Reminder"
+                  }
+                ],
+                "callback_url": null,
+                "include_return_message_types": [],
+                "max_steps": null
+              },
+              "next_scheduled_time": "2026-01-01T00:00:00Z",
+              "schedule": {
+                "type": "one-time",
+                "scheduled_at": 1767225600
+              }
+            }
+          ],
+          "has_next_page": false
+        }
+      }
+    },
+    {
+      "name": "hidden-cursor-is-unknown",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_list"
+            },
+            "response": {
+              "type": "cron_list_response",
+              "success": true,
+              "tasks": [
+                {
+                  "id": "task-mine",
+                  "agent_id": "agent-mine",
+                  "prompt": "Check in",
+                  "recurring": true,
+                  "cron": "0 8 * * *"
+                },
+                {
+                  "id": "task-other",
+                  "agent_id": "agent-other",
+                  "prompt": "Review",
+                  "recurring": true,
+                  "cron": "0 9 * * *"
+                },
+                {
+                  "id": "task-once",
+                  "agent_id": "agent-mine",
+                  "description": "Reminder",
+                  "scheduled_for": "2026-01-01T00:00:00Z"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "params": {
+        "limit": 1,
+        "after": "task-other"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "scheduled_messages": [
+            {
+              "id": "task-mine",
+              "agent_id": "agent-mine",
+              "message": {
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Check in"
+                  }
+                ],
+                "callback_url": null,
+                "include_return_message_types": [],
+                "max_steps": null
+              },
+              "next_scheduled_time": null,
+              "schedule": {
+                "type": "recurring",
+                "cron_expression": "0 8 * * *"
+              }
+            }
+          ],
+          "has_next_page": true
+        }
+      }
+    },
+    {
+      "name": "unscoped-first-page",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_list"
+            },
+            "response": {
+              "type": "cron_list_response",
+              "success": true,
+              "tasks": [
+                {
+                  "id": "task-other",
+                  "agent_id": "agent-other",
+                  "prompt": "Review",
+                  "recurring": true,
+                  "cron": "0 9 * * *"
+                },
+                {
+                  "id": "task-mine",
+                  "agent_id": "agent-mine",
+                  "prompt": "Check in",
+                  "recurring": true,
+                  "cron": "0 8 * * *"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "params": {
+        "limit": 1
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "scheduled_messages": [
+            {
+              "id": "task-other",
+              "agent_id": "agent-other",
+              "message": {
+                "messages": [
+                  {
+                    "role": "user",
+                    "content": "Review"
+                  }
+                ],
+                "callback_url": null,
+                "include_return_message_types": [],
+                "max_steps": null
+              },
+              "next_scheduled_time": null,
+              "schedule": {
+                "type": "recurring",
+                "cron_expression": "0 9 * * *"
+              }
+            }
+          ],
+          "has_next_page": true
+        }
+      }
+    },
+    {
+      "name": "foreign-filter-denied-before-read",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": []
+      },
+      "params": {
+        "agent_id": "agent-other"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "forbidden: agent not in this device's scope"
+      }
+    }
+  ]
+}

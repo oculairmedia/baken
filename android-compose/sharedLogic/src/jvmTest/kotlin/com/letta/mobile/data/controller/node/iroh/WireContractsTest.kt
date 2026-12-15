@@ -83,7 +83,7 @@ class WireContractsTest {
                     "controller_state", "conversations", "hidden_agent_ids", "visibility_index",
                     "reflection_settings", "monitor_success", "toolset_response", "cron_control", "execute_command_response", "voice",
                     "pins", "shell_state", "service_credentials", "feed", "agents", "agent_list_error",
-                    "messages", "subagent_stop", "web_push_enrolled", "pairing_ready",
+                    "messages", "subagent_stop", "web_push_enrolled", "pairing_ready", "block_agents", "cron_calls",
                 )
                 require(host.keys.all { it in known }) { "Unsupported host_state for ${fixture.method}/$name: ${host.keys}" }
                 require("controller_state" in host)
@@ -399,6 +399,7 @@ class WireContractsTest {
 
     private fun fixtureBackend(dir: File, host: kotlinx.serialization.json.JsonObject?): File {
         val backend = File(dir, "backend")
+        host?.get("block_agents")?.jsonArray?.let { writeContractBlocks(backend, it) }
         if (host?.get("visibility_index")?.jsonPrimitive?.boolean == true) {
             LocalBackendFixtureStore.create(backend)
             host.getValue("hidden_agent_ids").jsonArray.forEach { id ->
@@ -421,7 +422,8 @@ class WireContractsTest {
         val runtime = plugins.runtime()
         // Health must not query native data. Any accidental native call fails rather than
         // returning a permissive fake response for an id the App Server cannot resolve.
-        val native = fixtureNative(host)
+        val cronCalls = host?.get("cron_calls")?.jsonArray?.iterator()
+        val native = cronCalls?.let(::contractCronClient) ?: fixtureNative(host)
         val backend = fixtureBackend(dir, host)
         // message.list serves every row through the turn identity ledger, as the wrapper wires it: a file store in
         // host state and the App Server's own rows. Every other family must never touch the ledger.
@@ -464,6 +466,7 @@ class WireContractsTest {
             )
             installAdditionalRoutes(router, dir, host, plugins.scope)
             block(router)
+            assertTrue(cronCalls?.hasNext() != true, "Expected native cron commands were not dispatched")
             if (!ready) assertTrue(pairing.listInvites().isEmpty(), "an unavailable node must not store an invite")
         } finally {
             runtime.close()
