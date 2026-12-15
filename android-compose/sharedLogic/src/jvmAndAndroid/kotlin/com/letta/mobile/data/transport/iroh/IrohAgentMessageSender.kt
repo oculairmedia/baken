@@ -6,7 +6,7 @@ import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration.Companion.milliseconds
 /** Typed outcome of a direct agent-to-agent send. Never throws to the caller. */
 sealed interface AgentSendResult {
-    /** The peer acked receipt of [msgId]. */
+    /** The peer confirmed application delivery of [msgId]. */
     data class Delivered(val msgId: String) : AgentSendResult
     /**
      * Transport was accepted, but receiver application delivery is not confirmed.
@@ -14,7 +14,7 @@ sealed interface AgentSendResult {
      * misaddressed send fails loudly where the sender can see it.
      */
     data class Accepted(val msgId: String, val toAgentId: String, val reason: String? = null) : AgentSendResult
-    /** The target could not be resolved to a dialable address. */
+    /** Local resolution failed or the peer refused the addressed mailbox recipient. */
     data class Unaddressable(val toAgentId: String, val reason: String) : AgentSendResult
     /** Dial/stream/ack failed. */
     data class Failed(val toAgentId: String, val reason: String) : AgentSendResult
@@ -73,10 +73,13 @@ class IrohAgentMessageSender(
         message: IrohAgentMessage,
         ack: IrohAgentMessageAck,
     ): AgentSendResult = when {
-        ack.msgId != message.msgId ->
+        ack.msgId != message.msgId || !ack.accepted ->
             AgentSendResult.Failed(message.toAgentId, "ack_rejected_or_mismatched")
-        ack.accepted && ack.applicationDelivered ->
+        ack.applicationDelivered ->
             AgentSendResult.Delivered(message.msgId)
+        // The peer deliberately makes inaccessible and unknown recipients indistinguishable.
+        ack.reason == "target_not_authorized" ->
+            AgentSendResult.Unaddressable(message.toAgentId, ack.reason)
         else ->
             AgentSendResult.Accepted(message.msgId, message.toAgentId, ack.reason)
     }
