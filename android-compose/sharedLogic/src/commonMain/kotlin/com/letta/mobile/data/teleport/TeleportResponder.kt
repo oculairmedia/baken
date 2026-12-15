@@ -70,9 +70,13 @@ internal class TeleportResponder(private val executor: TeleportExecutor?) {
     private suspend fun request(command: TeleportRequest): TeleportReady {
         val runner = executor ?: return refusal(command)
         runner.outcomeOf(command.key)?.let { return it }
-        if (runner.guaranteesFor(command.runtime) == null) return refusal(command)
-        if (runner.anotherConversationBusy(command.runtime)) return refusal(command, BUSY)
-        return runner.teleport(command)
+        val reason = when {
+            runner.guaranteesFor(command.runtime) == null -> UNSUPPORTED
+            runner.anotherConversationBusy(command.runtime) -> BUSY
+            else -> return runner.teleport(command)
+        }
+        // A concurrent copy may have claimed the key while the scope check suspended.
+        return runner.outcomeOf(command.key) ?: refusal(command, reason)
     }
 
     private fun TeleportExecutor.anotherConversationBusy(scope: TeleportRuntimeScope) =

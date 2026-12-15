@@ -97,6 +97,24 @@ class TeleportResponderTest {
     }
 
     @Test
+    fun aDuplicateThatSettlesDuringPreflightGetsItsReplyEvenIfTheScopeIsNowBusyOrUnavailable() = runTest {
+        val request = TeleportRequest("r1", "tp-1", held, target)
+        for (unavailable in listOf(false, true)) {
+            val ledger = LedgerExecutor(held, all)
+            val raced = object : TeleportExecutor by ledger {
+                override suspend fun guaranteesFor(scope: TeleportRuntimeScope): TeleportGuarantees? {
+                    ledger.teleport(request)
+                    ledger.active += scope.copy(conversationId = "sibling")
+                    return if (unavailable) null else all
+                }
+            }
+            val result = TeleportResponder(raced).answer(request.copy(requestId = "retry"))
+            assertEquals(listOf(request.key), ledger.runs)
+            assertEquals(ledger.ledger.getValue(request.key), result)
+        }
+    }
+
+    @Test
     fun onlyAnotherBusyConversationOfThisAgentBlocksAFreshRequest() = runTest {
         val executor = LedgerExecutor(held, all)
         val responder = TeleportResponder(executor)
