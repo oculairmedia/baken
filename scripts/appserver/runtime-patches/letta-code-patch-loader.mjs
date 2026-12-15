@@ -2231,14 +2231,10 @@ const UI_MSG_UUID_TOKEN =
 const UI_MSG_UUID_REPLACEMENT =
   "    return `${this.localMessageIdPrefix}${randomUUID8()}`; // lcp-ui-msg-uuid";
 
-// lcp-memory-lf: the memory repo inherits core.autocrlf from the host and has no
-// .gitattributes, so a Windows node's agent Bash tool (PowerShell) commits CRLF blobs that
-// differ byte-for-byte from the same memory on Linux. prepareLocalOnlyMemoryRepoForGitOps runs
-// on every system-prompt compile and every harness memory write, so existing repos converge
-// too. It sets core.autocrlf=false (node-local config), writes `* text=auto eol=lf` when the
-// repo has no .gitattributes, and commits it once through commitMemoryPaths; a repo with no
-// HEAD yet carries it in its init commit instead. Git failures are logged and never block the
-// caller. A memo skips the git calls once a directory has converged in this process.
+// lcp-memory-lf: when the memory repo already has attributes, Git's "input" fallback
+// normalizes newly added text only where attributes leave the choice to core.autocrlf.
+// Leave local choices alone and never stage someone else's attributes or renormalize history.
+// Repos without attributes get the shared LF rule through the init or a dedicated commit.
 const MEMORY_LF_PREPARE_HEAD_TOKEN = "async function prepareLocalOnlyMemoryRepoForGitOps(memoryDir, author) {\n";
 const MEMORY_LF_PREPARE_TAIL_TOKEN =
   '  if (await getLocalGitConfig(memoryDir, "commit.gpgsign") === null) {\n' +
@@ -2261,28 +2257,31 @@ const MEMORY_LF_INIT_COMMIT_PATTERN =
 function memoryLfHelper(existsSync, join, writeFileSync) {
   return (
     "// lcp-memory-lf: LF line endings for the memory repo, on every host.\n" +
+    "async function __lcpHasCommittedAttributes(memoryDir) {\n" +
+    "  try {\n" +
+    '    await runGit(memoryDir, ["cat-file", "-e", "HEAD:.gitattributes"]);\n' +
+    "    return true;\n" +
+    "  } catch { return false; }\n" +
+    "}\n" +
     "async function __lcpEnsureMemoryLineEndings(memoryDir, author) {\n" +
     "  const converged = globalThis.__lcpMemoryLineEndingsConverged ??= new Set;\n" +
     "  if (converged.has(memoryDir)) return;\n" +
     "  try {\n" +
-    '    if (await getLocalGitConfig(memoryDir, "core.autocrlf") !== "false") {\n' +
-    '      await setLocalGitConfig(memoryDir, "core.autocrlf", "false");\n' +
-    "    }\n" +
     `    const attributesPath = ${join}(memoryDir, ".gitattributes");\n` +
-    `    if (!${existsSync}(attributesPath)) {\n` +
-    `      ${writeFileSync}(attributesPath, "* text=auto eol=lf\\n", "utf8");\n` +
-    "    }\n" +
-    "    if (!await hasMemoryHead(memoryDir)) return;\n" +
-    "    let tracked = false;\n" +
-    "    try {\n" +
-    '      await runGit(memoryDir, ["cat-file", "-e", "HEAD:.gitattributes"]);\n' +
-    "      tracked = true;\n" +
-    "    } catch {}\n" +
-    "    if (!tracked) {\n" +
+    '    const autocrlf = await getLocalGitConfig(memoryDir, "core.autocrlf");\n' +
+    `    if (${existsSync}(attributesPath)) {\n` +
+    '      if (autocrlf === null) await setLocalGitConfig(memoryDir, "core.autocrlf", "input");\n' +
+    "    } else {\n" +
+    "      const hasHead = await hasMemoryHead(memoryDir);\n" +
+    "      if (hasHead && await __lcpHasCommittedAttributes(memoryDir)) return;\n" +
+    '      if (autocrlf !== "false") await setLocalGitConfig(memoryDir, "core.autocrlf", "false");\n' +
+    `      ${writeFileSync}(attributesPath, "* text=auto eol=lf\\n", { flag: "wx" });\n` +
+    "      if (!hasHead) return;\n" +
     '      await commitMemoryPaths(memoryDir, [".gitattributes"], "chore: normalize memory line endings to LF", author);\n' +
     "    }\n" +
     "    converged.add(memoryDir);\n" +
     "  } catch (error4) {\n" +
+    '    process.stderr.write("[lcp-memory-lf] WARN: could not normalize memory line endings\\n");\n' +
     '    debugWarn("memfs-git", `lcp-memory-lf: could not normalize line endings in ${memoryDir}: ${error4 instanceof Error ? error4.message : String(error4)}`);\n' +
     "  }\n" +
     "}\n"
@@ -3674,34 +3673,47 @@ const ASYNC_MEMORY_SHOW = 'await gitOutput(memoryDir, ["show", `${revision}:${re
 const SYNC_MEMORY_HEAD = "function collectCommittedMemoryFiles(memoryDir) {\n";
 const SYNC_MEMORY_SHOW = 'gitOutput(memoryDir, ["show", `HEAD:${relativePath}`])';
 
-// Inserted into the bundle by source. Byte lengths in cat-file output precede UTF-8 decoding.
+// Injected together. Git describes byte lengths, so find the next header before decoding text.
+function __lcpBatchRecord(out, start) {
+  const eol = out.indexOf(10, start);
+  if (eol < 0) return null;
+  const line = out.toString("latin1", start, eol);
+  const offset = eol + 1;
+  if (line.endsWith(" missing") || line.endsWith(" ambiguous")) return { next: offset };
+  const header = /^[0-9a-f]{40,64} (\w+) (\d+)$/.exec(line);
+  if (!header) return null;
+  const size = Number(header[2]);
+  const end = offset + size;
+  if (out[end] !== 10) return null;
+  const next = end + 1;
+  const limit = 1024 ** 2;
+  if (header[1] !== "blob" || size > limit) return { next };
+  const value = out.toString("utf8", offset, end);
+  return Buffer.byteLength(value) <= limit ? { next, value } : { next };
+}
+
 function __lcpReadBatch(out, paths) {
   const blobs = new Map();
   let offset = 0;
   for (const path of paths) {
-    const eol = out.indexOf(10, offset);
-    if (eol < 0) return new Map();
-    const line = out.toString("latin1", offset, eol);
-    offset = eol + 1;
-    if (line.endsWith(" missing") || line.endsWith(" ambiguous")) continue;
-    const header = /^[0-9a-f]{40,64} (\w+) (\d+)$/.exec(line);
-    if (!header) return new Map();
-    const size = Number(header[2]);
-    const end = offset + size;
-    if (out[end] !== 10) return new Map();
-    if (header[1] === "blob" && size <= 1024 ** 2) {
-      const value = out.toString("utf8", offset, end);
-      if (Buffer.byteLength(value) <= 1024 ** 2) blobs.set(path, value);
-    }
-    offset = end + 1;
+    const record = __lcpBatchRecord(out, offset);
+    if (!record) return new Map();
+    if (record.value !== undefined) blobs.set(path, record.value);
+    offset = record.next;
   }
   return offset === out.length ? blobs : new Map();
 }
 
+function __lcpBatchInput(paths, revision) {
+  // A path with LF cannot be represented in the line-delimited request.
+  if (paths.some(path => path.includes("\n"))) return "";
+  return paths.map(path => revision + ":" + path + "\n").join("");
+}
+
 async function __lcpBatchCommittedBlobs(memoryDir, paths, revision, signal) {
   signal?.throwIfAborted();
-  // A path with LF cannot be represented in the line-delimited request.
-  if (!paths.length || paths.some(path => path.includes("\n"))) return new Map();
+  const input = __lcpBatchInput(paths, revision);
+  if (!input) return new Map();
   try {
     const { execFile } = await import("node:child_process");
     const out = await new Promise((resolve, reject) => {
@@ -3709,7 +3721,7 @@ async function __lcpBatchCommittedBlobs(memoryDir, paths, revision, signal) {
         cwd: memoryDir, timeout: 5000, signal, windowsHide: true, encoding: "buffer", maxBuffer: 32 * 1024 ** 2,
       }, (error, bytes) => error ? reject(error) : resolve(bytes));
       child.stdin.on("error", reject);
-      child.stdin.end(paths.map(path => revision + ":" + path + "\n").join(""));
+      child.stdin.end(input);
     });
     signal?.throwIfAborted();
     return __lcpReadBatch(out, paths);
@@ -3720,11 +3732,12 @@ async function __lcpBatchCommittedBlobs(memoryDir, paths, revision, signal) {
 }
 
 function syncMemoryBatch(memoryDir, paths) {
-  if (!paths.length) return new Map();
+  const input = __lcpBatchInput(paths, "HEAD");
+  if (!input) return new Map();
   try {
     const out = __lcpExecSync("git", ["cat-file", "--batch"], {
       cwd: memoryDir,
-      input: paths.map(path => "HEAD:" + path + "\n").join(""),
+      input,
       stdio: ["pipe", "pipe", "ignore"],
       maxBuffer: 32 * 1024 ** 2,
     });
@@ -3734,28 +3747,50 @@ function syncMemoryBatch(memoryDir, paths) {
   }
 }
 
-function memoryBatchedRead(state) {
-  const source = state.patched;
-  const asynchronous = source.includes(ASYNC_MEMORY_HEAD);
-  const head = asynchronous ? ASYNC_MEMORY_HEAD : SYNC_MEMORY_HEAD;
-  const show = asynchronous ? ASYNC_MEMORY_SHOW : SYNC_MEMORY_SHOW;
-  const loop = matchOnce(source, MEMORY_BATCHED_READ_LOOP_PATTERN);
+// The sync collector uses a minified exec binding. Never emit an incomplete helper if it drifts.
+function memoryBatchVariant(source) {
+  if (source.includes(ASYNC_MEMORY_HEAD)) {
+    return {
+      head: ASYNC_MEMORY_HEAD,
+      show: ASYNC_MEMORY_SHOW,
+      indent: "    ",
+      batch: __lcpBatchCommittedBlobs.toString(),
+      call: "await __lcpBatchCommittedBlobs(memoryDir, paths.filter(__lcpShouldRead), revision, signal)",
+      check: "    signal?.throwIfAborted();\n",
+    };
+  }
   const exec = matchOnce(source, /function gitOutput\(memoryDir, args\) \{\n {2}return (execFileSync\d*)\("git", args, \{/g);
-  const read = (asynchronous ? "    " : "      ") + "const raw = " + show + ";\n";
-  const anchored = [head, read].every(token => countOccurrences(source, token) === 1);
-  if (!loop || !anchored || (!asynchronous && !exec)) {
+  if (!exec) return null;
+  return {
+    head: SYNC_MEMORY_HEAD,
+    show: SYNC_MEMORY_SHOW,
+    indent: "      ",
+    batch: syncMemoryBatch.toString().replace("syncMemoryBatch", "__lcpBatchCommittedBlobs").replace("__lcpExecSync", exec[1]),
+    call: "__lcpBatchCommittedBlobs(memoryDir, paths.filter(__lcpShouldRead))",
+    check: "",
+  };
+}
+
+function memoryBatchAnchors(source) {
+  const variant = memoryBatchVariant(source);
+  const loop = matchOnce(source, MEMORY_BATCHED_READ_LOOP_PATTERN);
+  if (!variant || !loop) return null;
+  const read = variant.indent + "const raw = " + variant.show + ";\n";
+  if (![variant.head, read].every(token => countOccurrences(source, token) === 1)) return null;
+  return { ...variant, read, site: loop[0], predicate: loop[1] };
+}
+
+function memoryBatchedRead(state) {
+  const anchors = memoryBatchAnchors(state.patched);
+  if (!anchors) {
     state.skippedPatches += 1;
     if (state.warn) process.stderr.write("[letta-code-patch] WARN: lcp-memory-batched-read anchors drifted; retaining per-file reads\n");
     return;
   }
-  const [site, predicate] = loop;
-  const batch = asynchronous ? __lcpBatchCommittedBlobs.toString()
-    : syncMemoryBatch.toString().replace("syncMemoryBatch", "__lcpBatchCommittedBlobs").replace("__lcpExecSync", exec[1]);
-  const call = asynchronous ? "await __lcpBatchCommittedBlobs(memoryDir, paths.filter(__lcpShouldRead), revision, signal)"
-    : "__lcpBatchCommittedBlobs(memoryDir, paths.filter(__lcpShouldRead))";
-  const check = asynchronous ? "    signal?.throwIfAborted();\n" : "";
-  state.patched = source
-    .replace(head, () => __lcpReadBatch.toString() + "\n" + batch + "\n" + head)
+  const { head, read, show, site, predicate, batch, call, check } = anchors;
+  const helpers = [__lcpBatchRecord, __lcpReadBatch, __lcpBatchInput].map(fn => fn.toString());
+  state.patched = state.patched
+    .replace(head, () => [...helpers, batch, head].join("\n"))
     .replace(site, () =>
       "  const __lcpShouldRead = (relativePath) => " + predicate + "; // lcp-memory-batched-read\n" +
       "  const __lcpBlobs = " + call + ";\n" +

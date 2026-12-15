@@ -82,6 +82,17 @@ actual_node=$("$NODE18" --version)
 [[ "$actual_node" = "$EXPECT_NODE_VERSION" ]] ||
   { echo "::error::node is $actual_node, the device ships $EXPECT_NODE_VERSION"; exit 1; }
 [[ -f "$LETTA_JS" ]] || { echo "::error::letta.js missing at $LETTA_JS (stage the tree first)"; exit 1; }
+# Verify the status file in the final Android asset tree, after all transforms and pruning.
+status_file="${LETTA_JS%/*}/lcp-patches.status"
+expected_patches=$(sed -n 's/^lcpPatchesApplied=//p' "$PINS")
+[[ -f "$status_file" ]] || { echo "::error::Android runtime patch status missing"; exit 1; }
+patch_status=$(<"$status_file")
+if [[ ! $expected_patches =~ ^[1-9][0-9]*$ ||
+      ! $patch_status =~ ^lcp-patches\ applied=$expected_patches\ skipped=0\ ids_sha256=[a-f0-9]{64}$ ]]; then
+  echo "::error::Android runtime patch status does not match the pinned patch set"
+  exit 1
+fi
+echo "Android asset $patch_status"
 "$NODE18" --test "$HERE/tempdir.test.cjs"
 PRELOADS=("$HERE/android-platform-emulation.cjs")
 for preload in node18-compat.cjs regexp-polyfill.cjs android-network-polyfill.cjs child-node.cjs; do

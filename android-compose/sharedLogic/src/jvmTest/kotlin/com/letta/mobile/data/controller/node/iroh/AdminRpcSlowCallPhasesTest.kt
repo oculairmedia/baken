@@ -27,20 +27,13 @@ import kotlinx.serialization.json.put
 
 /** A slow conversation.list, message.list or conversation.create says whether its time went to the App Server or to this host. */
 class AdminRpcSlowCallPhasesTest {
+    private val create = AdminRpcInvocation("test", "conversation.create", buildJsonObject { put("agent_id", "agent-1") })
+
     @Test
     fun slowMessageListSeparatesAppServerWaitFromWrapperWork() = runTest {
-        val client = object : AppServerClient by FakeNativeClient() {
-            override suspend fun conversationMessagesList(command: AppServerCommand.ConversationMessagesList):
-                AppServerInboundFrame.ConversationMessagesListResponse {
-                Thread.sleep(SLOW_MS)
-                return AppServerInboundFrame.ConversationMessagesListResponse(
-                    command.requestId, true, JsonArray(emptyList()),
-                )
-            }
-        }
-        val slow = slowCall("message.list", client, null) { put("conversation_id", "conv-1") }
-        assertTrue(slow.millis("appServerMs") >= SLOW_MS, "the App Server wait is reported")
-        assertTrue(slow.millis("wrapperMs") < SLOW_MS, "the rest of the call is reported as wrapper work")
+        val list = AdminRpcInvocation("test", "message.list", buildJsonObject { put("conversation_id", "conv-1") })
+        val slow = slowCalls(list).single()
+        slow.assertAppServerWait()
         assertEquals(0L, slow.millis("discoveryMs"), "message.list runs no discovery")
     }
 
@@ -60,7 +53,8 @@ class AdminRpcSlowCallPhasesTest {
                     return AppServerInboundFrame.ConversationRetrieveResponse(command.requestId, row != null, row)
                 }
             }
-            val slow = slowCall("conversation.list", client, LocalBackendAdminStore(root)) {}
+            val tiers = NativeReadTiers(nativeClient = client, localBackendStore = LocalBackendAdminStore(root))
+            val slow = slowCalls(AdminRpcInvocation("test", "conversation.list", buildJsonObject {}), tiers).single()
             assertTrue(slow.millis("discoveryMs") >= SLOW_MS, "discovery's retrieve is reported as discovery")
             assertTrue(slow.millis("appServerMs") < SLOW_MS, "and is not counted again as the list's App Server wait")
             assertNotNull(slow.attrs["wrapperMs"])
@@ -71,53 +65,48 @@ class AdminRpcSlowCallPhasesTest {
 
     @Test
     fun slowConversationCreateReportsTheAppServerWaitApartFromWrapperWork() = runTest {
-        val client = object : AppServerClient by FakeNativeClient() {
-            override suspend fun conversationCreate(command: AppServerCommand.ConversationCreate):
-                AppServerInboundFrame.ConversationCreateResponse {
-                Thread.sleep(SLOW_MS)
-                return AppServerInboundFrame.ConversationCreateResponse(
-                    command.requestId, true, conversation = buildJsonObject { put("id", "conv-new") },
-                )
-            }
-        }
-        val slow = slowCalls("conversation.create", client, null) { put("agent_id", "agent-1") }.single()
-        assertTrue(slow.millis("appServerMs") >= SLOW_MS, "the App Server's create is reported")
-        assertTrue(slow.millis("wrapperMs") < SLOW_MS, "the rest of the call is reported as wrapper work")
+        val slow = slowCalls(create).single()
+        slow.assertAppServerWait()
         assertTrue(slow.millis("laneWaitMs") < SLOW_MS, "nothing queued ahead of this create")
     }
 
     @Test
     fun aConversationCreateQueuedBehindAnotherReportsItsLaneWait() = runBlocking {
-        val client = object : AppServerClient by FakeNativeClient() {
-            override suspend fun conversationCreate(command: AppServerCommand.ConversationCreate):
-                AppServerInboundFrame.ConversationCreateResponse {
-                Thread.sleep(SLOW_MS)
-                return AppServerInboundFrame.ConversationCreateResponse(
-                    command.requestId, true, conversation = buildJsonObject { put("id", "conv-new") },
-                )
-            }
-        }
-        val slow = slowCalls("conversation.create", client, null, calls = 2) { put("agent_id", "agent-1") }
+        val slow = slowCalls(create, calls = 2)
         val queued = slow.maxBy { it.millis("laneWaitMs") }
         assertTrue(queued.millis("laneWaitMs") >= SLOW_MS / 2, "the second create waited for the first: ${slow.map { it.attrs }}")
         assertTrue(queued.millis("appServerMs") >= SLOW_MS, "and its own App Server time excludes that wait")
         assertTrue(queued.millis("appServerMs") < 2 * SLOW_MS, "the wait is not counted as App Server time")
     }
 
-    private suspend fun slowCall(
-        method: String,
-        client: AppServerClient,
-        store: LocalBackendAdminStore?,
-        params: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit,
-    ): Telemetry.Event = slowCalls(method, client, store, calls = 1, params).single()
+    private fun slowClient(): AppServerClient = object : AppServerClient by FakeNativeClient() {
+        override suspend fun conversationMessagesList(command: AppServerCommand.ConversationMessagesList):
+            AppServerInboundFrame.ConversationMessagesListResponse {
+            Thread.sleep(SLOW_MS)
+            return AppServerInboundFrame.ConversationMessagesListResponse(
+                command.requestId, true, JsonArray(emptyList()),
+            )
+        }
 
-    /** Dispatches [calls] concurrent calls of [method] on one router and returns each call's `handler.slow` event. */
+        override suspend fun conversationCreate(command: AppServerCommand.ConversationCreate):
+            AppServerInboundFrame.ConversationCreateResponse {
+            Thread.sleep(SLOW_MS)
+            return AppServerInboundFrame.ConversationCreateResponse(
+                command.requestId, true, conversation = buildJsonObject { put("id", "conv-new") },
+            )
+        }
+    }
+
+    private fun Telemetry.Event.assertAppServerWait() {
+        assertTrue(millis("appServerMs") >= SLOW_MS, "the App Server wait is reported")
+        assertTrue(millis("wrapperMs") < SLOW_MS, "the rest of the call is reported as wrapper work")
+    }
+
+    /** Dispatches [calls] concurrent calls on one router and returns each call's `handler.slow` event. */
     private suspend fun slowCalls(
-        method: String,
-        client: AppServerClient,
-        store: LocalBackendAdminStore?,
+        invocation: AdminRpcInvocation,
+        tiers: NativeReadTiers = NativeReadTiers(nativeClient = slowClient()),
         calls: Int = 1,
-        params: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit,
     ): List<Telemetry.Event> {
         val previousEnabled = Telemetry.enabled.get()
         val recorder = TelemetryRecorder()
@@ -125,11 +114,9 @@ class AdminRpcSlowCallPhasesTest {
         try {
             Telemetry.enabled.set(true)
             val router = AdminRpcRouter()
-            ConversationAdminHandlers.register(
-                router, NativeReadTiers(nativeClient = client, localBackendStore = store),
-            )
+            ConversationAdminHandlers.register(router, tiers)
             withContext(Dispatchers.Default) {
-                List(calls) { async { router.dispatch(AdminRpcInvocation("test", method, buildJsonObject(params))) } }.awaitAll()
+                List(calls) { async { router.dispatch(invocation) } }.awaitAll()
             }
             return recorder.snapshot().filter { it.tag == "AdminRpc" && it.name == "handler.slow" }
                 .also { assertEquals(calls, it.size, "every call was slow: $it") }

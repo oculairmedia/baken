@@ -48,10 +48,15 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/pinned" "@letta-ai/letta-code@${{ steps.pin.outputs.version }}" --no-audit --no-fund
           node scripts/appserver/verify-contract-baseline.mjs --package-root "$RUNNER_TEMP/pinned"
 
-      - name: Check batched memory reads against the pinned runtime
+      - name: Check memory patches and patch IDs against the pinned runtime
         run: |
           export LETTA_CLI_PATH_REAL="$RUNNER_TEMP/pinned/node_modules/@letta-ai/letta-code/letta.js"
-          node --test scripts/appserver/runtime-patches/test/patch-loader-memory-batched-read.test.ts
+          export HOME="$RUNNER_TEMP/patch-test-home" GIT_CONFIG_NOSYSTEM=1
+          mkdir -p "$HOME"
+          node --test --test-concurrency=1 \
+            scripts/appserver/runtime-patches/test/patch-loader-memory-batched-read.test.ts \
+            scripts/appserver/runtime-patches/test/patch-loader-host-neutral.test.ts \
+            scripts/appserver/runtime-patches/test/patch-loader-ids-digest.test.ts
 
       - name: Measure the unpatched and prepared App Server on a temporary backend
         run: node --test scripts/appserver/runtime-patches/test/prepared-runtime.test.mjs

@@ -10,6 +10,8 @@ assert_eq() { [[ "$1" == "$2" ]] || fail "expected '$2', got '$1'"; }
 assert_contains() { [[ "$1" == *"$2"* ]] || fail "expected output to contain '$2': $1"; }
 assert_not_contains() { [[ "$1" != *"$2"* ]] || fail "expected output not to contain '$2': $1"; }
 
+bash "$SOURCE_ROOT/scripts/tests/android-release-probes-test.sh"
+
 # TLC scripts must distinguish expected witnesses from Java/parse/type errors.
 # Fake Java tests the shell contract without downloading TLC or invoking Gradle.
 mkdir -p "$TMP/tlc"
