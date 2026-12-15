@@ -24,7 +24,7 @@ use core_placement::failover::{
     FailoverDecision, FailoverInput, Liveness, PeerFacts, StartupProbe, claim_retry_at, evaluate,
     majority_heard_at, may_resume,
 };
-use core_placement::fenced::{FencedAssessment, assess, report_if_fenced};
+use core_placement::fenced::report_if_fenced;
 use core_placement::parity;
 use core_placement::pipeline::{
     MoveOptions, MoveSource, MoveTarget, Prepare, SourceAction, SourceEvent, SourcePhase,
@@ -35,14 +35,16 @@ use core_placement::voter::{CastError, ClaimRequest, Tally, VoterView, cast_vote
 use core_placement::{PlaceMessage, PlacementRecord, SignedVote, SourceRecovery, TargetRecovery};
 use core_projection::exporter::StreamingExporter;
 use core_projection::lint::SecretScanner;
-use core_projection::{BackendWatcher, Gitoxide, Materialized, diff_lines};
+use core_projection::{BackendWatcher, Gitoxide, Materialized};
 use core_proto::{AgentId, ConversationId, Epoch};
-use core_store::{BindingKey, EntryHash, FeedRow, LogId, PayloadState, Store};
+use core_store::{BindingKey, FeedRow, LogId, PayloadState, Store};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::host::{AgentRuntime, Quiesce, runtime_env};
 use crate::node::{Inner, NodeError};
 
+mod fenced_projection;
+mod install_intent;
 mod pending_fences;
 mod target_projection;
 
@@ -210,6 +212,7 @@ pub(crate) fn spawn<S: Store + 'static>(inner: Arc<Inner<S>>, log_id: LogId) -> 
         source: None,
         target: None,
         probe: None,
+        awaiting_install_blob: false,
         claim: None,
         subagents: Vec::new(),
         pending_fences: pending_fences::PendingFences::default(),
@@ -284,6 +287,7 @@ struct Actor<S: Store + 'static> {
     source: Option<SourceMove>,
     target: Option<TargetMove>,
     probe: Option<Probe>,
+    awaiting_install_blob: bool,
     claim: Option<PendingClaim>,
     subagents: Vec<AgentId>,
     pending_fences: pending_fences::PendingFences,
@@ -382,7 +386,12 @@ impl<S: Store + 'static> Actor<S> {
             }
             Command::LogChanged => self.on_log_changed().await,
             Command::Place { from, message } => self.on_place(from, message).await,
-            Command::Resume => self.resume().await,
+            Command::Resume => {
+                self.resume().await;
+                if self.probe.is_none() {
+                    self.inner.startup.done(self.log_id);
+                }
+            }
             Command::Stop(_) => {}
         }
     }
@@ -444,7 +453,11 @@ impl<S: Store + 'static> Actor<S> {
     async fn become_holder(&mut self) -> Result<Pos, NodeError> {
         let record = self
             .record()
+            .filter(|record| record.may_append(&self.me()))
             .ok_or_else(|| NodeError::Refused("no placement".into()))?;
+        if install_intent::pending(self.inner.store.as_ref(), self.log_id)? {
+            return Err(NodeError::Refused("backend install pending".into()));
+        }
         let bindings = self.inner.store.bindings().bindings()?;
         let runtime = AgentRuntime {
             agent_id: record.agent_id.clone(),
@@ -495,13 +508,29 @@ impl<S: Store + 'static> Actor<S> {
             })?
             .await
             .map_err(|_| NodeError::Stopped)??;
+        let epoch = holder.epoch;
+        if !self
+            .record()
+            .is_some_and(|current| current.epoch == epoch && current.may_append(&self.me()))
+        {
+            return Err(NodeError::Refused(
+                "holder superseded during startup".into(),
+            ));
+        }
         self.inner.host.start(&runtime).await?;
         self.holder = Some(holder);
-        self.inner.copy_placement(self.log_id);
-        self.write_checkpoint()
+        let checkpoint = self.write_checkpoint();
+        if checkpoint.is_ok() {
+            self.inner.set_serving(self.log_id, Some(epoch));
+            self.inner.copy_placement(self.log_id);
+        } else {
+            self.stop_holding().await;
+        }
+        checkpoint
     }
 
     async fn stop_holding(&mut self) {
+        self.inner.set_serving(self.log_id, None);
         self.pending_fences = pending_fences::PendingFences::default();
         if self.holder.take().is_some()
             && let Some(agent) = self.agent.clone()
@@ -741,18 +770,21 @@ impl<S: Store + 'static> Actor<S> {
             self.report_fenced(&record, held);
         }
         self.advance_target(&record).await;
+        // Blob completion sends LogChanged. A delayed install must pass the startup probe
+        // again, and the marker must still match the exact canonical open.
+        if self.awaiting_install_blob && self.probe.is_none() && self.holder.is_none() {
+            self.awaiting_install_blob = false;
+            if record.may_append(&self.me()) {
+                self.start_probe();
+            }
+        }
         if self.probe.is_some() {
             self.advance_probe().await;
         } else {
             self.open_if_sealed_to_me(&record).await;
         }
-        // Replication requests missing segments on reconnect. A place frame can beat its log frames.
-        let store = &self.inner.store;
-        let ready = self.pending_fences.ready(|hash| {
-            store
-                .read(|txn| txn.entry(hash))
-                .is_ok_and(|entry| entry.is_some())
-        });
+        // Both replicated entries and completed blob fetches send LogChanged.
+        let ready = self.pending_fences.ready_in(self.inner.store.as_ref());
         for report in ready {
             self.on_fenced(report.epoch.claimant, report);
         }
@@ -1016,43 +1048,20 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     fn on_fenced(&mut self, from: core_proto::NodeId, report: core_placement::FencedReport) {
-        if self.holder.is_none() {
+        if self.holder.is_none() || !self.inner.membership.view().is_member(&from) {
             return;
         }
         let judge = self.inner.judge();
         let log = AgentLog::new(self.log_id, &judge);
-        let assessed = self.inner.store.read(|txn| {
-            let analysis = log.analyze(txn)?;
-            Ok::<_, NodeError>(assess(&report, &from, &analysis, txn)?)
-        });
-        let to_record = match assessed {
-            Ok(FencedAssessment::Divergent { to_record, .. }) => to_record,
-            Ok(FencedAssessment::NeedEntries { .. }) => {
-                // assess verified the authenticated sender is the epoch claimant.
-                self.pending_fences.defer(report);
-                return;
-            }
-            _ => return,
-        };
-        for divergence in to_record {
-            let Ok(canonical) = self
-                .inner
-                .canonical(self.log_id, Some(divergence.inputs.fork.seq))
-            else {
-                continue;
-            };
-            let canonical: Vec<Payload> = canonical.into_iter().map(|(_, p)| p).collect();
-            let tail = self.tail_payloads(&divergence.tail);
-            let projection = diff_lines(&divergence.inputs, &canonical, &tail, false);
-            let key = Arc::clone(&self.inner.key);
-            let ts = self.inner.clock.wall_ms();
-            if let Ok(entry) = self
-                .inner
-                .store
-                .write(|txn| log.record_divergence(txn, &key, &divergence, &projection, ts))
-            {
-                self.inner.publish(self.log_id, &[entry]);
-            }
+        if let Ok(entries) = self.pending_fences.record(
+            self.inner.store.as_ref(),
+            &log,
+            &self.inner.key,
+            from,
+            report,
+            self.inner.clock.wall_ms(),
+        ) {
+            self.inner.publish(self.log_id, &entries);
         }
     }
 
@@ -1077,35 +1086,6 @@ impl<S: Store + 'static> Actor<S> {
             })
             .ok()
             .flatten()
-    }
-
-    fn tail_payloads(&self, tail: &[EntryHash]) -> Vec<(Pos, Payload)> {
-        self.inner
-            .store
-            .read(|txn| {
-                let mut out = Vec::new();
-                for hash in tail {
-                    let Some(entry) = txn.entry(hash)? else {
-                        continue;
-                    };
-                    if entry.payload_state != PayloadState::Stored {
-                        continue;
-                    }
-                    if let Some(bytes) = txn.blob(&entry.payload_hash)?
-                        && let Ok(payload) = Payload::decode(entry.kind, &bytes)
-                    {
-                        out.push((
-                            Pos {
-                                seq: entry.seq,
-                                hash: entry.entry_hash,
-                            },
-                            payload,
-                        ));
-                    }
-                }
-                Ok::<_, core_store::StoreError>(out)
-            })
-            .unwrap_or_default()
     }
 
     // ----- the move, source side -----
@@ -1563,42 +1543,19 @@ impl<S: Store + 'static> Actor<S> {
             prior_head_seen: None,
             uncertain: Vec::new(),
         };
-        let judge = self.inner.judge();
-        let log = AgentLog::new(self.log_id, &judge);
-        let key = Arc::clone(&self.inner.key);
-        let ts = self.inner.clock.wall_ms();
-        match self
-            .inner
-            .store
-            .write(|txn| log.claim(txn, &key, &open, seal, ts))
-        {
-            Ok((entry, _)) => {
-                self.inner.publish(self.log_id, &[entry]);
-                TargetEvent::OpenWritten
-            }
+        match install_intent::claim(&self.inner, self.log_id, &open, seal) {
+            Ok(()) => TargetEvent::OpenWritten,
             Err(error) => TargetEvent::PeerAborted(error.to_string()),
         }
     }
 
     async fn install_verified_target(&mut self) {
-        let Some((staging, checked)) = self.target.as_mut().and_then(|target| {
-            target
-                .materialized
-                .take()
-                .map(|checked| (target.staging.clone(), checked))
-        }) else {
-            return;
-        };
-        let backend = self.inner.config.backend_dir.clone();
-        let Ok(job) = self
-            .inner
-            .backend_jobs
-            .spawn(move || target_projection::install_stage(&staging, &backend, &checked))
-        else {
-            return;
-        };
-        if matches!(job.await, Ok(Ok(()))) {
-            let _ = self.become_holder().await;
+        if let Some(checked) = self
+            .target
+            .as_mut()
+            .and_then(|target| target.materialized.take())
+        {
+            let _ = self.install_pending(Some(checked)).await;
         }
     }
 
@@ -1736,30 +1693,26 @@ impl<S: Store + 'static> Actor<S> {
             prior_head_seen: Some(record.tip),
             uncertain: Vec::new(),
         };
-        let judge = self.inner.judge();
-        let log = AgentLog::new(self.log_id, &judge);
-        let key = Arc::clone(&self.inner.key);
-        let ts = self.inner.clock.wall_ms();
-        let (entry, _) = self
-            .inner
-            .store
-            .write(|txn| log.claim(txn, &key, &open, record.tip, ts))?;
-        self.inner.publish(self.log_id, &[entry]);
-        self.install_canonical().await
+        install_intent::claim(&self.inner, self.log_id, &open, record.tip)?;
+        self.install_pending(None).await
     }
 
-    /// Materializes the whole canonical line into staging, installs it into the backend and
-    /// becomes holder (after a claim whose own staging was not verified: failover, or an open
-    /// recovered after a restart).
-    async fn install_canonical(&mut self) -> Result<(), NodeError> {
+    /// Start only after the claimed backend is installed, verified and marked complete.
+    async fn install_pending(&mut self, prepared: Option<Materialized>) -> Result<(), NodeError> {
         let staging = self.staging_dir();
         let inner = Arc::clone(&self.inner);
         let log_id = self.log_id;
-        self.inner
+        self.awaiting_install_blob = false;
+        let installed = self
+            .inner
             .backend_jobs
-            .spawn(move || target_projection::install_canonical_stage(&inner, log_id, &staging))?
+            .spawn(move || target_projection::install_pending(&inner, log_id, &staging, prepared))?
             .await
             .map_err(|_| NodeError::Stopped)??;
+        if !installed {
+            self.awaiting_install_blob = true;
+            return Err(NodeError::Refused("install awaiting payload".into()));
+        }
         self.become_holder().await.map(|_| ())
     }
 
@@ -1824,41 +1777,56 @@ impl<S: Store + 'static> Actor<S> {
 
     fn start_probe(&mut self) {
         let now = self.now();
+        let started_ms = self.inner.startup.watch(self.log_id, now);
         let window = u64::try_from(self.inner.config.startup_probe.as_millis()).unwrap_or(u64::MAX);
         self.probe = Some(Probe {
-            started_ms: now,
+            started_ms,
             deadline_ms: now.saturating_add(window),
         });
     }
 
-    /// What the startup probe found so far: store peers heard since it started (no quorum), or a
-    /// majority of voters heard (quorum); `NoAnswer` once the window has passed without that.
-    fn probe_outcome(&self, probe: &Probe) -> Option<StartupProbe> {
+    /// A stream proves liveness immediately, but a returning writer also needs to know
+    /// whether the peer has already recorded a successor. Never time out past that evidence.
+    fn probe_outcome(&self, probe: &Probe) -> Option<(StartupProbe, u64)> {
         let view = self.inner.membership.view();
         let policy = view.policy();
         let me = self.me();
         let now = self.now();
-        let heard_since = |node: &core_proto::NodeId| {
-            self.inner
-                .last_heard(node)
-                .filter(|t| *t >= probe.started_ms)
+        let evidence = self
+            .inner
+            .startup
+            .evidence(self.log_id, &view, probe.started_ms)?;
+        let answered = if policy.quorum.is_some() {
+            majority_heard_at(policy, &me, &evidence.answers, now)
+                .map(|_| StartupProbe::MajorityAnswered)
+        } else {
+            evidence
+                .answers
+                .keys()
+                .any(|node| *node != me && view.has_capability(node, Capability::STORE))
+                .then_some(StartupProbe::PeerAnswered)
         };
-        let answered = match &policy.quorum {
-            Some(quorum) => {
-                let heard: BTreeMap<core_proto::NodeId, u64> = quorum
-                    .voters
-                    .iter()
-                    .filter_map(|voter| heard_since(voter).map(|t| (*voter, t)))
-                    .collect();
-                majority_heard_at(policy, &me, &heard, now).map(|_| StartupProbe::MajorityAnswered)
+        let outcome = answered.or((now >= probe.deadline_ms).then_some(StartupProbe::NoAnswer))?;
+        if !evidence.targets.is_empty() {
+            let local = self.inner.record(self.log_id).ok()??;
+            for target in evidence.targets {
+                if !target.covered(&local, |pos| {
+                    self.inner
+                        .store
+                        .read(|txn| txn.entry(&pos.hash))
+                        .is_ok_and(|entry| {
+                            entry.is_some_and(|row| {
+                                row.log_id == self.log_id
+                                    && row.epoch == local.epoch
+                                    && row.seq == pos.seq
+                            })
+                        })
+                }) {
+                    return None;
+                }
             }
-            None => view
-                .members()
-                .filter(|node| **node != me && view.has_capability(node, Capability::STORE))
-                .any(|node| heard_since(node).is_some())
-                .then_some(StartupProbe::PeerAnswered),
-        };
-        answered.or((now >= probe.deadline_ms).then_some(StartupProbe::NoAnswer))
+        }
+        Some((outcome, evidence.revision))
     }
 
     /// Ends the probe once its outcome allows resuming (P-44), then acts on the log as it is now:
@@ -1869,18 +1837,29 @@ impl<S: Store + 'static> Actor<S> {
         let Some(probe) = &self.probe else {
             return;
         };
-        let Some(outcome) = self.probe_outcome(probe) else {
+        let Some((outcome, revision)) = self.probe_outcome(probe) else {
             return;
         };
         if !may_resume(self.inner.membership.view().policy(), outcome) {
             return;
         }
-        self.probe = None;
         let Some(record) = self.record() else {
             return;
         };
+        if !self.inner.startup.finish(self.log_id, revision) {
+            return;
+        }
+        self.probe = None;
         if record.may_append(&self.me()) {
-            let _ = self.become_holder().await;
+            match install_intent::pending(self.inner.store.as_ref(), self.log_id) {
+                Ok(true) => {
+                    let _ = self.install_pending(None).await;
+                }
+                Ok(false) => {
+                    let _ = self.become_holder().await;
+                }
+                Err(_) => {}
+            }
         } else {
             self.open_if_sealed_to_me(&record).await;
         }
@@ -1909,29 +1888,12 @@ impl<S: Store + 'static> Actor<S> {
         if !stored {
             return;
         }
-        let open = EpochOpen {
-            agent_id: None,
-            reason: Reason::Move,
-            prior_epoch: Some(prior_epoch),
-            votes: Vec::new(),
-            store_format: core_log::allowlist::STORE_FORMAT,
-            runtime_parity: Some(self.inner.parity.clone()),
-            prior_head_seen: None,
-            uncertain: Vec::new(),
-        };
-        let judge = self.inner.judge();
-        let log = AgentLog::new(self.log_id, &judge);
-        let key = Arc::clone(&self.inner.key);
-        let ts = self.inner.clock.wall_ms();
-        let Ok((entry, _)) = self
-            .inner
-            .store
-            .write(|txn| log.claim(txn, &key, &open, seal, ts))
-        else {
-            return;
-        };
-        self.inner.publish(self.log_id, &[entry]);
-        let _ = self.install_canonical().await;
+        if matches!(
+            self.write_move_open(prior_epoch, seal),
+            TargetEvent::OpenWritten
+        ) {
+            let _ = self.install_pending(None).await;
+        }
     }
 }
 

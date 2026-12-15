@@ -44,6 +44,14 @@ pub struct SessionConfig {
 /// Something the node acts on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SessionEvent {
+    /// A valid hello matched our digest, or the final inventory frame arrived.
+    /// This is an observation for startup probes, never authority to update placement.
+    Inventory {
+        /// The identity advertised in hello, to check against the authenticated connection.
+        peer: NodeId,
+        /// Empty for equal digests and for a peer with an empty store.
+        logs: Vec<AgentHave>,
+    },
     /// New entries were stored: relay them to the node's other sessions.
     Stored {
         /// The log.
@@ -220,7 +228,15 @@ impl Session {
             Message::Have { agents, last } => {
                 self.peer_have.extend(agents);
                 if last {
-                    self.plan_wants(store)?;
+                    let logs = self.plan_wants(store)?;
+                    if let Some(hello) = &self.peer
+                        && hello.version == VERSION
+                    {
+                        events.push(SessionEvent::Inventory {
+                            peer: hello.node_id,
+                            logs,
+                        });
+                    }
                 }
             }
             Message::Want {
@@ -282,6 +298,12 @@ impl Session {
             events.push(SessionEvent::MembershipDiffers);
         }
         let same = hello.log_digest == digest(store)?;
+        if same && hello.version == VERSION {
+            events.push(SessionEvent::Inventory {
+                peer: hello.node_id,
+                logs: Vec::new(),
+            });
+        }
         self.peer = Some(hello);
         if same {
             // Identical logs: subscribe to the live tail of every log, no catch-up.
@@ -312,11 +334,15 @@ impl Session {
     /// Step 4: wants for everything the peer has that this side lacks; unknown segments first
     /// (fencing information travels first), then gaps in known segments. The last want of each log
     /// subscribes to its live tail.
-    fn plan_wants<S: LogStore + ?Sized>(&mut self, store: &S) -> Result<(), StoreError> {
+    fn plan_wants<S: LogStore + ?Sized>(
+        &mut self,
+        store: &S,
+    ) -> Result<Vec<AgentHave>, StoreError> {
         let mut unknown = Vec::new();
         let mut gaps = Vec::new();
         let mut logs: BTreeSet<LogId> = store.logs()?.into_iter().collect();
-        for have in std::mem::take(&mut self.peer_have) {
+        let inventory = std::mem::take(&mut self.peer_have);
+        for have in &inventory {
             logs.insert(have.log_id);
             let local = store.segments(&have.log_id)?;
             for seg in &have.segments {
@@ -385,7 +411,7 @@ impl Session {
             }
         }
         self.control.extend(wants);
-        Ok(())
+        Ok(inventory)
     }
 
     fn on_want<S: LogStore + ?Sized>(

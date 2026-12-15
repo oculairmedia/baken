@@ -167,6 +167,10 @@ gate (N-14a) before it admits input (node-protocol-v1 N-4.6a).
   is: resume holding, or write `epoch_open {reason: move}` over the seal, materialize the line, install it and become
   holder. Any other restart discards stale staging. A running node with no move in progress that sees a seal naming
   it, stored with its payload, opens the same way.
+  For startup a log peer answers with a matching digest or a complete inventory. An open stream alone counts
+  toward liveness only. While a relevant peer is exchanging its inventory, or its announced placement still
+  needs signed entries, expiry of the window cannot authorize a stale writer. The local log decides placement.
+  An empty peer can answer without sending entries. Revoked peers no longer count.
 
 ## 6. The runtime host and node.info
 

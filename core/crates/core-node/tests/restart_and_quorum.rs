@@ -22,13 +22,16 @@ use core_node::{
     RuntimeHost, RuntimeInfo,
 };
 use core_placement::{Gate, MembershipJudge, PlacementRecord};
-use core_projection::Gitoxide;
 use core_projection::testing::FixtureStore;
+use core_projection::{Gitoxide, layout};
 use core_proto::bcbor::Value as Cbor;
 use core_proto::crypto::NodeKey;
 use core_proto::{AgentId, Epoch, NodeId};
-use core_store::{BindingKey, MemoryStore, PlacementState, Store};
+use core_store::{BindingKey, MemoryStore, Namespace, PayloadState, PlacementState, Store};
 use core_testkit::contract_path;
+
+#[path = "restart_and_quorum/probe_peer.rs"]
+mod probe_peer;
 
 /// A runtime host that runs nothing and records its calls; while `refuse_start` is set, starting
 /// a runtime fails.
@@ -216,6 +219,7 @@ struct Cluster {
     constellation: OpId,
     ops: Vec<SignedOp>,
     unknown_runtime: bool,
+    startup_probe: Duration,
 }
 
 impl Cluster {
@@ -227,6 +231,7 @@ impl Cluster {
             constellation,
             ops,
             unknown_runtime: false,
+            startup_probe: Duration::from_millis(300),
         }
     }
 
@@ -265,7 +270,7 @@ impl Cluster {
             self.ops.clone(),
         );
         config.tick = Duration::from_millis(100);
-        config.startup_probe = Duration::from_millis(300);
+        config.startup_probe = self.startup_probe;
         let host = Arc::new(FakeHost {
             unknown_runtime: self.unknown_runtime,
             ..FakeHost::default()
@@ -356,6 +361,12 @@ async fn a_create_whose_runtime_did_not_start_is_finished_by_creating_again() {
     let genesis = record(&a, &agent).expect("the genesis stays written");
     assert_eq!((genesis.epoch.claimant, genesis.tip.seq), (id(1), 0));
     assert!(!a.host.started());
+    assert!(
+        !a.node
+            .gate(&agent)
+            .expect("gate during failed start")
+            .accepts()
+    );
 
     a.host.refuse_start.store(false, Ordering::SeqCst);
     a.node
@@ -389,6 +400,70 @@ async fn without_a_quorum_a_restarted_holder_resumes_alone_after_its_probe() {
     a.node.shutdown().await;
 }
 
+async fn assert_still_probing(node: &TestNode, agent: &AgentId, old: &PlacementRecord) {
+    assert!(matches!(
+        node.node.agent(agent).flush().await,
+        Err(NodeError::Refused(_))
+    ));
+    assert!(!node.host.started(), "the former writer must not start");
+    assert_eq!(record(node, agent).as_ref(), Some(old), "no new checkpoint");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_returning_holder_waits_for_the_advertised_higher_epoch() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let mut cluster = Cluster::new(temp.path(), None);
+    let a = cluster.start(1, None).await;
+    let agent = create_on(&a, &fixture()).await;
+    let old = record(&a, &agent).expect("A holds");
+    let store = Arc::clone(&a.store);
+    a.node.shutdown().await;
+    let peer = probe_peer::NewHolder::claim(&cluster, &agent, &store.backup(), &old);
+
+    // Give the first link time to arrive before the no-answer policy can apply.
+    cluster.startup_probe = Duration::from_secs(1);
+    let a = cluster.start(1, Some(store)).await;
+    assert_still_probing(&a, &agent, &old).await;
+    let mut link = peer.handshake(&cluster).await;
+    // A replied to B's differing digest, but has no inventory to consult yet.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_still_probing(&a, &agent, &old).await;
+
+    peer.advertise(&mut link).await;
+    // A has asked for the new epoch. Outwait the no-answer window with
+    // resume_alone enabled: a pending higher epoch is not silence.
+    tokio::time::sleep(cluster.startup_probe + Duration::from_millis(300)).await;
+    assert_still_probing(&a, &agent, &old).await;
+    peer.deliver(&mut link).await;
+    assert_eq!(record(&a, &agent), Some(peer.placement));
+    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::NotHolder);
+    assert!(a.node.agent(&agent).flush().await.is_err());
+    drop(link);
+    a.node.shutdown().await;
+    assert!(!a.host.started(), "no transient restart before fencing");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_equal_digest_resumes_the_holder_without_any_incoming_entries() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let policy = Cbor::Map(BTreeMap::from([(9, Cbor::Bool(false))]));
+    let cluster = Cluster::new(temp.path(), Some(policy));
+    let a = cluster.start(1, None).await;
+    let agent = create_on(&a, &fixture()).await;
+    let store = Arc::clone(&a.store);
+    a.node.shutdown().await;
+    let b = cluster.start(2, Some(Arc::new(store.backup()))).await;
+    let a = cluster.start(1, Some(store)).await;
+    assert_eq!(tip(&a, &agent), tip(&b, &agent));
+    assert!(a.node.agent(&agent).flush().await.is_err());
+    connect(&b, &a).await;
+    eventually("A to resume on equal logs", || a.host.started()).await;
+    a.node.agent(&agent).flush().await.expect("A holds again");
+    assert!(!b.host.started());
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn with_a_quorum_a_restarted_holder_waits_for_a_majority_of_voters() {
     let temp = tempfile::tempdir().expect("tempdir");
@@ -406,6 +481,7 @@ async fn with_a_quorum_a_restarted_holder_waits_for_a_majority_of_voters() {
         !a.host.started(),
         "no majority answered, so A must not resume"
     );
+    assert!(!a.node.gate(&agent).expect("gate during probe").accepts());
     assert!(
         a.node.agent(&agent).flush().await.is_err(),
         "A must not write before its probe passes"
@@ -469,10 +545,14 @@ fn seal_in_both(
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_move_interrupted_after_the_seal_finishes_when_both_nodes_restart() {
-    let temp = tempfile::tempdir().expect("tempdir");
-    let cluster = Cluster::new(temp.path(), None);
+struct SealedMove {
+    agent: AgentId,
+    source: Arc<MemoryStore>,
+    target: Arc<MemoryStore>,
+    seal: Pos,
+}
+
+async fn crash_after_seal(cluster: &Cluster) -> SealedMove {
     let a = cluster.start(1, None).await;
     let b = cluster.start(2, None).await;
     let agent = create_on(&a, &fixture()).await;
@@ -488,6 +568,24 @@ async fn a_move_interrupted_after_the_seal_finishes_when_both_nodes_restart() {
     // Both crashed with the seal written and received, and no open yet.
     let view = view(cluster.constellation, &cluster.ops);
     let seal = seal_in_both(&view, &agent, &a_store, &b_store);
+    SealedMove {
+        agent,
+        source: a_store,
+        target: b_store,
+        seal,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_interrupted_after_the_seal_finishes_when_both_nodes_restart() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let SealedMove {
+        agent,
+        source: a_store,
+        target: b_store,
+        seal,
+    } = crash_after_seal(&cluster).await;
     let sealed: SignedEntry = a_store
         .read(|txn| txn.entry(&seal.hash))
         .expect("read")
@@ -526,6 +624,159 @@ async fn a_move_interrupted_after_the_seal_finishes_when_both_nodes_restart() {
     b.node.agent(&agent).flush().await.expect("B writes");
 
     a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+const PENDING: Namespace = Namespace::new("node.pending-install.v1");
+
+fn pending_install(node: &TestNode, agent: &AgentId) -> Option<Vec<u8>> {
+    let log_id = core_log::hashes::log_id(agent);
+    node.store
+        .read(|txn| txn.kv_get(PENDING, log_id.as_bytes()))
+        .expect("read pending install")
+}
+
+async fn assert_install_blocked(node: &TestNode, agent: &AgentId) {
+    eventually("target committed its open", || {
+        record(node, agent).is_some_and(|r| r.may_append(&node.node.id()))
+    })
+    .await;
+    // Serialized behind the attempted install. A failed install can neither admit turns nor export.
+    assert!(node.node.agent(agent).flush().await.is_err());
+    assert!(!node.host.started());
+    assert!(!node.node.gate(agent).expect("pending gate").accepts());
+    let open = tip(node, agent).expect("opening tip");
+    assert_eq!(
+        pending_install(node, agent).as_deref(),
+        Some(open.hash.as_bytes().as_slice())
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_committed_open_retries_install_once_and_then_preserves_local_edits() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let SealedMove { agent, target, .. } = crash_after_seal(&cluster).await;
+    // A file where a directory must go stops the real actor after the log commit.
+    let blocker = temp.path().join("node2/backend/agents");
+    std::fs::write(&blocker, b"keep").expect("block installation");
+    let b = cluster.start(2, Some(Arc::clone(&target))).await;
+    assert_install_blocked(&b, &agent).await;
+    assert_eq!(std::fs::read(&blocker).expect("blocker intact"), b"keep");
+    b.node.shutdown().await;
+    std::fs::rename(&blocker, temp.path().join("saved-blocker")).expect("unblock test backend");
+
+    let b = cluster.start(2, Some(Arc::clone(&target))).await;
+    eventually("recovered installation to serve", || {
+        b.node.gate(&agent).ok() == Some(Gate::Active)
+    })
+    .await;
+    assert!(b.host.started());
+    assert!(pending_install(&b, &agent).is_none());
+    let store = fixture();
+    let record_path = layout::agent_record_path(agent.as_str());
+    let installed = std::fs::read_to_string(layout::to_native(&b.backend, &record_path))
+        .expect("agent restored");
+    assert_eq!(installed, store.files[&record_path]);
+    let memory = layout::to_native(&b.backend, &store.repo).join("x0-codeword.md");
+    assert_eq!(
+        std::fs::read_to_string(&memory).expect("memory restored"),
+        "The codeword is HERON.\n"
+    );
+    b.node.shutdown().await;
+
+    std::fs::write(&memory, b"edited between starts").expect("local write");
+    let b = cluster.start(2, Some(target)).await;
+    eventually("normal restart", || {
+        b.node.gate(&agent).ok() == Some(Gate::Active)
+    })
+    .await;
+    assert_eq!(
+        std::fs::read(&memory).expect("read local write"),
+        b"edited between starts"
+    );
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_with_a_missing_canonical_file_keeps_the_open_pending() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let SealedMove {
+        agent,
+        source,
+        target,
+        ..
+    } = crash_after_seal(&cluster).await;
+    let log_id = core_log::hashes::log_id(&agent);
+    let file = target
+        .read(|txn| txn.segment_entries(&log_id, &Epoch::genesis(id(1)), 0, usize::MAX))
+        .expect("source segment")
+        .into_iter()
+        .find(|entry| entry.kind == core_log::payload::kind::FILE_PUT)
+        .expect("replicated file");
+    target
+        .write(|txn| txn.set_payload_state(&file.entry_hash, PayloadState::Missing))
+        .expect("withhold file");
+    let b = cluster.start(2, Some(target)).await;
+    assert_install_blocked(&b, &agent).await;
+    assert!(!b.backend.join("agents").exists());
+    let a = cluster.start(1, Some(source)).await;
+    connect(&a, &b).await;
+    connect(&b, &a).await;
+    eventually(
+        "the delayed file to allow installation without another restart",
+        || b.node.gate(&agent).ok() == Some(Gate::Active) && b.host.started(),
+    )
+    .await;
+    assert!(pending_install(&b, &agent).is_none());
+    assert!(b.backend.join("agents").exists());
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stale_install_intent_cannot_rewrite_a_live_backend() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let a = cluster.start(1, None).await;
+    let store = fixture();
+    let agent = create_on(&a, &store).await;
+    let memory = layout::to_native(&a.backend, &store.repo).join("x0-codeword.md");
+    a.node.shutdown().await;
+    std::fs::write(&memory, b"newer local bytes").expect("local edit");
+    let log_id = core_log::hashes::log_id(&agent);
+    a.store
+        .write(|txn| txn.kv_put(PENDING, log_id.as_bytes(), &[7; 32]))
+        .expect("stale intent");
+    let a = cluster.start(1, Some(a.store)).await;
+    // The no-quorum startup probe lasts 300 ms. Give a normal resume time to finish.
+    tokio::time::sleep(Duration::from_millis(1_500)).await;
+    assert!(!a.node.gate(&agent).expect("gate").accepts());
+    assert!(!a.host.started());
+    assert_eq!(pending_install(&a, &agent), Some(vec![7; 32]));
+    assert_eq!(
+        std::fs::read(&memory).expect("read local bytes"),
+        b"newer local bytes"
+    );
+    a.node.shutdown().await;
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_linked_destination_cannot_receive_the_pending_install() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let SealedMove { agent, target, .. } = crash_after_seal(&cluster).await;
+    let outside = temp.path().join("other-backend");
+    std::fs::create_dir(&outside).expect("other backend");
+    std::os::unix::fs::symlink(&outside, temp.path().join("node2/backend/agents")).expect("link");
+    let b = cluster.start(2, Some(target)).await;
+    assert_install_blocked(&b, &agent).await;
+    assert_eq!(
+        std::fs::read_dir(&outside).expect("other backend").count(),
+        0
+    );
     b.node.shutdown().await;
 }
 
@@ -574,6 +825,7 @@ async fn a_quorum_failover_claims_only_with_a_majority_of_votes() {
     })
     .await;
     let claimed = record(&b, &agent).expect("record").epoch;
+    assert!(pending_install(&b, &agent).is_none());
     assert_eq!(
         claimed,
         Epoch {
