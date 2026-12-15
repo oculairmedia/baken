@@ -9,6 +9,7 @@ use core_membership::op::rotate_proof;
 use core_membership::{
     CapSet, Capability, CatalogRoot, Op, OpHeader, OpId, OpPayload, Preset, SignedOp,
 };
+use core_proto::NodeId;
 use core_proto::crypto::NodeKey;
 
 use crate::error::CoreError;
@@ -184,9 +185,9 @@ pub fn sign_add_member_op(
     request: AddMemberRequest,
 ) -> Result<SignedMembershipOp, CoreError> {
     let at = OpPosition::new(&request.constellation, &request.parents, request.ts_ms);
-    sign_member_op(&issuer_secret_key, at, |_, _| {
+    at.sign_for(&issuer_secret_key, &request.subject, |subject| {
         Ok(OpPayload::Add {
-            subject: parse_node_id(&request.subject)?,
+            subject,
             caps: Preset::from(request.preset).capabilities(),
             name: request.name,
         })
@@ -207,9 +208,9 @@ pub fn sign_revoke(
     request: RevokeRequest,
 ) -> Result<SignedMembershipOp, CoreError> {
     let at = OpPosition::new(&request.constellation, &request.parents, request.ts_ms);
-    sign_member_op(&issuer_secret_key, at, |_, _| {
+    at.sign_for(&issuer_secret_key, &request.subject, |subject| {
         Ok(OpPayload::Revoke {
-            subject: parse_node_id(&request.subject)?,
+            subject,
             reason: request.reason,
         })
     })
@@ -228,9 +229,9 @@ pub fn sign_grant(
     request: GrantRequest,
 ) -> Result<SignedMembershipOp, CoreError> {
     let at = OpPosition::new(&request.constellation, &request.parents, request.ts_ms);
-    sign_member_op(&issuer_secret_key, at, |_, _| {
+    at.sign_for(&issuer_secret_key, &request.subject, |subject| {
         Ok(OpPayload::Grant {
-            subject: parse_node_id(&request.subject)?,
+            subject,
             caps_add: capabilities(&request.caps_add)?,
             caps_remove: capabilities(&request.caps_remove)?,
         })
@@ -278,6 +279,19 @@ impl<'a> OpPosition<'a> {
             parents,
             ts_ms,
         }
+    }
+
+    /// Add, grant and revoke all address a member. Resolve that subject only after the
+    /// issuer and DAG position have passed the same checks as a key rotation.
+    fn sign_for(
+        self,
+        issuer_secret_key: &[u8],
+        subject: &str,
+        payload: impl FnOnce(NodeId) -> Result<OpPayload, CoreError>,
+    ) -> Result<SignedMembershipOp, CoreError> {
+        sign_member_op(issuer_secret_key, self, |_, _| {
+            payload(parse_node_id(subject)?)
+        })
     }
 }
 

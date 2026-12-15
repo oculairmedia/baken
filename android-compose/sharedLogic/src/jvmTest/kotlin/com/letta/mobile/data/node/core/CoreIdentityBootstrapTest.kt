@@ -71,6 +71,54 @@ class CoreIdentityBootstrapTest {
     }
 
     @Test
+    fun existingStoreWithoutGenesisRequiresItsOriginalBootstrap() {
+        directory.resolve("node.sqlite").toFile().writeText("existing")
+        val file = CoreGenesisFile(directory.toFile())
+        assertFailsWith<IllegalStateException> {
+            file.loadOrCreate { SignedMembershipOp("00".repeat(32), byteArrayOf(1)) }
+        }
+        assertFalse(directory.resolve("genesis-v1.txt").toFile().exists())
+        assertEquals("existing", directory.resolve("node.sqlite").toFile().readText())
+    }
+
+    @Test
+    fun signedBootstrapCannotReplaceTheSavedGenesisOrPublishOnFailedStart() = runTest {
+        val file = CoreGenesisFile(directory.toFile())
+        val first = SignedMembershipOp("00".repeat(32), byteArrayOf(1, 2, 3))
+        var stopped = false
+        assertFailsWith<IllegalStateException> {
+            file.startWithGenesis(first, { "started" }, { stopped = true }) { error("inactive host") }
+        }
+        assertTrue(stopped)
+        assertFalse(directory.resolve("genesis-v1.txt").toFile().exists())
+        val unexpectedStop: suspend () -> Unit = { error("unexpected stop") }
+        assertEquals("started", file.startWithGenesis(first, { "started" }, unexpectedStop) { assertEquals("started", it) })
+        assertEquals("reopened", file.startWithGenesis(first, { "reopened" }, unexpectedStop) { assertEquals("reopened", it) })
+        for (conflict in listOf(first.copy(opId = "11".repeat(32)), first.copy(envelope = byteArrayOf(9)))) {
+            assertFailsWith<IllegalArgumentException> {
+                file.startWithGenesis(conflict, { error("unexpected start") }, unexpectedStop) { error("unexpected validation") }
+            }
+        }
+        val saved = file.loadOrCreate { error("genesis was already signed") }
+        assertEquals(first.opId, saved.opId)
+        assertContentEquals(first.envelope, saved.envelope)
+    }
+
+    @Test
+    fun failedMarkerPublicationStopsTheHostAndPreservesTheExistingMarker() = runTest {
+        val marker = directory.resolve("genesis-v1.txt").toFile()
+        val genesis = SignedMembershipOp("00".repeat(32), byteArrayOf(1))
+        var stopped = false
+        assertFailsWith<IllegalStateException> {
+            CoreGenesisFile(directory.toFile()).startWithGenesis(genesis, { "started" }, { stopped = true }) {
+                marker.writeText("concurrent identity")
+            }
+        }
+        assertTrue(stopped)
+        assertEquals("concurrent identity", marker.readText())
+    }
+
+    @Test
     fun unreadableGenesisDoesNotSilentlyFoundAnotherConstellation() {
         val target = directory.resolve("genesis-v1.txt").toFile()
         target.writeText("incomplete")
