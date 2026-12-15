@@ -22,11 +22,13 @@ internal suspend fun <T : Any> IrohChannelTransport.borrowPairedEndpoint(
     states: StateFlow<IrohConnectionState>,
     primary: String,
     agent: String,
-    block: suspend (Endpoint, () -> Boolean, JsonObject) -> T?,
+    block: suspend (Endpoint, () -> Boolean, JsonObject, suspend () -> Boolean) -> T?,
 ): T? {
     val handle = (states.value as? IrohConnectionState.Ready)?.handle ?: return null
     val (endpoint, identity) = handle.pairedEndpoint ?: return null
-    return whilePaired(states, handle, primary, identity, agent) { valid, result -> block(endpoint, valid, result) }
+    return whilePaired(states, handle, primary, identity, agent) { valid, result, reaffirm ->
+        block(endpoint, valid, result, reaffirm)
+    }
 }
 
 /** A new authentication, even with the same host and label, invalidates this borrow. */
@@ -36,7 +38,7 @@ internal suspend fun <T : Any> IrohChannelTransport.whilePaired(
     primary: String,
     identity: StateFlow<(() -> String?)?>,
     agent: String,
-    block: suspend (() -> Boolean, JsonObject) -> T?,
+    block: suspend (() -> Boolean, JsonObject, suspend () -> Boolean) -> T?,
 ): T? {
     val generation = frameCollectorConnectionGeneration
     fun sameConnection() = (states.value as? IrohConnectionState.Ready)?.handle === handle &&
@@ -60,7 +62,9 @@ internal suspend fun <T : Any> IrohChannelTransport.whilePaired(
                 fun valid() = lease.isActive && current()
                 if (!valid()) return@coroutineScope null
                 val result = pairedPlacement(agent, handle::adminRpc) ?: return@coroutineScope null
-                if (valid()) block(::valid, result).takeIf { current() } else null
+                suspend fun reaffirm(): Boolean =
+                    valid() && pairedPlacement(agent, handle::adminRpc) == result && valid()
+                if (valid()) block(::valid, result, ::reaffirm).takeIf { current() } else null
             } finally {
                 closed.dispose()
                 replaced.cancel()

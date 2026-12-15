@@ -54,7 +54,8 @@ internal class PairedSiblingSelection private constructor(
             conversation: ConversationId,
         ): PairedSiblingSelection? {
             val owner = resolveConversationReadTarget(conversation)?.second
-            if (primary == target || agent.value.isBlank() || conversation.value.isBlank() || (owner != null && owner != agent)) {
+            if (primary == target || agent.value.isBlank() || conversation.value.isBlank()) return null
+            if (owner != null && owner != agent) {
                 return null
             }
             val destination = paired.endpoint(target)
@@ -144,13 +145,16 @@ internal suspend fun <T : Any> IrohChannelTransport.withPairedSibling(
     use: suspend CoroutineScope.(PairedSiblingLease) -> T?,
 ): T? {
     val choice = selected.value ?: return null
-    return withPairedEndpoint(choice.primary.value, choice.agent.value) { endpoint, current, source ->
+    return withPairedEndpoint(choice.primary.value, choice.agent.value) { endpoint, current, source, reaffirm ->
         choice.attach(
             selected,
             primaryCurrent = current,
             carrier = { scope -> IrohNodeCarrier(endpoint, scope) },
             confirms = { destination -> confirms(choice.agent, source, destination) },
-            use = use,
+            use = { lease ->
+                // Authentication and the candidate read can span a change of writer on the primary.
+                if (lease.isCurrent() && reaffirm() && lease.isCurrent()) use(lease) else null
+            },
         )
     }
 }

@@ -26,10 +26,10 @@ class IrohPairedEndpointTest {
             handle(it)
         })
         try {
-            assertNull(channel.withPairedEndpoint<Unit>(host, "agent") { _, _, _ -> error("detached") })
+            assertNull(channel.withPairedEndpoint<Unit>(host, "agent") { _, _, _, _ -> error("detached") })
             assertEquals(0, dials)
             channel.connect("iroh://$host", "", "device", "test")
-            assertNull(channel.withPairedEndpoint<Unit>(host, "agent") { _, _, _ -> error("no pairing evidence") })
+            assertNull(channel.withPairedEndpoint<Unit>(host, "agent") { _, _, _, _ -> error("no pairing evidence") })
             assertEquals(1, dials)
         } finally {
             channel.close()
@@ -47,9 +47,10 @@ class IrohPairedEndpointTest {
                 val proof = MutableStateFlow<(() -> String?)?>({ host })
                 val entered = CompletableDeferred<Unit>()
                 val owner = async(start = CoroutineStart.UNDISPATCHED) {
-                    channel.whilePaired<Unit>(states, original, host, proof, "agent") { current, result ->
+                    channel.whilePaired<Unit>(states, original, host, proof, "agent") { current, result, reaffirm ->
                         assertEquals(placement, result)
                         assertTrue(current())
+                        assertTrue(reaffirm())
                         entered.complete(Unit)
                         awaitCancellation()
                     }
@@ -58,6 +59,29 @@ class IrohPairedEndpointTest {
                 if (replaced) states.value = IrohConnectionState.Ready(original.copy(close = {})) else proof.value = null
                 assertNull(owner.await())
             }
+        } finally {
+            channel.close()
+        }
+    }
+
+    @Test
+    fun aChangedPlacementOnTheOriginalHandleBlocksTheBorrowBeforeReading() = runTest {
+        val channel = IrohChannelTransport(backgroundScope, livenessProbeIntervalMs = 0L, testDialer = { handle(it) })
+        try {
+            channel.connect("iroh://$host", "", "device", "test")
+            var reads = 0
+            val original = checkNotNull(channel.readyHandle.first()).copy(adminRpcCall = { _, _, _ ->
+                val value = if (++reads == 1) placement else buildJsonObject { put("node_id", "cd".repeat(32)) }
+                AppServerInboundFrame.AdminRpcResponse("request-$reads", true, value)
+            })
+            val states = MutableStateFlow<IrohConnectionState>(IrohConnectionState.Ready(original))
+            val proof = MutableStateFlow<(() -> String?)?>({ host })
+            val result = channel.whilePaired(states, original, host, proof, "agent") { _, first, reaffirm ->
+                assertEquals(placement, first)
+                reaffirm()
+            }
+            assertEquals(false, result)
+            assertEquals(2, reads)
         } finally {
             channel.close()
         }
@@ -78,7 +102,7 @@ class IrohPairedEndpointTest {
                 ready.copy(connectionAlive = { false }),
             )) {
                 val states = MutableStateFlow<IrohConnectionState>(IrohConnectionState.Ready(denied))
-                assertNull(channel.whilePaired<Unit>(states, denied, host, proof, "agent") { _, _ -> error("unverified") })
+                assertNull(channel.whilePaired<Unit>(states, denied, host, proof, "agent") { _, _, _ -> error("unverified") })
             }
         } finally {
             channel.close()
@@ -97,7 +121,7 @@ class IrohPairedEndpointTest {
             })
             val states = MutableStateFlow<IrohConnectionState>(IrohConnectionState.Ready(denied))
             val proof = MutableStateFlow<(() -> String?)?>({ host })
-            assertNull(channel.whilePaired<Unit>(states, denied, host, proof, "agent") { _, _ -> error("unpaired") })
+            assertNull(channel.whilePaired<Unit>(states, denied, host, proof, "agent") { _, _, _ -> error("unpaired") })
             assertEquals(1, reads)
         } finally {
             channel.close()

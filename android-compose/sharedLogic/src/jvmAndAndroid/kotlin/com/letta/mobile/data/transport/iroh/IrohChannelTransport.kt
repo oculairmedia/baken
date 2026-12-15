@@ -284,7 +284,7 @@ class IrohChannelTransport(
     internal suspend fun <T : Any> withPairedEndpoint(
         primary: String,
         agent: String,
-        block: suspend (computer.iroh.Endpoint, () -> Boolean, JsonObject) -> T?,
+        block: suspend (computer.iroh.Endpoint, () -> Boolean, JsonObject, suspend () -> Boolean) -> T?,
     ): T? {
         if (!siblingSlot.tryLock()) return null
         return try {
