@@ -453,21 +453,21 @@ impl CoreNode {
     }
 
     /// Where `agent_id` lives according to this node's copy of its log, and this node's input gate
-    /// for it; none when the node holds no valid segment of the agent's log.
+    /// for it. Returns none only when this node has no log for the agent.
     ///
     /// # Errors
     ///
-    /// [`CoreError::NotRunning`], [`CoreError::Store`] or [`CoreError::Log`].
+    /// [`CoreError::NotRunning`], [`CoreError::Store`] or [`CoreError::Log`], including when a known
+    /// log has no valid placement after its writer loses execution authority.
     pub async fn placement(&self, agent_id: String) -> Result<Option<PlacementStatus>, CoreError> {
         let running = self.current()?;
         let task = Arc::clone(&running);
         let agent = AgentId::new(agent_id);
         hop(&running.runtime, async move {
-            let Some(record) = task.node.placement(&agent)? else {
-                return Ok(None);
-            };
-            let gate = task.node.gate(&agent)?;
-            Ok(Some(PlacementStatus::of(&record, gate)))
+            Ok(task
+                .node
+                .placement_for_admission(&agent)?
+                .map(|(record, gate)| PlacementStatus::of(&record, gate)))
         })
         .await?
     }
