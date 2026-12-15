@@ -151,16 +151,8 @@ mod tests {
             let store = MemoryStore::new();
             let source = NodeKey::from_seed(&[1; 32]);
             let target = NodeKey::from_seed(&[2; 32]);
-            let prepare = Prepare {
-                log_id: log.log_id(),
-                from: Epoch::genesis(source.node_id()),
-                proposed: Epoch {
-                    n: 2,
-                    claimant: target.node_id(),
-                },
-                store_format: 1,
-                runtime_parity: "test".into(),
-            };
+            let store_format = 1;
+            let runtime_parity = String::from("test");
             let genesis = EpochOpen {
                 agent_id: Some(agent),
                 ..open(Reason::Genesis, None)
@@ -171,12 +163,19 @@ mod tests {
                     manifest: vec![],
                     refs: vec![],
                     feed_heads: vec![],
-                    store_format: prepare.store_format,
-                    runtime_parity: prepare.runtime_parity.clone(),
+                    store_format,
+                    runtime_parity: runtime_parity.clone(),
                     h1_violations: vec![],
                 });
                 log.append(txn, &source, &payload, 2)
             })?;
+            let prepare = Prepare {
+                log_id: log.log_id(),
+                from: checkpoint.header().epoch,
+                proposed: checkpoint.header().epoch.next(target.node_id()),
+                store_format,
+                runtime_parity,
+            };
             Ok(Self {
                 store,
                 log,
