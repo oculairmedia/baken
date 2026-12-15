@@ -7,7 +7,6 @@ import com.letta.mobile.data.pairing.join.JoinChannel
 import com.letta.mobile.data.pairing.join.JoinFrame
 import com.letta.mobile.data.pairing.join.JoinNodeId
 import com.letta.mobile.data.pairing.join.JoinNonce
-import com.letta.mobile.data.pairing.join.JoinPolicy
 import com.letta.mobile.data.pairing.join.JoinRequest
 import com.letta.mobile.data.pairing.join.PendingJoinId
 import com.letta.mobile.data.transport.identity.TransportPeerId
@@ -29,10 +28,12 @@ internal class NearbyJoinCoordinator(
     data class Claimed(val pendingId: PendingJoinId, val started: PendingJoins.Started)
 
     private sealed interface State {
+        val admission: NearbyJoinQueue.Queued
+
         class Inbound(
+            override val admission: NearbyJoinQueue.Queued,
             val requester: JoinNodeId,
             val channel: JoinChannel,
-            val deadlineMs: Long,
             var expiry: Job? = null,
         ) : State
         data class Active(
@@ -40,6 +41,7 @@ internal class NearbyJoinCoordinator(
             val pendingId: PendingJoinId,
             val reviewed: PendingJoins.Approver,
         ) : State {
+            override val admission get() = inbound.admission
             val claimant get() = reviewed.nodeId
         }
     }
@@ -49,35 +51,32 @@ internal class NearbyJoinCoordinator(
 
     suspend fun enqueue(request: NearbyJoinQueue.Request, channel: JoinChannel): NearbyJoinQueue.Queued {
         cleanupExpired()
-        if (channel.remote != request.requester) fail(NearbyJoinQueue.Result.NOT_ALLOWED)
-        val queued = queue.enqueue(request, channel.remote)
-        val deadlineMs = minOf(
-            request.expiresAtSec * MS_PER_SEC,
-            nowMs() + JoinPolicy.PENDING_TTL_SEC * MS_PER_SEC,
-        )
-        val inbound = State.Inbound(request.requester, channel, deadlineMs)
-        synchronized(lock) {
+        val requester = channel.remote
+        if (requester != request.requester) fail(NearbyJoinQueue.Result.NOT_ALLOWED)
+        return synchronized(lock) {
+            val queued = queue.enqueue(request, requester)
+            val inbound = State.Inbound(queued, requester, channel)
             if (states.putIfAbsent(request.requestId, inbound) != null) {
-                queue.cancel(request.requestId, request.requester)
+                queue.cancel(queued, requester)
                 fail(NearbyJoinQueue.Result.REPLAYED)
             }
             inbound.expiry = scope.launch {
-                delay((deadlineMs - nowMs()).coerceAtLeast(0L))
+                delay((queued.deadlineMs - nowMs()).coerceAtLeast(0L))
                 expireInbound(request.requestId, inbound)
             }
+            queued
         }
-        return queued
     }
 
     suspend fun claim(requestId: NearbyRequestId, claimant: TransportPeerId): Claimed {
+        val original = synchronized(lock) { states[requestId] }
         cleanupExpired()
         val approver = currentApprover(claimant)
-        val request = queue.claim(requestId, claimant)
-        val inbound = synchronized(lock) {
-            states[requestId] as? State.Inbound
-        } ?: run {
-            queue.cancelClaim(requestId, claimant)
-            fail(NearbyJoinQueue.Result.EXPIRED)
+        val (inbound, request) = synchronized(lock) {
+            val state = states[requestId] ?: fail(NearbyJoinQueue.Result.EXPIRED)
+            if (state !== original) fail(NearbyJoinQueue.Result.EXPIRED)
+            if (state !is State.Inbound) fail(NearbyJoinQueue.Result.CLAIMED)
+            state to queue.claim(state.admission, claimant)
         }
         val joinRequest = JoinRequest(
             browser = request.requester,
@@ -86,12 +85,12 @@ internal class NearbyJoinCoordinator(
             createdAtSec = request.createdAtSec,
         )
         val started = runCatching {
-            pending.admitInbound(joinRequest, approver, inbound.channel, inbound.deadlineMs) {
+            pending.admitInbound(joinRequest, approver, inbound.channel, inbound.admission.deadlineMs) {
                 terminal(requestId, inbound, claimant)
             }
         }.getOrElse { error ->
             synchronized(lock) {
-                if (states.remove(requestId, inbound)) queue.cancelClaim(requestId, claimant)
+                if (states.remove(requestId, inbound)) queue.cancelClaim(inbound.admission, claimant)
             }
             withContext(NonCancellable) { inbound.channel.close() }
             throw error
@@ -109,38 +108,51 @@ internal class NearbyJoinCoordinator(
     }
 
     suspend fun confirm(requestId: NearbyRequestId, claimant: TransportPeerId): PairedPeer {
-        cleanupExpired()
+        // Expiry can suspend while refusing a previous channel. Never re-select by ID after that.
         val active = owned(requestId, claimant)
+        cleanupExpired()
         val current = currentApprover(claimant)
         if (current != active.reviewed) {
-            cancelClaim(requestId, claimant)
+            cancelActive(active)
             fail(NearbyJoinQueue.Result.NOT_ALLOWED)
         }
         val request = synchronized(lock) {
             if (states[requestId] !== active) fail(NearbyJoinQueue.Result.EXPIRED)
-            queue.complete(requestId, claimant).also { states.remove(requestId) }
+            queue.complete(active.admission, claimant).also { states.remove(requestId) }
         }
         return pending.confirm(active.pendingId, claimant, request.requestedAccess)
     }
 
     suspend fun cancelClaim(requestId: NearbyRequestId, claimant: TransportPeerId): Boolean {
-        cleanupExpired()
         val active = synchronized(lock) { states[requestId] as? State.Active }?.takeIf { it.claimant == claimant }
             ?: return false
-        currentApprover(claimant)
-        if (!queue.cancelClaim(requestId, claimant)) return false
-        synchronized(lock) { states.remove(requestId, active) }
-        return pending.cancel(active.pendingId, claimant)
+        cleanupExpired()
+        return cancelActive(active)
     }
 
-    suspend fun cancelRequester(requestId: NearbyRequestId, requester: JoinNodeId): Boolean {
+    private suspend fun cancelActive(active: State.Active): Boolean {
+        currentApprover(active.claimant)
+        synchronized(lock) {
+            val requestId = active.admission.requestId
+            if (states[requestId] !== active || !queue.cancelClaim(active.admission, active.claimant)) return false
+            states.remove(requestId)
+        }
+        return pending.cancel(active.pendingId, active.claimant)
+    }
+
+    /** A late acknowledgement failure belongs to the exact inbound request, even after ID reuse. */
+    suspend fun cancelRequester(admission: NearbyJoinQueue.Queued, requester: JoinNodeId): Boolean {
         cleanupExpired()
-        val cancellation = queue.cancel(requestId, requester) ?: return false
-        val state = synchronized(lock) { states.remove(requestId) }
+        val requestId = admission.requestId
+        val (state, cancellation) = synchronized(lock) {
+            val current = states[requestId]?.takeIf { it.admission === admission } ?: return false
+            val cancelled = queue.cancel(admission, requester) ?: return false
+            states.remove(requestId)
+            current to cancelled
+        }
         when (state) {
             is State.Inbound -> state.channel.sendTerminal(JoinFrame.Refused)
             is State.Active -> pending.cancel(state.pendingId, checkNotNull(cancellation.claimant))
-            null -> Unit
         }
         return true
     }
@@ -148,24 +160,24 @@ internal class NearbyJoinCoordinator(
     internal val retained: Int get() = synchronized(lock) { states.size }
 
     private suspend fun expireInbound(requestId: NearbyRequestId, inbound: State.Inbound) {
-        val removed = synchronized(lock) { states.remove(requestId, inbound) }
-        if (!removed) return
-        queue.cancel(requestId, inbound.requester)
+        synchronized(lock) {
+            if (!states.remove(requestId, inbound)) return
+            queue.cancel(inbound.admission, inbound.requester)
+        }
         withContext(NonCancellable) { inbound.channel.close() }
     }
 
     private fun terminal(requestId: NearbyRequestId, inbound: State.Inbound, claimant: TransportPeerId) {
         synchronized(lock) {
-            val state = states[requestId]
-            if (state !== inbound && (state !is State.Active || state.inbound !== inbound)) return
+            if (states[requestId]?.admission !== inbound.admission) return
             states.remove(requestId)
-            queue.cancelClaim(requestId, claimant)
+            queue.cancelClaim(inbound.admission, claimant)
         }
     }
 
     internal suspend fun cleanupExpired() {
         val stale = synchronized(lock) {
-            states.keys.filterNot(queue::contains).mapNotNull(states::remove)
+            states.values.filterNot { queue.contains(it.admission) }.mapNotNull { states.remove(it.admission.requestId) }
         }
         withContext(NonCancellable) {
             stale.forEach { state ->
@@ -190,8 +202,4 @@ internal class NearbyJoinCoordinator(
     }
 
     private fun fail(result: NearbyJoinQueue.Result): Nothing = throw NearbyJoinQueue.NearbyJoinQueueException(result)
-
-    private companion object {
-        const val MS_PER_SEC = 1_000L
-    }
 }

@@ -19,6 +19,8 @@ import com.letta.mobile.data.pairing.join.JoinRequest
 import com.letta.mobile.data.pairing.join.JoinRequestCodec
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
@@ -216,6 +218,35 @@ class PendingJoinsTest {
         release.complete(Unit)
         first.await()
         second.await()
+    }
+
+    @Test
+    fun aWelcomedInboundJoinConsumesOnlyOneSlotBeforeItsCallerReturns() = runTest {
+        val host = host()
+        val dialer = host.network.dialer(JoinFixtures.host)
+        host.network.listen(JoinFixtures.browser)
+        val inbound = dialer.dial(JoinFixtures.browser)
+        val other = link(fresh(JoinFixtures.browser, 1))
+        lateinit var joins: PendingJoins
+        lateinit var second: Deferred<PendingJoins.Started>
+        val hostId = {
+            // The first entry is visible while its result is being assembled. Run the competing
+            // admission through reserve immediately, before the inbound caller can return.
+            if (joins.waiting == 1) {
+                second = async(start = CoroutineStart.UNDISPATCHED) { joins.admit(other, admin) }
+            }
+            JoinFixtures.host
+        }
+        joins = PendingJoins(dialer, host.pairing, hostId, backgroundScope, { nowMs })
+
+        val first = joins.admitInbound(JoinFixtures.request, admin, inbound, nowMs + JoinPolicy.PENDING_TTL_SEC * 1_000)
+        val otherStarted = second.await()
+        assertEquals(PendingJoins.MAX_PER_APPROVER, joins.waiting)
+        val extra = link(fresh(JoinFixtures.browser, 2))
+        assertEquals(JoinRefusalCode.BUSY, refusal { joins.admit(extra, admin) }())
+        assertTrue(joins.cancel(first.pendingId, admin.nodeId))
+        assertTrue(joins.cancel(otherStarted.pendingId, admin.nodeId))
+        assertEquals(0, joins.waiting)
     }
 
     @Test

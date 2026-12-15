@@ -65,24 +65,24 @@ class NearbyJoinQueueTest {
     fun duplicateOpaqueRequestIdFromAnotherProvenRequesterCannotOverwriteOrDiscloseMetadata() {
         val queue = queue()
         val other = checkNotNull(JoinNodeId.parse("44".repeat(32)))
-        queue.enqueue(request(), requester)
+        val original = queue.enqueue(request(), requester)
 
         assertResult(NearbyJoinQueue.Result.REPLAYED) {
             queue.enqueue(request(requester = other, nonce = JoinFixtures.otherNonce.text), other)
         }
 
-        assertEquals(requester, queue.claim(NearbyRequestId("request-1"), claimant).requester)
+        assertEquals(requester, queue.claim(original, claimant).requester)
         assertEquals(1, queue.waiting)
     }
 
     @Test
     fun permitsOnlyOneOutstandingRequestPerRequesterAndReleasesOnCancellationAndExpiry() {
         val queue = queue()
-        queue.enqueue(request(), requester)
+        val admission = queue.enqueue(request(), requester)
         assertResult(NearbyJoinQueue.Result.BUSY) {
             queue.enqueue(request(id = NearbyRequestId("request-2"), nonce = JoinFixtures.otherNonce.text), requester)
         }
-        assertTrue(queue.cancel(NearbyRequestId("request-1"), requester) != null)
+        assertTrue(queue.cancel(admission, requester) != null)
         assertResult(NearbyJoinQueue.Result.BUSY) {
             queue.enqueue(request(id = NearbyRequestId("request-2"), nonce = JoinFixtures.otherNonce.text), requester)
         }
@@ -100,18 +100,18 @@ class NearbyJoinQueueTest {
     @Test
     fun admissionDeadlineDoesNotMoveWhenTheClockAdvances() {
         val queue = queue()
-        queue.enqueue(request(expires = nowMs / 1_000 + JoinPolicy.PENDING_TTL_SEC), requester)
+        val admission = queue.enqueue(request(expires = nowMs / 1_000 + JoinPolicy.PENDING_TTL_SEC), requester)
         nowMs += JoinPolicy.PENDING_TTL_SEC * 1_000
         assertEquals(0, queue.waiting)
-        assertResult(NearbyJoinQueue.Result.EXPIRED) { queue.claim(NearbyRequestId("request-1"), claimant) }
+        assertResult(NearbyJoinQueue.Result.EXPIRED) { queue.claim(admission, claimant) }
     }
 
     @Test
     fun nonceRemainsATombstoneAfterCancellationAndQueueExpiry() {
         val queue = queue()
         val original = request()
-        queue.enqueue(original, requester)
-        assertTrue(queue.cancel(original.requestId, requester) != null)
+        val admission = queue.enqueue(original, requester)
+        assertTrue(queue.cancel(admission, requester) != null)
 
         val other = checkNotNull(JoinNodeId.parse("44".repeat(32)))
         assertResult(NearbyJoinQueue.Result.REPLAYED) {
@@ -128,13 +128,40 @@ class NearbyJoinQueueTest {
     }
 
     @Test
+    fun reusedRequestAndApproverCannotAuthorizeAnEarlierAdmission() {
+        val queue = queue()
+        val first = queue.enqueue(request(), requester)
+        queue.claim(first, claimant)
+        assertTrue(queue.cancelClaim(first, claimant))
+        nowMs += NearbyJoinQueue.REQUESTER_COOLDOWN_MS
+
+        val next = request(nonce = JoinFixtures.otherNonce.text, expires = JoinFixtures.NOW_SEC + 90)
+        val replacement = queue.enqueue(next, requester)
+        assertEquals(first.requestId, replacement.requestId)
+        assertEquals(first.deadlineMs, replacement.deadlineMs)
+        assertFalse(queue.contains(first))
+        assertResult(NearbyJoinQueue.Result.EXPIRED) { queue.claim(first, claimant) }
+        assertEquals(next, queue.claim(replacement, claimant))
+        assertFalse(queue.cancelClaim(first, claimant))
+        assertEquals(null, queue.cancel(first, requester))
+        assertResult(NearbyJoinQueue.Result.EXPIRED) { queue.complete(first, claimant) }
+
+        val other = TransportPeerId("bb".repeat(32))
+        assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { queue.cancelClaim(replacement, other) }
+        assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { queue.complete(replacement, other) }
+        assertTrue(queue.contains(replacement))
+        assertEquals(next, queue.complete(replacement, claimant))
+        assertEquals(0, queue.waiting)
+    }
+
+    @Test
     fun globalAdmissionBudgetBoundsDistinctRequesterChurnAndRecoversAfterWindow() {
         val queue = queue()
         repeat(NearbyJoinQueue.MAX_ADMISSIONS_PER_WINDOW) { index ->
             val peer = checkNotNull(JoinNodeId.parse("%02x".format(0x20 + index).repeat(32)))
             val id = NearbyRequestId("budget-$index")
-            queue.enqueue(request(id = id, requester = peer, nonce = nonceFor(index)), peer)
-            assertTrue(queue.cancel(id, peer) != null)
+            val admission = queue.enqueue(request(id = id, requester = peer, nonce = nonceFor(index)), peer)
+            assertTrue(queue.cancel(admission, peer) != null)
         }
         val saturated = checkNotNull(JoinNodeId.parse("70".repeat(32)))
         assertResult(NearbyJoinQueue.Result.BUSY) {
@@ -168,7 +195,7 @@ class NearbyJoinQueueTest {
     @Test
     fun onlyOneConcurrentClaimantWins() {
         val queue = queue()
-        queue.enqueue(request(), requester)
+        val admission = queue.enqueue(request(), requester)
         val ready = CountDownLatch(2)
         val start = CountDownLatch(1)
         val done = CountDownLatch(2)
@@ -181,7 +208,7 @@ class NearbyJoinQueueTest {
                     try {
                         if (!start.await(5, TimeUnit.SECONDS)) error("claim start timed out")
                         results += runCatching {
-                            queue.claim(NearbyRequestId("request-1"), TransportPeerId("%02x".format(index).repeat(32)))
+                            queue.claim(admission, TransportPeerId("%02x".format(index).repeat(32)))
                         }.fold(
                             onSuccess = { "won" },
                             onFailure = { (it as NearbyJoinQueue.NearbyJoinQueueException).result },
@@ -211,11 +238,11 @@ class NearbyJoinQueueTest {
     @Test
     fun cancelRequiresTheProvenRequesterAndDoesNotPersistOrPairAnything() {
         val queue = queue()
-        queue.enqueue(request(), requester)
+        val admission = queue.enqueue(request(), requester)
         val other = checkNotNull(JoinNodeId.parse("44".repeat(32)))
-        assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { queue.cancel(NearbyRequestId("request-1"), other) }
-        assertTrue(queue.cancel(NearbyRequestId("request-1"), requester) != null)
-        assertEquals(null, queue.cancel(NearbyRequestId("request-1"), requester))
+        assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { queue.cancel(admission, other) }
+        assertTrue(queue.cancel(admission, requester) != null)
+        assertEquals(null, queue.cancel(admission, requester))
         assertEquals(0, queue.waiting)
     }
 

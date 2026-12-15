@@ -44021,6 +44021,7 @@ public final class com/letta/mobile/data/pairing/PairingError : java/lang/Enum {
 	public static final field NOT_A_PAIRING_CODE Lcom/letta/mobile/data/pairing/PairingError;
 	public static final field RATE_LIMITED Lcom/letta/mobile/data/pairing/PairingError;
 	public static final field SAVE_FAILED Lcom/letta/mobile/data/pairing/PairingError;
+	public static final field SELECTION_MISMATCH Lcom/letta/mobile/data/pairing/PairingError;
 	public static final field UNSUPPORTED_VERSION Lcom/letta/mobile/data/pairing/PairingError;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/pairing/PairingError;
