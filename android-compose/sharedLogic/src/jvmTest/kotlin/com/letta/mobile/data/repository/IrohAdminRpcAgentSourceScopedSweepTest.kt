@@ -7,6 +7,7 @@ import com.letta.mobile.data.controller.node.iroh.AgentAdminHandlers
 import com.letta.mobile.data.controller.node.iroh.FakeNativeClient
 import com.letta.mobile.data.controller.node.iroh.LocalBackendAdminStore
 import com.letta.mobile.data.controller.node.iroh.NativeReadTiers
+import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.objectverbs.binding.withDevicePins
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import com.letta.mobile.data.storage.MutableSettingsPreferencesEditor
@@ -32,6 +33,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /**
  * The app's roster sweep ([IrohAdminRpcAgentSource.listAgents]) stops on an empty page, so a host that
@@ -72,7 +75,12 @@ class IrohAdminRpcAgentSourceScopedSweepTest {
     }
 
     /** A device's channel transport to a host of [size] agent files, of which agents 1..[visible] are listed and the rest hidden. */
-    private fun source(size: Int, visible: Int, scope: Set<String>?): IrohAdminRpcAgentSource {
+    private fun source(
+        size: Int,
+        visible: Int,
+        scope: Set<String>?,
+        page: suspend (Int, AppServerInboundFrame.AdminRpcResponse) -> AppServerInboundFrame.AdminRpcResponse = { _, reply -> reply },
+    ): IrohAdminRpcAgentSource {
         val dir = kotlin.io.path.createTempDirectory("scoped-sweep").toFile().also { root = it }
         val rows = (1..size).map { row(it, hidden = it > visible) }
         rows.forEach { agent ->
@@ -102,12 +110,13 @@ class IrohAdminRpcAgentSourceScopedSweepTest {
                         ),
                     ),
                 ).jsonObject
-                return AppServerInboundFrame.AdminRpcResponse(
+                val response = AppServerInboundFrame.AdminRpcResponse(
                     requestId = "r",
                     success = reply.getValue("success").jsonPrimitive.content.toBoolean(),
                     result = reply["result"],
                     error = reply["error"]?.jsonPrimitive?.content,
                 )
+                return if (method == "agent.list") page(path.substringAfter("offset=").toInt(), response) else response
             }
         }
         return IrohAdminRpcAgentSource(transport, settings)
@@ -137,5 +146,54 @@ class IrohAdminRpcAgentSourceScopedSweepTest {
         val completeness = event("roster.completeness")
         assertEquals("match", completeness.attrs["completeness"]?.textOrNull)
         assertEquals(120, completeness.attrs["authoritativeCount"]?.numberOrNull)
+    }
+
+    @Test
+    fun missingPagesAreFailuresEvenAfterAFullPage() = runTest {
+        var missing = 0
+        val source = source(size = 51, visible = 51, scope = null) { offset, reply ->
+            if (offset == missing) reply.copy(result = null) else reply
+        }
+        for (offset in listOf(0, 50)) {
+            missing = offset
+            assertFailsWith<IllegalStateException> { source.listAgents() }
+            val stop = Telemetry.snapshot().single {
+                it.name == "roster.sweepStopped" && it.attrs["offset"]?.numberOrNull == offset
+            }
+            assertEquals("noResult", stop.attrs["stop"]?.textOrNull)
+            assertEquals(offset, stop.attrs["mergedSize"]?.numberOrNull)
+            assertTrue(Telemetry.snapshot().none { it.name == "roster.completeness" })
+        }
+        missing = -1
+        assertEquals(51, source.listAgents().size)
+    }
+
+    @Test
+    fun anEmptyAuthorizedRosterIsAuthoritative() = runTest {
+        val source = source(size = 51, visible = 51, scope = setOf("agent-not-present"))
+        assertEquals(emptyList(), source.listAgents())
+        assertEquals("emptyPage", event("roster.sweepStopped").attrs["stop"]?.textOrNull)
+    }
+
+    @Test
+    fun aRefusalDuringPaginationDoesNotReturnEarlierAuthorizedRows() = runTest {
+        val source = source(size = 51, visible = 51, scope = null) { offset, reply ->
+            if (offset == 0) reply else reply.copy(success = false, result = null, error = "permission_denied")
+        }
+        val failure = assertFailsWith<IllegalStateException> { source.listAgents() }
+        assertEquals("permission_denied", failure.message)
+    }
+
+    @Test
+    fun aConfigChangeDuringTheSweepInvalidatesTheResult() = runTest {
+        val first = LettaConfig("host", LettaConfig.Mode.SELF_HOSTED, "iroh://" + "ab".repeat(32))
+        settings.saveConfig(first)
+        val source = source(size = 51, visible = 51, scope = null) { offset, reply ->
+            if (offset > 0) settings.saveConfig(first.copy(serverUrl = "iroh://" + "cd".repeat(32)))
+            reply
+        }
+        val failure = assertFailsWith<IllegalStateException> { source.listAgents() }
+        assertEquals("Backend changed while reading the agent roster", failure.message)
+        assertTrue(Telemetry.snapshot().none { it.name == "roster.completeness" })
     }
 }

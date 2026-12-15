@@ -1,7 +1,11 @@
 package com.letta.mobile.data.pairing
 
+import com.letta.mobile.data.model.IrohServerAddress
 import com.letta.mobile.data.model.LettaConfig
+import com.letta.mobile.data.model.isIrohBackend
 import com.letta.mobile.data.repository.api.ISettingsRepository
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** The slice of the settings repository pairing needs (kept small so it is easy to fake). */
 interface BackendConfigSink {
@@ -33,10 +37,11 @@ class SettingsPairedHostStore(private val sink: BackendConfigSink) : PairedHostS
         },
     )
 
-    override suspend fun saveAndActivate(host: PairedHost) {
-        val existing = sink.currentConfigs().firstOrNull { it.serverUrl.contains(host.nodeId, ignoreCase = true) }
+    override suspend fun saveAndActivate(host: PairedHost) = pairingWrites.withLock {
+        val endpoint = host.nodeId.lowercase()
+        require(endpointId(host.serverUrl) == endpoint) { "Paired host and dial address disagree" }
         val config = LettaConfig(
-            id = existing?.id ?: "paired-${host.nodeId.take(ID_NODE_CHARS)}",
+            id = configIdFor(endpoint),
             mode = LettaConfig.Mode.SELF_HOSTED,
             serverUrl = host.serverUrl,
             accessToken = null,
@@ -45,7 +50,39 @@ class SettingsPairedHostStore(private val sink: BackendConfigSink) : PairedHostS
         sink.activate(config.id)
     }
 
+    private fun configIdFor(endpoint: String): String {
+        val configs = sink.currentConfigs()
+        val ids = configs.groupingBy { it.id }.eachCount()
+        // The settings sink replaces by id. Never reuse a key that could also identify another row.
+        val existing = configs.firstOrNull {
+            it.id.isNotBlank() && ids[it.id] == 1 && it.remoteEndpointId() == endpoint
+        }
+        if (existing != null) return existing.id
+
+        // Keep the familiar short label, but never treat the prefix as proof of identity.
+        val base = "paired-" + endpoint.take(ID_NODE_CHARS)
+        var candidate = base
+        var suffix = 2
+        while (candidate in ids) {
+            candidate = "$base-$suffix"
+            suffix++
+        }
+        return candidate
+    }
+
+    private fun LettaConfig.remoteEndpointId(): String? =
+        if (mode == LettaConfig.Mode.SELF_HOSTED && isIrohBackend()) endpointId(serverUrl) else null
+
+    private fun endpointId(url: String): String? = try {
+        IrohServerAddress.parse(url).endpointIdHex
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
     private companion object {
         const val ID_NODE_CHARS = 12
+
+        // Different pairing screens can wrap the same settings repository.
+        val pairingWrites = Mutex()
     }
 }

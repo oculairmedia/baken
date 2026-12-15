@@ -20,6 +20,7 @@ import com.letta.mobile.data.model.ScheduledMessage
 import com.letta.mobile.data.repository.api.AgentBlockTarget
 import com.letta.mobile.data.skills.Skill
 import com.letta.mobile.data.timeline.TimelineTransportHttpException
+import com.letta.mobile.data.transport.ChannelTransportState
 import com.letta.mobile.data.transport.api.IChannelTransport
 import com.letta.mobile.util.Telemetry
 import kotlinx.serialization.builtins.ListSerializer
@@ -79,15 +80,6 @@ class IrohAdminRpcAgentDirectory(
         return json.decodeFromJsonElement(serializer<T>(), result)
     }
 
-    private suspend inline fun <reified T> adminRpcDecodedList(
-        method: AdminRpcMethod,
-        path: AdminRpcPath,
-        body: AdminRpcBody? = null,
-    ): List<T> {
-        val result = adminRpcResult(method, path, body) ?: return emptyList()
-        return json.decodeFromJsonElement(ListSerializer(serializer<T>()), result)
-    }
-
     private fun jsonBody(builderAction: JsonObjectBuilder.() -> Unit): AdminRpcBody =
         AdminRpcBody(buildJsonObject(builderAction).toString())
 
@@ -110,10 +102,12 @@ class IrohAdminRpcAgentDirectory(
         private set
 
     suspend fun listAgents(limit: Int = AGENT_LIST_LIMIT): List<Agent> {
+        val session = AgentListSession(transport)
         val collector = AgentListCollector(limit)
         var offset = 0
         while (collector.hasRoom) {
             val page = fetchAgentPage(collector.remainingPageLimit, offset)
+            session.checkCurrent()
             if (page.isEmpty()) break
             val continuePaging = collector.consumePage(page)
             if (!continuePaging) break
@@ -151,7 +145,7 @@ class IrohAdminRpcAgentDirectory(
         }
     }
 
-    private suspend fun fetchAgentPage(limit: Int, offset: Int): List<Agent> = adminRpcDecodedList(
+    private suspend fun fetchAgentPage(limit: Int, offset: Int): List<Agent> = adminRpcDecoded(
         method = AdminRpcMethod("agent.list"),
         path = AdminRpcPath("/v1/agents?limit=$limit&offset=$offset"),
         body = jsonBody {
@@ -470,5 +464,24 @@ class IrohAdminRpcAgentDirectory(
             "^(?:scheduled message \\S+ not found|HTTP 404(?::.*)?|not_found(?::.*)?)$",
             RegexOption.IGNORE_CASE,
         )
+    }
+}
+
+/** Only pages from the same connection may contribute to one roster, even after a redial to the same endpoint. */
+internal class AgentListSession(private val transport: IChannelTransport) {
+    private var connection: ChannelTransportState? = transport.state.value as? ChannelTransportState.Connected
+    private var endpoint = transport.hostNodeId
+
+    fun checkCurrent() {
+        val current = transport.state.value
+        val host = transport.hostNodeId
+        // The first request can open the connection lazily.
+        if (connection == null) {
+            connection = current
+            endpoint = host
+        }
+        check(current !is ChannelTransportState.Disconnected && current == connection && host == endpoint) {
+            "Connection changed while reading the agent roster"
+        }
     }
 }
