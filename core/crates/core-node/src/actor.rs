@@ -45,6 +45,7 @@ use crate::node::{Inner, NodeError};
 
 mod fenced_projection;
 mod install_intent;
+mod move_seal;
 mod pending_fences;
 mod target_projection;
 
@@ -1206,6 +1207,41 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
+    /// A later failover ends the source's work too. Only a signed move open over
+    /// this seal proves that the requested transfer ever happened.
+    async fn advance_source(&mut self, record: &PlacementRecord) {
+        let Some(source) = &self.source else {
+            return;
+        };
+        let prepare = source.machine.prepare();
+        let event = match *source.machine.phase() {
+            SourcePhase::Sealing { checkpoint } => {
+                // An error left the seal outcome uncertain. Never infer a rollback from a timeout.
+                let judge = self.inner.judge();
+                let log = AgentLog::new(self.log_id, &judge);
+                self.inner
+                    .store
+                    .read(|txn| move_seal::reconcile(txn, &log, prepare, checkpoint))
+                    .ok()
+                    .flatten()
+            }
+            SourcePhase::Committed { seal, .. }
+                if record.epoch >= prepare.proposed || record.max_n_seen > prepare.proposed.n =>
+            {
+                let judge = self.inner.judge();
+                let log = AgentLog::new(self.log_id, &judge);
+                self.inner
+                    .store
+                    .read(|txn| move_seal::completion(txn, &log, prepare, seal))
+                    .ok()
+            }
+            _ => None,
+        };
+        if let Some(event) = event {
+            self.drive_source(event).await;
+        }
+    }
+
     async fn drive_source(&mut self, event: SourceEvent) {
         let mut events = VecDeque::from([event]);
         while let Some(event) = events.pop_front() {
@@ -1220,7 +1256,7 @@ impl<S: Store + 'static> Actor<S> {
                     events.push_back(next);
                 }
             }
-            self.finish_source_if_done().await;
+            self.finish_source_if_done(&event).await;
         }
     }
 
@@ -1234,12 +1270,12 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
-    async fn finish_source_if_done(&mut self) {
+    async fn finish_source_if_done(&mut self, event: &SourceEvent) {
         let Some(source) = &self.source else {
             return;
         };
         let outcome = match source.machine.phase() {
-            SourcePhase::Done => Ok(source.machine.prepare().proposed),
+            SourcePhase::Done => move_seal::outcome(event, source.machine.prepare().proposed),
             SourcePhase::Aborted(reason) => Err(NodeError::MoveAborted {
                 reason: reason.code().to_owned(),
                 detail: source.refusal_detail.clone(),
@@ -1251,7 +1287,7 @@ impl<S: Store + 'static> Actor<S> {
         };
         self.inner.end_move(&source.target);
         self.inner.set_moving(self.log_id, false);
-        if outcome.is_ok() {
+        if source.machine.committed() {
             self.stop_holding().await;
         }
         if let Some(reply) = source.reply.take() {
@@ -1286,23 +1322,27 @@ impl<S: Store + 'static> Actor<S> {
         matches!(idle, Ok(true)).then_some(SourceEvent::TurnIdle)
     }
 
-    fn write_move_seal(&self, next_epoch: Epoch, checkpoint: Pos) -> SourceEvent {
+    fn write_move_seal(&self, checkpoint: Pos) -> Option<SourceEvent> {
+        let prepare = self.source.as_ref()?.machine.prepare();
         let judge = self.inner.judge();
         let log = AgentLog::new(self.log_id, &judge);
         let ts = self.inner.clock.wall_ms();
-        match self.inner.write_as_executor(|txn| {
-            log.seal(txn, &self.inner.key, Some(next_epoch), checkpoint, ts)
-        }) {
-            Ok(entry) => {
-                self.inner
-                    .publish(self.log_id, std::slice::from_ref(&entry));
-                SourceEvent::SealWritten(Pos {
-                    seq: entry.header().seq,
-                    hash: entry.hash(),
-                })
-            }
-            Err(error) => SourceEvent::PeerAborted(error.to_string()),
-        }
+        // A failed transaction leaves Sealing in place until a fresh record proves its outcome.
+        let entry = self
+            .inner
+            .write_as_executor(|txn| {
+                move_seal::append(txn, &log, &self.inner.key, prepare, checkpoint, ts)
+            })
+            .ok()?;
+        let Some(entry) = entry else {
+            return Some(SourceEvent::CheckpointFailed);
+        };
+        self.inner
+            .publish(self.log_id, std::slice::from_ref(&entry));
+        Some(SourceEvent::SealWritten(Pos {
+            seq: entry.header().seq,
+            hash: entry.hash(),
+        }))
     }
 
     async fn perform_source(&mut self, action: SourceAction) -> Option<SourceEvent> {
@@ -1336,10 +1376,7 @@ impl<S: Store + 'static> Actor<S> {
                 Ok(pos) => Some(SourceEvent::CheckpointWritten(pos)),
                 Err(_) => Some(SourceEvent::CheckpointFailed),
             },
-            SourceAction::WriteSeal {
-                next_epoch,
-                checkpoint,
-            } => Some(self.write_move_seal(next_epoch, checkpoint)),
+            SourceAction::WriteSeal { checkpoint, .. } => self.write_move_seal(checkpoint),
             SourceAction::SendCommit { seal } => {
                 let stored = self.inner.store.read(|txn| txn.entry(&seal.hash)).ok()??;
                 let entry = SignedEntry::from_stored(&stored).ok()?;
@@ -1672,6 +1709,19 @@ impl<S: Store + 'static> Actor<S> {
     // ----- ticks: deadlines, failover, periodic checkpoints -----
 
     async fn tick_moves(&mut self) {
+        // A failed read may have hidden the only LogChanged that carried the target's open.
+        // Check again at the existing resend cadence, without scanning every tick.
+        let reconcile = self
+            .source
+            .as_ref()
+            .is_some_and(|source| match source.machine.phase() {
+                SourcePhase::Sealing { .. } => true,
+                SourcePhase::Committed { resend_at_ms, .. } => self.now() >= *resend_at_ms,
+                _ => false,
+            });
+        if reconcile && let Some(record) = self.record() {
+            self.advance_source(&record).await;
+        }
         if self.source.is_some() {
             self.drive_source(SourceEvent::Tick).await;
             if let Some(event) = self.poll_quiesce().await {
