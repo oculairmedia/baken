@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.Text
+import com.letta.mobile.sharedui.resources.Res
+import com.letta.mobile.sharedui.resources.media_loading
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,14 +56,19 @@ fun MascotLoading(
     }
     Box(modifier.size(size + MascotLoadingRingInset * 2), contentAlignment = Alignment.Center) {
         if (!LocalReducedMotion.current) LoadingOrbit(diameter = size + MascotLoadingRingInset * 2)
-        MascotAvatar(
+        CompositionLocalProvider(LocalMascotLoading provides animateMascot) {
+            MascotAvatar(
             agentId = agentId,
             size = size,
             cornerRadius = size / 2,
             live = animateMascot && !LocalReducedMotion.current,
             modifier = Modifier.padding(MascotLoadingRingInset),
             fallback = fallback,
-        )
+            )
+        }
+        if (LocalReducedMotion.current) {
+            Text(stringResource(Res.string.media_loading), modifier = Modifier.align(Alignment.BottomCenter))
+        }
     }
 }
 

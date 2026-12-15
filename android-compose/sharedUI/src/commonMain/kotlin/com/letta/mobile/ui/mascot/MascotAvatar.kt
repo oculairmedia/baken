@@ -101,6 +101,7 @@ val LocalMascotHost = compositionLocalOf<MascotHost> { NoMascotHost }
  * waves). [MascotLive] treats each increase like a touch: a resting scene wakes so the beat plays.
  */
 internal val LocalMascotWake = compositionLocalOf { 0 }
+internal val LocalMascotLoading = compositionLocalOf { false }
 
 /** Hears the pointer entering and leaving a live mascot's body (its hit area, not its whole tile). */
 internal val LocalMascotHover = compositionLocalOf<((Boolean) -> Unit)?> { null }
@@ -178,7 +179,7 @@ fun MascotLive(
     // At rest (idle, the pointer still or gone, its last beat played out) the scene holds its pose and no frame
     // is asked for: a seat that stays composed must not redraw the window every vsync (MascotRest).
     val gestures = rememberMascotGestureEffects(entry, onClick, MotionPreference(reducedMotion))
-    val engaged = mascotEngaged(presence) || gestures.petting
+    val engaged = mascotEngaged(presence) || gestures.petting || LocalMascotLoading.current
     val moving = identity.rememberMascotMoving(engaged, gestures.touches + wake, pointer = cursor, wake = mascotPresenceWake(presence))
     // At rest the clock leaves composition and asks for no frames.
     if (moving) MascotClock(entry, registry)

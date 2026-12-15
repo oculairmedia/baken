@@ -741,6 +741,7 @@ internal class AdminChatViewModel @Inject constructor(
     fun removeAttachment(index: Int) = composerCoordinator.removeAttachment(index)
 
     private var canonicalPresentationJob: kotlinx.coroutines.Job? = null
+    private var visiblePresentationJob: kotlinx.coroutines.Job? = null
     private var canonicalRoute: Triple<String, Long, String?>? = null
     private val canonicalViewports = mutableMapOf<String, ChatPagingViewport>()
 
@@ -772,7 +773,7 @@ internal class AdminChatViewModel @Inject constructor(
                 canonicalRoute?.first,
                 conversationId,
             )
-            val retainedJob = canonicalPresentationJob.takeIf { retained != null }
+            val retainedJob = visiblePresentationJob.takeIf { retained != null }
             if (retained == null) stopTimelineObserverLocked()
             bindActiveTurn(null, conversationId)
             val capturedRuntime = selectedRuntime
@@ -783,6 +784,7 @@ internal class AdminChatViewModel @Inject constructor(
             pagingBinding.rememberRoute(target)
             if (retained == null) _pagingPresentation.value = openingStatus(conversationId)
             val presentationJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
+                val openingJob = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
                 try {
                     val viewport = canonicalViewports[conversationId]
                     val seek = target ?: viewport?.takeUnless { it.following }?.messageId
@@ -793,9 +795,10 @@ internal class AdminChatViewModel @Inject constructor(
                         else -> error("No chat runtime is captured for this backend")
                     }
                     try {
-                        if (canonicalRoute != route) return@launch
+                        if (canonicalPresentationJob !== openingJob) return@launch
                         configureOpeningPresentation(presentation, ConversationId(conversationId), target, viewport)
                         _pagingPresentation.value = presentation
+                        visiblePresentationJob = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
                         releaseOpeningPresentation(retainedJob)
                         kotlinx.coroutines.awaitCancellation()
                     } finally {
@@ -804,11 +807,11 @@ internal class AdminChatViewModel @Inject constructor(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
-                    if (canonicalRoute == route) {
+                    if (canonicalPresentationJob === openingJob) {
                         _pagingPresentation.value = openingStatus(conversationId, failure.message ?: "Could not open conversation")
                     }
                 } finally {
-                    releaseOpeningPresentation(retainedJob)
+                    if (canonicalPresentationJob === openingJob) releaseOpeningPresentation(retainedJob)
                 }
             }
             canonicalPresentationJob = presentationJob
@@ -869,11 +872,15 @@ internal class AdminChatViewModel @Inject constructor(
         _pagingPresentation.value = null
         pagingBinding.close()
         job?.cancelAndJoin()
+        releaseOpeningPresentation(visiblePresentationJob)
+        visiblePresentationJob = null
     }
 
     private fun abandonTimelineObserver() {
         canonicalRoute = null
         canonicalPresentationJob?.cancel()
+        visiblePresentationJob?.cancel()
+        visiblePresentationJob = null
         canonicalPresentationJob = null
         _pagingPresentation.value = null
         pagingBinding.close()
