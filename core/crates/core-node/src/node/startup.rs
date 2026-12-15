@@ -20,6 +20,7 @@ pub(crate) struct Startup(Mutex<Book>);
 #[derive(Default)]
 struct Book {
     opening: BTreeMap<NodeId, usize>,
+    live: BTreeMap<NodeId, usize>,
     answers: BTreeMap<NodeId, u64>,
     logs: BTreeMap<LogId, Watch>,
     revision: u64,
@@ -86,10 +87,11 @@ impl Startup {
             .since
     }
 
-    /// A new exchange may have overtaken the store reads. Re-evaluate on the next tick.
-    pub(crate) fn finish(&self, log: LogId, revision: u64) -> bool {
-        let mut book = lock(&self.0);
-        book.revision == revision && book.logs.remove(&log).is_some()
+    /// Validate a snapshot without removing its watch. A peer can still announce a
+    /// successor while the runtime is starting or detaching after a failure.
+    pub(crate) fn current(&self, log: LogId, revision: u64) -> bool {
+        let book = lock(&self.0);
+        book.revision == revision && book.logs.contains_key(&log)
     }
 
     pub(crate) fn done(&self, log: LogId) {
@@ -113,6 +115,7 @@ impl Startup {
         log: LogId,
         view: &MembershipView,
         started_ms: u64,
+        retry: bool,
     ) -> Option<Evidence> {
         let book = lock(&self.0);
         let targets = &book.logs.get(&log)?.targets;
@@ -133,7 +136,14 @@ impl Startup {
             answers: book
                 .answers
                 .iter()
-                .filter(|(peer, time)| **time >= started_ms && eligible(peer))
+                .filter(|&(peer, &time)| {
+                    // A live move can already have its answering session before the
+                    // install starts. The same session does not repeat its inventory.
+                    let live = book.live.contains_key(peer);
+                    (time >= started_ms || (retry && live))
+                        && (view.policy().quorum.is_none() || live)
+                        && eligible(peer)
+                })
                 .map(|(&peer, &time)| (peer, time))
                 .collect(),
             targets: targets
@@ -160,6 +170,10 @@ impl Opening<'_> {
         }
         let mut book = lock(&self.startup.0);
         book.revision = book.revision.wrapping_add(1);
+        if self.pending {
+            // One live count per stream: Drop releases exactly one.
+            *book.live.entry(peer).or_default() += 1;
+        }
         book.answers.insert(peer, now_ms);
         for have in inventory {
             if let Some(watch) = book.logs.get_mut(&have.log_id) {
@@ -178,27 +192,29 @@ impl Opening<'_> {
         // A newer Have on this stream refreshes the evidence without releasing
         // the opening reservation of a concurrent stream for the same peer.
         if self.pending {
-            book.release(peer);
+            release(&mut book.opening, peer);
             self.pending = false;
         }
     }
 }
 
-impl Book {
-    fn release(&mut self, peer: NodeId) {
-        if let Some(count) = self.opening.get_mut(&peer) {
-            *count -= 1;
-            if *count == 0 {
-                self.opening.remove(&peer);
-            }
+fn release(streams: &mut BTreeMap<NodeId, usize>, peer: NodeId) {
+    if let Some(count) = streams.get_mut(&peer) {
+        *count -= 1;
+        if *count == 0 {
+            streams.remove(&peer);
         }
     }
 }
 
 impl Drop for Opening<'_> {
     fn drop(&mut self) {
+        let mut book = lock(&self.startup.0);
         if self.pending {
-            lock(&self.startup.0).release(self.peer);
+            release(&mut book.opening, self.peer);
+        } else {
+            release(&mut book.live, self.peer);
+            book.revision = book.revision.wrapping_add(1);
         }
     }
 }
@@ -260,11 +276,16 @@ mod tests {
         assert_eq!(peers.watch(log, 3), 1);
         let observed = lock(&peers.0).revision;
         let mut other = peers.open(b);
-        assert!(!peers.finish(log, observed));
+        assert!(!peers.current(log, observed));
         let opening = lock(&peers.0).revision;
         other.answer(b, &[], 4);
-        assert!(!peers.finish(log, opening));
+        assert!(!peers.current(log, opening));
         let latest = lock(&peers.0).revision;
-        assert!(peers.finish(log, latest));
+        assert!(peers.current(log, latest));
+        assert_eq!(peers.watch(log, 5), 1);
+        drop(other);
+        assert!(!peers.current(log, latest));
+        peers.done(log);
+        assert_eq!(peers.watch(log, 6), 6);
     }
 }

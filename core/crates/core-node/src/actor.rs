@@ -22,7 +22,7 @@ use core_membership::Capability;
 use core_membership::policy::Quorum;
 use core_placement::failover::{
     FailoverDecision, FailoverInput, Liveness, PeerFacts, StartupProbe, claim_retry_at, evaluate,
-    majority_heard_at, may_resume,
+    may_resume, self_fenced,
 };
 use core_placement::fenced::report_if_fenced;
 use core_placement::parity;
@@ -269,6 +269,17 @@ struct TargetMove {
 struct Probe {
     started_ms: u64,
     deadline_ms: u64,
+    retry: Option<StartRetry>,
+}
+
+// The backend has already been installed. Retry only acquiring the runtime, never the install or an input.
+const START_DELAYS_MS: &[u64] = &[1_000, 2_000, 4_000];
+
+#[derive(Clone, Copy)]
+struct StartRetry {
+    epoch: Epoch,
+    due_ms: u64,
+    remaining: &'static [u64],
 }
 
 /// A failover claim waiting for a quorum certificate (C1 §5.8).
@@ -454,7 +465,7 @@ impl<S: Store + 'static> Actor<S> {
             .write_as_executor(|txn| log.genesis(txn, &key, open, ts))?;
         self.inner.publish(self.log_id, &[entry]);
         self.agent = Some(agent);
-        self.become_holder().await
+        self.become_holder(None).await
     }
 
     /// A create for a log this node already has. An earlier create here that wrote the genesis but
@@ -472,7 +483,7 @@ impl<S: Store + 'static> Actor<S> {
         ]
         .contains(&true);
         if genesis_only_here && !busy {
-            return self.become_holder().await;
+            return self.become_holder(None).await;
         }
         Err(NodeError::Refused(format!(
             "agent {} already exists",
@@ -482,7 +493,7 @@ impl<S: Store + 'static> Actor<S> {
 
     /// Takes the holder role over the current canonical line: seeds the exporter with it, starts
     /// the runtime and the watcher, exports anything newer and writes the post-open checkpoint.
-    async fn become_holder(&mut self) -> Result<Pos, NodeError> {
+    async fn become_holder(&mut self, probe: Option<&Probe>) -> Result<Pos, NodeError> {
         let record = self
             .record()
             .filter(|record| record.may_append(&self.me()))
@@ -540,25 +551,23 @@ impl<S: Store + 'static> Actor<S> {
             })?
             .await
             .map_err(|_| NodeError::Stopped)??;
-        self.activate_holder(holder, &runtime).await
+        self.activate_holder(holder, &runtime, probe).await
     }
 
     async fn activate_holder(
         &mut self,
         holder: Holder,
         runtime: &AgentRuntime,
+        probe: Option<&Probe>,
     ) -> Result<Pos, NodeError> {
         let epoch = holder.epoch;
-        if !self
-            .record()
-            .is_some_and(|current| current.epoch == epoch && current.may_append(&self.me()))
-        {
-            return Err(NodeError::Refused(
-                "holder superseded during startup".into(),
-            ));
-        }
         self.require_execution()?;
+        self.require_start_authority(epoch, probe)?;
         self.inner.host.start(runtime).await?;
+        if let Err(error) = self.require_start_authority(epoch, probe) {
+            let _ = self.inner.host.stop(&runtime.agent_id).await;
+            return Err(error);
+        }
         self.holder = Some(holder);
         if let Err(error) = self.require_execution() {
             self.fence_holder().await;
@@ -572,6 +581,24 @@ impl<S: Store + 'static> Actor<S> {
             self.stop_holding().await;
         }
         checkpoint
+    }
+
+    fn require_start_authority(
+        &self,
+        epoch: Epoch,
+        probe: Option<&Probe>,
+    ) -> Result<(), NodeError> {
+        let current = self.inner.record(self.log_id)?;
+        let view = self.inner.membership.view();
+        if !view.has_capability(&self.me(), Capability::NODE_EXECUTE)
+            || !current.is_some_and(|r| r.epoch == epoch && r.may_append(&self.me()))
+            || probe.is_some_and(|p| !self.still_admitted(p, epoch))
+        {
+            return Err(NodeError::Refused(
+                "holder superseded during startup".into(),
+            ));
+        }
+        Ok(())
     }
 
     async fn stop_holding(&mut self) {
@@ -820,12 +847,14 @@ impl<S: Store + 'static> Actor<S> {
             self.awaiting_install_blob = false;
             if record.may_append(&self.me()) {
                 self.start_probe();
+            } else {
+                self.inner.startup.done(self.log_id);
             }
         }
         if self.probe.is_some() {
             self.advance_probe().await;
         } else {
-            self.open_if_sealed_to_me(&record).await;
+            self.open_if_sealed_to_me(&record, None).await;
         }
         // Both replicated entries and completed blob fetches send LogChanged.
         let ready = self.pending_fences.ready_in(self.inner.store.as_ref());
@@ -965,7 +994,7 @@ impl<S: Store + 'static> Actor<S> {
         };
         self.advance_target(&record).await;
         if self.target.is_none() && self.probe.is_none() {
-            self.open_if_sealed_to_me(&record).await;
+            self.open_if_sealed_to_me(&record, None).await;
         }
     }
 
@@ -1670,7 +1699,7 @@ impl<S: Store + 'static> Actor<S> {
             .as_mut()
             .and_then(|target| target.materialized.take())
         {
-            let _ = self.install_pending(Some(checked)).await;
+            let _ = self.install_pending(Some(checked), None).await;
         }
     }
 
@@ -1829,11 +1858,34 @@ impl<S: Store + 'static> Actor<S> {
             uncertain: Vec::new(),
         };
         install_intent::claim(&self.inner, self.log_id, &open, record.tip)?;
-        self.install_pending(None).await
+        self.install_pending(None, None).await
     }
 
     /// Start only after the claimed backend is installed, verified and marked complete.
-    async fn install_pending(&mut self, prepared: Option<Materialized>) -> Result<(), NodeError> {
+    async fn install_pending(
+        &mut self,
+        prepared: Option<Materialized>,
+        probe: Option<&Probe>,
+    ) -> Result<(), NodeError> {
+        // A live move can reach installation without a restart probe. Capture any
+        // inventory that arrives during the install, attach or failed detach.
+        self.inner.startup.watch(self.log_id, self.now());
+        let result = self.install_and_start(prepared, probe).await;
+        self.end_watch_unless_retrying();
+        result
+    }
+
+    fn end_watch_unless_retrying(&self) {
+        if self.probe.is_none() && !self.awaiting_install_blob {
+            self.inner.startup.done(self.log_id);
+        }
+    }
+
+    async fn install_and_start(
+        &mut self,
+        prepared: Option<Materialized>,
+        probe: Option<&Probe>,
+    ) -> Result<(), NodeError> {
         let staging = self.staging_dir();
         let inner = Arc::clone(&self.inner);
         let log_id = self.log_id;
@@ -1848,7 +1900,37 @@ impl<S: Store + 'static> Actor<S> {
             self.awaiting_install_blob = true;
             return Err(NodeError::Refused("install awaiting payload".into()));
         }
-        self.become_holder().await.map(|_| ())
+        self.start_installed(START_DELAYS_MS, probe).await
+    }
+
+    /// A host failure after the install transaction must not require restarting the whole node.
+    /// A failed detach leaves the runtime's ownership uncertain, so never retry it automatically.
+    async fn start_installed(
+        &mut self,
+        delays: &'static [u64],
+        probe: Option<&Probe>,
+    ) -> Result<(), NodeError> {
+        let record = self
+            .record()
+            .ok_or_else(|| NodeError::Refused("no placement".into()))?;
+        let result = self.become_holder(probe).await.map(|_| ());
+        if matches!(result, Err(NodeError::Runtime(_))) {
+            let detached = self.inner.host.stop(&record.agent_id).await;
+            if matches!(
+                detached,
+                Ok(()) | Err(crate::host::RuntimeError::NotRunning)
+            ) && let Some((&delay, remaining)) = delays.split_first()
+                && self.require_start_authority(record.epoch, None).is_ok()
+            {
+                let retry = StartRetry {
+                    epoch: record.epoch,
+                    due_ms: self.now().saturating_add(delay),
+                    remaining,
+                };
+                self.probe_with_retry(Some(retry));
+            }
+        }
+        result
     }
 
     // ----- restart: the crash table and the startup probe -----
@@ -1911,12 +1993,17 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     fn start_probe(&mut self) {
+        self.probe_with_retry(None);
+    }
+
+    fn probe_with_retry(&mut self, retry: Option<StartRetry>) {
         let now = self.now();
         let started_ms = self.inner.startup.watch(self.log_id, now);
         let window = u64::try_from(self.inner.config.startup_probe.as_millis()).unwrap_or(u64::MAX);
         self.probe = Some(Probe {
             started_ms,
             deadline_ms: now.saturating_add(window),
+            retry,
         });
     }
 
@@ -1927,13 +2014,22 @@ impl<S: Store + 'static> Actor<S> {
         let policy = view.policy();
         let me = self.me();
         let now = self.now();
-        let evidence = self
-            .inner
-            .startup
-            .evidence(self.log_id, &view, probe.started_ms)?;
+        let mut evidence = self.inner.startup.evidence(
+            self.log_id,
+            &view,
+            probe.started_ms,
+            probe.retry.is_some(),
+        )?;
         let answered = if policy.quorum.is_some() {
-            majority_heard_at(policy, &me, &evidence.answers, now)
-                .map(|_| StartupProbe::MajorityAnswered)
+            // A heartbeat can refresh a voter that answered on a still-live
+            // session. It cannot substitute for an authenticated inventory.
+            for (peer, at) in &mut evidence.answers {
+                if let Some(heard) = self.inner.last_heard(peer) {
+                    *at = (*at).max(heard);
+                }
+            }
+            (!self_fenced(policy, &me, &evidence.answers, now))
+                .then_some(StartupProbe::MajorityAnswered)
         } else {
             evidence
                 .answers
@@ -1964,7 +2060,19 @@ impl<S: Store + 'static> Actor<S> {
         Some((outcome, evidence.revision))
     }
 
-    /// Ends the probe once its outcome allows resuming (P-44), then acts on the log as it is now:
+    /// A blocked attachment can outlive its voter majority or a peer's new inventory.
+    fn still_admitted(&self, probe: &Probe, epoch: Epoch) -> bool {
+        if probe.retry.is_some_and(|attempt| attempt.epoch != epoch) {
+            return false;
+        }
+        self.probe_outcome(probe)
+            .is_some_and(|(outcome, revision)| {
+                may_resume(self.inner.membership.view().policy(), outcome)
+                    && self.inner.startup.current(self.log_id, revision)
+            })
+    }
+
+    /// After the probe allows resuming (P-44), act on the log as it is now:
     /// resume holding, or open the epoch a seal names for this node. A peer that revealed a higher
     /// epoch has fenced this node through the log by then. Without an outcome that allows it, the
     /// node keeps waiting for answers.
@@ -1972,6 +2080,10 @@ impl<S: Store + 'static> Actor<S> {
         let Some(probe) = &self.probe else {
             return;
         };
+        let retry = probe.retry;
+        if retry.is_some_and(|retry| self.now() < retry.due_ms) {
+            return;
+        }
         let Some((outcome, revision)) = self.probe_outcome(probe) else {
             return;
         };
@@ -1981,29 +2093,43 @@ impl<S: Store + 'static> Actor<S> {
         let Some(record) = self.record() else {
             return;
         };
-        if !self.inner.startup.finish(self.log_id, revision) {
+        if !self.inner.startup.current(self.log_id, revision) {
             return;
         }
-        self.probe = None;
+        let approved = self.probe.take();
+        if retry.is_some_and(|attempt| attempt.epoch != record.epoch) {
+            self.inner.startup.done(self.log_id);
+            if record.may_append(&self.me())
+                || matches!(
+                    recover_target(&record, &self.me()),
+                    TargetRecovery::WriteOpen { .. }
+                )
+            {
+                self.start_probe();
+            }
+            return;
+        }
         if record.may_append(&self.me()) {
             match install_intent::pending(self.inner.store.as_ref(), self.log_id) {
                 Ok(true) => {
-                    let _ = self.install_pending(None).await;
+                    let _ = self.install_pending(None, approved.as_ref()).await;
                 }
                 Ok(false) => {
-                    let _ = self.become_holder().await;
+                    let delays = retry.map_or(START_DELAYS_MS, |r| r.remaining);
+                    let _ = self.start_installed(delays, approved.as_ref()).await;
                 }
                 Err(_) => {}
             }
         } else {
-            self.open_if_sealed_to_me(&record).await;
+            self.open_if_sealed_to_me(&record, approved.as_ref()).await;
         }
+        self.end_watch_unless_retrying();
     }
 
     /// The target's crash-table row without a move in progress: a seal names this node's epoch
     /// and no open followed. Once the seal is stored with its payload, writes the `epoch_open` over
     /// it (the epoch and seq are fixed by the seal), materializes the line and takes over.
-    async fn open_if_sealed_to_me(&mut self, record: &PlacementRecord) {
+    async fn open_if_sealed_to_me(&mut self, record: &PlacementRecord, probe: Option<&Probe>) {
         if self.target.is_some() || self.holder.is_some() {
             return;
         }
@@ -2027,7 +2153,7 @@ impl<S: Store + 'static> Actor<S> {
             self.write_move_open(prior_epoch, seal),
             TargetEvent::OpenWritten
         ) {
-            let _ = self.install_pending(None).await;
+            let _ = self.install_pending(None, probe).await;
         }
     }
 }
