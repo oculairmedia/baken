@@ -151,6 +151,12 @@ class TeleportBundleTest {
         assertNull(TeleportSessionTree.fromCatalog(key.copy(agentId = "another"), json))
         val tree = assertNotNull(TeleportSessionTree.fromCatalog(key, json))
         assertEquals(setOf(TeleportRuntimeScope("sub", "child")), tree.select(key)?.running)
+        listOf(JsonPrimitive(0), JsonPrimitive(""), JsonPrimitive("/"), JsonPrimitive("/conversations/child")).forEach { path ->
+            val issue = JsonObject(mapOf("path" to path))
+            assertNull(tree.copy(violations = listOf(issue)).select(key))
+        }
+        val displayOnly = JsonObject(mapOf("path" to JsonPrimitive("/name")))
+        assertNotNull(tree.copy(violations = listOf(displayOnly)).select(key))
         val unknown = assertNotNull(TeleportSessionTree.fromCatalog(key, json.replace("running", "unknown")))
         assertNull(unknown.select(key))
         assertNull(tree.copy(conversations = tree.conversations - "child").select(key))

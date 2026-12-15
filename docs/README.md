@@ -409,6 +409,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [node.placement.get v1](reference/contracts/node.placement.get/control-v1.md)
 
+### reference/contracts/node.teleport.targets
+
+- [node.teleport.targets v1](reference/contracts/node.teleport.targets/targets-v1.md)
+
 ### reference/contracts/pair.invite.create
 
 - [Pairing invite creation v1](reference/contracts/pair.invite.create/create-v1.md)

@@ -57,24 +57,26 @@ internal data class TeleportSessionTree(
     }
 
     private fun covers(key: TeleportKey, root: TeleportSession): Boolean {
-        if (status != "agent" || header["schema"] != JsonPrimitive("baken.catalog.agent/1")) return false
-        if (agentId != key.agentId || !root.isLiveRootFor(agentId)) return false
+        if (!belongsTo(key) || !root.isLiveRootFor(agentId)) return false
+        if (header["schema"] != JsonPrimitive("baken.catalog.agent/1")) return false
         if (conversations.any { (id, node) -> id != node.id }) return false
         return violations.none(::affectsTree)
     }
 
+    private fun belongsTo(key: TeleportKey): Boolean = status == "agent" && agentId == key.agentId
+
     private fun affectsTree(violation: JsonObject): Boolean {
         val path = violation["path"] as? JsonPrimitive ?: return true
-        return path.content.removePrefix("/").substringBefore('/') in TREE_FIELDS
+        if (!path.isString) return true
+        val field = path.content.removePrefix("/").substringBefore('/')
+        return field.isBlank() || field in TREE_FIELDS
     }
 
     companion object {
         private val TREE_FIELDS = setOf("conversations", "subagentLinks", "deleted")
 
         fun fromCatalog(key: TeleportKey, json: String): TeleportSessionTree? = try {
-            LettaJson.persisted.decodeFromString(serializer(), json).takeIf {
-                it.status == "agent" && it.agentId == key.agentId
-            }
+            LettaJson.persisted.decodeFromString(serializer(), json).takeIf { it.belongsTo(key) }
         } catch (_: SerializationException) {
             null
         }
@@ -92,12 +94,17 @@ internal data class TeleportSession(
     val orphan: Boolean,
     val deletedAtMs: Long?,
 ) {
-    fun isLiveRootFor(owner: String): Boolean =
-        agentId == owner && deletedAtMs == null && !orphan && id.isNotBlank()
+    private fun live(): Boolean = deletedAtMs == null && !orphan && id.isNotBlank()
+
+    fun isLiveRootFor(owner: String): Boolean = agentId == owner && live()
 
     fun eligible(owner: String): Boolean {
-        val scoped = !orphan && id.isNotBlank() && agentId.isNotBlank() && agentId != owner
-        return scoped && status != null && status in setOf("running", "done", "failed", "cancelled")
+        if (!live()) return false
+        if (agentId.isBlank() || agentId == owner) return false
+        return when (status) {
+            "running", "done", "failed", "cancelled" -> true
+            else -> false
+        }
     }
 }
 
