@@ -130,11 +130,13 @@ internal class NearbyJoinQueue(
     }
 
     private fun fresh(request: Request, nonce: JoinNonce): Boolean {
-        if (request.expiresAtSec < request.createdAtSec) return false
+        // Both the admission deadline and the longer nonce retention deadline must fit in milliseconds.
+        if (request.createdAtSec !in 0L..MAX_CREATION_SEC) return false
+        if (request.expiresAtSec !in (request.createdAtSec + 1)..MAX_SECONDS) return false
         if (request.expiresAtSec - request.createdAtSec > JoinPolicy.PENDING_TTL_SEC) return false
+        val nowSec = nowMs() / MS_PER_SEC
         val joinRequest = JoinRequest(request.requester, request.displayName, nonce, request.createdAtSec)
-        return JoinPolicy.check(joinRequest, nowMs() / MS_PER_SEC) == JoinFreshness.FRESH &&
-            request.expiresAtSec > nowMs() / MS_PER_SEC
+        return JoinPolicy.check(joinRequest, nowSec) == JoinFreshness.FRESH && request.expiresAtSec > nowSec
     }
 
     private fun admissionDeadlineMs(request: Request): Long =
@@ -183,5 +185,7 @@ internal class NearbyJoinQueue(
         const val REQUESTER_COOLDOWN_MS = 5_000L
         const val ADMISSION_WINDOW_MS = 60_000L
         private const val MS_PER_SEC = 1_000L
+        private const val MAX_SECONDS = Long.MAX_VALUE / MS_PER_SEC
+        private const val MAX_CREATION_SEC = MAX_SECONDS - JoinPolicy.QR_TTL_SEC - JoinPolicy.CLOCK_SKEW_SEC
     }
 }

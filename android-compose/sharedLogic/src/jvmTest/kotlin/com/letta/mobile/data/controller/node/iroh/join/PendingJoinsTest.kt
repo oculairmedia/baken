@@ -196,6 +196,57 @@ class PendingJoinsTest {
     }
 
     @Test
+    fun confirmationHonorsTheClockBeforeTheWatcherRunsAndRemembersExpiryDuringRefusal() = runTest {
+        val lifetime = JoinPolicy.PENDING_TTL_SEC * 1_000
+        for (elapsed in listOf(lifetime - 1, lifetime, lifetime + 1)) {
+            val host = host()
+            val listener = host.network.listen(JoinFixtures.browser)
+            var clock = nowMs
+            val refusing = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val dialer = JoinDialer { browser ->
+                val channel = host.network.dialer(JoinFixtures.host).dial(browser)
+                object : JoinChannel by channel {
+                    override suspend fun send(frame: String) {
+                        if (JoinFrame.decode(frame) == JoinFrame.Refused) {
+                            refusing.complete(Unit)
+                            release.await()
+                        }
+                        channel.send(frame)
+                    }
+                }
+            }
+            val joins = PendingJoins(dialer, host.pairing, { JoinFixtures.host }, backgroundScope, { clock })
+            val id = joins.admit(link(), admin).pendingId
+            val browser = listener.accept()
+            assertTrue(JoinFrame.decode(checkNotNull(browser.receive())) is JoinFrame.Welcome)
+            runCurrent()
+            // Advance only the host clock. The timeout task is still asleep.
+            clock += elapsed
+            if (elapsed < lifetime) {
+                joins.confirm(id, admin.nodeId, JoinAccess.CHAT)
+                assertTrue(host.pairing.isPaired(JoinFixtures.browser.hex))
+                assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(browser.receive())))
+            } else {
+                val confirm = refusal { joins.confirm(id, admin.nodeId, JoinAccess.CHAT) }
+                val first = async(start = CoroutineStart.UNDISPATCHED) { confirm() }
+                try {
+                    assertTrue(refusing.isCompleted)
+                    assertEquals(JoinRefusalCode.EXPIRED, confirm())
+                } finally {
+                    release.complete(Unit)
+                }
+                assertEquals(JoinRefusalCode.EXPIRED, first.await())
+                assertEquals(JoinRefusalCode.EXPIRED, confirm())
+                assertFalse(host.pairing.isPaired(JoinFixtures.browser.hex))
+                assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(browser.receive())))
+            }
+            assertNull(browser.receive())
+            assertEquals(0, joins.waiting)
+        }
+    }
+
+    @Test
     fun concurrentDialsReservePerApproverCapacityBeforeEitherCompletes() = runTest {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
@@ -333,6 +384,12 @@ class PendingJoinsTest {
         val peer = host.joins.confirm(started.pendingId, admin.nodeId, JoinAccess.DESKTOP)
         assertEquals(IrohPeerCapabilities.CHAT_ROLE, peer.capabilities)
         assertEquals(setOf("agent-9"), peer.agentIds)
+
+        // A nearby administrator with no explicit desktop grant must also keep that peer unchanged.
+        val inbound = host.network.dialer(JoinFixtures.host).dial(JoinFixtures.browser)
+        val next = JoinFixtures.request.copy(nonce = JoinFixtures.otherNonce)
+        val nearby = host.joins.admitInbound(next, admin, inbound, nowMs + JoinPolicy.PENDING_TTL_SEC * 1_000)
+        assertEquals(peer, host.joins.confirm(nearby.pendingId, admin.nodeId, JoinAccess.DESKTOP))
     }
 
     @Test

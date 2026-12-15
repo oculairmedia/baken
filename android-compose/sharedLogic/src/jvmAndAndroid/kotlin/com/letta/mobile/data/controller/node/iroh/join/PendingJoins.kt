@@ -107,7 +107,10 @@ class PendingJoins(
             channel.close()
             refuse(JoinRefusalCode.UNREACHABLE)
         }
-        return request.start(approver, deadlineMs, onTerminal, channel)
+        // Nearby approval requires an explicit intersection even for an administrator.
+        // Keep the full reviewed identity in the coordinator for authorization rechecks.
+        val limited = approver.copy(capabilities = approver.capabilities - IrohPeerCapabilities.ADMIN_FULL)
+        return request.start(limited, deadlineMs, onTerminal, channel)
     }
 
     private suspend fun JoinRequest.start(
@@ -230,9 +233,11 @@ class PendingJoins(
                 if (frame == null || JoinFrame.decode(frame) == JoinFrame.Mismatch) break
             }
         }
-        if (!pending.remove(entry.id, entry)) return
         val reason = if (ended == null) JoinRefusalCode.EXPIRED else JoinRefusalCode.REFUSED_BY_BROWSER
-        endedWith[entry.id] = Ended(reason, nowMs() + REFUSAL_MEMORY_MS)
+        synchronized(reservationLock) {
+            if (!pending.remove(entry.id, entry)) return
+            endedWith[entry.id] = Ended(reason, nowMs() + REFUSAL_MEMORY_MS)
+        }
         entry.event(if (ended == null) "join.expired" else "join.refused_by_browser")
         try {
             if (ended == null) entry.channel.sendTerminal(JoinFrame.Refused) else entry.channel.close()
@@ -241,14 +246,23 @@ class PendingJoins(
         }
     }
 
-    private fun take(pendingId: PendingJoinId, approverId: TransportPeerId): Pending {
-        val now = nowMs()
-        endedWith.entries.removeIf { it.value.forgetAtMs <= now }
-        val entry = pending[pendingId]?.takeIf { it.approver.nodeId == approverId }
-        if (entry == null || !pending.remove(pendingId, entry)) {
-            refuse(endedWith[pendingId]?.reason ?: JoinRefusalCode.NOT_FOUND)
+    private suspend fun take(pendingId: PendingJoinId, approverId: TransportPeerId): Pending {
+        // A delayed watcher cannot extend a sign-in. Publish the refusal atomically with
+        // removal so a retry sees EXPIRED even while the first refusal is still being sent.
+        val expired = synchronized(reservationLock) {
+            val now = nowMs()
+            endedWith.entries.removeIf { it.value.forgetAtMs <= now }
+            val entry = pending[pendingId]?.takeIf { it.approver.nodeId == approverId }
+            if (entry == null || !pending.remove(pendingId, entry)) {
+                refuse(endedWith[pendingId]?.reason ?: JoinRefusalCode.NOT_FOUND)
+            }
+            if (now < entry.deadlineMs) return entry
+            endedWith[pendingId] = Ended(JoinRefusalCode.EXPIRED, now + REFUSAL_MEMORY_MS)
+            entry
         }
-        return entry
+        expired.event("join.expired")
+        expired.finish(JoinFrame.Refused)
+        refuse(JoinRefusalCode.EXPIRED)
     }
 
     private fun randomBytes(): ByteArray = ByteArray(JoinRandom.BYTES).also(random::nextBytes)

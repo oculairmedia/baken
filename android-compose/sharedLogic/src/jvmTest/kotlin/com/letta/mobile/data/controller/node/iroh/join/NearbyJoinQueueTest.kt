@@ -51,7 +51,18 @@ class NearbyJoinQueueTest {
         assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) {
             queue.enqueue(request(nonce = "not-a-canonical-nonce"), requester)
         }
-        queue.enqueue(request(), requester)
+        val now = nowMs / 1_000
+        for (invalid in listOf(
+            request(created = Long.MIN_VALUE, expires = now + 90),
+            request(created = now, expires = Long.MAX_VALUE),
+            request(created = Long.MAX_VALUE - 90, expires = Long.MAX_VALUE),
+            request(created = now + 1, expires = now + 1),
+        )) {
+            assertResult(NearbyJoinQueue.Result.EXPIRED) { queue.enqueue(invalid, requester) }
+        }
+        assertEquals(0, queue.waiting)
+        val admitted = queue.enqueue(request(), requester)
+        assertEquals((now + 90) * 1_000, admitted.deadlineMs)
         assertResult(NearbyJoinQueue.Result.REPLAYED) {
             queue.enqueue(request(id = NearbyRequestId("different-id")), requester)
         }

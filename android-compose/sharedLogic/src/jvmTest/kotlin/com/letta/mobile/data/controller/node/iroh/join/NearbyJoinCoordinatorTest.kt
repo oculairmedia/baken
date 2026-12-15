@@ -64,39 +64,43 @@ class NearbyJoinCoordinatorTest {
 
     @Test
     fun successfulClaimUsesCurrentGrantAndScopeOnSharedPendingPath() = runTest {
-        val world = World(this)
-        val requester = world.network.listen(JoinFixtures.browser)
-        world.enqueue()
-        val channel = requester.accept()
-        world.coordinator.claim(NearbyRequestId("nearby-1"), claimant)
-        assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
+        for (authorization in listOf(IrohPeerCapabilities.DEVICES_APPROVE, IrohPeerCapabilities.ADMIN_FULL)) {
+            val world = World(this)
+            world.pairing.setCapabilities(claimant.value, IrohPeerCapabilities.CHAT_ROLE + authorization)
+            val requester = world.network.listen(JoinFixtures.browser)
+            val id = world.enqueue().requestId
+            val channel = requester.accept()
+            val nonce = world.coordinator.claim(id, claimant).started.hostNonce
+            assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
 
-        val peer = world.coordinator.confirm(NearbyRequestId("nearby-1"), claimant)
+            val peer = world.coordinator.confirm(id, claimant, nonce)
 
-        assertEquals(IrohPeerCapabilities.CHAT_ROLE, peer.capabilities)
-        assertEquals(setOf("agent-1"), peer.agentIds)
-        assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(channel.receive())))
-        assertEquals(0, world.coordinator.retained)
+            assertEquals(IrohPeerCapabilities.CHAT_ROLE, peer.capabilities)
+            assertEquals(setOf("agent-1"), peer.agentIds)
+            assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(channel.receive())))
+            assertEquals(0, world.coordinator.retained)
+        }
     }
 
     @Test
     fun emptyGrantRefusesAndClosesWelcomedChannel() = runTest {
-        val world = World(this)
-        world.pairing.setCapabilities(claimant.value, setOf(IrohPeerCapabilities.DEVICES_APPROVE))
-        val listener = world.network.listen(JoinFixtures.browser)
-        world.enqueue()
-        val channel = listener.accept()
-        world.coordinator.claim(NearbyRequestId("nearby-1"), claimant)
-        assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
-        assertFailsWith<com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError> {
-            world.coordinator.confirm(NearbyRequestId("nearby-1"), claimant)
+        for (authorization in listOf(IrohPeerCapabilities.DEVICES_APPROVE, IrohPeerCapabilities.ADMIN_FULL)) {
+            val world = World(this)
+            world.pairing.setCapabilities(claimant.value, setOf(authorization))
+            val listener = world.network.listen(JoinFixtures.browser)
+            val id = world.enqueue().requestId
+            val channel = listener.accept()
+            val nonce = world.coordinator.claim(id, claimant).started.hostNonce
+            assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
+            val refusal = assertFailsWith<AdminRpcClientError> { world.coordinator.confirm(id, claimant, nonce) }
+            assertEquals(JoinRefusalCode.NOT_ALLOWED, JoinRefusalCode.of(refusal.message))
+            assertEquals(0, world.pending.waiting)
+            assertEquals(0, world.coordinator.retained)
+            assertEquals(0, world.queue.waiting)
+            assertFalse(world.pairing.isPaired(JoinFixtures.browser.hex))
+            assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(channel.receive())))
+            assertEquals(null, channel.receive())
         }
-        assertEquals(0, world.pending.waiting)
-        assertEquals(0, world.coordinator.retained)
-        assertEquals(0, world.queue.waiting)
-        assertFalse(world.pairing.isPaired(JoinFixtures.browser.hex))
-        assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(channel.receive())))
-        assertEquals(null, channel.receive())
     }
 
     @Test
@@ -106,10 +110,10 @@ class NearbyJoinCoordinatorTest {
             val listener = world.network.listen(JoinFixtures.browser)
             world.enqueue()
             val channel = listener.accept()
-            world.coordinator.claim(NearbyRequestId("nearby-1"), claimant)
+            val nonce = world.coordinator.claim(NearbyRequestId("nearby-1"), claimant).started.hostNonce
             assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
             world.pairing.setAgentScope(claimant.value, changed)
-            assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { world.coordinator.confirm(NearbyRequestId("nearby-1"), claimant) }
+            assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { world.coordinator.confirm(NearbyRequestId("nearby-1"), claimant, nonce) }
             assertFalse(world.pairing.isPaired(JoinFixtures.browser.hex))
             assertEquals(0, world.pending.waiting)
             assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(channel.receive())))
@@ -122,11 +126,11 @@ class NearbyJoinCoordinatorTest {
         val requester = world.network.listen(JoinFixtures.browser)
         world.enqueue()
         requester.accept()
-        world.coordinator.claim(NearbyRequestId("nearby-1"), claimant)
+        val nonce = world.coordinator.claim(NearbyRequestId("nearby-1"), claimant).started.hostNonce
         world.pairing.setCapabilities(claimant.value, IrohPeerCapabilities.CHAT_ROLE)
 
-        assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { world.coordinator.confirm(NearbyRequestId("nearby-1"), claimant) }
-        assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { world.coordinator.cancelClaim(NearbyRequestId("nearby-1"), claimant) }
+        assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { world.coordinator.confirm(NearbyRequestId("nearby-1"), claimant, nonce) }
+        assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { world.coordinator.cancelClaim(NearbyRequestId("nearby-1"), claimant, nonce) }
         assertFalse(world.pairing.isPaired(JoinFixtures.browser.hex))
     }
 
@@ -304,15 +308,15 @@ class NearbyJoinCoordinatorTest {
             }
             val id = world.coordinator.enqueue(request(), blocked).requestId
             val old = listener.accept()
-            world.coordinator.claim(id, claimant)
+            val firstNonce = world.coordinator.claim(id, claimant).started.hostNonce
             assertTrue(JoinFrame.decode(checkNotNull(old.receive())) is JoinFrame.Welcome)
             runCurrent()
             nowMs += JoinPolicy.PENDING_TTL_SEC * 1_000 + NearbyJoinQueue.REQUESTER_COOLDOWN_MS
             val decision = async {
                 if (confirm) {
-                    assertResult(NearbyJoinQueue.Result.EXPIRED) { world.coordinator.confirm(id, claimant) }
+                    assertResult(NearbyJoinQueue.Result.EXPIRED) { world.coordinator.confirm(id, claimant, firstNonce) }
                 } else {
-                    assertFalse(world.coordinator.cancelClaim(id, claimant))
+                    assertFalse(world.coordinator.cancelClaim(id, claimant, firstNonce))
                 }
             }
             refusing.await()
@@ -321,14 +325,18 @@ class NearbyJoinCoordinatorTest {
                 world.network.dialer(JoinFixtures.host).dial(JoinFixtures.browser),
             )
             val replacement = listener.accept()
-            world.coordinator.claim(id, claimant)
+            val nextNonce = world.coordinator.claim(id, claimant).started.hostNonce
             assertTrue(JoinFrame.decode(checkNotNull(replacement.receive())) is JoinFrame.Welcome)
             release.complete(Unit)
             decision.await()
             assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(old.receive())))
             assertFalse(world.pairing.isPaired(JoinFixtures.browser.hex))
             assertEquals(1, world.pending.waiting)
-            assertTrue(world.coordinator.cancelClaim(id, claimant))
+            // Even a decision received only after the replacement was claimed carries the old proof.
+            assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { world.coordinator.confirm(id, claimant, firstNonce) }
+            assertFalse(world.coordinator.cancelClaim(id, claimant, firstNonce))
+            assertFalse(world.pairing.isPaired(JoinFixtures.browser.hex))
+            assertTrue(world.coordinator.cancelClaim(id, claimant, nextNonce))
             assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(replacement.receive())))
         }
     }
