@@ -35,6 +35,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -76,6 +77,12 @@ import kotlin.time.Duration.Companion.seconds
 class IrohChannelTransportEndToEndTest {
 
     private val clientScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    // The publisher has no replay. Register before a zero-latency scripted reply can arrive.
+    private fun observeFrames(transport: IrohChannelTransport, frames: MutableList<ServerFrame>) =
+        clientScope.async(start = CoroutineStart.UNDISPATCHED) {
+            transport.events.collect { frames.add(it) }
+        }
 
     @AfterTest
     fun tearDown() {
@@ -175,9 +182,7 @@ class IrohChannelTransportEndToEndTest {
             )
 
             val frames = java.util.concurrent.CopyOnWriteArrayList<ServerFrame>()
-            val collector = clientScope.async {
-                transport.events.collect { frames.add(it) }
-            }
+            val collector = observeFrames(transport, frames)
 
             transport.send(
                 agentId = "agent-test",
@@ -240,7 +245,7 @@ class IrohChannelTransportEndToEndTest {
             transport.connect("iroh://$ticket", "", "harness-device", "harness-1")
 
             val frames = java.util.concurrent.CopyOnWriteArrayList<ServerFrame>()
-            val collector = clientScope.async { transport.events.collect { frames.add(it) } }
+            val collector = observeFrames(transport, frames)
 
             val turns = 3
             for (i in 1..turns) {
@@ -297,7 +302,7 @@ class IrohChannelTransportEndToEndTest {
             },
         )
         val frames = java.util.concurrent.CopyOnWriteArrayList<ServerFrame>()
-        val collector = clientScope.async { transport.events.collect { frames.add(it) } }
+        val collector = observeFrames(transport, frames)
         try {
             val first = clientScope.async {
                 engine.runTurn(
@@ -397,7 +402,7 @@ class IrohChannelTransportEndToEndTest {
             transport.connect("iroh://$ticket", "", "harness-device", "harness-1")
 
             val frames = java.util.concurrent.CopyOnWriteArrayList<ServerFrame>()
-            val collector = clientScope.async { transport.events.collect { frames.add(it) } }
+            val collector = observeFrames(transport, frames)
 
             // Turn 1
             transport.send("agent-test", "conv-test", "turn-1", "otid-1", null, false)
@@ -442,7 +447,7 @@ class IrohChannelTransportEndToEndTest {
         try {
             transport.connect("iroh://$ticket", "", "harness-device", "harness-1")
             val frames = java.util.concurrent.CopyOnWriteArrayList<ServerFrame>()
-            val collector = clientScope.async { transport.events.collect { frames.add(it) } }
+            val collector = observeFrames(transport, frames)
             fun answered(turn: String) = frames.any { it is ServerFrame.AssistantMessage && it.content == replyForTurn(turn) }
 
             transport.send("agent-test", "conv-first", "turn-a", "otid-shared", null, false)
@@ -480,7 +485,7 @@ class IrohChannelTransportEndToEndTest {
         try {
             transport.connect("iroh://${server.ticketString()}", "", "h", "h")
             val frames = java.util.concurrent.CopyOnWriteArrayList<ServerFrame>()
-            val collector = clientScope.async { transport.events.collect { frames.add(it) } }
+            val collector = observeFrames(transport, frames)
             transport.send("a", "c", "hi", "otid-1", null, false)
             withTimeout(15.seconds) { while (frames.count { it is ServerFrame.TurnDone } < 1) delay(50.milliseconds) }
             // Should have completed without OOM — the big frame should be handled gracefully
