@@ -1,8 +1,10 @@
 package com.letta.mobile.data.transport.appserver
 
+import com.letta.mobile.data.runtime.delivery.PlacementRetryGuard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -382,10 +384,13 @@ class DefaultAppServerClient(
             "input requires request_id to await input_accepted."
         }
         val sent = compactProfile.input(command)
+        val retry = currentCoroutineContext()[PlacementRetryGuard]
         return registry.request(
             requestId = requestId,
             response = { it as? AppServerInboundFrame.InputAccepted },
-            send = { transport.sendControl(sent) },
+            send = {
+                if (retry == null) transport.sendControl(sent) else retry.enqueue { transport.sendControl(sent) }
+            },
         )
     }
 
