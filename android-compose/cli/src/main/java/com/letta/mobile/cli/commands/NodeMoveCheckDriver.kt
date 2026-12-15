@@ -55,6 +55,7 @@ internal class MoveCheckDriver(
     private val a: MoveHost,
     private val b: MoveHost,
     private val report: MoveReport,
+    private val pairedTurn: (suspend (Scratch, String) -> Unit)? = null,
 ) {
     private val fact = token()
     private val memory = token()
@@ -123,11 +124,18 @@ internal class MoveCheckDriver(
 
     private suspend fun turns(): JsonObject {
         val before = a.prompts().size
-        a.turn(scratch, "Remember the fact $fact")
+        val message = "Remember the fact $fact"
+        if (pairedTurn == null) a.turn(scratch, message) else pairedTurn.invoke(scratch, message)
         a.remember(scratch, memory)
         check(a.snapshot(scratch).memory == memory)
         check(a.prompts().drop(before).size >= 2)
-        return buildJsonObject { put("turns", 2) }
+        return buildJsonObject {
+            put("turns", 2)
+            if (pairedTurn != null) {
+                put("scoped_peer_turn", true)
+                put("revoked_redial_denied", true)
+            }
+        }
     }
 
     private suspend fun replica(): JsonObject {

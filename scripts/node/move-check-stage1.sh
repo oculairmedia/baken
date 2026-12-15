@@ -140,5 +140,23 @@ for side in a b; do
     exit 1
   fi
 done
+# Only the GitHub job exercises pairing, against the two hosts just provisioned here.
+unset BAKEN_MOVE_CHECK_PAIRED_TURN
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+  export BAKEN_MOVE_CHECK_PAIRED_TURN=1
+fi
 "$cli" node move-check --stage 1 --a "$(cat "$BAKEN_MOVE_CHECK_ROOT/a/shell.peer")" \
   --b "$(cat "$BAKEN_MOVE_CHECK_ROOT/b/shell.peer")"
+
+if [[ ${BAKEN_MOVE_CHECK_PAIRED_TURN:-} == 1 ]]; then
+  python3 - "$BAKEN_MOVE_CHECK_OUT/record.json" <<'PY'
+import json, pathlib, sys
+
+steps = json.loads(pathlib.Path(sys.argv[1]).read_text())["steps"]
+if len(steps) != 13 or any(step["result"] != "PASS" for step in steps):
+    raise SystemExit("Move check did not complete all thirteen steps")
+proof = steps[3]["evidence"]
+if steps[3]["step"] != "turns_a" or proof.get("scoped_peer_turn") is not True or proof.get("revoked_redial_denied") is not True:
+    raise SystemExit("Missing scoped peer turn or revoked-redial evidence")
+PY
+fi

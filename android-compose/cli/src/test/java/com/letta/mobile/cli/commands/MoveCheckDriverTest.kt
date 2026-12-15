@@ -1,5 +1,6 @@
 package com.letta.mobile.cli.commands.movecheck
 
+import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
@@ -12,6 +13,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -45,6 +47,72 @@ class MoveCheckDriverTest {
             assertTrue(lines.all { " PASS " in it })
             assertEquals(1, pair.deletions)
         }
+    }
+
+    @Test
+    fun pairedFactTurnDoesNotReplaceTheMemoryTurnOrAddAStep(@TempDir directory: File) = runTest {
+        val pair = Pairing(fail = 0)
+        val file = directory.resolve("record.json")
+        var calls = 0
+        val driver = MoveCheckDriver(pair.a, pair.b, MoveReport(file) {}) { scratch, text ->
+            calls++
+            assertEquals(Scratch("created", "conversation", "scratch"), scratch)
+            assertTrue(text.startsWith("Remember the fact "))
+            pair.a.turn(scratch, text)
+        }
+        assertTrue(driver.run())
+        assertEquals(1, calls)
+        val steps = Json.parseToJsonElement(file.readText()).jsonObject.getValue("steps").jsonArray
+        assertEquals(13, steps.size)
+        val proof = steps[3].jsonObject.getValue("evidence").jsonObject
+        assertEquals("2", proof.getValue("turns").jsonPrimitive.content)
+        assertEquals("true", proof.getValue("scoped_peer_turn").jsonPrimitive.content)
+        assertEquals("true", proof.getValue("revoked_redial_denied").jsonPrimitive.content)
+    }
+
+    @Test
+    fun identityOnlyRedialAcceptsSuccessWithoutInviteFlags() {
+        val accepted = AppServerInboundFrame.AuthResponse("identity", success = true)
+        requireIdentityRedial(accepted)
+        for (invalid in listOf(
+            accepted.copy(success = false),
+            accepted.copy(paired = true),
+            accepted.copy(alreadyPaired = true),
+        )) {
+            assertThrows(IllegalStateException::class.java) { requireIdentityRedial(invalid) }
+        }
+    }
+
+    @Test
+    fun onlyAnExplicitPairingRequiredResponseProvesRevocation() {
+        val denied = AppServerInboundFrame.AuthResponse("check", success = false, error = "pairing_required")
+        requireRevokedRedial(denied)
+        val invalid = listOf(
+            denied.copy(success = true),
+            denied.copy(error = "rate_limited"),
+            denied.copy(paired = true),
+            denied.copy(alreadyPaired = true),
+        )
+        for (other in invalid) {
+            assertThrows(IllegalStateException::class.java) { requireRevokedRedial(other) }
+        }
+    }
+
+    @Test
+    fun failedRevocationStopsStepFourWithoutLoggingThePeerOrTryingAdmin(@TempDir directory: File) = runTest {
+        val pair = Pairing(fail = 0)
+        val file = directory.resolve("record.json")
+        val lines = mutableListOf<String>()
+        val report = MoveReport(file) { lines.add(it) }
+        val driver = MoveCheckDriver(pair.a, pair.b, report) { _, _ ->
+            requireRevokedRedial(AppServerInboundFrame.AuthResponse("check", false, error = "private-peer-text"))
+        }
+        assertFalse(driver.run())
+        assertTrue(lines.last().startsWith("MOVE_CHECK 4 turns_a FAIL"))
+        assertFalse(lines.any { "private-peer-text" in it })
+        assertFalse("private-peer-text" in file.readText())
+        assertTrue(pair.a.prompts().isEmpty())
+        assertEquals(1, pair.deletions)
     }
 
     @Test

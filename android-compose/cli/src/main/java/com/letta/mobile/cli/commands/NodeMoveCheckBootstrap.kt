@@ -61,13 +61,19 @@ internal class PrepareMoveCheck : CliktCommand(name = "prepare-move-check") {
         return core
     }
 
-    private fun peer(seed: ByteArray, port: Int): String =
-        PeerAddress(nodeIdOfSecretKey(seed), listOf("127.0.0.1:$port"), null).toShareText()
+    companion object {
+        private const val SHELL_A = 44601
+        private const val SHELL_B = 44602
+        private const val CORE_A = 44603
+        private const val CORE_B = 44604
 
-    private companion object {
-        const val SHELL_A = 44601
-        const val SHELL_B = 44602
-        const val CORE_A = 44603
-        const val CORE_B = 44604
+        private fun peer(seed: ByteArray, port: Int): String =
+            PeerAddress(nodeIdOfSecretKey(seed), listOf("127.0.0.1:$port"), null).toShareText()
+
+        /** Pin both CI dials to the identities and exact loopback routes provisioned above. */
+        fun requireScratchHosts(root: File, first: String, second: String) {
+            require(first == peer(root.resolve("a/shell.key").readBytes(), SHELL_A))
+            require(second == peer(root.resolve("b/shell.key").readBytes(), SHELL_B))
+        }
     }
 }
