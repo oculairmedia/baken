@@ -69,6 +69,12 @@ class IrohCanvasRelayEndToEndTest {
         suspend fun digest(): String = CanvasSceneDigest.of(documents.get(session.canvasId)!!.sceneJson)
         fun health(): CanvasSyncHealth = client.health(session.canvasId).value
         suspend fun cursor(): Long = client.relayView(session.canvasId).hostCursor
+        private suspend fun syncedAt(expected: Long): Boolean = cursor() == expected && health() == CanvasSyncHealth.Synced
+
+        suspend fun convergedWith(other: App, expected: Long): Boolean {
+            if (!syncedAt(expected) || !other.syncedAt(expected)) return false
+            return digest() == other.digest()
+        }
     }
 
     @Test
@@ -84,11 +90,7 @@ class IrohCanvasRelayEndToEndTest {
         // Applying a scene and recording its cursor are separate operations. This fresh host has two distinct edits.
         val expectedCursor = 2L
         withTimeout(30.seconds) {
-            while (
-                android.cursor() != expectedCursor || desktop.cursor() != expectedCursor ||
-                android.digest() != desktop.digest() ||
-                android.health() != CanvasSyncHealth.Synced || desktop.health() != CanvasSyncHealth.Synced
-            ) {
+            while (!android.convergedWith(desktop, expectedCursor)) {
                 delay(100.milliseconds)
             }
         }
