@@ -50,6 +50,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BundledRuntimeNodeTest {
@@ -172,7 +173,8 @@ class BundledRuntimeNodeTest {
         assertEquals(RuntimeRunStatus.Failed, failure.status)
         val refusal = spec.placement.admission(agent)
         assertTrue(refusal is InputAdmission.Refused)
-        assertEquals(refusal.refusalFields(), Json.parseToJsonElement(requireNotNull(failure.reason)))
+        val response = Json.parseToJsonElement(requireNotNull(failure.reason)).jsonObject
+        assertEquals(requireNotNull(refusal.refusalFields()), response)
         assertTrue(client.inputs.isEmpty())
         assertTrue(turns.inFlight(agent).isEmpty())
     }
