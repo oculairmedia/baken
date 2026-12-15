@@ -1,6 +1,7 @@
 package com.letta.mobile.data.pairing.composition
 
 import com.letta.mobile.data.model.LettaConfig
+import com.letta.mobile.data.objectverbs.binding.withDevicePins
 import com.letta.mobile.data.pairing.BackendConfigSink
 import com.letta.mobile.data.pairing.PairLink
 import com.letta.mobile.data.pairing.PairedHost
@@ -166,7 +167,7 @@ class ConfirmedPairingTest {
 
     @Test
     fun savedSettingsCannotManufactureOrResurrectConfirmations() = runTest {
-        val storage = InMemorySecureSettingsStore()
+        val storage = InMemorySecureSettingsStore().withDevicePins()
         val settings = CachedSettingsRepository(Preferences, storage)
         val ports = Ports(SettingsPairedHostStore(settings), settings.confirmedHosts)
         val flow = PairingComposition(ports).joinFlow()
@@ -295,7 +296,7 @@ class ConfirmedPairingTest {
 
     @Test
     fun cancellationDuringCacheCleanupKeepsThePreviousHostActiveAcrossRestarts() = runTest {
-        val storage = InMemorySecureSettingsStore()
+        val storage = InMemorySecureSettingsStore().withDevicePins()
         val previous = LettaConfig("previous", LettaConfig.Mode.SELF_HOSTED, "iroh://$other")
         CachedSettingsRepository(Preferences, storage).saveConfig(previous)
         val saveCleanup = BlockedCleanup()
