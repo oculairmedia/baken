@@ -112,6 +112,30 @@ class LaneDropReachesSenderTest {
     }
 
     @Test
+    fun anUnavailableMailboxIsUnaddressableEvenAfterTransportAcceptance() {
+        val target = IrohAgentMessageReceiver(
+            router = IrohAgentMessageRouter("target"),
+            conversationsFor = { error("No chat lookup for a refused recipient") },
+            onDeliver = { _, _ -> error("No delivery to a refused recipient") },
+            authenticate = { message, peer -> message.isFromIdentityIn(identityDir, peer) },
+            targetExists = { false },
+        )
+        val message = IrohAgentMessage("other", "missing", "hi", "m-missing", 1L)
+        val result = senderSees(message, target)
+        assertEquals(AgentSendResult.Unaddressable("missing", "target_not_authorized"), result)
+    }
+
+    @Test
+    fun recipientRefusalRequiresAMatchingAcceptedAcknowledgement() {
+        val message = IrohAgentMessage("other", "target", "hi", "m-ack", 1L)
+        val ack = IrohAgentMessageAck(message.msgId, accepted = true, reason = "target_not_authorized")
+        assertIs<AgentSendResult.Failed>(sender.classifyAck(message, ack.copy(msgId = "unrelated")))
+        assertIs<AgentSendResult.Failed>(sender.classifyAck(message, ack.copy(accepted = false)))
+        val pending = ack.copy(reason = "not_holder")
+        assertEquals(AgentSendResult.Accepted(message.msgId, "target", "not_holder"), sender.classifyAck(message, pending))
+    }
+
+    @Test
     fun theSameSenderWithoutALaneReachesOnlyTheDurableInbox() {
         val store = com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore(identityDir.resolve("mailbox"))
         val target = IrohAgentMessageReceiver(
