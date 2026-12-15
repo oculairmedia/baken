@@ -2051,6 +2051,10 @@ public final class com/letta/mobile/ui/chat/surface/status/RunStatusLineKt {
 	public static final fun RunStatusLine (Lcom/letta/mobile/data/runtime/RuntimeLiveStatus;Landroidx/compose/ui/Modifier;ZLkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;II)V
 }
 
+public final class com/letta/mobile/ui/chat/surface/timeline/ActiveTurnPresentationKt {
+	public static final fun presentActiveTurn (Lcom/letta/mobile/ui/chat/render/ChatUiState;Lcom/letta/mobile/data/presence/ActiveTurnCoordinator;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/ui/chat/render/ChatUiState;
+}
+
 public final class com/letta/mobile/ui/chat/surface/timeline/ChatTimelineSnapshotKt {
 	public static final fun ChatTimelineSnapshot (Lcom/letta/mobile/ui/chat/render/ChatUiState;Lcom/letta/mobile/ui/chat/session/ChatActions;Landroidx/compose/ui/Modifier;Lcom/letta/mobile/ui/chat/surface/ChatSurfaceAppearance;Landroidx/compose/runtime/Composer;II)V
 }
