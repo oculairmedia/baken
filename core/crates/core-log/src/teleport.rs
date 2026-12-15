@@ -4,10 +4,9 @@
 use core_proto::bcbor;
 use core_proto::crypto::NodeKey;
 use core_proto::{AgentId, NodeId};
-use core_store::{LogId, LogStore, StoredEntry};
+use core_store::{LogId, LogStore, PayloadState, StoredEntry};
 use serde_json::Value;
 
-use crate::agent_log::load_payload;
 use crate::hashes::log_id;
 use crate::payload::kind;
 use crate::value::{Fields, ShapeError, map, text};
@@ -60,6 +59,66 @@ fn object(raw: &str) -> Result<Value, LogError> {
         .ok_or_else(invalid)
 }
 
+fn check_content(entry: &StoredEntry, bytes: &[u8]) -> Result<(), LogError> {
+    if bytes.len() as u64 != entry.payload_len
+        || crate::hashes::payload_hash(bytes) != entry.payload_hash
+    {
+        return Err(LogError::PayloadMismatch);
+    }
+    Ok(())
+}
+
+fn verified_bytes<S: LogStore + ?Sized>(
+    store: &S,
+    entry: &StoredEntry,
+) -> Result<Vec<u8>, LogError> {
+    let signed = SignedEntry::from_stored(entry)?;
+    if signed.to_stored(PayloadState::Stored) != *entry || entry.flags != 0 {
+        return Err(LogError::PayloadMismatch);
+    }
+    let bytes = store
+        .blob(&entry.payload_hash)?
+        .ok_or(LogError::PayloadMismatch)?;
+    check_content(entry, &bytes)?;
+    Ok(bytes)
+}
+
+fn valid_continuation(data: &Value) -> bool {
+    data["approvals"]
+        .as_array()
+        .is_some_and(|items| items.iter().all(Value::is_object))
+        && data.get("terminal_consumer_ids").is_none_or(|ids| {
+            ids.as_array()
+                .is_some_and(|values| values.iter().all(Value::is_string))
+        })
+}
+
+impl Handoff {
+    fn check(&self, ready: &Value, source: NodeId) -> Result<(), LogError> {
+        let bundle = object(&self.bundle)?;
+        let scope = &ready["runtime"];
+        if bundle["agent_id"] != scope["agent_id"]
+            || bundle["conversation_id"] != scope["conversation_id"]
+            || bundle["teleport_id"] != ready["teleport_id"]
+        {
+            return Err(invalid());
+        }
+        let next = object(&self.continuation)?;
+        let origin = &next["source"];
+        if origin["device_id"] != source.to_hex() || !origin["connection_name"].is_string() {
+            return Err(invalid());
+        }
+        if next["kind"] != "teleport_continue"
+            || next["teleport_id"] != ready["teleport_id"]
+            || next.get("continuation") != ready.get("continuation")
+            || next["client_preferences"] != ready["client_preferences"]
+        {
+            return Err(invalid());
+        }
+        Ok(())
+    }
+}
+
 impl Record {
     fn validate(&self, log: LogId, source: NodeId) -> Result<(), LogError> {
         let ready = object(&self.ready)?;
@@ -78,20 +137,14 @@ impl Record {
         {
             return Err(invalid());
         }
+        if ready
+            .get("continuation")
+            .is_some_and(|value| !valid_continuation(value))
+        {
+            return Err(invalid());
+        }
         if let Some(handoff) = &self.handoff {
-            let bundle = object(&handoff.bundle)?;
-            let next = object(&handoff.continuation)?;
-            if bundle["agent_id"] != agent
-                || bundle["conversation_id"] != self.conversation_id
-                || bundle["teleport_id"] != self.teleport_id
-                || next["kind"] != "teleport_continue"
-                || next["teleport_id"] != self.teleport_id
-                || next["source"]["device_id"] != source.to_hex()
-                || next["continuation"] != ready["continuation"]
-                || next["client_preferences"] != ready["client_preferences"]
-            {
-                return Err(invalid());
-            }
+            handoff.check(&ready, source)?;
         } else if ready["error"].as_str().is_none_or(|s| s.trim().is_empty()) {
             return Err(invalid());
         }
@@ -128,12 +181,8 @@ impl Record {
     }
 
     fn read<S: LogStore + ?Sized>(store: &S, entry: &StoredEntry) -> Result<Self, LogError> {
-        let Some(Payload::Unknown { kind, bytes }) = load_payload(store, entry)? else {
-            return Err(LogError::PayloadMismatch);
-        };
-        if entry.flags != 0 || crate::hashes::payload_hash(&bytes) != entry.payload_hash {
-            return Err(LogError::PayloadMismatch);
-        }
+        let kind = entry.kind;
+        let bytes = verified_bytes(store, entry)?;
         let data = bcbor::decode(&bytes).map_err(ShapeError::from)?;
         let fields = Fields::of(&data)?;
         let handoff = match (kind, fields.0.len()) {
@@ -173,7 +222,8 @@ fn committed<S: LogStore + ?Sized>(
     {
         return Ok(false);
     }
-    let Some(Payload::EpochSeal(value)) = load_payload(store, seal)? else {
+    let bytes = verified_bytes(store, seal)?;
+    let Payload::EpochSeal(value) = Payload::decode(seal.kind, &bytes)? else {
         return Err(LogError::PayloadMismatch);
     };
     let expected = Pos {
@@ -249,5 +299,44 @@ impl<J: ClaimJudge + ?Sized> AgentLog<'_, J> {
             return Err(invalid());
         }
         self.append(store, key, &payload, ts_ms)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_content;
+    use crate::hashes::{log_id, payload_hash};
+    use crate::payload::kind;
+    use crate::{EntryHeader, LogError, SignedEntry};
+    use core_proto::crypto::NodeKey;
+    use core_proto::{AgentId, Epoch};
+    use core_store::{EntryHash, PayloadState};
+
+    #[test]
+    fn equal_length_replacement_is_not_signed_content() {
+        let key = NodeKey::from_seed(&[1; 32]);
+        let header = EntryHeader {
+            log_id: log_id(&AgentId::new("agent-a")),
+            epoch: Epoch {
+                n: 1,
+                claimant: key.node_id(),
+            },
+            seq: 1,
+            prev: EntryHash::from_bytes([2; 32]),
+            kind: kind::EPOCH_SEAL,
+            flags: 0,
+            ts_ms: 2,
+            payload_len: 3,
+            payload_hash: payload_hash(b"one"),
+        };
+        let entry = SignedEntry::sign(header, &key)
+            .expect("signed header")
+            .to_stored(PayloadState::Stored);
+        check_content(&entry, b"one").expect("original bytes");
+        assert_eq!(
+            check_content(&entry, b"two"),
+            Err(LogError::PayloadMismatch)
+        );
+        assert_eq!(check_content(&entry, b"on"), Err(LogError::PayloadMismatch));
     }
 }

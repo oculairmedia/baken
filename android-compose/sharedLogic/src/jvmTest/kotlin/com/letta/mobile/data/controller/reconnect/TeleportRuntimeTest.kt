@@ -178,7 +178,7 @@ class TeleportRuntimeTest {
             val bound = checkNotNull(reconnecting.teleportRuntime(1.seconds))
             socket.reply = { command ->
                 emit(response(command, arm = true, accepted = true))
-                state.value = AppServerConnectionState.Failed(terminal = true)
+                state.value = AppServerConnectionState.Failed(terminal = true, reason = null)
             }
             assertFailsWith<IllegalStateException> {
                 bound.continueOnTarget(request, ready, requireNotNull(source.text("device_id")), "source")

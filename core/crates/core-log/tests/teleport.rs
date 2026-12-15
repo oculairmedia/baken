@@ -180,3 +180,33 @@ fn a_forged_continuation_or_wrong_scope_cannot_enter_the_log() {
     assert!(append(&store, &changed).is_err());
     assert!(lookup(&store).is_none());
 }
+
+#[test]
+fn matching_invalid_continuations_or_an_unnamed_source_are_refused() {
+    let store = source();
+    for malformed in [
+        serde_json::json!({}),
+        serde_json::json!("text"),
+        serde_json::json!({"approvals": [], "terminal_consumer_ids": [3]}),
+    ] {
+        let mut request = record(Some(1));
+        let mut ready: Value = serde_json::from_str(&request.ready).unwrap();
+        let handoff = request.handoff.as_mut().unwrap();
+        let mut next: Value = serde_json::from_str(&handoff.continuation).unwrap();
+        ready["continuation"] = malformed.clone();
+        next["continuation"] = malformed;
+        request.ready = ready.to_string();
+        handoff.continuation = next.to_string();
+        assert!(append(&store, &request).is_err());
+    }
+    let mut request = record(Some(1));
+    let handoff = request.handoff.as_mut().unwrap();
+    let mut next: Value = serde_json::from_str(&handoff.continuation).unwrap();
+    next["source"]
+        .as_object_mut()
+        .unwrap()
+        .remove("connection_name");
+    handoff.continuation = next.to_string();
+    assert!(append(&store, &request).is_err());
+    assert!(lookup(&store).is_none());
+}
