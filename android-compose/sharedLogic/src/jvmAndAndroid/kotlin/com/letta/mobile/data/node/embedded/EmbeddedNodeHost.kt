@@ -19,17 +19,22 @@ import com.letta.mobile.data.node.placement.AgentPlacementGate
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
 import com.letta.mobile.data.transport.appserver.AppServerEndpoint
 import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.job
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 
 /**
  * What an embedded node is built from. [config], [tools] and [appServer] are read again for every generation, so a
@@ -75,10 +80,9 @@ class EmbeddedNodeHost(
     private val spec: EmbeddedNodeSpec,
     private val scope: CoroutineScope,
 ) : NodeCarrier, AutoCloseable {
-    private val mutex = Mutex()
-    @Volatile private var current: Generation? = null
-
-    @Volatile private var closed = false
+    private val lifecycle = Any()
+    private var current: Generation? = null
+    private var closed = false
     private val runningState = MutableStateFlow(false)
 
     /** Whether a generation is running now. */
@@ -86,62 +90,103 @@ class EmbeddedNodeHost(
 
     override suspend fun dial(address: NodeAddress): NodeLink {
         if (address != ADDRESS) throw unreachable("no embedded node at ${address.value}")
-        return generation().carrier.dial(address)
+        return generation().dial(address)
     }
 
-    /**
-     * Ends the current generation, if any, and waits for it to finish, so that a replacement never opens the stores the
-     * old one is still closing. Its links are lost and the next dial starts a new one.
-     */
-    suspend fun restart() {
-        mutex.withLock {
-            val ending = current?.job
-            stopCurrent()
-            ending?.cancelAndJoin()
-        }
-    }
+    /** Lose the old links and await their cleanup before a new generation may use the same stores. */
+    suspend fun restart() = stopAndJoin(permanent = false)
 
-    /** Ends the current generation and refuses every later dial. Idempotent. */
+    /** Refuse all future dials and signal cancellation without waiting on the calling thread. */
     override fun close() {
-        // Not under the mutex: close may run from a shutdown hook that must not suspend.
-        closed = true
-        current?.job?.cancel()
-        current = null
-        runningState.value = false
+        stop(permanent = true)
     }
 
-    private suspend fun generation(): Generation = mutex.withLock {
-        current?.takeIf { it.job.isActive }?.let { return it }
-        if (closed) throw unreachable("the embedded node has stopped")
-        start().also { started ->
-            current = started
-            if (closed) {
-                // close() ran while start() was suspended; it could not cancel a generation that was not yet published.
-                stopCurrent()
-                throw unreachable("the embedded node has stopped")
+    /** The owner can wait for shutdown even if another caller has already closed the node. */
+    internal suspend fun stopAndJoin() = stopAndJoin(permanent = true)
+
+    private suspend fun stopAndJoin(permanent: Boolean) {
+        val ending = stop(permanent) ?: return
+        withContext(NonCancellable) { ending.finished.await() }
+    }
+
+    private fun stop(permanent: Boolean): Generation? {
+        val ending = synchronized(lifecycle) {
+            if (permanent) closed = true
+            current?.stopping = true
+            runningState.value = false
+            current
+        }
+        ending?.job?.cancel()
+        return ending
+    }
+
+    private suspend fun generation(): InProcessNodeCarrier {
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val selected = synchronized(lifecycle) {
+                if (closed || !scope.isActive) throw unreachable("the embedded node has stopped")
+                current ?: Generation().also {
+                    current = it
+                    it.trackCompletion()
+                }
             }
-            runningState.value = true
-            // A generation that ends by itself (its scope failed) reads as stopped until the next dial starts one.
-            started.job.invokeOnCompletion { if (current === started) runningState.value = false }
+            if (selected.stopping) {
+                selected.finished.await()
+            } else {
+                selected.job.start()
+                val carrier = selected.ready.await()
+                if (!selected.stopping && selected.job.isActive) return carrier
+            }
         }
     }
 
-    private fun stopCurrent() {
-        current?.job?.cancel()
-        current = null
-        runningState.value = false
-    }
+    // Publish the lazy job before lease acquisition. Never hold the lock while starting, cancelling or joining it.
+    private inner class Generation {
+        val ready = CompletableDeferred<InProcessNodeCarrier>()
+        val finished = CompletableDeferred<Unit>()
+        @Volatile var stopping = false
+        private var startupFailure: Throwable? = null
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            runCatching { serve() }.onFailure { failure ->
+                if (failure is CancellationException || ready.isCompleted) throw failure
+                startupFailure = failure
+            }
+        }
 
-    private suspend fun start(): Generation {
-        val job = SupervisorJob(scope.coroutineContext[Job])
-        @Suppress("NoDetachedCoroutineLifecycle") // A child of the owner's scope, cancelled when the generation ends.
-        val generationScope = CoroutineScope(scope.coroutineContext + job)
-        return runCatching {
+        fun trackCompletion() {
+            job.invokeOnCompletion {
+                synchronized(lifecycle) {
+                    if (current === this) {
+                        current = null
+                        runningState.value = false
+                    }
+                }
+                if (!ready.isCompleted) {
+                    ready.completeExceptionally(startupFailure ?: unreachable("the embedded node stopped during startup"))
+                }
+                finished.complete(Unit)
+            }
+        }
+
+        private suspend fun serve() {
             val lease = spec.appServer()
-            // The lease is the generation's: released when the generation ends, however it ends.
-            job.invokeOnCompletion { lease?.close() }
-            Generation(job, compose(generationScope, lease))
-        }.onFailure { job.cancel() }.getOrThrow()
+            try {
+                supervisorScope<Unit> {
+                    ensureActive()
+                    val carrier = compose(this, lease)
+                    synchronized(lifecycle) {
+                        ensureActive()
+                        if (stopping) throw CancellationException("embedded node stopped")
+                        runningState.value = true
+                    }
+                    ready.complete(carrier)
+                    awaitCancellation()
+                }
+            } finally {
+                // The supervised endpoint and journal writers have finished, including their cancellation cleanup.
+                lease?.close()
+            }
+        }
     }
 
     private suspend fun compose(generationScope: CoroutineScope, lease: LocalAppServerLease?): InProcessNodeCarrier {
@@ -166,8 +211,6 @@ class EmbeddedNodeHost(
     }
 
     private fun unreachable(detail: String) = NodeCarrierException(NodeCarrierFailure.Unreachable(detail))
-
-    private class Generation(val job: Job, val carrier: InProcessNodeCarrier)
 
     companion object {
         /** The one address an embedded node answers. */

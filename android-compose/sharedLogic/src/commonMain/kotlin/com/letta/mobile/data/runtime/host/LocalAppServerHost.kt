@@ -1,5 +1,6 @@
 package com.letta.mobile.data.runtime.host
 
+import com.letta.mobile.data.controller.reconnect.WallClockJumpSuspendSignal
 import com.letta.mobile.data.repository.modelcontrol.secureRandomBytes
 import com.letta.mobile.data.runtime.supervisor.RuntimeCrashDecision
 import com.letta.mobile.data.runtime.supervisor.RuntimeCrashPolicy
@@ -104,7 +105,9 @@ class LocalAppServerHost(
     private val readyz: suspend (serverUrl: String) -> Boolean,
     private val scope: CoroutineScope,
     private val logLine: (String) -> Unit = {},
-    private val policy: RuntimeCrashPolicy = RuntimeCrashPolicy(),
+    private val policy: RuntimeCrashPolicy = RuntimeCrashPolicy().apply {
+        wakingFrom = WallClockJumpSuspendSignal.processWake::at
+    },
     private val readyTimeoutMs: Long = DEFAULT_READY_TIMEOUT_MS,
     private val clockMs: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val newToken: () -> String = ::newCapabilityToken,
@@ -222,7 +225,7 @@ class LocalAppServerHost(
     /** The system woke: clear crash state and bring a dead server back without backoff. */
     fun onResumed() {
         val restart = synchronized(lock) {
-            policy.onResumed()
+            if (!policy.resumeIfNeeded(clockMs())) return@synchronized false
             cancelPendingRestart()
             _health.update { it.copy(consecutiveCrashes = 0, gaveUp = singleLaunchOver) }
             !_health.value.active && !singleLaunchOver
@@ -484,7 +487,12 @@ class LocalAppServerHost(
             val recent = stderr.snapshot()
             val inUse = owners.value > 0
             val decision = crashDecision(exit, inUse)
-            logLine("[supervisor] runtime exited unexpectedly (exit=${exit.exitCode}); decision=$decision")
+            val waking = decision is RuntimeCrashDecision.Restart && decision.consecutiveCrashes == 0
+            if (waking) {
+                logLine("[supervisor] runtime exited on wake (exit=${exit.exitCode}), restarting immediately")
+            } else {
+                logLine("[supervisor] runtime exited unexpectedly (exit=${exit.exitCode}); decision=$decision")
+            }
             recent.forEach { logLine("[supervisor] stderr: $it") }
             _health.update {
                 it.copy(
@@ -495,7 +503,7 @@ class LocalAppServerHost(
                     consecutiveCrashes = policy.consecutiveCrashes,
                     restartPending = decision is RuntimeCrashDecision.Restart,
                     gaveUp = decision is RuntimeCrashDecision.GiveUp,
-                    stoppedUnexpectedly = inUse,
+                    stoppedUnexpectedly = inUse && !waking,
                     lastError = error ?: RESTART_THE_APP.takeIf { singleLaunch } ?: it.lastError,
                 )
             }
