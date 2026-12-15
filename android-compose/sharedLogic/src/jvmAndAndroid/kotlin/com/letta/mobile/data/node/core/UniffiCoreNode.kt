@@ -35,13 +35,17 @@ import kotlinx.coroutines.withContext
  * since the core runs them on the node's own runtime. Streams follow ffi-v1: the listener only
  * hands values to the flow's channel, and closing the flow cancels the core's task.
  */
-class UniffiCoreNode(
+class UniffiCoreNode internal constructor(
     private val node: CoreNode,
-    private val blocking: CoroutineContext = Dispatchers.IO,
+    private val blocking: CoroutineContext,
+    private val bootstrap: CoreMembershipBootstrap?,
 ) : CoreNodeHandle,
     CoreNodeMembershipControl by UniffiMembershipControl(node, blocking),
     CoreNodeAgentControl by UniffiAgentControl(node) {
-    override suspend fun start(): String = node.start()
+    /** Bind a native node using its configured membership. */
+    constructor(node: CoreNode, blocking: CoroutineContext = Dispatchers.IO) : this(node, blocking, null)
+
+    override suspend fun start(): String = bootstrap?.start(this, node::start) ?: node.start()
 
     override suspend fun stop() = node.stop()
 

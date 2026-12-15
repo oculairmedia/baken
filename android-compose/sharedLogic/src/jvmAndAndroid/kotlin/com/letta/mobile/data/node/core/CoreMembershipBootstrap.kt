@@ -1,0 +1,85 @@
+package com.letta.mobile.data.node.core
+
+import com.letta.mobile.core.ffi.InProcessNetwork
+import com.letta.mobile.core.ffi.MemberStatus
+import com.letta.mobile.core.ffi.NodeOptions
+import com.letta.mobile.core.ffi.SignedMembershipOp
+import com.letta.mobile.core.ffi.Transport
+import com.letta.mobile.core.ffi.nodeIdOfSecretKey
+import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
+import java.io.File
+import java.nio.file.Files
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * Rust stores each accepted membership op at open and can ignore a bad op in a mixed batch.
+ * Check the entire signed bootstrap in a disposable, in-process store first. This carrier has
+ * no sockets or discovery and closes before the host binds its actual transport.
+ */
+internal class CoreMembershipBootstrap(private val options: NodeOptions, private val keys: IrohSecretKeyStore) {
+    suspend fun start(host: CoreNodeHandle, nativeStart: suspend () -> String): String = withContext(Dispatchers.IO) {
+        val expected = nodeIdOfSecretKey(keys.loadOrCreate())
+        val genesis = verifyBootstrap(expected)
+        val file = CoreGenesisFile(File(options.dataDir))
+        file.startWithGenesis(genesis, nativeStart, host::stop) { started ->
+            require(started == expected) { "Unexpected host identity" }
+            // The live log can already contain newer revocations than the supplied bootstrap.
+            requireActiveMember(host, expected)
+        }
+    }
+
+    private suspend fun verifyBootstrap(expected: String): SignedMembershipOp = coroutineScope {
+        val scratch = Files.createTempDirectory("baken-membership-")
+        try {
+            val isolated = options.copy(
+                backendDir = Files.createDirectory(scratch.resolve("backend")).toString(),
+                dataDir = scratch.resolve("node").toString(),
+                bindings = null,
+            )
+            val hooks = CorePlatformHooks(keys, PlatformSignals(emptyFlow(), emptyFlow()), this)
+            InProcessNetwork().use { network ->
+                UniffiCoreNode.create(isolated, Transport.InProcess(network), NoRuntimeHost(), hooks).use { probe ->
+                    verifyProbe(probe, expected)
+                }
+            }
+        } finally {
+            // Windows may briefly retain the native SQLite handles during shutdown.
+            withContext(NonCancellable) {
+                withTimeoutOrNull(5.seconds) {
+                    while (!scratch.toFile().deleteRecursively()) delay(50.milliseconds)
+                }
+            }
+        }
+    }
+
+    private suspend fun verifyProbe(probe: CoreNodeHandle, expected: String): SignedMembershipOp = try {
+        require(probe.start() == expected)
+        requireActiveMember(probe, expected)
+        acceptedGenesis(probe.membershipOps())
+    } finally {
+        withContext(NonCancellable) { probe.stop() }
+    }
+
+    private suspend fun requireActiveMember(node: CoreNodeHandle, expected: String) {
+        val view = node.membership()
+        require(view.constellation == options.constellation)
+        require(view.members.any { it.nodeId == expected && it.status == MemberStatus.ACTIVE }) {
+            "Core membership does not admit this host"
+        }
+    }
+
+    private fun acceptedGenesis(accepted: List<SignedMembershipOp>): SignedMembershipOp {
+        require(options.membershipOps.all { raw -> accepted.any { it.envelope.contentEquals(raw) } }) {
+            "Core rejected a signed membership envelope"
+        }
+        return accepted.single { it.opId == options.constellation }
+    }
+}

@@ -1,5 +1,6 @@
 package com.letta.mobile.data.node.core
 
+import com.letta.mobile.core.ffi.CoreNode
 import com.letta.mobile.core.ffi.GenesisRequest
 import com.letta.mobile.core.ffi.NodeBindings
 import com.letta.mobile.core.ffi.NodeClass
@@ -11,6 +12,7 @@ import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
 import java.io.File
 import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 /**
  * The calls [CoreNodeActivation] makes into the Rust core. [BakenCoreNative] binds them to the
@@ -65,7 +67,10 @@ class BakenCoreNative internal constructor(
 
     override fun nodeIdOf(secret: ByteArray): String = nodeIdOfSecretKey(secret)
 
-    override fun create(directory: File, secret: ByteArray, scope: CoroutineScope): CoreNodeHandle {
+    override fun create(directory: File, secret: ByteArray, scope: CoroutineScope): CoreNodeHandle =
+        create(directory, secret, scope, Transport.Iroh(bindAddress, relays))
+
+    internal fun create(directory: File, secret: ByteArray, scope: CoroutineScope, transport: Transport): CoreNodeHandle {
         val (constellationId, envelopes) = membership(directory, secret)
         val backend = spec.runtime?.backendDir() ?: directory.resolve("backend")
         check(backend.isDirectory || backend.mkdirs()) { "cannot create core node backend" }
@@ -81,11 +86,12 @@ class BakenCoreNative internal constructor(
             watchDebounceMs = WATCH_DEBOUNCE_MS,
             bindings = spec.bindings ?: spec.runtime?.localBindings?.invoke(),
         )
-        return UniffiCoreNode.create(
-            options,
-            Transport.Iroh(bindAddress, relays),
-            spec.runtime?.host ?: NoRuntimeHost(),
-            CorePlatformHooks(FixedIrohSecretKeyStore(secret), spec.signals, scope),
+        val keys = FixedIrohSecretKeyStore(secret)
+        val hooks = CorePlatformHooks(keys, spec.signals, scope)
+        return UniffiCoreNode(
+            CoreNode(options, transport, spec.runtime?.host ?: NoRuntimeHost(), hooks),
+            Dispatchers.IO,
+            bootstrap?.let { CoreMembershipBootstrap(options, keys) },
         )
     }
 

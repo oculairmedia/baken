@@ -64,16 +64,27 @@ import org.junit.jupiter.api.io.TempDir
 private const val CATALOG_ROOT_BYTES = 16
 private val JOIN_TIMEOUT = 20.seconds
 
+/** A key from the membership fixtures. Give each native call its own seed buffer. */
+private class FixtureKey(record: JsonObject) {
+    val name = record.getValue("name").jsonPrimitive.content
+    val publicKey = record.getValue("public").jsonPrimitive.content
+    private val seedHex = record.getValue("seed").jsonPrimitive.content
+    val seed: ByteArray get() = seedHex.hexToByteArray()
+}
+
 /** Exercises the real core through Kotlin using the same membership vectors the Rust suites consume. */
 class BakenCoreMembershipContractTest {
     @TempDir
     lateinit var directory: Path
 
-    private val vectors by lazy { fixture("membership-ops-v1.json") }
-    private val keys by lazy { vectors.objects("keys").associateBy { it.text("name") } }
+    private val membershipFixtures by lazy { contracts.resolve("membership") }
+    private val vectors by lazy { read(membershipFixtures.resolve("membership-ops-v1.json")) }
+    private val fixtureKeys by lazy { vectors.objects("keys").map(::FixtureKey).associateBy { it.name } }
+    private val founder get() = fixtureKeys.getValue("N1")
+    private val joinerKey get() = fixtureKeys.getValue("N2")
     private val operations by lazy { vectors.objects("vectors").associateBy { it.text("name") } }
     private val bootstrapCase by lazy {
-        fixture("membership-eval-v1.json").objects("cases").single { it.text("name") == "genesis_and_phone" }
+        read(membershipFixtures.resolve("membership-eval-v1.json")).objects("cases").single { it.text("name") == "genesis_and_phone" }
     }
     private val constellation by lazy { vectors.text("constellation") }
     private val contracts: File by lazy {
@@ -103,11 +114,9 @@ class BakenCoreMembershipContractTest {
 
     @Test
     fun bothIrohLibrariesDeriveTheFixturePublicKeys() {
-        for ((name, key) in keys) {
-            val seed = key.text("seed").hexToByteArray()
-            val expected = key.text("public")
-            assertEquals(expected, IrohNodeIdentity.nodeIdHexFromSecretBytes(seed), "$name Kotlin Iroh public key")
-            assertEquals(expected, nodeIdOfSecretKey(seed), "$name Rust core public key")
+        for ((name, key) in fixtureKeys) {
+            assertEquals(key.publicKey, IrohNodeIdentity.nodeIdHexFromSecretBytes(key.seed), "$name Kotlin Iroh public key")
+            assertEquals(key.publicKey, nodeIdOfSecretKey(key.seed), "$name Rust core public key")
         }
     }
 
@@ -115,7 +124,7 @@ class BakenCoreMembershipContractTest {
     fun signingAndRosterMatchTheSharedFixtures() = runBlocking {
         val descriptors = bootstrapCase.objects("ops")
         val genesis = signGenesis(descriptors.single { it.text("kind") == "genesis" })
-        val add = signAdd(descriptors.single { it.text("kind") == "add" }, genesis.opId)
+        val add = signAdd(descriptors.single { it.text("kind") == "add" }, genesis)
         assertSignedVector(genesis, "genesis")
         assertSignedVector(add, "add")
 
@@ -125,14 +134,64 @@ class BakenCoreMembershipContractTest {
         assertEquals(listOf(add.opId), membership.heads)
         assertEquals(expected.text("label"), membership.label)
         assertEquals(expected.text("locked").toBooleanStrict(), membership.locked)
-        assertEquals(expected.publicKeyMap("status"), membership.members.associate { it.nodeId to it.status.name.lowercase() })
-        assertEquals(expected.publicKeyMap("names"), membership.members.associate { it.nodeId to it.name })
+        val statuses = membership.members.associate { it.nodeId to it.status.name.lowercase() }
+        assertEquals(expected.getValue("status").jsonObject.publicKeyMap(), statuses)
+        assertEquals(expected.getValue("names").jsonObject.publicKeyMap(), membership.members.associate { it.nodeId to it.name })
         val capabilities = expected.getValue("caps").jsonObject.entries.associate { (name, values) ->
-            publicKey(name) to values.jsonArray.map { it.jsonPrimitive.content }.toSet()
+            fixtureKeys.getValue(name).publicKey to values.jsonArray.map { it.jsonPrimitive.content }.toSet()
         }
         assertEquals(capabilities, membership.members.associate { it.nodeId to it.capabilities.toSet() })
         val admins = membership.members.filter { "admin.full" in it.capabilities }.map { it.nodeId }.toSet()
-        assertEquals(expected.getValue("admins").jsonArray.map { publicKey(it.jsonPrimitive.content) }.toSet(), admins)
+        assertEquals(expected.getValue("admins").jsonArray.map { fixtureKeys.getValue(it.jsonPrimitive.content).publicKey }.toSet(), admins)
+    }
+
+    @Test
+    fun joinedHostReopensItsOriginalStoreWithoutTheBootstrapFile() = runBlocking {
+        val source = membershipFile()
+        val joined = openHost(source)
+        assertEquals(constellation, joined.constellation)
+        assertEquals(setOf(founder.publicKey, joinerKey.publicKey), joined.members.map { it.nodeId }.toSet())
+        assertTrue(source.delete())
+        assertEquals(joined, openHost(null))
+        val marker = directory.resolve("host/genesis-v1.txt").toFile()
+        assertEquals(listOf(constellation, operations.getValue("genesis").text("envelope")), marker.readLines())
+    }
+
+    @Test
+    fun invalidExtraEnvelopeOrAbsentLocalMemberLeavesNoHostState() = runBlocking {
+        val rejected = vectors.objects("invalid").single { it.text("name") == "foreign_genesis" }
+        val mixed = membershipFile().apply { appendText(rejected.text("envelope") + "\n") }
+        assertFailsWith<IllegalArgumentException> { openHost(mixed) }
+        assertFailsWith<IllegalArgumentException> { openHost(membershipFile(), fixtureKeys.getValue("N3")) }
+        val host = directory.resolve("host").toFile()
+        assertFalse(host.resolve("node.sqlite").exists())
+        assertFalse(host.resolve("genesis-v1.txt").exists())
+        assertEquals(constellation, openHost(membershipFile()).constellation)
+    }
+
+    private fun membershipFile(): File = directory.resolve("membership.txt").toFile().apply {
+        val signed = listOf("genesis", "add").map { operations.getValue(it).text("envelope") }
+        writeText((listOf(constellation) + signed).joinToString("\n", postfix = "\n"))
+    }
+
+    private suspend fun CoroutineScope.openHost(source: File?, key: FixtureKey = joinerKey): MembershipView {
+        val native = BakenCoreNative(
+            CoreNodeSpec(NodeClass.ALWAYS_ON, "host-test", 1u, PlatformSignals(emptyFlow(), emptyFlow())),
+            bindAddress = "127.0.0.1:0",
+            locateLibrary = null,
+            bootstrap = source,
+        )
+        return InProcessNetwork().use { network ->
+            val folder = directory.resolve("host").toFile()
+            native.create(folder, key.seed, this, Transport.InProcess(network)).use { host ->
+                try {
+                    assertEquals(key.publicKey, host.start())
+                    host.membership()
+                } finally {
+                    host.stop()
+                }
+            }
+        }
     }
 
     @Test
@@ -169,11 +228,11 @@ class BakenCoreMembershipContractTest {
         val grant = calls.getValue("sign_grant")
         val grantRequest = grant.request()
         val signedGrant = signGrant(
-            seed(grant.text("issuer")),
+            fixtureKeys.getValue(grant.text("issuer")).seed,
             GrantRequest(
                 constellation = constellation,
                 parents = grant.parents(),
-                subject = publicKey(grantRequest.text("subject")),
+                subject = fixtureKeys.getValue(grantRequest.text("subject")).publicKey,
                 capsAdd = grantRequest.getValue("caps_add").texts(),
                 capsRemove = grantRequest.getValue("caps_remove").texts(),
                 tsMs = grantRequest.text("ts_ms").toULong(),
@@ -182,19 +241,19 @@ class BakenCoreMembershipContractTest {
         val revoke = calls.getValue("sign_revoke")
         val revokeRequest = revoke.request()
         val signedRevoke = signRevoke(
-            seed(revoke.text("issuer")),
+            fixtureKeys.getValue(revoke.text("issuer")).seed,
             RevokeRequest(
                 constellation = constellation,
                 parents = revoke.parents(),
-                subject = publicKey(revokeRequest.text("subject")),
+                subject = fixtureKeys.getValue(revokeRequest.text("subject")).publicKey,
                 reason = revokeRequest.text("reason"),
                 tsMs = revokeRequest.text("ts_ms").toULong(),
             ),
         )
         val rotate = calls.getValue("sign_rotate")
         val signedRotate = signRotate(
-            seed(rotate.text("issuer")),
-            seed(rotate.text("new_key")),
+            fixtureKeys.getValue(rotate.text("issuer")).seed,
+            fixtureKeys.getValue(rotate.text("new_key")).seed,
             RotateRequest(constellation, rotate.parents(), rotate.request().text("ts_ms").toULong()),
         )
         listOf(grant to signedGrant, revoke to signedRevoke, rotate to signedRotate).forEach { (call, signed) ->
@@ -205,10 +264,10 @@ class BakenCoreMembershipContractTest {
         val membership = readMembership("signers", earlier + listOf(signedGrant.envelope, signedRevoke.envelope, signedRotate.envelope))
         val members = membership.members.associateBy { it.nodeId }
         assertEquals(listOf(signedRotate.opId), membership.heads)
-        assertEquals(MemberStatus.REVOKED, members.getValue(publicKey("N3")).status)
-        assertEquals(MemberStatus.ROTATED, members.getValue(publicKey("N2")).status)
-        assertEquals(publicKey("N4"), members.getValue(publicKey("N2")).rotatedTo)
-        val rotated = members.getValue(publicKey("N4")).capabilities
+        assertEquals(MemberStatus.REVOKED, members.getValue(fixtureKeys.getValue("N3").publicKey).status)
+        assertEquals(MemberStatus.ROTATED, members.getValue(joinerKey.publicKey).status)
+        assertEquals(fixtureKeys.getValue("N4").publicKey, members.getValue(joinerKey.publicKey).rotatedTo)
+        val rotated = members.getValue(fixtureKeys.getValue("N4").publicKey).capabilities
         assertTrue("node.execute" in rotated && "approve" !in rotated, rotated.toString())
     }
 
@@ -220,15 +279,15 @@ class BakenCoreMembershipContractTest {
      */
     @Test
     fun anAdminAdmitsAJoinerByItsAddressAndRevokesIt(): Unit = runBlocking {
-        val genesis = signGenesisOp(seed("N1"), GenesisRequest("desk", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
+        val genesis = initialGenesis()
         InProcessNetwork().use { network ->
-            val admin = node("N1", genesis, network)
-            val joiner = node("N2", genesis, network)
+            val admin = node(founder, genesis, network)
+            val joiner = node(joinerKey, genesis, network)
             admin.use { a ->
                 joiner.use { b ->
                     try {
                         joinAndRevoke(a, b, genesis)
-                        assertEquals(MemberStatus.ACTIVE, a.membership().statusOf(CoreNodeId(publicKey("N1"))))
+                        assertEquals(MemberStatus.ACTIVE, a.membership().statusOf(CoreNodeId(founder.publicKey)))
                     } finally {
                         a.stop()
                         b.stop()
@@ -240,10 +299,10 @@ class BakenCoreMembershipContractTest {
 
     @Test
     fun desktopNodesReplicateAndTransferOwnershipThroughTheKotlinBridge(): Unit = runBlocking {
-        val genesis = signGenesisOp(seed("N1"), GenesisRequest("desk", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
+        val genesis = initialGenesis()
         InProcessNetwork().use { network ->
-            node("N1", genesis, network, readyHost()).use { a ->
-                node("N2", genesis, network, readyHost()).use { b ->
+            node(founder, genesis, network, readyHost()).use { a ->
+                node(joinerKey, genesis, network, readyHost()).use { b ->
                     try {
                         val agent = AgentId("agent-multinode")
                         createAndMove(a, b, agent)
@@ -266,7 +325,7 @@ class BakenCoreMembershipContractTest {
     private suspend fun createAndMove(a: CoreNodeHandle, b: CoreNodeHandle, agent: AgentId) {
         val source = CoreNodeId(a.start())
         val target = CoreNodeId(b.start())
-        val members = CoreConstellationMembership(a, FixedIrohSecretKeyStore(seed("N1")))
+        val members = CoreConstellationMembership(a, FixedIrohSecretKeyStore(founder.seed))
         a.connect(b.address())
         members.admit(target, "desk two", MemberRole.DESKTOP).getOrThrow()
         withTimeout(JOIN_TIMEOUT) { b.membershipViews().first { it.statusOf(target) == MemberStatus.ACTIVE } }
@@ -285,12 +344,12 @@ class BakenCoreMembershipContractTest {
 
     @Test
     fun threeDevicesConvergeOnTheThirdDevicesAdmissionAndRevocation(): Unit = runBlocking {
-        val genesis = signGenesisOp(seed("N1"), GenesisRequest("desk", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
+        val genesis = initialGenesis()
         InProcessNetwork().use { network ->
-            val nodes = listOf("N1", "N2", "N3").map { node(it, genesis, network) }
+            val nodes = listOf(founder, joinerKey, fixtureKeys.getValue("N3")).map { node(it, genesis, network) }
             try {
                 checkThirdDevice(nodes)
-                val expected = setOf(publicKey("N1"), publicKey("N2"))
+                val expected = setOf(founder.publicKey, joinerKey.publicKey)
                 for (node in nodes) {
                     val members = node.membership().members.filter { it.status == MemberStatus.ACTIVE }
                     assertEquals(expected, members.map { it.nodeId }.toSet())
@@ -305,7 +364,7 @@ class BakenCoreMembershipContractTest {
     private suspend fun checkThirdDevice(nodes: List<CoreNodeHandle>) {
         val admin = nodes.first()
         val ids = nodes.map { CoreNodeId(it.start()) }
-        val membership = CoreConstellationMembership(admin, FixedIrohSecretKeyStore(seed("N1")))
+        val membership = CoreConstellationMembership(admin, FixedIrohSecretKeyStore(founder.seed))
         for (index in 1..nodes.lastIndex) {
             val peer = nodes[index]
             peer.connect(admin.address())
@@ -328,12 +387,12 @@ class BakenCoreMembershipContractTest {
 
     @Test
     fun aConcurrentAdmissionCannotConfirmOurRequestedRole(): Unit = runBlocking {
-        val genesis = signGenesisOp(seed("N1"), GenesisRequest("desk", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
+        val genesis = initialGenesis()
         InProcessNetwork().use { network ->
-            node("N1", genesis, network).use { admin ->
+            node(founder, genesis, network).use { admin ->
                 try {
                     admin.start()
-                    val target = CoreNodeId(publicKey("N2"))
+                    val target = CoreNodeId(joinerKey.publicKey)
                     val unreadable = IrohSecretKeyStore { throw IllegalArgumentException("invalid vault") }
                     val invalid = CoreConstellationMembership(admin, unreadable)
                     assertIs<CoreException.Refused>(invalid.admit(target, null, MemberRole.PHONE).exceptionOrNull())
@@ -349,7 +408,7 @@ class BakenCoreMembershipContractTest {
     }
 
     private suspend fun raceAdmission(admin: CoreNodeHandle, target: CoreNodeId): Result<Unit> {
-        val keys = FixedIrohSecretKeyStore(seed("N1"))
+        val keys = FixedIrohSecretKeyStore(founder.seed)
         val other = CoreConstellationMembership(admin, keys)
         val interleaved = object : CoreNodeHandle by admin {
             override suspend fun addMembershipOps(envelopes: List<ByteArray>): Boolean {
@@ -363,7 +422,7 @@ class BakenCoreMembershipContractTest {
     private suspend fun joinAndRevoke(a: CoreNodeHandle, b: CoreNodeHandle, genesis: SignedMembershipOp) {
         val admin = CoreNodeId(a.start())
         val joiner = CoreNodeId(b.start())
-        val members = CoreConstellationMembership(a, FixedIrohSecretKeyStore(seed("N1")))
+        val members = CoreConstellationMembership(a, FixedIrohSecretKeyStore(founder.seed))
         val invite = members.invite().getOrThrow()
         assertEquals(admin, invite.nodeId)
         assertEquals(genesis.opId, invite.constellation)
@@ -392,18 +451,18 @@ class BakenCoreMembershipContractTest {
         }
         assertFalse(roster.canRevoke(roster.members.single { it.id == joiner }))
         withTimeout(JOIN_TIMEOUT) { b.membershipViews().first { it.statusOf(joiner) == MemberStatus.REVOKED } }
-        val revoked = CoreConstellationMembership(b, FixedIrohSecretKeyStore(seed("N2")))
+        val revoked = CoreConstellationMembership(b, FixedIrohSecretKeyStore(joinerKey.seed))
         assertIs<CoreException>(revoked.revoke(admin).exceptionOrNull())
     }
 
     /** A node on [network] that runs with the fixture key named [key] and holds only [genesis]. */
     private fun CoroutineScope.node(
-        key: String,
+        key: FixtureKey,
         genesis: SignedMembershipOp,
         network: InProcessNetwork,
         runtime: RuntimeHost = NoRuntimeHost(),
     ): CoreNodeHandle {
-        val backend = directory.resolve("join-$key").resolve("backend").toFile().apply { mkdirs() }
+        val backend = directory.resolve("join-${key.name}").resolve("backend").toFile().apply { mkdirs() }
         val opts = NodeOptions(
             backendDir = backend.path,
             dataDir = backend.parentFile.resolve("node").path,
@@ -415,7 +474,7 @@ class BakenCoreMembershipContractTest {
             tickMs = 200uL,
             watchDebounceMs = 50uL,
         )
-        val hooks = CorePlatformHooks(FixedIrohSecretKeyStore(seed(key)), PlatformSignals(emptyFlow(), emptyFlow()), this)
+        val hooks = CorePlatformHooks(FixedIrohSecretKeyStore(key.seed), PlatformSignals(emptyFlow(), emptyFlow()), this)
         return UniffiCoreNode.create(opts, Transport.InProcess(network), runtime, hooks)
     }
 
@@ -428,26 +487,29 @@ class BakenCoreMembershipContractTest {
 
     private fun JsonElement.texts() = jsonArray.map { it.jsonPrimitive.content }
 
+    private fun initialGenesis() =
+        signGenesisOp(founder.seed, GenesisRequest("desk", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
+
     private fun signGenesis(op: JsonObject): SignedMembershipOp {
         assertEquals("preset:first_device", op.text("caps_add"))
         val request = GenesisRequest(
             op.text("name"), op.text("label"), op.text("catalog_root").hexToByteArray(), op.text("ts_ms").toULong(),
         )
-        return signGenesisOp(seed(op.text("issuer")), request)
+        return signGenesisOp(fixtureKeys.getValue(op.text("issuer")).seed, request)
     }
 
-    private fun signAdd(op: JsonObject, genesisId: String): SignedMembershipOp {
+    private fun signAdd(op: JsonObject, genesis: SignedMembershipOp): SignedMembershipOp {
         assertEquals("preset:phone", op.text("caps_add"))
-        val resolved = mapOf("genesis" to genesisId)
+        val resolved = mapOf("genesis" to genesis.opId)
         val request = AddMemberRequest(
-            constellation = genesisId,
+            constellation = genesis.opId,
             parents = op.getValue("parents").jsonArray.map { resolved.getValue(it.jsonPrimitive.content) },
-            subject = publicKey(op.text("subject")),
+            subject = fixtureKeys.getValue(op.text("subject")).publicKey,
             preset = MemberPreset.Phone(execution = false),
             name = op.text("name"),
             tsMs = op.text("ts_ms").toULong(),
         )
-        return signAddMemberOp(seed(op.text("issuer")), request)
+        return signAddMemberOp(fixtureKeys.getValue(op.text("issuer")).seed, request)
     }
 
     private fun assertSignedVector(actual: SignedMembershipOp, name: String) {
@@ -470,7 +532,7 @@ class BakenCoreMembershipContractTest {
             watchDebounceMs = 250uL,
         )
         return InProcessNetwork().use { network ->
-            val hooks = CorePlatformHooks(FixedIrohSecretKeyStore(seed("N1")), PlatformSignals(emptyFlow(), emptyFlow()), this)
+            val hooks = CorePlatformHooks(FixedIrohSecretKeyStore(founder.seed), PlatformSignals(emptyFlow(), emptyFlow()), this)
             UniffiCoreNode.create(opts, Transport.InProcess(network), NoRuntimeHost(), hooks).use { node ->
                 try {
                     node.start()
@@ -482,18 +544,12 @@ class BakenCoreMembershipContractTest {
         }
     }
 
-    private fun seed(name: String) = keys.getValue(name).text("seed").hexToByteArray()
-
-    private fun publicKey(name: String) = keys.getValue(name).text("public")
-
-    private fun JsonObject.publicKeyMap(field: String) =
-        getValue(field).jsonObject.mapKeys { publicKey(it.key) }.mapValues { it.value.jsonPrimitive.content }
+    private fun JsonObject.publicKeyMap() =
+        mapKeys { fixtureKeys.getValue(it.key).publicKey }.mapValues { it.value.jsonPrimitive.content }
 
     private fun JsonObject.text(field: String) = getValue(field).jsonPrimitive.content
 
     private fun JsonObject.objects(field: String) = getValue(field).jsonArray.map { it.jsonObject }
-
-    private fun fixture(name: String): JsonObject = read(contracts.resolve("membership/$name"))
 
     private fun read(file: File): JsonObject = Json.parseToJsonElement(file.readText()).jsonObject
 }
