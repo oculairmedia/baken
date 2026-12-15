@@ -7,20 +7,21 @@ import kotlinx.browser.sessionStorage
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-/**
- * letta-mobile-zxk2n.2: this tab's durable terminal consumer id. Each tab is its own consumer, so
- * one tab's `turn_finished_ack` never retires a terminal another tab still has to see. The id lives
- * in sessionStorage, so a reload of the tab acks what the host kept for it; where storage is
- * unavailable it lasts the page.
- */
-internal fun webTabTerminalConsumerId(): AppServerTerminalConsumerId {
-    val stored = runCatching { sessionStorage.getItem(STORAGE_KEY) }.getOrNull()
-        ?.takeIf(AppServerTerminalConsumerId::isValid)
-    if (stored != null) return AppServerTerminalConsumerId(stored)
-    val minted = AppServerTerminalConsumerId.forClient(WEB_SURFACE, Uuid.random().toString())
-    runCatching { sessionStorage.setItem(STORAGE_KEY, minted.value) }
-    return minted
-}
-
 private const val STORAGE_KEY = "letta.web.terminalConsumerId"
 private const val WEB_SURFACE = "letta-web"
+private val pageConsumer by pageTerminalConsumer()
+
+/** Every session on this page shares one consumer. Tab storage also preserves it across reloads when available. */
+internal fun webTabTerminalConsumerId(): AppServerTerminalConsumerId = pageConsumer
+
+internal fun pageTerminalConsumer(
+    read: (String) -> String? = { sessionStorage.getItem(it) },
+    write: (String, String) -> Unit = { key, value -> sessionStorage.setItem(key, value) },
+    newId: () -> String = { Uuid.random().toString() },
+): Lazy<AppServerTerminalConsumerId> = lazy {
+    val stored = runCatching { read(STORAGE_KEY) }.getOrNull()?.takeIf(AppServerTerminalConsumerId::isValid)
+    if (stored != null) return@lazy AppServerTerminalConsumerId(stored)
+    val minted = AppServerTerminalConsumerId.forClient(WEB_SURFACE, newId())
+    runCatching { write(STORAGE_KEY, minted.value) }
+    minted
+}
