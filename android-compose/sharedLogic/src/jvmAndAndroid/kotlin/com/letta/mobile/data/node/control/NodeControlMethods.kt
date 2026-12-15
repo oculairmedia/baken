@@ -9,8 +9,11 @@ import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.controller.node.iroh.adminError
 import com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.node.core.CoreNodeHandle
 import com.letta.mobile.data.node.core.CoreNodeId
+import com.letta.mobile.data.node.membership.toRoster
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -23,22 +26,27 @@ import kotlinx.serialization.json.encodeToJsonElement
 internal class NodeControlMethods(
     scope: CoroutineScope,
     private val current: () -> CoreNodeHandle?,
+    // Membership proves eligibility only. No native peer probe session is available at present.
+    private val probes: TeleportProbeSessions? = null,
     private val exists: suspend (String) -> Boolean,
 ) {
     private val moves = MoveRequests<CoreNodeHandle, MoveResponse>(scope)
 
     fun install(router: AdminRpcRouter) {
-        router.registerScoped("node.placement.get") { params, context ->
+        router.registerScoped(IrohPeerCapabilities.NODE_PLACEMENT_GET) { params, context ->
             serve(context) { node ->
                 val id = agent(params)
                 val status = node.placement(id)
                 PlacementResponse(status?.placement(), status?.gate ?: "ungoverned", node.address().nodeId)
             }
         }
-        router.registerScoped("node.agent.adopt") { params, context ->
+        router.registerScoped(IrohPeerCapabilities.NODE_TELEPORT_TARGETS) { params, context ->
+            serve(context) { node -> targets(node, decode<TeleportTargetsRequest>(params), router, context) }
+        }
+        router.registerScoped(IrohPeerCapabilities.NODE_AGENT_ADOPT) { params, context ->
             serve(context) { node -> adopt(node, agent(params), context) }
         }
-        router.registerScoped("node.agent.move") { params, context ->
+        router.registerScoped(IrohPeerCapabilities.NODE_AGENT_MOVE) { params, context ->
             serve(context) { node ->
                 val request = decode<MoveRequest>(params)
                 if (request.agentId.isBlank()) adminError("invalid_params")
@@ -70,6 +78,39 @@ internal class NodeControlMethods(
     private fun requireCurrent(node: CoreNodeHandle, context: AdminRpcRequestContext) {
         context.requireAdmin()
         if (node !== current() || !node.isRunning) adminError("core_off")
+    }
+
+    private suspend fun targets(
+        node: CoreNodeHandle,
+        request: TeleportTargetsRequest,
+        router: AdminRpcRouter,
+        context: AdminRpcRequestContext,
+    ): TeleportTargetsResult {
+        if (request.agentId.isBlank() || request.conversationId.isBlank()) adminError("invalid_params")
+        val conversation = request.conversationId
+        if (conversation != IdFormats.DEFAULT_CONVERSATION_ID &&
+            router.recordedOwnerOf(ConversationId(conversation)) != request.agentId
+        ) adminError("unknown_conversation")
+        requireCurrent(node, context)
+        val agent = AgentId(request.agentId)
+        val before = node.targetScope(agent)
+        requireCurrent(node, context)
+        return before.discover(request, probes) {
+            requireCurrent(node, context)
+            val now = node.targetScope(agent)
+            requireCurrent(node, context)
+            if (before != now) adminError("scope_changed")
+        }
+    }
+
+    private suspend fun CoreNodeHandle.targetScope(agent: AgentId): TeleportTargetScope {
+        val self = CoreNodeId(address().nodeId)
+        val status = placement(agent) ?: adminError("not_holder")
+        val active = status.agentId == agent.value && status.gate == "active" && status.state == "active"
+        if (!active || status.holderNodeId != self.hex || status.epochClaimant != self.hex) adminError("not_holder")
+        val view = membership()
+        return TeleportTargetScope(view.toRoster(self), view.heads.toSet(), status.epoch())
+            .takeIf { it.valid() } ?: adminError("scope_changed")
     }
 
     private suspend fun adopt(
@@ -125,14 +166,13 @@ internal class NodeControlMethods(
 }
 
 private fun AdminRpcRequestContext.requireAdmin() {
-    val refresh = refreshFromConnection
-    val live = if (refresh == null) this else refresh() ?: adminError("permission_denied")
-    if (!unrestricted() || !live.unrestricted() || live.authenticatedEndpointId != authenticatedEndpointId) {
-        adminError("permission_denied")
-    }
+    val original = unrestrictedAdminEndpoint() ?: adminError("permission_denied")
+    val refresh = refreshFromConnection ?: return
+    if (refresh()?.unrestrictedAdminEndpoint() != original) adminError("permission_denied")
 }
 
-private fun AdminRpcRequestContext.unrestricted(): Boolean =
-    authenticated && pairedDevice && !authenticatedEndpointId.isNullOrBlank() &&
-        authorizedAgentIds == null && authorizedConversationIds == null &&
-        IrohPeerCapabilities.ADMIN_FULL in grantedCapabilities
+private fun AdminRpcRequestContext.unrestrictedAdminEndpoint(): String? {
+    if (!authenticated || !pairedDevice || IrohPeerCapabilities.ADMIN_FULL !in grantedCapabilities) return null
+    if (authorizedAgentIds != null || authorizedConversationIds != null) return null
+    return authenticatedEndpointId?.takeIf { it.isNotBlank() }
+}

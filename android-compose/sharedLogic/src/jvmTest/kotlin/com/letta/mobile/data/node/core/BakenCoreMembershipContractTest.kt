@@ -331,6 +331,14 @@ class BakenCoreMembershipContractTest {
         withTimeout(JOIN_TIMEOUT) { b.membershipViews().first { it.statusOf(target) == MemberStatus.ACTIVE } }
         a.createAgent(agent)
         assertEquals(source.hex, a.placement(agent)?.holderNodeId)
+        val roster = withTimeout(JOIN_TIMEOUT) {
+            members.roster.first { snapshot -> snapshot.members.any { it.id == target } }
+        }
+        assertEquals(source, roster.self)
+        val desktop = roster.members.single { it.id == target }
+        assertEquals(MemberState.ACTIVE, desktop.state)
+        assertEquals("desk two", desktop.name)
+        assertTrue(desktop.capabilities.containsAll(listOf("node.execute", "store")))
         withTimeout(JOIN_TIMEOUT) {
             while (b.placement(agent)?.holderNodeId != source.hex) delay(50.milliseconds)
         }
