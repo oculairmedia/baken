@@ -1,6 +1,7 @@
 package com.letta.mobile.data.repository.iroh
 
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.timeline.TimelineTransportHttpException
 import com.letta.mobile.data.transport.ChannelTransportState
 import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.data.transport.api.NoOpChannelTransport
@@ -29,6 +30,11 @@ class IrohAgentRepositoryPushTest {
         /** When set, agent.list answers with the roster as it was when the call started, after this opens. */
         var listGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
+        var endpoint = "ab".repeat(32)
+        override val hostNodeId get() = endpoint
+        var missingPage: Int? = null
+        var afterPage: ((Int) -> Unit)? = null
+
         override val events = pushes
         override val state = connection
 
@@ -36,8 +42,17 @@ class IrohAgentRepositoryPushTest {
             calls += "$method $path"
             val result = when (method) {
                 "agent.get" -> path.substringAfterLast('/').let { id -> agents[id]?.let { """{"id":"$id","name":"$it"}""" } }
-                "agent.list" -> agents.entries.joinToString(",", "[", "]") { """{"id":"${it.key}","name":"${it.value}"}""" }
-                    .also { listGate?.await() }
+                "agent.list" -> {
+                    val offset = path.substringAfter("offset=").toInt()
+                    val limit = path.substringAfter("limit=").substringBefore('&').toInt()
+                    if (offset == missingPage) return AppServerInboundFrame.AdminRpcResponse("req", success = true)
+                    val rows = agents.entries.drop(offset).take(limit).joinToString(",", "[", "]") { (id, name) ->
+                        """{"id":"$id","name":"$name"}"""
+                    }
+                    listGate?.await()
+                    afterPage?.invoke(offset)
+                    rows
+                }
                 else -> null
             }
             return AppServerInboundFrame.AdminRpcResponse(
@@ -51,6 +66,69 @@ class IrohAgentRepositoryPushTest {
 
     private fun push(id: String, reason: String) =
         ServerFrame.AgentUpdated(id = "agent-updated-$id", ts = "2026-09-15T21:00:00Z", agentId = id, reason = reason)
+
+    @Test
+    fun missingFirstOrLaterPagePreservesTheRosterButAnEmptyArrayClearsIt() = runTest {
+        val transport = PushingTransport()
+        val repository = IrohAgentRepository(directoryProvider = { IrohAdminRpcAgentDirectory(transport) })
+        repository.refreshAgents()
+        val original = repository.agents.value
+        transport.agents.clear()
+        repeat(26) { transport.agents["new-$it"] = "New $it" }
+
+        for (offset in listOf(0, 25)) {
+            transport.missingPage = offset
+            val failure = assertFailsWith<TimelineTransportHttpException> { repository.refreshAgents() }
+            assertEquals(502, failure.code)
+            assertEquals(original, repository.agents.value)
+            assertEquals(failure, repository.refreshError.value)
+        }
+
+        transport.missingPage = null
+        transport.agents.clear()
+        repository.refreshAgents()
+        assertEquals(emptyList(), repository.agents.value)
+        assertNull(repository.refreshError.value)
+    }
+
+    @Test
+    fun aDisconnectBeforeTheReplyCannotReplaceTheLastCompleteRoster() = runTest {
+        val transport = PushingTransport()
+        val repository = IrohAgentRepository(directoryProvider = { IrohAdminRpcAgentDirectory(transport) })
+        repository.refreshAgents()
+        val original = repository.agents.value
+        transport.agents.clear()
+        transport.afterPage = { transport.connection.value = ChannelTransportState.Disconnected(1006, "network") }
+
+        assertFailsWith<IllegalStateException> { repository.refreshAgents() }
+        assertEquals(original, repository.agents.value)
+    }
+
+    @Test
+    fun aDifferentHostCannotSupplyTheNextPageEvenWithTheSameSessionLabel() = runTest {
+        val transport = PushingTransport()
+        repeat(26) { transport.agents["new-$it"] = "New $it" }
+        transport.afterPage = { offset -> if (offset > 0) transport.endpoint = "cd".repeat(32) }
+        val directory = IrohAdminRpcAgentDirectory(transport)
+        assertFailsWith<IllegalStateException> { directory.listAgents() }
+    }
+
+    @Test
+    fun sameEndpointRedialDiscardsThePreviousConnectionPages() = runTest {
+        val transport = PushingTransport()
+        repeat(26) { transport.agents["new-$it"] = "New $it" }
+        transport.afterPage = { offset ->
+            if (offset == 25) {
+                transport.connection.value = ChannelTransportState.Connected("server", "session", "device", connectionEpoch = 2)
+            }
+        }
+        val directory = IrohAdminRpcAgentDirectory(transport)
+        assertFailsWith<IllegalStateException> { directory.listAgents() }
+
+        // The new session only grants access to one agent.
+        transport.agents = mutableMapOf("agent-2" to "Two")
+        assertEquals(listOf("agent-2"), directory.listAgents().map { it.id.value })
+    }
 
     @Test
     fun aFailedDetailReadNeverFallsBackToTheCachedListRow() = runTest(UnconfinedTestDispatcher()) {
