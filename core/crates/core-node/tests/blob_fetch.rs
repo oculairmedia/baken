@@ -4,13 +4,15 @@
 //! payload whose bytes on A do not hash to the entry's payload hash is refused and stays missing.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use bytes::Bytes;
-use core_carrier::in_process::InProcessNetwork;
-use core_carrier::{ByteStream, Carrier, NodeAddr, VerifiedPeer};
+use core_carrier::in_process::{InProcessCarrier, InProcessNetwork};
+use core_carrier::{
+    ByteStream, Carrier, CarrierError, DialedLink, NodeAddr, StreamLink, VerifiedPeer,
+};
 use core_log::blob::{BLOB_SERVES, BlobMessage};
 use core_log::payload::Payload;
 use core_log::wire::frame_codec;
@@ -19,7 +21,7 @@ use core_log::{
     StructuralJudge,
 };
 use core_membership::{CatalogRoot, Op, OpHeader, OpPayload, Preset, SignedOp};
-use core_node::wire::BLOB_ALPN;
+use core_node::wire::{BLOB_ALPN, LOG_ALPN};
 use core_node::{
     AgentRuntime, AppServerEndpoint, Node, NodeConfig, NodeError, Quiesce, RuntimeError,
     RuntimeHost, RuntimeInfo,
@@ -30,6 +32,7 @@ use core_store::{
     BlobHash, EntryHash, LogId, MemoryStore, PayloadState, Store, StoreError, StoredEntry,
 };
 use futures::{SinkExt as _, StreamExt as _};
+use tokio::sync::Notify;
 use tokio_util::codec::{Framed, LengthDelimitedCodec};
 
 struct IdleHost;
@@ -122,6 +125,17 @@ async fn start_node(
     network: &InProcessNetwork,
     ops: &(core_membership::OpId, Vec<SignedOp>),
 ) -> Node<MemoryStore> {
+    let carrier = network.carrier(VerifiedPeer::Node(key(n).node_id()));
+    start_with_carrier(n, root, network, ops, Arc::new(carrier)).await
+}
+
+async fn start_with_carrier(
+    n: u8,
+    root: &std::path::Path,
+    network: &InProcessNetwork,
+    ops: &(core_membership::OpId, Vec<SignedOp>),
+    carrier: Arc<dyn Carrier>,
+) -> Node<MemoryStore> {
     let dir = root.join(format!("node{n}"));
     let config = NodeConfig::new(
         Arc::new(key(n)),
@@ -134,7 +148,7 @@ async fn start_node(
     let node = Node::start(
         config,
         Arc::new(MemoryStore::new()),
-        Arc::new(network.carrier(VerifiedPeer::Node(id))),
+        carrier,
         Arc::new(IdleHost),
     )
     .await
@@ -431,6 +445,289 @@ async fn a_payload_left_missing_is_fetched_when_a_later_session_starts() {
     p.shutdown().await;
     b.shutdown().await;
     a.shutdown().await;
+}
+
+#[derive(Clone, Copy)]
+enum Pause {
+    Dial,
+    Reply,
+}
+
+/// Hold only the first relay's blob exchange. Every exchange still goes through
+/// the in-process carrier and the real node's membership and blob handlers.
+struct BlockedRelay {
+    inner: InProcessCarrier,
+    relay: NodeId,
+    pause: Pause,
+    started: Arc<Notify>,
+    release: Notify,
+    log_dials: Mutex<Vec<NodeId>>,
+    blob_dials: Mutex<Vec<NodeId>>,
+}
+
+impl BlockedRelay {
+    fn new(network: &InProcessNetwork, relay: NodeId, pause: Pause) -> Arc<Self> {
+        Arc::new(Self {
+            inner: network.carrier(VerifiedPeer::Node(key(2).node_id())),
+            relay,
+            pause,
+            started: Arc::default(),
+            release: Notify::new(),
+            log_dials: Mutex::default(),
+            blob_dials: Mutex::default(),
+        })
+    }
+
+    /// Forward the real get, then withhold the response until the requester
+    /// closes the connection. The source still performs its own checks.
+    fn hold_reply(&self, link: StreamLink) -> StreamLink {
+        let (client, bridge) = tokio::io::duplex(4096);
+        let control = Arc::clone(&link.control);
+        let started = Arc::clone(&self.started);
+        tokio::spawn(async move {
+            let mut caller = Framed::new(Box::new(bridge) as Box<dyn ByteStream>, frame_codec());
+            let mut source = Framed::new(link.stream, frame_codec());
+            let get = recv(&mut caller).await;
+            assert!(matches!(get, BlobMessage::Get { .. }));
+            send(&mut source, &get).await;
+            assert!(matches!(recv(&mut source).await, BlobMessage::Blob { .. }));
+            started.notify_one();
+            let _ = tokio::time::timeout(Duration::from_secs(10), control.closed()).await;
+        });
+        StreamLink {
+            control: link.control,
+            stream: Box::new(client),
+        }
+    }
+}
+
+#[async_trait]
+impl Carrier for BlockedRelay {
+    fn local(&self) -> VerifiedPeer {
+        self.inner.local()
+    }
+
+    async fn dial(&self, target: &NodeAddr, alpn: &[u8]) -> Result<DialedLink, CarrierError> {
+        self.inner.dial(target, alpn).await
+    }
+
+    async fn dial_stream(
+        &self,
+        target: &NodeAddr,
+        alpn: &[u8],
+    ) -> Result<StreamLink, CarrierError> {
+        if alpn == LOG_ALPN {
+            self.log_dials.lock().expect("log dials").push(target.id);
+        }
+        if alpn == BLOB_ALPN {
+            self.blob_dials.lock().expect("blob dials").push(target.id);
+            if target.id == self.relay {
+                match self.pause {
+                    Pause::Dial => {
+                        self.started.notify_one();
+                        self.release.notified().await;
+                    }
+                    Pause::Reply => {
+                        return Ok(self.hold_reply(self.inner.dial_stream(target, alpn).await?));
+                    }
+                }
+            }
+        }
+        self.inner.dial_stream(target, alpn).await
+    }
+}
+
+fn with_revocable_peer() -> ((core_membership::OpId, Vec<SignedOp>), SignedOp) {
+    let mut ops = membership();
+    let subject = key(4).node_id();
+    let mut header = OpHeader {
+        constellation: Some(ops.0),
+        issuer: key(1).node_id(),
+        parents: BTreeSet::from([ops.1.last().expect("third").id()]),
+        ts_ms: 4,
+    };
+    let add = sign(&Op {
+        header: header.clone(),
+        payload: OpPayload::Add {
+            subject,
+            caps: Preset::DesktopNode.capabilities(),
+            name: None,
+        },
+        extensions: BTreeMap::new(),
+    });
+    header.parents = BTreeSet::from([add.id()]);
+    header.ts_ms = 5;
+    ops.1.push(add);
+    let revoke = sign(&Op {
+        header,
+        payload: OpPayload::Revoke {
+            subject,
+            reason: None,
+        },
+        extensions: BTreeMap::new(),
+    });
+    (ops, revoke)
+}
+
+async fn sweep_until_marker(
+    receiver: &Node<MemoryStore>,
+    source: &Node<MemoryStore>,
+    name: &str,
+    fill: u8,
+) {
+    let (marker, _) = write_log(source.store(), name, fill, false);
+    copy_by_hash(source.store(), receiver.store(), name);
+    receiver
+        .connect(NodeAddr::new(source.id()))
+        .await
+        .expect("connect source");
+    eventually("later sweep passed the blocked hash", || {
+        payload_state(receiver, &marker) == Some(PayloadState::Stored)
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn overlapping_sweeps_recover_from_a_missing_relay_and_skip_a_revoked_source() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let (ops, removal) = with_revocable_peer();
+    let source = start_node(1, temp.path(), &network, &ops).await;
+    let relay = start_node(3, temp.path(), &network, &ops).await;
+    let revoked = start_node(4, temp.path(), &network, &ops).await;
+    let gate = BlockedRelay::new(&network, relay.id(), Pause::Dial);
+    let receiver = start_with_carrier(2, temp.path(), &network, &ops, gate.clone()).await;
+
+    // MemoryStore enumerates logs by id. Each marker is created after the last
+    // sweep began, so its arrival proves that the new sweep offered the first
+    // hash to the running worker. No sleep or reconnect orders these events.
+    let mut names = ["agent-a", "agent-b", "agent-c"];
+    names.sort_by_key(|name| core_log::hashes::log_id(&AgentId::new(*name)));
+    let [target, first_marker, second_marker] = names;
+    let (put, expected) = write_log(source.store(), target, 1, false);
+    copy_by_hash(source.store(), receiver.store(), target);
+    copy_by_hash(source.store(), relay.store(), target);
+    copy_by_hash(source.store(), revoked.store(), target);
+    receiver
+        .connect(NodeAddr::new(relay.id()))
+        .await
+        .expect("connect relay");
+    tokio::time::timeout(Duration::from_secs(10), gate.started.notified())
+        .await
+        .expect("relay dial");
+
+    sweep_until_marker(&receiver, &revoked, first_marker, 2).await;
+    sweep_until_marker(&receiver, &source, second_marker, 3).await;
+    assert_eq!(payload_state(&receiver, &put), Some(PayloadState::Missing));
+    receiver
+        .add_membership_ops(vec![removal])
+        .await
+        .expect("revoke");
+    assert!(!receiver.membership().view().is_member(&revoked.id()));
+    gate.release.notify_one();
+    eventually("overlapping source supplied payload", || {
+        payload_state(&receiver, &put) == Some(PayloadState::Stored)
+    })
+    .await;
+    let entry = stored(&receiver, &put).expect("entry");
+    let bytes = receiver
+        .store()
+        .read(|txn| txn.blob(&entry.payload_hash))
+        .expect("read");
+    assert!(
+        bytes.as_ref() == Some(&expected),
+        "payload bytes match the source"
+    );
+    assert_eq!(
+        *gate.log_dials.lock().expect("log dials"),
+        [relay.id(), revoked.id(), source.id()]
+    );
+    assert_eq!(
+        *gate.blob_dials.lock().expect("blob dials"),
+        [relay.id(), revoked.id(), source.id(), source.id()]
+    );
+    for node in [receiver, source, relay, revoked] {
+        node.shutdown().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn revocation_cancels_an_outbound_dial_and_an_in_flight_get() {
+    for pause in [Pause::Dial, Pause::Reply] {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let network = InProcessNetwork::new();
+        let (ops, removal) = with_revocable_peer();
+        let source = start_node(4, temp.path(), &network, &ops).await;
+        let gate = BlockedRelay::new(&network, source.id(), pause);
+        let receiver = start_with_carrier(2, temp.path(), &network, &ops, gate.clone()).await;
+        let (put, _) = write_log(source.store(), "agent-revoke", 7, false);
+        copy_by_hash(source.store(), receiver.store(), "agent-revoke");
+
+        let (result, ()) = tokio::time::timeout(Duration::from_secs(8), async {
+            tokio::join!(receiver.fetch_payload(source.id(), put), async {
+                gate.started.notified().await;
+                receiver
+                    .add_membership_ops(vec![removal])
+                    .await
+                    .expect("revoke");
+            })
+        })
+        .await
+        .expect("revocation must interrupt the exchange before the frame timeout");
+        assert_eq!(result, Err(NodeError::Refused("peer_not_allowed".into())));
+        assert_eq!(payload_state(&receiver, &put), Some(PayloadState::Missing));
+        assert_eq!(*gate.blob_dials.lock().expect("blob dials"), [source.id()]);
+        receiver.shutdown().await;
+        source.shutdown().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn pruning_the_selected_entry_keeps_the_next_source_for_another_waiter() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let ops = membership();
+    let source = start_node(1, temp.path(), &network, &ops).await;
+    let other = start_node(3, temp.path(), &network, &ops).await;
+    let gate = BlockedRelay::new(&network, source.id(), Pause::Dial);
+    let receiver = start_with_carrier(2, temp.path(), &network, &ops, gate.clone()).await;
+    let mut names = ["agent-a", "agent-b", "agent-c"];
+    names.sort_by_key(|name| core_log::hashes::log_id(&AgentId::new(*name)));
+    let [target, waiter, marker] = names;
+    let (selected, _) = write_log(source.store(), target, 9, false);
+    copy_by_hash(source.store(), receiver.store(), target);
+    receiver
+        .connect(NodeAddr::new(source.id()))
+        .await
+        .expect("connect");
+    tokio::time::timeout(Duration::from_secs(10), gate.started.notified())
+        .await
+        .expect("first dial");
+    // Same payload hash, different signed log entry. The active request still
+    // targets the first entry when it becomes pruned.
+    let (needed, _) = write_log(other.store(), waiter, 9, false);
+    copy_by_hash(other.store(), receiver.store(), waiter);
+    sweep_until_marker(&receiver, &other, marker, 10).await;
+    receiver
+        .store()
+        .write(|txn| txn.set_payload_state(&selected, PayloadState::Pruned))
+        .expect("prune selected entry");
+    gate.release.notify_one();
+    eventually("the other entry has a stored payload", || {
+        payload_state(&receiver, &needed) == Some(PayloadState::Stored)
+    })
+    .await;
+    assert_eq!(
+        payload_state(&receiver, &selected),
+        Some(PayloadState::Pruned)
+    );
+    assert_eq!(
+        *gate.blob_dials.lock().expect("blob dials"),
+        [source.id(), other.id(), other.id()]
+    );
+    for node in [receiver, source, other] {
+        node.shutdown().await;
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
