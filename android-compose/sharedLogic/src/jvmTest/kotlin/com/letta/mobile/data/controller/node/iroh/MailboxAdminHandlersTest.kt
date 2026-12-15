@@ -62,6 +62,68 @@ class MailboxAdminHandlersTest {
         assertTrue(response["result"] == null)
     }
 
+    private val claim = buildJsonObject {
+        put("agentId", "recipient")
+        put("msgId", "m1")
+        put("fromAgentId", "sender")
+        put("handlingConversationId", "conversation-a")
+    }
+
+    private fun approver() = AdminRpcRequestContext(
+        authenticated = true,
+        authorizedAgentIds = setOf("recipient"),
+        authorizedConversationIds = setOf("conversation-a"),
+        grantedCapabilities = setOf(IrohPeerCapabilities.ADMIN_FULL),
+    )
+
+    @Test
+    fun claimChecksTheRecipientAgainBeforeWritingAndCanRetryAtTheHolder() = runTest {
+        val router = routerWith(seed()).also { it.conversationOwner = { "recipient" } }
+        val checked = mutableListOf<String>()
+        val refusal = "not_holder: agent lives on other"
+        router.triggerRefusal = { agent ->
+            checked += agent.value
+            refusal.takeIf { checked.size == 2 }
+        }
+        val denied = response(router, "mailbox.claim", claim, approver())
+        assertEquals(refusal, denied["error"]!!.jsonPrimitive.content)
+        assertEquals(listOf("recipient", "recipient"), checked)
+        val other = buildJsonObject {
+            claim.forEach { (key, value) -> put(key, value) }
+            put("handlingConversationId", "conversation-b")
+        }
+        val allowed = approver().copy(authorizedConversationIds = setOf("conversation-b"))
+        val accepted = response(router, "mailbox.claim", other, allowed)
+        assertTrue(accepted["result"]!!.jsonObject["claimed"]!!.jsonPrimitive.content.toBoolean())
+    }
+
+    @Test
+    fun ownerChangeDuringPlacementOverridesTheCachedLookup() = runTest {
+        val router = routerWith(seed()).also { it.conversationOwner = { "recipient" } }
+        router.triggerRefusal = {
+            router.conversationOwner = { "other" }
+            "not_holder: agent lives on private-node"
+        }
+        val reply = response(router, "mailbox.claim", claim, approver())
+        assertEquals(AgentScopeGuard.DENIED, reply["error"]!!.jsonPrimitive.content)
+        assertTrue(reply["result"] == null)
+    }
+
+    @Test
+    fun revocationDuringPlacementNeverReturnsTheHolderOrWritesTheClaim() = runTest {
+        val router = routerWith(seed()).also { it.conversationOwner = { "recipient" } }
+        val peer = approver()
+        var current: AdminRpcRequestContext? = peer
+        peer.refreshFromConnection = { current }
+        router.triggerRefusal = {
+            current = null
+            "not_holder: agent lives on private-node"
+        }
+        val denied = response(router, "mailbox.claim", claim, peer)
+        assertEquals(AgentScopeGuard.DENIED, denied["error"]!!.jsonPrimitive.content)
+        assertTrue(denied["result"] == null)
+    }
+
     private fun routerWith(store: AgentMailboxStore) = AdminRpcRouter().also { registerMailboxHandlers(it, store) }
     private fun seed(): AgentMailboxStore = FileAgentMailboxStore(tempDir()).also {
         assertTrue(it.store(message("m1", "recipient", 1)))

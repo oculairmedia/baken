@@ -4,6 +4,7 @@ import com.letta.mobile.util.attr
 import com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError
 import com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamedHandler
 import com.letta.mobile.data.controller.node.iroh.timing.AdminRpcPhaseTimings
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.transport.iroh.AdminRpcErrors
@@ -110,6 +111,10 @@ class AdminRpcRouter(
      * agent-scoped peer. [ConversationAdminHandlers] installs the App Server lookup; the default knows no owner.
      */
     internal var conversationOwner: suspend (ConversationId) -> String? = { null }
+
+    /** Manual cron and mailbox claim admission on a placement-enabled host. Copied handlers read the registering router's gate. */
+    @Volatile
+    internal var triggerRefusal: (suspend (AgentId) -> String?)? = null
 
     /** Owners already resolved: a conversation never changes agent, so a known owner is kept (unknowns never are). */
     private val knownOwners = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -300,6 +305,9 @@ class AdminRpcRouter(
     internal val recordedOwnerOf: suspend (ConversationId) -> String? = { conversation ->
         knownOwners[conversation.value] ?: lookUpOwner(conversation.value)
     }
+
+    /** Revalidate the owner after suspending work, even if an earlier request populated the cache. */
+    internal suspend fun currentOwnerOf(conversation: ConversationId): String? = lookUpOwner(conversation.value)
 
     /** [conversationOwner] within [OWNER_LOOKUP_TIMEOUT_MS]; a failure or timeout answers null (a denial), a hit is kept. */
     private val lookUpOwner: suspend (String) -> String? = { conversation ->

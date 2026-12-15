@@ -6,11 +6,17 @@ import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.messaging.IrohAgentMessageRouter
 import com.letta.mobile.data.mailbox.AgentMailboxStore
 import com.letta.mobile.data.mailbox.MailboxInboundMessage
+import com.letta.mobile.data.mailbox.MailboxMessageId
+import com.letta.mobile.data.mailbox.MailboxParticipant
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.AgentIdNamespace
 import com.letta.mobile.data.model.MessageId
 import com.letta.mobile.util.Telemetry
 import computer.iroh.Connection
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -72,6 +78,9 @@ class IrohAgentMessageReceiver(
      * gated at routing time (an unknown agent resolves no conversation).
      */
     override fun authorize(remoteEndpointId: TransportPeerId): Boolean = true
+
+    /** Placement-enabled hosts refuse new deliveries and wakes outside the recipient's active epoch. */
+    internal var deliveryRefusal: (suspend (AgentId) -> String?)? = null
 
     internal var journalDirectorySyncSupported: Boolean = AtomicJsonFile.directorySyncSupported
     internal var journalDirectorySync: (java.nio.file.Path) -> Unit = AtomicJsonFile::syncDirectory
@@ -140,7 +149,7 @@ class IrohAgentMessageReceiver(
         if (mailboxStore != null && !message.usesMailboxRoute()) {
             return DeliveryOutcome(false, "direct_chat_delivery_retired")
         }
-        if (message.usesMailboxRoute() && !targetExists(message)) {
+        if (message.usesMailboxRoute() && (!message.hasUnambiguousRecipient() || !targetExists(message))) {
             Telemetry.event(
                 "A2aHost",
                 "a2a.target_rejected",
@@ -150,13 +159,23 @@ class IrohAgentMessageReceiver(
             )
             return DeliveryOutcome(false, TARGET_NOT_AUTHORIZED)
         }
-        return deliver(message)
+        // A placement refusal must not reserve the sender's message ID on this host.
+        return when (val refusal = refusalFor(message.toAgentId)) {
+            null -> deliver(message)
+            else -> DeliveryOutcome(false, refusal)
+        }
     }
 
-    private fun IrohAgentMessage.usesMailboxRoute(): Boolean = conversationId == null && (lane == null || lane == "mailbox")
+    private suspend fun refusalFor(recipient: String): String? =
+        deliveryRefusal?.invoke(AgentId(AgentIdNamespace.normalizeToBareId(recipient)))
 
-    private fun notifyStored(inbound: MailboxInboundMessage) {
-        runCatching { onMailboxStored(inbound) }.onFailure { error ->
+    private suspend fun notifyStored(inbound: MailboxInboundMessage) {
+        runCatching {
+            if (refusalFor(inbound.toAgentId) == null) {
+                currentCoroutineContext().ensureActive()
+                onMailboxStored(inbound)
+            }
+        }.onFailure { error ->
             if (error is CancellationException) throw error
             failures.record(error, origin = IncomingRemote("mailbox_observer", "local"))
         }
@@ -164,10 +183,14 @@ class IrohAgentMessageReceiver(
 
     private suspend fun deliver(message: IrohAgentMessage): DeliveryOutcome {
         val candidates = if (message.usesMailboxRoute()) emptyList() else conversationsFor(message.toAgentId)
+        currentCoroutineContext().ensureActive()
         val decision = runCatching {
-            updateRouting {
-                router.route(message.fromAgentId, message.msgId, candidates,
-                    IrohAgentMessageRouter.InboundAddress(message.conversationId, message.lane))
+            // Do not lose a committed reservation to cancellation while returning from journal IO.
+            withContext(NonCancellable) {
+                updateRouting {
+                    router.route(message.fromAgentId, message.msgId, candidates,
+                        IrohAgentMessageRouter.InboundAddress(message.conversationId, message.lane))
+                }
             }
         }.getOrElse { error ->
             if (error is CancellationException) throw error
@@ -175,39 +198,61 @@ class IrohAgentMessageReceiver(
             return DeliveryOutcome(false, "reservation_journal_failure")
         }
         if (decision is IrohAgentMessageRouter.RoutingDecision.Dropped) {
+            currentCoroutineContext().ensureActive()
             // Router dedupe is only identity-based; revalidate durable payload before acknowledging a replay.
             if (decision.reason == "duplicate_persisted" && message.usesMailboxRoute()) {
-                val accepted = mailboxStore?.matchesStored(message.inbound()) == true
-                return DeliveryOutcome(accepted, if (accepted) decision.reason else "conflicting_replay")
+                return mailboxStore?.priorReceipt(message.inbound()) ?: DeliveryOutcome(false, "conflicting_replay")
             }
             return DeliveryOutcome(decision.reason == "duplicate_persisted", decision.reason)
         }
-        val outcome = if (decision is IrohAgentMessageRouter.RoutingDecision.MailboxStore) {
-            val inbound = message.inbound()
-            if (mailboxStore?.store(inbound) == true) {
-                // Storage has completed; observer failures must not alter the durable acknowledgement.
-                notifyStored(inbound)
-                DeliveryOutcome(true, "mailbox_stored")
-            } else {
-                DeliveryOutcome(false, "mailbox_store_failure")
-            }
-        } else dispatch(message, decision)
-        return runCatching {
-            updateRouting {
-                router.settle(
-                    AgentId(message.fromAgentId),
-                    MessageId(message.msgId),
-                    outcome.reservationState(),
-                )
-            }
-            outcome
-        }.getOrElse { error ->
-            if (error is CancellationException) throw error
-            // The durable RESERVED entry is still suppressive; never claim a released rejection.
-            failures.record(error, origin = IncomingRemote("journal", "local"))
-            DeliveryOutcome(false, "reservation_journal_failure")
-        }
+        return deliverReserved(message, decision)
     }
+
+    private suspend fun deliverReserved(
+        message: IrohAgentMessage,
+        decision: IrohAgentMessageRouter.RoutingDecision,
+    ): DeliveryOutcome {
+        val inbound = if (decision is IrohAgentMessageRouter.RoutingDecision.MailboxStore) message.inbound() else null
+        var attempted = false
+        val outcome = runCatching {
+            currentCoroutineContext().ensureActive()
+            val prior = inbound?.let { mailboxStore?.priorReceipt(it) }
+            // The writer can change while waiting for the journal or reading an old receipt.
+            val refusal = refusalFor(message.toAgentId)
+            currentCoroutineContext().ensureActive()
+            if (refusal != null) return@runCatching DeliveryOutcome(false, refusal)
+            if (prior != null) return@runCatching prior
+            attempted = true
+            when {
+                inbound == null -> dispatch(message, decision)
+                mailboxStore?.store(inbound) == true -> DeliveryOutcome(true, "mailbox_stored")
+                else -> DeliveryOutcome(false, "mailbox_store_failure")
+            }
+        }.getOrElse { failure ->
+            settle(message, if (attempted) mailboxStore.interruptedState(inbound) else null)
+            throw failure
+        }
+        val committed = settle(message, outcome.reservationState(attempted))
+        currentCoroutineContext().ensureActive()
+        if (!committed) return DeliveryOutcome(false, "reservation_journal_failure")
+        if (attempted && outcome.delivered && inbound != null) notifyStored(inbound)
+        return outcome
+    }
+
+    private suspend fun settle(message: IrohAgentMessage, state: IrohAgentMessageRouter.ReservationState?): Boolean =
+        withContext(NonCancellable) {
+            runCatching {
+                updateRouting {
+                    router.settle(AgentId(message.fromAgentId), MessageId(message.msgId), state)
+                }
+                true
+            }.getOrElse { error ->
+                if (error is CancellationException) throw error
+                // The durable RESERVED entry is still suppressive; never claim a released rejection.
+                failures.record(error, origin = IncomingRemote("journal", "local"))
+                false
+            }
+        }
 
     private suspend fun dispatch(
         message: IrohAgentMessage,
@@ -224,8 +269,9 @@ class IrohAgentMessageReceiver(
         updateRouting { router.settle(sender, msgId, IrohAgentMessageRouter.ReservationState.PERSISTED) }
     }
 
-    private fun DeliveryOutcome.reservationState(): IrohAgentMessageRouter.ReservationState? = when {
+    private fun DeliveryOutcome.reservationState(attempted: Boolean): IrohAgentMessageRouter.ReservationState? = when {
         delivered -> IrohAgentMessageRouter.ReservationState.PERSISTED
+        !attempted -> null
         reason == "application_input_accepted" -> IrohAgentMessageRouter.ReservationState.ACCEPTED
         reason in DEFINITE_FAILURES || reason == "mailbox_store_failure" -> null
         else -> IrohAgentMessageRouter.ReservationState.AMBIGUOUS
@@ -277,8 +323,6 @@ class IrohAgentMessageReceiver(
         // Barrier cleanup need not be durable: resurrection after a crash only denies admission.
     }
 
-    private fun pendingJournal(file: File): File = File("${file.absolutePath}.pending")
-
     private fun writeJournal(file: File, encoded: String) =
         AtomicJsonFile.write(file.toPath().toAbsolutePath(), encoded, requireAtomic = true,
             directorySyncSupported = journalDirectorySyncSupported, syncDirectory = journalDirectorySync)
@@ -296,6 +340,40 @@ class IrohAgentMessageReceiver(
     }
 }
 
+private fun pendingJournal(file: File): File = File("${file.absolutePath}.pending")
+
+/** An interrupted store may have committed. Keep unknown results and interrupted chat dispatches suppressive. */
+private fun AgentMailboxStore?.interruptedState(inbound: MailboxInboundMessage?): IrohAgentMessageRouter.ReservationState? =
+    when (inbound?.let { runCatching { this?.matchesStored(it) }.getOrNull() }) {
+        true -> IrohAgentMessageRouter.ReservationState.PERSISTED
+        false -> null
+        null -> IrohAgentMessageRouter.ReservationState.AMBIGUOUS
+    }
+
+private fun IrohAgentMessage.usesMailboxRoute(): Boolean = conversationId == null && (lane == null || lane == "mailbox")
+
+// A second prefix would make the placement and wake boundaries disagree on the recipient.
+private fun IrohAgentMessage.hasUnambiguousRecipient(): Boolean {
+    val recipient = AgentIdNamespace.normalizeToBareId(toAgentId)
+    return recipient.isNotBlank() && AgentIdNamespace.normalizeToBareId(recipient) == recipient
+}
+
 private fun IrohAgentMessage.inbound() = MailboxInboundMessage(
-    msgId, fromAgentId, toAgentId, body, ts, replyTo, threadId,
+    msgId, fromAgentId, AgentIdNamespace.normalizeToBareId(toAgentId), body, ts, replyTo, threadId,
 )
+
+/** Receipts can outlive the journal. Verify the exact stored key, including legacy prefixed recipients. */
+private fun AgentMailboxStore.priorReceipt(inbound: MailboxInboundMessage): DeliveryOutcome? {
+    val id = MailboxMessageId(inbound.msgId)
+    val recipient = recipientOf(id, MailboxParticipant(inbound.fromAgentId))
+    if (recipient == null) {
+        // The routing journal groups both spellings of a sender. Its expiry cannot make that key fresh.
+        val bare = AgentIdNamespace.normalizeToBareId(inbound.fromAgentId)
+        val alternate = if (bare == inbound.fromAgentId) AgentIdNamespace.toMatrixId(bare) else bare
+        if (recipientOf(id, MailboxParticipant(alternate)) == null) return null
+        return DeliveryOutcome(false, "conflicting_replay")
+    }
+    val matched = AgentIdNamespace.normalizeToBareId(recipient) == inbound.toAgentId &&
+        matchesStored(inbound.copy(toAgentId = recipient))
+    return DeliveryOutcome(matched, if (matched) "duplicate_persisted" else "conflicting_replay")
+}

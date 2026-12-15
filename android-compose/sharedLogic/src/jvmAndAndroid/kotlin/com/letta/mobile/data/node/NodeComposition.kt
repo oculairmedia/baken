@@ -41,7 +41,9 @@ import com.letta.mobile.data.node.carrier.NodeAddress
 import com.letta.mobile.data.node.carrier.NodePeerAcceptor
 import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.data.node.info.NodeFacts
+import com.letta.mobile.data.node.placement.dispatchCheck
 import com.letta.mobile.data.node.placement.refusals
+import com.letta.mobile.data.transport.iroh.IrohAgentMessageReceiver
 import com.letta.mobile.data.pairing.join.JoinNodeId
 import com.letta.mobile.data.runtime.TurnIdentityLedger
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
@@ -114,7 +116,11 @@ class NodeComposition(
         turnIdentity = turnIdentity,
         turnJournal = feedJournal,
         placementRefusal = parts.placement.refusals(),
-    )
+    ).also { endpoint ->
+        val check = parts.placement.dispatchCheck()
+        endpoint.adminRpcRouter.triggerRefusal = check
+        parts.protocolHandlers.filterIsInstance<IrohAgentMessageReceiver>().forEach { it.deliveryRefusal = check }
+    }
 
     /** The controller over the App Server this node supervises, advertising [tools] to its runtimes. */
     fun connect(lease: LocalAppServerLease, tools: ExternalToolRegistry): NodeAppServerConnection =
@@ -135,6 +141,8 @@ class NodeComposition(
         val router = adminRouterSpec(connection, extras, publishers) { source ->
             SubagentRegistryPublisher(scope, source).also { subagentPublisher = it }
         }.build()
+        // Handlers close over the registry router before being copied onto the live endpoint.
+        router.triggerRefusal = endpoint.adminRpcRouter.triggerRefusal
         extras.hostRoutes.forEach { it.register(router) }
         NodeControlMethods(scope, runningCore) { id ->
             val request = AppServerCommand.AgentRetrieve(requestId = NativeAdmin.requestId(), agentId = id)

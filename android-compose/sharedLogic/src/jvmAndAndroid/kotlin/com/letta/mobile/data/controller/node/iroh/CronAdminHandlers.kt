@@ -1,7 +1,10 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerCommand
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -113,13 +116,20 @@ internal object CronAdminHandlers {
     }
 
     private fun registerTriggerAndUpdate(router: AdminRpcRouter, nativeClient: AppServerClient?) {
-        router.registerOwned("cron.trigger", taskOwner(nativeClient, TASK_ID)) { params ->
-            val response = nativeClient.requireCronClient().cronTrigger(
-                AppServerCommand.CronTrigger(
-                    requestId = NativeAdmin.requestId(),
-                    taskId = params.requireParam(AdminParamKey("task_id")),
-                ),
-            )
+        router.registerOwnedScoped("cron.trigger", taskOwner(nativeClient, TASK_ID)) { params, context ->
+            val owner = router.triggerRefusal?.let { gate ->
+                val lookup: RecordOwnerLookup = { nativeClient?.triggerOwner(it) }
+                context.checkTriggerPlacement(params, lookup, gate)
+            }
+            val client = nativeClient.requireCronClient()
+            val request = AppServerCommand.CronTrigger(NativeAdmin.requestId(), params.requireParam(AdminParamKey(TASK_ID)))
+            val response = client.cronTrigger(request)
+            if (owner != null) {
+                context.requireTriggerAccess(owner)
+                response.task?.let { task ->
+                    if (task.ownerFor(JsonPrimitive(request.taskId)) != owner.value) adminError(AgentScopeGuard.DENIED)
+                }
+            }
             if (!response.success) adminError(response.error ?: "cron_trigger failed")
             buildJsonObject {
                 put("found", response.found)
@@ -145,6 +155,54 @@ internal object CronAdminHandlers {
             buildJsonObject { put("task", response.task ?: JsonNull) }
         }
     }
+
+    private suspend fun AppServerClient.triggerOwner(params: JsonObject?): String? {
+        val id = params?.get(TASK_ID) as? JsonPrimitive ?: return null
+        if (!id.isString || id.content.isBlank()) return null
+        val request = AppServerCommand.CronGet(NativeAdmin.requestId(), id.content)
+        val response = cronGet(request)
+        if (!response.success || !response.found || response.requestId != request.requestId) return null
+        return response.task?.ownerFor(id)
+    }
+
+    private fun JsonObject.ownerFor(id: JsonPrimitive): String? {
+        val owner = this["agent_id"] as? JsonPrimitive ?: return null
+        if (this["id"] != id || ("agentId" in this && this["agentId"] != owner)) return null
+        return owner.content.takeIf { owner.isString && it.isNotBlank() }
+    }
+
+    /** Placement can suspend. Re-read the native owner before revealing a refusal or dispatching the trigger. */
+    private suspend fun AdminRpcRequestContext.checkTriggerPlacement(
+        params: JsonObject?,
+        lookup: RecordOwnerLookup,
+        gate: suspend (AgentId) -> String?,
+    ): AgentId {
+        requireTriggerAccess()
+        val owner = boundedRecordOwner(lookup, params) ?: adminError(AgentScopeGuard.DENIED)
+        requireTriggerAccess(owner)
+        val refusal = gate(owner)
+        requireTriggerAccess(owner)
+        if (boundedRecordOwner(lookup, params) != owner) adminError(AgentScopeGuard.DENIED)
+        requireTriggerAccess(owner)
+        // A refusal stands. A previous admission can expire while the second cron_get is in flight.
+        val denied = refusal ?: gate(owner)
+        currentCoroutineContext().ensureActive()
+        requireTriggerAccess(owner)
+        if (denied != null) adminError(denied)
+        return owner
+    }
+
+    private fun AdminRpcRequestContext.requireTriggerAccess(owner: AgentId? = null) {
+        val refresh = refreshFromConnection
+        val live = if (refresh == null) this else refresh() ?: adminError(AgentScopeGuard.DENIED)
+        if (live.authenticatedEndpointId != authenticatedEndpointId || live.pairedDevice != pairedDevice ||
+            !allowsTrigger(owner) || !live.allowsTrigger(owner)
+        ) adminError(AgentScopeGuard.DENIED)
+    }
+
+    private fun AdminRpcRequestContext.allowsTrigger(owner: AgentId?): Boolean =
+        authenticated && IrohPeerCapabilities.isAllowed(grantedCapabilities, IrohPeerCapabilities.SCHEDULE_MANAGE) &&
+            IrohPeerCapabilities.isAgentInScope(authorizedAgentIds, owner?.value)
 
     private fun registerPauseAndResume(router: AdminRpcRouter, nativeClient: AppServerClient?) {
         router.registerOwned("cron.pause", taskOwner(nativeClient, TASK_ID)) { params ->

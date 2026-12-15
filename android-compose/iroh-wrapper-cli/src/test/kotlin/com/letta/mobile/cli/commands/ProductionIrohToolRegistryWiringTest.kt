@@ -1,16 +1,32 @@
 package com.letta.mobile.cli.commands
 
+import com.letta.mobile.cli.commands.a2a.MailboxWakePlacement
 import com.letta.mobile.data.controller.capability.Capability
 import com.letta.mobile.data.controller.capability.RemoteCapabilities
 import com.letta.mobile.data.controller.extras.CustomIrohMessagingTool
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
+import com.letta.mobile.data.controller.extras.ExternalToolResult
 import com.letta.mobile.data.controller.extras.ToolAudience
+import com.letta.mobile.data.mailbox.MailboxInboundMessage
+import com.letta.mobile.data.mailbox.MailboxParticipant
+import com.letta.mobile.data.mailbox.storage.FileAgentMailboxStore
 import com.letta.mobile.data.meridian.AgentToolsModePolicy
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.placement.AgentPlacement
+import com.letta.mobile.data.node.placement.AgentPlacementGate
+import com.letta.mobile.data.node.placement.InputAdmission
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 /**
  * letta-mobile-bn008-phase2-custom-tool (1vuec): the wrapper distribution's
@@ -63,6 +79,69 @@ class ProductionIrohToolRegistryWiringTest {
         }
     }
 
+
+    @Test
+    fun claimChecksTheCurrentRecipientWriterWhileReadsRemainAvailable(@TempDir dir: File) = runBlocking {
+        val store = FileAgentMailboxStore(dir)
+        assertTrue(store.store(mail))
+        val placement = MailboxWakePlacement()
+        val registry = buildProductionExternalToolRegistryForTesting(
+            "unused", null, null, mailboxStore = store, mailboxPlacement = placement,
+        )
+        val recipient = AgentId("agent-recipient")
+        val checked = mutableListOf<AgentId>()
+        // A registry may already be visible to plug-ins while the core is still starting.
+        placement.gate = AgentPlacementGate { InputAdmission.Unavailable }
+        assertTrue(registry.mailbox("claim") is ExternalToolResult.Error)
+        // The wrapper installs the live gate after building the registry. The sender is still local.
+        placement.gate = AgentPlacementGate { agent ->
+            checked += agent
+            if (agent == recipient) {
+                InputAdmission.Refused(AgentPlacement(agent, "other", 2L, "other", "active", null))
+            } else {
+                InputAdmission.Admit
+            }
+        }
+        assertTrue(registry.mailbox("list") is ExternalToolResult.Success)
+        assertTrue(registry.mailbox("read") is ExternalToolResult.Success)
+        assertTrue(checked.isEmpty())
+        val denied = registry.mailbox("claim")
+        assertTrue(denied is ExternalToolResult.Error)
+        assertEquals(listOf(recipient), checked)
+        assertNull(store.list(MailboxParticipant(mail.toAgentId), "inbox").single().handlingConversationId)
+
+        placement.gate = AgentPlacementGate { error("placement lookup failed") }
+        assertEquals(denied, registry.mailbox("claim"))
+        placement.gate = AgentPlacementGate { throw CancellationException("stopped") }
+        assertTrue(runCatching { registry.mailbox("claim") }.exceptionOrNull() is CancellationException)
+        assertNull(store.list(MailboxParticipant(mail.toAgentId), "inbox").single().handlingConversationId)
+
+        placement.gate = AgentPlacementGate { InputAdmission.Admit }
+        assertTrue(registry.mailbox("claim") is ExternalToolResult.Success)
+        assertEquals("conversation", store.list(MailboxParticipant(mail.toAgentId), "inbox").single().handlingConversationId)
+    }
+
+    @Test
+    fun aHostWithoutPlacementStillAllowsOnlyTheRecipientToClaim(@TempDir dir: File) = runBlocking {
+        val store = FileAgentMailboxStore(dir)
+        assertTrue(store.store(mail))
+        val registry = buildProductionExternalToolRegistryForTesting("unused", null, null, mailboxStore = store)
+        assertTrue(registry.mailbox("claim", mail.fromAgentId) is ExternalToolResult.Error)
+        assertTrue(registry.mailbox("claim") is ExternalToolResult.Success)
+    }
+
+    private val mail = MailboxInboundMessage("message", "agent-sender", "letta_agent-recipient", "body", 1L)
+
+    private suspend fun ExternalToolRegistry.mailbox(operation: String, caller: String = mail.toAgentId) = invoke(
+        CustomIrohMessagingTool.TOOL_NAME,
+        buildJsonObject {
+            put("operation", operation)
+            put("msg_id", mail.msgId)
+            put("from_agent_id", mail.fromAgentId)
+            if (operation == "claim") put("handling_conversation_id", "conversation")
+        },
+        agentId = caller,
+    )
 
     @Test
     fun cliRecipientGetsOnlyMailboxWhileNativeSenderKeepsFullToolset() {

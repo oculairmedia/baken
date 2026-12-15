@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
 import kotlinx.coroutines.CancellationException
@@ -25,8 +26,17 @@ internal fun AdminRpcRouter.registerOwned(
     ownerOf: RecordOwnerLookup,
     handler: suspend (JsonObject?) -> JsonElement,
 ) {
+    registerOwnedScoped(method, ownerOf) { params, _ -> handler(params) }
+}
+
+/** A record handler that also needs the connection context after its own suspending checks. */
+internal fun AdminRpcRouter.registerOwnedScoped(
+    method: String,
+    ownerOf: RecordOwnerLookup,
+    handler: suspend (JsonObject?, AdminRpcRequestContext) -> JsonElement,
+) {
     recordOwners[method] = ownerOf
-    register(method, handler)
+    registerScoped(method, handler)
 }
 
 /**
@@ -37,13 +47,17 @@ internal fun AdminRpcRouter.registerOwned(
 internal suspend fun recordOwnedInScope(ownerOf: RecordOwnerLookup?, invocation: AdminRpcInvocation): Boolean {
     val scope = invocation.context.authorizedAgentIds ?: return true
     if (ownerOf == null) return true
-    val owner = try {
-        withTimeoutOrNull(OWNER_LOOKUP_TIMEOUT_MS.milliseconds) { ownerOf(invocation.params) }
+    val owner = boundedRecordOwner(ownerOf, invocation.params)
+    if (owner == null) Telemetry.event("AdminRpc", "authz.record_owner_unresolved", "method" attr invocation.method)
+    return owner != null && owner.value in scope
+}
+
+/** Authorizing a record and checking its placement share the same lookup budget and cancellation semantics. */
+internal suspend fun boundedRecordOwner(ownerOf: RecordOwnerLookup, params: JsonObject?): AgentId? =
+    try {
+        withTimeoutOrNull(OWNER_LOOKUP_TIMEOUT_MS.milliseconds) { ownerOf(params)?.let(::AgentId) }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
         null
     }
-    if (owner == null) Telemetry.event("AdminRpc", "authz.record_owner_unresolved", "method" attr invocation.method)
-    return owner != null && owner in scope
-}

@@ -1,6 +1,7 @@
 package com.letta.mobile.data.node.placement
 
 import com.letta.mobile.data.model.AgentId
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -69,7 +70,7 @@ fun interface AgentPlacementGate {
 fun InputAdmission.refusalFields(): JsonObject? = when (this) {
     InputAdmission.Admit -> null
     is InputAdmission.Refused -> buildJsonObject {
-        put("error", "not_holder: agent lives on ${placement.holderNodeId ?: "none"}")
+        put("error", placement.holderError())
         put("placement", placement.toJson())
     }
     InputAdmission.Unavailable -> buildJsonObject {
@@ -77,6 +78,31 @@ fun InputAdmission.refusalFields(): JsonObject? = when (this) {
         put("retry_after_ms", AgentPlacementGate.RETRY_AFTER_MS)
     }
 }
+
+/**
+ * Manual jobs and mailbox acknowledgements carry a single error string. Reuse the input
+ * decision, including its holder hint, without exposing an exception or its contents.
+ * A node without placement has no extra owner lookup on these routes.
+ */
+internal fun AgentPlacementGate.dispatchCheck(): (suspend (AgentId) -> String?)? {
+    if (this === AgentPlacementGate.Open) return null
+    return { agent ->
+        try {
+            val decision = admission(agent)
+            when (decision) {
+                InputAdmission.Admit -> null
+                InputAdmission.Unavailable -> AgentPlacementGate.UNAVAILABLE
+                is InputAdmission.Refused -> decision.placement.holderError()
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            AgentPlacementGate.UNAVAILABLE
+        }
+    }
+}
+
+private fun AgentPlacement.holderError() = "not_holder: agent lives on ${holderNodeId ?: "none"}"
 
 /**
  * This gate as the turn path reads it: for an input to an agent, the fields of its `input_accepted` refusal
