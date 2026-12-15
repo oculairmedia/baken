@@ -3,6 +3,7 @@ package com.letta.mobile.data.controller.node.iroh.join
 import com.letta.mobile.data.controller.node.iroh.IrohPairingService
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.controller.node.iroh.PairedPeer
+import com.letta.mobile.data.pairing.join.HostNonce
 import com.letta.mobile.data.pairing.join.JoinChannel
 import com.letta.mobile.data.pairing.join.JoinFrame
 import com.letta.mobile.data.pairing.join.JoinNodeId
@@ -39,6 +40,7 @@ internal class NearbyJoinCoordinator(
         data class Active(
             val inbound: Inbound,
             val pendingId: PendingJoinId,
+            val hostNonce: HostNonce,
             val reviewed: PendingJoins.Approver,
         ) : State {
             override val admission get() = inbound.admission
@@ -96,7 +98,8 @@ internal class NearbyJoinCoordinator(
             throw error
         }
         val promoted = synchronized(lock) {
-            states.replace(requestId, inbound, State.Active(inbound, started.pendingId, approver)).also {
+            val active = State.Active(inbound, started.pendingId, started.hostNonce, approver)
+            states.replace(requestId, inbound, active).also {
                 if (it) inbound.expiry?.cancel()
             }
         }
@@ -107,9 +110,10 @@ internal class NearbyJoinCoordinator(
         return Claimed(started.pendingId, started)
     }
 
-    suspend fun confirm(requestId: NearbyRequestId, claimant: TransportPeerId): PairedPeer {
+    suspend fun confirm(requestId: NearbyRequestId, claimant: TransportPeerId, nonce: HostNonce): PairedPeer {
         // Expiry can suspend while refusing a previous channel. Never re-select by ID after that.
         val active = owned(requestId, claimant)
+        if (active.hostNonce != nonce) fail(NearbyJoinQueue.Result.NOT_ALLOWED)
         cleanupExpired()
         val current = currentApprover(claimant)
         if (current != active.reviewed) {
@@ -123,9 +127,10 @@ internal class NearbyJoinCoordinator(
         return pending.confirm(active.pendingId, claimant, request.requestedAccess)
     }
 
-    suspend fun cancelClaim(requestId: NearbyRequestId, claimant: TransportPeerId): Boolean {
+    suspend fun cancelClaim(requestId: NearbyRequestId, claimant: TransportPeerId, nonce: HostNonce): Boolean {
         val active = synchronized(lock) { states[requestId] as? State.Active }?.takeIf { it.claimant == claimant }
             ?: return false
+        if (active.hostNonce != nonce) return false
         cleanupExpired()
         return cancelActive(active)
     }
