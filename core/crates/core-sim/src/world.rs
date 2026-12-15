@@ -20,13 +20,13 @@ use std::time::Duration;
 use async_trait::async_trait;
 use core_carrier::in_process::{InProcessCarrier, InProcessNetwork};
 use core_carrier::{
-    AcceptedLink, AppClose, Carrier, CarrierError, Frame, MembershipAccess, MembershipQuery,
-    NodeAddr, ProtocolHandler, Protocols, VerifiedPeer,
+    AcceptedLink, AppClose, Carrier, CarrierError, Frame, LinkActivity, MembershipAccess,
+    MembershipQuery, NodeAddr, ProtocolHandler, Protocols, VerifiedPeer,
 };
 use core_log::driver::{Clock, Hub, run_session};
 use core_log::{AgentLog, Mode, SessionConfig, SessionEvent};
 use core_membership::{Inserted, MembershipLog, NodeKey, OpId, SignedOp};
-use core_placement::{MoveSource, PlaceMessage, PlacementRecord, Tally};
+use core_placement::{MoveSource, NodeClass, PlaceMessage, PlacementRecord, Tally};
 use core_proto::{Epoch, NodeId};
 use core_store::{LogId, MemoryStore, Segment, Store, StoreError};
 use tokio::sync::{mpsc, oneshot};
@@ -145,6 +145,7 @@ pub(crate) struct NodeState {
 /// One simulated node.
 pub(crate) struct Node {
     pub(crate) spec: NodeSpec,
+    pub(crate) activity: LinkActivity,
     pub(crate) key: NodeKey,
     pub(crate) id: NodeId,
     pub(crate) judge: Rc<SimJudge>,
@@ -217,6 +218,7 @@ impl World {
                 }
                 let node = Node {
                     spec: *spec,
+                    activity: LinkActivity::default(),
                     key: key(spec.name),
                     id: node_id(spec.name),
                     judge: Rc::new(SimJudge::new()),
@@ -501,9 +503,10 @@ pub(crate) fn probe(world: &Rc<World>, name: u8, peer: NodeId) {
 /// Dials `peer` on `baken/log/1` whenever both are members in this node's view and no session
 /// with it is open (in either direction), for as long as node `name` runs.
 async fn log_dialer(world: Rc<World>, name: u8, peer: u8) {
+    let node = world.node(name);
+    let delay = Duration::from_millis(REDIAL_MS);
     loop {
         let wanted = {
-            let node = world.node(name);
             let other = world.node(peer).id;
             !node.st.borrow().sessions.contains_key(&other)
                 && node
@@ -514,7 +517,11 @@ async fn log_dialer(world: Rc<World>, name: u8, peer: u8) {
         if wanted {
             dial_log(&world, name, peer).await;
         }
-        tokio::time::sleep(Duration::from_millis(REDIAL_MS)).await;
+        if node.spec.class == NodeClass::Phone {
+            node.activity.wait_for_redial(delay).await;
+        } else {
+            tokio::time::sleep(delay).await;
+        }
     }
 }
 

@@ -20,6 +20,7 @@ const LOG = process.env.FAKE_LLM_LOG;
 if (!LOG) throw new Error('FAKE_LLM_LOG (the request log path) is required');
 const MODEL = process.env.FAKE_LLM_MODEL;
 if (!MODEL) throw new Error('FAKE_LLM_MODEL (the id /v1/models lists) is required');
+const moveCheck = process.env.FAKE_LLM_MOVE_CHECK === '1';
 const SHELL_TOOLS = ['Bash', 'bash', 'shell', 'Shell', 'ShellCommand', 'run_shell_command', 'exec_command'];
 const TOOL_ARGS = JSON.stringify({ command: 'echo NODE18-TOOL-$((6*7))', description: 'node18 smoke' });
 const READ_FILE = process.env.FAKE_LLM_READ_FILE || '/dev/null';
@@ -51,7 +52,24 @@ function plan(parsed) {
 }
 
 function toolArgs(step) {
+  if (step.memoryWrite) return JSON.stringify(step.memoryWrite);
   return step.shellTool === 'Read' ? JSON.stringify({ file_path: READ_FILE }) : TOOL_ARGS;
+}
+
+// Only the one synthetic turn can request a write. The model has no access to the backend.
+function moveReply(step, messages) {
+  const user = messages.filter((message) => message.role === 'user').at(-1);
+  const request = textOf(user?.content);
+  step.messages = messages;
+  step.callTool = false;
+  step.reply = request.includes('MOVE_CHECK_SLOW') ? 'MOVE_CHECK_DRAINED' : 'MOVE_CHECK_OK';
+  if (step.lastRole !== 'user' || !request.includes('Save the move check marker in your memory')) return;
+  if (!step.toolNames.includes('Write')) return;
+  const content = fs.readFileSync(LOG + '.memory', 'utf8');
+  if (!/^[a-f0-9]{12}$/.test(content)) throw new Error('Invalid move check marker');
+  step.shellTool = 'Write';
+  step.memoryWrite = { file_path: '$MEMORY_DIR/move_check.md', content };
+  step.callTool = true;
 }
 
 function streamReply(res, id, step) {
@@ -64,8 +82,12 @@ function streamReply(res, id, step) {
     chunk({ role: 'assistant', tool_calls: [{ index: 0, id: `call_${id}`, type: 'function', function: { name: step.shellTool, arguments: toolArgs(step) } }] });
     chunk({}, 'tool_calls');
   } else {
-    chunk({ role: 'assistant', content: 'NODE18-' });
-    chunk({ content: 'OK' });
+    if (step.reply) {
+      chunk({ role: 'assistant', content: step.reply });
+    } else {
+      chunk({ role: 'assistant', content: 'NODE18-' });
+      chunk({ content: 'OK' });
+    }
     chunk({}, 'stop');
   }
   res.write(`data: ${JSON.stringify({ id, object: 'chat.completion.chunk', created: 0, model: MODEL, choices: [], usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } })}\n\n`);
@@ -76,7 +98,7 @@ function streamReply(res, id, step) {
 function jsonReply(res, id, step) {
   const message = step.callTool
     ? { role: 'assistant', content: null, tool_calls: [{ id: `call_${id}`, type: 'function', function: { name: step.shellTool, arguments: toolArgs(step) } }] }
-    : { role: 'assistant', content: 'NODE18-OK' };
+    : { role: 'assistant', content: step.reply || 'NODE18-OK' };
   res.writeHead(200, { 'content-type': 'application/json' });
   res.end(JSON.stringify({
     id, object: 'chat.completion', created: 0, model: MODEL,
@@ -104,8 +126,11 @@ http.createServer((req, res) => {
     let parsed = {};
     try { parsed = JSON.parse(body); } catch { /* logged below as an empty request */ }
     const step = plan(parsed);
+    if (moveCheck) moveReply(step, parsed.messages || []);
     const id = `chatcmpl-${++requests}`;
     fs.appendFileSync(LOG, `${JSON.stringify({ n: requests, url: req.url, stream: Boolean(parsed.stream), ...step })}\n`);
-    return parsed.stream ? streamReply(res, id, step) : jsonReply(res, id, step);
+    const answer = () => parsed.stream ? streamReply(res, id, step) : jsonReply(res, id, step);
+    if (step.reply === 'MOVE_CHECK_DRAINED') return setTimeout(answer, 5000);
+    return answer();
   });
 }).listen(port, '127.0.0.1', () => console.error(`fake llm on 127.0.0.1:${port}`));

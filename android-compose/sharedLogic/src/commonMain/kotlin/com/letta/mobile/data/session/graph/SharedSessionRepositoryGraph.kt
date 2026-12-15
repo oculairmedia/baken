@@ -20,6 +20,7 @@ import com.letta.mobile.data.repository.api.ISubagentRepository
 import com.letta.mobile.data.repository.api.IToolRepository
 import com.letta.mobile.data.session.SessionRepositoryGraph
 import com.letta.mobile.data.transport.api.IChannelTransport
+import com.letta.mobile.data.transport.api.legacyRunRecovery
 import com.letta.mobile.data.transport.api.channelLaneActivitySource
 import com.letta.mobile.runtime.BackendDescriptor
 import kotlinx.atomicfu.atomic
@@ -141,7 +142,7 @@ class SharedSessionRepositoryGraph(
             }
             else -> listOf(runRepository.getRun(run))
         }
-    })
+    }).also { session -> session.legacyRunRecovery = channelTransport.legacyRunRecovery() }
     private val detachTurns = channelTransport.activeTurnEvents?.let { source -> bindSessionTurns(activeTurns, source) }
 
     /** Each conversation's latest context total, fed by [channelTransport]. */

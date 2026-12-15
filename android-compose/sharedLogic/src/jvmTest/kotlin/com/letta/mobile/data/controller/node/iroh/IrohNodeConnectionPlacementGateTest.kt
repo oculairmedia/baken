@@ -7,7 +7,10 @@ import com.letta.mobile.data.node.core.CoreNodeAgentControl
 import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.core.CorePlacementGate
 import com.letta.mobile.data.node.placement.refusals
+import com.letta.mobile.data.runtime.toAcknowledgement
+import com.letta.mobile.data.runtime.toInputAcceptance
 import com.letta.mobile.data.transport.appserver.AppServerCommand
+import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
 import com.letta.mobile.data.transport.appserver.AppServerInputMessage
 import com.letta.mobile.data.transport.appserver.AppServerInputPayload
 import com.letta.mobile.data.transport.appserver.AppServerProtocol
@@ -29,6 +32,7 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.longOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
@@ -89,6 +93,18 @@ class IrohNodeConnectionPlacementGateTest {
     private fun refusals(wire: FakeNodeWire): List<JsonObject> = wire.outbound
         .map { AppServerProtocol.json.parseToJsonElement(it).jsonObject }
         .filter { it["type"]?.jsonPrimitive?.content == "input_accepted" && it["accepted"] == JsonPrimitive(false) }
+
+    @Test
+    fun aRelayPreservesThePlacementContractUnderItsOwnRequestId() {
+        for ((name, case) in cases) {
+            val answer = case.getValue("answer") as? JsonObject ?: continue
+            val received = AppServerProtocol.decodeFrame(answer.toString())
+            val ack = assertIs<AppServerInboundFrame.InputAccepted>(received.frame)
+            val relayed = inputAcceptedFrame("relay-id", runtime, ack.toInputAcceptance(ack.placementRefusal).toAcknowledgement())
+            val expected = JsonObject(answer + ("request_id" to JsonPrimitive("relay-id")))
+            assertEquals(expected, Json.parseToJsonElement(relayed).jsonObject, name)
+        }
+    }
 
     @Test
     fun everyGateAnswersTheInputAsTheFixtureSays() = runTest {

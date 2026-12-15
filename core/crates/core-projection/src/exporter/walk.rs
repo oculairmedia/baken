@@ -36,6 +36,8 @@ impl Walker {
     /// The replicated files of the agents in `scope`, as backend-relative paths, and the
     /// unclassified paths of the backend's shared directories and the scope's conversations.
     pub(super) fn walk(&mut self, scope: &BTreeSet<String>) -> Walk {
+        // Conversation records can change owners or become agent-free between scans.
+        self.owners.clear();
         let mut walk = Walk::default();
         let records = scope.iter().map(|agent| layout::agent_record_path(agent));
         let settings = scope.iter().flat_map(|agent| layout::settings_paths(agent));
@@ -122,7 +124,9 @@ impl Walker {
             .join(CONVERSATIONS_DIR)
             .join(dir)
             .join("conversation.json");
-        let owner = read_owner(&record)?;
+        let Owner::Agent(owner) = read_owner(&record) else {
+            return None;
+        };
         self.owners.insert(dir.to_owned(), owner.clone());
         Some(owner)
     }
@@ -136,12 +140,73 @@ fn visit_file(path: String, walk: &mut Walk) {
     }
 }
 
-/// The agent a conversation record names, if it can be read.
-fn read_owner(record: &Path) -> Option<String> {
-    let record: Value = serde_json::from_slice(&std::fs::read(record).ok()?).ok()?;
-    ["agent_id", "agentId"]
+enum Owner {
+    Agent(String),
+    AgentFree,
+    Unknown,
+}
+
+fn read_owner(record: &Path) -> Owner {
+    if !record.symlink_metadata().is_ok_and(|meta| meta.is_file()) {
+        return Owner::Unknown;
+    }
+    let Some(record) = std::fs::read(record)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+    else {
+        return Owner::Unknown;
+    };
+    match ["agent_id", "agentId"]
         .iter()
-        .find_map(|key| record.get(key).and_then(Value::as_str).map(str::to_owned))
+        .find_map(|key| record.get(key).and_then(Value::as_str))
+    {
+        Some(id) if !id.trim().is_empty() => Owner::Agent(id.to_owned()),
+        None if record.get("agent_free") == Some(&Value::Bool(true)) => Owner::AgentFree,
+        _ => Owner::Unknown,
+    }
+}
+
+/// Backend-wide orphan findings in path order. Explicitly agent-free records remain node-local.
+///
+/// # Errors
+/// Returns an I/O error if the conversations directory cannot be enumerated.
+pub fn orphan_findings(root: &Path) -> std::io::Result<Vec<String>> {
+    let directory = root.join(CONVERSATIONS_DIR);
+    match directory.symlink_metadata() {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+        Ok(meta) if !meta.is_dir() => return Err(std::io::ErrorKind::InvalidData.into()),
+        Ok(_) => {}
+    }
+    let mut findings = Vec::new();
+    for entry in std::fs::read_dir(directory)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_dir() {
+            continue;
+        }
+        let dir = entry.file_name();
+        let Some(name) = dir.to_str() else { continue };
+        let owner = match conversation_key(name) {
+            Some(ConversationKey::Default { agent }) => Owner::Agent(agent),
+            Some(ConversationKey::Conversation { .. }) => {
+                read_owner(&entry.path().join("conversation.json"))
+            }
+            None => continue,
+        };
+        let orphan = match owner {
+            Owner::Agent(id) => !root
+                .join(layout::agent_record_path(&id))
+                .symlink_metadata()
+                .is_ok_and(|meta| meta.is_file()),
+            Owner::AgentFree => false,
+            Owner::Unknown => true,
+        };
+        if orphan {
+            findings.push(format!("O:{CONVERSATIONS_DIR}/{name}/"));
+        }
+    }
+    findings.sort();
+    Ok(findings)
 }
 
 /// The conversation directory a path inside `conversations/<dir>/` names.

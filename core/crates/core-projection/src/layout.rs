@@ -57,7 +57,7 @@ pub enum NodeLocal {
     Cache,
     /// A per-conversation sidecar older tools wrote beside the transcript.
     LegacySidecar,
-    /// Approvals and permissions this node's user granted: re-authorized on a target (X3).
+    /// Approvals, permissions and the local App Server capability stay on the issuing node (X3).
     Grants,
     /// `settings.json`, `bindings.json`, provider credentials and mods.
     Settings,
@@ -127,7 +127,7 @@ pub fn classify(path: &str) -> PathClass {
 fn node_local_file(segments: &[&str]) -> Option<NodeLocal> {
     let reason = match segments {
         ["settings.json" | "bindings.json"] | ["providers" | "mods", _, ..] => NodeLocal::Settings,
-        ["approvals.json" | "permissions.json"] => NodeLocal::Grants,
+        ["approvals.json" | "permissions.json" | "ws-token"] => NodeLocal::Grants,
         ["runs" | "search" | "mobile-conversation-cursors", _, ..]
         | ["state.db" | "state.db-wal" | "state.db-shm" | "state.db-journal"] => NodeLocal::Runtime,
         [".baken-node.lock" | ".shim-server-id"] => NodeLocal::Housekeeping,

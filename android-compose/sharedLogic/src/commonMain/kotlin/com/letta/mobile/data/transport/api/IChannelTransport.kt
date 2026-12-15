@@ -2,6 +2,7 @@ package com.letta.mobile.data.transport.api
 
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.feed.wire.ConversationFeedWire
 import com.letta.mobile.data.model.process.ProcessId
 
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
@@ -16,8 +17,15 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+
+/** Re-evaluate on each connection because a replacement host can advertise different capabilities. */
+internal fun IChannelTransport.legacyRunRecovery(): Flow<Boolean> = state.map { current ->
+    current is ChannelTransportState.Connected &&
+        (activeTurnEvents == null || !ConversationFeedWire.supportsLiveFeed(hostCapabilities))
+}
 
 /**
  * Cross-platform transport surface used by repositories, chat bridges, and

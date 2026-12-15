@@ -158,7 +158,7 @@ class AppServerServeIrohProductionWiringTest {
         override suspend fun todos(conversationId: String, toolCallId: String): SubagentTodosSnapshot? = null
     }
 
-    private object EmptyClient : AppServerClient {
+    internal object EmptyClient : AppServerClient {
         override val events: Flow<AppServerReceivedFrame> = emptyFlow()
         override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) = error("unused")
         override suspend fun input(command: AppServerCommand.Input) = error("unused")

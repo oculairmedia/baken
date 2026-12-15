@@ -9,21 +9,26 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use core_carrier::in_process::{InProcessCarrier, InProcessNetwork};
-use core_carrier::{AppClose, Carrier, CarrierError, LinkClosure, NodeAddr, VerifiedPeer};
+use core_carrier::{
+    AcceptedLink, AppClose, Carrier, CarrierError, LinkClosure, NodeAddr, ProtocolHandler,
+    Protocols, StreamHandler, StreamLink, VerifiedPeer,
+};
 use core_membership::proof::ProofError;
 use core_membership::{
     CatalogRoot, MembershipLog, Op, OpHeader, OpId, OpPayload, Preset, PushLimits, SignedOp,
     proof_bundle,
 };
-use core_node::wire::{self, LOG_ALPN, MEMBER_ALPN, MemberPush};
+use core_node::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush};
 use core_node::{
     AgentRuntime, AppServerEndpoint, Node, NodeConfig, Quiesce, RuntimeError, RuntimeHost,
     RuntimeInfo,
 };
+use core_proto::alpn::Alpn;
 use core_proto::closure::Closure;
 use core_proto::crypto::NodeKey;
 use core_proto::{AgentId, NodeId};
 use core_store::{MemoryStore, Store};
+use tokio::sync::mpsc;
 
 struct IdleHost;
 
@@ -238,6 +243,179 @@ async fn log_dial_refused(carrier: &InProcessCarrier, target: &NodeAddr) -> bool
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_joiner_learns_its_own_add_without_an_admitted_log_session() {
+    let bench = Bench::new();
+    let mut chain = joiner_chain();
+    let peer = bench.start(PEER, chain.first(3)).await;
+    let joiner = bench.start(JOINER, chain.first(2)).await;
+    assert!(peer.membership().view().is_member(&id(JOINER)));
+    assert!(!joiner.membership().view().is_member(&id(JOINER)));
+
+    joiner
+        .connect(NodeAddr::new(id(PEER)))
+        .await
+        .expect("connect");
+    eventually("the joiner obtains its missing add", || {
+        joiner.membership().view().is_member(&id(JOINER))
+    })
+    .await;
+    assert_eq!(stored(&joiner), 3);
+    chain.revoke(JOINER);
+    peer.add_membership_ops(vec![chain.ops.pop().expect("revoke")])
+        .await
+        .expect("revoke immediately after join");
+    eventually("the joiner learns the revocation", || {
+        stored(&joiner) == 4 && !joiner.membership().view().is_member(&id(JOINER))
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn sibling_adds_converge_from_one_explicit_connection() {
+    let bench = Bench::new();
+    // The two adds share a parent. Neither bundle contains the other device's add.
+    let peer = bench.start(PEER, Chain::genesis().add(PEER).first(2)).await;
+    let joiner = bench
+        .start(JOINER, Chain::genesis().add(JOINER).first(2))
+        .await;
+    assert!(!peer.membership().view().is_member(&id(JOINER)));
+    assert!(!joiner.membership().view().is_member(&id(PEER)));
+    assert!(log_dial_refused(&bench.carrier(JOINER), &NodeAddr::new(id(PEER))).await);
+
+    joiner
+        .connect(NodeAddr::new(id(PEER)))
+        .await
+        .expect("connect");
+    eventually("the two sibling adds converge", || {
+        peer.membership().view().is_member(&id(JOINER))
+            && joiner.membership().view().is_member(&id(PEER))
+    })
+    .await;
+    assert_eq!(stored(&peer), 3);
+    assert_eq!(stored(&joiner), 3);
+    assert!(!log_dial_refused(&bench.carrier(JOINER), &NodeAddr::new(id(PEER))).await);
+}
+
+/// Holds the control link until the test chooses its close and records any membership body.
+#[derive(Clone)]
+struct ProbePeer {
+    control: mpsc::UnboundedSender<AcceptedLink>,
+    pushes: mpsc::UnboundedSender<Vec<u8>>,
+}
+
+#[async_trait]
+impl ProtocolHandler for ProbePeer {
+    async fn serve(&self, link: AcceptedLink) {
+        let control = Arc::clone(&link.link);
+        if self.control.send(link).is_ok() {
+            control.closed().await;
+        }
+    }
+}
+
+#[async_trait]
+impl StreamHandler for ProbePeer {
+    async fn serve(&self, link: StreamLink) {
+        if let Some(body) = wire::read_one(link.stream).await {
+            let _ = self.pushes.send(body);
+        }
+    }
+}
+
+async fn next_probe(controls: &mut mpsc::UnboundedReceiver<AcceptedLink>) -> AcceptedLink {
+    tokio::time::timeout(Duration::from_secs(5), controls.recv())
+        .await
+        .expect("control probe deadline")
+        .expect("control probe")
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn only_peer_not_allowed_permits_a_proof_and_revocation_wins_during_the_probe() {
+    let bench = Bench::new();
+    let (control, mut controls) = mpsc::unbounded_channel();
+    let (pushes, mut received) = mpsc::unbounded_channel();
+    let probe = ProbePeer { control, pushes };
+    bench.network.serve(
+        id(PEER),
+        Protocols::builder()
+            .accept(Alpn::AppServer.as_bytes(), probe.clone())
+            .accept_stream(MEMBER_ALPN, probe)
+            .build(),
+    );
+    let mut chain = Chain::genesis();
+    let joiner = bench.start(JOINER, chain.first(1)).await;
+    joiner
+        .connect(NodeAddr::new(id(PEER)))
+        .await
+        .expect("connect");
+    stays("an inactive sender has no proof to offer", || {
+        controls.is_empty() && received.is_empty()
+    })
+    .await;
+    chain.add(JOINER);
+    joiner
+        .add_membership_ops(vec![chain.ops.last().expect("own add").clone()])
+        .await
+        .expect("own add");
+
+    let mut first = next_probe(&mut controls).await;
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), first.control.recv())
+            .await
+            .is_err()
+    );
+    first.link.close(AppClose::new(4403, "peer_revoked"));
+    let second = next_probe(&mut controls).await;
+    assert!(received.is_empty(), "the close reason also has to match");
+
+    // An unrelated add cannot bypass bounded push by flooding the membership log.
+    chain.add(STRANGER);
+    joiner
+        .add_membership_ops(vec![chain.ops.last().expect("add").clone()])
+        .await
+        .expect("add");
+    second.link.close(Closure::PEER_NOT_ALLOWED.into());
+    let third = next_probe(&mut controls).await;
+    let proof = MemberPush::decode(&received.try_recv().expect("bounded push")).expect("proof");
+    assert_eq!(proof.envelopes, Chain::genesis().add(JOINER).envelopes());
+
+    chain.revoke(PEER);
+    joiner
+        .add_membership_ops(vec![chain.ops.pop().expect("revoke")])
+        .await
+        .expect("revoke");
+    third.link.close(Closure::PEER_NOT_ALLOWED.into());
+    stays("no further proof or flood to a revoked peer", || {
+        received.is_empty()
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_rotated_key_is_not_an_unknown_peer() {
+    let bench = Bench::new();
+    let mut chain = Chain::genesis();
+    let old = bench.start(ADMIN, chain.first(1)).await;
+    chain.add(JOINER);
+    let signature =
+        core_membership::op::rotate_proof(&key(PEER), &id(ADMIN), &chain.constellation());
+    chain.then(OpPayload::Rotate {
+        new_key: id(PEER),
+        new_key_sig: signature,
+    });
+    let joiner = bench.start(JOINER, chain.ops).await;
+    assert!(matches!(
+        joiner.membership().view().status(&id(ADMIN)),
+        Some(core_membership::MemberStatus::Rotated { .. })
+    ));
+    joiner
+        .connect(NodeAddr::new(id(ADMIN)))
+        .await
+        .expect("connect");
+    stays("the old key receives no proof", || stored(&old) == 1).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_joiner_the_peer_refuses_pushes_its_proof_and_is_admitted() {
     let bench = Bench::new();
     let chain = joiner_chain();
@@ -357,4 +535,41 @@ async fn a_revoked_node_is_refused_on_the_membership_protocol_and_the_log() {
     assert!(refused(&pushed), "{pushed:?}");
     assert!(log_dial_refused(&revoked, &target).await);
     assert_eq!(stored(&peer), chain.ops.len());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn revocation_closes_already_admitted_log_and_payload_streams() {
+    use tokio::io::AsyncReadExt;
+    use tokio::time::timeout;
+
+    let bench = Bench::new();
+    let mut chain = joiner_chain();
+    let peer = bench.start(PEER, chain.ops.clone()).await;
+    let client = bench.carrier(JOINER);
+    let target = NodeAddr::new(id(PEER));
+    let bound = Duration::from_secs(5);
+    let mut log = client.dial_stream(&target, LOG_ALPN).await.expect("active");
+    // The hello proves this is a running replication session, not just an accepted dial.
+    timeout(bound, log.stream.read_u8())
+        .await
+        .expect("hello deadline")
+        .expect("hello");
+    let blob = client
+        .dial_stream(&target, BLOB_ALPN)
+        .await
+        .expect("active");
+    chain.revoke(JOINER);
+    peer.add_membership_ops(vec![chain.ops.pop().expect("revoke")])
+        .await
+        .expect("publish");
+    for link in [log, blob] {
+        let closed = timeout(bound, link.control.closed())
+            .await
+            .expect("revocation closes the link");
+        assert_eq!(
+            closed,
+            LinkClosure::App(AppClose::from(Closure::PEER_NOT_ALLOWED))
+        );
+    }
+    assert!(log_dial_refused(&client, &target).await);
 }

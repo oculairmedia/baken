@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 /** One owner for canvas_* on a runtime: the Iroh host there, the desktop against a direct App Server (letta-mobile-aknkw.4). */
 class DesktopCanvasToolRegistryTest {
     @Test
-    fun embeddedNodeSendsAsTheCallingAgentWithoutStartingACli() = runTest {
+    fun embeddedNodeNeverSendsAsAnUnverifiedAgent() = runTest {
         val calls = mutableListOf<List<String>>()
         val runner = object : IrohCliRunner {
             override suspend fun send(
@@ -38,15 +38,14 @@ class DesktopCanvasToolRegistryTest {
         val binding = AgentMessagingBinding("", runner)
         val local = desktopEmbeddedTools(sessions, binding)
         val tool = CustomIrohMessagingTool.TOOL_NAME
-        assertEquals(ownTools + tool, local.listAdvertisedTools().map { it.name }.toSet())
         val input = buildJsonObject {
             put("operation", "send")
             put("to", "agent-target")
             put("body", "hello")
         }
         assertIs<ExternalToolResult.Error>(local.invoke(tool, input))
-        assertIs<ExternalToolResult.Success>(local.invoke(tool, input, agentId = "agent-source"))
-        assertEquals(listOf(listOf("", "agent-source", "agent-target", "hello")), calls)
+        assertIs<ExternalToolResult.Error>(local.invoke(tool, input, agentId = "agent-source"))
+        assertTrue(calls.isEmpty())
         assertTrue(desktopCanvasToolRegistry(true, sessions, messaging = binding).listAdvertisedTools().isEmpty())
         assertEquals(ownTools, desktopEmbeddedTools(sessions, null).listAdvertisedTools().map { it.name }.toSet())
     }

@@ -2,7 +2,9 @@ package com.letta.mobile.data.runtime
 
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
+import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -33,6 +35,7 @@ internal class QueuedLeaseFrameGate(private val queuedInput: QueuedInputTracker)
     /** Whether [received] must not reach this lease's boundary, run-id promotion or projection. */
     fun skip(received: AppServerReceivedFrame, leaseRunId: String?, ownership: RunOwnership): Boolean {
         if (ownership == RunOwnership.Own) return false
+        if (leaseRunId == null && queuedInput.acknowledgement.isRefusedTail(received)) return true
         val frame = received.frame
         if (queuedInput.isQueued) {
             if (!frame.isRunScoped()) return false
@@ -66,12 +69,33 @@ internal class QueuedLeaseFrameGate(private val queuedInput: QueuedInputTracker)
  * gate ([QueuedLeaseFrameGate]) can recognise it as foreign.
  */
 internal class InputAcknowledgementLatch {
-    private val resolved = CompletableDeferred<Unit>()
+    // A placement refusal resolves the first request. No request is outstanding during its retry delay.
+    private val attempt = atomic<CompletableDeferred<Unit>?>(CompletableDeferred())
 
-    val isOpen: Boolean get() = resolved.isCompleted
+    // Only the lease's serial collector reads and writes this, between awaitBefore and the frame gate.
+    private var refusedTail: AppServerReceivedFrame? = null
+
+    val isOpen: Boolean get() = attempt.value?.isCompleted == true
 
     fun release() {
-        resolved.complete(Unit)
+        attempt.value?.complete(Unit)
+    }
+
+    /** Wake a terminal already waiting on the refused request. Give the next send its own lost-ack timeout. */
+    suspend fun deferPlacement(waitMs: Long) {
+        attempt.getAndSet(null)?.complete(Unit)
+        try {
+            delay(waitMs.milliseconds)
+        } finally {
+            attempt.value = CompletableDeferred()
+        }
+    }
+
+    /** Keep live activity as evidence. Only a terminal or idle tail without an owned run can be discarded. */
+    fun isRefusedTail(received: AppServerReceivedFrame): Boolean {
+        if (refusedTail !== received) return false
+        val status = (received.frame as? AppServerInboundFrame.UpdateLoopStatus)?.loopStatus ?: return true
+        return status.status == TurnBoundaryGate.LOOP_WAITING_ON_INPUT && status.activeRunIds.isEmpty()
     }
 
     /**
@@ -80,9 +104,13 @@ internal class InputAcknowledgementLatch {
      * turn's own terminal still ends it (the behaviour before acknowledgement existed).
      */
     suspend fun awaitBefore(received: AppServerReceivedFrame, ownership: RunOwnership) {
-        if (isOpen || ownership == RunOwnership.Own) return
-        if (!received.canEndTurn()) return
-        withTimeoutOrNull(PRE_ACK_TERMINAL_WAIT_MS.milliseconds) { resolved.await() } ?: release()
+        refusedTail = null
+        val current = attempt.value
+        if (ownership == RunOwnership.Own || current?.isCompleted == true || !received.canEndTurn()) return
+        if (current != null) {
+            withTimeoutOrNull(PRE_ACK_TERMINAL_WAIT_MS.milliseconds) { current.await() } ?: current.complete(Unit)
+        }
+        if (current == null || current !== attempt.value) refusedTail = received
     }
 
     private fun AppServerReceivedFrame.canEndTurn(): Boolean = when (frame) {

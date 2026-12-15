@@ -4,7 +4,11 @@ import com.letta.mobile.data.controller.extras.CustomIrohMessagingTool
 import com.letta.mobile.data.controller.extras.ExternalToolResult
 import com.letta.mobile.data.controller.extras.IrohCliPaths
 import com.letta.mobile.data.controller.extras.IrohCliSendResult
+import com.letta.mobile.data.controller.extras.identity.ToolCallScope
 import com.letta.mobile.data.controller.extras.messaging.IrohMessageOptions
+import com.letta.mobile.data.controller.extras.verifiedToolCaller
+import com.letta.mobile.data.transport.iroh.HostEndpointAddressStore
+import com.letta.mobile.data.transport.iroh.IrohAgentAddress
 import com.letta.mobile.data.transport.iroh.AgentSendResult
 import com.letta.mobile.data.transport.iroh.IrohAgentMessage
 import kotlinx.coroutines.runBlocking
@@ -26,6 +30,34 @@ class NodeHostAgentMessagingTest {
         deliver = { message, paths -> sent += message to paths; outcome(message) },
         clock = { 1_234L },
     )
+
+    @Test
+    fun embeddedSenderRequiresPublishedAddressAndVerifiedRuntime(@org.junit.jupiter.api.io.TempDir dir: java.io.File) = runBlocking {
+        val book = dir.resolve("agents.kv")
+        val binding = AgentMessagingBinding("", runner { AgentSendResult.Delivered(it.msgId) })
+        fun registry() = binding.embeddedHostTools(emptyList(), book)
+        assertTrue(registry().listAdvertisedTools().isEmpty())
+        book.writeText("host:test=malformed")
+        assertTrue(registry().listAdvertisedTools().isEmpty())
+        HostEndpointAddressStore(book).register(IrohAgentAddress("agent-b", "01".repeat(32)))
+        val local = registry()
+        val tool = CustomIrohMessagingTool.TOOL_NAME
+        assertEquals(listOf(tool), local.listAdvertisedTools().map { it.name })
+        val input = buildJsonObject {
+            put("operation", "send")
+            put("to", "agent-b")
+            put("body", "hello")
+        }
+        assertIs<ExternalToolResult.Error>(local.invoke(tool, input))
+        assertIs<ExternalToolResult.Error>(local.invoke(tool, input, agentId = "agent-a"))
+        assertTrue(sent.isEmpty())
+        val caller = verifiedToolCaller(ToolCallScope("agent-a", "conversation"))
+        assertIs<ExternalToolResult.Success>(local.invoke(tool, input, caller))
+        val (message, paths) = sent.single()
+        assertEquals("agent-a", message.fromAgentId)
+        assertEquals("agent-b", message.toAgentId)
+        assertEquals(book.path, paths.addressStore)
+    }
 
     @Test
     fun windowsOffersTheToolWithNoBinaryAndLinuxOnlyWithOne() {

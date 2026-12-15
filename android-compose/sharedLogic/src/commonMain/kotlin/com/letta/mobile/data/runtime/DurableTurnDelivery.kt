@@ -97,6 +97,12 @@ internal class InputResumption(
     /** The session's restore count now; null without a link. */
     fun epoch(): Long? = sessionLink?.value?.epoch
 
+    /** A placement retry belongs to the original live session, even when a lease can survive a redial. */
+    fun stillLinked(epoch: Long?): Boolean {
+        val link = sessionLink?.value ?: return epoch == null
+        return link is RuntimeSessionLink.Linked && link.epoch == epoch
+    }
+
     /** True once the session is linked again after [epoch], within [graceMs]; false without a link. */
     suspend fun awaitRestoredAfter(epoch: Long?): Boolean {
         val link = sessionLink ?: return false

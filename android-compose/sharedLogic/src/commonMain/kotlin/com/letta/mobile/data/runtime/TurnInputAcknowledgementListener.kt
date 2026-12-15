@@ -2,6 +2,7 @@ package com.letta.mobile.data.runtime
 
 import com.letta.mobile.data.runtime.delivery.InputAcceptance
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 
@@ -15,6 +16,9 @@ data class TurnInputAcknowledgement(
     val disposition: String?,
     val error: String? = null,
 ) {
+    /** Structured placement fields for a relay to return under its own request ID and scope. */
+    internal var placementFields: JsonObject? = null
+
     companion object {
         const val STARTED = "started"
         const val QUEUED = "queued"
@@ -35,6 +39,9 @@ data class TurnInputAcknowledgement(
 class TurnInputAcknowledgementListener(
     private val onAcknowledged: suspend (TurnInputAcknowledgement) -> Unit,
 ) : AbstractCoroutineContextElement(Key) {
+    /** A relay forwards placement hints to the originating client, which owns the one retry budget. */
+    internal var relaysInput: Boolean = false
+
     suspend fun acknowledge(ack: TurnInputAcknowledgement) = onAcknowledged(ack)
 
     companion object Key : CoroutineContext.Key<TurnInputAcknowledgementListener>
@@ -44,6 +51,7 @@ class TurnInputAcknowledgementListener(
 internal fun InputAcceptance.toAcknowledgement(): TurnInputAcknowledgement = when (this) {
     InputAcceptance.Started -> TurnInputAcknowledgement.Started
     InputAcceptance.Queued -> TurnInputAcknowledgement.Queued
+    is InputAcceptance.Rejected -> TurnInputAcknowledgement.rejected(error).also { it.placementFields = placement?.fields }
     is InputAcceptance.Failure -> TurnInputAcknowledgement.rejected(failureReason)
     // The input was sent; only the upstream ack is missing, and the turn runs as it did pre-ack.
     is InputAcceptance.Unacknowledged -> TurnInputAcknowledgement.Started

@@ -73,6 +73,7 @@ internal fun inputAcceptedFrame(
     put("accepted", ack.accepted)
     ack.disposition?.let { put("disposition", it) }
     ack.error?.let { put("error", it) }
+    ack.placementFields?.forEach { (name, value) -> put(name, value) }
 }.toString()
 
 /**
@@ -130,7 +131,7 @@ internal class IrohRelayedTurnProtocol(
     var host: NodeTurnHost? = null
 
     /** Installed around the engine's collect so the engine's acceptance reaches [acknowledge]. */
-    val listener = TurnInputAcknowledgementListener { ack -> acknowledge(ack) }
+    val listener = TurnInputAcknowledgementListener { ack -> acknowledge(ack) }.also { it.relaysInput = true }
 
     /** Answers the input once. Later calls are no-ops, so the first known outcome wins. */
     suspend fun acknowledge(ack: TurnInputAcknowledgement) {

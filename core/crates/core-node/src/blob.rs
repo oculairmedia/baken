@@ -396,7 +396,18 @@ pub(crate) struct BlobHandler<S> {
 #[async_trait]
 impl<S: Store + 'static> StreamHandler for BlobHandler<S> {
     async fn serve(&self, link: StreamLink) {
-        let mut frames = Framed::new(link.stream, frame_codec());
+        let Some(peer) = link.control.remote().node_id().copied() else {
+            return;
+        };
+        self.inner
+            .while_replicating(peer, link.control.as_ref(), self.serve_payload(link.stream))
+            .await;
+    }
+}
+
+impl<S: Store + 'static> BlobHandler<S> {
+    async fn serve_payload(&self, stream: Box<dyn ByteStream>) {
+        let mut frames = Framed::new(stream, frame_codec());
         let inner = &self.inner;
         let served = respond(
             &mut frames,

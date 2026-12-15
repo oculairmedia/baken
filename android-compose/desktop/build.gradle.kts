@@ -948,6 +948,8 @@ val prepareDesktopLettaCodeRuntime = tasks.register<Exec>("prepareDesktopLettaCo
     inputs.file(desktopStageRuntimeScript)
     inputs.file(desktopNodeExtractDir.map { it.file(if (isWindowsHost) "node.exe" else "bin/node") })
     inputs.dir(desktopRuntimeInstallDir)
+    val patches = rootProject.layout.projectDirectory.dir("../scripts/appserver/runtime-patches")
+    inputs.files(patches.file("prepare-desktop.mjs"), patches.file("letta-code-patch-loader.mjs"))
     outputs.dir(desktopBundledRuntimeDir)
     inputs.file(desktopLinuxRuntimeScript)
     if (isWindowsHost) {

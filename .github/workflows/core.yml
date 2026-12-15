@@ -166,6 +166,11 @@ jobs:
         run: |
           ./gradlew :sharedLogic:jvmTest --tests '*BakenCoreMembershipContractTest' --tests '*BakenCoreRuntimeHostTest' --tests '*BakenCoreBridgeTest' \
             "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")"
+      - name: Verify the two headless Iroh identities and the published peer address
+        working-directory: android-compose
+        env:
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
+        run: ./gradlew :iroh-wrapper-cli:test --tests '*WrapperCoreNetworkTest'
       - name: Generated Kotlin bindings match the library
         run: |
           # The shipped Linux library has its symbols stripped, and UniFFI reads its metadata from them:

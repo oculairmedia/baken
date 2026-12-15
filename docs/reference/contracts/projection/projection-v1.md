@@ -33,7 +33,7 @@ store for one agent, with one entry of every kind the live host store holds and 
 | the memfs working tree | node-local, `working_tree`: checked out from refs |
 | `conversations/*/system-prompt.json`, `conversations/*/manifest.json` | node-local, `cache` |
 | `conversations/*/_real-times.json`, `_real-times.jsonl`, `_otid-map.json`, `messages.jsonl.<suffix>` | node-local, `legacy_sidecar` |
-| `approvals.json`, `permissions.json` | node-local, `grants` (X3: re-authorized on the target, never copied) |
+| `approvals.json`, `permissions.json`, `ws-token` | node-local, `grants` (X3: re-authorized on the target, never copied) |
 | `settings.json`, `bindings.json`, `providers/*`, `mods/*` | node-local, `settings` |
 | `runs/*`, `search/*`, `mobile-conversation-cursors/*`, `state.db` (and its `-wal`, `-shm`, `-journal`) | node-local, `runtime` |
 | `.baken-node.lock`, `.shim-server-id`; any segment starting `.trash-`, containing `.bak` or ending `.tmp`; any segment named `.DS_Store`, `Thumbs.db` or `desktop.ini` (operating-system metadata, any case) | node-local, `housekeeping` |
@@ -49,6 +49,7 @@ Why each entry the exporter used to pass over is in its class:
 | Entry | Class | Reason |
 |---|---|---|
 | `approvals.json` | grants | Pending tool approvals and their answers on this node. A move quiesces first (X2), and the target asks again: a grant is never copied (X3). |
+| `ws-token` | grants | The local App Server issues this WebSocket capability at the backend root. Each host keeps its own file through a move. |
 | `permissions.json` | grants | The permission mode and allow rules this node's user granted. Re-authorized on the target (X3). |
 | `meridian/agent-metadata/<agent>.json` | replicated | Agent `metadata` (avatar style, mascot) the App Server drops; it is the agent's own state and moves with it. Any other `meridian/` path is unclassified. |
 | `reflection-settings/<agent>.json` | replicated | The agent's reflection trigger, step count, merge rules and model. It is the agent's own state and moves with it. |
@@ -62,6 +63,12 @@ Why each entry the exporter used to pass over is in its class:
   does not descend into a node-local directory (`runs/`, `search/`, `mobile-conversation-cursors/`, `providers/`,
   `mods/`, a housekeeping name) or a memfs repository, where every path has a class. A directory that no row can match
   below is reported once as `U:<dir>/` and not descended into.
+- A1-2a The backend audit reports one orphan finding, `O:conversations/<dir>/`, for a default conversation
+  whose agent record is absent, or a named conversation whose record is missing, unreadable or lacks a
+  resolvable owner. An explicit `agent_free: true` with no agent is valid and stays local. The audit fails
+  on orphans even when there are no agent records. It never deletes files or assigns them to another agent.
+  Orphans have no owning checkpoint and do not block moves of unrelated agents. Each scan resolves ownership
+  afresh, so a repaired conversation returns to its owning projection.
 - A1-3 The two per-agent settings files belong to the agent their name encodes; a subagent's belong to its tree agent's
   log, as its record does (P-5). Install refuses a log that carries a settings file whose owner is not an agent of the
   log's tree (A1-11), so one agent's log can never replace another agent's settings.
