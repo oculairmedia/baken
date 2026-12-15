@@ -86,20 +86,27 @@ class TeleportContractFixturesTest {
 
     @Test
     fun theNodesAnswersAreTheBakenFixtureCases() = runTest {
-        val responder = TeleportResponder(executor = null)
+        val unsupported = TeleportResponder(executor = null)
         val answered = TeleportFixture.UPSTREAM.flatMap { TeleportContract.cases(it) }
             .filter { requireNotNull(it.text("name")).startsWith("baken-") }
 
         assertEquals(
-            setOf(TeleportCase.PROBE_UNSUPPORTED.caseName, TeleportCase.READY_REFUSED.caseName),
+            setOf(TeleportCase.PROBE_UNSUPPORTED.caseName, TeleportCase.READY_REFUSED.caseName, TeleportCase.READY_BUSY.caseName),
             answered.map { it.text("name") }.toSet(),
         )
         for (case in answered) {
             val command = TeleportWire.decodeCommand(TeleportContract.answered(case).toString())
+            val responder = if (case.text("name") == TeleportCase.READY_BUSY.caseName) {
+                val executor = TeleportResponderTest.LedgerExecutor(command.runtime, TeleportGuarantees(true, true, true))
+                executor.active.add(command.runtime.copy(conversationId = "another-conversation"))
+                TeleportResponder(executor)
+            } else {
+                unsupported
+            }
             assertEquals(case.getValue("frame"), TeleportWire.encodeFrame(responder.answer(command)!!), case.text("name"))
         }
         val failed = TeleportWire.decodeCommand(TeleportContract.frame(TeleportCase.FAILED_WITH_REQUEST_ID).toString())
-        assertNull(responder.answer(failed), "a node with no executor knows no teleport, so nothing is acknowledged")
+        assertNull(unsupported.answer(failed), "a node with no executor knows no teleport, so nothing is acknowledged")
     }
 
     @Test

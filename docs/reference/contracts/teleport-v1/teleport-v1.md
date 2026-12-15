@@ -1,6 +1,6 @@
 # Teleport v1: letta-code's `teleport_*` wire on Baken nodes, backed by the epoch-fenced move
 
-Status: **proposed; review gate (Emmanuel) before S2 builds on it.** Stage S0. S1 (this contract's first
+Status: **Decisions 1–8 confirmed on 2026-12-15.** S1 (this contract's first
 implementation) makes every node answer `teleport_probe`, `teleport_request` and `teleport_failed` truthfully. S2 adds a
 same-host loopback teleport between two runtimes, S3 node to node over the core's move, S4 the target picker.
 
@@ -114,7 +114,7 @@ their own store, so what must be present and verified on the target is defined h
   and they stay readable from the source's replica. Workspace files, processes, credentials and installed tools never
   move.
 - **B-3 Related closure.** Breadth-first from the teleported conversation over session-tree child edges, depth at most
-  3; a deeper descendant is left out and the manifest says `truncated: true`. Linked agents (explicit links from the
+  3. A deeper descendant is left out. The manifest records `truncated: true` and the picker shows the truncation. Linked agents (explicit links from the
   conversation) are added at depth 1 and not expanded.
 - **B-4 Bundle manifest.** Written by the source into its handoff entry (H-1) at the quiesce point and verified by the
   target before the commit point, in addition to placement v1's own verify (B-6); the target compares every listed hash
@@ -138,11 +138,11 @@ their own store, so what must be present and verified on the target is defined h
   `message_count` and `last_message_id` are informative and never compared.
 - **B-5 Running subagents.** A subagent of the closure that is still running is part of the drain (P-32): it finishes
   where it runs, before the checkpoint and within the quiesce timeout, and the manifest records its conversation as that
-  run left it. It never runs while the teleport moves the writer. If the person chose "stop the turn and move", its
-  holder stops it like the parent's turn; what it produced so far stays in its conversation (nothing is discarded) and
-  is in the bundle.
+  run left it. If it is still running at the deadline, abort the move before the checkpoint. A teleport never
+  silently stops, abandons or restarts the subagent.
 - **B-6 One writer per agent.** Placement is per agent, so teleporting conversation C moves the agent's writer for every
-  conversation it has: the move's epoch bump is the agent's. Placement v1's verify therefore runs unchanged: P-33
+  conversation it has. Before confirmation, show that all conversations of the agent will run on the target.
+  The move increments the agent's epoch. Placement v1's verify therefore runs unchanged. P-33
   compares the agent's whole checkpoint manifest and refs, which is what P5 and I-5 rest on. The bundle manifest is
   verified in addition: it adds what the agent's checkpoint does not cover, the related agents' parts (B-7), and repeats
   C and the memory tree, which the checkpoint covers too. After the commit, new turns of every conversation of the agent
@@ -162,9 +162,9 @@ their own store, so what must be present and verified on the target is defined h
 | Teleport step | Source node does | Placement v1 | On failure |
 | --- | --- | --- | --- |
 | `teleport_probe` | evaluates section 7 for the probed scope and answers `teleport_probe_response`; no side effect | P-3 (may append), P-30 preconditions | n/a |
-| `teleport_request {target}` | looks the key up first (L-2): a known key gets its outcome and nothing else happens. Otherwise resolves `target.device_id` to a member (section 6), or takes the loopback path when it is the node's own id (A-5) | P-30 `move_request` | refusal: `teleport_ready {success: false, error}`; nothing is recorded (L-1) |
+| `teleport_request {target}` | checks authorization (T-4), then looks up the key (L-2). A known key gets its original outcome. For a fresh key check scope support and sibling activity (T-7) before resolving `target.device_id` to a member (section 6), or takes the loopback path when it is the node's own id (A-5) | P-30 `move_request` | refusal: `teleport_ready {success: false, error}`; nothing is recorded (L-1) |
 | | asks the target to prepare | P-31 `prepare` / `prepared` | each P-31 refusal reason becomes the `error` text; epoch unchanged, nothing recorded |
-| | sets the agent's gate `moving`: new inputs for every conversation of the agent are refused (P-3), and every active turn of the agent drains. C's turn drains through its runtime: the node sends it `teleport_request`, the runtime claims at a turn boundary (U-4), and its `teleport_ready.continuation` is kept. A turn of another conversation of the agent runs to its end. A running subagent of the closure finishes (B-5). Then the node appends the handoff entry H-1 (section 5.1) and, right after it, the checkpoint | P-32 quiesce, checkpoint | quiesce timeout: `teleport_failed` to its runtime (U-6), gate reopened, outcome entry H-2, `teleport_ready {success: false}` to the client |
+| | sets the agent's gate `moving`: new inputs for every conversation of the agent are refused (P-3), and every active turn of the agent drains. C's turn drains through its runtime: the node sends it `teleport_request`, the runtime claims at a turn boundary (U-4), and its `teleport_ready.continuation` is kept. A sibling turn admitted between T-7 and gate closure drains under P-32. A running subagent of the closure finishes (B-5). Then the node appends the handoff entry H-1 (section 5.1) and, right after it, the checkpoint | P-32 quiesce, checkpoint | quiesce timeout: `teleport_failed` to its runtime (U-6), gate reopened, outcome entry H-2, `teleport_ready {success: false}` to the client |
 | | streams the tail; the target, complete up to the checkpoint, materializes the agent into staging and verifies its whole checkpoint manifest and refs, unchanged, and in addition the bundle manifest it reads from H-1, fetching the related agents' logs it lacks up to their `log_seq` | P-33 top-up, verify | `verify_failed` (a mismatch in either manifest, or a related part it cannot fetch): as above; the source keeps placement, no epoch bump |
 | | appends the seal | P-34 commit point | after the seal nothing aborts |
 | | the target opens the epoch, reads H-1 from its replica of the log, sends its runtime `runtime_start {teleport_id}` and then an `input` whose payload is H-1's `continue`, byte for byte (`teleport_continue {source, continuation}`) | P-35 open | the target retries from H-1 (P-35 is idempotent, U-5 admits once) |
@@ -225,7 +225,8 @@ replay and the failure path on one host.
   `letta teleport list`) is the membership's active members with `node.execute` and `store`, other than the holder.
 - **A-5 Loopback.** `target.device_id` equal to the holder's own node id asks for the loopback of section 5, the one
   request P-30's "the target is another node" rule does not refuse. A node runs it only when it has a second runtime
-  process for the conversation; otherwise it answers T-1's refusal.
+  process for the conversation. Otherwise it answers with the T-1 refusal. Since the probe has no target field,
+  the target list must mark only the local route as supported when only a loopback executor is available.
 
 ## 7. The probe's truth table (S1)
 
@@ -235,10 +236,11 @@ A node answers for the scope it is asked about, from what is installed and true 
 | --- | --- | --- | --- | --- |
 | No teleport executor is installed on this node (every node at S1) | `false` | `false` | `false` | `false` |
 | An executor is installed but cannot teleport this scope (for example this node is not the agent's holder) | `false` | `false` | `false` | `false` |
+| The executor holds this scope but another conversation of this agent is busy (T-7) | `false` | `false` | `false` | `false` |
 | The executor can teleport this scope | `true` | what it guarantees | what it guarantees | what it guarantees |
 
-- **T-1** A `teleport_request` whose key the executor does not know (L-2) and whose scope it cannot teleport (the probe
-  for that scope would say unsupported) is answered `teleport_ready {success: false, active_turn: false,
+- **T-1** If the key is unknown (L-2) and no installed executor can serve this scope, answer
+  `teleport_ready {success: false, active_turn: false,
   client_preferences: {}, error}` with `error` = `Teleport is not supported on this node` (fixture case
   `baken-refused-unsupported`). A known key is answered from the ledger first, even when the node can no longer teleport
   the scope: after a committed move the source is no longer the holder, and during one its gate is `moving`.
@@ -249,7 +251,7 @@ A node answers for the scope it is asked about, from what is installed and true 
 - **T-4 Authorization.** `teleport_probe` needs `chat.read`. `teleport_request` and `teleport_failed` need `admin.full`:
   a teleport moves the agent's writer for every conversation it has (B-6), so a per-conversation grant such as
   `conversation.manage`, which the chat role a scanned phone invite gets holds, must not gate it. A dedicated
-  agent-level capability is section 12 Q4. All three frames name an agent and a conversation under `runtime`, so the
+  agent-level capability would require separate review. All three frames name an agent and a conversation under `runtime`, so the
   peer's agent scope and the conversation-owner check apply first, before any side effect, as for `runtime_start`.
 - **T-5** A frame whose `runtime` names no agent (`agent_id` absent or `null`: an agent-free conversation) does not fit
   upstream's `RuntimeScope<string>`, and there is no placement to move: it is answered as a malformed frame (T-6) and
@@ -257,6 +259,14 @@ A node answers for the scope it is asked about, from what is installed and true 
 - **T-6** A teleport frame that does not fit its declaration is answered `{type: "error", request_id, message:
   "invalid <type>"}`, with the frame's `request_id` whenever one can be read, so the client can match the answer to its
   request. The answer never quotes the frame.
+
+- **T-7 Busy sibling.** For an authorized, otherwise supported scope, check for an in-flight turn in any other
+  conversation of the same agent. The probe clears all four flags and carries no reason field. For a fresh key,
+  immediately return `teleport_ready` with `success: false`, `active_turn: false`, `client_preferences: {}` and
+  `error: "Another conversation of this agent has a turn in progress"`. Do not reveal the other conversation's
+  identity or content. Do not prepare a target, change the gate or record an outcome. The same key can be tried
+  again after the other turn finishes. Replays still follow L-2 first. Work on the requested conversation drains
+  normally. This preflight does not replace the admission fence, quiesce or timeout in P-32.
 
 ## 8. Level 1, act remotely (decision of 2026-12-04): shares identity, not this wire
 
@@ -267,10 +277,7 @@ Both levels share: the target identity of section 6; capabilities advertised by 
 and a client-act grant), negotiated rather than inferred from versions; permissions that only narrow across nodes;
 idempotency keys namespaced by the calling node.
 
-The 2026-12-04 decision puts level 1's call surface in S0: how a target advertises execute, store and client-act, the
-tool-targeting request and its response with narrowing-only permissions, and the idempotency key namespaced by the
-calling node. **This contract does not specify it.** It defers level 1 to its own contract, reviewed before level 1 is
-built, and section 12 Q5 asks Emmanuel to accept or refuse that deferral.
+The remote action contract requires its own review before implementation.
 
 ## 9. Invariants
 
@@ -301,7 +308,8 @@ built, and section 12 Q5 asks Emmanuel to accept or refuse that deferral.
 | Drain: an input accepted during the quiesce is delivered on the target exactly once | S2 |
 | Idempotency: a duplicate `teleport_request` with the same teleport id yields one move; a replay during the move attaches and one after it gets the recorded outcome | S2/S3 |
 | Approval carry-over: a pending approval survives and is not auto-approved | S2 |
-| Quiesce: a turn running in another conversation of the agent ends before the checkpoint; inputs during `moving` are refused; a pending approval in another conversation surfaces on the target | S3 |
+| Refuse a fresh key while a sibling runs, preserve replay and allow a retry after the sibling finishes | S1 |
+| Quiesce: a sibling admitted in the race before gate closure ends before the checkpoint; inputs during `moving` are refused; a pending approval in another conversation surfaces on the target | S3 |
 | Handoff: the target continues from the H-1 in its replica, and a P-35 retry sends the same bytes and is admitted once | S3 |
 | Verify mismatch: a mismatch in the checkpoint manifest or the bundle manifest ends in `teleport_ready {success: false}`, the source keeps placement, no epoch bump, and H-2 records it | S3 |
 | Bundle: teleporting C carries C, the memfs tree at HEAD and C's subagent children; the agent's other conversations are absent from the bundle and still readable from the source | S3 |
@@ -317,25 +325,13 @@ built, and section 12 Q5 asks Emmanuel to accept or refuse that deferral.
 | D-4 | `teleport_ready` comes from the source runtime when it releases | the node replies only after the target's open | the client must not reattach to a target that has not taken over |
 | D-5 | the runtime keeps an outcome for 5 minutes (U-7) | the agent's log keeps it as long as the log (L-3) | a client that reconnects after a 10-minute top-up must still learn the outcome |
 
-## 12. Questions for the review
+## 12. Confirmed decisions
 
-1. B-6 and B-2: teleporting one conversation moves the agent's writer for all of its conversations, so placement v1's
-   full verify still runs and the target must hold the agent's whole log (as a replica normally does). Teleport
-   transfers nothing extra for the other conversations, which is how this contract reads "you would not need to bring
-   every single conversation". Narrowing the verify to the bundle would need per-conversation writers, which breaks one
-   writer per agent.
-2. B-5: running subagents finish before the checkpoint (part of the drain) rather than being moved mid-run.
-3. B-3: closure depth 3, linked agents not expanded.
-4. T-4: a teleport is an agent-wide placement move, so whoever may send `teleport_request` can move the home of every
-   conversation of that agent. v1 gates `teleport_request` and `teleport_failed` with `admin.full`, which no pairing role
-   holds but admin. The alternative is a new `agent.move` capability granted to the desktop role, and never to the chat
-   role a scanned phone invite gets. Which one?
-5. Section 8: the 2026-12-04 decision puts level 1's call surface (capability advertisement including client-act, the
-   tool-targeting request and response, the namespaced idempotency key) in S0. This contract defers it to its own
-   contract, reviewed before level 1 is built (level 1 still ships first). Accept the deferral, or should S0 hold it?
-6. B-7: related agents keep their own placement and the target holds verified replicas of their parts, rather than every
-   related agent moving with the teleport as its own epoch-fenced move.
-7. P-32 (section 5): the quiesce waits for active turns in every conversation of the agent, rather than refusing the
-   probe and the request while another conversation has a turn running.
-8. L-3: outcomes are kept as long as the agent's log (they are small and never compacted) rather than for a window like
-   upstream's 5 minutes.
+1. The picker discloses the agent-wide transfer before the user commits it. The whole checkpoint remains required.
+2. Running subagents finish before the checkpoint. A timeout fails the move.
+3. Traverse at most three child levels, disclose truncation and never follow a linked agent recursively.
+4. Keep `chat.read` for probes and `admin.full` for requests and failure reports, with the scope checks in T-4.
+5. Review remote actions separately before implementation.
+6. Related writers stay in place. Verify their referenced replicas before the seal.
+7. Refuse a fresh teleport immediately while a different conversation of this agent is busy (T-7).
+8. Retain outcomes for the lifetime of the agent's log, including across redials and restarts.
