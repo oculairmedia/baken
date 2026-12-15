@@ -32,7 +32,7 @@ use thiserror::Error;
 
 pub use divergence::diff_lines;
 pub use exporter::{Blocked, ExportBatch, PART_BYTES, StoreExporter};
-pub use git::{GitBackend, GitError, Head, NodeGitConfig, RepoRefs};
+pub use git::{GitBackend, GitError, Head, NodeGitConfig, ObjectWalk, RepoRefs};
 pub use gitoxide::Gitoxide;
 pub use materialize::{Materialized, Materializer, Mismatch};
 pub use watch::{BackendWatcher, Change};

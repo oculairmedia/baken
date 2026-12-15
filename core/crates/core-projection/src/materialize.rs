@@ -1,4 +1,4 @@
-//! The materializer (C1 Â§6.2): rebuild an agent's letta-code files from the canonical line, on
+//! The materializer (C1 §6.2): rebuild an agent's letta-code files from the canonical line, on
 //! becoming holder and in a move's verify step.
 //!
 //! 1. Fold the payloads in seq order (offset-checked appends, old-oid-checked refs; paths off the
