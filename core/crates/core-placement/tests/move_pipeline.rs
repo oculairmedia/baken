@@ -923,6 +923,42 @@ fn a_peer_abort_during_the_seal_write_does_not_drop_a_durable_commit() {
     assert!(source.committed());
 }
 
+#[test]
+fn only_a_confirmed_local_failure_reopens_a_sealing_source() {
+    let (mut source, _) = source_sealing();
+    for event in [
+        SourceEvent::Refused("late".into()),
+        SourceEvent::VerifyFailed,
+        SourceEvent::Tick,
+    ] {
+        assert!(source.handle(&event, 600_000).is_empty());
+        assert!(matches!(source.phase(), SourcePhase::Sealing { .. }));
+    }
+    assert_eq!(
+        source.handle(&SourceEvent::CheckpointFailed, 600_001),
+        vec![
+            SourceAction::SendAbort(AbortReason::CheckpointFailed),
+            SourceAction::GateReopen,
+        ]
+    );
+    assert!(!source.committed());
+}
+
+#[test]
+fn a_late_checkpoint_failure_cannot_undo_the_commit() {
+    let (mut source, _) = source_sealing();
+    source.handle(&SourceEvent::SealWritten(pos(5, 5)), 600);
+    assert!(
+        source
+            .handle(&SourceEvent::CheckpointFailed, 601)
+            .is_empty()
+    );
+    assert!(source.committed());
+    assert!(source.handle(&SourceEvent::HigherEpochSeen, 602).is_empty());
+    assert_eq!(source.phase(), &SourcePhase::Done);
+    assert!(source.committed());
+}
+
 /// Drives a fresh source to `Checkpointing` (the checkpoint write is in flight).
 fn source_checkpointing() -> MoveSource {
     let (mut source, _) = MoveSource::start(
