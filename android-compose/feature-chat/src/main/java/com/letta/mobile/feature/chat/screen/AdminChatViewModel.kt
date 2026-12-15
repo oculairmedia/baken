@@ -766,7 +766,11 @@ internal class AdminChatViewModel @Inject constructor(
             if (!force && sameSelection && !fresh) {
                 return
             }
-            val retained = openingPresentation(_pagingPresentation.value, conversationId)
+            val retained = com.letta.mobile.ui.chat.surface.timeline.retainOpeningPresentation(
+                _pagingPresentation.value,
+                canonicalRoute?.first,
+                conversationId,
+            )
             // The old lease remains visible until replacement, but must not outlive this handoff.
             val retainedJob = canonicalPresentationJob.takeIf { retained != null }
             if (retained == null) stopTimelineObserverLocked()
@@ -800,7 +804,6 @@ internal class AdminChatViewModel @Inject constructor(
                         if (canonicalRoute != route) return@launch
                         bindActiveTurn(presentation, conversationId)
                         presentation.hasBoundRoute = true
-                        presentation.conversationId = conversationId
                         presentation.routeTarget = target
                         presentation.viewport = if (target == null) viewport else null
                         presentation.saveViewport = { if (_pagingPresentation.value === presentation) canonicalViewports[conversationId] = it }
