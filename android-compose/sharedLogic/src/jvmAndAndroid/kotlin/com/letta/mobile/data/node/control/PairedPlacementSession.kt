@@ -23,26 +23,41 @@ internal class PairedPlacementSession private constructor(
     private val generation: Long,
 ) {
     /**
-     * Confirm the holder against one independently selected session. Neither a refusal nor
-     * an unknown holder authorizes dialing another endpoint. No placement is cached.
+     * Confirm an independent candidate, then ask the original source once more on its pinned handle.
+     * The last read catches a changed source or lost grant during the candidate read. It cannot make
+     * two hosts atomic. A failed check ends this lookup without redial, retry or a cached result.
      */
     suspend fun verifiedHolder(agent: AgentId, candidate: PairedPlacementSession): PairedPlacementSession? {
-        if (agent.value.isBlank() || !independentOf(candidate) || !bothCurrent(candidate)) return null
-        val expected = placement(agent)?.redirectedEpoch(agent) ?: return null
-        if (!bothCurrent(candidate)) return null
-        val destination = candidate.placement(agent)
-        return candidate.takeIf { destination?.confirmsHolder(agent, expected) == true && bothCurrent(it) }
+        if (agent.value.isBlank() || !independentOf(candidate)) return null
+        val source = readWhileCurrent(agent, candidate) ?: return null
+        val expected = source.redirectedEpoch(agent) ?: return null
+        return candidate.takeIf {
+            it.readWhileCurrent(agent, this)?.confirmsHolder(agent, expected) == true &&
+                readWhileCurrent(agent, it)?.reaffirmsRedirect(agent, source) == true
+        }
     }
 
     private fun independentOf(other: PairedPlacementSession): Boolean =
         endpoint != other.endpoint && transport !== other.transport && handle !== other.handle
 
-    private suspend fun bothCurrent(other: PairedPlacementSession): Boolean = isCurrent() && other.isCurrent()
+    private suspend fun readWhileCurrent(agent: AgentId, other: PairedPlacementSession): PlacementResponse? {
+        if (!bothCurrent(other)) return null
+        return placement(agent)?.takeIf { bothCurrent(other) }
+    }
+
+    private suspend fun bothCurrent(other: PairedPlacementSession): Boolean {
+        if (!ownsReadyHandle() || !other.ownsReadyHandle()) return false
+        return stillBound() && other.stillBound()
+    }
 
     /** A reconnect can reuse the endpoint, session label and even the transport. */
-    suspend fun isCurrent(): Boolean =
-        transport.readyHandle.first() === handle && handle.isConnectionAlive &&
-            transport.frameCollectorConnectionGeneration == generation && transport.hostNodeId == endpoint.value
+    suspend fun isCurrent(): Boolean = ownsReadyHandle() && stillBound()
+
+    private suspend fun ownsReadyHandle(): Boolean = transport.readyHandle.first() === handle
+
+    private fun stillBound(): Boolean =
+        handle.isConnectionAlive && transport.frameCollectorConnectionGeneration == generation &&
+            transport.hostNodeId == endpoint.value
 
     private suspend fun placement(agent: AgentId): PlacementResponse? = runCatchingCancellable {
         // The channel-wide RPC executor can redial and retry on another handle. This request must not.
