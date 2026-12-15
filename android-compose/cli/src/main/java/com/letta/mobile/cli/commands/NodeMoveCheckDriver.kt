@@ -20,6 +20,20 @@ internal data class MoveReceipt(
     val parity: String,
 )
 
+/** One endpoint lifetime. A restart invalidates a measurement even when its total has already caught up. */
+internal class MoveCounter(val node: String, private val generation: String, private val sent: ULong) {
+    fun difference(end: MoveCounter): JsonObject {
+        check(node == end.node && generation == end.generation)
+        check(end.sent > sent)
+        return buildJsonObject {
+            put("node_id", node)
+            put("start", sent.toString())
+            put("end", end.sent.toString())
+            put("delta", (end.sent - sent).toString())
+        }
+    }
+}
+
 internal data class Scratch(val agent: String, val conversation: String, val name: String)
 
 internal data class Replica(
@@ -35,6 +49,7 @@ internal data class Ownership(val holder: String, val epoch: Long)
 
 internal interface MoveHost {
     suspend fun receipt(): MoveReceipt
+    suspend fun counter(): MoveCounter
     suspend fun createAgent(): Scratch
     suspend fun createConversation(scratch: Scratch): String
     suspend fun adopt(scratch: Scratch): Ownership
@@ -61,6 +76,8 @@ internal class MoveCheckDriver(
     private val memory = token()
     private lateinit var source: MoveReceipt
     private lateinit var target: MoveReceipt
+    private lateinit var startA: MoveCounter
+    private lateinit var startB: MoveCounter
     private lateinit var scratch: Scratch
     private var holder = a
     private var epoch = -1L
@@ -74,7 +91,7 @@ internal class MoveCheckDriver(
             withContext(NonCancellable) {
                 report.cleanup {
                     if (transferAttempted) recoverHolder()
-                    cleanup()
+                    deleteScratch()
                 }
             }
         }
@@ -102,6 +119,9 @@ internal class MoveCheckDriver(
         val ids = setOf(source.id, target.id)
         check(ids.size == 2 && source.constellation == target.constellation)
         check(source.eligible.containsAll(ids) && target.eligible.containsAll(ids))
+        startA = a.counter()
+        startB = b.counter()
+        check(startA.node == source.id && startB.node == target.id)
         return buildJsonObject {
             put("a", source.id)
             put("b", target.id)
@@ -252,9 +272,16 @@ internal class MoveCheckDriver(
         return JsonObject(files + logs)
     }
 
-    private suspend fun cleanup(): JsonObject {
+    private suspend fun deleteScratch() {
         holder.delete(scratch)
         deleted = true
+    }
+
+    private suspend fun cleanup(): JsonObject {
+        deleteScratch()
+        val sentA = startA.difference(a.counter())
+        val sentB = startB.difference(b.counter())
+        report.recordTraffic(sentA, sentB)
         return buildJsonObject { put("deleted", true) }
     }
 

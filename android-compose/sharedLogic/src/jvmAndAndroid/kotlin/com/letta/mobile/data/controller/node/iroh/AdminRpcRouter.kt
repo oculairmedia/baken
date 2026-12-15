@@ -104,6 +104,9 @@ class AdminRpcRouter(
     private val handlers = mutableMapOf<String, suspend (JsonObject?, AdminRpcRequestContext) -> JsonElement>()
     private val streamedHandlers = mutableMapOf<String, AdminRpcStreamedHandler>()
 
+    /** The host control binding checks the live administrator and samples the running core on each call. */
+    internal var moveCheckCounters: (suspend (AdminRpcRequestContext) -> JsonObject)? = null
+
     /**
      * The agent that owns a conversation, from the host's own records (never from request parameters): given the
      * conversation id a request names, the owner, or null when the host cannot say. Null denies an

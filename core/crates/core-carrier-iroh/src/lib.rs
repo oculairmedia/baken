@@ -31,13 +31,16 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use core_carrier::{
-    Carrier, CarrierError, DialedLink, NodeAddr, Protocols, StreamLink, VerifiedPeer,
+    Carrier, CarrierError, DialedLink, EndpointCounters, NodeAddr, Protocols, StreamLink,
+    VerifiedPeer,
 };
 use core_proto::NodeId;
 use iroh::endpoint::{ConnectError, ConnectingError, PortmapperConfig, presets};
+use iroh::metrics::SocketMetrics;
 use iroh::protocol::Router;
 use iroh::{Endpoint, EndpointAddr, PublicKey, RelayMode, RelayUrl, SecretKey};
 use thiserror::Error;
+use uuid::Uuid;
 
 pub use link::closure_of;
 
@@ -114,6 +117,7 @@ pub enum IrohCarrierError {
 #[derive(Debug)]
 pub struct IrohNode {
     endpoint: Endpoint,
+    startup_id: Uuid,
     router: Router,
 }
 
@@ -133,6 +137,7 @@ impl IrohNode {
         }
         Ok(Self {
             endpoint,
+            startup_id: Uuid::new_v4(),
             router: router.spawn(),
         })
     }
@@ -168,6 +173,7 @@ impl IrohNode {
     pub fn carrier(&self) -> IrohCarrier {
         IrohCarrier {
             endpoint: self.endpoint.clone(),
+            startup_id: self.startup_id,
         }
     }
 
@@ -219,12 +225,31 @@ async fn bind_endpoint(
 #[derive(Clone, Debug)]
 pub struct IrohCarrier {
     endpoint: Endpoint,
+    startup_id: Uuid,
+}
+
+// Iroh counts datagrams across all connections and protocols, including
+// retransmissions. Relay submissions are counted before delivery.
+fn sent_bytes(socket: &SocketMetrics) -> Option<u64> {
+    socket
+        .send_ipv4
+        .get()
+        .checked_add(socket.send_ipv6.get())?
+        .checked_add(socket.send_relay.get())
 }
 
 #[async_trait]
 impl Carrier for IrohCarrier {
     fn local(&self) -> VerifiedPeer {
         VerifiedPeer::Node(node_id(self.endpoint.id()))
+    }
+
+    fn endpoint_counters(&self) -> Option<EndpointCounters> {
+        Some(EndpointCounters {
+            node_id: node_id(self.endpoint.id()),
+            startup_id: self.startup_id.to_string(),
+            bytes_sent: sent_bytes(&self.endpoint.metrics().socket)?,
+        })
     }
 
     async fn dial(&self, target: &NodeAddr, alpn: &[u8]) -> Result<DialedLink, CarrierError> {
@@ -331,7 +356,19 @@ mod debug_redaction_tests {
 mod bind_endpoint_tests {
     use core_carrier::Protocols;
 
-    use super::{IrohConfig, NO_RELAYS, bind_endpoint};
+    use super::{IrohConfig, NO_RELAYS, bind_endpoint, sent_bytes};
+
+    #[test]
+    fn sent_totals_include_both_ip_families_and_relays_without_wrapping() {
+        let socket = iroh::metrics::EndpointMetrics::default().socket;
+        assert_eq!(sent_bytes(&socket), Some(0));
+        socket.send_ipv4.inc_by(3);
+        socket.send_ipv6.inc_by(5);
+        socket.send_relay.inc_by(7);
+        assert_eq!(sent_bytes(&socket), Some(15));
+        socket.send_relay.inc_by(u64::MAX - 7);
+        assert_eq!(sent_bytes(&socket), None);
+    }
 
     fn config(bind: &str, relays: &[&str]) -> IrohConfig {
         IrohConfig {

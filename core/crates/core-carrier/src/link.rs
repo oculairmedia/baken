@@ -6,14 +6,32 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use core_proto::NodeId;
 
 use crate::{AppClose, CarrierError, Frame, Lane, LinkClosure, NodeAddr, StreamLink, VerifiedPeer};
+
+/// Cumulative outbound transport bytes for one binding of a node's endpoint.
+/// Compare samples only when both identities match and the count did not decrease.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EndpointCounters {
+    /// Identity of the bound endpoint.
+    pub node_id: NodeId,
+    /// Opaque generation shared by every carrier for this binding.
+    pub startup_id: String,
+    /// Datagram bytes submitted by this endpoint, including relay traffic.
+    pub bytes_sent: u64,
+}
 
 /// Dials nodes. One carrier per local endpoint; its dials all carry the endpoint's identity.
 #[async_trait]
 pub trait Carrier: Send + Sync {
     /// The identity this carrier's links prove to the nodes it dials.
     fn local(&self) -> VerifiedPeer;
+
+    /// Local accounting for this binding, or none when the transport cannot measure it.
+    fn endpoint_counters(&self) -> Option<EndpointCounters> {
+        None
+    }
 
     /// Opens a link to `target` for the protocol `alpn`.
     ///

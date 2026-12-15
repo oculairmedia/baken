@@ -19,8 +19,14 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+
+private val CORE_NODE_ID = Regex("[0-9a-f]{64}")
+private val STARTUP_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
 /** Host routes for unscoped admin pairings only. Resolve the running core afresh on every call. */
 internal class NodeControlMethods(
@@ -33,6 +39,7 @@ internal class NodeControlMethods(
     private val moves = MoveRequests<CoreNodeHandle, MoveResponse>(scope)
 
     fun install(router: AdminRpcRouter) {
+        router.moveCheckCounters = ::moveCheckCounters
         router.registerScoped(IrohPeerCapabilities.NODE_PLACEMENT_GET) { params, context ->
             serve(context) { node ->
                 val id = agent(params)
@@ -51,6 +58,27 @@ internal class NodeControlMethods(
                 val request = decode<MoveRequest>(params)
                 if (request.agentId.isBlank()) adminError("invalid_params")
                 moves.join(node, request) { move(node, request, context) }
+            }
+        }
+    }
+
+    private suspend fun moveCheckCounters(context: AdminRpcRequestContext): JsonObject {
+        context.requireAdmin()
+        val node = current()?.takeIf { it.isRunning } ?: adminError("core_off")
+        val sample = try {
+            node.info().endpointCounters
+        } catch (_: CoreException) {
+            null
+        }
+        requireCurrent(node, context)
+        if (sample == null || !CORE_NODE_ID.matches(sample.nodeId) || !STARTUP_ID.matches(sample.startupId)) {
+            adminError("core_off")
+        }
+        return buildJsonObject {
+            putJsonObject("move_check") {
+                put("core_node_id", sample.nodeId)
+                put("startup_id", sample.startupId)
+                put("bytes_sent", sample.bytesSent.toString())
             }
         }
     }

@@ -4,7 +4,9 @@
 use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
-use core_carrier::{Carrier, CarrierError, DialedLink, NodeAddr, StreamLink, VerifiedPeer};
+use core_carrier::{
+    Carrier, CarrierError, DialedLink, EndpointCounters, NodeAddr, StreamLink, VerifiedPeer,
+};
 use core_carrier_iroh::IrohCarrier;
 use core_proto::NodeId;
 
@@ -78,6 +80,10 @@ impl LateCarrier {
 impl Carrier for LateCarrier {
     fn local(&self) -> VerifiedPeer {
         VerifiedPeer::Node(self.id)
+    }
+
+    fn endpoint_counters(&self) -> Option<EndpointCounters> {
+        self.carrier.get()?.endpoint_counters()
     }
 
     async fn dial(&self, target: &NodeAddr, alpn: &[u8]) -> Result<DialedLink, CarrierError> {
