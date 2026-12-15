@@ -15,6 +15,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,10 +97,11 @@ fun ProviderSignInDialog(state: ProviderSignInState, actions: ProviderSignInActi
         openUrl = { url -> runCatching { uriHandler.openUri(url) } },
         copy = { text -> scope.launch { clipboard.writePlainText(text) } },
     )
-    val finished = state is ProviderSignInState.Connected || state is ProviderSignInState.Failed
+    val connected = state is ProviderSignInState.Connected
+    val finished = connected || state is ProviderSignInState.Failed
     val buttons = LettaPaneButtons(
         confirm = signInConfirm(state, actions),
-        dismiss = LettaPaneButton(
+        dismiss = if (connected) null else LettaPaneButton(
             label = if (finished) ModelControlStrings.CLOSE else ModelControlStrings.CANCEL,
             onClick = actions.onClose,
             enabled = state !is ProviderSignInState.Connecting,
@@ -107,7 +109,7 @@ fun ProviderSignInDialog(state: ProviderSignInState, actions: ProviderSignInActi
         ),
     )
     val spec = LettaAlertSpec(
-        title = provider.signInTitle,
+        title = if (connected) "${provider.displayName} is connected" else provider.signInTitle,
         buttons = buttons,
         kind = LettaPaneKind.Dialog,
         icon = provider.logoOrNull() ?: LettaIcons.AccountCircle,
@@ -115,7 +117,10 @@ fun ProviderSignInDialog(state: ProviderSignInState, actions: ProviderSignInActi
         purpose = PanePurpose.Form,
     )
     // A stray tap outside or Back must not drop a running sign-in; Cancel does that explicitly.
-    LettaAlertPane(spec, onDismiss = { if (finished) actions.onClose() }) { SignInBody(state, actions, platform) }
+    // Replace the form and its focus state together when the result replaces the code field.
+    key(provider.id, finished) {
+        LettaAlertPane(spec, onDismiss = { if (finished) actions.onClose() }) { SignInBody(state, actions, platform) }
+    }
 }
 
 /** The browser and clipboard of the host the sheet is shown on. */
@@ -245,7 +250,12 @@ private fun Outcome(icon: ImageVector, text: String, error: Boolean) {
 internal val ConnectableProvider.signInTitle: String get() = ModelControlStrings.SIGN_IN_TITLE_PREFIX_TEXT + displayName
 
 /** What the sheet says once the host accepted the sign-in. */
-internal val ConnectableProvider.signInConnected: String get() = displayName + ModelControlStrings.SIGN_IN_CONNECTED_SUFFIX
+internal val ConnectableProvider.signInConnected: String
+    get() = if (oauthProviderId == "openrouter" || id == "openrouter-oauth") {
+        "Your host saved the connection under OpenRouter. Look for OpenRouter in the model picker."
+    } else {
+        displayName + ModelControlStrings.SIGN_IN_CONNECTED_SUFFIX
+    }
 
 @Composable
 private fun Hint(text: String) {

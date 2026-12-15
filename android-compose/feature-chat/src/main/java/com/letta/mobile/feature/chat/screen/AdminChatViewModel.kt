@@ -766,7 +766,14 @@ internal class AdminChatViewModel @Inject constructor(
             if (!force && sameSelection && !fresh) {
                 return
             }
-            stopTimelineObserverLocked()
+            val retained = com.letta.mobile.ui.chat.surface.timeline.retainOpeningPresentation(
+                _pagingPresentation.value,
+                canonicalRoute?.first,
+                conversationId,
+            )
+            // The old lease remains visible until replacement, but must not outlive this handoff.
+            val retainedJob = canonicalPresentationJob.takeIf { retained != null }
+            if (retained == null) stopTimelineObserverLocked()
             bindActiveTurn(null, conversationId)
             val capturedRuntime = selectedRuntime
             val hostOpen = pagingHost.openCanonical
@@ -774,15 +781,7 @@ internal class AdminChatViewModel @Inject constructor(
             canonicalRoute = route
             val target = pagingBinding.effectiveRoute(route.third)
             pagingBinding.rememberRoute(target)
-            fun status(error: String? = null) = ChatPagingPresentation(
-                settled = kotlinx.coroutines.flow.flowOf(androidx.paging.PagingData.empty()),
-                live = MutableStateFlow(emptyList()), close = {}, opening = error == null, openError = error,
-                retryOpen = {
-                    replacePresentation = true
-                    startTimelineObserver(conversationId)
-                },
-            )
-            _pagingPresentation.value = status()
+            if (retained == null) _pagingPresentation.value = openingStatus(conversationId)
             val presentationJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
                 try {
                     val viewport = canonicalViewports[conversationId]
@@ -809,6 +808,7 @@ internal class AdminChatViewModel @Inject constructor(
                             }
                         }
                         _pagingPresentation.value = presentation
+                        releaseOpeningPresentation(retainedJob)
                         kotlinx.coroutines.awaitCancellation()
                     } finally {
                         presentation.close()
@@ -816,13 +816,29 @@ internal class AdminChatViewModel @Inject constructor(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
-                    if (canonicalRoute == route) _pagingPresentation.value = status(failure.message ?: "Could not open conversation")
+                    if (canonicalRoute == route) {
+                        _pagingPresentation.value = openingStatus(conversationId, failure.message ?: "Could not open conversation")
+                    }
+                } finally {
+                    releaseOpeningPresentation(retainedJob)
                 }
             }
             canonicalPresentationJob = presentationJob
         }
         canonicalPresentationJob?.start()
     }
+
+    private suspend fun releaseOpeningPresentation(job: kotlinx.coroutines.Job?) =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { job?.cancelAndJoin() }
+
+    private fun openingStatus(conversationId: String, error: String? = null) = ChatPagingPresentation(
+        settled = kotlinx.coroutines.flow.flowOf(androidx.paging.PagingData.empty()),
+        live = MutableStateFlow(emptyList()), close = {}, opening = error == null, openError = error,
+        retryOpen = {
+            replacePresentation = true
+            startTimelineObserver(conversationId)
+        },
+    )
 
     private fun bindActiveTurn(presentation: ChatPagingPresentation?, conversationId: String) {
         val turn = presentation?.activeTurnCoordinator?.state?.value

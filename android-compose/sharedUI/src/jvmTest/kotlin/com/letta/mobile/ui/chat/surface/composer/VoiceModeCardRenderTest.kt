@@ -63,7 +63,7 @@ import kotlin.test.Test
  * dim). Neutral demo text only; no audio.
  */
 class VoiceModeCardRenderTest {
-    private enum class Scene { Listening, Thinking, Speaking }
+    private enum class Scene { Idle, Listening, Thinking, Speaking }
 
     @Test
     fun theCardRendersAtEveryReviewWidthInBothThemes() {
@@ -80,21 +80,23 @@ class VoiceModeCardRenderTest {
         feed.spokenSegments.value = REPLY
         val state = MutableStateFlow(
             when (scene) {
+                Scene.Idle -> VoiceModeState.Listening
                 Scene.Listening -> VoiceModeState.Hearing
                 Scene.Thinking -> VoiceModeState.WaitingForReply
                 Scene.Speaking -> VoiceModeState.Speaking
             },
         )
-        val words = MutableStateFlow(VoiceText(HEARD).takeIf { scene != Scene.Speaking })
+        val words = MutableStateFlow(VoiceText(HEARD).takeIf { scene == Scene.Listening || scene == Scene.Thinking })
         val touch = width < LettaDimens.Pane.wideBreakpoint.value
         mainClock.autoAdvance = false
         setContent {
             val scope = rememberCoroutineScope()
             val handle = remember {
                 val engines = VoiceEngineFactory { VoiceEngineSet(VoiceEngines(CardQuietEngines, CardQuietEngines, CardQuietEngines)) {} }
+                val store = VoiceSetupStore(InMemorySecureSettingsStore(), null)
                 val controller = VoiceModeController(
                     VoiceChatSessions { null },
-                    VoiceSetupStore(InMemorySecureSettingsStore(), null),
+                    store,
                     engines,
                     MicrophoneAccess.Granted,
                     // Never driven (the state is the test's): no coroutines on other threads to outlive the scene.
@@ -107,6 +109,7 @@ class VoiceModeCardRenderTest {
                     playbackLevel = MutableStateFlow(LEVEL),
                     partialTranscript = words,
                     cardFeed = feed,
+                    pipelineStore = store,
                 )
             }
             ScenePage(handle, touch, dark)

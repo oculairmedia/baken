@@ -1,6 +1,7 @@
 package com.letta.mobile.ui.chat.voice
 
 import com.letta.mobile.data.voice.audio.opus.OpusCodec
+import com.letta.mobile.data.voice.audio.opus.LiveOpusCodec
 
 import androidx.compose.runtime.Composable
 import com.letta.mobile.data.voice.audio.desktop.DesktopVoiceAudio
@@ -25,4 +26,4 @@ internal actual fun rememberVoiceAudio(): VoiceAudio? = DesktopVoiceAudio
 @Composable
 internal actual fun rememberMicrophoneAccess(): MicrophoneAccess = MicrophoneAccess.Granted
 
-internal actual val liveVoiceCodec: OpusCodec? = null
+internal actual val liveVoiceCodec: OpusCodec? = LiveOpusCodec
