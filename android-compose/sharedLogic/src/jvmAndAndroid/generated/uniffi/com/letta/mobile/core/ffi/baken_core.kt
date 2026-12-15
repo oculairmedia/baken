@@ -7460,6 +7460,11 @@ data class RuntimeInfo (
      * ids (runtime-host-v1 RH-9).
      */
     var `patchIdsSha256`: kotlin.String?
+    , 
+    /**
+     * True when the host read the patch summary from a status file instead of server output.
+     */
+    var `patchesFromFile`: kotlin.Boolean = false 
     
 ){
     
@@ -7482,6 +7487,7 @@ public object FfiConverterTypeRuntimeInfo: FfiConverterRustBuffer<RuntimeInfo> {
             FfiConverterOptionalUInt.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -7491,7 +7497,8 @@ public object FfiConverterTypeRuntimeInfo: FfiConverterRustBuffer<RuntimeInfo> {
             FfiConverterOptionalUInt.allocationSize(value.`patchesApplied`) +
             FfiConverterOptionalUInt.allocationSize(value.`patchesSkipped`) +
             FfiConverterSequenceString.allocationSize(value.`models`) +
-            FfiConverterOptionalString.allocationSize(value.`patchIdsSha256`)
+            FfiConverterOptionalString.allocationSize(value.`patchIdsSha256`) +
+            FfiConverterBoolean.allocationSize(value.`patchesFromFile`)
     )
 
     override fun write(value: RuntimeInfo, buf: ByteBuffer) {
@@ -7501,6 +7508,7 @@ public object FfiConverterTypeRuntimeInfo: FfiConverterRustBuffer<RuntimeInfo> {
             FfiConverterOptionalUInt.write(value.`patchesSkipped`, buf)
             FfiConverterSequenceString.write(value.`models`, buf)
             FfiConverterOptionalString.write(value.`patchIdsSha256`, buf)
+            FfiConverterBoolean.write(value.`patchesFromFile`, buf)
     }
 }
 
@@ -7511,7 +7519,7 @@ public object FfiConverterTypeRuntimeInfo: FfiConverterRustBuffer<RuntimeInfo> {
  */
 data class RuntimePatches (
     /**
-     * `boot_line` when read from the patch loader, else `unknown`.
+     * `boot_line` for server output, `status_file` for a saved summary, or `unknown` without counts.
      */
     var `source`: kotlin.String
     , 
