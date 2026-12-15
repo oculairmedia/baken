@@ -77,10 +77,7 @@ class AgentScopedRecordIdsTest {
     @Test
     fun aScopedDeviceCannotReadOrChangeAnotherAgentsScheduledTaskByItsId() = runTest {
         val client = CronClient()
-        val router = AdminRpcRouter().also { router ->
-            CronAdminHandlers.register(router, client, com.letta.mobile.data.controller.node.iroh.records.FileWrapperRecordStore())
-            ScheduleAdminHandlers.register(router, client)
-        }
+        val router = cronRouter(client)
         val byTaskId = listOf("cron.get", "cron.trigger", "cron.update", "cron.pause", "cron.resume", "cron.delete")
         for (method in byTaskId) {
             val reply = router.call(method, obj("task_id" to "task-other"))
@@ -99,12 +96,68 @@ class AgentScopedRecordIdsTest {
     }
 
     @Test
+    fun cronAddAndUpdateKeepTheirOwnDefaultsAndOnlyReturnSuppliedWarnings() = runTest {
+        val client = CronClient()
+        val router = cronRouter(client)
+        assertEquals(AgentScopeGuard.DENIED, router.call("cron.add", addParams(OTHER)).error)
+        assertTrue(client.added.isEmpty())
+
+        client.warning = "check timezone"
+        val created = router.call("cron.add", addParams(MINE))
+        assertEquals(Json.parseToJsonElement("""{"task":null,"warning":"check timezone"}"""), created.result)
+        assertEquals(MINE, client.added.single().agentId)
+        assertTrue(client.added.single().recurring)
+        assertEquals("", client.added.single().description)
+
+        client.warning = null
+        val once = JsonObject(addParams(MINE) + ("recurring" to JsonPrimitive(false)))
+        val noTask = Json.parseToJsonElement("""{"task":null}""")
+        assertEquals(noTask, router.call("cron.add", once).result)
+        assertEquals(false, client.added.last().recurring)
+
+        val task = obj("task_id" to "task-mine")
+        assertEquals(noTask, router.call("cron.update", task).result)
+        assertEquals(null, client.updated.single().recurring)
+        val disabled = JsonObject(task + ("recurring" to JsonPrimitive(false)))
+        assertEquals(noTask, router.call("cron.update", disabled).result)
+        assertEquals(false, client.updated.last().recurring)
+    }
+
+    @Test
+    fun cronDeleteAllChecksTheAgentAndReportsACountInsteadOfFound() = runTest {
+        val client = CronClient()
+        val router = cronRouter(client)
+        val foreign = router.call("cron.delete_all", obj("agent_id" to OTHER))
+        assertEquals(AgentScopeGuard.DENIED, foreign.error)
+        assertTrue(client.deletedAgents.isEmpty())
+
+        val single = router.call("cron.delete", obj("task_id" to "task-mine"))
+        assertEquals(Json.parseToJsonElement("""{"found":true}"""), single.result)
+        val all = router.call("cron.delete_all", obj("agent_id" to MINE))
+        assertEquals(Json.parseToJsonElement("""{"deleted":2}"""), all.result)
+        assertEquals(listOf(MINE), client.deletedAgents)
+    }
+
+    @Test
+    fun failedCronMutationsUseNativeErrorsOrTheOperationFallback() = runTest {
+        val client = CronClient().apply { success = false }
+        val router = cronRouter(client)
+        val refused = router.call("cron.delete_all", obj("agent_id" to MINE))
+        assertEquals(false, refused.ok)
+        assertEquals("cron_delete_all failed", refused.error)
+        assertTrue("result" !in refused)
+
+        client.error = "invalid cron expression"
+        val invalid = router.call("cron.add", addParams(MINE))
+        assertEquals(false, invalid.ok)
+        assertEquals("invalid cron expression", invalid.error)
+        assertTrue("result" !in invalid)
+    }
+
+    @Test
     fun aScopedDevicesTaskListsHoldOnlyItsOwnAgentsTasks() = runTest {
         val client = CronClient()
-        val router = AdminRpcRouter().also { router ->
-            CronAdminHandlers.register(router, client, com.letta.mobile.data.controller.node.iroh.records.FileWrapperRecordStore())
-            ScheduleAdminHandlers.register(router, client)
-        }
+        val router = cronRouter(client)
         val tasks = router.call("cron.list", obj()).result.jsonObject.getValue("tasks").jsonArray
         assertEquals(listOf(MINE), tasks.map { it.jsonObject.getValue("agent_id").jsonPrimitive.content }, "$tasks")
         val scheduled = router.call("schedule.list", obj()).result.jsonObject.getValue("scheduled_messages").jsonArray
@@ -130,6 +183,14 @@ class AgentScopedRecordIdsTest {
         assertEquals(OTHER, first.getValue("agent_id").jsonPrimitive.content)
         assertEquals(JsonPrimitive(true), owner.getValue("has_next_page"))
     }
+
+    private fun cronRouter(client: CronClient) = AdminRpcRouter().also { router ->
+        CronAdminHandlers.register(router, client, com.letta.mobile.data.controller.node.iroh.records.FileWrapperRecordStore())
+        ScheduleAdminHandlers.register(router, client)
+    }
+
+    private fun addParams(agent: String) =
+        obj("agent_id" to agent, "name" to "daily", "cron" to "0 0 * * *", "prompt" to "hi")
 
     private fun blockRouter(): AdminRpcRouter {
         for (agent in listOf(MINE, OTHER)) {
@@ -163,6 +224,12 @@ class AgentScopedRecordIdsTest {
     /** The App Server's cron commands over two tasks, one per agent; records which task each mutation touched. */
     private class CronClient : AppServerClient by FakeNativeClient() {
         val mutated = mutableListOf<Pair<String, String>>()
+        val added = mutableListOf<AppServerCommand.CronAdd>()
+        val updated = mutableListOf<AppServerCommand.CronUpdate>()
+        val deletedAgents = mutableListOf<String>()
+        var success = true
+        var error: String? = null
+        var warning: String? = null
 
         private val tasks = mapOf("task-other" to OTHER, "task-mine" to MINE)
 
@@ -188,8 +255,21 @@ class AgentScopedRecordIdsTest {
         override suspend fun cronTrigger(command: AppServerCommand.CronTrigger) =
             AppServerInboundFrame.CronTriggerResponse(command.requestId, true).also { mutated += "trigger" to command.taskId }
 
-        override suspend fun cronUpdate(command: AppServerCommand.CronUpdate) =
-            AppServerInboundFrame.CronUpdateResponse(command.requestId, true).also { mutated += "update" to command.taskId }
+        override suspend fun cronAdd(command: AppServerCommand.CronAdd): AppServerInboundFrame.CronAddResponse {
+            added += command
+            return AppServerInboundFrame.CronAddResponse(command.requestId, success, warning = warning, error = error)
+        }
+
+        override suspend fun cronDeleteAll(command: AppServerCommand.CronDeleteAll): AppServerInboundFrame.CronDeleteAllResponse {
+            deletedAgents += command.agentId
+            return AppServerInboundFrame.CronDeleteAllResponse(command.requestId, success, deleted = 2, error = error)
+        }
+
+        override suspend fun cronUpdate(command: AppServerCommand.CronUpdate): AppServerInboundFrame.CronUpdateResponse {
+            mutated += "update" to command.taskId
+            updated += command
+            return AppServerInboundFrame.CronUpdateResponse(command.requestId, true)
+        }
 
         override suspend fun cronPause(command: AppServerCommand.CronPause) =
             AppServerInboundFrame.CronPauseResponse(command.requestId, true).also { mutated += "pause" to command.taskId }

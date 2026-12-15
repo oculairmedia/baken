@@ -169,9 +169,6 @@ class IrohAgentMessageReceiver(
     private fun acceptsRecipient(message: IrohAgentMessage): Boolean =
         message.hasUnambiguousRecipient() && targetExists(message)
 
-    private suspend fun refusalFor(recipient: String): String? =
-        deliveryRefusal?.invoke(AgentId(AgentIdNamespace.normalizeToBareId(recipient)))
-
     private suspend fun notifyStored(inbound: MailboxInboundMessage) {
         runCatching {
             if (refusalFor(inbound.toAgentId) == null) {
@@ -272,14 +269,6 @@ class IrohAgentMessageReceiver(
         updateRouting { router.settle(sender, msgId, IrohAgentMessageRouter.ReservationState.PERSISTED) }
     }
 
-    private fun DeliveryOutcome.reservationState(attempted: Boolean): IrohAgentMessageRouter.ReservationState? = when {
-        delivered -> IrohAgentMessageRouter.ReservationState.PERSISTED
-        !attempted -> null
-        reason == "application_input_accepted" -> IrohAgentMessageRouter.ReservationState.ACCEPTED
-        reason in DEFINITE_FAILURES || reason == "mailbox_store_failure" -> null
-        else -> IrohAgentMessageRouter.ReservationState.AMBIGUOUS
-    }
-
     private suspend fun <T> updateRouting(block: () -> T): T = routingMutex.withLock {
         withContext(Dispatchers.IO) {
             val file = journalFile ?: return@withContext block()
@@ -332,16 +321,28 @@ class IrohAgentMessageReceiver(
 
     private companion object {
         const val MAX_JOURNAL_BYTES = 4L * 1024 * 1024
-        val DEFINITE_FAILURES = setOf(
-            "application_enqueue_failure",
-            "conversation_create_failure",
-            "application_input_rejected",
-        )
         const val DELIVERY_TIMEOUT_MS = 10_000L
         const val SENDER_NOT_AUTHENTICATED = "sender_not_authenticated"
         const val TARGET_NOT_AUTHORIZED = "target_not_authorized"
     }
 }
+
+private val DEFINITE_FAILURES = setOf(
+    "application_enqueue_failure",
+    "conversation_create_failure",
+    "application_input_rejected",
+)
+
+private fun DeliveryOutcome.reservationState(attempted: Boolean): IrohAgentMessageRouter.ReservationState? = when {
+    delivered -> IrohAgentMessageRouter.ReservationState.PERSISTED
+    !attempted -> null
+    reason == "application_input_accepted" -> IrohAgentMessageRouter.ReservationState.ACCEPTED
+    reason in DEFINITE_FAILURES || reason == "mailbox_store_failure" -> null
+    else -> IrohAgentMessageRouter.ReservationState.AMBIGUOUS
+}
+
+private suspend fun IrohAgentMessageReceiver.refusalFor(recipient: String): String? =
+    deliveryRefusal?.invoke(AgentId(AgentIdNamespace.normalizeToBareId(recipient)))
 
 private fun pendingJournal(file: File): File = File("${file.absolutePath}.pending")
 

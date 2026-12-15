@@ -260,7 +260,7 @@ class AdminRpcRouter(
     internal suspend fun preauthorize(invocation: AdminRpcInvocation): String? {
         if (handlers[invocation.method] == null) {
             Telemetry.event("AdminRpc", "method.not_found", "method" attr invocation.method)
-            return encodeFailure(invocation.requestId, AdminRpcErrors.unknownMethod(invocation.method))
+            return json.encodeFailure(invocation.requestId, AdminRpcErrors.unknownMethod(invocation.method))
         }
         val denial = when {
             isAgentScopeDenied(invocation) -> "authz.agent_scope_denied"
@@ -269,7 +269,7 @@ class AdminRpcRouter(
             else -> return null
         }
         Telemetry.event("AdminRpc", denial, "method" attr invocation.method)
-        return encodeFailure(invocation.requestId, AgentScopeGuard.DENIED)
+        return json.encodeFailure(invocation.requestId, AgentScopeGuard.DENIED)
     }
 
     private fun isAgentScopeDenied(invocation: AdminRpcInvocation): Boolean {
@@ -355,7 +355,7 @@ class AdminRpcRouter(
             throw cancelled
         } catch (e: Exception) {
             reportHandlerError(invocation.method, e)
-            encodeFailure(invocation.requestId, clientFacingMessage(e), e as? AdminRpcClientError)
+            json.encodeFailure(invocation.requestId, clientFacingMessage(e), e as? AdminRpcClientError)
         }
     }
 
@@ -374,20 +374,20 @@ class AdminRpcRouter(
             "category" attr if (error is AdminRpcClientError) "client_refusal" else "internal",
         )
     }
-
-    private fun encodeFailure(requestId: String, message: String, refusal: AdminRpcClientError? = null): String =
-        json.encodeToString(
-            kotlinx.serialization.serializer(),
-            buildJsonObject {
-                put("type", "admin_rpc_response")
-                put("request_id", requestId)
-                put("success", false)
-                put("error", message)
-                refusal?.reason?.let { put("reason", it) }
-                refusal?.detail?.let { fields -> put("detail", JsonArray(fields.map { JsonPrimitive(it) })) }
-            },
-        )
 }
+
+private fun Json.encodeFailure(requestId: String, message: String, refusal: AdminRpcClientError? = null): String =
+    encodeToString(
+        kotlinx.serialization.serializer(),
+        buildJsonObject {
+            put("type", "admin_rpc_response")
+            put("request_id", requestId)
+            put("success", false)
+            put("error", message)
+            refusal?.reason?.let { put("reason", it) }
+            refusal?.detail?.let { fields -> put("detail", JsonArray(fields.map { JsonPrimitive(it) })) }
+        },
+    )
 
 /**
  * The failure text a remote client may see for [error]: the message of a deliberate
