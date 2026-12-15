@@ -37,6 +37,9 @@ mod start_retry;
 #[path = "restart_and_quorum/probe_peer.rs"]
 mod probe_peer;
 
+#[path = "restart_and_quorum/seal_delivery.rs"]
+mod seal_delivery;
+
 /// A runtime host that runs nothing and records its calls; while `refuse_start` is set, starting
 /// a runtime fails.
 #[derive(Default)]
@@ -277,6 +280,17 @@ impl Cluster {
         store: Option<Arc<MemoryStore>>,
         host: Arc<FakeHost>,
     ) -> TestNode {
+        let carrier = Arc::new(self.network.carrier(VerifiedPeer::Node(id(n))));
+        self.start_with_carrier(n, store, host, carrier).await
+    }
+
+    async fn start_with_carrier(
+        &self,
+        n: u8,
+        store: Option<Arc<MemoryStore>>,
+        host: Arc<FakeHost>,
+        carrier: Arc<dyn core_carrier::Carrier>,
+    ) -> TestNode {
         let backend = self.root.join(format!("node{n}")).join("backend");
         let data = self.root.join(format!("node{n}")).join("data");
         std::fs::create_dir_all(&backend).expect("backend");
@@ -305,7 +319,6 @@ impl Cluster {
         );
         config.tick = Duration::from_millis(100);
         config.startup_probe = self.startup_probe;
-        let carrier = Arc::new(self.network.carrier(VerifiedPeer::Node(id(n))));
         let node = Node::start(
             config,
             Arc::clone(&store),
