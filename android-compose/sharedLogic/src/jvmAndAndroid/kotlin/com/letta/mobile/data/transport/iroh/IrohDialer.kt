@@ -136,7 +136,7 @@ internal class IrohDialer(
     }
 
     /**
-     * Binds an authenticated dial's [IrohDialAttachment.client] to the transport's engine and
+     * Binds an authenticated dial's [IrohDialAttachment.clientFor] to the transport's engine and
      * resumes an interrupted session on it. Closing the returned handle
      * interrupts the session again and then releases the dial's resources; turns end only when the
      * transport ends the session ([endSessionTurns]). Tests attach scripted clients here.
@@ -379,16 +379,15 @@ internal class IrohDialer(
 internal class IrohDialAttachment(
     val config: IrohConnectConfig,
     val ticket: String,
-    val client: AppServerClient,
+    private val client: AppServerClient,
     val serverCapabilities: Set<String>?,
     val transport: IrohAppServerTransport? = null,
-) {
+) : AppServerClient by client {
     /** A redial can switch the target while get_cwd_map is suspended. Check the actual dial on the send side. */
-    fun clientFor(defaults: AgentDefaultsRepository?): AppServerClient {
-        if (defaults == null || (defaults as? StoredAgentDefaults)?.matchesDial(ticket) == true) return client
-        return object : AppServerClient by client {
-            override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) =
-                client.runtimeStart(command.copy(cwd = null))
-        }
-    }
+    fun clientFor(defaults: AgentDefaultsRepository?): AppServerClient =
+        if (defaults == null || (defaults as? StoredAgentDefaults)?.matchesDial(ticket) == true) client else this
+
+    /** Only a dial that cannot use the configured host's defaults goes through this wrapper. */
+    override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) =
+        client.runtimeStart(if (command.cwd == null) command else command.copy(cwd = null))
 }
