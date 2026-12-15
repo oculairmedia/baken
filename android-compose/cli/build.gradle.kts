@@ -1,3 +1,5 @@
+import org.gradle.api.file.DuplicatesStrategy
+
 plugins {
     // letta-mobile-by4vm.57: plain Kotlin/JVM. The module uses no Android APIs, and being an
     // Android library forced `:cli:run` to borrow the debug unit-test classpath (Android stubs)
@@ -51,6 +53,12 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotlinx.coroutines.test)
     testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+// The shared runtime classpath contributes runtime-desktop twice. Like the wrapper, resolve
+// duplicates on the distribution copy itself, before Gradle assigns destination paths.
+tasks.named<Sync>("installDist") {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
 tasks.test {
