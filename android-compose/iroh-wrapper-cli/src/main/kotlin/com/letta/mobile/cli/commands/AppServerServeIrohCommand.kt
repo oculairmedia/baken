@@ -15,6 +15,7 @@ import com.letta.mobile.cli.commands.network.NetworkInterfaceFlags
 import com.letta.mobile.cli.commands.records.WrapperStoreOptions
 import com.letta.mobile.cli.commands.runtime.WrapperCoreBindings
 import com.letta.mobile.cli.commands.runtime.WrapperCoreOptions
+import com.letta.mobile.cli.commands.runtime.WrapperHostResources
 import com.letta.mobile.cli.meridian.MeridianToolsOptions
 import com.letta.mobile.cli.meridian.servesCli
 import com.letta.mobile.cli.process.hostNodePorts
@@ -35,6 +36,7 @@ import com.letta.mobile.data.controller.node.iroh.auth.IrohAuthPolicyResolution
 import com.letta.mobile.data.controller.reconnect.ReconnectingClientState
 import com.letta.mobile.data.node.NodeAdminConfig
 import com.letta.mobile.data.node.NodeAdminExtras
+import com.letta.mobile.data.node.NodeAppServerConnection
 import com.letta.mobile.data.node.NodeComposition
 import com.letta.mobile.data.node.NodeConfig
 import com.letta.mobile.data.node.NodeEndpointConfig
@@ -62,7 +64,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -384,108 +385,97 @@ class AppServerServeIrohCommand : CliktCommand(
     @Suppress("NoDetachedCoroutineLifecycle")
     override fun run() = runBlocking {
         if (notebookGrantsFile != null) com.letta.mobile.wrapper.notebook.requireNotebookHostDurability()
-        val scope = CoroutineScope(Dispatchers.IO)
-        var irohEndpoint: IrohNodeEndpoint? = null
-        var notebookStore: NotebookLocalStore? = null
-        var notebookProtocol: AutomergeIrohRepoProtocol? = null
-        var ownedServer: LocalAppServerHost? = null
-        var core: AlwaysOnCore? = null
-        var pluginHost: com.letta.mobile.data.plugin.host.PluginHostRuntime? = null
-
+        val host = WrapperHostResources(CoroutineScope(Dispatchers.IO))
         runWithLifecycleCleanup(
-            scope = scope,
+            scope = host.scope,
             cleanup = {
-                // FIRST, before anything closes: drain the live turns while the endpoint still
-                // relays their frames, so the App Server connection close that follows cancels
-                // no in-flight turn with cause "transport".
+                // Drain while the endpoint can still relay final frames. Close the child last.
                 cleanupAfterDrain(
-                    drain = { drainActiveTurnsBeforeShutdown(irohEndpoint, shutdownDrainBound(shutdownDrainSeconds)) },
-                    cleanup = {
-                        println("\n[iroh-app-server] Shutting down...")
-                        runCatching { irohEndpoint?.shutdown() }
-                        runCatching { core?.shutdown() }
-                        runCatching { notebookProtocol?.close() }
-                        runCatching { notebookStore?.close() }
-                        runCatching { pluginHost?.close() }
-                        scope.cancel()
-                    },
-                    closeOwned = { ownedServer?.close() },
+                    drain = { drainActiveTurnsBeforeShutdown(host.irohEndpoint, shutdownDrainBound(shutdownDrainSeconds)) },
+                    cleanup = { host.stop() },
+                    closeOwned = { host.ownedServer?.close() },
                 )
             },
         ) {
-            require(!coreOptions.enabled || ownAppServer) { "--core-node requires --own-app-server" }
-            val coreNetwork = coreOptions.network(irohSecretKeyPath, irohPort)
-            val authPolicy = resolveAuthPolicy()
-            val pairingService = access.pairingService(::println, canvasMountsEnabled = enableCanvasMounts)
-
-            println("[iroh-app-server] Starting Iroh endpoint...")
-            
-            val (store, protocol) = initNotebookSync(scope) { irohEndpoint }
-            notebookStore = store
-            notebookProtocol = protocol
-            val canvasRelay = startCanvasRelay(scope)
-            upgradePairedDevicesForCanvasMounts(CanvasMountOptions(enableCanvasMounts, irohSecretKeyPath), access.pairedPeerStorePath())
-                ?.let { println("[iroh-app-server] Canvas mounts: paired-device capability upgrade $it") }
-            val backendDir = effectiveA2aBackendDir(localBackendDir, ownAppServer, System.getProperty("user.home"))
-            val a2aClient = java.util.concurrent.atomic.AtomicReference<AppServerClient?>()
-            val a2a = earlyA2aWiring(a2aClient, scope, backendDir) { irohEndpoint }
-            val registry = buildProductionExternalToolRegistry(a2a?.mailboxStore)
-            pluginHost = startPluginHost(PluginHostFlags(pluginsMode, pluginsDir), pluginCanvas, registry, scope)
-            val node = NodeComposition(
-                config = nodeConfig(mailboxStore = a2a?.mailboxStore),
-                ports = nodePorts(registry),
-                scope = scope,
-            )
-
-            ownedServer = if (ownAppServer) ownedAppServerHost(scope, requireNotNull(backendDir)) else null
-            core = bindOwnedCore(scope, ownedServer, backendDir, coreNetwork)?.also { it.installControls(node) }
-            val endpoint = node.endpoint(
-                NodeEndpointParts(
-                    authPolicy, pairingService, canvasRelay, listOfNotNull(notebookProtocol, a2a?.receiver),
-                    placement = core?.placement ?: AgentPlacementGate.Open,
-                ),
-            )
-            irohEndpoint = endpoint
-            endpoint.attachAppToolRelay(appToolRelay)
-            endpoint.create()
-            printDialInfo(endpoint)
-            a2a?.let { publishA2aHost(it, endpoint, backendDir) }
-
-            // lgns8.18 (Path A, desktop): optionally run + OWN the App Server child on an
-            // ephemeral loopback port, instead of connecting to an external URL.
-            val ownedLease = ownedServer?.let { startOwnedAppServer(it, scope) }
-
-            // Create the controller. With --own-app-server this connects the WS
-            // transport to the owned loopback child with its token; otherwise to the
-            // external URL (null = Iroh-only/stub mode).
-            val connection = ownedLease?.let { node.connect(it, registry) }
-                ?: node.connect(appServerUrl?.let(AppServerEndpoint::fromWebSocketUrl), registry)
-            core?.start(connection.controller)
-            core?.let { coreOptions.connect(it) }
-            core?.peerText()?.let { println(it) }
-            a2aClient.set(connection.client)
-            if (connection.client != null) a2a?.wakeController?.set(connection.controller)
-
-            canvasMountRoutes = canvasMounts?.routes(authPolicy, connection.client, endpoint.conversationViewers())
-            node.installAdminRpc(
-                endpoint = endpoint,
-                connection = connection,
-                extras = NodeAdminExtras(
-                    pairingService = pairingService,
-                    pairingQr = access.pairingQrConfig(endpoint, irohSecretKeyPath),
-                    pluginRoutes = pluginHost?.let { com.letta.mobile.data.controller.node.iroh.PluginAdminHandlers(it, pluginCanvas.assets) },
-                    canvasMountRoutes = canvasMountRoutes,
-                    voiceMemoryDir = voiceMemoryDir(backendDir),
-                    hostRoutes = listOfNotNull(notebookGrantRoutes(notebookStore)),
-                ),
-            )
-
-            // Start the tools socket, then accept connections
-            node.start(endpoint, connection)
-            println("[iroh-app-server] Listening on Iroh... (Ctrl+C to stop)")
-
+            host.startServing()
             awaitServerLoop()
         }
+    }
+
+    private suspend fun WrapperHostResources.startServing() {
+        require(!coreOptions.enabled || ownAppServer) { "--core-node requires --own-app-server" }
+        val coreNetwork = coreOptions.network(irohSecretKeyPath, irohPort)
+        val authPolicy = resolveAuthPolicy()
+        val pairingService = access.pairingService(::println, canvasMountsEnabled = enableCanvasMounts)
+
+        println("[iroh-app-server] Starting Iroh endpoint...")
+
+        val (store, protocol) = initNotebookSync(scope) { irohEndpoint }
+        notebookStore = store
+        notebookProtocol = protocol
+        val canvasRelay = startCanvasRelay(scope)
+        upgradePairedDevicesForCanvasMounts(CanvasMountOptions(enableCanvasMounts, irohSecretKeyPath), access.pairedPeerStorePath())
+            ?.let { println("[iroh-app-server] Canvas mounts: paired-device capability upgrade $it") }
+        val backendDir = effectiveA2aBackendDir(localBackendDir, ownAppServer, System.getProperty("user.home"))
+        val a2aClient = java.util.concurrent.atomic.AtomicReference<AppServerClient?>()
+        val a2a = earlyA2aWiring(a2aClient, scope, backendDir) { irohEndpoint }
+        val registry = buildProductionExternalToolRegistry(a2a?.mailboxStore)
+        pluginHost = startPluginHost(PluginHostFlags(pluginsMode, pluginsDir), pluginCanvas, registry, scope)
+        val node = NodeComposition(
+            config = nodeConfig(mailboxStore = a2a?.mailboxStore),
+            ports = nodePorts(registry),
+            scope = scope,
+        )
+
+        ownedServer = if (ownAppServer) ownedAppServerHost(scope, requireNotNull(backendDir)) else null
+        core = bindOwnedCore(scope, ownedServer, backendDir, coreNetwork)?.also { it.installControls(node) }
+        val endpoint = node.endpoint(
+            NodeEndpointParts(
+                authPolicy, pairingService, canvasRelay, listOfNotNull(notebookProtocol, a2a?.receiver),
+                placement = core?.placement ?: AgentPlacementGate.Open,
+            ),
+        )
+        irohEndpoint = endpoint
+        endpoint.attachAppToolRelay(appToolRelay)
+        endpoint.create()
+        printDialInfo(endpoint)
+        a2a?.let { publishA2aHost(it, endpoint, backendDir) }
+
+        val connection = connectRuntime(node, registry)
+        a2aClient.set(connection.client)
+        if (connection.client != null) a2a?.wakeController?.set(connection.controller)
+
+        canvasMountRoutes = canvasMounts?.routes(authPolicy, connection.client, endpoint.conversationViewers())
+        node.installAdminRpc(
+            endpoint = endpoint,
+            connection = connection,
+            extras = NodeAdminExtras(
+                pairingService = pairingService,
+                pairingQr = access.pairingQrConfig(endpoint, irohSecretKeyPath),
+                pluginRoutes = pluginHost?.let { com.letta.mobile.data.controller.node.iroh.PluginAdminHandlers(it, pluginCanvas.assets) },
+                canvasMountRoutes = canvasMountRoutes,
+                voiceMemoryDir = voiceMemoryDir(backendDir),
+                hostRoutes = listOfNotNull(notebookGrantRoutes(notebookStore)),
+            ),
+        )
+
+        // Start the tools socket, then accept connections
+        node.start(endpoint, connection)
+        println("[iroh-app-server] Listening on Iroh... (Ctrl+C to stop)")
+    }
+
+    private suspend fun WrapperHostResources.connectRuntime(
+        node: NodeComposition,
+        registry: ExternalToolRegistry,
+    ): NodeAppServerConnection {
+        val ownedLease = ownedServer?.let { startOwnedAppServer(it, scope) }
+        val connection = ownedLease?.let { node.connect(it, registry) }
+            ?: node.connect(appServerUrl?.let(AppServerEndpoint::fromWebSocketUrl), registry)
+        // Placement must guard the connected engine before peer requests can reach it.
+        core?.start(connection.controller)
+        core?.let { coreOptions.connect(it) }
+        core?.peerText()?.let { println(it) }
+        return connection
     }
 
     /**

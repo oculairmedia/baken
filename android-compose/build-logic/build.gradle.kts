@@ -67,6 +67,7 @@ gradlePlugin {
 
 tasks.test {
     useJUnitPlatform()
+    inputs.file("../iroh-wrapper-cli/core-library.gradle.kts").withPropertyName("wrapperCoreLibraryScript")
     // TestKit fixtures start with an empty Gradle user home; they read this one's dependency cache
     // (GRADLE_RO_DEP_CACHE) before going to the network. See FixtureRunner.
     systemProperty(GRADLE_USER_HOME_PROPERTY, gradle.gradleUserHomeDir.absolutePath)

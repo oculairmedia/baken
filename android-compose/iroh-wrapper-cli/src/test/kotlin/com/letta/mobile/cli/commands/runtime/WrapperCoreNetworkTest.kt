@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty
 import org.junit.jupiter.api.io.TempDir
 
 class WrapperCoreNetworkTest {
@@ -44,7 +44,7 @@ class WrapperCoreNetworkTest {
 
     @Test
     @Timeout(90)
-    @EnabledIfEnvironmentVariable(named = "BAKEN_CORE_LIBRARY", matches = ".+")
+    @EnabledIfSystemProperty(named = "bakenCoreLibrary", matches = ".+")
     fun realCorePublishesADifferentDirectAddressAlongsideTheKotlinEndpoint(@TempDir root: File) = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val key = root.resolve("endpoint.key")
@@ -86,7 +86,7 @@ class WrapperCoreNetworkTest {
         val backend = root.resolve("backend").apply { mkdirs() }
         return AlwaysOnCore(
             scope, WrapperCoreBindings(server, backend, "letta", null), root.resolve("store"),
-            File(System.getenv("BAKEN_CORE_LIBRARY")), PlatformSignals(flowOf(true), emptyFlow()), network,
+            File(System.getProperty("bakenCoreLibrary")), PlatformSignals(flowOf(true), emptyFlow()), network,
         )
     }
 }
