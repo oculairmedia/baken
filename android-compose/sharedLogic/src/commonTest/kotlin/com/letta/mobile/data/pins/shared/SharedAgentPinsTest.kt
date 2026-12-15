@@ -1,8 +1,16 @@
 package com.letta.mobile.data.pins.shared
 
+import com.letta.mobile.data.clientstore.AgentPinSession
+
 import com.letta.mobile.data.pins.wire.AgentPinsError
 import com.letta.mobile.data.pins.wire.AgentPinsWire
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.objectverbs.ObjectRef
+import com.letta.mobile.data.objectverbs.VerbContext
+import com.letta.mobile.data.objectverbs.binding.DevicePins
+import com.letta.mobile.data.objectverbs.binding.withDevicePins
+import com.letta.mobile.data.storage.InMemorySecureSettingsStore
+import com.letta.mobile.runtime.BackendId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -29,6 +37,66 @@ class SharedAgentPinsTest {
     private val a = AgentId("agent-a")
     private val b = AgentId("agent-b")
     private val c = AgentId("agent-c")
+
+    @Test
+    fun shellReferencesAndMenuFacetsFollowHostUnlessExplicitlyOverridden() = runTest(UnconfinedTestDispatcher()) {
+        val settings = InMemorySecureSettingsStore().withDevicePins()
+        val source = MutableStateFlow<String?>("home")
+        val binding = DevicePins.bind(settings, source)
+        val host = FakeHost(1, listOf(a))
+        val session = AgentPinSession(BackendId("home"), settings, SharedAgentPins(host))
+        val job = launch { binding.followAgents(session) }
+        val agent = ObjectRef("agent", a.value)
+        val context = VerbContext("rail")
+        val registry = binding.registry
+        assertEquals(listOf(agent), binding.references.value)
+        assertEquals(true, registry.describe(agent, context)?.facets?.pinned)
+        session.useLocal(listOf(ObjectRef("agent", b.value)))
+        assertEquals(listOf(b.value), binding.ids("agent").value)
+        assertEquals(false, registry.describe(agent, context)?.facets?.pinned)
+        host.push(2, listOf(c))
+        assertEquals(listOf(b.value), binding.ids("agent").value)
+        session.followHost()
+        assertEquals(listOf(c.value), binding.ids("agent").value)
+        assertTrue(host.setExpectations.isEmpty())
+        source.value = "work"
+        assertTrue(binding.ids("agent").value.isEmpty())
+        assertEquals(null, registry.describe(agent, context))
+        job.cancel()
+    }
+
+    @Test
+    fun aLateReconnectReadCannotEraseAnotherClientsNewerPush() = runTest(UnconfinedTestDispatcher()) {
+        val host = FakeHost(revision = 2, ids = listOf(a))
+        val first = SharedAgentPins(host)
+        val second = SharedAgentPins(host)
+        val job = launch { first.run() }
+        host.connected.value = false
+        host.afterRead = {
+            host.afterRead = {}
+            assertEquals(AgentPinsEditOutcome.APPLIED, second.setPinned(b, true))
+            host.push(host.revision, host.ids)
+            kotlinx.coroutines.yield()
+            assertEquals(listOf(a, b), first.state.value.agentIds)
+        }
+        host.connected.value = true
+        assertEquals(listOf(a, b), first.state.value.agentIds)
+        assertEquals(second.state.value.snapshot, first.state.value.snapshot)
+        assertTrue(first.state.value.editable)
+        job.cancel()
+    }
+
+    @Test
+    fun incompletePushIsNotAnInstructionToClearFavourites() = runTest(UnconfinedTestDispatcher()) {
+        val host = FakeHost(revision = 1, ids = listOf(a))
+        val pins = SharedAgentPins(host)
+        val job = launch { pins.run() }
+        host.pushIncomplete()
+        assertEquals(AgentPinsSnapshot(1, listOf(a)), pins.state.value.snapshot)
+        host.push(2, emptyList())
+        assertEquals(AgentPinsSnapshot(2, emptyList()), pins.state.value.snapshot)
+        job.cancel()
+    }
 
     @Test
     fun readsTheHostListAndCachesIt() = runTest {
@@ -149,6 +217,7 @@ class SharedAgentPinsTest {
         val calls = mutableListOf<String>()
         val setExpectations = mutableListOf<Long>()
         var beforeSet: () -> Unit = {}
+        var afterRead: suspend () -> Unit = {}
         var refuseSetWith: String? = null
         var lastSetError: String? = null
         var failNextCalls = 0
@@ -167,6 +236,13 @@ class SharedAgentPinsTest {
             frames.tryEmit(snapshot(at, list))
         }
 
+        fun pushIncomplete() {
+            frames.tryEmit(buildJsonObject {
+                put("type", AgentPinsWire.FRAME_TYPE)
+                put("revision", revision + 1)
+            })
+        }
+
         override suspend fun call(method: String, params: JsonObject): AgentPinsReply {
             calls += method
             if (failNextCalls > 0) {
@@ -174,7 +250,7 @@ class SharedAgentPinsTest {
                 error("link timed out")
             }
             return when (method) {
-                AgentPinsWire.GET -> AgentPinsReply(true, snapshot(revision, ids))
+                AgentPinsWire.GET -> AgentPinsReply(true, snapshot(revision, ids)).also { afterRead() }
                 else -> set(params)
             }
         }
