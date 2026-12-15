@@ -1,4 +1,4 @@
-//! The secrets and paths check (catalog-v1 §6.1, M3 acceptance): no catalog document may carry a
+//! The secrets and paths check (catalog-v1 §6.2, M3 acceptance): no catalog document may carry a
 //! host path or a secret. The fixture test walks every string of every fixture with it, and the
 //! writers run it on every value before it reaches Automerge.
 //!
@@ -148,15 +148,14 @@ fn walk(value: &Value, path: &str, kind: FieldKind, out: &mut Vec<Finding>) {
             }
         }
         Value::Object(map) => {
-            if map.contains_key("$bytes") {
+            // A map containing a user key named `$bytes` is not necessarily a byte scalar.
+            if map.len() == 1 && crate::canonical::bytes_of(value).is_some() {
                 return;
             }
             for (key, item) in map {
                 let child = format!("{path}/{key}");
                 // Map keys are ids (conversation ids, node ids, op hashes, entry keys).
-                if !key.starts_with('$')
-                    && let Some(reason) = check_str(key, FieldKind::Id)
-                {
+                if let Some(reason) = check_str(key, FieldKind::Id) {
                     out.push(Finding {
                         path: child.clone(),
                         reason,
@@ -226,6 +225,30 @@ mod tests {
         );
         assert_eq!(check_str(random, FieldKind::Id), None);
         assert_eq!(check_str(&"a".repeat(40), FieldKind::Structural), None);
+    }
+
+    #[test]
+    fn only_canonical_bytes_are_opaque() {
+        let bytes = crate::canonical::bytes_json(
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+        );
+        let encoded = bytes["$bytes"].as_str().expect("base64");
+        assert_eq!(
+            check_str(encoded, FieldKind::Structural),
+            Some("high_entropy")
+        );
+        assert!(scan(&bytes).is_empty());
+
+        for doc in [
+            json!({ "$bytes": "Bearer example" }),
+            json!({ "$bytes": { "title": "Bearer example" } }),
+            json!({ "$bytes": "AAAA", "name": "Bearer example" }),
+            json!({ "$Bearer example": true }),
+        ] {
+            let findings = scan(&doc);
+            assert_eq!(findings.len(), 1);
+            assert_eq!(findings[0].reason, "secret");
+        }
     }
 
     #[test]

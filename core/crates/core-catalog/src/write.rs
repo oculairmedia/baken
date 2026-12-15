@@ -141,16 +141,8 @@ pub fn ensure_live<D: ReadDoc>(doc: &D) -> Result<(), CatalogError> {
 }
 
 fn refuse_findings(path: &str, value: &Value) -> Result<(), CatalogError> {
-    let wrapped;
-    let target = if path.is_empty() {
-        value
-    } else {
-        // Scan under the field's own key so it gets its field kind.
-        let key = path.rsplit('/').next().unwrap_or(path).to_owned();
-        wrapped = json!({ key: value });
-        &wrapped
-    };
-    if let Some(finding) = scan(target).into_iter().next() {
+    // Scan the actual fields. An entry key is data and must never act as a canonical type tag.
+    if let Some(finding) = scan(value).into_iter().next() {
         return Err(CatalogError::Refused {
             path: format!("{path}{}", finding.path),
             reason: finding.reason,
@@ -169,7 +161,7 @@ fn to_map<T: Serialize>(value: &T) -> Map<String, Value> {
 fn check_key(path: &str, key: &str) -> Result<(), CatalogError> {
     if let Some(reason) = check_str(key, crate::secrets::FieldKind::Id) {
         return Err(CatalogError::Refused {
-            path: format!("{path}/{key}"),
+            path: format!("{path}/<key>"),
             reason,
         });
     }
@@ -186,6 +178,16 @@ fn put_atomic<T: Transactable>(
 ) -> Result<ObjId, CatalogError> {
     check_key(path, key)?;
     refuse_findings(&format!("{path}/{key}"), &Value::Object(value.clone()))?;
+    write_checked_map(doc, obj, key, value)
+}
+
+/// Inserts the map after the writer has checked its key and fields.
+fn write_checked_map<T: Transactable>(
+    doc: &mut T,
+    obj: &ObjId,
+    key: &str,
+    value: &Map<String, Value>,
+) -> Result<ObjId, CatalogError> {
     let child = doc.put_object(obj, key, ObjType::Map)?;
     write_map(doc, &child, value)?;
     Ok(child)
@@ -199,6 +201,7 @@ fn put_field<T: Transactable>(
     key: &str,
     value: &Value,
 ) -> Result<(), CatalogError> {
+    check_key(path, key)?;
     if let Value::String(text) = value
         && let Some(reason) = check_str(text, field_kind(key))
     {
@@ -330,21 +333,25 @@ pub fn set_entry<T: Transactable>(
     now_ms: i64,
 ) -> Result<i64, CatalogError> {
     ensure_live(doc)?;
+    check_key("/entries", key)?;
     if value_json.len() > 8192 {
         return Err(CatalogError::Schema(format!(
             "entry {key} is {} bytes; the limit is 8192",
             value_json.len()
         )));
     }
-    let rev = bump(doc, "docRev")?;
     let entries = container(doc, "entries")?;
-    let entry = Entry {
+    // AutoCommit has no outer rollback. Check all caller data before changing the counter.
+    let mut entry = Entry {
         value_json: value_json.to_owned(),
-        rev,
+        rev: 0,
         updated_by: by.clone(),
         updated_at_ms: now_ms,
     };
-    put_atomic(doc, &entries, "/entries", key, &to_map(&entry))?;
+    refuse_findings(&format!("/entries/{key}"), &json!(&entry))?;
+    let rev = bump(doc, "docRev")?;
+    entry.rev = rev;
+    write_checked_map(doc, &entries, key, &to_map(&entry))?;
     Ok(rev)
 }
 
