@@ -823,31 +823,8 @@ impl<S: Store + 'static> Actor<S> {
             PlaceMessage::VerifyFailed { .. } => {
                 self.drive_source(SourceEvent::VerifyFailed).await;
             }
-            PlaceMessage::Abort { reason } => {
-                if self.source.is_some() {
-                    self.drive_source(SourceEvent::PeerAborted(reason.clone()))
-                        .await;
-                }
-                if self.target.is_some() {
-                    self.drive_target(TargetEvent::PeerAborted(reason)).await;
-                }
-            }
-            PlaceMessage::Commit { seal } => {
-                if let (Some(target), Ok(entry)) =
-                    (&mut self.target, SignedEntry::from_bytes(&seal))
-                {
-                    target.commit = Some(Pos {
-                        seq: entry.header().seq,
-                        hash: entry.hash(),
-                    });
-                }
-                if let Some(record) = self.record() {
-                    self.advance_target(&record).await;
-                    if self.target.is_none() && self.probe.is_none() {
-                        self.open_if_sealed_to_me(&record).await;
-                    }
-                }
-            }
+            PlaceMessage::Abort { reason } => self.on_move_abort(reason).await,
+            PlaceMessage::Commit { seal } => self.on_move_commit(&seal).await,
             PlaceMessage::Fenced(report) => self.on_fenced(from, report),
             PlaceMessage::ClaimRequest {
                 log_id,
@@ -868,6 +845,32 @@ impl<S: Store + 'static> Actor<S> {
             PlaceMessage::ClaimVote { vote } => self.on_vote(vote).await,
             // A refusal only means fewer votes; the claim retries on its schedule.
             PlaceMessage::ClaimRefused { .. } => {}
+        }
+    }
+
+    async fn on_move_abort(&mut self, reason: String) {
+        if self.source.is_some() {
+            self.drive_source(SourceEvent::PeerAborted(reason.clone()))
+                .await;
+        }
+        if self.target.is_some() {
+            self.drive_target(TargetEvent::PeerAborted(reason)).await;
+        }
+    }
+
+    async fn on_move_commit(&mut self, seal: &[u8]) {
+        if let (Some(target), Ok(entry)) = (&mut self.target, SignedEntry::from_bytes(seal)) {
+            target.commit = Some(Pos {
+                seq: entry.header().seq,
+                hash: entry.hash(),
+            });
+        }
+        let Some(record) = self.record() else {
+            return;
+        };
+        self.advance_target(&record).await;
+        if self.target.is_none() && self.probe.is_none() {
+            self.open_if_sealed_to_me(&record).await;
         }
     }
 
@@ -1232,6 +1235,27 @@ impl<S: Store + 'static> Actor<S> {
         matches!(idle, Ok(true)).then_some(SourceEvent::TurnIdle)
     }
 
+    fn write_move_seal(&self, next_epoch: Epoch, checkpoint: Pos) -> SourceEvent {
+        let judge = self.inner.judge();
+        let log = AgentLog::new(self.log_id, &judge);
+        let ts = self.inner.clock.wall_ms();
+        match self
+            .inner
+            .store
+            .write(|txn| log.seal(txn, &self.inner.key, Some(next_epoch), checkpoint, ts))
+        {
+            Ok(entry) => {
+                self.inner
+                    .publish(self.log_id, std::slice::from_ref(&entry));
+                SourceEvent::SealWritten(Pos {
+                    seq: entry.header().seq,
+                    hash: entry.hash(),
+                })
+            }
+            Err(error) => SourceEvent::PeerAborted(error.to_string()),
+        }
+    }
+
     async fn perform_source(&mut self, action: SourceAction) -> Option<SourceEvent> {
         let target = self.source.as_ref()?.target;
         match action {
@@ -1266,27 +1290,7 @@ impl<S: Store + 'static> Actor<S> {
             SourceAction::WriteSeal {
                 next_epoch,
                 checkpoint,
-            } => {
-                let judge = self.inner.judge();
-                let log = AgentLog::new(self.log_id, &judge);
-                let key = Arc::clone(&self.inner.key);
-                let ts = self.inner.clock.wall_ms();
-                let sealed = self
-                    .inner
-                    .store
-                    .write(|txn| log.seal(txn, &key, Some(next_epoch), checkpoint, ts));
-                match sealed {
-                    Ok(entry) => {
-                        self.inner
-                            .publish(self.log_id, std::slice::from_ref(&entry));
-                        Some(SourceEvent::SealWritten(Pos {
-                            seq: entry.header().seq,
-                            hash: entry.hash(),
-                        }))
-                    }
-                    Err(error) => Some(SourceEvent::PeerAborted(error.to_string())),
-                }
-            }
+            } => Some(self.write_move_seal(next_epoch, checkpoint)),
             SourceAction::SendCommit { seal } => {
                 let stored = self.inner.store.read(|txn| txn.entry(&seal.hash)).ok()??;
                 let entry = SignedEntry::from_stored(&stored).ok()?;
@@ -1641,7 +1645,7 @@ impl<S: Store + 'static> Actor<S> {
 
     // ----- ticks: deadlines, failover, periodic checkpoints -----
 
-    async fn on_tick(&mut self) {
+    async fn tick_moves(&mut self) {
         if self.source.is_some() {
             self.drive_source(SourceEvent::Tick).await;
             if let Some(event) = self.poll_quiesce().await {
@@ -1651,6 +1655,10 @@ impl<S: Store + 'static> Actor<S> {
         if self.target.is_some() {
             self.drive_target(TargetEvent::Tick).await;
         }
+    }
+
+    async fn on_tick(&mut self) {
+        self.tick_moves().await;
         if let Some(holder) = &self.holder
             && holder.checkpoint_due_ms.is_some_and(|t| t <= self.now())
         {

@@ -16,7 +16,7 @@ use core_placement::feed::{
 };
 use core_proto::Epoch;
 use core_sim::model::{LOG_ALPN, PLACE_ALPN, REDIAL_MS};
-use core_sim::{MovePoint, NodeSpec, Policy, Refusal, Sim, run};
+use core_sim::{MovePoint, MoveRefusal, NodeSpec, Policy, Refusal, Sim, run};
 use core_store::{EntryHash, PayloadState, PlacementState, Store};
 
 const AGENT: &str = "agent-alpha";
@@ -272,13 +272,59 @@ fn s04_move_clean() {
     });
 }
 
+fn feed_positions(sim: &Sim, node: u8) -> Vec<(Epoch, EntryHash)> {
+    sim.analysis(node, AGENT)
+        .line
+        .iter()
+        .filter(|entry| entry.kind == kind::FEED_APPEND)
+        .map(|entry| (entry.epoch, entry.entry_hash))
+        .collect()
+}
+
+#[test]
+fn competing_handoffs_leave_one_writer_and_each_turn_once() {
+    run(401, &desktops(3), 1, |sim| async move {
+        members(&sim, &[2, 3], &manual());
+        sim.create_agent(1, AGENT).expect("genesis");
+        let first = sim.turn(1, AGENT, CONV, 1).expect("turn before move");
+        sim.quiesce().await;
+        let before = line_hashes(&sim, 1);
+        let original = canonical_epoch(&sim, 1).expect("genesis epoch");
+        let next = original.next(sim.id(2));
+
+        // No yield between requests: the first prepare is still in flight.
+        sim.move_agent(1, AGENT, 2).expect("first handoff");
+        assert_eq!(sim.move_agent(1, AGENT, 3), Err(MoveRefusal::Busy));
+        sim.quiesce().await;
+
+        assert_eq!(sim.holders(AGENT), vec![2]);
+        for node in [1, 3] {
+            assert_eq!(
+                sim.turn(node, AGENT, CONV, 1),
+                Err(Refusal::Gate("not_holder"))
+            );
+        }
+        let last = sim.turn(2, AGENT, CONV, 1).expect("turn after move");
+        sim.quiesce().await;
+
+        for node in [1, 2, 3] {
+            assert_eq!(canonical_epoch(&sim, node), Some(next));
+            assert_eq!(opens(&sim, node, Reason::Move).len(), 1);
+            assert!(line_hashes(&sim, node).starts_with(&before));
+            // A one-message turn ends in a single feed append. Compare both acknowledged hashes in order.
+            let feed = feed_positions(&sim, node);
+            assert_eq!(feed, [(original, first.hash), (next, last.hash)]);
+        }
+    });
+}
+
 #[test]
 fn s05_move_crash_matrix() {
     for (i, point) in MovePoint::ALL.into_iter().enumerate() {
         run(50 + i as u64, &desktops(2), 1, |sim| async move {
             members(&sim, &[2], &manual());
             sim.create_agent(1, AGENT).expect("genesis");
-            sim.turn(1, AGENT, CONV, 5).expect("turn");
+            let first = sim.turn(1, AGENT, CONV, 5).expect("turn");
             sim.advance(2_000).await;
             let before = line_hashes(&sim, 1);
             let crashed = if point.on_source() { 1 } else { 2 };
@@ -302,9 +348,17 @@ fn s05_move_crash_matrix() {
                 assert!(before.iter().all(|h| line.contains(h)), "{point:?}");
             }
             // One holder, and it takes turns; nothing is doubled.
-            sim.turn(expected, AGENT, CONV, 2)
+            let last = sim
+                .turn(expected, AGENT, CONV, 2)
                 .expect("turn after the move");
             sim.quiesce().await;
+            // Each acknowledged turn ends with its last feed entry (five messages, then two).
+            // Hash containment alone would miss a duplicate with a new sequence number.
+            let feed = feed_positions(&sim, expected);
+            assert_eq!(feed.len(), 7, "{point:?}");
+            assert_eq!(feed[4].1, first.hash, "{point:?}");
+            assert_eq!(feed[6].1, last.hash, "{point:?}");
+            assert_eq!(feed_positions(&sim, 3 - expected), feed, "{point:?}");
         });
     }
 }

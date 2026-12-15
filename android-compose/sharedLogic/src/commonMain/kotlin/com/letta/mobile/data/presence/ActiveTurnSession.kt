@@ -213,6 +213,13 @@ class ActiveTurnSession(
         snapshots.update { it + (state.conversationId to state) }
     }
 
+    private fun ActiveTurnState.boundRun(identity: ActiveTurnIdentity?): RunId? {
+        if (identity == null || phase == ActiveTurnPhase.Idle) return null
+        return kotlinx.atomicfu.locks.synchronized(lock) {
+            bindings.serverRuns.value[conversationId to identity]
+        }?.let(::RunId)
+    }
+
     /** Reconcile an exact captured identity before a recreated presentation can read it. */
     suspend fun reconcile(conversation: ConversationId, agent: AgentId) {
         val read = readRuns ?: return
@@ -220,9 +227,7 @@ class ActiveTurnSession(
         val owner = owner(conversation, agent)
         val captured = owner.state.value
         val identity = captured.identity()
-        val server = kotlinx.atomicfu.locks.synchronized(lock) {
-            identity?.takeUnless { captured.phase == ActiveTurnPhase.Idle }?.let { bindings.serverRuns.value[conversation to it] }
-        }?.let(::RunId)
+        val server = captured.boundRun(identity)
         // An active turn is read only by its server run, and the run store behind run.get never holds an
         // App Server run: that turn's own events are its only authority.
         if (server?.isAppServerRunId() ?: (captured.phase != ActiveTurnPhase.Idle)) return
@@ -340,10 +345,10 @@ private class SessionRunBindings {
         logicalTurns[key]?.let { return it }
         // A reconnect can emit only the server id. It must still be bound, and cannot be
         // ambiguous after a restart. A new logical command never resolves via its server id.
-        if ((server == null || server == run) && key in serverAliases) {
-            return serverAliases[key]?.takeIf { serverRuns.value[conversation to it] == run }
-        }
-        return logical(conversation, run)
+        val mayBeAlias = server == null || server == run
+        if (!mayBeAlias || key !in serverAliases) return logical(conversation, run)
+        val turn = serverAliases[key] ?: return null
+        return turn.takeIf { serverRuns.value[conversation to it] == run }
     }
 
     fun bindServer(conversation: ConversationId, turn: ActiveTurnIdentity, server: String) {

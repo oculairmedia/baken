@@ -185,8 +185,9 @@ class BakenCoreRuntimeHostTest {
         )
         val network = InProcessNetwork()
         val genesis = signGenesisOp(KEY, GenesisRequest("desktop", null, ByteArray(CATALOG_ROOT_BYTES), 1uL))
-        val node = coreNode(runtime, "first", KEY, genesis.opId, listOf(genesis.envelope), network)
-        val second = coreNode(runtime, "second", OTHER_KEY, genesis.opId, listOf(genesis.envelope), network)
+        val group = RuntimeGroup(genesis.opId, listOf(genesis.envelope), network)
+        val node = group.coreNode(runtime, "first", KEY)
+        val second = group.coreNode(runtime, "second", OTHER_KEY)
         try {
             node.start()
 
@@ -220,8 +221,9 @@ class BakenCoreRuntimeHostTest {
         val request = AddMemberRequest(id, listOf(id), nodeIdOfSecretKey(OTHER_KEY), MemberPreset.DesktopNode, "peer", 2uL)
         val ops = listOf(genesis.envelope, signAddMemberOp(KEY, request).envelope)
         InProcessNetwork().use { network ->
-            coreNode(source, "source", KEY, id, ops, network).use { a ->
-                coreNode(target, "target", OTHER_KEY, id, ops, network).use { b ->
+            val group = RuntimeGroup(id, ops, network)
+            group.coreNode(source, "source", KEY).use { a ->
+                group.coreNode(target, "target", OTHER_KEY).use { b ->
                     try {
                         source.bindPlacement(CorePlacementGate { a })
                         withTimeout(45.seconds) { checkMove(a, b, turns) }
@@ -290,13 +292,12 @@ class BakenCoreRuntimeHostTest {
         override suspend fun abort(agent: AgentId, conversation: ConversationId) = false
     }
 
-    private fun coreNode(
+    private class RuntimeGroup(val id: String, val membership: List<ByteArray>, val network: InProcessNetwork)
+
+    private fun RuntimeGroup.coreNode(
         runtime: CoreNodeRuntime,
         name: String,
         key: ByteArray,
-        constellation: String,
-        membership: List<ByteArray>,
-        network: InProcessNetwork,
     ): CoreNodeHandle = UniffiCoreNode.create(
         NodeOptions(
             backendDir = runtime.backendDir().path,
@@ -304,7 +305,7 @@ class BakenCoreRuntimeHostTest {
             `class` = NodeClass.DESKTOP,
             appVersion = "1.0.0",
             workerThreads = 2u,
-            constellation = constellation,
+            constellation = id,
             membershipOps = membership,
             tickMs = 200uL,
             watchDebounceMs = 50uL,

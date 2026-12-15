@@ -60,6 +60,9 @@ class PairDeviceView(val state: PairInviteUiState, val agents: List<AgentChoice>
     val phase: InvitePhase get() = InvitePhases.of(state, nowMs)
 }
 
+private fun PairInviteUiState.hasLiveInvite(clock: () -> Long): Boolean =
+    invite != null && InvitePhases.of(this, clock()) !is InvitePhase.Expired
+
 /** What a platform hands the shared inviter: the live session, agent choices, clock, and its share sheet (if any). */
 class PairDeviceBinding(
     val session: PairInviteSession,
@@ -112,7 +115,7 @@ fun PairDeviceSessionPanel(binding: PairDeviceBinding, modifier: Modifier = Modi
     LaunchedEffect(session) { session.refresh() }
     val waiting = state.endpoint?.route == com.letta.mobile.data.pairing.status.PairEndpoint.Route.Waiting
     LaunchedEffect(session, state.invite?.inviteId, waiting) {
-        while (waiting || (state.invite != null && InvitePhases.of(state, binding.clock()) !is InvitePhase.Expired)) {
+        while (waiting || state.hasLiveInvite(binding.clock)) {
             delay(INVITE_POLL_INTERVAL_MS)
             session.refresh()
         }
