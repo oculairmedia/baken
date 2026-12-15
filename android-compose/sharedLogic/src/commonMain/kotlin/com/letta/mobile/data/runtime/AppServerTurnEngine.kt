@@ -3,6 +3,7 @@ package com.letta.mobile.data.runtime
 import com.letta.mobile.data.runtime.delivery.InputAcceptance
 import com.letta.mobile.data.runtime.delivery.placementForOperation
 import com.letta.mobile.data.runtime.settle.UnsettledTurns
+import com.letta.mobile.data.runtime.delivery.toActiveTurnSubmission
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.model.ModelCatalogNormalizer
 import com.letta.mobile.data.transport.appserver.AppServerClient

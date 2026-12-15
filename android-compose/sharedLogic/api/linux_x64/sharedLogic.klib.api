@@ -74174,6 +74174,22 @@ final class com.letta.mobile.data.transport.api/RedialWhileTurnActive { // com.l
     final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/RedialWhileTurnActive.toString|toString(){}[0]
 }
 
+final class com.letta.mobile.data.transport.api/SteeringTarget { // com.letta.mobile.data.transport.api/SteeringTarget|null[0]
+    constructor <init>(kotlin/String, kotlin/String) // com.letta.mobile.data.transport.api/SteeringTarget.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final val agentId // com.letta.mobile.data.transport.api/SteeringTarget.agentId|{}agentId[0]
+        final fun <get-agentId>(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.agentId.<get-agentId>|<get-agentId>(){}[0]
+    final val conversationId // com.letta.mobile.data.transport.api/SteeringTarget.conversationId|{}conversationId[0]
+        final fun <get-conversationId>(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ...): com.letta.mobile.data.transport.api/SteeringTarget // com.letta.mobile.data.transport.api/SteeringTarget.copy|copy(kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/SteeringTarget.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/SteeringTarget.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/SteeringTarget.toString|toString(){}[0]
+}
+
 final class com.letta.mobile.data.transport.api/ToolsetStatusStore { // com.letta.mobile.data.transport.api/ToolsetStatusStore|null[0]
     constructor <init>() // com.letta.mobile.data.transport.api/ToolsetStatusStore.<init>|<init>(){}[0]
 
