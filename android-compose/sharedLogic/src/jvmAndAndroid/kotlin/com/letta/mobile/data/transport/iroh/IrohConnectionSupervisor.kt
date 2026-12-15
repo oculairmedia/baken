@@ -70,6 +70,9 @@ data class IrohConnectionHandle(
     val adminRpcStreamCall: ((method: String, params: kotlinx.serialization.json.JsonObject) ->
         kotlinx.coroutines.flow.Flow<kotlinx.serialization.json.JsonObject>)? = null,
 ) {
+    /** A borrowed local endpoint and the verified remote identity for this exact dial. */
+    internal var pairedEndpoint: Pair<computer.iroh.Endpoint, StateFlow<(() -> String?)?>>? = null
+
     /** The flow the observer ingests: the test override if present, else the live transport's stream. */
     val effectiveObserverStreamFrames: kotlinx.coroutines.flow.Flow<com.letta.mobile.data.transport.appserver.AppServerReceivedFrame>?
         get() = observerStreamFrames ?: transport?.streamFrames

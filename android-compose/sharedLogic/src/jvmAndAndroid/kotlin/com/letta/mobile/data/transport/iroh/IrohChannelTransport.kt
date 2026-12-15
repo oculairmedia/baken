@@ -275,6 +275,22 @@ class IrohChannelTransport(
         }
     }
 
+    private val siblingSlot = kotlinx.coroutines.sync.Mutex()
+
+    /** One read-only sibling at a time. A busy, detached or unpaired channel never initiates a dial. */
+    internal suspend fun <T : Any> withPairedEndpoint(
+        primary: String,
+        agent: String,
+        block: suspend (computer.iroh.Endpoint, () -> Boolean, JsonObject) -> T?,
+    ): T? {
+        if (!siblingSlot.tryLock()) return null
+        return try {
+            borrowPairedEndpoint(supervisor.state, primary, agent, block)
+        } finally {
+            siblingSlot.unlock()
+        }
+    }
+
     /** Host may await notebook readiness without initiating an App Server dial. */
     suspend fun startNotebook() {
         irohDialer.startNotebook()
