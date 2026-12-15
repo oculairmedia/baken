@@ -1,11 +1,13 @@
 package com.letta.mobile.data.controller.reconnect
 
 import com.letta.mobile.util.attr
+import com.letta.mobile.data.teleport.TeleportRuntime
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerConnectionState
 import com.letta.mobile.data.transport.appserver.AppServerInfoData
 import com.letta.mobile.data.transport.appserver.AppServerProbeResult
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
+import com.letta.mobile.data.transport.appserver.DefaultAppServerClient
 import com.letta.mobile.util.Telemetry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -192,6 +195,18 @@ class ReconnectingAppServerClient(
      */
     private val pipeGenerationSeq = kotlinx.atomicfu.atomic(0L)
     private val connectionEpochSeq = kotlinx.atomicfu.atomic(0L)
+
+    /** Pin the runtime lane once. A handoff may never follow this client's next socket. */
+    internal fun teleportRuntime(timeout: Duration): TeleportRuntime? {
+        val ready = _state.value as? ReconnectingClientState.Ready ?: return null
+        val generation = current ?: return null
+        val client = generation.client as? DefaultAppServerClient ?: return null
+        // Pipe stamps include failed recoveries. The public ready epoch counts only successes.
+        val stamp = pipeGenerationSeq.value - 1
+        return client.teleportRuntime(stamp, timeout) {
+            current === generation && _state.value === ready && generation.connectionState.value.isReady
+        }
+    }
 
     /** Set by [resumeNow]; consumed by the next backoff, which then redials at once. */
     private val resumeRequested = kotlinx.atomicfu.atomic(false)
