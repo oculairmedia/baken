@@ -265,20 +265,22 @@ internal class IrohObserverIngestor(
         val replay = replayedTurns?.current(generation, scope.conversationId)
         val activeRun = status.activeRunIds.firstOrNull { it.isNotBlank() }
         val idle = status.status == TurnBoundaryGate.LOOP_WAITING_ON_INPUT
-        if (!idle || activeRun != null) {
-            if (!idle && activeRun != null) observeRunningTurn(scope, activeRun, status, generation)
-            return
+        when {
+            !idle -> activeRun?.let { observeRunningTurn(scope, it, status, generation) }
+            activeRun == null -> observeIdleLoop(scope, status, generation, replay)
         }
+    }
+
+    private suspend fun observeIdleLoop(
+        scope: AppServerRuntimeScope,
+        status: AppServerLoopStatus,
+        generation: Long,
+        replay: HostTurnRecord?,
+    ) {
         val current = observedTurns.completeOnIdleLoop(ConversationId(scope.conversationId))
         if (current == null) {
-            // A second viewer may have missed the wake entirely. Publish idle evidence without
-            // inventing a turn identity or settling any locally owned send.
-            RuntimeEventServerFrameMapper.map(
-                payload = RuntimeEventPayload.LoopPhaseChanged(status.status),
-                context = RuntimeEventServerFrameMapper.Context(
-                    agentId = scope.agentId, conversationId = scope.conversationId, turnId = "", runId = "",
-                ),
-            ).forEach { emitBoth(it) }
+            // A second viewer can miss the wake. Report idle without inventing a turn identity.
+            publishLoopPhase(scope, status, observed = null)
             return
         }
         if (replay != null) replayedTurns?.finish(generation, replay, HostTurnState.Finished)
@@ -306,20 +308,37 @@ internal class IrohObserverIngestor(
         val turnId = status.clientMessageIdsByRunId[activeRun]?.firstOrNull { it.isNotBlank() }
         val observed = ObservedTurn(scope.agentId, ConversationId(scope.conversationId), turnId, activeRun)
         if (observedTurns.isCompleted(observed) || turnRegistry.isRetiredRun(IrohRunId(activeRun))) return
-        val record = status.runningTurn(scope)
-        if (record != null && !turnRegistry.isRetiredTurn(IrohTurnId(record.logicalRunId.value))) {
-            replayedTurns?.open(generation, record)
-        }
-        // A repeated join while an approval is outstanding must preserve the continuing round.
+        openReplay(scope, status, generation)
+        rememberRunningTurn(observed, generation)
+        publishLoopPhase(scope, status, observed)
+    }
+
+    private fun openReplay(scope: AppServerRuntimeScope, status: AppServerLoopStatus, generation: Long) {
+        val record = status.runningTurn(scope) ?: return
+        if (turnRegistry.isRetiredTurn(IrohTurnId(record.logicalRunId.value))) return
+        replayedTurns?.open(generation, record)
+    }
+
+    private fun rememberRunningTurn(observed: ObservedTurn<ConversationId>, generation: Long) {
         val previous = observedTurns.active(observed.conversationId)
-        val replay = replayedTurns?.current(generation, scope.conversationId)
-        if (replay == null || previous?.roundContinues != true || previous.runId != activeRun) {
-            observedTurns.recordDelta(observed, LOOP_STATUS_FRAME_TYPE)
-        }
+        val replay = replayedTurns?.current(generation, observed.conversationId.value)
+        // Joining the same replay during approval must preserve the continuing round.
+        val continuing = previous?.roundContinues == true && previous.runId == observed.runId
+        if (replay == null || !continuing) observedTurns.recordDelta(observed, LOOP_STATUS_FRAME_TYPE)
+    }
+
+    private suspend fun publishLoopPhase(
+        scope: AppServerRuntimeScope,
+        status: AppServerLoopStatus,
+        observed: ObservedTurn<ConversationId>?,
+    ) {
         RuntimeEventServerFrameMapper.map(
             payload = RuntimeEventPayload.LoopPhaseChanged(status.status),
             context = RuntimeEventServerFrameMapper.Context(
-                agentId = scope.agentId, conversationId = scope.conversationId, turnId = turnId.orEmpty(), runId = activeRun,
+                agentId = scope.agentId,
+                conversationId = scope.conversationId,
+                turnId = observed?.turnId.orEmpty(),
+                runId = observed?.runId.orEmpty(),
             ),
         ).forEach { emitBoth(it) }
     }
@@ -460,35 +479,42 @@ internal class IrohObserverIngestor(
 
     private suspend fun projectPassiveObserverDelta(scope: AppServerRuntimeScope, received: AppServerReceivedFrame) {
         val delta = (received.frame as? AppServerInboundFrame.StreamDelta)?.delta as? JsonObject
-        val stampedTurn = streamDeltaTurnId(received.raw, delta)
-        val wireRun = streamDeltaRunId(received.raw, delta)
+        val stamp = ObservedTurn(
+            scope.agentId, ConversationId(scope.conversationId),
+            streamDeltaTurnId(received.raw, delta), streamDeltaRunId(received.raw, delta),
+        )
         val generation = checkNotNull(received.connectionGeneration)
         val replay = replayedTurns?.current(generation, scope.conversationId)
-        if (replay != null && !replay.matches(scope, stampedTurn, wireRun)) {
-            // Preserve unrelated timeline rows without letting them alter the exact Stop binding.
-            if (!isTerminalDeltaObject(delta)) {
-                projectObserverFrames(scope, received, stampedTurn, wireRun, publishDraft = false).forEach { emitBoth(it) }
-            }
-            return
+        if (replay != null && !replay.matches(scope, stamp.turnId, stamp.runId)) {
+            return publishUnrelatedDelta(scope, received, stamp, delta)
         }
-        val wireTurn = replay?.logicalRunId?.value ?: stampedTurn
-        val active = observedTurns.active(ConversationId(scope.conversationId))
-        val effectiveTurn = wireTurn ?: active?.turnId
-        val effectiveRun = wireRun ?: active?.runId
-        val effective = ObservedTurn(scope.agentId, ConversationId(scope.conversationId), effectiveTurn, effectiveRun)
+        val wire = if (replay == null) stamp else stamp.copy(turnId = replay.logicalRunId.value)
+        val effective = wire.withActiveIds()
         if (isTerminalDeltaObject(delta) && observedTurns.isCompleted(effective)) return
-        // The observer has no turn of its own: a row is named by the host's stamp on the frame, and the
-        // context carries only what the frame itself says (or the active observed turn for unstamped
-        // lifecycle frames like stop_reason / usage_statistics / error_message).
         if (publishPassiveFrames(scope, received, effective, replay)) return
-        if (delta != null && connectionGeneration() == generation) {
-            observedTurns.recordDelta(
-                ObservedTurn(
-                    scope.agentId, ConversationId(scope.conversationId), wireTurn, wireRun, isContinuingStopReason(delta),
-                ),
-                delta["message_type"]?.jsonPrimitive?.contentOrNull,
-            )
-        }
+        recordProjectedDelta(wire, delta, generation)
+    }
+
+    /** Preserve unrelated timeline rows without changing the exact Stop binding. */
+    private suspend fun publishUnrelatedDelta(
+        scope: AppServerRuntimeScope,
+        received: AppServerReceivedFrame,
+        stamp: ObservedTurn<ConversationId>,
+        delta: JsonObject?,
+    ) {
+        if (isTerminalDeltaObject(delta)) return
+        projectObserverFrames(scope, received, stamp, publishDraft = false).forEach { emitBoth(it) }
+    }
+
+    private fun recordProjectedDelta(wire: ObservedTurn<ConversationId>, delta: JsonObject?, generation: Long) {
+        if (delta == null || connectionGeneration() != generation) return
+        observedTurns.recordDelta(wire.copy(roundContinues = isContinuingStopReason(delta)), delta.string("message_type"))
+    }
+
+    /** Fill missing lifecycle stamps only for projection. The tracker records what arrived on the wire. */
+    private fun ObservedTurn<ConversationId>.withActiveIds(): ObservedTurn<ConversationId> {
+        val active = observedTurns.active(conversationId)
+        return copy(turnId = turnId ?: active?.turnId, runId = runId ?: active?.runId)
     }
 
     private suspend fun projectPassiveObserverTurnFinished(
@@ -517,7 +543,7 @@ internal class IrohObserverIngestor(
         replay: HostTurnRecord?,
     ): Boolean {
         val generation = checkNotNull(received.connectionGeneration)
-        val frames = projectObserverFrames(scope, received, effective.turnId, effective.runId)
+        val frames = projectObserverFrames(scope, received, effective)
         val done = frames.firstNotNullOfOrNull { it as? ServerFrame.TurnDone }
         if (done != null && replay != null) replayedTurns?.finish(generation, replay, done.hostState())
         frames.forEach { emitBoth(it) }
@@ -528,12 +554,12 @@ internal class IrohObserverIngestor(
     private fun projectObserverFrames(
         scope: AppServerRuntimeScope,
         received: AppServerReceivedFrame,
-        turn: String?,
-        run: String?,
+        observed: ObservedTurn<ConversationId>,
         publishDraft: Boolean = true,
     ): List<ServerFrame> =
         observerMapper.map(observerTurnCommand(scope.agentId, scope.conversationId), received).flatMap { draft ->
             if (received.connectionGeneration != connectionGeneration()) return@flatMap emptyList<ServerFrame>()
+            val turn = observed.turnId
             if (publishDraft && turn != null) onDraft(draft, RunId(turn))
             RuntimeEventServerFrameMapper.map(
                 payload = draft.payload,
@@ -541,7 +567,7 @@ internal class IrohObserverIngestor(
                     agentId = draft.agentId?.value ?: scope.agentId,
                     conversationId = draft.conversationId?.value ?: scope.conversationId,
                     turnId = turn,
-                    runId = draft.runId?.value ?: run,
+                    runId = draft.runId?.value ?: observed.runId,
                 ),
             )
         }
@@ -813,15 +839,22 @@ internal class IrohObserverIngestor(
 
 /** Only the host's one-to-one prompt mapping can give the session a stable identity across a reconnect. */
 private fun AppServerLoopStatus.runningTurn(scope: AppServerRuntimeScope): HostTurnRecord? {
-    val namedScope = scope.agentId.isNotBlank() && scope.conversationId.isNotBlank()
-    if (!namedScope || scope.conversationId == IdFormats.DEFAULT_CONVERSATION_ID || status != LoopPhase.ProcessingResponse.wire) return null
-    val run = activeRunIds.singleOrNull()?.takeUnless {
-        it.isBlank() || it.isIrohSyntheticRunId() || it.startsWith("iroh-observer-run-")
-    } ?: return null
+    if (!scope.isReplayScope() || status != LoopPhase.ProcessingResponse.wire) return null
+    val run = activeRunIds.singleOrNull()?.takeIf { it.isReplayRun() } ?: return null
     val logical = clientMessageIdsByRunId[run]?.singleOrNull()?.takeIf(String::isNotBlank) ?: return null
     return HostTurnRecord(
         AgentId(scope.agentId), ModelConversationId(scope.conversationId), RunId(logical), RunId(run), HostTurnState.Open,
     )
+}
+
+private fun AppServerRuntimeScope.isReplayScope(): Boolean {
+    if (agentId.isBlank() || conversationId.isBlank()) return false
+    return conversationId != IdFormats.DEFAULT_CONVERSATION_ID
+}
+
+private fun String.isReplayRun(): Boolean {
+    if (isBlank() || isIrohSyntheticRunId()) return false
+    return !startsWith("iroh-observer-run-")
 }
 
 private fun ServerFrame.TurnDone.hostState(): HostTurnState = when (status) {

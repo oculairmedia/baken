@@ -429,21 +429,16 @@ internal class TurnInputSender(
      * Retry only a prompt the host explicitly declined before admission. A holder in a placement record is
      * a core key, so the retry can only use the authenticated client that refused this exact input.
      */
-    private suspend fun retryPlacement(
+    private suspend fun LeaseRef.retryPlacement(
         input: AppServerCommand.Input,
         originalRequest: String,
         first: InputAcceptance.Rejected,
-        lease: LeaseRef,
         stillPending: () -> Boolean,
     ): InputAcceptance {
-        val wait = first.placement?.retryAfterMs ?: return first
-        if (currentCoroutineContext()[TurnInputAcknowledgementListener]?.relaysInput == true || !stillPending()) return first
-        lease.queuedInput.acknowledgement.deferPlacement(wait)
-        currentCoroutineContext().ensureActive()
-        val next = requestIdFactory()
-        if (next.isBlank() || next == originalRequest || !stillPending()) return first
+        val next = awaitPlacementRetryId(first, originalRequest, stillPending) ?: return first
+        if (!stillPending()) return first
         val retry = try {
-            withContext(PlacementRetryGuard(lease.slot.retryEnqueue, stillPending)) {
+            withContext(PlacementRetryGuard(slot.retryEnqueue, stillPending)) {
                 client.sendInputAwaitingAcceptance(input, next, deliveryGateMs, placementRetry = true)
             }
         } catch (_: PlacementRetryDenied) {
@@ -451,6 +446,19 @@ internal class TurnInputSender(
         }
         // This host already acknowledged the original request, even if it advertised no version.
         return if (retry is InputAcceptance.Unacknowledged && stillPending()) InputAcceptance.Unconfirmed else retry
+    }
+
+    private suspend fun LeaseRef.awaitPlacementRetryId(
+        refusal: InputAcceptance.Rejected,
+        originalRequest: String,
+        stillPending: () -> Boolean,
+    ): String? {
+        val wait = refusal.placement?.retryAfterMs ?: return null
+        if (currentCoroutineContext()[TurnInputAcknowledgementListener]?.relaysInput == true) return null
+        if (!stillPending()) return null
+        queuedInput.acknowledgement.deferPlacement(wait)
+        currentCoroutineContext().ensureActive()
+        return requestIdFactory().takeUnless { it.isBlank() || it == originalRequest }
     }
 
     /**
@@ -469,7 +477,7 @@ internal class TurnInputSender(
         val request = requestIdFactory()
         val first = client.sendInputAwaitingAcceptance(input, request, deliveryGateMs)
         if (first is InputAcceptance.Rejected) {
-            return retryPlacement(input, request, first, lease) {
+            return lease.retryPlacement(input, request, first) {
                 connectionGeneration() == generation && durable.resumption.stillLinked(epoch) &&
                     lease.canRetryPlacement(input, generation)
             }
@@ -488,15 +496,28 @@ internal class TurnInputSender(
 /** Bind a delayed send to the original prompt, lease token, runtime and connection. */
 private fun LeaseRef.canRetryPlacement(input: AppServerCommand.Input, generation: Long): Boolean {
     val held = current ?: return false
+    if (!matchesPlacementPrompt(held, input, generation)) return false
+    if (!queuedInput.awaitingAcceptance || !held.awaitingFirstRun()) return false
+    return held.isLiveSender() && slot.boundaryGate.phase == BoundaryPhase.AwaitingEvidence
+}
+
+private fun LeaseRef.matchesPlacementPrompt(held: TurnLease, input: AppServerCommand.Input, generation: Long): Boolean {
     val id = queuedInput.clientMessageId?.takeIf(String::isNotBlank) ?: return false
     val payload = input.payload as? AppServerInputPayload.CreateMessage ?: return false
-    val sameScope = held.agentId == input.runtime.agentId && held.conversationId == input.runtime.conversationId &&
-        held.conversationId != IdFormats.DEFAULT_CONVERSATION_ID && slot.runtimeScope == input.runtime
-    val sameInput = payload.messages.singleOrNull()?.clientMessageId == id && held.connectionGeneration == generation
-    val pending = queuedInput.awaitingAcceptance && held.runId == null && held.lastTerminal == null
-    val live = held.phase == TurnLeasePhase.Streaming && held.ownerJob?.isActive == true &&
-        held.releaseReason == null && slot.boundaryGate.phase == BoundaryPhase.AwaitingEvidence
-    return sameScope && sameInput && pending && live
+    if (!held.matchesPlacementScope(input.runtime) || slot.runtimeScope != input.runtime) return false
+    return payload.messages.singleOrNull()?.clientMessageId == id && held.connectionGeneration == generation
+}
+
+private fun TurnLease.matchesPlacementScope(scope: AppServerRuntimeScope): Boolean {
+    if (agentId != scope.agentId || conversationId != scope.conversationId) return false
+    return conversationId != IdFormats.DEFAULT_CONVERSATION_ID
+}
+
+private fun TurnLease.awaitingFirstRun(): Boolean = runId == null && lastTerminal == null
+
+private fun TurnLease.isLiveSender(): Boolean {
+    if (phase != TurnLeasePhase.Streaming || ownerJob?.isActive != true) return false
+    return releaseReason == null
 }
 
 internal fun TurnCommand.toInputCommand(

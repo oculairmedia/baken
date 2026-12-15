@@ -41,23 +41,12 @@ object IrohDiagnostics {
         val paths = runCatching { connection.paths() }.getOrDefault(emptyList())
         val summary = summarizePaths(paths)
         val stats = runCatching { connection.stats() }.getOrNull()
-        return listOf(
-            "remoteEndpointId" attr runCatching { endpointIdHex(connection.remoteId()) }.getOrDefault(""),
-            "rttMs" attr runCatching { connection.rtt()?.toLong() }.getOrNull(),
-            "selectedPathKind" attr summary.selectedKind,
-            "selectedPathId" attr summary.selectedPathId,
-            "pathCount" attr summary.pathCount,
-            "relayPathCount" attr summary.relayPathCount,
-            "directPathCount" attr summary.directPathCount,
-            "lostPackets" attr (stats?.lostPackets ?: summary.lostPackets),
-            "lostBytes" attr (stats?.lostBytes ?: summary.lostBytes),
-        )
+        val rtt = runCatching { connection.rtt()?.toLong() }.getOrNull()
+        return summary.pathTelemetryAttributes(rtt, stats)
     }
 
-    fun closeAttributes(connection: Connection): List<Pair<String, TelemetryValue>> = listOf(
-        "remoteEndpointId" attr runCatching { endpointIdHex(connection.remoteId()) }.getOrDefault(""),
-        "closeReason" attr closeReason(connection),
-    )
+    fun closeAttributes(connection: Connection): List<Pair<String, TelemetryValue>> =
+        irohCloseAttributes(closeReason(connection))
 
     fun closeReason(connection: Connection): String =
         sanitizeReason(runCatching { connection.closeReason() }.getOrNull())
@@ -98,17 +87,14 @@ object IrohDiagnostics {
     fun pathEventAttributes(event: PathEvent): List<Pair<String, TelemetryValue>> = when (event) {
         is PathEvent.Opened -> listOf(
             "event" attr "opened",
-            "pathId" attr event.id,
             "pathKind" attr pathKind(event.remoteAddr),
         )
         is PathEvent.Selected -> listOf(
             "event" attr "selected",
-            "pathId" attr event.id,
             "pathKind" attr pathKind(event.remoteAddr),
         )
         is PathEvent.Closed -> listOf(
             "event" attr "closed",
-            "pathId" attr event.id,
             "pathKind" attr pathKind(event.remoteAddr),
             "lostPackets" attr event.lastStats.lostPackets.toLong(),
             "lostBytes" attr event.lastStats.lostBytes.toLong(),
@@ -170,4 +156,35 @@ object IrohDiagnostics {
     }
 
     private const val MAX_REASON_CHARS = 120
+}
+
+/** The same allowlist applies on initial dial and on each path change. Path IDs stay local. */
+internal fun IrohDiagnostics.PathSummary.pathTelemetryAttributes(
+    rttMs: Long? = selectedRttMs,
+    stats: ConnectionStats? = null,
+): List<Pair<String, TelemetryValue>> {
+    val kind = when (selectedKind) {
+        "direct", "relay" -> selectedKind
+        else -> "unknown"
+    }
+    return listOf(
+        "rttMs" attr rttMs,
+        "selectedPathKind" attr kind,
+        "pathCount" attr pathCount,
+        "relayPathCount" attr relayPathCount,
+        "directPathCount" attr directPathCount,
+        "lostPackets" attr (stats?.lostPackets ?: lostPackets),
+        "lostBytes" attr (stats?.lostBytes ?: lostBytes),
+    )
+}
+
+/** A remote peer may choose the close text. Only fixed categories belong in recorded events. */
+internal fun irohCloseAttributes(reason: String?): List<Pair<String, TelemetryValue>> {
+    val category = when (reason?.trim()?.lowercase()) {
+        "timed out", "timeout" -> "timeout"
+        "normal shutdown", "locally closed" -> "closed"
+        "connection reset", "connection reset by peer" -> "reset"
+        else -> "unknown"
+    }
+    return listOf("closeReason" attr category)
 }

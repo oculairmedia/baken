@@ -28,27 +28,47 @@ internal class ReplayedHostTurns(private val report: (List<HostTurnRecord>) -> U
         running[conversation]?.takeIf { source == generation }
     }
 
-    /** Check before recording a phase as well as before rebinding Stop. A stale phase must not change the idle target. */
-    fun accepts(source: Long, scope: AppServerRuntimeScope, status: AppServerLoopStatus): Boolean = synchronized(lock) {
-        if (source != generation) return@synchronized false
-        val active = running[scope.conversationId] ?: return@synchronized true
-        val retired = superseded[scope.conversationId]
-        active.accepts(scope, status) && (retired == null || status.activeRunIds.none { it in retired })
+    /** A stale phase must not change the idle target or rebind Stop. */
+    fun accepts(source: Long, scope: AppServerRuntimeScope, status: AppServerLoopStatus): Boolean {
+        return synchronized(lock) {
+            if (source != generation) return@synchronized false
+            val active = running[scope.conversationId] ?: return@synchronized true
+            if (!active.sameScope(scope) || !active.acceptsPrompt(status)) return@synchronized false
+            val retired = superseded[scope.conversationId].orEmpty()
+            status.activeRunIds.none { it in retired }
+        }
     }
 
-    fun open(source: Long, record: HostTurnRecord) = synchronized(lock) {
-        if (!enabled || source != generation) return@synchronized
-        val key = record.conversationId.value
-        val previous = running[key]
-        if (previous == record) return@synchronized
-        if (previous != null) {
-            if (previous.agentId != record.agentId || previous.logicalRunId != record.logicalRunId) return@synchronized
-            val retired = superseded.getOrPut(key) { mutableSetOf() }
-            if (record.serverRunId.value in retired) return@synchronized
-            retired.add(previous.serverRunId.value)
+    /** An unnamed idle is valid. A promotion to a different run must name exactly this prompt. */
+    private fun HostTurnRecord.acceptsPrompt(status: AppServerLoopStatus): Boolean {
+        val named = status.clientMessageIdsByRunId
+        if (status.activeRunIds.isEmpty()) {
+            return named.isEmpty() || named[serverRunId.value]?.singleOrNull() == logicalRunId.value
         }
-        running[key] = record
-        report(listOf(record))
+        val run = status.activeRunIds.singleOrNull() ?: return false
+        if (run !in named) return run == serverRunId.value
+        return named[run]?.singleOrNull() == logicalRunId.value
+    }
+
+    fun open(source: Long, record: HostTurnRecord) {
+        synchronized(lock) {
+            if (!enabled || source != generation) return@synchronized
+            val key = record.conversationId.value
+            val previous = running[key]
+            if (previous == record) return@synchronized
+            if (previous != null && !retireForReplacement(previous, record)) return@synchronized
+            running[key] = record
+            report(listOf(record))
+        }
+    }
+
+    /** Only a new server run of this same prompt can replace the Stop target. Called under [lock]. */
+    private fun retireForReplacement(previous: HostTurnRecord, next: HostTurnRecord): Boolean {
+        if (previous.agentId != next.agentId || previous.logicalRunId != next.logicalRunId) return false
+        val retired = superseded.getOrPut(next.conversationId.value) { mutableSetOf() }
+        if (next.serverRunId.value in retired) return false
+        retired.add(previous.serverRunId.value)
+        return true
     }
 
     fun finish(source: Long, record: HostTurnRecord, state: HostTurnState) = synchronized(lock) {
@@ -62,20 +82,13 @@ internal class ReplayedHostTurns(private val report: (List<HostTurnRecord>) -> U
 
 /** A relayed terminal can use the server run as both IDs. A conflicting stamp belongs to another turn. */
 internal fun HostTurnRecord.matches(scope: AppServerRuntimeScope, turn: String?, run: String?): Boolean {
-    if (!sameScope(scope) || (run != null && run != serverRunId.value)) return false
-    return turn == null || turn == logicalRunId.value || (turn == serverRunId.value && run == turn)
-}
-
-/** An idle loop may name the prompt it ended. Never apply a different prompt's idle or run promotion. */
-private fun HostTurnRecord.accepts(scope: AppServerRuntimeScope, status: AppServerLoopStatus): Boolean {
     if (!sameScope(scope)) return false
-    val named = status.clientMessageIdsByRunId
-    if (status.activeRunIds.isEmpty()) {
-        return named.isEmpty() || named[serverRunId.value]?.singleOrNull() == logicalRunId.value
+    if (run != null && run != serverRunId.value) return false
+    return when (turn) {
+        null, logicalRunId.value -> true
+        serverRunId.value -> run == turn
+        else -> false
     }
-    val run = status.activeRunIds.singleOrNull() ?: return false
-    val sameRun = run == serverRunId.value
-    return (sameRun && run !in named) || named[run]?.singleOrNull() == logicalRunId.value
 }
 
 private fun HostTurnRecord.sameScope(scope: AppServerRuntimeScope): Boolean =

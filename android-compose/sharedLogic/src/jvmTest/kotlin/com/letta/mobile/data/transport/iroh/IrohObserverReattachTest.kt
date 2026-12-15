@@ -16,6 +16,7 @@ import com.letta.mobile.data.transport.api.ReplayedHostTurns
 import com.letta.mobile.data.transport.appserver.AppServerChannel
 import com.letta.mobile.data.transport.appserver.AppServerProtocol
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
+import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.runtime.RunId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -31,6 +32,7 @@ import kotlin.test.assertTrue
 internal class IrohObserverReattachTest : IrohObserverFixture() {
     private val agent = AgentId("agent-1")
     private val conversation = ConversationId("conv-1")
+    private val viewerScope = AppServerRuntimeScope(agent.value, conversation.value)
     private val aborts = mutableListOf<Triple<String, String, String>>()
     private val reports = mutableListOf<HostTurnRecord>()
     private val tap = ChannelTurnEventTap(logicalRun = { error("no local turn") }, abort = { owner, chat, run ->
@@ -115,7 +117,7 @@ internal class IrohObserverReattachTest : IrohObserverFixture() {
         stream.emit(running(run = "next-run"))
         stream.emit(running())
         stream.emit(finished("local-run-55"))
-        stream.emit(running(run = "wrong-agent-run", targetAgent = "other-agent"))
+        stream.emit(running(run = "wrong-agent-run", scope = viewerScope.copy(agentId = "other-agent")))
         stream.emit(loopStatusFrame(LoopFrameSpec("other-agent", conversation.value, 5L, "WAITING_ON_INPUT")))
         stream.emit(turnFinishedFrame(TerminalFrameSpec(agent.value, "other-chat", 6L, "prompt", "next-run")))
         runCurrent()
@@ -179,7 +181,7 @@ internal class IrohObserverReattachTest : IrohObserverFixture() {
         receive(running(ids = """["prompt","other"]"""))
         receive(running(ids = """[" "]"""))
         receive(running(runs = """["local-run-55","another"]"""))
-        receive(running(chat = "default"))
+        receive(running(scope = viewerScope.copy(conversationId = "default")))
         receive(running(run = "iroh-run-placeholder"))
         receive(running(run = "iroh-observer-run-placeholder"))
         assertTrue(reports.isEmpty())
@@ -242,12 +244,11 @@ internal class IrohObserverReattachTest : IrohObserverFixture() {
         run: String = "local-run-55",
         runs: String = """["$run"]""",
         ids: String = """["prompt"]""",
-        chat: String = conversation.value,
-        targetAgent: String = agent.value,
+        scope: AppServerRuntimeScope = viewerScope,
     ): AppServerReceivedFrame = AppServerProtocol.decodeFrame(
         """
         {
-          "type":"update_loop_status","runtime":{"agent_id":"$targetAgent","conversation_id":"$chat"},
+          "type":"update_loop_status","runtime":{"agent_id":"${scope.agentId}","conversation_id":"${scope.conversationId}"},
           "event_seq":1,"emitted_at":"2026-07-09T00:00:01Z","idempotency_key":"viewer-1",
           "loop_status":{"status":"PROCESSING_API_RESPONSE","active_run_ids":$runs,
             "client_message_ids_by_run_id":{"$run":$ids}}
