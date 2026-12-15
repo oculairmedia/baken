@@ -3,6 +3,7 @@ package com.letta.mobile.data.transport.iroh
 import com.letta.mobile.data.controller.reconnect.AppServerNotConnectedException
 import com.letta.mobile.data.controller.reconnect.ForwardingAppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerClient
+import com.letta.mobile.data.transport.appserver.AppServerInfoData
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineScope
@@ -10,6 +11,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -35,6 +38,12 @@ internal class IrohDialSwitchingClient(private val scope: CoroutineScope) : Forw
 
     /** Every dial reaches a remote host's App Server through its Iroh node: a relayed scope is only claimed. */
     override val vouchesForRuntimeScope: Boolean get() = false
+
+    private val noHandshake: StateFlow<AppServerInfoData?> = MutableStateFlow(null)
+
+    /** Read the current dial's own discovery result. A relay without a handshake advertises nothing. */
+    override val serverInfo: StateFlow<AppServerInfoData?>
+        get() = bound?.client?.serverInfo ?: noHandshake
 
     private val switchLock = Mutex()
     private val generationSeq = atomic(0L)
