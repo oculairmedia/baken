@@ -119,6 +119,8 @@ class Session:
         self.item_samples: dict[str, int] = {}    # reply item -> samples sent (for item.truncate clamping)
         self.played_samples: dict[str, int] = {}  # reply item -> greatest host-confirmed played prefix
         self.tool_calls: dict[str, int | None] = {}   # call_id -> AmphionLive frame of the tool_call
+        self.turn_requests: dict[str, str] = {}
+        self.turn_answers: set[tuple[str, str]] = set()
         self.host_results: set[str] = set()           # host-originated call ids already answered (each is taken once)
         self.host_progress: dict[str, str] = {}        # started host call id -> exact final user item
         self.final_users: set[str] = set()            # user items whose user.transcript.final was written
@@ -553,6 +555,7 @@ class Session:
             await self._end_user(sample)
 
     def _new_user_item(self, onset16: int | None) -> tuple[str, dict]:
+        self._reset_result_scope()
         self.user_n += 1
         item = f"item-u{self.user_n}"
         self.current_user = item
@@ -615,7 +618,14 @@ class Session:
             if f.get("call_id") not in self.tool_calls or not isinstance(text, str) or len(text) > MAX_TOOL_RESULT_CHARS:
                 await self.error("invalid_event", fatal=False, detail={"event": t})
                 return
-            await self._tool_note(f["call_id"], f"result done\n{text}")
+            # Joined calls can deliver the same result under distinct IDs.
+            request = self.turn_requests.pop(f["call_id"], None)
+            if not request or (request, text) not in self.turn_answers:
+                if request and len(self.turn_answers) < 32:
+                    self.turn_answers.add((request, text))
+                await self._tool_note(f["call_id"], f"result done\n{text}")
+            else:
+                log.info('suppressed repeated same-turn tool result')
             self.tool_calls.pop(f["call_id"], None)
         elif t == "tool.error" and str(f.get("call_id")).startswith(HOST_CALL_PREFIX):
             await self._on_host_error(f)
@@ -624,6 +634,7 @@ class Session:
                 await self.error("invalid_event", fatal=False, detail={"event": t})
                 return
             await self._tool_note(f["call_id"], "result failed")
+            self.turn_requests.pop(f["call_id"], None)
             self.tool_calls.pop(f["call_id"], None)
         elif t == "playback.progress":
             self._on_playback_progress(f)
@@ -633,6 +644,8 @@ class Session:
             if f.get("role") not in ("user", "tool") or not isinstance(f.get("text"), str) or not f["text"]:
                 await self.error("invalid_event", fatal=False, detail={"event": t})
                 return
+            if f['role'] == 'user':
+                self._reset_result_scope()
             await self.upstream.send(json.dumps({"type": "input.text", "role": f["role"], "text": f["text"]}))
         else:       # input.clear: AmphionLive has no way to drop typed input
             await self.error("capability_not_supported", fatal=False, detail={"event": t})
@@ -892,6 +905,10 @@ class Session:
         # The model has stopped. A yield also tells us the user is speaking now (AmphionLive has no user-turn events).
         await self._cut(r, "yield", "incomplete", barge=True)
 
+    def _reset_result_scope(self) -> None:
+        self.turn_requests.clear()
+        self.turn_answers.clear()
+
     async def _on_tool_call(self, f: dict) -> None:
         if f.get("name") != "delegate" or "tools" not in self.extensions:
             return
@@ -910,6 +927,7 @@ class Session:
         text = d.text
         self.tool_n += 1
         call_id = f"delegate_{self.tool_n}"
+        self.turn_requests[call_id] = text
         self.tool_calls[call_id] = f["frame"] if isinstance(f.get("frame"), int) else None
         await self.emit({"type": "tool.call", "call_id": call_id, "name": DELEGATION_TOOL,
                          "arguments": {"request": text[:8192]}})
