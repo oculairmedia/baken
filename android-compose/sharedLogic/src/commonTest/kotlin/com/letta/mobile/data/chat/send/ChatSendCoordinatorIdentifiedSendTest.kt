@@ -187,14 +187,21 @@ internal class ChatSendCoordinatorIdentifiedSendTest : ChatSendCoordinatorConver
 
     @Test
     fun unsupportedSteeringReportsOnlyAnActuallyEnqueuedFallback() = runTest(UnconfinedTestDispatcher()) {
+        var ready = true
+        var preparations = 0
+        prepareConversation = {
+            preparations++
+            check(ready) { "not ready" }
+        }
         val transport = FakeChannelTransport(mutableListOf(true, true), activeChatTurn = true)
         val chat = coordinator(timeline, ui, transport, backgroundScope) { CONV }
         chat.send("first").join()
         val sent = assertNotNull(chat.identifiedSend.sendIdentified("fallback"))
         assertEquals(transport.steered.single().otid, sent.value)
         assertEquals(sent.value, timeline.externalLocals.last().otid)
-        prepareConversation = { error("not ready") }
+        ready = false
         assertNull(chat.identifiedSend.sendIdentified("could not prepare"))
+        assertEquals(3, preparations)
         assertEquals(2, transport.steered.size)
         assertEquals(listOf("first", "fallback"), transport.sentTexts)
     }
