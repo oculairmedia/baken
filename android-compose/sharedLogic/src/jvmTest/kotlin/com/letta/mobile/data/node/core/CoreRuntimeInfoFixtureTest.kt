@@ -9,6 +9,7 @@ import com.letta.mobile.data.node.core.RuntimeHostFixture.texts
 import com.letta.mobile.data.node.info.RuntimePatchBootLine
 import com.letta.mobile.data.node.info.RuntimePatchSet
 import com.letta.mobile.data.node.info.RuntimePatchSetSource
+import com.letta.mobile.data.node.info.RuntimePatchStatusFileSource
 import java.nio.file.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeText
@@ -16,6 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.junit.jupiter.api.io.TempDir
 
@@ -34,12 +36,16 @@ class CoreRuntimeInfoFixtureTest {
         assertTrue(rows.isNotEmpty())
         for (row in rows) {
             val host = row.getValue("host").jsonObject
-            val bootSummary = host.textOrNull("boot_summary")
+            val patches = if ("status_file" in host) {
+                RuntimePatchStatusFileSource { host.textOrNull("status_file") }
+            } else {
+                RuntimePatchSetSource {
+                    host.textOrNull("boot_summary")?.let(RuntimePatchBootLine::parse) ?: RuntimePatchSet.UNKNOWN
+                }
+            }
             val info = CoreRuntimeInfo(
                 lettaCodeVersion = { host.textOrNull("letta_code_version") },
-                patches = RuntimePatchSetSource {
-                    bootSummary?.let(RuntimePatchBootLine::parse) ?: RuntimePatchSet.UNKNOWN
-                },
+                patches = patches,
                 models = { host.texts("models") },
             ).current()
 
@@ -52,6 +58,7 @@ class CoreRuntimeInfoFixtureTest {
                     patchesSkipped = expected.countOrNull("patches_skipped"),
                     models = expected.texts("models"),
                     patchIdsSha256 = expected.textOrNull("patch_ids_sha256"),
+                    patchesFromFile = expected["patches_from_file"] == JsonPrimitive(true),
                 ),
                 info,
                 row.name,

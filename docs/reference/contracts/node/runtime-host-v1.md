@@ -68,9 +68,12 @@ of `RuntimeHost`. Amends node-v1 N-14, N-19 and N-21. Fixture: `runtime-host-v1.
   patch ids themselves reports `patch_ids`. What the host cannot see is null.
 - N-21 (amended) The parity string is `letta-code@<version>+lcp:<digest>`. The digest is the SHA-256 (lowercase hex) of
   the sorted patch ids joined by `"\n"` when the host reports `patch_ids`, else the reported `patch_ids_sha256` (the
-  loader computes the same value), else `unknown`; the version is `unknown` when absent. node.info's
-  `runtime_patches` is `{source: boot_line, applied, skipped, patch_ids_sha256: <that digest or null>}` when the host
-  read the boot summary, else `{source: unknown}` with nulls.
+  loader computes the same value), else `unknown`. The version is `unknown` when absent.
+  When a host reads a summary from a file it sets `patches_from_file` to true. The default is false.
+  With counts present, node.info reports the counts and digest in `runtime_patches`, with source
+  `status_file` for a file and `boot_line` for supervised output. Without counts the source is
+  `unknown` and the other fields are null. A packaged summary alone supplies neither a running
+  version nor models.
 - RH-10 A parity string with an unknown part equals nothing, itself included: such a node refuses a prepare and is
   refused as a target (`runtime_parity`).
 

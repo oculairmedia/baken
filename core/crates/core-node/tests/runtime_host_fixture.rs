@@ -44,6 +44,7 @@ fn runtime_info(row: &Value) -> RuntimeInfo {
             .filter_map(text)
             .collect(),
         patch_ids_sha256: text(&info["patch_ids_sha256"]),
+        patches_from_file: info["patches_from_file"].as_bool().unwrap_or(false),
     }
 }
 

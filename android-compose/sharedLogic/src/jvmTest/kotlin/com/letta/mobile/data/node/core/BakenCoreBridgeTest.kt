@@ -13,6 +13,7 @@ import com.letta.mobile.core.ffi.ModelProfileBinding
 import com.letta.mobile.core.ffi.NodeBindings
 import com.letta.mobile.core.ffi.NodeClass
 import com.letta.mobile.core.ffi.NodeEvent
+import com.letta.mobile.core.ffi.NodeInfo
 import com.letta.mobile.core.ffi.NodeOptions
 import com.letta.mobile.core.ffi.QuiesceOutcome
 import com.letta.mobile.core.ffi.RuntimeHost
@@ -31,6 +32,7 @@ import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
 import com.letta.mobile.data.controller.node.iroh.auth.IrohAuthPolicy
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.info.RuntimePatchStatusFileSource
 import com.letta.mobile.data.node.serveIrohCarrierLink
 import com.letta.mobile.data.pairing.join.JoinNodeId
 import com.letta.mobile.data.transport.iroh.IrohChannelTransport
@@ -230,6 +232,47 @@ class BakenCoreBridgeTest {
             b.stop()
             a.close()
             b.close()
+        }
+    }
+
+    @Test
+    fun phoneReportsPackagedPatchesWithoutAnExecutingRuntime(): Unit = runBlocking {
+        val patches = phonePatchStatus { path -> File(dir, path).inputStream() }
+        val baseline = phoneInfo(null)
+        assertEquals("unknown", baseline.runtimePatches.source)
+        assertEquals(baseline, phoneInfo(patches), "a missing asset must leave node.info unchanged")
+
+        val digest = "ab".repeat(32)
+        val status = File(dir, "letta-code/nodejs-project/node_modules/@letta-ai/letta-code/lcp-patches.status")
+        status.parentFile.mkdirs()
+        status.writeText("lcp-patches applied=46 skipped=0 ids_sha256=$digest\n")
+        val info = phoneInfo(patches)
+        assertEquals("status_file", info.runtimePatches.source)
+        assertEquals(46u, info.runtimePatches.applied)
+        assertEquals(0u, info.runtimePatches.skipped)
+        assertEquals(digest, info.runtimePatches.patchIdsSha256)
+        assertEquals("unknown", info.lettaCodeVersion)
+        assertTrue(info.models.isEmpty())
+        assertEquals(baseline, info.copy(runtimePatches = baseline.runtimePatches))
+        assertFailsWith<HostException.NotRunning> {
+            NoRuntimeHost(patches).start(AgentRuntimeSpec("agent", dir.path, "hooks", emptyMap()))
+        }
+    }
+
+    private suspend fun phoneInfo(patches: RuntimePatchStatusFileSource?): NodeInfo {
+        val signals = PlatformSignals(emptyFlow(), emptyFlow())
+        val spec = CoreNodeSpec(NodeClass.PHONE, "1.0.0", 1u, signals, packagedPatches = patches)
+        val store = Files.createTempDirectory(dir.toPath(), "phone").toFile()
+        val key = ByteArray(KEY_BYTES) { 3 }
+        return InProcessNetwork().use { network ->
+            BakenCoreNative(spec).create(store, key, scope, Transport.InProcess(network)).use { node ->
+                try {
+                    node.start()
+                    node.info()
+                } finally {
+                    node.stop()
+                }
+            }
         }
     }
 
