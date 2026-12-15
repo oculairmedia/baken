@@ -1,25 +1,23 @@
-//! The eighteen C1 §9.3 simulator scenarios, one test each (the move crash matrix runs its nine
-//! points inside one test), and s20 for the catalog placement copy (catalog-v1 §3.4). Every step
-//! is followed by the safety check; `quiesce` lets the network settle
-//! and checks the convergence invariants per component.
-
-use std::collections::BTreeSet;
+//! C1 §9.3 simulator scenarios, plus payload recovery by hash (log-v1 §9.8)
+//! and catalog placement copies (catalog-v1 §3.4). Test names and seeds live here.
+//! Each step checks safety. After the network settles, each call to `quiesce`
+//! checks the convergence invariants per component.
 
 use core_log::Reason;
-use core_log::payload::kind;
 use core_log::prune::FeedRetention;
 use core_membership::Preset;
 use core_placement::feed::ResyncReason;
 use core_proto::Epoch;
 use core_sim::model::{LOG_ALPN, PLACE_ALPN, REDIAL_MS};
-use core_sim::{MovePoint, MoveRefusal, NodeSpec, Policy, Refusal, Sim, run};
-use core_store::{EntryHash, PayloadState, PlacementState, Store};
+use core_sim::{MovePoint, Policy, Refusal, Sim};
+use core_store::{PayloadState, PlacementState, Store};
 
+mod catalog;
+mod handoff;
 mod helpers;
 
 use helpers::{
-    Client, LiveCopies, desktop_caps, desktops, divergent_turns, exchange, fast, manual, members,
-    replica,
+    Client, Cluster, desktop_caps, exchange, failover_trio, fast, manual_pair, members, replica,
 };
 
 const AGENT: &str = "agent-alpha";
@@ -29,7 +27,7 @@ const HOUR: u64 = 60 * MIN;
 
 #[test]
 fn s01_join_and_replicate() {
-    run(1, &desktops(2), 1, |sim| async move {
+    Cluster::DESKTOP_PAIR.run(1, |sim| async move {
         // Before it is added, node 2 is refused on the log and placement ALPNs (M8).
         sim.advance(2_000).await;
         assert!(!sim.admitted(2, 1, LOG_ALPN).await);
@@ -53,10 +51,8 @@ fn s01_join_and_replicate() {
 
 #[test]
 fn background_phones_keep_live_sessions_and_membership_then_redial_on_resume() {
-    let specs = [NodeSpec::phone(1), NodeSpec::phone(2)];
-    run(1201, &specs, 1, |sim| async move {
-        members(&sim, &[2], &manual());
-        sim.create_agent(1, AGENT).expect("genesis");
+    Cluster::PHONE_PAIR.run(1201, |sim| async move {
+        manual_pair(&sim);
         sim.advance(2 * REDIAL_MS).await;
         assert_eq!(sim.entry_count(2, AGENT), 1);
 
@@ -95,10 +91,8 @@ fn background_phones_keep_live_sessions_and_membership_then_redial_on_resume() {
 
 #[test]
 fn background_desktop_redials_a_background_phone_at_normal_cadence() {
-    let specs = [NodeSpec::desktop(1), NodeSpec::phone(2)];
-    run(1202, &specs, 1, |sim| async move {
-        members(&sim, &[2], &manual());
-        sim.create_agent(1, AGENT).expect("genesis");
+    Cluster::DESKTOP_AND_PHONE.run(1202, |sim| async move {
+        manual_pair(&sim);
         sim.advance(2 * REDIAL_MS).await;
         assert_eq!(sim.entry_count(2, AGENT), 1);
         sim.set_foreground(1, false);
@@ -117,9 +111,8 @@ fn background_desktop_redials_a_background_phone_at_normal_cadence() {
 
 #[test]
 fn s02_catch_up_after_a_day() {
-    run(2, &desktops(2), 1, |sim| async move {
-        members(&sim, &[2], &manual());
-        sim.create_agent(1, AGENT).expect("genesis");
+    Cluster::DESKTOP_PAIR.run(2, |sim| async move {
+        manual_pair(&sim);
         sim.advance(2_000).await;
         sim.crash(2);
         // 2,000 entries over 24 virtual hours while node 2 is offline.
@@ -141,9 +134,8 @@ fn s02_catch_up_after_a_day() {
 
 #[test]
 fn s03_kill_holder_mid_turn() {
-    run(3, &desktops(3), 1, |sim| async move {
-        members(&sim, &[2, 3], &fast());
-        sim.create_agent(1, AGENT).expect("genesis");
+    Cluster::DESKTOP_TRIO.run(3, |sim| async move {
+        failover_trio(&sim);
         sim.turn(1, AGENT, CONV, 4).expect("turn");
         sim.tool_call(1, AGENT, CONV, "tool-1", false)
             .expect("tool call");
@@ -177,155 +169,29 @@ fn s03_kill_holder_mid_turn() {
 
 #[test]
 fn s04_move_clean() {
-    run(4, &desktops(2), 1, |sim| async move {
-        members(&sim, &[2], &manual());
-        sim.create_agent(1, AGENT).expect("genesis");
-        sim.turn(1, AGENT, CONV, 3).expect("turn");
-        // A memory edit made just before the move.
-        let edit: &[u8] = b"{\"memory\":\"uncommitted edit\"}";
-        sim.file_put(1, AGENT, &[("agents/agent-alpha.json", edit)])
-            .expect("edit");
-        sim.advance(2_000).await;
-        let before = replica(&sim, 1).line_hashes();
-        sim.move_agent(1, AGENT, 2).expect("move");
-        sim.advance(10_000).await;
-        assert_eq!(sim.holders(AGENT), vec![2]);
-        // The edit is in the target's store on its first turn.
-        assert_eq!(
-            sim.materialize(2, AGENT).file("agents/agent-alpha.json"),
-            Some(edit)
-        );
-        sim.turn(2, AGENT, CONV, 2)
-            .expect("first turn at the target");
-        assert_eq!(
-            sim.turn(1, AGENT, CONV, 1),
-            Err(Refusal::Gate("not_holder"))
-        );
-        // D3: a move keeps the feed epoch.
-        assert_eq!(replica(&sim, 2).continuity().n, 1);
-        sim.quiesce().await;
-        let line = replica(&sim, 1).line_hashes();
-        assert_eq!(&line[..before.len()], &before[..]);
-    });
+    Cluster::DESKTOP_PAIR.run(4, handoff::clean);
 }
 
 #[test]
 fn competing_handoffs_leave_one_writer_and_each_turn_once() {
-    run(401, &desktops(3), 1, |sim| async move {
-        members(&sim, &[2, 3], &manual());
-        sim.create_agent(1, AGENT).expect("genesis");
-        let first = sim.turn(1, AGENT, CONV, 1).expect("turn before move");
-        sim.quiesce().await;
-        let before = replica(&sim, 1).line_hashes();
-        let original = replica(&sim, 1).canonical_epoch().expect("genesis epoch");
-        let next = original.next(sim.id(2));
-
-        // No yield between requests: the first prepare is still in flight.
-        sim.move_agent(1, AGENT, 2).expect("first handoff");
-        assert_eq!(sim.move_agent(1, AGENT, 3), Err(MoveRefusal::Busy));
-        sim.quiesce().await;
-
-        assert_eq!(sim.holders(AGENT), vec![2]);
-        for node in [1, 3] {
-            assert_eq!(
-                sim.turn(node, AGENT, CONV, 1),
-                Err(Refusal::Gate("not_holder"))
-            );
-        }
-        let last = sim.turn(2, AGENT, CONV, 1).expect("turn after move");
-        sim.quiesce().await;
-
-        for node in [1, 2, 3] {
-            let copy = replica(&sim, node);
-            assert_eq!(copy.canonical_epoch(), Some(next));
-            assert_eq!(copy.opens(Reason::Move).len(), 1);
-            assert!(copy.line_hashes().starts_with(&before));
-            // A one-message turn ends in a single feed append. Compare both acknowledged hashes in order.
-            let feed = copy.feed_positions();
-            assert_eq!(feed, [(original, first.hash), (next, last.hash)]);
-        }
-    });
+    Cluster::DESKTOP_TRIO.run(401, handoff::competing);
 }
 
 #[test]
 fn s05_move_crash_matrix() {
     for (i, point) in MovePoint::ALL.into_iter().enumerate() {
-        run(50 + i as u64, &desktops(2), 1, |sim| async move {
-            members(&sim, &[2], &manual());
-            sim.create_agent(1, AGENT).expect("genesis");
-            let first = sim.turn(1, AGENT, CONV, 5).expect("turn");
-            sim.advance(2_000).await;
-            let before = replica(&sim, 1).line_hashes();
-            let crashed = if point.on_source() { 1 } else { 2 };
-            sim.crash_at(crashed, point);
-            sim.move_agent(1, AGENT, 2).expect("move");
-            sim.advance(20_000).await;
-            assert!(!sim.is_up(crashed), "{point:?} fired");
-            sim.restart(crashed);
-            // Past the top-up timeout, so a source stuck waiting for `verified` aborts.
-            sim.advance(11 * MIN).await;
-            sim.quiesce().await;
-            let expected = if point < MovePoint::SourceAfterSeal {
-                1
-            } else {
-                2
-            };
-            assert_eq!(sim.holders(AGENT), vec![expected], "{point:?}");
-            // P4: the post-move canonical line holds every entry from before the seal.
-            for node in [1, 2] {
-                let line: BTreeSet<EntryHash> =
-                    replica(&sim, node).line_hashes().into_iter().collect();
-                assert!(before.iter().all(|h| line.contains(h)), "{point:?}");
-            }
-            // One holder, and it takes turns; nothing is doubled.
-            let last = sim
-                .turn(expected, AGENT, CONV, 2)
-                .expect("turn after the move");
-            sim.quiesce().await;
-            // Each acknowledged turn ends with its last feed entry (five messages, then two).
-            // Hash containment alone would miss a duplicate with a new sequence number.
-            let feed = replica(&sim, expected).feed_positions();
-            assert_eq!(feed.len(), 7, "{point:?}");
-            assert_eq!(feed[4].1, first.hash, "{point:?}");
-            assert_eq!(feed[6].1, last.hash, "{point:?}");
-            assert_eq!(
-                replica(&sim, 3 - expected).feed_positions(),
-                feed,
-                "{point:?}"
-            );
-        });
+        Cluster::DESKTOP_PAIR.run(50 + i as u64, |sim| handoff::crash_at(sim, point));
     }
 }
 
 #[test]
 fn s06_move_verify_mismatch() {
-    run(6, &desktops(2), 1, |sim| async move {
-        members(&sim, &[2], &manual());
-        sim.create_agent(1, AGENT).expect("genesis");
-        sim.turn(1, AGENT, CONV, 4).expect("turn");
-        sim.advance(2_000).await;
-        sim.corrupt_materialize(2, true);
-        let record = sim.record(1, AGENT).expect("record");
-        let count = sim.entry_count(1, AGENT);
-        sim.move_agent(1, AGENT, 2).expect("move");
-        sim.advance(10_000).await;
-        // P5: the source still holds at the same epoch; only the checkpoint was added.
-        let after = sim.record(1, AGENT).expect("record");
-        assert_eq!(after.epoch, record.epoch);
-        assert_eq!(after.state, PlacementState::Active);
-        assert_eq!(sim.holders(AGENT), vec![1]);
-        assert_eq!(sim.entry_count(1, AGENT), count + 1);
-        let last = sim.analysis(1, AGENT).line.last().cloned().expect("tip");
-        assert_eq!(last.kind, kind::CHECKPOINT);
-        sim.turn(1, AGENT, CONV, 1)
-            .expect("the source takes turns again");
-        sim.quiesce().await;
-    });
+    Cluster::DESKTOP_PAIR.run(6, handoff::verification_mismatch);
 }
 
 #[test]
 fn s07_partition_both_run_unequal_n() {
-    run(7, &desktops(2), 1, |sim| async move {
+    Cluster::DESKTOP_PAIR.run(7, |sim| async move {
         members(&sim, &[2], &fast());
         sim.create_agent(1, AGENT).expect("genesis");
         sim.turn(1, AGENT, CONV, 2).expect("turn");
@@ -353,7 +219,7 @@ fn s07_partition_both_run_unequal_n() {
 
 #[test]
 fn s07_partition_both_run_equal_n() {
-    run(71, &desktops(3), 1, |sim| async move {
+    Cluster::DESKTOP_TRIO.run(71, |sim| async move {
         members(&sim, &[2, 3], &fast());
         sim.advance(2_000).await;
         sim.create_agent(3, AGENT).expect("genesis");
@@ -388,7 +254,7 @@ fn s07_partition_both_run_equal_n() {
 
 #[test]
 fn s08_simultaneous_claims() {
-    run(8, &desktops(4), 1, |sim| async move {
+    Cluster::FOUR_DESKTOPS.run(8, |sim| async move {
         members(&sim, &[2, 3, 4], &Policy::auto(MIN, 0));
         sim.advance(2_000).await;
         sim.create_agent(4, AGENT).expect("genesis");
@@ -417,13 +283,7 @@ fn s08_simultaneous_claims() {
 
 #[test]
 fn s09_quorum_3_voters() {
-    let specs = [
-        NodeSpec::desktop(1),
-        NodeSpec::always_on(2),
-        NodeSpec::always_on(3),
-        NodeSpec::always_on(4),
-    ];
-    run(9, &specs, 1, |sim| async move {
+    Cluster::THREE_VOTERS.run(9, |sim| async move {
         for n in [2, 3, 4] {
             sim.add(1, n, Preset::AlwaysOnLinux.capabilities())
                 .expect("add");
@@ -471,9 +331,8 @@ fn s09_quorum_3_voters() {
 
 #[test]
 fn s10_revoke_stolen_holder() {
-    run(10, &desktops(3), 1, |sim| async move {
-        members(&sim, &[2, 3], &fast());
-        sim.create_agent(1, AGENT).expect("genesis");
+    Cluster::DESKTOP_TRIO.run(10, |sim| async move {
+        failover_trio(&sim);
         sim.turn(1, AGENT, CONV, 2).expect("turn");
         sim.advance(2_000).await;
         sim.move_agent(1, AGENT, 2).expect("move");
@@ -522,9 +381,8 @@ fn s10_revoke_stolen_holder() {
 
 #[test]
 fn s11_restore_from_backup() {
-    run(11, &desktops(2), 1, |sim| async move {
-        members(&sim, &[2], &manual());
-        sim.create_agent(1, AGENT).expect("genesis");
+    Cluster::DESKTOP_PAIR.run(11, |sim| async move {
+        manual_pair(&sim);
         sim.turn(1, AGENT, CONV, 25).expect("turn");
         sim.advance(2_000).await;
         let backup = sim.backup(1);
@@ -553,9 +411,8 @@ fn s11_restore_from_backup() {
 
 #[test]
 fn s12_phone_only_candidate() {
-    let specs = [NodeSpec::desktop(1), NodeSpec::phone(2)];
     // P9: a phone is never an automatic candidate unless allowed.
-    run(12, &specs, 1, |sim| async move {
+    Cluster::DESKTOP_AND_PHONE.run(12, |sim| async move {
         members(&sim, &[2], &fast());
         sim.create_agent(1, AGENT).expect("genesis");
         sim.advance(2_000).await;
@@ -567,16 +424,15 @@ fn s12_phone_only_candidate() {
         assert!(replica(&sim, 2).opens(Reason::Failover).is_empty());
     });
     // ... and never in manual mode.
-    run(121, &desktops(2), 1, |sim| async move {
-        members(&sim, &[2], &manual());
-        sim.create_agent(1, AGENT).expect("genesis");
+    Cluster::DESKTOP_PAIR.run(121, |sim| async move {
+        manual_pair(&sim);
         sim.advance(2_000).await;
         sim.crash(1);
         sim.advance(10 * MIN).await;
         assert_eq!(sim.record(2, AGENT).expect("record").epoch.n, 1);
     });
     // With allow_phone_auto the phone fails over.
-    run(122, &specs, 1, |sim| async move {
+    Cluster::DESKTOP_AND_PHONE.run(122, |sim| async move {
         members(
             &sim,
             &[2],
@@ -595,9 +451,8 @@ fn s12_phone_only_candidate() {
 
 #[test]
 fn s13_feed_continuity() {
-    run(13, &desktops(3), 1, |sim| async move {
-        members(&sim, &[2, 3], &fast());
-        sim.create_agent(1, AGENT).expect("genesis");
+    Cluster::DESKTOP_TRIO.run(13, |sim| async move {
+        failover_trio(&sim);
         sim.turn(1, AGENT, CONV, 3).expect("turn");
         sim.advance(2_000).await;
         let mut client = Client::default();
@@ -638,10 +493,8 @@ fn s13_feed_continuity() {
 
 #[test]
 fn s14_backpressure() {
-    let specs = [NodeSpec::desktop(1), NodeSpec::phone(2)];
-    run(14, &specs, 1, |sim| async move {
-        members(&sim, &[2], &manual());
-        sim.create_agent(1, AGENT).expect("genesis");
+    Cluster::DESKTOP_AND_PHONE.run(14, |sim| async move {
+        manual_pair(&sim);
         sim.advance(2_000).await;
         // A slow phone: every frame takes 3 s; the burst is larger than the unacked budget.
         sim.delay(1, 2, 3_000);
@@ -662,9 +515,8 @@ fn s14_backpressure() {
 
 #[test]
 fn s15_compaction() {
-    run(15, &desktops(3), 1, |sim| async move {
-        members(&sim, &[2], &manual());
-        sim.create_agent(1, AGENT).expect("genesis");
+    Cluster::DESKTOP_TRIO.run(15, |sim| async move {
+        manual_pair(&sim);
         for _ in 0..50 {
             sim.turn(1, AGENT, CONV, 100).expect("turn");
         }
@@ -718,9 +570,8 @@ fn s15_compaction() {
 
 #[test]
 fn s16_idle() {
-    run(16, &desktops(3), 1, |sim| async move {
-        members(&sim, &[2, 3], &fast());
-        sim.create_agent(1, AGENT).expect("genesis");
+    Cluster::DESKTOP_TRIO.run(16, |sim| async move {
+        failover_trio(&sim);
         sim.turn(1, AGENT, CONV, 2).expect("turn");
         sim.quiesce().await;
         let counts: Vec<usize> = (1..=3).map(|n| sim.entry_count(n, AGENT)).collect();
@@ -748,9 +599,8 @@ fn s16_idle() {
 
 #[test]
 fn s17_subagent_moves_with_dispatcher() {
-    run(17, &desktops(3), 1, |sim| async move {
-        members(&sim, &[2, 3], &fast());
-        sim.create_agent(1, AGENT).expect("genesis");
+    Cluster::DESKTOP_TRIO.run(17, |sim| async move {
+        failover_trio(&sim);
         // The dispatcher runs a subagent: its conversation is written to the dispatcher's log.
         sim.turn(1, AGENT, "sub-conv-1", 2).expect("subagent turn");
         sim.advance(2_000).await;
@@ -787,125 +637,17 @@ fn s17_subagent_moves_with_dispatcher() {
 
 #[test]
 fn s18_divergence_both_sides_write_catalog() {
-    run(18, &desktops(3), 1, |sim| async move {
-        let holder = divergent_turns(&sim).await;
-        // Both sides detect the divergence from their own computation before the holder's
-        // divergence entry is required: every node computes the same catalog node id and inputs.
-        sim.advance(3_000).await;
-        let computed: Vec<_> = (1..=3)
-            .map(|n| {
-                let analysis = sim.analysis(n, AGENT);
-                assert_eq!(analysis.divergences.len(), 1, "node {n} detected it");
-                let inputs = analysis.divergences[0].inputs.clone();
-                let node_id = inputs.catalog_node_id(&core_proto::ConversationId::new(CONV));
-                (inputs, node_id)
-            })
-            .collect();
-        assert!(computed.windows(2).all(|w| w[0] == w[1]), "D5");
-        sim.quiesce().await;
-        let recorded = replica(&sim, holder).divergence_payloads();
-        assert_eq!(recorded.len(), 1);
-        assert_eq!(recorded[0].conversations.len(), 1);
-        assert_eq!(recorded[0].conversations[0].catalog_node_id, computed[0].1);
-        // The losing tail is kept on every node, never discarded.
-        for node in 1..=3 {
-            let analysis = sim.analysis(node, AGENT);
-            assert_eq!(analysis.divergences[0].tail.len(), 2 * 2);
-            for hash in &analysis.divergences[0].tail {
-                let stored = sim.with_store(node, |s| s.read(|t| t.entry(hash)).expect("read"));
-                assert!(stored.is_some());
-            }
-        }
-    });
+    Cluster::DESKTOP_TRIO.run(18, catalog::divergent_writes);
 }
 
 #[test]
 fn s18_recorded_divergence_survives_failover() {
-    run(181, &desktops(3), 1, |sim| async move {
-        let holder = divergent_turns(&sim).await;
-        sim.quiesce().await;
-        let analysis = sim.analysis(holder, AGENT);
-        assert_eq!(analysis.divergences.len(), 1);
-        let id = analysis.divergences[0].inputs.id();
-        let entry = analysis.divergences[0]
-            .recorded_entry
-            .expect("the holder recorded the divergence");
-        // Every replica reports the holder's recording entry, in its analysis and its record.
-        let check = |phase: &str| {
-            for node in 1..=3 {
-                let analysis = sim.analysis(node, AGENT);
-                let divergence = analysis
-                    .divergences
-                    .iter()
-                    .find(|d| d.inputs.id() == id)
-                    .expect("the divergence");
-                assert_eq!(
-                    divergence.recorded_entry,
-                    Some(entry),
-                    "{phase}: node {node}"
-                );
-                let record = sim
-                    .with_store(node, |s| s.read(|t| t.divergence(&id)).expect("read"))
-                    .expect("a divergence record");
-                assert_eq!(record.recorded_entry, Some(entry), "{phase}: node {node}");
-                let entries = replica(&sim, node)
-                    .divergence_payloads()
-                    .iter()
-                    .filter(|p| p.divergence_id == id)
-                    .count();
-                assert_eq!(entries, 1, "{phase}: node {node} recorded it once");
-            }
-        };
-        check("before failover");
-        // The recording holder fails; the next holder must not record the divergence again.
-        sim.crash(holder);
-        sim.advance(3 * MIN).await;
-        let next = sim
-            .holders(AGENT)
-            .into_iter()
-            .find(|n| *n != holder)
-            .expect("a second failover holder");
-        sim.turn(next, AGENT, CONV, 1)
-            .expect("turn by the next holder");
-        sim.restart(holder);
-        sim.quiesce().await;
-        assert_eq!(sim.holders(AGENT), vec![next]);
-        check("after failover");
-    });
+    Cluster::DESKTOP_TRIO.run(181, catalog::recording_survives_failover);
 }
 
 #[test]
 fn s20_placement_copy_follows_the_log() {
-    run(19, &desktops(3), 1, |sim| async move {
-        members(&sim, &[2, 3], &fast());
-        sim.create_agent(1, AGENT).expect("genesis");
-        sim.quiesce().await;
-        let all = LiveCopies {
-            sim: &sim,
-            nodes: &[1, 2, 3],
-        };
-        let genesis = all.check(sim.id(1));
-        sim.move_agent(1, AGENT, 2).expect("move");
-        sim.advance(10_000).await;
-        sim.quiesce().await;
-        let moved = all.check(sim.id(2));
-        assert!(
-            moved.verify(AGENT) > genesis.verify(AGENT),
-            "a move raises the epoch"
-        );
-        sim.crash(2);
-        sim.advance(3 * MIN).await;
-        let holder = sim.holders(AGENT)[0];
-        assert_ne!(holder, 2);
-        sim.quiesce().await;
-        let survivors = LiveCopies {
-            sim: &sim,
-            nodes: &[1, 3],
-        };
-        let failover = survivors.check(sim.id(holder));
-        // The reader's max rule: the failover copy beats the stale copy a lagging reader holds.
-        assert!(failover.verify(AGENT) > moved.verify(AGENT));
-    });
+    Cluster::DESKTOP_TRIO.run(19, catalog::placement_copy);
 }
 
 #[test]
@@ -913,9 +655,8 @@ fn the_same_seed_and_steps_give_the_same_run() {
     let digest = || {
         let out = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
         let sink = std::rc::Rc::clone(&out);
-        run(99, &desktops(3), 1, |sim| async move {
-            members(&sim, &[2, 3], &fast());
-            sim.create_agent(1, AGENT).expect("genesis");
+        Cluster::DESKTOP_TRIO.run(99, |sim| async move {
+            failover_trio(&sim);
             sim.drop_rate(20_000);
             for i in 0..6 {
                 let _ = sim.turn(1, AGENT, CONV, 3);
@@ -942,7 +683,7 @@ fn s19_payload_by_hash() {
     use core_log::blob::{FetchError, Step, attach, lookup};
     use core_log::{AgentLog, StructuralJudge};
 
-    run(19, &desktops(2), 1, |sim| async move {
+    Cluster::DESKTOP_PAIR.run(19, |sim| async move {
         members(&sim, &[2], &Policy::default());
         sim.create_agent(1, AGENT).expect("genesis");
         let big = vec![0x42_u8; core_log::MAX_INLINE_PAYLOAD + 1_024];
