@@ -3,6 +3,12 @@ package com.letta.mobile.data.controller.node.iroh
 import com.letta.mobile.data.controller.node.iroh.feed.FeedJournalStore
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.runtime.AppServerTurnEngine
+import com.letta.mobile.data.runtime.TestLoopState
+import com.letta.mobile.data.runtime.TestRun
+import com.letta.mobile.data.runtime.TestStopReason
+import com.letta.mobile.data.runtime.TurnEngineTestRecordingClient
+import com.letta.mobile.data.runtime.onStream
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.runtime.RuntimeEventPayload
 import com.letta.mobile.runtime.RuntimeRunStatus
@@ -13,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
@@ -104,7 +111,7 @@ class NodeTurnHostTest {
         assertTrue(connection.isCancelled)
         assertEquals(1, scripted.host.liveTurnCount, "the turn outlives its initiator's connection")
         scripted.drafts.send(assistantFrame("hello world"))
-        scripted.drafts.send(RuntimeEventPayload.RunLifecycleChanged(status = RuntimeRunStatus.Completed))
+        scripted.drafts.send(serverStop())
         scripted.drafts.close()
         runCurrent()
 
@@ -166,7 +173,7 @@ class NodeTurnHostTest {
             runCurrent()
             connection.cancel(CancellationException("iroh connection closed"))
             runCurrent()
-            scripted.drafts.send(RuntimeEventPayload.RunLifecycleChanged(status = RuntimeRunStatus.Completed))
+            scripted.drafts.send(serverStop())
             scripted.drafts.close()
             runCurrent()
             assertEquals(0, scripted.host.liveTurnCount)
@@ -208,6 +215,106 @@ class NodeTurnHostTest {
         assertTrue(terminals.isEmpty(), "the host never synthesizes a terminal: $terminals")
     }
 
+    @Test
+    fun anUnboundWatchdogFailureIsVisibleButDoesNotEndTheFeedTurn() = runTest {
+        val viewer = RecordingViewer("peer-A")
+        val replay = engineReplay(viewer) { _, _ -> Unit }
+        assertTrue(viewer.frames.any { "error_message" in it && "turn idle" in it })
+        assertFalse(replay.terminalObserved)
+        assertTrue(replay.deltas.isEmpty())
+    }
+
+    @Test
+    fun watchdogCleanupRecordsOnlyTheConfirmedAbortOfTheNamedRun() = runTest {
+        val viewer = RecordingViewer("peer-A")
+        val replay = engineReplay(viewer) { client, _ ->
+            client.emit(TestRun("run-1").assistantDelta())
+        }
+        assertTrue(viewer.frames.any { "error_message" in it && "turn idle" in it })
+        assertTrue(replay.terminalObserved)
+        assertTrue(replay.deltas.none { "error_message" in it })
+        assertTrue(replay.deltas.single { "cancelled" in it }.contains("run-1"))
+    }
+
+    @Test
+    fun idleAfterAbortOfAnotherRunIsNotProofOfCancellation() = runTest {
+        val viewer = RecordingViewer("peer-A")
+        val replay = engineReplay(viewer) { client, engine ->
+            client.emit(TestRun("run-1").assistantDelta())
+            runCurrent()
+            assertTrue(engine.abort(runtime, "another-run").aborted)
+            client.emit(TestLoopState.WaitingOnInput.frame())
+        }
+        assertTrue(viewer.frames.any { "cancelled" in it })
+        assertFalse(replay.terminalObserved)
+        assertTrue(replay.deltas.none { "cancelled" in it })
+    }
+
+    @Test
+    fun aTerminalSeenOnlyByTheConversationTapIsNotProofForThisTurn() = runTest {
+        val viewer = RecordingViewer("peer-A")
+        val journal = FeedJournalStore()
+        val scripted = scriptedTurn({ setOf(viewer) }, viewer, journal)
+        val fanout = scripted.turn.fanout
+        scripted.turn.journal.noteInitiatorMissedTail()
+        fanout.relayServerDelta(TestRun("other-run").stopDelta().onStream().raw)
+        fanout.markTerminalWritten()
+        scripted.drafts.close()
+        scripted.host.run(scripted.turn)
+        assertTrue("other-run" in viewer.frames.single())
+        val replay = assertNotNull(journal.replayForInitiator(agent, conversation, CLIENT_MESSAGE_ID))
+        assertFalse(replay.terminalObserved)
+        assertTrue(replay.deltas.isEmpty())
+    }
+
+    @Test
+    fun admittedServerTerminalsRemainReplayableWithoutATap() = runTest {
+        val run = TestRun("run-1")
+        val cancelled = engineReplay(RecordingViewer("peer-A")) { client, _ ->
+            client.emit(run.turnFinished(1, TestStopReason.Cancelled))
+        }
+        assertTrue(cancelled.terminalObserved)
+        assertTrue("cancelled" in cancelled.deltas.single())
+        val failed = engineReplay(RecordingViewer("peer-B")) { client, _ ->
+            client.emit(run.loopErrorDelta(terminal = true))
+        }
+        assertTrue(failed.terminalObserved)
+        assertTrue("loop_error" in failed.deltas.single())
+    }
+
+    private suspend fun TestScope.engineReplay(
+        viewer: RecordingViewer,
+        script: suspend (TurnEngineTestRecordingClient, AppServerTurnEngine) -> Unit,
+    ): InitiatorReplay {
+        val client = TurnEngineTestRecordingClient()
+        val engine = AppServerTurnEngine(client = client, turnIdleTimeoutMs = IDLE_MS, nowMs = { testScheduler.currentTime })
+        val controller = controllerRunning(turns = engine::runTurn)
+        val journal = FeedJournalStore()
+        val host = NodeTurnHost(backgroundScope, journal)
+        val writer = journal.openTurn(agent, conversation, CLIENT_MESSAGE_ID)
+        writer.noteInitiatorMissedTail()
+        val fanout = ConversationTurnFanout(
+            runtime.conversationId, runtime, TurnFanoutDelivery(viewersFor = { setOf(viewer) }), viewer,
+            trackInitiatorFrame = writer::append,
+        )
+        val protocol = IrohRelayedTurnProtocol(runtime, null, CLIENT_MESSAGE_ID, fanout, writeControl = {})
+        val turn = NodeTurn(runtime.conversationId, CLIENT_MESSAGE_ID, fanout, writer) {
+            relayTurn(controller, turnCommandFor(runtime, CLIENT_MESSAGE_ID), protocol) { throw it }
+        }
+        val job = launch { host.run(turn) }
+        runCurrent()
+        script(client, engine)
+        advanceTimeBy(IDLE_MS)
+        runCurrent()
+        job.join()
+        return assertNotNull(journal.replayForInitiator(agent, conversation, CLIENT_MESSAGE_ID))
+    }
+
+    private fun serverStop() = RuntimeEventPayload.RemoteStreamFrame(
+        frameId = "server-stop",
+        body = TestRun("run-1").stopDelta().onStream().raw.toString(),
+    )
+
     private fun assistantFrame(text: String) = RuntimeEventPayload.RemoteStreamFrame(
         frameId = "frame-$text",
         messageId = null,
@@ -230,5 +337,6 @@ class NodeTurnHostTest {
 
     private companion object {
         const val CLIENT_MESSAGE_ID = "cm-1"
+        const val IDLE_MS = 1_000L
     }
 }

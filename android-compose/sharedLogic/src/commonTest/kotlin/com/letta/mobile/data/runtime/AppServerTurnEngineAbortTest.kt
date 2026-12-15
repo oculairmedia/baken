@@ -17,8 +17,11 @@ import com.letta.mobile.runtime.TurnCommand
 import com.letta.mobile.runtime.TurnInput
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +38,47 @@ import kotlinx.serialization.json.put
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppServerTurnEngineAbortTest {
+
+    @Test
+    fun onlyAPositiveReplyForTheExactNamedRequestConfirmsAbort() {
+        val listener = TurnInputAcknowledgementListener {}
+        val request = AppServerCommand.AbortMessage(runtime, requestId = "abort-1", runId = "run-1")
+        val reply = AppServerInboundFrame.AbortMessageResponse("abort-1", runtime, aborted = true, success = true)
+        listener.observeAbort(request, reply.copy(aborted = false))
+        listener.observeAbort(request, reply.copy(success = false))
+        listener.observeAbort(request, reply.copy(requestId = "earlier"))
+        listener.observeAbort(request, reply.copy(runtime = runtime.copy(conversationId = "other")))
+        listener.observeAbort(request.copy(runId = null), reply)
+        assertNull(listener.confirmedAbort)
+        listener.observeAbort(request, reply)
+        assertEquals("run-1", listener.confirmedAbort?.value)
+    }
+
+    @Test
+    fun anAbortAnswerCannotSettleASuccessorLeaseOrConnection() {
+        val owner = TurnLease(1, "runtime", runtime.agentId, runtime.conversationId, 0, TurnLeasePhase.Streaming, runId = "run-1")
+        val slot = TurnLeaseSlot(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
+        slot.lease = owner
+        assertTrue(owner.stillOwnsAbort(slot, "run-1", generation = 0))
+        assertFalse(owner.stillOwnsAbort(slot, "run-1", generation = 1))
+        slot.lease = owner.copy(token = 2)
+        assertFalse(owner.stillOwnsAbort(slot, "run-1", generation = 0))
+        slot.lease = owner.copy(connectionGeneration = 1)
+        assertFalse(owner.stillOwnsAbort(slot, "run-1", generation = 1))
+        slot.lease = owner.copy(runId = "run-2")
+        assertFalse(owner.stillOwnsAbort(slot, "run-1", generation = 0))
+    }
+
+    @Test
+    fun aLocalCancellationCannotBorrowAnEquivalentServerPayload() {
+        val listener = TurnInputAcknowledgementListener {}
+        val frame = TestRun("run-1").turnFinished(1, TestStopReason.Cancelled)
+        val draft = assertNotNull(frame.toTerminalDraft(command))
+        listener.observeMappedTerminal(frame, listOf(draft))
+        val lifecycle = assertIs<RuntimeEventPayload.RunLifecycleChanged>(draft.payload)
+        assertSame(frame, listener.terminalFor(draft.copy().payload))
+        assertNull(listener.terminalFor(lifecycle.copy()))
+    }
 
     @Test
     fun abortBeforeAnyRuntimeReturnsNull() = runTest {
