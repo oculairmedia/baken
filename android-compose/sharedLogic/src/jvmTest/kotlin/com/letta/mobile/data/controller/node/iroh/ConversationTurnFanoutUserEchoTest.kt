@@ -84,6 +84,10 @@ class ConversationTurnFanoutUserEchoTest {
                 put("message_type", "assistant_message"); put("otid", "otid-1")
                 put("id", "letta-msg-1"); put("content", "Hi there")
             }),
+            raw(buildJsonObject {
+                put("message_type", "stop_reason")
+                put("stop_reason", "end_turn")
+            }),
             RuntimeEventPayload.RunLifecycleChanged(status = RuntimeRunStatus.Completed, reason = "end_turn"),
         )
     }
@@ -149,7 +153,29 @@ class ConversationTurnFanoutUserEchoTest {
 
         // assistant + stop_reason = 2 parked deltas; the user echo must NOT park.
         assertEquals(2, parked.size, "user echo must not consume a parking slot")
+        assertEquals(
+            listOf("assistant_message", "stop_reason"),
+            parked.map { json.parseToJsonElement(it).jsonObject.getValue("message_type").jsonPrimitive.content },
+        )
+        assertTrue(fanout.serverTerminalObserved)
         assertTrue(parked.none { it.contains("user_message") }, "no user_message in parked frames")
+    }
+
+    @Test
+    fun aLocalCompletionReachesTheViewerWithoutParkingAnUnobservedStop() = runTest {
+        val parked = mutableListOf<String>()
+        val registry = ConnectionRegistry()
+        val sink = CapturingSink()
+        val initiator = viewer("conn-init", sink)
+        registry.register(conversationId, initiator)
+        val fanout = fanoutFor(registry, initiator, parked)
+
+        fanout.broadcastUserEcho(clientMessageId = "cm-1", text = "hello", contentParts = null)
+        fanout.onStampedDraft(RuntimeEventPayload.RunLifecycleChanged(status = RuntimeRunStatus.Completed, reason = "end_turn"))
+
+        assertEquals(listOf("user_message", "stop_reason"), sink.frames().map(::deltaMessageType))
+        assertTrue(parked.isEmpty())
+        assertTrue(!fanout.serverTerminalObserved)
     }
 
     @Test

@@ -66,9 +66,10 @@ class TurnInputAcknowledgementListener(
 
     /** A response names the request, but only its command names the run. */
     internal fun observeAbort(command: AppServerCommand.AbortMessage, response: AppServerInboundFrame.AbortMessageResponse) {
-        if (!response.success || !response.aborted || response.requestId.isBlank()) return
-        if (response.requestId != command.requestId || response.runtime != command.runtime) return
-        command.runId?.takeIf { it.isNotBlank() }?.let { abortedRun.value = it }
+        val run = command.runId
+        if (run.isNullOrBlank()) return
+        if (!response.success || !response.aborted) return
+        if (response.answers(command)) abortedRun.value = run
     }
 
     suspend fun acknowledge(ack: TurnInputAcknowledgement) = onAcknowledged(ack)
@@ -76,12 +77,22 @@ class TurnInputAcknowledgementListener(
     companion object Key : CoroutineContext.Key<TurnInputAcknowledgementListener>
 }
 
+private fun AppServerInboundFrame.AbortMessageResponse.answers(command: AppServerCommand.AbortMessage): Boolean {
+    if (requestId.isBlank()) return false
+    return requestId == command.requestId && runtime == command.runtime
+}
+
 /** Both sides of an abort RPC must name the same live lease, run and connection. */
 internal fun TurnLease.stillOwnsAbort(slot: TurnLeaseSlot?, requestedRun: String?, generation: Long): Boolean {
     val current = slot?.lease ?: return false
-    if (requestedRun.isNullOrBlank() || runId != requestedRun || current.runId != requestedRun) return false
-    if (phase != TurnLeasePhase.Streaming || current.phase != TurnLeasePhase.Streaming) return false
-    return current.token == token && current.connectionGeneration == connectionGeneration && !current.isBehind(generation)
+    if (requestedRun.isNullOrBlank() || runId != requestedRun) return false
+    if (phase != TurnLeasePhase.Streaming) return false
+    return current.sameAbortOwner(this) && !current.isBehind(generation)
+}
+
+private fun TurnLease.sameAbortOwner(original: TurnLease): Boolean {
+    if (token != original.token || connectionGeneration != original.connectionGeneration) return false
+    return runId == original.runId && phase == original.phase
 }
 
 /** The acknowledgement a relayed client should see for this engine-side [InputAcceptance]. */
