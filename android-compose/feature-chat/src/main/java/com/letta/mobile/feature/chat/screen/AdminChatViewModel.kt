@@ -22,6 +22,7 @@ import com.letta.mobile.data.repository.routedBackendKind
 import com.letta.mobile.data.model.Agent
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.ui.chat.surface.timeline.releaseOpeningPresentation
 import com.letta.mobile.data.model.LlmModel
 import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.data.model.SlashCommand
@@ -771,7 +772,6 @@ internal class AdminChatViewModel @Inject constructor(
                 canonicalRoute?.first,
                 conversationId,
             )
-            // The old lease remains visible until replacement, but must not outlive this handoff.
             val retainedJob = canonicalPresentationJob.takeIf { retained != null }
             if (retained == null) stopTimelineObserverLocked()
             bindActiveTurn(null, conversationId)
@@ -815,9 +815,6 @@ internal class AdminChatViewModel @Inject constructor(
         }
         canonicalPresentationJob?.start()
     }
-
-    private suspend fun releaseOpeningPresentation(job: kotlinx.coroutines.Job?) =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { job?.cancelAndJoin() }
 
     private fun configureOpeningPresentation(
         presentation: ChatPagingPresentation,
