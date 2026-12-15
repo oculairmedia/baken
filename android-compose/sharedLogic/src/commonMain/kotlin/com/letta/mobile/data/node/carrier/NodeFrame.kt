@@ -75,6 +75,10 @@ value class NodePeerIdentity(val value: String) {
  * closes with the codes below; a carrier delivers the code and reason to the other end unchanged.
  */
 data class NodeLinkClosure(val code: Long, val reason: String) {
+    /** A fresh dial with unchanged credentials cannot repair a refusal. Closure reasons are peer-supplied. */
+    internal val authenticationDenied: Boolean
+        get() = code == AUTH_FAILURES.code || code == PEER_REVOKED.code || code == AUTH_RATE_LIMITED.code
+
     companion object {
         /** An orderly close by either end. On the shell's side this is a detach: running turns continue on the node. */
         val NORMAL: NodeLinkClosure = NodeLinkClosure(0L, "closed")

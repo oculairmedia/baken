@@ -77,9 +77,15 @@ class NodeSession private constructor(
     private val link: NodeLink,
     private val router: NodeControlRouter,
     private val requestIds: () -> String,
-    /** What the node advertised when it accepted this session. */
-    val capabilities: NodeCapabilities,
+    answer: NodeFrame,
 ) {
+    /** What the node advertised when it accepted this session. */
+    val capabilities: NodeCapabilities = capabilitiesOf(answer)
+
+    /** Only a missing list permits the two legacy subagent read probes. */
+    internal val advertisedHostCapabilities: Set<String>? =
+        capabilities.host.takeIf { NodeCarrierWire.CAPABILITIES in answer.json }
+
     /** The node this session reached, as the carrier verified it. */
     val node: NodePeerIdentity get() = link.node
 
@@ -182,7 +188,7 @@ class NodeSession private constructor(
         /**
          * Dials [request]'s address with [carrier], sends the `auth` frame and returns the accepted session. Its
          * routing runs in [scope] until the link closes. Throws [NodeCarrierException]: [NodeCarrierFailure.Unreachable]
-         * when the dial fails, [NodeCarrierFailure.AuthRejected] when the node refuses the credential, and
+         * when the dial fails, [NodeCarrierFailure.AuthRejected] for a refusal or malformed auth reply, and
          * [NodeCarrierFailure.Closed] when the node closes the link before answering (a rate limit may do either). On
          * every exit that does not return a session, cancellation included, the dialled link is closed first.
          */
@@ -196,12 +202,10 @@ class NodeSession private constructor(
             var session: NodeSession? = null
             try {
                 val router = NodeControlRouter.start(link, scope)
-                val answer = router.request(authFrame(RequestId(requestIds()), request))
-                if (answer.json[NodeCarrierWire.SUCCESS].booleanValue() != true) {
-                    val reason = answer.json[NodeCarrierWire.ERROR].stringValue() ?: "denied"
-                    throw NodeCarrierException(NodeCarrierFailure.AuthRejected(reason))
-                }
-                session = NodeSession(link, router, requestIds, capabilitiesOf(answer))
+                val requestId = RequestId(requestIds())
+                val answer = router.request(authFrame(requestId, request))
+                requireAcceptedAuth(answer, requestId)
+                session = NodeSession(link, router, requestIds, answer)
                 return session
             } finally {
                 // A refusal, a closure or the caller's cancellation: the link has no other owner, so close it here.
@@ -209,6 +213,20 @@ class NodeSession private constructor(
             }
         }
     }
+}
+
+private fun requireAcceptedAuth(answer: NodeFrame, requestId: RequestId) {
+    // Compare the JSON values themselves. Text conversion would also accept numeric IDs or a quoted boolean.
+    val matches = answer.json[NodeCarrierWire.TYPE] == JsonPrimitive(NodeCarrierWire.AUTH_RESPONSE) &&
+        answer.json[NodeCarrierWire.REQUEST_ID] == JsonPrimitive(requestId.value)
+    val success = answer.json[NodeCarrierWire.SUCCESS]
+    if (matches && success == JsonPrimitive(true)) return
+    val reason = if (matches && success == JsonPrimitive(false)) {
+        (answer.json[NodeCarrierWire.ERROR] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "denied"
+    } else {
+        "malformed_auth_response"
+    }
+    throw NodeCarrierException(NodeCarrierFailure.AuthRejected(reason))
 }
 
 private fun authFrame(requestId: RequestId, request: NodeOpenRequest): NodeFrame = NodeFrame(

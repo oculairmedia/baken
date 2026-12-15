@@ -57,6 +57,8 @@ internal class IrohDialer(
     },
     /** When cadence syncs may run on this device; recovery syncs always may. */
     private val syncBudget: SyncBudgetPolicy = SyncBudgetPolicy.Unlimited,
+    private val remoteSessions: RemoteNodeSessionOpener? = null,
+    private val onSessionDenied: suspend (IrohConnectionHandle) -> Unit = { onConnectionLost("auth_failed", it) },
 ) {
     private val endpointMutex = Mutex()
 
@@ -118,6 +120,10 @@ internal class IrohDialer(
         val ownedEndpoint = localEndpoint.takeIf { sharedEndpoint == null }
         var transport: IrohAppServerTransport? = null
         try {
+            remoteSessions?.let { opener ->
+                val dial = opener.open(localEndpoint, ticket, config, scope)
+                return attachSession(dial, config, ticket, localEndpoint, ownedEndpoint)
+            }
             val dialedHandle = AtomicReference<IrohConnectionHandle?>(null)
             val irohTransport = createTransport(localEndpoint, ticket, dialedHandle)
             transport = irohTransport
@@ -130,7 +136,7 @@ internal class IrohDialer(
                 closeResources = { reason -> closeIrohResources(reason, irohTransport, ownedEndpoint) },
             ).also { dialedHandle.set(it) }
         } catch (error: Throwable) {
-            closeIrohResources("dial_failed", transport, ownedEndpoint)
+            withContext(NonCancellable) { closeIrohResources("dial_failed", transport, ownedEndpoint) }
             throw error
         }
     }
@@ -167,8 +173,11 @@ internal class IrohDialer(
             serverCapabilities = attachment.serverCapabilities,
             openConnection = openConnection,
             close = { reason ->
-                transportEngine.endDial(bound, reason)
-                closeResources(reason)
+                try {
+                    transportEngine.endDial(bound, reason)
+                } finally {
+                    withContext(NonCancellable) { closeResources(reason) }
+                }
             },
         )
     }
@@ -178,14 +187,35 @@ internal class IrohDialer(
      * in process, the socket's stream deltas for the observer, and the socket closing reported as the
      * connection loss the QUIC watcher reports for an Iroh dial.
      */
-    suspend fun attachDirect(dial: DirectAppServerDial, config: IrohConnectConfig): IrohConnectionHandle {
+    suspend fun attachDirect(dial: DirectAppServerDial, config: IrohConnectConfig): IrohConnectionHandle =
+        attachSession(dial, config, config.baseShimUrl, endpoint = null, ownedEndpoint = null)
+
+    private suspend fun attachSession(
+        dial: DirectAppServerDial,
+        config: IrohConnectConfig,
+        ticket: String,
+        endpoint: Endpoint?,
+        ownedEndpoint: Endpoint?,
+    ): IrohConnectionHandle {
         var lossWatch: Job? = null
         val attached = runCatching {
+            val ended = dial.connectionState.value as? AppServerConnectionState.Failed
+            if (endpoint != null && ended != null) {
+                if (ended.terminal) throw IrohAuthFailure("Node authentication refused")
+                error("Node session ended before attachment")
+            }
             attachDial(
-                IrohDialAttachment(config, ticket = config.baseShimUrl, client = dial.client, serverCapabilities = dial.hostCapabilities),
+                IrohDialAttachment(config, ticket, dial.client, dial.advertisedHostCapabilities),
+                openConnection = endpoint?.let { local ->
+                    { alpn -> local.connect(IrohAppServerTransportAdapter.parseIrohAddress(ticket), alpn) }
+                },
                 closeResources = { reason ->
                     lossWatch?.cancel()
-                    dial.close(reason)
+                    try {
+                        dial.close(reason)
+                    } finally {
+                        if (ownedEndpoint != null) closeIrohResources(reason, null, ownedEndpoint)
+                    }
                 },
             )
         }.onFailure { withContext(NonCancellable) { dial.close("attach_failed") } }.getOrThrow()
@@ -195,9 +225,13 @@ internal class IrohDialer(
             connectionAlive = { dial.connectionState.value.isReady },
             adminRpcStreamCall = dial.adminRpcStream,
         )
-        lossWatch = scope.launch {
+        lossWatch = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             val ended = dial.connectionState.first { it is AppServerConnectionState.Failed } as AppServerConnectionState.Failed
-            onConnectionLost("app_server_socket_closed: ${ended.reason.orEmpty()}", handle)
+            if (endpoint != null && ended.terminal) {
+                onSessionDenied(handle)
+            } else {
+                onConnectionLost("app_server_socket_closed: ${ended.reason.orEmpty()}", handle)
+            }
         }
         return handle
     }

@@ -249,6 +249,32 @@ class ReconnectingAppServerClientTest {
     }
 
     @Test
+    fun authenticationRefusedDuringConnectStopsAfterOneDial() = runTest {
+        var dials = 0
+        val listener = RecordingListener()
+        val client = ReconnectingAppServerClient(
+            connect = {
+                dials++
+                throw AppServerAuthenticationException("Authentication refused")
+            },
+            listener = listener,
+            sleep = { error("Authentication refusal entered backoff") },
+        )
+        val supervisor = client.start(backgroundScope)
+        runCurrent()
+
+        assertEquals(1, dials)
+        assertTrue(supervisor.isCompleted && !supervisor.isCancelled)
+        val state = assertIs<ReconnectingClientState.GaveUp>(client.state.value)
+        assertEquals(GiveUpKind.Authentication, state.kind)
+        assertEquals<List<String?>>(listOf("Authentication refused"), listener.gaveUp)
+        assertTrue(listener.recoveries.isEmpty())
+        val status = assertIs<ChannelTransportState.Disconnected>(state.toChannelTransportState(SERVER))
+        assertTrue(status.isAuthFailure)
+        assertEquals(false, status.willReconnect)
+    }
+
+    @Test
     fun exhaustedAttemptBudgetGivesUp() = runTest {
         var attempts = 0
         val listener = RecordingListener()

@@ -1,5 +1,6 @@
 package com.letta.mobile.desktop.chat
 
+import com.letta.mobile.data.controller.reconnect.AppServerAuthenticationException
 import com.letta.mobile.data.controller.reconnect.AppServerClientGeneration
 import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.transport.ChannelTransportState
@@ -8,16 +9,22 @@ import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerConnectionState
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
+import com.letta.mobile.data.transport.iroh.DirectAppServerDial
+import com.letta.mobile.data.transport.iroh.IrohAuthFailure
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +39,78 @@ import kotlinx.coroutines.withTimeout
  * watcher; a refused auth is reported at once instead of retried.
  */
 class DesktopIrohGatewayReconnectTest {
+
+    @Test
+    fun sessionSuppliesTheAuthenticatedClientCapabilitiesAndLossSignal() = runBlocking {
+        val minter = DesktopIrohGenerationMinter(IROH_URL, "test-token", { error("no native bind") }, this)
+        val session = FakeGeneration(AppServerConnectionState.Ready)
+        val steps = CopyOnWriteArrayList<String>()
+        val released = CompletableDeferred<Unit>()
+        val generation = minter.mintSession(
+            listOf<suspend () -> Unit>(
+                { steps.add("shutdown") },
+                {
+                    steps.add("endpoint")
+                    released.complete(Unit)
+                },
+            ),
+        ) { ticket, config, owner ->
+            assertEquals("node-under-test", ticket)
+            assertEquals(IROH_URL, config.baseShimUrl)
+            assertEquals("test-token", config.token)
+            assertTrue(owner.coroutineContext.job in coroutineContext.job.children)
+            session.dial { reason -> steps.add(reason) }
+        }
+        try {
+            assertSame(session.client, generation.client)
+            assertEquals(setOf("frame_part"), minter.hostCapabilities)
+            assertSame(session.state, generation.connectionState)
+            val failed = AppServerConnectionState.Failed(terminal = false, reason = "link lost")
+            session.state.value = failed
+            assertEquals(failed, generation.connectionState.value)
+        } finally {
+            generation.close("link lost")
+            generation.close("already closed")
+        }
+        withTimeout(TIMEOUT) { released.await() }
+        assertEquals(listOf("link lost", "shutdown", "endpoint"), steps.toList())
+    }
+
+    @Test
+    fun refusedSessionReleasesItsEndpointAndReportsTerminalAuthentication() = runBlocking {
+        val minter = DesktopIrohGenerationMinter(IROH_URL, null, { error("no native bind") }, this)
+        val released = CompletableDeferred<Unit>()
+        val denied = IrohAuthFailure("pairing_required")
+        val failure = assertFailsWith<AppServerAuthenticationException> {
+            minter.mintSession(listOf<suspend () -> Unit>({ released.complete(Unit) })) { _, config, _ ->
+                assertEquals("", config.token)
+                throw denied
+            }
+        }
+        withTimeout(TIMEOUT) { released.await() }
+        assertSame(denied, failure.cause)
+        assertTrue(minter.hostCapabilities.isEmpty())
+    }
+
+    @Test
+    fun cancelledHandshakeClosesAnAlreadyOpenedSessionBeforeReleasingTheEndpoint() = runBlocking {
+        val minter = DesktopIrohGenerationMinter(IROH_URL, null, { error("no native bind") }, this)
+        val steps = CopyOnWriteArrayList<String>()
+        val released = CompletableDeferred<Unit>()
+        val releaseEndpoint: suspend () -> Unit = {
+            steps.add("endpoint")
+            released.complete(Unit)
+        }
+        assertFailsWith<CancellationException> {
+            minter.mintSession(listOf(releaseEndpoint)) { _, _, owner ->
+                owner.cancel()
+                FakeGeneration(AppServerConnectionState.Ready).dial { steps.add("session") }
+            }
+        }
+        withTimeout(TIMEOUT) { released.await() }
+        assertEquals(listOf("session", "endpoint"), steps.toList())
+        assertTrue(minter.hostCapabilities.isEmpty())
+    }
 
     @Test
     fun aLostIrohConnectionIsRedialledBehindTheSameGateway() = runBlocking {
@@ -94,6 +173,15 @@ class DesktopIrohGatewayReconnectTest {
 
         @Volatile
         var closed = false
+
+        fun dial(onClose: suspend (String) -> Unit) = DirectAppServerDial(
+            client = client,
+            connectionState = state,
+            streamFrames = client.events,
+            hostCapabilities = setOf("frame_part"),
+            adminRpc = { _, _, _ -> error("adminRpc unused") },
+            close = onClose,
+        )
     }
 
     private class FakeIrohGenerations(

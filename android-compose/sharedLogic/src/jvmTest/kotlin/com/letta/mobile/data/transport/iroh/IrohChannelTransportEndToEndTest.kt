@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -169,6 +170,7 @@ class IrohChannelTransportEndToEndTest {
         val transport = IrohChannelTransport(
             scope = clientScope,
             onConnect = {},
+            remoteSessions = com.letta.mobile.data.node.remoteNodeSessions,
             forcedIrohUrl = "iroh://$ticket",
         )
 
@@ -180,6 +182,11 @@ class IrohChannelTransportEndToEndTest {
                 deviceId = "harness-device",
                 clientVersion = "harness-1",
             )
+
+            val handle = withTimeout(5.seconds) { checkNotNull(transport.readyHandle.first { it != null }) }
+            assertTrue(handle.transport == null && handle.isConnectionAlive)
+            assertTrue(handle.openConnection != null && handle.adminRpcStreamCall != null)
+            assertTrue(handle.effectiveObserverStreamFrames != null)
 
             val frames = java.util.concurrent.CopyOnWriteArrayList<ServerFrame>()
             val collector = observeFrames(transport, frames)
