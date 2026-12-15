@@ -794,19 +794,7 @@ internal class AdminChatViewModel @Inject constructor(
                     }
                     try {
                         if (canonicalRoute != route) return@launch
-                        bindActiveTurn(presentation, conversationId)
-                        presentation.hasBoundRoute = true
-                        presentation.routeTarget = target
-                        presentation.viewport = if (target == null) viewport else null
-                        presentation.saveViewport = { if (_pagingPresentation.value === presentation) canonicalViewports[conversationId] = it }
-                        presentation.clearViewport = { canonicalViewports.remove(conversationId) }
-                        presentation.requestTail = {
-                            if (_pagingPresentation.value === presentation) {
-                                canonicalViewports.remove(conversationId)
-                                replacePresentation = true
-                                startTimelineObserver(conversationId)
-                            }
-                        }
+                        configureOpeningPresentation(presentation, ConversationId(conversationId), target, viewport)
                         _pagingPresentation.value = presentation
                         releaseOpeningPresentation(retainedJob)
                         kotlinx.coroutines.awaitCancellation()
@@ -830,6 +818,29 @@ internal class AdminChatViewModel @Inject constructor(
 
     private suspend fun releaseOpeningPresentation(job: kotlinx.coroutines.Job?) =
         kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { job?.cancelAndJoin() }
+
+    private fun configureOpeningPresentation(
+        presentation: ChatPagingPresentation,
+        conversation: ConversationId,
+        target: String?,
+        viewport: ChatPagingViewport?,
+    ) {
+        bindActiveTurn(presentation, conversation.value)
+        presentation.hasBoundRoute = true
+        presentation.routeTarget = target
+        presentation.viewport = if (target == null) viewport else null
+        presentation.saveViewport = {
+            if (_pagingPresentation.value === presentation) canonicalViewports[conversation.value] = it
+        }
+        presentation.clearViewport = { canonicalViewports.remove(conversation.value) }
+        presentation.requestTail = {
+            if (_pagingPresentation.value === presentation) {
+                canonicalViewports.remove(conversation.value)
+                replacePresentation = true
+                startTimelineObserver(conversation.value)
+            }
+        }
+    }
 
     private fun openingStatus(conversationId: String, error: String? = null) = ChatPagingPresentation(
         settled = kotlinx.coroutines.flow.flowOf(androidx.paging.PagingData.empty()),
