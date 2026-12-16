@@ -13,6 +13,7 @@ import com.letta.mobile.data.transport.appserver.AppServerApprovalResponseDecisi
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
+import com.letta.mobile.data.transport.appserver.AppServerInfoData
 import com.letta.mobile.data.transport.appserver.AppServerInputMessage
 import com.letta.mobile.data.transport.appserver.AppServerInputPayload
 import com.letta.mobile.data.transport.appserver.AppServerProtocol
@@ -400,8 +401,11 @@ internal class TurnInputSender(
             return null
         }
         noteSentInput(lease.key, lease.queuedInput.clientMessageId, command)
-        val fields = durable.delivery.fieldsFor(client.serverInfo.value, command)
-        val acceptance = confirmedOrUnconfirmed(sendResumably(input.withDurableFields(fields), fields, lease), lease)
+        // The lease can survive a redial while the ack is pending. Only the sending host's handshake applies.
+        val serverAtSend = client.serverInfo.value
+        val fields = durable.delivery.fieldsFor(serverAtSend, command)
+        val result = sendResumably(input.withDurableFields(fields), fields, lease)
+        val acceptance = confirmedOrUnconfirmed(result, lease, serverAtSend)
         val failure = acceptance.recordAndFailure(command.conversationId)
         // letta-mobile-qygvv.12: before the queued draft, so a relaying node acks before it forwards.
         reportInputAcknowledgement(acceptance.toAcknowledgement())
@@ -414,10 +418,14 @@ internal class TurnInputSender(
      * every input and this lease has seen no run of its own. An older host, or a turn that is
      * visibly running, keeps the pre-gate behaviour: the idle watchdog stays the backstop.
      */
-    private fun confirmedOrUnconfirmed(acceptance: InputAcceptance, lease: LeaseRef): InputAcceptance {
+    private fun confirmedOrUnconfirmed(
+        acceptance: InputAcceptance,
+        lease: LeaseRef,
+        serverAtSend: AppServerInfoData?,
+    ): InputAcceptance {
         val gateClosed = acceptance == InputAcceptance.Unacknowledged(DELIVERY_GATE_CLOSED_REASON)
         if (!gateClosed || lease.current?.runId != null) return acceptance
-        if (!LettaCodeDeliveryGates.acknowledgesInputs(client.serverInfo.value)) return acceptance
+        if (!LettaCodeDeliveryGates.acknowledgesInputs(serverAtSend)) return acceptance
         return InputAcceptance.Unconfirmed
     }
 

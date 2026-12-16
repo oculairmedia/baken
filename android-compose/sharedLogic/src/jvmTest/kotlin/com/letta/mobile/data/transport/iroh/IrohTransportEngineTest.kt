@@ -6,11 +6,15 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.runtime.AppServerTurnEngine
 import com.letta.mobile.data.runtime.SESSION_RECONNECT_GRACE_MS
 import com.letta.mobile.data.runtime.TurnFailureNotices
+import com.letta.mobile.data.runtime.delivery.INPUT_DELIVERY_GATE_MS
+import com.letta.mobile.data.runtime.delivery.INPUT_DELIVERY_UNCONFIRMED_REASON
 import com.letta.mobile.data.runtime.terminalReasonKind
 import com.letta.mobile.data.transport.appserver.AppServerChannel
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
+import com.letta.mobile.data.transport.appserver.AppServerInfoData
+import com.letta.mobile.data.transport.appserver.AppServerInputPayload
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.runtime.BackendId
@@ -23,8 +27,10 @@ import com.letta.mobile.runtime.TurnCommand
 import com.letta.mobile.runtime.TurnInput
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -38,6 +44,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -164,6 +171,63 @@ class IrohTransportEngineTest {
     }
 
     @Test
+    fun onlyTheBoundDialSuppliesServerInfo() = runTest {
+        val client = IrohDialSwitchingClient(backgroundScope)
+        assertNull(client.serverInfo.value)
+        val first = DialClient().apply { serverInfo.value = DISCOVERED }
+        val old = client.bind(first)
+        assertEquals(DISCOVERED, client.serverInfo.value)
+
+        val replacement = DialClient()
+        val current = client.bind(replacement)
+        assertNull(client.serverInfo.value)
+        replacement.serverInfo.value = DISCOVERED
+        first.serverInfo.value = null
+        client.unbind(old)
+        assertEquals(DISCOVERED, client.serverInfo.value)
+        client.unbind(current)
+        assertNull(client.serverInfo.value)
+    }
+
+    @Test
+    fun aRedialCannotAddAnAcknowledgementRequirementToAnEarlierInput() = runTest {
+        val host = IrohTransportEngine(backgroundScope, externalToolRegistry = null)
+        val original = DialClient(holdAck = true)
+        host.dial(original)
+        val turn = startTurn(host.engine(CLIENT_VERSION))
+        assertEquals(1, original.inputs)
+
+        val replacement = DialClient().apply { serverInfo.value = DISCOVERED }
+        host.dial(replacement)
+        advanceTimeBy(INPUT_DELIVERY_GATE_MS + 1)
+        runCurrent()
+        assertTrue(turn.job.isActive)
+        assertEquals(0, replacement.inputs)
+        host.endTurns()
+        turn.job.join()
+    }
+
+    @Test
+    fun aRedialCannotEraseTheSendingHostsAcknowledgementRequirement() = runTest {
+        val host = IrohTransportEngine(backgroundScope, externalToolRegistry = null)
+        val original = DialClient(holdAck = true).apply { serverInfo.value = DISCOVERED }
+        host.dial(original)
+        val turn = startTurn(host.engine(CLIENT_VERSION))
+        val sent = original.inputCommands.single()
+        assertNull(sent.terminalConsumerId)
+        assertNull((sent.payload as AppServerInputPayload.CreateMessage).clientPreferences)
+
+        val replacement = DialClient()
+        host.dial(replacement)
+        advanceTimeBy(INPUT_DELIVERY_GATE_MS + 1)
+        runCurrent()
+        assertTrue(turn.job.isCompleted)
+        assertEquals(INPUT_DELIVERY_UNCONFIRMED_REASON, turn.singleTerminal().reason)
+        assertEquals(1, original.inputs)
+        assertEquals(0, replacement.inputs)
+    }
+
+    @Test
     fun callsWhileNoDialIsBoundFailAtOnce() = runTest {
         val host = IrohTransportEngine(backgroundScope, externalToolRegistry = null)
         assertFailsWith<AppServerNotConnectedException> { host.client.runtimeStart(runtimeStart()) }
@@ -258,12 +322,14 @@ class IrohTransportEngineTest {
     }
 
     /** One dial's App Server client: frames the test emits, and counts of what the engine sent. */
-    private class DialClient : AppServerClient {
+    private class DialClient(private val holdAck: Boolean = false) : AppServerClient {
+        override val serverInfo = MutableStateFlow<AppServerInfoData?>(null)
         private val inbound = MutableSharedFlow<AppServerReceivedFrame>(extraBufferCapacity = 64)
         override val events: Flow<AppServerReceivedFrame> = inbound
         val runtimeStartCommands = mutableListOf<AppServerCommand.RuntimeStart>()
         val runtimeStarts: Int get() = runtimeStartCommands.size
-        var inputs = 0
+        val inputCommands = mutableListOf<AppServerCommand.Input>()
+        val inputs: Int get() = inputCommands.size
 
         fun emit(frame: AppServerInboundFrame.StreamDelta) {
             check(inbound.tryEmit(receivedFrame(frame)))
@@ -275,7 +341,13 @@ class IrohTransportEngineTest {
         }
 
         override suspend fun input(command: AppServerCommand.Input) {
-            inputs += 1
+            inputCommands += command
+        }
+
+        override suspend fun inputAwaitingAcceptance(command: AppServerCommand.Input): AppServerInboundFrame.InputAccepted {
+            if (!holdAck) return super.inputAwaitingAcceptance(command)
+            input(command)
+            awaitCancellation()
         }
 
         override suspend fun sync(command: AppServerCommand.Sync): AppServerInboundFrame.SyncResponse = error("sync unused")
@@ -291,6 +363,7 @@ class IrohTransportEngineTest {
         const val CONVERSATION = "conv-1"
         const val CLIENT_VERSION = "test"
         const val LOST = "connection_lost"
+        val DISCOVERED = AppServerInfoData(lettaCodeVersion = "0.34.8")
         val RUNTIME = AppServerRuntimeScope(AGENT, CONVERSATION)
         val COMMAND = TurnCommand(
             backendId = BackendId("iroh-app-server"),
