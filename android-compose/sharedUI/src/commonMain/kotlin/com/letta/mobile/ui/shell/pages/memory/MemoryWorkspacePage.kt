@@ -7,6 +7,9 @@ import com.letta.mobile.ui.memory.withExternalMemory
 
 import com.letta.mobile.ui.memory.MemoryViewSwitch
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import com.letta.mobile.ui.theme.LettaDimens
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -79,8 +82,10 @@ fun MemoryWorkspacePage(binding: MemoryWorkspaceBinding, modifier: Modifier = Mo
         remember(viewport, live) { GraphSession(viewport, live) }
     }
     val switch: @Composable () -> Unit = {
-        androidx.compose.foundation.layout.Row {
-            MemoryWorkspaceSwitch(binding.view, binding.onViewChange)
+        Row(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
+            Box(Modifier.weight(1f, fill = false)) {
+                MemoryWorkspaceSwitch(binding.view, binding.onViewChange)
+            }
             if (binding.view == MemoryWorkspaceView.Blocks) explorer.SearchButton()
         }
     }

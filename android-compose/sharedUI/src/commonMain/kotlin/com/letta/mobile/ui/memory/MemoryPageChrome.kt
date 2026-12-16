@@ -7,6 +7,10 @@ import com.letta.mobile.ui.components.LettaRefreshAction
 import com.letta.mobile.ui.components.foundation.LettaMenuItem
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -58,13 +62,22 @@ internal fun MemoryPageChrome(
         context = options.page.headerContext ?: picker,
         // Touch pulls the chrome down instead (MemoryPage's LettaRefreshable).
         refresh = { LettaRefreshAction(refreshing = parity.isLoading, onRefresh = actions::refresh) },
-        controls = options.page.headerControls,
+        controls = {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                options.page.headerControls?.let { controls -> Box { controls() } }
+                MemoryContextMeter(
+                    parity.memory.summary,
+                    Modifier.widthIn(max = LettaDimens.Pane.sidePanelWidth).width(CONTEXT_WIDTH).testTag(MEMORY_CONTEXT_BAR_TAG),
+                )
+            }
+        },
     ) {
         parity.errorMessage?.let { MemoryErrorBanner(it) }
-        MemoryContextMeter(
-            parity.memory.summary,
-            Modifier.widthIn(max = LettaDimens.Pane.sidePanelWidth).fillMaxWidth().testTag(MEMORY_CONTEXT_BAR_TAG),
-        )
     }
 }
 
@@ -111,6 +124,7 @@ internal const val MEMORY_AGENT_PICKER_TAG = "memory_agent_picker"
 
 /** Test tag of the context window meter under the header's controls row. */
 internal const val MEMORY_CONTEXT_BAR_TAG = "memory_context_bar"
+private val CONTEXT_WIDTH = androidx.compose.ui.unit.Dp(268f)
 
 /**  (S13): the page's load failure, as every page shows one. */
 @Composable
