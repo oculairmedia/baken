@@ -9,11 +9,13 @@ mkdir -p "$(dirname "$output")"
   echo '=== Memory ==='
   free -m
   echo '=== Processes by CPU ==='
-  ps -eo pid,ppid,stat,%cpu,%mem,rss,args --sort=-%cpu | head -n 41
+  ps -eo pid,ppid,stat,%cpu,%mem,rss,comm --sort=-%cpu | head -n 41
   echo '=== Processes by memory ==='
-  ps -eo pid,ppid,stat,%cpu,%mem,rss,args --sort=-rss | head -n 41
+  ps -eo pid,ppid,stat,%cpu,%mem,rss,comm --sort=-rss | head -n 41
   echo '=== Chrome and Karma ==='
-  ps -eo pid,ppid,stat,%cpu,%mem,rss,args | grep -Ei '[c]hrome|[c]hromium|[k]arma' || true
+  # Match Karma's Node command line privately; publish only process names and counters.
+  pids=$(pgrep -d, -if 'chrome|chromium|karma' || true)
+  if [[ -n "$pids" ]]; then ps -p "$pids" -o pid,ppid,stat,%cpu,%mem,rss,comm; fi
   echo '=== Java thread dumps ==='
   while read -r pid; do
     echo "--- Java PID $pid ---"
