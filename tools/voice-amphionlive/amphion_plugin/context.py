@@ -85,6 +85,8 @@ def render(persona_text: str, context: dict | None, counter: TokenCounter, deleg
     summary = (context or {}).get("summary") or ""
     turns = (context or {}).get("recent_turns") or []
     persona_texts = [persona_text] + ([closing] if closing else [])
+    # Recent turns go to AmphionLive as structured prior_turns, not in the instructions, but they still count
+    # toward the same budget: they reach the Thinker either way.
     texts = persona_texts + ([summary] if summary else []) + [t["text"] for t in turns]
     chars = sum(len(t) for t in texts)
     tokens = sum(counter.count(t) for t in texts)
@@ -100,13 +102,9 @@ def render(persona_text: str, context: dict | None, counter: TokenCounter, deleg
     parts = [persona_text, CONVERSATION_STYLE]
     if delegate:
         parts.append(DELEGATION_RULE)
-    if summary or turns:
+    if summary:
         lines = [CONTEXT_HEADER]
-        if summary:
-            lines.append(f"Summary: {summary}")
-        for t in turns:
-            who = "User" if t.get("role") == "user" else "Assistant"
-            lines.append(f"{who}: {t['text']}")
+        lines.append(f"Summary: {summary}")
         parts.append("\n".join(lines))
     if closing:
         parts.append(closing)          # the host's identity, last: nothing of the plugin's follows it

@@ -380,8 +380,16 @@ class Session:
         except InvalidContext:
             raise bad("context") from None
 
+        context = f.get("context") if isinstance(f.get("context"), dict) else None
+        turns = (context or {}).get("recent_turns") or []
+        prior_turns = []
+        for t in turns:
+            if isinstance(t, dict) and isinstance(t.get("text"), str):
+                prior_turns.append({"role": "user" if t.get("role") == "user" else "assistant",
+                                    "text": t["text"]})
         return {
             "instructions": rendered.instructions, "voice": voice_id, "locale": locale, "opening": opening,
+            "prior_turns": prior_turns,
             "effective": {"audio_in": a_in, "audio_out": a_out, "voice_id": voice_id, "locale": locale,
                           "turn_taking": f["turn_taking"], "barge_in": f["barge_in"], "tools": tool_names,
                           "extensions": list(f["extensions"])},
@@ -408,6 +416,7 @@ class Session:
             "base_prompt": False,
             "voice": plan["voice"],
             "prompt_language": plan["locale"],
+            "prior_turns": plan.get("prior_turns", []),
         }
         try:
             await self.upstream.send(json.dumps(start, ensure_ascii=False))
