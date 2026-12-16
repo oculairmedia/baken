@@ -45,7 +45,7 @@ internal fun RunSummaryLine(state: RunHeaderState) {
     CompositionLocalProvider(LocalDisclosureHighlightFloor provides floor) {
         SummaryLine(
             spec = LineSpec(
-                title = runSummaryTitle(state.activity, tone),
+                title = runPlanSummary(state.activity, tone) ?: runSummaryTitle(state.activity, tone),
                 tone = tone,
                 tags = LineTags(row = ChatRowTestTags.RUN_HEADER, glyph = ChatRowTestTags.RUN_GLYPH),
             ),
@@ -63,6 +63,16 @@ internal fun runSummaryTone(state: RunHeaderState): StatusTone = when {
     state.activity.isActive -> StatusTone.Working
     state.activity.failureCount > 0 -> StatusTone.Failed
     else -> StatusTone.Done
+}
+
+internal fun runPlanSummary(activity: RunActivityProjection, tone: StatusTone): String? {
+    if (activity.plan.isEmpty() || tone == StatusTone.Attention || tone == StatusTone.Failed) return null
+    val completed = activity.plan.count { it.status == "completed" }
+    val current = activity.plan.firstOrNull { it.status == "in_progress" }
+    val label = current?.let {
+        if (activity.isActive) it.activeForm.ifBlank { it.content } else it.content
+    }
+    return listOfNotNull(label, "$completed/${activity.plan.size}").joinToString(" - ")
 }
 
 /** The line's words: its state, then (settled) how long it took and how many tools it ran. */

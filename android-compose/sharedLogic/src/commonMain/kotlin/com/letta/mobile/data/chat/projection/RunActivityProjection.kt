@@ -22,6 +22,7 @@ data class RunActivityProjection(
     val durationMs: Long?,
     val toolCount: Int,
     val failureCount: Int,
+    val plan: List<com.letta.mobile.data.model.SubagentTodo> = emptyList(),
 ) {
     val isActive: Boolean
         get() = state == RunActivityState.Working
@@ -48,6 +49,10 @@ fun projectRunActivity(
         durationMs = if (active) null else messages.runDurationMs(toolCalls.mapNotNull { it.executionTimeMs }),
         toolCount = toolCalls.size,
         failureCount = messages.failureCount(),
+        // A valid empty replacement clears the plan; malformed streaming arguments do not.
+        plan = toolCalls.mapNotNull {
+            com.letta.mobile.data.model.parseAgentTodos(it.name, it.arguments)
+        }.lastOrNull().orEmpty(),
     )
 }
 
