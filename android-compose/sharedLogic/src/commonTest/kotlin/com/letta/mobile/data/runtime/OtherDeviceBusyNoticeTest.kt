@@ -25,7 +25,7 @@ class OtherDeviceBusyNoticeTest {
     }
 
     @Test
-    fun theNoticeSaysTheMessageWasNotSent() {
+    fun theNoticeDescribesOnlyTheRejectedAttempt() {
         val notice = TurnFailureNotices.forFailedTerminal(HOST_BUSY_TEXT, deliveredAssistantContent = false)
         assertEquals("other_device_busy", notice?.kind)
         assertEquals(NOT_SENT_COPY, notice?.message)
@@ -36,6 +36,9 @@ class OtherDeviceBusyNoticeTest {
     fun theFamilyIsTrustedFromTheWireAndRecoveredFromItsCopy() {
         assertTrue(TurnFailureNotices.isKnownKind("other_device_busy"))
         assertEquals("other_device_busy", TurnFailureNotices.kindForMessage(NOT_SENT_COPY))
+        assertEquals("other_device_busy", TurnFailureNotices.kindForMessage(
+            "Another device is running a turn in this conversation; your message was not sent.",
+        ))
         // The other device's reply may already be streaming into this timeline: that is not this
         // message's delivery, so the notice must not turn generic.
         val notice = TurnFailureNotices.forFailedTerminal(
@@ -49,6 +52,6 @@ class OtherDeviceBusyNoticeTest {
     private companion object {
         const val HOST_BUSY_TEXT = "An App Server turn is already active for agent-1/conv-1."
         const val NOT_SENT_COPY =
-            "Another device is running a turn in this conversation; your message was not sent."
+            "This conversation is busy. This send attempt was rejected. Check the chat before retrying."
     }
 }

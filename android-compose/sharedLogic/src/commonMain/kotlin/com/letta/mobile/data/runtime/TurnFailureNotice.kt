@@ -117,6 +117,7 @@ object TurnFailureNotices {
      */
     fun kindForMessage(text: String?): String? {
         val trimmed = text?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (trimmed == LEGACY_BUSY_MESSAGE) return OTHER_DEVICE_BUSY_KIND
         DeliveryFailureNotices.kindForCopy(trimmed)?.let { return it }
         return KNOWN_KINDS.firstOrNull { it != OTHER_KIND && messageFor(it) == trimmed }
     }
@@ -157,7 +158,7 @@ object TurnFailureNotices {
         "network_error" ->
             "The agent host could not reach the model provider. Check the connection and send again."
         OTHER_DEVICE_BUSY_KIND ->
-            "Another device is running a turn in this conversation; your message was not sent."
+            "This conversation is busy. This send attempt was rejected. Check the chat before retrying."
         "conversation_busy" ->
             "This conversation is still busy with another run. " +
                 "Wait for it to finish, then send again."
@@ -175,7 +176,10 @@ object TurnFailureNotices {
 
     const val CANCELLED_KIND: String = "cancelled"
 
-    /** The host refused this send because another device's turn holds the conversation. */
+    private const val LEGACY_BUSY_MESSAGE =
+        "Another device is running a turn in this conversation; your message was not sent."
+
+    /** The wire name is historical: the host reports a busy conversation, not which device owns it. */
     const val OTHER_DEVICE_BUSY_KIND: String = "other_device_busy"
 
     /** The transport session carrying the turn was lost mid-turn. */
