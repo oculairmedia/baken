@@ -1,6 +1,8 @@
 <resources>
     <string name="document_workspace_title">Document</string>
     <string name="document_workspace_note">Note</string>
+    <string name="document_workspace_local_note">Local note</string>
+    <string name="document_workspace_local_scope">This canvas’s local note. Reference navigation is pending notebook identity correction.</string>
     <string name="document_workspace_references">References</string>
     <string name="document_workspace_back">Back</string>
     <string name="document_workspace_close">Close document</string>

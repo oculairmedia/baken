@@ -14,16 +14,23 @@ import org.automerge.repo.DocumentId
  * this adapter's mutation and flush, but does not make independent repositories merge disk state
  * or lock remote peers. Later peer merges follow Automerge; explicit refresh discovers them.
  */
-class LocalNotebookNoteBackend(private val notebooks: NotebookLocalStore) : NotebookNoteBackend {
+class LocalNotebookNoteBackend internal constructor(
+    private val notebooks: NotebookLocalStore,
+    /** Optional narrowing of this trusted store, checked under its lock before every operation. */
+    private val beforeAccess: ((NotebookDocumentId) -> Unit)?,
+) : NotebookNoteBackend {
+    /** Existing trusted local-store adapter; narrower host entry points supply their access guard. */
+    constructor(notebooks: NotebookLocalStore) : this(notebooks, null)
+
     override suspend fun load(id: NotebookDocumentId): NotebookNoteLoad = try {
-        locked { snapshot(id)?.let(NotebookNoteLoad::Found) ?: NotebookNoteLoad.NotFound }
+        locked(id) { snapshot(id)?.let(NotebookNoteLoad::Found) ?: NotebookNoteLoad.NotFound }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (expectedFailure: Exception) {
         NotebookNoteLoad.Unavailable(expectedFailure.message ?: "Local notebook read failed")
     }
 
-    override suspend fun save(id: NotebookDocumentId, expected: String, replacement: String): NotebookNoteSave = guarded {
+    override suspend fun save(id: NotebookDocumentId, expected: String, replacement: String): NotebookNoteSave = guarded(id) {
         val documentId = storageId(id)
         val before = snapshot(id) ?: return@guarded NotebookNoteSave.Unavailable("Local notebook not found")
         if (!notebooks.replaceMarkdown(documentId, expected, replacement)) {
@@ -34,7 +41,7 @@ class LocalNotebookNoteBackend(private val notebooks: NotebookLocalStore) : Note
         persist(before.copy(markdown = replacement), documentId)
     }
 
-    override suspend fun flush(applied: NotebookNoteSnapshot): NotebookNoteSave = guarded {
+    override suspend fun flush(applied: NotebookNoteSnapshot): NotebookNoteSave = guarded(applied.id) {
         persist(applied, storageId(applied.id))
     }
 
@@ -74,12 +81,15 @@ class LocalNotebookNoteBackend(private val notebooks: NotebookLocalStore) : Note
         return DocumentId.fromBytes(id.value.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
     }
 
-    private suspend fun <T> locked(action: () -> T): T = runInterruptible(Dispatchers.IO) {
-        notebooks.withCanvasLock(action)
+    private suspend fun <T> locked(id: NotebookDocumentId, action: () -> T): T = runInterruptible(Dispatchers.IO) {
+        notebooks.withCanvasLock {
+            beforeAccess?.invoke(id)
+            action()
+        }
     }
 
-    private suspend fun guarded(action: () -> NotebookNoteSave): NotebookNoteSave = try {
-        locked(action)
+    private suspend fun guarded(id: NotebookDocumentId, action: () -> NotebookNoteSave): NotebookNoteSave = try {
+        locked(id, action)
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (expectedFailure: Exception) {

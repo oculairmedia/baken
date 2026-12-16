@@ -56,11 +56,21 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 fun DocumentWorkspace(controller: DocumentWorkspaceController, modifier: Modifier = Modifier) {
+    DocumentWorkspaceContent(controller, modifier, onClosed = null)
+}
+
+/** Embedded owner notification runs only after the existing controller acknowledges durable close. */
+@Composable
+internal fun DocumentWorkspaceContent(
+    controller: DocumentWorkspaceController,
+    modifier: Modifier = Modifier,
+    onClosed: (() -> Unit)?,
+) {
     val state by controller.state.collectAsState()
     val operationScope = rememberCoroutineScope()
     LettaPageScaffold(
         modifier = modifier.testTag("document-workspace"),
-        header = { WorkspaceHeader(controller, state) },
+        header = { WorkspaceHeader(controller, state, onClosed) },
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             if (maxWidth >= 840.dp) {
@@ -82,7 +92,7 @@ fun DocumentWorkspace(controller: DocumentWorkspaceController, modifier: Modifie
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WorkspaceHeader(controller: DocumentWorkspaceController, state: DocumentWorkspaceState) {
+private fun WorkspaceHeader(controller: DocumentWorkspaceController, state: DocumentWorkspaceState, onClosed: (() -> Unit)?) {
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth().padding(LettaDimens.Space.sm)) {
         Text(stringResource(Res.string.document_workspace_title), style = MaterialTheme.typography.titleLarge)
@@ -90,7 +100,10 @@ private fun WorkspaceHeader(controller: DocumentWorkspaceController, state: Docu
             TextButton(onClick = { scope.launch { controller.back() } }, enabled = state.canGoBack) {
                 Text(stringResource(Res.string.document_workspace_back))
             }
-            TextButton(onClick = { scope.launch { controller.close() } }, enabled = state.current != null) {
+            TextButton(
+                onClick = { scope.launch { if (controller.close()) onClosed?.invoke() } },
+                enabled = !state.transitioning,
+            ) {
                 Text(stringResource(Res.string.document_workspace_close))
             }
         }

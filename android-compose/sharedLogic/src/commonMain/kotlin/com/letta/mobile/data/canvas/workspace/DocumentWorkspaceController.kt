@@ -36,6 +36,19 @@ class DocumentWorkspaceController(private val opener: DocumentWorkspaceOpener) {
     /** Fresh trusted authorization, including opens requested by a read-only reference preview. */
     suspend fun open(id: NotebookDocumentId): Boolean = transition { navigate(id, back = false) }
 
+    /** Resolve the current local identity on entry, without creating a document or accepting an alias. */
+    internal suspend fun openResolved(resolve: suspend () -> NotebookDocumentId?): Boolean = transition {
+        val id = try {
+            resolve()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        currentCoroutineContext().ensureActive()
+        id?.let { navigate(it, back = false) } ?: checkedFailure(DocumentWorkspaceProblem.UNAVAILABLE)
+    }
+
     /** Reauthorize the previous identity; pop history only after a successful durable transition. */
     suspend fun back(): Boolean = transition {
         history.lastOrNull()?.let { navigate(it, back = true) } ?: false
@@ -97,6 +110,7 @@ class DocumentWorkspaceController(private val opener: DocumentWorkspaceOpener) {
                 // A freshly authorized self-open must not replace the live draft with a new session.
                 current?.id == id -> true
                 !ready(target) -> fail(DocumentWorkspaceProblem.UNAVAILABLE)
+                target.note.state.value.baseline?.id != id -> fail(DocumentWorkspaceProblem.IDENTITY_MISMATCH)
                 current != null && !current.note.prepareClose() -> checkedFailure(DocumentWorkspaceProblem.SAVE_FAILED)
                 else -> commit(target, back)
             }

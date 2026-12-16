@@ -20,6 +20,8 @@ import com.letta.mobile.data.canvas.CanvasOpLog
 import com.letta.mobile.data.canvas.CanvasPresenceTransport
 import com.letta.mobile.data.canvas.CanvasSession
 import com.letta.mobile.data.canvas.CanvasSyncTransport
+import com.letta.mobile.data.canvas.workspace.local.CanvasNotebookWorkspace
+import com.letta.mobile.data.canvas.workspace.local.CanvasNotebookWorkspaceFactory
 import com.letta.mobile.data.model.CanvasId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.plugin.view.PluginViewsModel
@@ -27,6 +29,7 @@ import com.letta.mobile.data.plugin.view.ViewPlatform
 import com.letta.mobile.pluginview.ProvidePluginViews
 import com.letta.mobile.pluginview.WebViewPluginViewHost
 import com.letta.mobile.ui.canvas.CanvasWorkspace
+import com.letta.mobile.ui.document.workspace.LocalCanvasDocumentEntry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,9 +50,12 @@ class CanvasViewModel @Inject constructor(
     val assets: com.letta.mobile.data.storage.AssetStore,
     /** The host's enabled plugins, their view transport and this device's live-views switch (letta-mobile-cdgpr.8). */
     val pluginViews: PluginViewsModel,
+    private val notebookWorkspaces: CanvasNotebookWorkspaceFactory,
 ) : ViewModel() {
     private val _session = MutableStateFlow<CanvasSession?>(null)
     val session: StateFlow<CanvasSession?> = _session.asStateFlow()
+    var documentWorkspace: CanvasNotebookWorkspace? = null
+        private set
 
     fun initSession(canvasId: String, conversationId: String?, agentId: String? = null) {
         if (_session.value != null) return
@@ -71,6 +77,7 @@ class CanvasViewModel @Inject constructor(
                 s.load()
                 s
             }
+            documentWorkspace = notebookWorkspaces.create(canvasSession.canvasId)
             _session.value = canvasSession
         }
     }
@@ -101,10 +108,6 @@ fun CanvasScreen(
     val session by viewModel.session.collectAsStateWithLifecycle()
     val activeSession = session
     if (activeSession != null) {
-        // Live plugin pages (letta-mobile-s416w.13): the WebView host, with the host's enabled
-        // plugins and view transport from the shared model (letta-mobile-cdgpr.8). With live views
-        // off on this device, or no plugins on the host, every plugin element keeps its fallback card.
-        // The view model's scope outlives a removed element, so a page's teardown can finish.
         val pluginHost = remember(viewModel) { WebViewPluginViewHost(viewModel.viewModelScope) }
         ProvidePluginViews(viewModel.pluginViews, pluginHost, activeSession.canvasId.value, ViewPlatform.ANDROID) {
             CanvasWorkspace(
@@ -116,6 +119,7 @@ fun CanvasScreen(
                 showTitle = showTitle,
                 chromeTopInset = chromeTopInset,
                 cameraRequest = cameraRequest,
+                headerTrailing = { viewModel.documentWorkspace?.let { LocalCanvasDocumentEntry(it) } },
             )
         }
     } else {
