@@ -1,16 +1,16 @@
 # Pinned native mDNS binding prerequisite (cuewx.1)
 
 This is an isolated source patch and reproducible CI artifact proof for
-`computer.iroh:iroh:1.1.0`. It does not change the application's dependency,
+`computer.iroh:iroh:1.2.0`. It does not change the application's dependency,
 activate discovery in a client, publish Maven coordinates, or grant pairing
 trust. The host/client opt-in API is recorded in [docs/API.md](docs/API.md).
 
 ## Source and license pins
 
-[The pin manifest](source-pin/manifest.json) records the Maven 1.1.0 POM,
+[The pin manifest](source-pin/manifest.json) records the Maven 1.2.0 POM,
 JVM JAR, source JAR, and Android AAR SHA-256 values, upstream
-`n0-computer/iroh-ffi` tag `v1.1.0` at commit
-`5e451092dba0c1a09ee83ff6e5be37b1152a5c58`, Rust Iroh `1.0.2`, and
+`n0-computer/iroh-ffi` tag `v1.2.0` at commit
+`66a8d619a4d791d458d582f312df6e0ab42bc541`, Rust Iroh `1.4.1`, and
 the Apache-2.0 `iroh-mdns-peer-lookup` source commit
 `e1213d4a7ce16b9a4b7dda81dc835349289f2a9c`. The Rust lockfile in the
 patch pins registry checksums. Preparation clones that exact peer source,
@@ -33,7 +33,7 @@ bash scripts/iroh-mdns-binding/prepare.sh
 
 This checks both patch SHAs, clones the exact upstream and peer revisions into
 ignored preparation space, applies the patches, verifies `Cargo.lock`, copied
-source hashes and resolved licenses, and checks that Rust Iroh remains `1.0.2`. It performs no
+source hashes and resolved licenses, and checks that Rust Iroh remains `1.4.1`. It performs no
 native build. The dedicated [workflow](../../../.github/workflows/iroh-mdns-binding.yml)
 performs the native two-endpoint test, generates Kotlin from the same patched
 Rust library, builds Linux/Windows JARs and the four-ABI Android AAR, and
@@ -42,7 +42,7 @@ the UniFFI bridge on Linux and Windows; an Android emulator smoke exercises the
 new API against the packaged native ABI.
 
 All CI artifacts are review proof only. The application continues consuming
-Maven 1.1.0 and its existing N0 DNS/relay behavior.
+Maven 1.2.0 and its existing N0 DNS/relay behavior.
 
 ## Acceptance evidence and limits
 
