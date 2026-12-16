@@ -90,18 +90,18 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
                     ),
                 ),
                 host = com.letta.mobile.ui.shell.workspace.rememberShellWorkspaceHost(
-                    frame,
-                    listOf(
-                        context.core, frame.chatState.sessionGraphId, drawer, deleteBehavior,
-                        context.core.chatController.conversationMarks.markerChoices,
-                    ),
+                    frame, listOf(context.core, frame.chatState.sessionGraphId, drawer, deleteBehavior,
+                        context.core.chatController.conversationMarks.markerChoices),
                 ) { currentFrame ->
                     LettaShellWorkspaceHost(
                         desktopWorkspaceActions(context, currentFrame, deleteBehaviorState, fontScaleSetter),
                         desktopWorkspaceSlots(context, currentFrame),
                         ShellWindowChrome.Hoisted { hoistedHeader.value(it) },
-                        drawer,
-                        ShellWorkspaceEvents(onWindowWidthChanged, shortcuts),
+                        drawer, ShellWorkspaceEvents(onWindowWidthChanged, shortcuts),
+                        laneSession = { com.letta.mobile.data.chat.conversations.ConversationLaneSession.forGateway(
+                            context.core.chatController.activeGateway, context.core.bootstrap.secureSettingsStore,
+                            context.core.bootstrap.dataBindings.sessionGraphProvider.current,
+                        ) },
                     )
                 },
             )

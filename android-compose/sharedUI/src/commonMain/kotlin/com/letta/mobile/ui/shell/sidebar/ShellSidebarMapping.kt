@@ -92,6 +92,9 @@ object ShellSidebarMapping {
         val ordered = ConversationListOrder.arrange(conversations, ConversationListGroups(marks.pinnedIds, marks.settledIds)) { it.id }
         return ordered.map { conversation ->
             ShellConversationRowModel(
+                tags = conversation.tags,
+                unreadCount = conversation.unreadCount,
+                laneMetadataKnown = conversation.laneMetadataKnown,
                 id = conversation.id,
                 title = conversation.displayTitle(),
                 preview = cleanPreview(conversation.lastMessagePreview),

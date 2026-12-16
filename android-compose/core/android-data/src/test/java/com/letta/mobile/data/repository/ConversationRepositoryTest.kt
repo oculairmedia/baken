@@ -116,6 +116,41 @@ class ConversationRepositoryTest {
     }
 
     @Test
+    fun legacyRoomRowsCannotBecomeTargetsBeforeTheirLaneTagsRefresh() = runTest {
+        val agent = AgentId("a1")
+        val record = TestData.conversation(id = "work", agentId = agent.value).copy(tags = listOf("lane:work", "bead:task"))
+        database.conversationDao().upsert(ConversationEntity.fromConversation(record))
+        database.conversationDao().upsertRefreshState(ConversationRefreshEntity(agent.value, System.currentTimeMillis()))
+        val initScope = childScope()
+        repository = ConversationRepository(fakeApi, FakeAgentRepository(), lazyOf(database.conversationDao()), repositoryScope = initScope)
+        initScope.coroutineContext.job.children.toList().joinAll()
+        assertFalse(repository.getCachedConversations(agent).single().isMessageTarget)
+        assertFalse(repository.hasFreshConversations(agent, maxAgeMs = 60_000))
+        fakeApi.conversations.add(record)
+        assertTrue(repository.refreshConversationsIfStale(agent, maxAgeMs = 60_000))
+        val refreshed = repository.getConversations(agent).first().single()
+        assertEquals(record.tags, refreshed.tags)
+        assertTrue(refreshed.laneMetadataKnown)
+        assertFalse(refreshed.isMessageTarget)
+    }
+
+    @Test
+    fun laneTagsSurviveTheRoomBackedDrawerProjectionAndRefresh() = runTest {
+        val agent = AgentId("a1")
+        val inbox = TestData.conversation(id = "inbox", agentId = agent.value).copy(tags = listOf("lane:inbox"))
+        val work = TestData.conversation(id = "work", agentId = agent.value).copy(tags = listOf("lane:work", "bead:task", "run:one"))
+        fakeApi.conversations.addAll(listOf(inbox, work))
+        repository.refreshConversations(agent)
+        val first = repository.getConversations(agent).first()
+        assertEquals(inbox.tags, first.first { it.id == inbox.id }.tags)
+        assertEquals(work.tags, first.first { it.id == work.id }.tags)
+        fakeApi.conversations.clear()
+        fakeApi.conversations.addAll(listOf(inbox.copy(tags = emptyList()), work))
+        repository.refreshConversations(agent)
+        assertTrue(repository.getConversations(agent).first().first { it.id == inbox.id }.tags.isEmpty())
+    }
+
+    @Test
     fun `getConversations emits cached Room rows before network`() = runTest {
         val cached = TestData.conversation(id = "cached-1", agentId = "a1", summary = "Cached title")
         database.conversationDao().upsert(ConversationEntity.fromConversation(cached, cachedAtEpochMs = 10L))

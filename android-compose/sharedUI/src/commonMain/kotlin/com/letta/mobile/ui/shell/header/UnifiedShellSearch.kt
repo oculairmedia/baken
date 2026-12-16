@@ -164,6 +164,7 @@ object UnifiedShellSearch {
             if (scopedAgentId == null) this else filter { owner(it) == scopedAgentId }
 
         private fun conversations(): List<LettaSearchRow> = sources.conversations
+            .filter { it.isMessageTarget }
             .inScope { it.agentId }
             .filter { TextMatch.matches(query, it.displayTitle(), agentNameOf(it)) }
             .sortedByDescending { conversationRecency(it.updatedAtLabel) }

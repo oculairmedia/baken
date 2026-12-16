@@ -1101,7 +1101,7 @@ class DesktopChatController(
         )
         _state.update { it.withRuntimeState(loadedRuntime) }
         val selectedId = preferConversationId?.takeIf { id -> summaries.any { it.id == id } }
-            ?: summaries.firstOrNull()?.id
+            ?: loadedRuntime.selectedConversationId
         selectedId?.let { selectRemoteConversation(it, loadedRuntime.selectionGeneration) }
     }
 

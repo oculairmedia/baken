@@ -216,6 +216,7 @@ private fun AccessibilityAuditFixture() {
         ),
     )
     val workspaceHost = LettaShellWorkspaceHost(
+        laneSession = { null },
         actions = ShellWorkspaceNavigationActions(),
         chrome = ShellWindowChrome.Inline,
         slots = LettaShellWorkspaceSlots(

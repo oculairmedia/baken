@@ -90,7 +90,7 @@ object ShellNavDrawerMapping {
             hiddenSections = input.hiddenSections,
             archiveFilter = input.archiveFilter,
             conversations = ShellSidebarMapping.conversationRows(
-                conversations = summaries.filter { input.archiveFilter.admits(it.archived) },
+                conversations = summaries.filter { "lane:inbox" in it.tags || input.archiveFilter.admits(it.archived) },
                 marks = marks,
                 timeLabel = timeLabel,
             ),

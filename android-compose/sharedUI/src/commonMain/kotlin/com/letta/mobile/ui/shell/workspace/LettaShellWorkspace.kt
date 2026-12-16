@@ -81,6 +81,7 @@ import kotlinx.coroutines.flow.drop
 @Composable
 fun LettaShellWorkspace(state: LettaShellWorkspaceState, host: LettaShellWorkspaceHost, modifier: Modifier = Modifier) {
     ReleaseCachesUnderPressure()
+    val laneState = rememberInboxNavigation(state, host.laneSession())
     val drawer = host.drawer
     ProvideShortcutHub {
         Surface(
@@ -100,7 +101,7 @@ fun LettaShellWorkspace(state: LettaShellWorkspaceState, host: LettaShellWorkspa
                         LaunchedEffect(width) { host.events.onWidthChanged(width.value) }
                         val fit = workspaceFit(state.layout, width)
                         ProvideWorkspaceIdiom(fit) {
-                            WorkspaceColumn(WorkspaceFrame(state, host, drawer, fit))
+                            WorkspaceColumn(WorkspaceFrame(laneState, host, drawer, fit))
                             host.slots.overlays()
                         }
                     }

@@ -1,6 +1,7 @@
 package com.letta.mobile.ui.navigation
 
 import android.widget.Toast
+import com.letta.mobile.data.chat.conversations.ConversationLaneSession
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -137,11 +138,11 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
             header = header,
             navigation = rememberAndroidNavigation(shell, agents),
             layout = ShellWorkspaceLayout(
-                sidebarVisible = shell.layout.state.isSidebarVisible,
-                reducedMotion = rememberReducedMotionEnabled(),
+                sidebarVisible = shell.layout.state.isSidebarVisible, reducedMotion = rememberReducedMotionEnabled(),
             ),
         ),
         host = LettaShellWorkspaceHost(
+            laneSession = { ConversationLaneSession.fromGraph(sources.sessions.current, sources.library.settings) },
             actions = androidNavigationActions(shell),
             slots = androidSlots(shell, agents),
             chrome = ShellWindowChrome.Inline,

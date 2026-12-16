@@ -4,6 +4,15 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class TabPickerSearchTest {
+    @Test
+    fun workRecordsAreExcludedBeforeBlankOrTypedQueryMatching() {
+        val work = TabPickerItem("work", "Work task", "Owner", TabPickerItem.Kind.CONVERSATION, listOf("lane:work", "bead:task"))
+        val human = TabPickerItem("home", "Home", "Owner", TabPickerItem.Kind.CONVERSATION, listOf("lane:home"))
+        assertEquals(listOf(human), TabPickerSearch.filter(listOf(work, human), ""))
+        assertEquals(emptyList(), TabPickerSearch.filter(listOf(work, human), "task"))
+        assertEquals(listOf(human), TabPickerSearch.filter(listOf(work, human), "owner"))
+    }
+
     private val items = listOf(
         TabPickerItem("c1", "Emmanuel clarifies: canvas mechanics", "Meridian", TabPickerItem.Kind.CONVERSATION),
         TabPickerItem("c2", "paginated response notes", "Meridian", TabPickerItem.Kind.CONVERSATION),

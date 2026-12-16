@@ -137,7 +137,8 @@ class ShellWorkspaceNavigator(
     /** Sends [prompt] to the selected conversation; with none, the composer holds it. */
     fun sendToSelectedConversation(prompt: String) {
         val target = chat.selectedConversation
-        if (target != null) chat.send(target, prompt) else chat.stageComposerText(prompt)
+        val record = chat.conversations().firstOrNull { it.id == target }
+        if (target != null && record?.isMessageTarget != false) chat.send(target, prompt) else chat.stageComposerText(prompt)
     }
 
     /** Closes [conversation]'s tab; closing the active tab shows the tab beside it, or Home when none is left. */
@@ -164,5 +165,6 @@ class ShellWorkspaceNavigator(
     }
 
     private fun newest(conversations: List<ShellConversationRef>): ConversationId? =
-        conversations.maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
+        conversations.filter { it.isMessageTarget && "lane:inbox" !in it.tags }
+            .maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
 }

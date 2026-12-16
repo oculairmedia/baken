@@ -52,6 +52,7 @@ data class ConversationEntity(
     val createdAtEpochMs: Long? = null,
 ) {
     fun toConversation(): Conversation = Conversation(
+        laneMetadataKnown = false,
         id = ConversationId(id),
         agentId = AgentId(agentId),
         summary = summary,

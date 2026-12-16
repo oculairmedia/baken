@@ -1,7 +1,9 @@
 package com.letta.mobile.data.chat.runtime
 
 import androidx.compose.runtime.Immutable
+import com.letta.mobile.data.chat.selection.isConversationMessageTarget
 import com.letta.mobile.data.model.Conversation
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.data.model.UiMessage
 
@@ -28,7 +30,14 @@ data class ChatConversationSummary(
     val unreadCount: Int = 0,
     val agentId: String? = null,
     val archived: Boolean = false,
-)
+    /** Host lane and task tags, preserved for shared navigation and target selection. */
+    val tags: List<String> = emptyList(),
+    /** A legacy cached record remains viewable but is not a target before its tags refresh. */
+    val laneMetadataKnown: Boolean = true,
+) {
+    /** Work transcripts can be read but never selected as message targets. */
+    val isMessageTarget: Boolean get() = tags.isConversationMessageTarget(laneMetadataKnown)
+}
 
 fun ChatConversationSummary.displayTitle(maxLength: Int = 56): String {
     val cleanTitle = title.trim()
@@ -139,6 +148,8 @@ fun Conversation.toChatConversationSummary(
         lastMessagePreview = "Loaded from backend",
         agentId = agentIdValue,
         archived = archived == true,
+        tags = tags,
+        laneMetadataKnown = laneMetadataKnown,
     )
 }
 
@@ -197,4 +208,20 @@ data class ChatSessionState(
 ) {
     val selectedMessages: List<UiMessage>
         get() = selectedConversationId?.let { messagesByConversationId[it] }.orEmpty()
+}
+
+/** The human chat to select implicitly; inbox and work are opened only through their own affordances. */
+fun List<ChatConversationSummary>.defaultHumanChat(): ChatConversationSummary? {
+    val human = filter { !it.archived && it.isMessageTarget && "lane:inbox" !in it.tags }
+    return human.firstOrNull { "lane:home" in it.tags } ?: human.firstOrNull()
+}
+
+/** Keeps the agent's standing inbox indicator available under every library archive filter. */
+fun List<ChatConversationSummary>.withAgentInbox(
+    conversations: List<ChatConversationSummary>,
+    agent: AgentId?,
+): List<ChatConversationSummary> {
+    agent ?: return this
+    val inboxes = conversations.filter { it.agentId == agent.value && "lane:inbox" in it.tags }
+    return (this + inboxes).distinctBy { it.id }
 }

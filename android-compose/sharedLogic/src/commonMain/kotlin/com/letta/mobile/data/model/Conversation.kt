@@ -1,7 +1,9 @@
 package com.letta.mobile.data.model
 
+import com.letta.mobile.data.chat.selection.isConversationMessageTarget
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /** Conversation class reported by the host. Lane routing is determined by tags. */
 @Serializable
@@ -41,11 +43,16 @@ data class Conversation(
     val model: String? = null,
     /** Tags attached to this conversation by the host. */
     val tags: List<String> = emptyList(),
+    /** False only for a legacy local cache lacking lane tags; refresh before offering a message target. */
+    @Transient val laneMetadataKnown: Boolean = true,
     /** The override's settings (window, effort); see [ConversationModelSettings]. */
     @SerialName("model_settings") val modelSettings: ConversationModelSettings? = null,
     /** The conversation's window, set with the model or by `/context-limit`. */
     @SerialName("context_window_limit") val contextWindowLimit: Int? = null,
 ) {
+    /** Whether this record can receive a selected target's message. Work is view-only. */
+    val isMessageTarget: Boolean get() = tags.isConversationMessageTarget(laneMetadataKnown)
+
     /** INTERACTIVE unless explicitly tagged AUTONOMOUS. */
     val effectiveClass: ConversationClass get() = conversationClass ?: ConversationClass.INTERACTIVE
 
@@ -89,3 +96,25 @@ data class ConversationUpdateParams(
     val model: String? = null,
     @SerialName("model_settings") val modelSettings: ModelSettings? = null,
 )
+
+
+/** Restores lane metadata absent from an older local cache without changing its persisted schema. */
+fun List<Conversation>.withLiveLaneMetadata(live: List<Conversation>): List<Conversation> {
+    val metadata = live.associateBy { it.id }
+    return map { cached ->
+        val fresh = metadata[cached.id]
+        if (fresh == null) cached else cached.copy(
+            tags = fresh.tags, laneMetadataKnown = fresh.laneMetadataKnown,
+            conversationClass = fresh.conversationClass, hidden = fresh.hidden,
+        )
+    }
+}
+
+/** A cached list cannot suppress a lane refresh until every record has authoritative host metadata. */
+fun List<Conversation>.hasKnownLaneMetadata(): Boolean = all { it.laneMetadataKnown }
+
+/** The human-facing conversation to resume: tagged home first, then an untagged active chat. */
+fun List<Conversation>.primaryHumanConversation(): Conversation? {
+    val human = filter { it.archived != true && it.isMessageTarget && "lane:inbox" !in it.tags }
+    return human.firstOrNull { "lane:home" in it.tags } ?: human.sortedWith(ConversationRecency.newestFirst).firstOrNull()
+}

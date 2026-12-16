@@ -87,7 +87,7 @@ class LettaDatabaseCharacterizationTest {
             isolatedBlockIds = listOf("block-1", "block-2"),
         )
 
-        assertEquals(conversation, ConversationEntity.fromConversation(conversation).toConversation())
+        assertEquals(conversation.copy(laneMetadataKnown = false), ConversationEntity.fromConversation(conversation).toConversation())
     }
 
     @Test
@@ -105,7 +105,10 @@ class LettaDatabaseCharacterizationTest {
             refreshedAtMillis = 456L,
         )
 
-        assertEquals(listOf(conversation), db.conversationDao().getForAgentOnce("agent-1").map { it.toConversation() })
+        assertEquals(
+            listOf(conversation.copy(laneMetadataKnown = false)),
+            db.conversationDao().getForAgentOnce("agent-1").map { it.toConversation() },
+        )
         assertEquals(456L, db.conversationDao().getRefreshState("agent-1")?.lastRefreshAtMillis)
     }
 

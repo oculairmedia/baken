@@ -32412,6 +32412,25 @@ final class com.letta.mobile.data.chat.conversations/ConversationBranches : com.
     final fun runBranchCommand(kotlin/String): kotlin/Boolean // com.letta.mobile.data.chat.conversations/ConversationBranches.runBranchCommand|runBranchCommand(kotlin.String){}[0]
 }
 
+final class com.letta.mobile.data.chat.conversations/ConversationLaneSession { // com.letta.mobile.data.chat.conversations/ConversationLaneSession|null[0]
+    constructor <init>(com.letta.mobile.data.timeline/TimelineTransport, com.letta.mobile.data.storage/SecureSettingsStore, kotlin/String, kotlin/Any = ...) // com.letta.mobile.data.chat.conversations/ConversationLaneSession.<init>|<init>(com.letta.mobile.data.timeline.TimelineTransport;com.letta.mobile.data.storage.SecureSettingsStore;kotlin.String;kotlin.Any){}[0]
+
+    final val backend // com.letta.mobile.data.chat.conversations/ConversationLaneSession.backend|{}backend[0]
+        final fun <get-backend>(): kotlin/String // com.letta.mobile.data.chat.conversations/ConversationLaneSession.backend.<get-backend>|<get-backend>(){}[0]
+    final val generation // com.letta.mobile.data.chat.conversations/ConversationLaneSession.generation|{}generation[0]
+        final fun <get-generation>(): kotlin/Any // com.letta.mobile.data.chat.conversations/ConversationLaneSession.generation.<get-generation>|<get-generation>(){}[0]
+    final val settings // com.letta.mobile.data.chat.conversations/ConversationLaneSession.settings|{}settings[0]
+        final fun <get-settings>(): com.letta.mobile.data.storage/SecureSettingsStore // com.letta.mobile.data.chat.conversations/ConversationLaneSession.settings.<get-settings>|<get-settings>(){}[0]
+    final val transport // com.letta.mobile.data.chat.conversations/ConversationLaneSession.transport|{}transport[0]
+        final fun <get-transport>(): com.letta.mobile.data.timeline/TimelineTransport // com.letta.mobile.data.chat.conversations/ConversationLaneSession.transport.<get-transport>|<get-transport>(){}[0]
+
+    final object Companion { // com.letta.mobile.data.chat.conversations/ConversationLaneSession.Companion|null[0]
+        final fun forGateway(com.letta.mobile.data.timeline/TimelineTransport?, com.letta.mobile.data.storage/SecureSettingsStore, com.letta.mobile.data.session/SessionRepositoryGraph): com.letta.mobile.data.chat.conversations/ConversationLaneSession? // com.letta.mobile.data.chat.conversations/ConversationLaneSession.Companion.forGateway|forGateway(com.letta.mobile.data.timeline.TimelineTransport?;com.letta.mobile.data.storage.SecureSettingsStore;com.letta.mobile.data.session.SessionRepositoryGraph){}[0]
+        final fun fromChannel(com.letta.mobile.data.transport.api/IChannelTransport, com.letta.mobile.data.storage/SecureSettingsStore, kotlin/String, kotlin/Any): com.letta.mobile.data.chat.conversations/ConversationLaneSession // com.letta.mobile.data.chat.conversations/ConversationLaneSession.Companion.fromChannel|fromChannel(com.letta.mobile.data.transport.api.IChannelTransport;com.letta.mobile.data.storage.SecureSettingsStore;kotlin.String;kotlin.Any){}[0]
+        final fun fromGraph(com.letta.mobile.data.session/SessionRepositoryGraph, com.letta.mobile.data.storage/SecureSettingsStore): com.letta.mobile.data.chat.conversations/ConversationLaneSession // com.letta.mobile.data.chat.conversations/ConversationLaneSession.Companion.fromGraph|fromGraph(com.letta.mobile.data.session.SessionRepositoryGraph;com.letta.mobile.data.storage.SecureSettingsStore){}[0]
+    }
+}
+
 final class com.letta.mobile.data.chat.conversations/ConversationManagement { // com.letta.mobile.data.chat.conversations/ConversationManagement|null[0]
     constructor <init>(kotlinx.coroutines/CoroutineScope, com.letta.mobile.data.chat.conversations/ConversationListHost, com.letta.mobile.data.chat.conversations/ConversationManagementPrefs = ...) // com.letta.mobile.data.chat.conversations/ConversationManagement.<init>|<init>(kotlinx.coroutines.CoroutineScope;com.letta.mobile.data.chat.conversations.ConversationListHost;com.letta.mobile.data.chat.conversations.ConversationManagementPrefs){}[0]
 
@@ -32473,6 +32492,23 @@ final class com.letta.mobile.data.chat.conversations/ConversationOrigin { // com
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.chat.conversations/ConversationOrigin.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.chat.conversations/ConversationOrigin.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.chat.conversations/ConversationOrigin.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.chat.conversations/ConversationReadCursors { // com.letta.mobile.data.chat.conversations/ConversationReadCursors|null[0]
+    constructor <init>(com.letta.mobile.data.storage/SecureSettingsStore, kotlin/String) // com.letta.mobile.data.chat.conversations/ConversationReadCursors.<init>|<init>(com.letta.mobile.data.storage.SecureSettingsStore;kotlin.String){}[0]
+
+    final fun markRead(com.letta.mobile.data.model/ConversationId, kotlin.collections/List<com.letta.mobile.data.model/UiMessage>) // com.letta.mobile.data.chat.conversations/ConversationReadCursors.markRead|markRead(com.letta.mobile.data.model.ConversationId;kotlin.collections.List<com.letta.mobile.data.model.UiMessage>){}[0]
+    final fun unread(com.letta.mobile.data.model/ConversationId, kotlin.collections/List<com.letta.mobile.data.model/UiMessage>): kotlin/Int // com.letta.mobile.data.chat.conversations/ConversationReadCursors.unread|unread(com.letta.mobile.data.model.ConversationId;kotlin.collections.List<com.letta.mobile.data.model.UiMessage>){}[0]
+}
+
+final class com.letta.mobile.data.chat.conversations/InboxConversationProjection { // com.letta.mobile.data.chat.conversations/InboxConversationProjection|null[0]
+    constructor <init>(com.letta.mobile.data.chat.conversations/ConversationLaneSession, com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.model/AgentId, kotlinx.coroutines/CoroutineScope) // com.letta.mobile.data.chat.conversations/InboxConversationProjection.<init>|<init>(com.letta.mobile.data.chat.conversations.ConversationLaneSession;com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.model.AgentId;kotlinx.coroutines.CoroutineScope){}[0]
+
+    final val messages // com.letta.mobile.data.chat.conversations/InboxConversationProjection.messages|{}messages[0]
+        final fun <get-messages>(): kotlinx.coroutines.flow/Flow<kotlin.collections/List<com.letta.mobile.data.model/UiMessage>> // com.letta.mobile.data.chat.conversations/InboxConversationProjection.messages.<get-messages>|<get-messages>(){}[0]
+
+    final fun close() // com.letta.mobile.data.chat.conversations/InboxConversationProjection.close|close(){}[0]
+    final suspend fun refreshWhileActive(kotlinx.coroutines/CoroutineScope) // com.letta.mobile.data.chat.conversations/InboxConversationProjection.refreshWhileActive|refreshWhileActive(kotlinx.coroutines.CoroutineScope){}[0]
 }
 
 final class com.letta.mobile.data.chat.conversations/OpenedBranch { // com.letta.mobile.data.chat.conversations/OpenedBranch|null[0]
@@ -33261,7 +33297,7 @@ final class com.letta.mobile.data.chat.runtime/ChatConversationGroup { // com.le
 }
 
 final class com.letta.mobile.data.chat.runtime/ChatConversationSummary { // com.letta.mobile.data.chat.runtime/ChatConversationSummary|null[0]
-    constructor <init>(kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/Int = ..., kotlin/String? = ..., kotlin/Boolean = ...) // com.letta.mobile.data.chat.runtime/ChatConversationSummary.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Int;kotlin.String?;kotlin.Boolean){}[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/Int = ..., kotlin/String? = ..., kotlin/Boolean = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/Boolean = ...) // com.letta.mobile.data.chat.runtime/ChatConversationSummary.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Int;kotlin.String?;kotlin.Boolean;kotlin.collections.List<kotlin.String>;kotlin.Boolean){}[0]
 
     final val agentId // com.letta.mobile.data.chat.runtime/ChatConversationSummary.agentId|{}agentId[0]
         final fun <get-agentId>(): kotlin/String? // com.letta.mobile.data.chat.runtime/ChatConversationSummary.agentId.<get-agentId>|<get-agentId>(){}[0]
@@ -33271,8 +33307,14 @@ final class com.letta.mobile.data.chat.runtime/ChatConversationSummary { // com.
         final fun <get-archived>(): kotlin/Boolean // com.letta.mobile.data.chat.runtime/ChatConversationSummary.archived.<get-archived>|<get-archived>(){}[0]
     final val id // com.letta.mobile.data.chat.runtime/ChatConversationSummary.id|{}id[0]
         final fun <get-id>(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatConversationSummary.id.<get-id>|<get-id>(){}[0]
+    final val isMessageTarget // com.letta.mobile.data.chat.runtime/ChatConversationSummary.isMessageTarget|{}isMessageTarget[0]
+        final fun <get-isMessageTarget>(): kotlin/Boolean // com.letta.mobile.data.chat.runtime/ChatConversationSummary.isMessageTarget.<get-isMessageTarget>|<get-isMessageTarget>(){}[0]
+    final val laneMetadataKnown // com.letta.mobile.data.chat.runtime/ChatConversationSummary.laneMetadataKnown|{}laneMetadataKnown[0]
+        final fun <get-laneMetadataKnown>(): kotlin/Boolean // com.letta.mobile.data.chat.runtime/ChatConversationSummary.laneMetadataKnown.<get-laneMetadataKnown>|<get-laneMetadataKnown>(){}[0]
     final val lastMessagePreview // com.letta.mobile.data.chat.runtime/ChatConversationSummary.lastMessagePreview|{}lastMessagePreview[0]
         final fun <get-lastMessagePreview>(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatConversationSummary.lastMessagePreview.<get-lastMessagePreview>|<get-lastMessagePreview>(){}[0]
+    final val tags // com.letta.mobile.data.chat.runtime/ChatConversationSummary.tags|{}tags[0]
+        final fun <get-tags>(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.chat.runtime/ChatConversationSummary.tags.<get-tags>|<get-tags>(){}[0]
     final val title // com.letta.mobile.data.chat.runtime/ChatConversationSummary.title|{}title[0]
         final fun <get-title>(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatConversationSummary.title.<get-title>|<get-title>(){}[0]
     final val unreadCount // com.letta.mobile.data.chat.runtime/ChatConversationSummary.unreadCount|{}unreadCount[0]
@@ -33281,6 +33323,7 @@ final class com.letta.mobile.data.chat.runtime/ChatConversationSummary { // com.
         final fun <get-updatedAtLabel>(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatConversationSummary.updatedAtLabel.<get-updatedAtLabel>|<get-updatedAtLabel>(){}[0]
 
     final fun component1(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatConversationSummary.component1|component1(){}[0]
+    final fun component10(): kotlin/Boolean // com.letta.mobile.data.chat.runtime/ChatConversationSummary.component10|component10(){}[0]
     final fun component2(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatConversationSummary.component2|component2(){}[0]
     final fun component3(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatConversationSummary.component3|component3(){}[0]
     final fun component4(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatConversationSummary.component4|component4(){}[0]
@@ -33288,7 +33331,8 @@ final class com.letta.mobile.data.chat.runtime/ChatConversationSummary { // com.
     final fun component6(): kotlin/Int // com.letta.mobile.data.chat.runtime/ChatConversationSummary.component6|component6(){}[0]
     final fun component7(): kotlin/String? // com.letta.mobile.data.chat.runtime/ChatConversationSummary.component7|component7(){}[0]
     final fun component8(): kotlin/Boolean // com.letta.mobile.data.chat.runtime/ChatConversationSummary.component8|component8(){}[0]
-    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Int = ..., kotlin/String? = ..., kotlin/Boolean = ...): com.letta.mobile.data.chat.runtime/ChatConversationSummary // com.letta.mobile.data.chat.runtime/ChatConversationSummary.copy|copy(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Int;kotlin.String?;kotlin.Boolean){}[0]
+    final fun component9(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.chat.runtime/ChatConversationSummary.component9|component9(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Int = ..., kotlin/String? = ..., kotlin/Boolean = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/Boolean = ...): com.letta.mobile.data.chat.runtime/ChatConversationSummary // com.letta.mobile.data.chat.runtime/ChatConversationSummary.copy|copy(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.Int;kotlin.String?;kotlin.Boolean;kotlin.collections.List<kotlin.String>;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.chat.runtime/ChatConversationSummary.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.chat.runtime/ChatConversationSummary.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.chat.runtime/ChatConversationSummary.toString|toString(){}[0]
@@ -36796,7 +36840,7 @@ final class com.letta.mobile.data.desktopshell/ShellLayoutStore { // com.letta.m
 }
 
 final class com.letta.mobile.data.desktopshell/TabPickerItem { // com.letta.mobile.data.desktopshell/TabPickerItem|null[0]
-    constructor <init>(kotlin/String, kotlin/String, kotlin/String, com.letta.mobile.data.desktopshell/TabPickerItem.Kind) // com.letta.mobile.data.desktopshell/TabPickerItem.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;com.letta.mobile.data.desktopshell.TabPickerItem.Kind){}[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String, com.letta.mobile.data.desktopshell/TabPickerItem.Kind, kotlin.collections/List<kotlin/String> = ...) // com.letta.mobile.data.desktopshell/TabPickerItem.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;com.letta.mobile.data.desktopshell.TabPickerItem.Kind;kotlin.collections.List<kotlin.String>){}[0]
 
     final val id // com.letta.mobile.data.desktopshell/TabPickerItem.id|{}id[0]
         final fun <get-id>(): kotlin/String // com.letta.mobile.data.desktopshell/TabPickerItem.id.<get-id>|<get-id>(){}[0]
@@ -36804,6 +36848,8 @@ final class com.letta.mobile.data.desktopshell/TabPickerItem { // com.letta.mobi
         final fun <get-kind>(): com.letta.mobile.data.desktopshell/TabPickerItem.Kind // com.letta.mobile.data.desktopshell/TabPickerItem.kind.<get-kind>|<get-kind>(){}[0]
     final val subtitle // com.letta.mobile.data.desktopshell/TabPickerItem.subtitle|{}subtitle[0]
         final fun <get-subtitle>(): kotlin/String // com.letta.mobile.data.desktopshell/TabPickerItem.subtitle.<get-subtitle>|<get-subtitle>(){}[0]
+    final val tags // com.letta.mobile.data.desktopshell/TabPickerItem.tags|{}tags[0]
+        final fun <get-tags>(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.desktopshell/TabPickerItem.tags.<get-tags>|<get-tags>(){}[0]
     final val title // com.letta.mobile.data.desktopshell/TabPickerItem.title|{}title[0]
         final fun <get-title>(): kotlin/String // com.letta.mobile.data.desktopshell/TabPickerItem.title.<get-title>|<get-title>(){}[0]
 
@@ -36811,7 +36857,8 @@ final class com.letta.mobile.data.desktopshell/TabPickerItem { // com.letta.mobi
     final fun component2(): kotlin/String // com.letta.mobile.data.desktopshell/TabPickerItem.component2|component2(){}[0]
     final fun component3(): kotlin/String // com.letta.mobile.data.desktopshell/TabPickerItem.component3|component3(){}[0]
     final fun component4(): com.letta.mobile.data.desktopshell/TabPickerItem.Kind // com.letta.mobile.data.desktopshell/TabPickerItem.component4|component4(){}[0]
-    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., com.letta.mobile.data.desktopshell/TabPickerItem.Kind = ...): com.letta.mobile.data.desktopshell/TabPickerItem // com.letta.mobile.data.desktopshell/TabPickerItem.copy|copy(kotlin.String;kotlin.String;kotlin.String;com.letta.mobile.data.desktopshell.TabPickerItem.Kind){}[0]
+    final fun component5(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.desktopshell/TabPickerItem.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., com.letta.mobile.data.desktopshell/TabPickerItem.Kind = ..., kotlin.collections/List<kotlin/String> = ...): com.letta.mobile.data.desktopshell/TabPickerItem // com.letta.mobile.data.desktopshell/TabPickerItem.copy|copy(kotlin.String;kotlin.String;kotlin.String;com.letta.mobile.data.desktopshell.TabPickerItem.Kind;kotlin.collections.List<kotlin.String>){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.desktopshell/TabPickerItem.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.desktopshell/TabPickerItem.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.desktopshell/TabPickerItem.toString|toString(){}[0]
@@ -37461,7 +37508,7 @@ final class com.letta.mobile.data.home/FleetAgentStat { // com.letta.mobile.data
 }
 
 final class com.letta.mobile.data.home/FleetConversation { // com.letta.mobile.data.home/FleetConversation|null[0]
-    constructor <init>(kotlin/String, kotlin/String?, kotlin/String, kotlin/String, kotlin/String, kotlin/String) // com.letta.mobile.data.home/FleetConversation.<init>|<init>(kotlin.String;kotlin.String?;kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
+    constructor <init>(kotlin/String, kotlin/String?, kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin.collections/List<kotlin/String> = ..., kotlin/Boolean = ...) // com.letta.mobile.data.home/FleetConversation.<init>|<init>(kotlin.String;kotlin.String?;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.Boolean){}[0]
 
     final val agentId // com.letta.mobile.data.home/FleetConversation.agentId|{}agentId[0]
         final fun <get-agentId>(): kotlin/String? // com.letta.mobile.data.home/FleetConversation.agentId.<get-agentId>|<get-agentId>(){}[0]
@@ -37469,8 +37516,12 @@ final class com.letta.mobile.data.home/FleetConversation { // com.letta.mobile.d
         final fun <get-agentName>(): kotlin/String // com.letta.mobile.data.home/FleetConversation.agentName.<get-agentName>|<get-agentName>(){}[0]
     final val id // com.letta.mobile.data.home/FleetConversation.id|{}id[0]
         final fun <get-id>(): kotlin/String // com.letta.mobile.data.home/FleetConversation.id.<get-id>|<get-id>(){}[0]
+    final val laneMetadataKnown // com.letta.mobile.data.home/FleetConversation.laneMetadataKnown|{}laneMetadataKnown[0]
+        final fun <get-laneMetadataKnown>(): kotlin/Boolean // com.letta.mobile.data.home/FleetConversation.laneMetadataKnown.<get-laneMetadataKnown>|<get-laneMetadataKnown>(){}[0]
     final val preview // com.letta.mobile.data.home/FleetConversation.preview|{}preview[0]
         final fun <get-preview>(): kotlin/String // com.letta.mobile.data.home/FleetConversation.preview.<get-preview>|<get-preview>(){}[0]
+    final val tags // com.letta.mobile.data.home/FleetConversation.tags|{}tags[0]
+        final fun <get-tags>(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.home/FleetConversation.tags.<get-tags>|<get-tags>(){}[0]
     final val title // com.letta.mobile.data.home/FleetConversation.title|{}title[0]
         final fun <get-title>(): kotlin/String // com.letta.mobile.data.home/FleetConversation.title.<get-title>|<get-title>(){}[0]
     final val updatedAtLabel // com.letta.mobile.data.home/FleetConversation.updatedAtLabel|{}updatedAtLabel[0]
@@ -37482,7 +37533,9 @@ final class com.letta.mobile.data.home/FleetConversation { // com.letta.mobile.d
     final fun component4(): kotlin/String // com.letta.mobile.data.home/FleetConversation.component4|component4(){}[0]
     final fun component5(): kotlin/String // com.letta.mobile.data.home/FleetConversation.component5|component5(){}[0]
     final fun component6(): kotlin/String // com.letta.mobile.data.home/FleetConversation.component6|component6(){}[0]
-    final fun copy(kotlin/String = ..., kotlin/String? = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ...): com.letta.mobile.data.home/FleetConversation // com.letta.mobile.data.home/FleetConversation.copy|copy(kotlin.String;kotlin.String?;kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
+    final fun component7(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.home/FleetConversation.component7|component7(){}[0]
+    final fun component8(): kotlin/Boolean // com.letta.mobile.data.home/FleetConversation.component8|component8(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String? = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/Boolean = ...): com.letta.mobile.data.home/FleetConversation // com.letta.mobile.data.home/FleetConversation.copy|copy(kotlin.String;kotlin.String?;kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.home/FleetConversation.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.home/FleetConversation.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.home/FleetConversation.toString|toString(){}[0]
@@ -39624,7 +39677,7 @@ final class com.letta.mobile.data.meridian/PerConversationRateLimiter : com.lett
 }
 
 final class com.letta.mobile.data.messaging/AgentMessageProvenance { // com.letta.mobile.data.messaging/AgentMessageProvenance|null[0]
-    constructor <init>(com.letta.mobile.data.messaging/AgentMessageDirection, kotlin/String, kotlin/String, kotlin/String? = ..., kotlin/String? = ..., kotlin/String, com.letta.mobile.data.messaging/AgentMessageDeliveryState, kotlin/String? = ..., kotlin/String? = ..., kotlin/String = ..., kotlin/Long? = ..., kotlin/Long? = ...) // com.letta.mobile.data.messaging/AgentMessageProvenance.<init>|<init>(com.letta.mobile.data.messaging.AgentMessageDirection;kotlin.String;kotlin.String;kotlin.String?;kotlin.String?;kotlin.String;com.letta.mobile.data.messaging.AgentMessageDeliveryState;kotlin.String?;kotlin.String?;kotlin.String;kotlin.Long?;kotlin.Long?){}[0]
+    constructor <init>(com.letta.mobile.data.messaging/AgentMessageDirection, kotlin/String, kotlin/String, kotlin/String? = ..., kotlin/String? = ..., kotlin/String, com.letta.mobile.data.messaging/AgentMessageDeliveryState, kotlin/String? = ..., kotlin/String? = ..., kotlin/String = ..., kotlin/Long? = ..., kotlin/Long? = ..., kotlin/Boolean = ...) // com.letta.mobile.data.messaging/AgentMessageProvenance.<init>|<init>(com.letta.mobile.data.messaging.AgentMessageDirection;kotlin.String;kotlin.String;kotlin.String?;kotlin.String?;kotlin.String;com.letta.mobile.data.messaging.AgentMessageDeliveryState;kotlin.String?;kotlin.String?;kotlin.String;kotlin.Long?;kotlin.Long?;kotlin.Boolean){}[0]
 
     final val ackAtEpochMs // com.letta.mobile.data.messaging/AgentMessageProvenance.ackAtEpochMs|{}ackAtEpochMs[0]
         final fun <get-ackAtEpochMs>(): kotlin/Long? // com.letta.mobile.data.messaging/AgentMessageProvenance.ackAtEpochMs.<get-ackAtEpochMs>|<get-ackAtEpochMs>(){}[0]
@@ -39636,6 +39689,8 @@ final class com.letta.mobile.data.messaging/AgentMessageProvenance { // com.lett
         final fun <get-direction>(): com.letta.mobile.data.messaging/AgentMessageDirection // com.letta.mobile.data.messaging/AgentMessageProvenance.direction.<get-direction>|<get-direction>(){}[0]
     final val failureReason // com.letta.mobile.data.messaging/AgentMessageProvenance.failureReason|{}failureReason[0]
         final fun <get-failureReason>(): kotlin/String? // com.letta.mobile.data.messaging/AgentMessageProvenance.failureReason.<get-failureReason>|<get-failureReason>(){}[0]
+    final val forwardedFromInbox // com.letta.mobile.data.messaging/AgentMessageProvenance.forwardedFromInbox|{}forwardedFromInbox[0]
+        final fun <get-forwardedFromInbox>(): kotlin/Boolean // com.letta.mobile.data.messaging/AgentMessageProvenance.forwardedFromInbox.<get-forwardedFromInbox>|<get-forwardedFromInbox>(){}[0]
     final val fromAgentId // com.letta.mobile.data.messaging/AgentMessageProvenance.fromAgentId|{}fromAgentId[0]
         final fun <get-fromAgentId>(): kotlin/String // com.letta.mobile.data.messaging/AgentMessageProvenance.fromAgentId.<get-fromAgentId>|<get-fromAgentId>(){}[0]
     final val fromAgentName // com.letta.mobile.data.messaging/AgentMessageProvenance.fromAgentName|{}fromAgentName[0]
@@ -39659,6 +39714,7 @@ final class com.letta.mobile.data.messaging/AgentMessageProvenance { // com.lett
     final fun component10(): kotlin/String // com.letta.mobile.data.messaging/AgentMessageProvenance.component10|component10(){}[0]
     final fun component11(): kotlin/Long? // com.letta.mobile.data.messaging/AgentMessageProvenance.component11|component11(){}[0]
     final fun component12(): kotlin/Long? // com.letta.mobile.data.messaging/AgentMessageProvenance.component12|component12(){}[0]
+    final fun component13(): kotlin/Boolean // com.letta.mobile.data.messaging/AgentMessageProvenance.component13|component13(){}[0]
     final fun component2(): kotlin/String // com.letta.mobile.data.messaging/AgentMessageProvenance.component2|component2(){}[0]
     final fun component3(): kotlin/String // com.letta.mobile.data.messaging/AgentMessageProvenance.component3|component3(){}[0]
     final fun component4(): kotlin/String? // com.letta.mobile.data.messaging/AgentMessageProvenance.component4|component4(){}[0]
@@ -39667,7 +39723,7 @@ final class com.letta.mobile.data.messaging/AgentMessageProvenance { // com.lett
     final fun component7(): com.letta.mobile.data.messaging/AgentMessageDeliveryState // com.letta.mobile.data.messaging/AgentMessageProvenance.component7|component7(){}[0]
     final fun component8(): kotlin/String? // com.letta.mobile.data.messaging/AgentMessageProvenance.component8|component8(){}[0]
     final fun component9(): kotlin/String? // com.letta.mobile.data.messaging/AgentMessageProvenance.component9|component9(){}[0]
-    final fun copy(com.letta.mobile.data.messaging/AgentMessageDirection = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String = ..., com.letta.mobile.data.messaging/AgentMessageDeliveryState = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String = ..., kotlin/Long? = ..., kotlin/Long? = ...): com.letta.mobile.data.messaging/AgentMessageProvenance // com.letta.mobile.data.messaging/AgentMessageProvenance.copy|copy(com.letta.mobile.data.messaging.AgentMessageDirection;kotlin.String;kotlin.String;kotlin.String?;kotlin.String?;kotlin.String;com.letta.mobile.data.messaging.AgentMessageDeliveryState;kotlin.String?;kotlin.String?;kotlin.String;kotlin.Long?;kotlin.Long?){}[0]
+    final fun copy(com.letta.mobile.data.messaging/AgentMessageDirection = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String = ..., com.letta.mobile.data.messaging/AgentMessageDeliveryState = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String = ..., kotlin/Long? = ..., kotlin/Long? = ..., kotlin/Boolean = ...): com.letta.mobile.data.messaging/AgentMessageProvenance // com.letta.mobile.data.messaging/AgentMessageProvenance.copy|copy(com.letta.mobile.data.messaging.AgentMessageDirection;kotlin.String;kotlin.String;kotlin.String?;kotlin.String?;kotlin.String;com.letta.mobile.data.messaging.AgentMessageDeliveryState;kotlin.String?;kotlin.String?;kotlin.String;kotlin.Long?;kotlin.Long?;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.messaging/AgentMessageProvenance.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.messaging/AgentMessageProvenance.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.messaging/AgentMessageProvenance.toString|toString(){}[0]
@@ -43179,7 +43235,7 @@ final class com.letta.mobile.data.model/ContextWindowOverview { // com.letta.mob
 }
 
 final class com.letta.mobile.data.model/Conversation { // com.letta.mobile.data.model/Conversation|null[0]
-    constructor <init>(com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.model/AgentId, kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/Boolean? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/List<kotlin/String> = ..., com.letta.mobile.data.model/ConversationClass? = ..., kotlin/Boolean? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., com.letta.mobile.data.model/ConversationModelSettings? = ..., kotlin/Int? = ...) // com.letta.mobile.data.model/Conversation.<init>|<init>(com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.model.AgentId;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.Boolean?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;com.letta.mobile.data.model.ConversationClass?;kotlin.Boolean?;kotlin.String?;kotlin.collections.List<kotlin.String>;com.letta.mobile.data.model.ConversationModelSettings?;kotlin.Int?){}[0]
+    constructor <init>(com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.model/AgentId, kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/Boolean? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/List<kotlin/String> = ..., com.letta.mobile.data.model/ConversationClass? = ..., kotlin/Boolean? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/Boolean = ..., com.letta.mobile.data.model/ConversationModelSettings? = ..., kotlin/Int? = ...) // com.letta.mobile.data.model/Conversation.<init>|<init>(com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.model.AgentId;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.Boolean?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;com.letta.mobile.data.model.ConversationClass?;kotlin.Boolean?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.Boolean;com.letta.mobile.data.model.ConversationModelSettings?;kotlin.Int?){}[0]
 
     final val agentId // com.letta.mobile.data.model/Conversation.agentId|{}agentId[0]
         final fun <get-agentId>(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.model/Conversation.agentId.<get-agentId>|<get-agentId>(){}[0]
@@ -43205,8 +43261,12 @@ final class com.letta.mobile.data.model/Conversation { // com.letta.mobile.data.
         final fun <get-id>(): com.letta.mobile.data.model/ConversationId // com.letta.mobile.data.model/Conversation.id.<get-id>|<get-id>(){}[0]
     final val inContextMessageIds // com.letta.mobile.data.model/Conversation.inContextMessageIds|{}inContextMessageIds[0]
         final fun <get-inContextMessageIds>(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.model/Conversation.inContextMessageIds.<get-inContextMessageIds>|<get-inContextMessageIds>(){}[0]
+    final val isMessageTarget // com.letta.mobile.data.model/Conversation.isMessageTarget|{}isMessageTarget[0]
+        final fun <get-isMessageTarget>(): kotlin/Boolean // com.letta.mobile.data.model/Conversation.isMessageTarget.<get-isMessageTarget>|<get-isMessageTarget>(){}[0]
     final val isolatedBlockIds // com.letta.mobile.data.model/Conversation.isolatedBlockIds|{}isolatedBlockIds[0]
         final fun <get-isolatedBlockIds>(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.model/Conversation.isolatedBlockIds.<get-isolatedBlockIds>|<get-isolatedBlockIds>(){}[0]
+    final val laneMetadataKnown // com.letta.mobile.data.model/Conversation.laneMetadataKnown|{}laneMetadataKnown[0]
+        final fun <get-laneMetadataKnown>(): kotlin/Boolean // com.letta.mobile.data.model/Conversation.laneMetadataKnown.<get-laneMetadataKnown>|<get-laneMetadataKnown>(){}[0]
     final val lastMessageAt // com.letta.mobile.data.model/Conversation.lastMessageAt|{}lastMessageAt[0]
         final fun <get-lastMessageAt>(): kotlin/String? // com.letta.mobile.data.model/Conversation.lastMessageAt.<get-lastMessageAt>|<get-lastMessageAt>(){}[0]
     final val model // com.letta.mobile.data.model/Conversation.model|{}model[0]
@@ -43227,8 +43287,9 @@ final class com.letta.mobile.data.model/Conversation { // com.letta.mobile.data.
     final fun component13(): kotlin/Boolean? // com.letta.mobile.data.model/Conversation.component13|component13(){}[0]
     final fun component14(): kotlin/String? // com.letta.mobile.data.model/Conversation.component14|component14(){}[0]
     final fun component15(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.model/Conversation.component15|component15(){}[0]
-    final fun component16(): com.letta.mobile.data.model/ConversationModelSettings? // com.letta.mobile.data.model/Conversation.component16|component16(){}[0]
-    final fun component17(): kotlin/Int? // com.letta.mobile.data.model/Conversation.component17|component17(){}[0]
+    final fun component16(): kotlin/Boolean // com.letta.mobile.data.model/Conversation.component16|component16(){}[0]
+    final fun component17(): com.letta.mobile.data.model/ConversationModelSettings? // com.letta.mobile.data.model/Conversation.component17|component17(){}[0]
+    final fun component18(): kotlin/Int? // com.letta.mobile.data.model/Conversation.component18|component18(){}[0]
     final fun component2(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.model/Conversation.component2|component2(){}[0]
     final fun component3(): kotlin/String? // com.letta.mobile.data.model/Conversation.component3|component3(){}[0]
     final fun component4(): kotlin/String? // com.letta.mobile.data.model/Conversation.component4|component4(){}[0]
@@ -43237,7 +43298,7 @@ final class com.letta.mobile.data.model/Conversation { // com.letta.mobile.data.
     final fun component7(): kotlin/String? // com.letta.mobile.data.model/Conversation.component7|component7(){}[0]
     final fun component8(): kotlin/Boolean? // com.letta.mobile.data.model/Conversation.component8|component8(){}[0]
     final fun component9(): kotlin/String? // com.letta.mobile.data.model/Conversation.component9|component9(){}[0]
-    final fun copy(com.letta.mobile.data.model/ConversationId = ..., com.letta.mobile.data.model/AgentId = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/Boolean? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/List<kotlin/String> = ..., com.letta.mobile.data.model/ConversationClass? = ..., kotlin/Boolean? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., com.letta.mobile.data.model/ConversationModelSettings? = ..., kotlin/Int? = ...): com.letta.mobile.data.model/Conversation // com.letta.mobile.data.model/Conversation.copy|copy(com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.model.AgentId;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.Boolean?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;com.letta.mobile.data.model.ConversationClass?;kotlin.Boolean?;kotlin.String?;kotlin.collections.List<kotlin.String>;com.letta.mobile.data.model.ConversationModelSettings?;kotlin.Int?){}[0]
+    final fun copy(com.letta.mobile.data.model/ConversationId = ..., com.letta.mobile.data.model/AgentId = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/Boolean? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/List<kotlin/String> = ..., com.letta.mobile.data.model/ConversationClass? = ..., kotlin/Boolean? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/Boolean = ..., com.letta.mobile.data.model/ConversationModelSettings? = ..., kotlin/Int? = ...): com.letta.mobile.data.model/Conversation // com.letta.mobile.data.model/Conversation.copy|copy(com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.model.AgentId;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.Boolean?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;com.letta.mobile.data.model.ConversationClass?;kotlin.Boolean?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.Boolean;com.letta.mobile.data.model.ConversationModelSettings?;kotlin.Int?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.model/Conversation.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.model/Conversation.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.model/Conversation.toString|toString(){}[0]
@@ -57226,19 +57287,27 @@ final class com.letta.mobile.data.shell/SessionShellChatPort : com.letta.mobile.
 }
 
 final class com.letta.mobile.data.shell/ShellConversationRef { // com.letta.mobile.data.shell/ShellConversationRef|null[0]
-    constructor <init>(com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.model/AgentId?, kotlin/String) // com.letta.mobile.data.shell/ShellConversationRef.<init>|<init>(com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.model.AgentId?;kotlin.String){}[0]
+    constructor <init>(com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.model/AgentId?, kotlin/String, kotlin.collections/List<kotlin/String> = ..., kotlin/Boolean = ...) // com.letta.mobile.data.shell/ShellConversationRef.<init>|<init>(com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.model.AgentId?;kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.Boolean){}[0]
 
     final val agent // com.letta.mobile.data.shell/ShellConversationRef.agent|{}agent[0]
         final fun <get-agent>(): com.letta.mobile.data.model/AgentId? // com.letta.mobile.data.shell/ShellConversationRef.agent.<get-agent>|<get-agent>(){}[0]
     final val id // com.letta.mobile.data.shell/ShellConversationRef.id|{}id[0]
         final fun <get-id>(): com.letta.mobile.data.model/ConversationId // com.letta.mobile.data.shell/ShellConversationRef.id.<get-id>|<get-id>(){}[0]
+    final val isMessageTarget // com.letta.mobile.data.shell/ShellConversationRef.isMessageTarget|{}isMessageTarget[0]
+        final fun <get-isMessageTarget>(): kotlin/Boolean // com.letta.mobile.data.shell/ShellConversationRef.isMessageTarget.<get-isMessageTarget>|<get-isMessageTarget>(){}[0]
+    final val laneMetadataKnown // com.letta.mobile.data.shell/ShellConversationRef.laneMetadataKnown|{}laneMetadataKnown[0]
+        final fun <get-laneMetadataKnown>(): kotlin/Boolean // com.letta.mobile.data.shell/ShellConversationRef.laneMetadataKnown.<get-laneMetadataKnown>|<get-laneMetadataKnown>(){}[0]
+    final val tags // com.letta.mobile.data.shell/ShellConversationRef.tags|{}tags[0]
+        final fun <get-tags>(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.shell/ShellConversationRef.tags.<get-tags>|<get-tags>(){}[0]
     final val updatedAtLabel // com.letta.mobile.data.shell/ShellConversationRef.updatedAtLabel|{}updatedAtLabel[0]
         final fun <get-updatedAtLabel>(): kotlin/String // com.letta.mobile.data.shell/ShellConversationRef.updatedAtLabel.<get-updatedAtLabel>|<get-updatedAtLabel>(){}[0]
 
     final fun component1(): com.letta.mobile.data.model/ConversationId // com.letta.mobile.data.shell/ShellConversationRef.component1|component1(){}[0]
     final fun component2(): com.letta.mobile.data.model/AgentId? // com.letta.mobile.data.shell/ShellConversationRef.component2|component2(){}[0]
     final fun component3(): kotlin/String // com.letta.mobile.data.shell/ShellConversationRef.component3|component3(){}[0]
-    final fun copy(com.letta.mobile.data.model/ConversationId = ..., com.letta.mobile.data.model/AgentId? = ..., kotlin/String = ...): com.letta.mobile.data.shell/ShellConversationRef // com.letta.mobile.data.shell/ShellConversationRef.copy|copy(com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.model.AgentId?;kotlin.String){}[0]
+    final fun component4(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.shell/ShellConversationRef.component4|component4(){}[0]
+    final fun component5(): kotlin/Boolean // com.letta.mobile.data.shell/ShellConversationRef.component5|component5(){}[0]
+    final fun copy(com.letta.mobile.data.model/ConversationId = ..., com.letta.mobile.data.model/AgentId? = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String> = ..., kotlin/Boolean = ...): com.letta.mobile.data.shell/ShellConversationRef // com.letta.mobile.data.shell/ShellConversationRef.copy|copy(com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.model.AgentId?;kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.shell/ShellConversationRef.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.shell/ShellConversationRef.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.shell/ShellConversationRef.toString|toString(){}[0]
@@ -72442,16 +72511,22 @@ final fun (kotlin.collections/Iterable<com.letta.mobile.data.model/Conversation>
 final fun (kotlin.collections/Iterable<kotlin/Pair<kotlin/String, kotlin/String?>>).com.letta.mobile.util/telemetryAttributes(): kotlin/Array<kotlin/Pair<kotlin/String, com.letta.mobile.util/TelemetryValue>> // com.letta.mobile.util/telemetryAttributes|telemetryAttributes@kotlin.collections.Iterable<kotlin.Pair<kotlin.String,kotlin.String?>>(){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.canvas/CanvasStorageFault>).com.letta.mobile.data.canvas/affecting(com.letta.mobile.data.model/CanvasId): kotlin.collections/List<com.letta.mobile.data.canvas/CanvasStorageFault> // com.letta.mobile.data.canvas/affecting|affecting@kotlin.collections.List<com.letta.mobile.data.canvas.CanvasStorageFault>(com.letta.mobile.data.model.CanvasId){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.chat.projection/ToolTimelineGroup>).com.letta.mobile.data.chat.projection/aggregateState(): com.letta.mobile.data.chat.projection/ToolTimelineState // com.letta.mobile.data.chat.projection/aggregateState|aggregateState@kotlin.collections.List<com.letta.mobile.data.chat.projection.ToolTimelineGroup>(){}[0]
+final fun (kotlin.collections/List<com.letta.mobile.data.chat.runtime/ChatConversationSummary>).com.letta.mobile.data.chat.runtime/defaultHumanChat(): com.letta.mobile.data.chat.runtime/ChatConversationSummary? // com.letta.mobile.data.chat.runtime/defaultHumanChat|defaultHumanChat@kotlin.collections.List<com.letta.mobile.data.chat.runtime.ChatConversationSummary>(){}[0]
+final fun (kotlin.collections/List<com.letta.mobile.data.chat.runtime/ChatConversationSummary>).com.letta.mobile.data.chat.runtime/withAgentInbox(kotlin.collections/List<com.letta.mobile.data.chat.runtime/ChatConversationSummary>, com.letta.mobile.data.model/AgentId?): kotlin.collections/List<com.letta.mobile.data.chat.runtime/ChatConversationSummary> // com.letta.mobile.data.chat.runtime/withAgentInbox|withAgentInbox@kotlin.collections.List<com.letta.mobile.data.chat.runtime.ChatConversationSummary>(kotlin.collections.List<com.letta.mobile.data.chat.runtime.ChatConversationSummary>;com.letta.mobile.data.model.AgentId?){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.memory/MemoryTextLink>).com.letta.mobile.data.memory/segmentsForText(kotlin/String): kotlin.collections/List<com.letta.mobile.data.memory/MemoryTextSegment> // com.letta.mobile.data.memory/segmentsForText|segmentsForText@kotlin.collections.List<com.letta.mobile.data.memory.MemoryTextLink>(kotlin.String){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.memory/MemoryTextLink>).com.letta.mobile.data.memory/validForText(kotlin/String): kotlin.collections/List<com.letta.mobile.data.memory/MemoryTextLink> // com.letta.mobile.data.memory/validForText|validForText@kotlin.collections.List<com.letta.mobile.data.memory.MemoryTextLink>(kotlin.String){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/Agent>).com.letta.mobile.data.model/visibleInLists(): kotlin.collections/List<com.letta.mobile.data.model/Agent> // com.letta.mobile.data.model/visibleInLists|visibleInLists@kotlin.collections.List<com.letta.mobile.data.model.Agent>(){}[0]
+final fun (kotlin.collections/List<com.letta.mobile.data.model/Conversation>).com.letta.mobile.data.model/hasKnownLaneMetadata(): kotlin/Boolean // com.letta.mobile.data.model/hasKnownLaneMetadata|hasKnownLaneMetadata@kotlin.collections.List<com.letta.mobile.data.model.Conversation>(){}[0]
+final fun (kotlin.collections/List<com.letta.mobile.data.model/Conversation>).com.letta.mobile.data.model/primaryHumanConversation(): com.letta.mobile.data.model/Conversation? // com.letta.mobile.data.model/primaryHumanConversation|primaryHumanConversation@kotlin.collections.List<com.letta.mobile.data.model.Conversation>(){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/Conversation>).com.letta.mobile.data.model/visibleConversationsInLists(): kotlin.collections/List<com.letta.mobile.data.model/Conversation> // com.letta.mobile.data.model/visibleConversationsInLists|visibleConversationsInLists@kotlin.collections.List<com.letta.mobile.data.model.Conversation>(){}[0]
+final fun (kotlin.collections/List<com.letta.mobile.data.model/Conversation>).com.letta.mobile.data.model/withLiveLaneMetadata(kotlin.collections/List<com.letta.mobile.data.model/Conversation>): kotlin.collections/List<com.letta.mobile.data.model/Conversation> // com.letta.mobile.data.model/withLiveLaneMetadata|withLiveLaneMetadata@kotlin.collections.List<com.letta.mobile.data.model.Conversation>(kotlin.collections.List<com.letta.mobile.data.model.Conversation>){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/MessageContentPart>).com.letta.mobile.data.model/toJsonArray(): kotlinx.serialization.json/JsonArray // com.letta.mobile.data.model/toJsonArray|toJsonArray@kotlin.collections.List<com.letta.mobile.data.model.MessageContentPart>(){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/SubagentEntry>).com.letta.mobile.data.subagents/subagentViewForDispatch(com.letta.mobile.data.subagents/SubagentDispatchTarget): com.letta.mobile.data.subagents/SubagentView? // com.letta.mobile.data.subagents/subagentViewForDispatch|subagentViewForDispatch@kotlin.collections.List<com.letta.mobile.data.model.SubagentEntry>(com.letta.mobile.data.subagents.SubagentDispatchTarget){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/SubagentEntry>).com.letta.mobile.data.subagents/visibleRunningCount(): kotlin/Int // com.letta.mobile.data.subagents/visibleRunningCount|visibleRunningCount@kotlin.collections.List<com.letta.mobile.data.model.SubagentEntry>(){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/SubagentTodo>).com.letta.mobile.data.model/todoProgress(): com.letta.mobile.data.model/SubagentTodoProgressWire // com.letta.mobile.data.model/todoProgress|todoProgress@kotlin.collections.List<com.letta.mobile.data.model.SubagentTodo>(){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.model/UiMessage>).com.letta.mobile.data.chat.projection/withoutContentlessSegments(): kotlin.collections/List<com.letta.mobile.data.model/UiMessage> // com.letta.mobile.data.chat.projection/withoutContentlessSegments|withoutContentlessSegments@kotlin.collections.List<com.letta.mobile.data.model.UiMessage>(){}[0]
 final fun (kotlin.collections/List<com.letta.mobile.data.swarm/SwarmAgent>).com.letta.mobile.data.swarm/resolveAgent(com.letta.mobile.data.swarm/AgentRef): com.letta.mobile.data.swarm/AgentResolution // com.letta.mobile.data.swarm/resolveAgent|resolveAgent@kotlin.collections.List<com.letta.mobile.data.swarm.SwarmAgent>(com.letta.mobile.data.swarm.AgentRef){}[0]
+final fun (kotlin.collections/List<kotlin/String>).com.letta.mobile.data.chat.selection/isConversationMessageTarget(kotlin/Boolean = ...): kotlin/Boolean // com.letta.mobile.data.chat.selection/isConversationMessageTarget|isConversationMessageTarget@kotlin.collections.List<kotlin.String>(kotlin.Boolean){}[0]
 final fun (kotlin.collections/List<kotlin/String>).com.letta.mobile.data.chat.tools.shell/asShellScript(): kotlin/String // com.letta.mobile.data.chat.tools.shell/asShellScript|asShellScript@kotlin.collections.List<kotlin.String>(){}[0]
 final fun (kotlin.collections/List<kotlinx.serialization.json/JsonElement>).com.letta.mobile.data.chat.tools.shell/argvWords(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.chat.tools.shell/argvWords|argvWords@kotlin.collections.List<kotlinx.serialization.json.JsonElement>(){}[0]
 final fun (kotlin.collections/Map<com.letta.mobile.data.context/ContextReadingKey, kotlin/Int>).com.letta.mobile.data.context/readingFor(kotlin/String?, kotlin/String?): kotlin/Int? // com.letta.mobile.data.context/readingFor|readingFor@kotlin.collections.Map<com.letta.mobile.data.context.ContextReadingKey,kotlin.Int>(kotlin.String?;kotlin.String?){}[0]

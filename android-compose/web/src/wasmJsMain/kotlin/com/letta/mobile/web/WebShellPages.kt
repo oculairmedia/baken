@@ -75,6 +75,12 @@ internal fun webWorkspaceState(shell: WebShell, page: WebPageInputs, header: She
 internal fun webWorkspaceHost(shell: WebShell, page: androidx.compose.runtime.State<WebPageInputs>): LettaShellWorkspaceHost {
     val workspace = shell.workspace
     return LettaShellWorkspaceHost(
+        laneSession = { page.value.session.services.gateway.chatGateway()?.let { gateway ->
+            com.letta.mobile.data.chat.conversations.ConversationLaneSession(
+                gateway, page.value.session.services.settings, page.value.session.graph.backendDescriptor.backendId.value,
+                page.value.session.graph.id,
+            )
+        } },
         actions = shell.navigator.workspaceNavigationActions(page.value.chat.list),
         slots = LettaShellWorkspaceSlots(
             main = { modifier ->

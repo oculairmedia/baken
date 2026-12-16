@@ -87,7 +87,7 @@ fun ShellWorkspaceState.navDrawerInput(
         ),
         agents = agents,
         recentAgentsPolicy = RecentAgentsPolicy(maxAgents = agents.size.coerceAtLeast(1), fillToCap = true),
-        openConversationId = selectedConversationId?.value,
+        openConversationId = selectedConversationId?.value.takeIf { page is ShellDestination.Chat || page is ShellDestination.Canvas },
         conversations = conversations.conversations,
         archiveFilter = conversations.archiveFilter,
         pinnedConversationIds = conversations.pinnedIds,

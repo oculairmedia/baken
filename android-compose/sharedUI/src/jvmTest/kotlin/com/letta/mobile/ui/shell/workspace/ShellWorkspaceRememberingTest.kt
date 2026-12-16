@@ -38,6 +38,7 @@ class ShellWorkspaceRememberingTest {
             val current = rememberShellWorkspaceHost(inputs.value, shellIdentity to inputs.value.session) { latest ->
                 builds++
                 LettaShellWorkspaceHost(
+                    laneSession = { null },
                     actions = ShellWorkspaceNavigationActions(
                         rail = ShellAgentRailActions(onAgentSelected = { latest.value.onAgentSelected(it) }),
                     ),

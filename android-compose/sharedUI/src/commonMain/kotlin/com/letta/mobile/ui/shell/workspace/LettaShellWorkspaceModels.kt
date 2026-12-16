@@ -103,6 +103,8 @@ class LettaShellWorkspaceHost(
     /** The compact drawer's state; the host owns it so its own chrome can open the drawer. */
     val drawer: ShellWorkspaceDrawer,
     val events: ShellWorkspaceEvents,
+    /** This shell generation's message transport and persisted last-read cursors; null while disconnected. */
+    val laneSession: () -> com.letta.mobile.data.chat.conversations.ConversationLaneSession?,
 )
 
 /** The window events the workspace reports. */

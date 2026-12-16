@@ -9995,12 +9995,15 @@ public final class com/letta/mobile/ui/shell/sidebar/ShellConversationRowKt {
 
 public final class com/letta/mobile/ui/shell/sidebar/ShellConversationRowModel {
 	public static final field $stable I
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZZZLjava/lang/String;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZZZLjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;IZ)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;IZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()Z
 	public final fun component11 ()Ljava/lang/String;
 	public final fun component12 ()Ljava/lang/String;
+	public final fun component13 ()Ljava/util/List;
+	public final fun component14 ()I
+	public final fun component15 ()Z
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
@@ -10009,23 +10012,30 @@ public final class com/letta/mobile/ui/shell/sidebar/ShellConversationRowModel {
 	public final fun component7 ()Z
 	public final fun component8 ()Z
 	public final fun component9 ()Z
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZZZLjava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/ui/shell/sidebar/ShellConversationRowModel;
-	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/sidebar/ShellConversationRowModel;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZZZLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/sidebar/ShellConversationRowModel;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;IZ)Lcom/letta/mobile/ui/shell/sidebar/ShellConversationRowModel;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/sidebar/ShellConversationRowModel;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZZZLjava/lang/String;Ljava/lang/String;Ljava/util/List;IZILjava/lang/Object;)Lcom/letta/mobile/ui/shell/sidebar/ShellConversationRowModel;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getArchived ()Z
+	public final fun getBeadLabel ()Ljava/lang/String;
 	public final fun getDeleting ()Z
 	public final fun getForkedFrom ()Ljava/lang/String;
 	public final fun getId ()Ljava/lang/String;
+	public final fun getLaneMetadataKnown ()Z
 	public final fun getMarker ()Ljava/lang/String;
 	public final fun getPinned ()Z
 	public final fun getPreview ()Ljava/lang/String;
 	public final fun getSelected ()Z
 	public final fun getSettled ()Z
 	public final fun getSubtitle ()Ljava/lang/String;
+	public final fun getTags ()Ljava/util/List;
 	public final fun getThinking ()Z
 	public final fun getTimeLabel ()Ljava/lang/String;
 	public final fun getTitle ()Ljava/lang/String;
+	public final fun getUnreadCount ()I
 	public fun hashCode ()I
+	public final fun isInbox ()Z
+	public final fun isMessageTarget ()Z
+	public final fun isWork ()Z
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -10147,11 +10157,12 @@ public final class com/letta/mobile/ui/shell/workspace/ComposableSingletons$Shel
 
 public final class com/letta/mobile/ui/shell/workspace/LettaShellWorkspaceHost {
 	public static final field $stable I
-	public fun <init> (Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;Lcom/letta/mobile/ui/shell/workspace/LettaShellWorkspaceSlots;Lcom/letta/mobile/ui/shell/workspace/ShellWindowChrome;Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceDrawer;Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceEvents;)V
+	public fun <init> (Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;Lcom/letta/mobile/ui/shell/workspace/LettaShellWorkspaceSlots;Lcom/letta/mobile/ui/shell/workspace/ShellWindowChrome;Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceDrawer;Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceEvents;Lkotlin/jvm/functions/Function0;)V
 	public final fun getActions ()Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceNavigationActions;
 	public final fun getChrome ()Lcom/letta/mobile/ui/shell/workspace/ShellWindowChrome;
 	public final fun getDrawer ()Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceDrawer;
 	public final fun getEvents ()Lcom/letta/mobile/ui/shell/workspace/ShellWorkspaceEvents;
+	public final fun getLaneSession ()Lkotlin/jvm/functions/Function0;
 	public final fun getSlots ()Lcom/letta/mobile/ui/shell/workspace/LettaShellWorkspaceSlots;
 }
 

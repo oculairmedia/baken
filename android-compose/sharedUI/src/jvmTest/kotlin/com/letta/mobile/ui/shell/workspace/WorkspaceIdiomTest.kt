@@ -126,6 +126,7 @@ class WorkspaceIdiomTest {
     }
 
     private fun host(main: @Composable (Modifier) -> Unit) = LettaShellWorkspaceHost(
+        laneSession = { null },
         actions = ShellWorkspaceNavigationActions(),
         slots = LettaShellWorkspaceSlots(main = main, agentCard = {}, sidePane = {}, overlays = {}),
         chrome = ShellWindowChrome.Inline,

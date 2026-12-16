@@ -41,7 +41,7 @@ object RecentInteractionsMapping {
     ): List<ShellConversationRowModel> =
         ShellSidebarMapping.conversationRows(
             // No archive filter: the panel's "All" scope.
-            conversations = conversations.distinctBy { it.id },
+            conversations = conversations.filter { it.isMessageTarget }.distinctBy { it.id },
             marks = ShellConversationMarks(selectedId = openConversationId, pinnedIds = pinnedIds),
             timeLabel = timeLabel,
         )

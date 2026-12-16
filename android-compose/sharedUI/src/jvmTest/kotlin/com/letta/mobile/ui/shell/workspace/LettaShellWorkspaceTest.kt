@@ -74,6 +74,7 @@ private fun workspaceHost(
     actions: ShellWorkspaceNavigationActions = ShellWorkspaceNavigationActions(),
     main: @Composable (Modifier) -> Unit = { modifier -> Text("The page", modifier.testTag(PageTag)) },
 ) = LettaShellWorkspaceHost(
+    laneSession = { null },
     actions = actions,
     slots = LettaShellWorkspaceSlots(
         main = main,

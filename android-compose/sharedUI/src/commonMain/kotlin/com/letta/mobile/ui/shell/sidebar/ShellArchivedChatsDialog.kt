@@ -41,7 +41,7 @@ fun ShellArchivedChatsDialog(
         testTag = ShellChatOptionsTags.ARCHIVED,
     )
     LettaAlertPane(spec, onDismiss) {
-        val sections = remember(rows) { listOf(RosterSection(key = "archived", items = rows)) }
+        val sections = remember(rows) { listOf(RosterSection(key = "archived", items = rows.filter { it.isMessageTarget })) }
         RosterList(
             RosterSpec(
                 sections = sections,

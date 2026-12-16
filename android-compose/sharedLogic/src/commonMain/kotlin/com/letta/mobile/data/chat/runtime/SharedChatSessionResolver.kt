@@ -1,5 +1,6 @@
 package com.letta.mobile.data.chat.runtime
 
+import com.letta.mobile.data.model.primaryHumanConversation
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.repository.api.IAgentRepository
@@ -201,14 +202,14 @@ class SharedChatSessionResolver(
     /**
      * The selection rule, factored out over an already-fetched candidate list so
      * the attribution capture can describe exactly the list the choice was made
-     * from. Behaviour is byte-for-byte the pre-instrumentation rule: skip the
-     * default-shim placeholder, then take the newest by lastMessageAt/createdAt.
+     * from. The primary human chat wins over inbox and work; untagged agents retain
+     * their most recent real conversation, skipping the default-shim placeholder.
      */
     private fun mostRecentConversationIdIn(
         candidates: List<com.letta.mobile.data.model.Conversation>,
     ): String? = candidates
         .filterNot { it.id.value.startsWith(DEFAULT_SHIM_CONVERSATION_PREFIX) }
-        .maxByOrNull { it.lastMessageAt ?: it.createdAt ?: "" }
+        .primaryHumanConversation()
         ?.id
         ?.value
 

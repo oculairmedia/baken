@@ -9,6 +9,8 @@ import com.letta.mobile.desktop.chat.DesktopConversationSummary
  * binding (letta-mobile-ckmub.17.5), whose shortcuts and controller are sharedUI's.
  */
 internal fun DesktopConversationSummary.toFleetConversation(): FleetConversation = FleetConversation(
+    tags = tags,
+    laneMetadataKnown = laneMetadataKnown,
     id = id,
     agentId = agentId,
     agentName = agentName,

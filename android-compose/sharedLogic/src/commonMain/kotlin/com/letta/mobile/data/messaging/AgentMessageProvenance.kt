@@ -7,9 +7,9 @@ import androidx.compose.runtime.Immutable
  * inter-agent (a2a) message projected onto the chat render layer.
  *
  * This model is built ONLY from explicit structural signals — the a2a wire
- * envelope (via [AgentMessageClientId]) or the `agent_message_send` tool
+ * identity (via [AgentMessageClientId]) or the `agent_message_send` tool
  * call's own arguments/result (via [AgentMessageProvenanceProjection]) —
- * NEVER by pattern-matching message body/content text. If neither structural
+ * NEVER by parsing message text. If neither structural
  * signal is present, no [AgentMessageProvenance] is produced and the message
  * renders as ordinary chat.
  */
@@ -44,6 +44,8 @@ data class AgentMessageProvenance(
     val sentAtEpochMs: Long? = null,
     /** Wall-clock ack/confirmation time, when known. */
     val ackAtEpochMs: Long? = null,
+    /** Explicit assistant forwarding signal; never inferred from an inbound lane tag or body prose. */
+    val forwardedFromInbox: Boolean = false,
 ) {
     /** Best-effort round-trip latency; null unless both timestamps are known. */
     val ackLatencyMs: Long?

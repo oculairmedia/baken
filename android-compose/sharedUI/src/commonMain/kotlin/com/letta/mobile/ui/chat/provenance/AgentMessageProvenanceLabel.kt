@@ -66,6 +66,14 @@ fun AgentMessageProvenanceLabel(
     contentColor: Color? = null,
 ) {
     val spec = provenance.toLabelSpec(resolveName ?: { null })
+    if (provenance.forwardedFromInbox) {
+        Text(
+            text = "from ${spec.fromLabel} via inbox",
+            style = MaterialTheme.typography.labelSmall,
+            color = contentColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
     // Semantic identity tint — restrained (tertiary is the M3 "accent
     // distinct from primary" role), not a loud banner color. Failures use
     // the standard destructive (error) role regardless of direction, since a

@@ -5,6 +5,7 @@ import com.letta.mobile.data.canvas.CanvasDocument
 import com.letta.mobile.data.canvas.CanvasLibrary
 import com.letta.mobile.data.chat.display.ChatDisplayOptions
 import com.letta.mobile.data.chat.display.ChatTextSize
+import com.letta.mobile.data.chat.runtime.withAgentInbox
 import com.letta.mobile.data.chat.runtime.ConversationDeleteBehavior
 import com.letta.mobile.data.chat.runtime.ConversationSummary
 import com.letta.mobile.data.chat.runtime.ConversationSummaryUpdate
@@ -76,7 +77,8 @@ internal fun desktopSidebarPanelState(
             identity = focus.selectedAgentId?.let { focus.identityByAgentId[it] },
         ),
         archiveFilter = archiveFilter.toShellArchiveFilter(),
-        conversations = frame.lists.agentConversations,
+        conversations = frame.lists.agentConversations
+            .withAgentInbox(frame.chatState.conversations, focus.selectedAgentId?.let(::AgentId)),
         archivedConversations = frame.lists.archivedAgentConversations,
         marks = ShellConversationMarks(
             selectedId = desktopOpenConversation(destination, frame.chatState.selectedConversationId),

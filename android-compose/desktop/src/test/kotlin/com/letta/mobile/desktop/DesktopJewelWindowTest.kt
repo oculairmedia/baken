@@ -147,6 +147,7 @@ class DesktopJewelWindowTest {
 private fun HeaderLoopWorkspace(header: MutableState<ShellWorkspaceHeaderState?>, title: State<String>, frame: Any) {
     val host = remember {
         LettaShellWorkspaceHost(
+            laneSession = { null },
             actions = ShellWorkspaceNavigationActions(),
             slots = LettaShellWorkspaceSlots(main = { Text("Content", it) }, agentCard = {}, sidePane = {}, overlays = {}),
             chrome = ShellWindowChrome.Hoisted { header.value = it },

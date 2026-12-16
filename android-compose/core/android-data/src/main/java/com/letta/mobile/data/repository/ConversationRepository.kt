@@ -14,6 +14,8 @@ import com.letta.mobile.data.local.GatedDao
 import com.letta.mobile.data.local.SessionCacheGate
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.Conversation
+import com.letta.mobile.data.model.hasKnownLaneMetadata
+import com.letta.mobile.data.model.withLiveLaneMetadata
 import com.letta.mobile.data.model.ConversationCreateParams
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.ConversationUpdateParams
@@ -24,11 +26,11 @@ import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.data.transport.api.IChannelTransport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -153,10 +155,8 @@ open class ConversationRepository(
         lastRefreshAtMillisByAgent.containsKey(agentId) || snapshotForAgent(agentId).isNotEmpty()
 
     override fun getConversations(agentId: AgentId): Flow<List<Conversation>> {
-        return flow { emitAll(conversationDao.get().observeForAgent(agentId.value)) }.map { rows ->
-            rows.map { it.toConversation() }.also { conversations ->
-                updateMemoryCache(agentId, conversations)
-            }
+        return combine(flow { emitAll(conversationDao.get().observeForAgent(agentId.value)) }, _conversationsByAgent) { rows, live ->
+            rows.map { it.toConversation() }.withLiveLaneMetadata(live[agentId].orEmpty())
         }
     }
 
@@ -216,7 +216,7 @@ open class ConversationRepository(
 
     override fun hasFreshConversations(agentId: AgentId, maxAgeMs: Long): Boolean {
         val lastRefreshAt = lastRefreshAtMillisByAgent[agentId] ?: return false
-        return System.currentTimeMillis() - lastRefreshAt <= maxAgeMs
+        return getCachedConversations(agentId).hasKnownLaneMetadata() && System.currentTimeMillis() - lastRefreshAt <= maxAgeMs
     }
 
     override suspend fun refreshConversationsIfStale(agentId: AgentId, maxAgeMs: Long): Boolean = refreshMutex.withLock {

@@ -66,7 +66,7 @@ object ChatSessionReducer {
         liveStatusMessage: String = "Live",
         emptyStatusMessage: String = "No conversations",
     ): ChatSessionState {
-        val selectedId = conversations.firstOrNull()?.id
+        val selectedId = conversations.defaultHumanChat()?.id
         val selectionChanged = selectedId != null && selectedId != state.selectedConversationId
         return state.copy(
             conversations = conversations,

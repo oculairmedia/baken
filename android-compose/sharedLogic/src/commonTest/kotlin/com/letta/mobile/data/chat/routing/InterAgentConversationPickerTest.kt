@@ -40,6 +40,13 @@ class InterAgentConversationPickerTest {
         assertNull(pickOtherAgentConversation(Repo(duplicated), agent))
     }
     @Test
+    fun aWorkRecordCanNeverBeAnInterAgentTargetEvenWithAnInboxTag() = runTest {
+        val agent = AgentId("target")
+        val work = Conversation(ConversationId("work"), agent, tags = listOf("lane:work", "lane:inbox", "bead:task"))
+        assertNull(pickOtherAgentConversation(Repo(listOf(work)), agent))
+    }
+
+    @Test
     fun listFailureIsSwallowedAndReturnsNull() = runTest {
         assertNull(pickOtherAgentConversation(Repo(emptyList(), fail = true), AgentId("target")))
     }

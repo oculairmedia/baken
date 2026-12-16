@@ -5,6 +5,7 @@ import com.letta.mobile.avatar.core.model.MascotIdentity
 import com.letta.mobile.data.chat.runtime.ConversationDeleteBehavior
 import com.letta.mobile.data.lens.LensDestination
 import com.letta.mobile.data.lens.WorkPlayMode
+import com.letta.mobile.data.chat.selection.isConversationMessageTarget
 import com.letta.mobile.data.model.CanvasId
 
 /** The agent panel's Active / Archived / All scope; it applies to conversations and canvases alike. */
@@ -52,7 +53,25 @@ data class ShellConversationRowModel(
     val marker: String? = null,
     /**  (G37): the title of the conversation this one was forked from; its preview line says so. */
     val forkedFrom: String? = null,
+    /** Lane/task tags retained from the host's conversation record. */
+    val tags: List<String> = emptyList(),
+    /** Incoming items newer than this conversation's read cursor. */
+    val unreadCount: Int = 0,
+    /** Unknown legacy lane metadata cannot be offered by a target picker. */
+    val laneMetadataKnown: Boolean = true,
 ) {
+    /** The same target policy used before every shared conversation selector. */
+    val isMessageTarget: Boolean get() = tags.isConversationMessageTarget(laneMetadataKnown)
+
+    /** An inbox has its own indicator instead of appearing among the human chats. */
+    val isInbox: Boolean get() = "lane:inbox" in tags
+
+    /** Work records are grouped under their bead and never offered as send targets. */
+    val isWork: Boolean get() = "lane:work" in tags
+
+    /** The task grouping label, with a visible fallback for a work record without its bead tag. */
+    val beadLabel: String get() = tags.firstOrNull { it.startsWith("bead:") } ?: "Other work"
+
     /** The line under the title: where a fork came from, else the latest message. */
     val subtitle: String get() = forkedFrom?.let { "Forked from $it" } ?: preview
 }

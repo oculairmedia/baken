@@ -8,6 +8,7 @@ import com.letta.mobile.data.desktopshell.ConversationTabsReducer
 import com.letta.mobile.data.desktopshell.ConversationTabsState
 import com.letta.mobile.data.home.conversationRecency
 import com.letta.mobile.data.lens.WorkPlayMode
+import com.letta.mobile.data.chat.selection.isConversationMessageTarget
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 
@@ -178,10 +179,14 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
      * An incomplete owner's absent remembered id remains a target for the chat port to resolve.
      */
     fun resolveAgentChat(agent: AgentId, conversations: List<ShellConversationRef>): ConversationId? {
-        val own = conversations.filter { it.agent == agent }
+        val own = conversations.filter { it.agent == agent && it.isMessageTarget && "lane:inbox" !in it.tags }
         val unverified = partialConversationAuthority?.let { agent !in it } == true
-        val lastActive = lastActiveByAgent[agent]?.takeIf { id -> unverified || own.any { it.id == id } }
-        return lastActive ?: own.maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
+        val lastActive = lastActiveByAgent[agent]?.takeIf { id ->
+            val listed = conversations.firstOrNull { it.id == id }
+            listed?.isMessageTarget != false && (unverified || own.any { it.id == id })
+        }
+        return own.firstOrNull { "lane:home" in it.tags }?.id
+            ?: lastActive ?: own.maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
     }
 
     /**
@@ -224,7 +229,14 @@ data class ShellConversationRef(
     val agent: AgentId?,
     /** ISO-8601 update time, or a sentinel label ("Queued") for local rows. */
     val updatedAtLabel: String,
-)
+    /** Tags retained for the shared home/agent message-target policy. */
+    val tags: List<String> = emptyList(),
+    /** Legacy cache records are viewable but cannot be implicit send targets before refresh. */
+    val laneMetadataKnown: Boolean = true,
+) {
+    /** The shared selection policy, including whether lane metadata has been loaded. */
+    val isMessageTarget: Boolean get() = tags.isConversationMessageTarget(laneMetadataKnown)
+}
 
 /** The chat and a board are the same page; the board is a panel of it. */
 private val ShellDestination.isChatPage: Boolean

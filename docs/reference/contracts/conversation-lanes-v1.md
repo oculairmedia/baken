@@ -48,6 +48,41 @@ The app shows the agent as its `home` lane, as now. Two affordances are new:
 
 A message the agent forwarded from inbox to home renders in home with a small "from <sender> via inbox" provenance line.
 
+### UI projection signals
+
+Inbound provenance comes from the existing `AgentMessageClientId` encoded in the
+App Server `client_message_id` and stored as `otid`. Message content is not a
+source of sender identity. The wrapper's JSON envelope helper is diagnostic and
+is not the content delivered to a recipient conversation.
+
+The shared row can render an explicitly typed inbox-forwarding provenance, but
+the current delivery path does not produce such a forwarding signal. A producer
+contract and its fixture are required before a forwarded home message can be
+claimed as end-to-end supported. No sender is inferred from message text.
+
+Inbox unread items are incoming user-role a2a records, deduplicated by message
+identity, newer than that conversation's last-read cursor. The shared cursor
+uses message time plus the ids already read at that time, is scoped to the
+backend and conversation, and persists through the existing client settings
+port. Opening the inbox advances it through projected items; reading home does
+not. The prior chat summary had an unread count/reset but no stored cursor or
+background inbox projection. No second unread persistence mechanism is used.
+Android overlays live lane metadata on its legacy Room list; its schema is
+unchanged. Legacy cached records carry an explicit unknown-metadata flag and
+are excluded from target selection until lane membership refreshes from the
+host; their stored freshness cannot suppress that first refresh.
+
+Target-selection audit: the shared tag policy is used by header/command-palette
+conversation results (including Spotlight/quick query), the legacy tab-picker
+search (currently without a live production caller), archived-chat selectors,
+canvas recent-interaction selectors, Home composer
+selection, agent/default-chat resolution, and `InterAgentConversationPicker`.
+New-conversation pickers choose agents and create a fresh conversation. Fork,
+edit/resend and rerun selectors choose a **source message** and create a new
+conversation; they have no existing-conversation destination picker. Tab moves
+reorder tabs and do not address messages. Work records remain openable from the
+collapsed bead groups and the conversation records page.
+
 ## Acceptance (named false passes)
 
 - Router: a message with no lane to an agent with no inbox creates the inbox and delivers there; a second message delivers to the same inbox (no second creation). False pass: a test that pre-creates the inbox.

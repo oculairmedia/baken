@@ -8,17 +8,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.ui.platform.testTag
+import com.letta.mobile.ui.components.DisclosureChevron
 import androidx.compose.ui.Modifier
 import com.letta.mobile.data.lens.WorkPlayLens
 import com.letta.mobile.ui.components.LettaChipTab
+import com.letta.mobile.ui.components.LettaListRowSpec
 import com.letta.mobile.ui.components.LettaMenuItem
 import com.letta.mobile.ui.theme.LettaSectionLabel
 import com.letta.mobile.ui.components.list.RosterActions
 import com.letta.mobile.ui.components.list.RosterList
+import com.letta.mobile.ui.components.list.RosterListRow
 import com.letta.mobile.ui.components.list.RosterListTag
 import com.letta.mobile.ui.components.list.RosterOptions
 import com.letta.mobile.ui.components.list.RosterRename
 import com.letta.mobile.ui.components.list.RosterRowState
+import com.letta.mobile.ui.components.list.RosterRowSlots
 import com.letta.mobile.ui.components.list.RosterSection
 import com.letta.mobile.ui.components.list.RosterSelection
 import com.letta.mobile.ui.components.list.RosterSpec
@@ -36,17 +46,30 @@ internal sealed interface ShellPanelItem {
         override val selected: Boolean get() = model.selected
     }
 
+    data class WorkGroup(val bead: String, val records: List<ShellConversationRowModel>, val expanded: Boolean) : ShellPanelItem {
+        override val key: String get() = "work-$bead"
+        override val selected: Boolean get() = false
+    }
+
     data class Canvas(val model: ShellCanvasRowModel) : ShellPanelItem {
         override val key: String get() = "canvas-${model.id.value}"
         override val selected: Boolean get() = model.selected
     }
 }
 
-/** The panel's two sections: the conversations (their header sits above, with the filter), then the canvases. */
-internal fun shellPanelSections(state: ShellAgentPanelState): List<RosterSection<ShellPanelItem>> = listOf(
-    RosterSection(key = "chats", items = state.conversations.map(ShellPanelItem::Chat), emptyHint = "No chats"),
-    RosterSection(key = "canvases", items = state.canvases.map(ShellPanelItem::Canvas), title = "Canvases", emptyHint = "No canvases"),
-)
+/** Human chats, collapsed work groups by bead, then canvases under the panel's filter. */
+internal fun shellPanelSections(state: ShellAgentPanelState, expanded: Set<String> = emptySet()): List<RosterSection<ShellPanelItem>> {
+    val chats = state.conversations.filter { !it.isInbox && !it.isWork }.map(ShellPanelItem::Chat)
+    val work = state.conversations.filter { it.isWork }.groupBy { it.beadLabel }.entries.sortedBy { it.key }.flatMap { (bead, records) ->
+        listOf(ShellPanelItem.WorkGroup(bead, records, bead in expanded)) +
+            if (bead in expanded) records.map(ShellPanelItem::Chat) else emptyList()
+    }
+    return listOf(
+        RosterSection(key = "chats", items = chats, emptyHint = "No chats"),
+        RosterSection(key = "work", items = work, title = "Work conversations".takeIf { work.isNotEmpty() }),
+        RosterSection(key = "canvases", items = state.canvases.map(ShellPanelItem::Canvas), title = "Canvases", emptyHint = "No canvases"),
+    )
+}
 
 /**
  * The conversations under their Active / Archived / All filter, then the canvases: one
@@ -54,6 +77,13 @@ internal fun shellPanelSections(state: ShellAgentPanelState): List<RosterSection
  */
 @Composable
 internal fun ColumnScope.ShellPanelLibrary(state: ShellAgentPanelState, actions: ShellAgentPanelActions) {
+    if (!state.home) state.conversations.firstOrNull { it.isInbox }?.let { inbox ->
+        ShellNavRow(
+            ShellNavRowModel("Inbox · ${inbox.unreadCount}", Icons.Outlined.Inbox, inbox.selected),
+            onClick = { actions.onConversationSelected(inbox.id) },
+            modifier = Modifier.testTag("agent-inbox-indicator"),
+        )
+    }
     LettaSectionLabel(WorkPlayLens.conversationsHeader(state.mode))
     Row(
         modifier = Modifier.padding(start = LettaDimens.Space.xs, top = LettaDimens.Space.hair, bottom = LettaDimens.Space.sm),
@@ -64,12 +94,18 @@ internal fun ColumnScope.ShellPanelLibrary(state: ShellAgentPanelState, actions:
         }
     }
     val ui = remember { ShellConversationListUi() }
-    val sections = remember(state.conversations, state.canvases) { shellPanelSections(state) }
+    var expanded by remember(state.agent.agentId) { mutableStateOf(emptySet<String>()) }
+    val sections = remember(state.conversations, state.canvases, expanded) { shellPanelSections(state, expanded) }
+    val toggleGroup: (ShellPanelItem) -> Unit = { item ->
+        if (item is ShellPanelItem.WorkGroup) {
+            expanded = if (item.bead in expanded) expanded - item.bead else expanded + item.bead
+        } else openPanelItem(item, actions)
+    }
     RosterList(
         RosterSpec(
             sections = sections,
             key = ShellPanelItem::key,
-            selection = RosterSelection(isSelected = ShellPanelItem::selected, onSelect = { openPanelItem(it, actions) }),
+            selection = RosterSelection(isSelected = ShellPanelItem::selected, onSelect = toggleGroup),
             actions = RosterActions(
                 menu = { item, row -> panelItemMenu(item, row, actions, ui) },
                 rename = actions.onRenameConversation?.let(::chatRename),
@@ -85,6 +121,16 @@ internal fun ColumnScope.ShellPanelLibrary(state: ShellAgentPanelState, actions:
 private fun ShellPanelItemRow(item: ShellPanelItem, row: RosterRowState, actions: ShellAgentPanelActions, ui: ShellConversationListUi) {
     when (item) {
         is ShellPanelItem.Chat -> ShellConversationRow(item.model, conversationRowActions(item.model, actions), row, ui)
+        is ShellPanelItem.WorkGroup -> RosterListRow(
+            spec = LettaListRowSpec(title = "${item.bead} (${item.records.size})"),
+            row = row,
+            slots = RosterRowSlots(leading = {
+                DisclosureChevron(
+                    expanded = item.expanded,
+                    contentDescription = if (item.expanded) "Collapse work group" else "Expand work group",
+                )
+            }),
+        )
         is ShellPanelItem.Canvas -> ShellCanvasRow(item.model, row, canvasArchiveToggle(item.model, actions))
     }
 }
@@ -92,6 +138,7 @@ private fun ShellPanelItemRow(item: ShellPanelItem, row: RosterRowState, actions
 private fun openPanelItem(item: ShellPanelItem, actions: ShellAgentPanelActions) {
     when (item) {
         is ShellPanelItem.Chat -> actions.onConversationSelected(item.model.id)
+        is ShellPanelItem.WorkGroup -> Unit
         is ShellPanelItem.Canvas -> actions.onOpenCanvas(item.model.id)
     }
 }
@@ -103,6 +150,7 @@ private fun panelItemMenu(
     ui: ShellConversationListUi,
 ): List<LettaMenuItem> = when (item) {
     is ShellPanelItem.Chat -> shellConversationMenu(item.model, conversationRowActions(item.model, actions), ui, row)
+    is ShellPanelItem.WorkGroup -> emptyList()
     is ShellPanelItem.Canvas -> ShellRowMenus.canvas(item.model.archived, canvasArchiveToggle(item.model, actions))
 }
 

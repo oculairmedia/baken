@@ -14,7 +14,7 @@ suspend fun pickOtherAgentConversation(
 ): String? {
     return runCatching {
         IrohAgentMessageRouter.pickLane(
-            repo.listConversationsForAgent(agentId), "inbox",
+            repo.listConversationsForAgent(agentId).filter { it.isMessageTarget }, "inbox",
         )?.id?.value
     }.getOrNull()
 }

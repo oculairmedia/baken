@@ -5,6 +5,7 @@ import com.letta.mobile.data.chat.runtime.AgentConversationPage
 import com.letta.mobile.data.chat.runtime.ChatGateway
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.Conversation
+import com.letta.mobile.data.model.primaryHumanConversation
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.visibleConversationsInLists
 import com.letta.mobile.util.runCatchingCancellable
@@ -44,7 +45,7 @@ internal suspend fun ChatGateway.existingChat(
 private fun MutableStateFlow<TimelineConversationsState>.keepOwnPage(agent: AgentId, page: List<Conversation>): Conversation? {
     val own = page.filter { it.agentId == agent }.visibleConversationsInLists()
     update { it.copy(conversations = it.conversations.keeping(own)) }
-    return own.firstOrNull { it.archived != true }
+    return own.primaryHumanConversation()
 }
 
 /** The cursor after [page], or null when [page] was the last one. */
@@ -83,7 +84,7 @@ internal fun TimelineConversationsState.listed(conversation: ConversationId?): C
 internal fun TimelineConversationsState.activeChatOf(agent: AgentId): ConversationId? = conversations.activeChatOf(agent)
 
 internal fun List<Conversation>.activeChatOf(agent: AgentId): ConversationId? =
-    firstOrNull { it.agentId == agent && it.archived != true }?.id
+    filter { it.agentId == agent }.primaryHumanConversation()?.id
 
 /** A first chat may be made when the host asks for one and the last attempt did not fail. */
 internal fun TimelineConversationsState.mayCreate(wanted: Boolean): Boolean = wanted && error == null

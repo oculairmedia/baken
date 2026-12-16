@@ -2,6 +2,7 @@ package com.letta.mobile.data.home
 
 import androidx.compose.runtime.Immutable
 import com.letta.mobile.data.model.Agent
+import com.letta.mobile.data.chat.selection.isConversationMessageTarget
 import com.letta.mobile.data.model.Conversation
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -41,6 +42,10 @@ data class FleetConversation(
     val preview: String,
     /** ISO-8601 update time, or a sentinel label ("Queued") for local rows. */
     val updatedAtLabel: String,
+    /** Host tags retained for message-target selection. */
+    val tags: List<String> = emptyList(),
+    /** Whether the host supplied lane metadata, rather than a legacy cache projection. */
+    val laneMetadataKnown: Boolean = true,
 )
 
 /** One agent's row in the fleet table. */
@@ -321,7 +326,9 @@ private const val QUEUED_LABEL = "Queued"
  * the text in the composer instead.
  */
 fun preferredComposerConversationId(conversations: List<FleetConversation>, preferredAgentId: String?): String? {
-    fun newest(list: List<FleetConversation>): String? = list.maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
+    fun newest(list: List<FleetConversation>): String? = list
+        .filter { it.tags.isConversationMessageTarget(it.laneMetadataKnown) && "lane:inbox" !in it.tags }
+        .maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
     val focused = preferredAgentId?.let { id -> newest(conversations.filter { it.agentId == id }) }
     return focused ?: newest(conversations)
 }
@@ -334,6 +341,8 @@ fun Conversation.toFleetConversation(): FleetConversation? = if (hidden == true)
     null
 } else {
     FleetConversation(
+        tags = tags,
+        laneMetadataKnown = laneMetadataKnown,
         id = id.value,
         agentId = agentId.value,
         agentName = agentName.orEmpty(),
