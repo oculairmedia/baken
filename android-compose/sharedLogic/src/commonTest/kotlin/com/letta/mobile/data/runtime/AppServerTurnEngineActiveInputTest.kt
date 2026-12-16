@@ -26,6 +26,21 @@ import kotlinx.coroutines.test.runTest
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppServerTurnEngineActiveInputTest {
     @Test
+    fun successorBeforeRelayCaptureCannotAcceptThePreviousTurnsInput() = runTest {
+        val turn = startHeldTurn()
+        val late = followUp("late", "late-1")
+        assertTrue(turn.engine.captureActiveTurnInputTarget(late, "initial-1") != null)
+        turn.job.cancel()
+        turn.job.join()
+        val successor = launch { turn.engine.runTurn(followUp("next", "next-2")).collect {} }
+        runCurrent()
+        assertTrue(turn.engine.captureActiveTurnInputTarget(late, "next-2") != null)
+        assertEquals(null, turn.engine.captureActiveTurnInputTarget(late, "initial-1"))
+        assertEquals(2, turn.client.acknowledgedInputs.size)
+        successor.cancel()
+    }
+
+    @Test
     fun acceptedFollowUpReusesHeldLeaseAndPreservesStopIdentity() = runTest {
         val turn = startHeldTurn()
         val target = requireNotNull(turn.engine.captureActiveTurnInputTarget(initial))

@@ -697,10 +697,11 @@ class AppServerTurnEngine(
         deviceState.changeWorkingDirectory(AppServerRuntimeScope(agentId, conversationId), cwd)
 
     /** Captures a lease identity before a deferred input crosses the client/runtime boundary. */
-    internal fun captureActiveTurnInputTarget(command: TurnCommand): ActiveTurnInputTarget? {
+    internal fun captureActiveTurnInputTarget(command: TurnCommand, original: String? = null): ActiveTurnInputTarget? {
         val key = TurnRuntimeKey(command.agentId.value, command.conversationId.value)
         val slot = leases.peek(key)
         val lease = slot?.lease?.takeUnless { it.isEnding || it.isBehind(connectionGenerationProvider()) } ?: return null
+        if (original != null && !slot.runBinding.matchesOwner(lease.token, original)) return null
         val scope = slot.runtimeScope?.takeIf { it.agentId == key.agentId && it.conversationId == key.conversationId }
             ?: return null
         return ActiveTurnInputTarget(key.agentId, key.conversationId, lease.token, lease.connectionGeneration, scope.actingUserId)

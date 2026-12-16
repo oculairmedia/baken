@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.emptyFlow
 
 /** Internal host seam for steering an already-owned turn without starting a successor. */
 internal fun interface ActiveTurnInputController {
-    suspend fun submitInputToActiveTurn(command: TurnCommand): ActiveTurnInputSubmission
+    suspend fun submitInputToActiveTurn(command: TurnCommand, original: String): ActiveTurnInputSubmission
 }
 
 /**

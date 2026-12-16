@@ -40,6 +40,10 @@ internal class TurnRunBinding {
     private var leaseToken: Long? = null
     private var clientMessageId: String? = null
 
+    fun matchesOwner(token: Long, original: String): Boolean = synchronized(lock) {
+        leaseToken == token && clientMessageId == original
+    }
+
     /** Starts binding for a new lease that sent [leaseClientMessageId] (null: nothing to bind). */
     fun beginLease(token: Long, leaseClientMessageId: String?): Unit = synchronized(lock) {
         if (leaseToken == token) return@synchronized
