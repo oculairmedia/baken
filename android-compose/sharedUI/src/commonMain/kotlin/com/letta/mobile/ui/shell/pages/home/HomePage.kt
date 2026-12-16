@@ -88,7 +88,7 @@ fun HomePage(
     // Entry expresses demand without bypassing the aggregate TTL; pull and Retry still force refresh.
     LaunchedEffect(callbacks.actions) { callbacks.actions.loadIfStale() }
     val documentSurface = remember(options.document) { options.document?.toA2uiSurfaceStateOrNull() }
-    val base = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag(HomePageTags.PAGE)
+    val base = modifier.fillMaxSize().background(plazaBackground(MaterialTheme.colorScheme.background)).testTag(HomePageTags.PAGE)
     if (documentSurface != null) {
         Box(base.verticalScroll(rememberScrollState()).padding(horizontal = LettaDimens.Space.xxl, vertical = LettaDimens.Space.xl)) {
             A2uiSurfaceRenderer(surface = documentSurface, modifier = Modifier.fillMaxWidth(), onAction = callbacks.navigation.onA2uiAction)
