@@ -1,6 +1,7 @@
 package com.letta.mobile.ui.document.workspace
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -31,6 +32,10 @@ import com.letta.mobile.data.canvas.references.NotebookReferenceSession
 import com.letta.mobile.data.canvas.workspace.DocumentWorkspaceController
 import com.letta.mobile.data.canvas.workspace.DocumentWorkspaceOpen
 import com.letta.mobile.data.canvas.workspace.DocumentWorkspaceSessions
+import com.letta.mobile.data.canvas.workspace.local.CanvasNotebookWorkspaceFactory
+import com.letta.mobile.data.model.CanvasId
+import com.letta.mobile.ui.host.LettaHost
+import com.letta.mobile.ui.host.ProvideLettaHost
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runBlocking
@@ -43,6 +48,67 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class DocumentWorkspaceTest {
+    @Test
+    fun actualEntryDismissRefusesFailedSaveAndCloseRetriesTheSameSharedSession() = runComposeUiTest {
+        val fixture = WorkspaceUiFixture()
+        val workspace = CanvasNotebookWorkspaceFactory(resolve = { fixture.root }, backend = { fixture })
+            .create(CanvasId("existing-canvas"))
+        var dismiss: (() -> Unit)? = null
+        setContent {
+            MaterialTheme {
+                ProvideLettaHost(LettaHost.Touch.copy(dialog = { spec, content ->
+                    dismiss = spec.onDismiss
+                    Column(Modifier.size(360.dp, 700.dp)) { content() }
+                })) {
+                    LocalCanvasDocumentEntry(workspace)
+                }
+            }
+        }
+        onNodeWithTag("canvas-local-note").performClick()
+        waitUntil { workspace.controller.state.value.current != null }
+        onNodeWithText("This canvas’s local note. Reference navigation is pending notebook identity correction.").assertIsDisplayed()
+        val original = workspace.controller.state.value.current!!
+        onNodeWithTag("notebook-note-markdown").performTextReplacement("local entry draft")
+        runOnIdle {
+            fixture.persist = false
+            dismiss!!.invoke()
+        }
+        waitUntil { workspace.controller.state.value.problem != null }
+        onNodeWithTag("document-workspace").assertIsDisplayed()
+        runOnIdle {
+            assertSame(original, workspace.controller.state.value.current)
+            assertEquals("local entry draft", original.note.state.value.draft)
+            fixture.persist = true
+        }
+        onNodeWithText("Close document").performClick()
+        waitUntil { workspace.controller.state.value.current == null }
+        onNodeWithTag("document-workspace").assertDoesNotExist()
+        runOnIdle {
+            assertEquals("local entry draft", fixture.durable.getValue(fixture.root).markdown)
+            assertEquals(1, fixture.saves)
+        }
+    }
+
+    @Test
+    fun unavailableActualEntryCanCloseWithoutMountingAnyDocument() = runComposeUiTest {
+        val fixture = WorkspaceUiFixture()
+        val workspace = CanvasNotebookWorkspaceFactory(resolve = { null }, backend = { fixture })
+            .create(CanvasId("unavailable-canvas"))
+        setContent {
+            MaterialTheme {
+                ProvideLettaHost(LettaHost.Touch.copy(dialog = { _, content ->
+                    Column(Modifier.size(360.dp, 700.dp)) { content() }
+                })) { LocalCanvasDocumentEntry(workspace) }
+            }
+        }
+        onNodeWithTag("canvas-local-note").performClick()
+        waitUntil { workspace.controller.state.value.problem != null }
+        onNodeWithText("The requested document is unavailable. Try opening it again.").assertIsDisplayed()
+        onNodeWithText("Close document").performClick()
+        onNodeWithTag("document-workspace").assertDoesNotExist()
+        runOnIdle { assertEquals(0, fixture.saves) }
+    }
+
     @Test
     fun closeWhileUiSaveIsSuspendedWaitsForSaveAndDurableUndoAfterLensSwitch() = runComposeUiTest {
         val fixture = WorkspaceUiFixture()

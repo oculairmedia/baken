@@ -41,8 +41,8 @@ class NotebookCanvasDocumentStore(private val notebooks: NotebookLocalStore) :
     private fun find(match: (CanvasDocument) -> Boolean): DocumentId? =
         notebooks.listDocuments().firstOrNull { id -> notebooks.canvasMetadata(id)?.let(match) == true }
 
-    /** [find] by canvas id, answering from [notebookOf] when its hint still holds. */
-    private fun findCanvas(id: CanvasId): DocumentId? {
+    /** [find] by canvas id under the notebook lock, answering from [notebookOf] when its hint still holds. */
+    internal fun findCanvas(id: CanvasId): DocumentId? {
         notebookOf[id]?.let { hint ->
             if (notebooks.canvasMetadata(hint)?.id == id) return hint
             notebookOf.remove(id, hint)

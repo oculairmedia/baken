@@ -10,6 +10,8 @@ import com.letta.mobile.data.canvas.CanvasDocumentStore
 import com.letta.mobile.data.canvas.CanvasOpLog
 import com.letta.mobile.data.canvas.NotebookCanvasDocumentStore
 import com.letta.mobile.data.canvas.NotebookLocalStore
+import com.letta.mobile.data.canvas.workspace.local.CanvasNotebookWorkspaceFactory
+import com.letta.mobile.data.canvas.workspace.local.localCanvasNotebookWorkspaceFactory
 import com.letta.mobile.data.local.CanvasOpDao
 import com.letta.mobile.data.local.RoomCanvasOpLog
 import dagger.Module
@@ -96,8 +98,19 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun provideCanvasDocumentStore(notebooks: NotebookLocalStore): CanvasDocumentStore =
+    fun provideNotebookCanvasDocumentStore(notebooks: NotebookLocalStore): NotebookCanvasDocumentStore =
         NotebookCanvasDocumentStore(notebooks)
+
+    @Provides
+    @Singleton
+    fun provideCanvasDocumentStore(notebooks: NotebookCanvasDocumentStore): CanvasDocumentStore = notebooks
+
+    @Provides
+    @Singleton
+    fun provideCanvasNotebookWorkspaceFactory(
+        notebooks: NotebookLocalStore,
+        canvases: NotebookCanvasDocumentStore,
+    ): CanvasNotebookWorkspaceFactory = localCanvasNotebookWorkspaceFactory(notebooks, canvases)
 
     @Provides
     fun provideCanvasOpDao(database: LettaDatabase): CanvasOpDao {
