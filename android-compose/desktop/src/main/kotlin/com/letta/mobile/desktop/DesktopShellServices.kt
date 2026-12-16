@@ -6,6 +6,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -24,6 +25,7 @@ import com.letta.mobile.data.runtime.forBackend
 import com.letta.mobile.data.runtime.StoredAgentDefaults
 import com.letta.mobile.data.repository.SubagentRepository
 import com.letta.mobile.data.repository.iroh.IrohAdminRpcAgentDirectory
+import com.letta.mobile.data.transport.api.IChannelTransport
 import com.letta.mobile.data.transport.iroh.IrohChannelTransport
 import com.letta.mobile.desktop.canvas.DesktopCanvasShell
 import com.letta.mobile.desktop.canvas.rememberDesktopCanvasShell
@@ -48,10 +50,9 @@ internal data class DesktopShellLayout(
 )
 
 /** The live node transport (an Iroh node, or the desktop's own node) and its admin-RPC agent directory; both null for a direct App Server. */
-internal data class DesktopIrohLink(
-    val transport: IrohChannelTransport?,
-    val agentDirectory: IrohAdminRpcAgentDirectory?,
-)
+internal class DesktopIrohLink<T : IChannelTransport>(val transport: T?) {
+    val agentDirectory = transport?.let(::IrohAdminRpcAgentDirectory)
+}
 
 /** The desktop shell's long-lived services: config, session graph, transports and controllers. */
 internal data class DesktopShellCore(
@@ -63,7 +64,7 @@ internal data class DesktopShellCore(
     val railPrefs: DesktopRailPrefs,
     val canvasShell: DesktopCanvasShell,
     val nucleusController: DesktopNucleusController,
-    val iroh: DesktopIrohLink,
+    val iroh: DesktopIrohLink<IrohChannelTransport>,
     val chatController: DesktopChatController,
     val localConfig: DesktopLocalConfigState,
     /** letta-mobile-bzvro.27: per-agent notification mutes, kept in the settings store. */
@@ -95,9 +96,10 @@ internal data class DesktopImageIntake(
 @Composable
 internal fun rememberDesktopShellCore(): DesktopShellCore {
     val bootstrap = rememberDesktopConfigBootstrap()
-    // Transport publish rebuilds the graph without going through applyConfig;
-    // observe currentGraph so libraries / subagent registry track the live id.
-    val sessionGraph = bootstrap.dataBindings.sessionGraphProvider.currentGraph.collectAsState()
+    // Start each binding on the new graph even before the flow collector resumes.
+    val sessionGraph = key(bootstrap.bootstrapState.sessionGraphId) {
+        bootstrap.dataBindings.sessionGraphProvider.currentGraph.collectAsState()
+    }
     val layout = rememberDesktopShellLayout(bootstrap.activeConfig)
     val chatScope = rememberCoroutineScope()
     val railPrefs = rememberDesktopRailPrefs(bootstrap.secureSettingsStore)
@@ -161,34 +163,33 @@ private fun rememberDesktopShellLayout(backend: LettaConfig): DesktopShellLayout
 }
 
 @Composable
-private fun rememberDesktopIrohLink(bootstrap: DesktopConfigBootstrap, runtime: DesktopChatRuntime): DesktopIrohLink {
-    val transport = rememberIrohTransport(bootstrap.activeConfig, runtime)
-    val agentDirectory = remember(transport) {
-        transport?.let { IrohAdminRpcAgentDirectory(it) }
-    }
+private fun rememberDesktopIrohLink(
+    bootstrap: DesktopConfigBootstrap,
+    runtime: DesktopChatRuntime,
+): DesktopIrohLink<IrohChannelTransport> {
+    val config = bootstrap.activeConfig
+    val generation = bootstrap.generation
+    val transport = rememberIrohTransport(config, generation, runtime)
+    val link = remember(transport) { DesktopIrohLink(transport) }
     SideEffect {
-        bootstrap.irohAgentDirectorySlot.value = agentDirectory
+        if (!bootstrap.publish(generation, link)) return@SideEffect
         // letta-mobile-bzvro.37: MemFS, secrets and workspace files go through the host's relay.
         com.letta.mobile.desktop.workspace.DesktopIrohWorkspaceRelay.transport = transport
         // Local-only controls follow the active backend, not whether the bundled runtime happens to be running.
         com.letta.mobile.desktop.runtime.DesktopLocalNodeRoute.publish(
-            bootstrap.activeConfig,
+            config,
             com.letta.mobile.desktop.chat.DesktopAppServerRuntimeConfig.fromProcess().serverUrl,
         )
         desktopHostAppearance.attach(transport)
     }
     LaunchedEffect(Unit) { desktopHostAppearance.run() }
-    rememberAndPublishGraphChannelTransport(
-        irohTransport = transport,
-        publish = bootstrap.publishChannelTransport,
-    )
-    return DesktopIrohLink(transport, agentDirectory)
+    return link
 }
 
 @Composable
 private fun rememberShellChatController(
     bootstrap: DesktopConfigBootstrap,
-    iroh: DesktopIrohLink,
+    iroh: DesktopIrohLink<IrohChannelTransport>,
     runtime: DesktopChatRuntime,
 ): DesktopChatController {
     return rememberDesktopChatController(
