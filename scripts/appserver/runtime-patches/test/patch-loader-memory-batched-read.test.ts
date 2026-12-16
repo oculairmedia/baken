@@ -23,60 +23,80 @@ type Call = string[];
 type Result = { files: unknown[]; format: string; revision?: string };
 type Collect = (memoryDir: string, signal?: AbortSignal) => Result | Promise<Result>;
 
-function slice(source: string, from: string, to: string): string {
+type GitCall = { file: string; args: Call; options: object };
+type CollectorOptions = {
+  calls?: Call[];
+  batch?: "native" | ((read: () => Buffer) => Buffer);
+  afterList?: () => void;
+};
+
+const REGIONS = {
+  scalar: ["function parseBlockScalar(", "function generateFrontmatter("],
+  format: ["function isCoreMemoryPath(", "var init_memory_format"],
+  asyncPaths: ["function normalizePath3(value) {", "function escapeXmlAttribute2("],
+  syncPaths: ["function normalizePath(value) {", "function escapeXmlAttribute("],
+} as const;
+
+function slice(source: string, [from, to]: readonly [string, string]): string {
   const start = source.indexOf(from);
   const end = source.indexOf(to, start);
   assert.ok(start >= 0 && end > start, `bundle region ${from} .. ${to} not found`);
   return source.slice(start, end);
 }
 
-// The function plus every helper it calls, cut out of the bundle verbatim.
-function load(source: string, exec: (file: string, args: string[], options: object) => string | Buffer, realBatch = false): Collect {
-  if (source.includes("async function collectCommittedMemoryFiles(")) {
-    const code = [
-      slice(source, "function parseBlockScalar(", "function generateFrontmatter("),
-      slice(source, "function isCoreMemoryPath(", "var init_memory_format"),
-      slice(source, "function normalizePath3(value) {", "function escapeXmlAttribute2("),
-    ].join("\n").replace('await import("node:child_process")', realBatch ? 'await import("node:child_process")' : '({ execFile: batchExec })');
-    // Exercise the real git processes through the same fault injection as the legacy loader.
-    const bounded = async (file: string, args: string[], options: {cwd: string; signal?: AbortSignal}) => {
-      options.signal?.throwIfAborted();
-      assert.equal(args[0], "--git-dir=.git");
-      try {
-        return { stdout: exec(file, args.slice(1), { cwd: options.cwd, encoding: "utf8", stdio: "pipe" }) };
-      } catch (error) {
-        if (error.code == null && error.status != null) error.code = error.status;
-        throw error;
-      }
-    };
-    const batch = (file: string, args: string[], options: object, done: (error: unknown, bytes?: unknown) => void) => {
-      assert.equal(args[0], "--git-dir=.git");
-      const stdin = {
-        on() { return stdin; },
-        end(input: string) {
-          try { done(null, exec(file, args.slice(1), { ...options, input, encoding: null })); }
-          catch (error) { done(error); }
-        },
-      };
-      return { stdin };
-    };
-    return new Function("execBounded", "batchExec", "stat24", "join82", code + "\nreturn collectCommittedMemoryFiles;")(
-      bounded, batch, stat, join,
-    ) as Collect;
-  }
-  const code = [
-    slice(source, "function normalizePath(value) {", "function escapeXmlAttribute("),
-    slice(source, "function parseBlockScalar(", "function generateFrontmatter("),
-    slice(source, "function isCoreMemoryPath(", "var init_memory_format"),
-  ].join("\n");
-  return new Function("execFileSync3", "existsSync16", `${code}\nreturn collectCommittedMemoryFiles;`)(exec, existsSync) as Collect;
+// Real git by default. Only intercept cat-file or the boundary just after listing the tree.
+function gitRunner({ calls, batch, afterList }: CollectorOptions) {
+  return ({ file, args, options }: GitCall): string | Buffer => {
+    calls?.push(args);
+    const read = () => realExecFileSync(file, args, options as never);
+    if (args[0] === "cat-file" && typeof batch === "function") return batch(() => read() as Buffer);
+    const result = read();
+    if (args[0] === "ls-tree") afterList?.();
+    return result;
+  };
 }
 
-function counting(calls: Call[]) {
-  return (file: string, args: string[], options: object) => {
-    calls.push(args);
-    return realExecFileSync(file, args, options as never);
+function boundedGit(run: ReturnType<typeof gitRunner>) {
+  return async (file: string, args: Call, options: { cwd: string; signal?: AbortSignal }) => {
+    options.signal?.throwIfAborted();
+    assert.equal(args[0], "--git-dir=.git");
+    try {
+      return { stdout: run({ file, args: args.slice(1), options: { cwd: options.cwd, encoding: "utf8", stdio: "pipe" } }) };
+    } catch (error) {
+      if (error.code == null && error.status != null) error.code = error.status;
+      throw error;
+    }
   };
+}
+
+function batchGit(run: ReturnType<typeof gitRunner>) {
+  return (file: string, args: Call, options: object, done: (error: unknown, bytes?: unknown) => void) => {
+    assert.equal(args[0], "--git-dir=.git");
+    const stdin = {
+      on() { return stdin; },
+      end(input: string) {
+        try { done(null, run({ file, args: args.slice(1), options: { ...options, input, encoding: null } })); }
+        catch (error) { done(error); }
+      },
+    };
+    return { stdin };
+  };
+}
+
+// Cut the real function and the helpers it calls out of the bundle verbatim.
+function load(source: string, options: CollectorOptions = {}): Collect {
+  const run = gitRunner(options);
+  const shared = [slice(source, REGIONS.scalar), slice(source, REGIONS.format)];
+  if (source.includes("async function collectCommittedMemoryFiles(")) {
+    const code = [...shared, slice(source, REGIONS.asyncPaths)].join("\n");
+    const body = options.batch === "native" ? code : code.replace('await import("node:child_process")', '({ execFile: batchExec })');
+    return new Function("execBounded", "batchExec", "stat24", "join82", body + "\nreturn collectCommittedMemoryFiles;")(
+      boundedGit(run), batchGit(run), stat, join,
+    ) as Collect;
+  }
+  const code = [slice(source, REGIONS.syncPaths), ...shared].join("\n");
+  const exec = (file: string, args: Call, options: object) => run({ file, args, options });
+  return new Function("execFileSync3", "existsSync16", `${code}\nreturn collectCommittedMemoryFiles;`)(exec, existsSync) as Collect;
 }
 
 function git(dir: string, ...args: string[]) {
@@ -130,8 +150,8 @@ function sources() {
 test("equivalence: old and patched results are identical on a mixed memfs-v1 repo", async () => {
   const { raw, patched } = sources();
   const dir = repo(scratch(), "v1", fixture());
-  const oldResult = await load(raw, counting([]))(dir);
-  const newResult = await load(patched, counting([]))(dir);
+  const oldResult = await load(raw)(dir);
+  const newResult = await load(patched)(dir);
   assert.deepEqual(newResult, oldResult);
   const labels = (newResult.files as { label: string }[]).map((file) => file.label);
   assert.ok(labels.includes("system/project/deep/notes") && labels.includes("reference/with space"));
@@ -149,8 +169,8 @@ test("equivalence: memfs-v2 reads only the files the old code read", async () =>
   const dir = repo(scratch(), "v2", files);
   const oldCalls: Call[] = [];
   const newCalls: Call[] = [];
-  const oldResult = await load(raw, counting(oldCalls))(dir);
-  const newResult = await load(patched, counting(newCalls))(dir);
+  const oldResult = await load(raw, { calls: oldCalls })(dir);
+  const newResult = await load(patched, { calls: newCalls })(dir);
   assert.deepEqual(newResult, oldResult);
   assert.equal(newResult.format, "memfs-v2");
   const read = (calls: Call[]) => calls.filter((args) => args[0] === "show").map((args) => args[1]).sort();
@@ -167,8 +187,8 @@ test("process count: the patched path spawns a constant number of git processes"
     const dir = repo(scratch(), `n${count}`, files);
     const oldCalls: Call[] = [];
     const newCalls: Call[] = [];
-    const oldResult = await load(raw, counting(oldCalls))(dir);
-    const newResult = await load(patched, counting(newCalls))(dir);
+    const oldResult = await load(raw, { calls: oldCalls })(dir);
+    const newResult = await load(patched, { calls: newCalls })(dir);
     assert.deepEqual(newResult, oldResult);
     assert.equal(oldCalls.length, 2 + count, "old: rev-parse, ls-tree, one git show per file");
     assert.deepEqual(newCalls.map((args) => args[0]), ["rev-parse", "ls-tree", "cat-file"], `${count} files`);
@@ -186,13 +206,13 @@ test("failure: a missing blob falls back to the original per-file behavior", asy
 
   const newCalls: Call[] = [];
   if (raw.includes("async function collectCommittedMemoryFiles(")) {
-    await assert.rejects(async () => load(raw, counting([]))(dir), /git show/);
-    await assert.rejects(async () => load(patched, counting(newCalls))(dir), /git show/);
+    await assert.rejects(async () => load(raw)(dir), /git show/);
+    await assert.rejects(async () => load(patched, { calls: newCalls })(dir), /git show/);
     assert.ok(newCalls.some(args => args[0] === "show" && args[1].endsWith(":reference/with space.md")));
     return;
   }
-  const oldResult = await load(raw, counting([]))(dir);
-  const newResult = await load(patched, counting(newCalls))(dir);
+  const oldResult = await load(raw)(dir);
+  const newResult = await load(patched, { calls: newCalls })(dir);
   assert.deepEqual(newResult, oldResult);
   assert.ok(!(newResult.files as { label: string }[]).some((file) => file.label === "reference/with space"), "the unreadable file is skipped");
   assert.ok((newResult.files as unknown[]).length >= 5, "the other files are still read");
@@ -202,27 +222,19 @@ test("failure: a missing blob falls back to the original per-file behavior", asy
 test("failure: git cat-file failing outright leaves the old per-file path", async () => {
   const { raw, patched } = sources();
   const dir = repo(scratch(), "catfail", fixture());
-  const oldResult = await load(raw, counting([]))(dir);
+  const oldResult = await load(raw)(dir);
   const calls: Call[] = [];
-  const failing = (file: string, args: string[], options: object) => {
-    calls.push(args);
-    if (args[0] === "cat-file") throw new Error("git cat-file exploded");
-    return realExecFileSync(file, args, options as never);
-  };
-  assert.deepEqual(await load(patched, failing)(dir), oldResult);
+  const batch = () => { throw new Error("git cat-file exploded"); };
+  assert.deepEqual(await load(patched, { calls, batch })(dir), oldResult);
   assert.ok(calls.filter((args) => args[0] === "show").length >= 8);
   // A truncated answer must not be trusted either.
-  const truncating = (file: string, args: string[], options: object) => {
-    const out = realExecFileSync(file, args, options as never);
-    return args[0] === "cat-file" ? (out as Buffer).subarray(0, (out as Buffer).length - 3) : out;
-  };
-  assert.deepEqual(await load(patched, truncating)(dir), oldResult);
+  assert.deepEqual(await load(patched, { batch: read => read().subarray(0, -3) })(dir), oldResult);
 });
 
 test("failure: a record whose payload is not followed by the newline terminator is not trusted", async () => {
   const { raw, patched } = sources();
   const dir = repo(scratch(), "terminator", { "system/persona.md": "---\ndescription: Who I am\n---\nI am a persona.\n" });
-  const oldResult = await load(raw, counting([]))(dir);
+  const oldResult = await load(raw)(dir);
   assert.equal((oldResult.files as unknown[]).length, 1);
   const oid = realExecFileSync("git", ["rev-parse", "HEAD:system/persona.md"], { cwd: dir, encoding: "utf8" }).trim();
   // `git cat-file --batch` prints `<oid> blob <size>\n<contents>\n`. Each answer declares one byte
@@ -231,11 +243,8 @@ test("failure: a record whose payload is not followed by the newline terminator 
   // length check alone would accept the record as `x` and discard the rest.
   for (const answer of [`${oid} blob 1\nx!`, `${oid} blob 1\nx!\n`]) {
     const calls: Call[] = [];
-    const lying = (file: string, args: string[], options: object) => {
-      calls.push(args);
-      return args[0] === "cat-file" ? Buffer.from(answer, "latin1") : realExecFileSync(file, args, options as never);
-    };
-    assert.deepEqual(await load(patched, lying)(dir), oldResult, JSON.stringify(answer));
+    const batch = () => Buffer.from(answer, "latin1");
+    assert.deepEqual(await load(patched, { calls, batch })(dir), oldResult, JSON.stringify(answer));
     assert.equal(calls.filter(args => args[0] === "cat-file").length, 1);
     assert.ok(calls.some((args) => args[0] === "show" && args[1].endsWith(":system/persona.md")), "the file took the old per-file read");
   }
@@ -246,53 +255,45 @@ test("failure: no commits and an unreadable tree behave as before", async () => 
   const empty = join(scratch(), "empty");
   mkdirSync(empty);
   git(empty, "init", "-q");
-  assert.deepEqual(await load(patched, counting([]))(empty), await load(raw, counting([]))(empty));
+  assert.deepEqual(await load(patched)(empty), await load(raw)(empty));
   const notRepo = join(scratch(), "plain");
   mkdirSync(notRepo);
-  assert.deepEqual(await load(patched, counting([]))(notRepo), await load(raw, counting([]))(notRepo));
+  assert.deepEqual(await load(patched)(notRepo), await load(raw)(notRepo));
 });
 
 test("a blob over the 1 MiB limit preserves the original error or skip behavior", async () => {
   const { raw, patched } = sources();
   const dir = repo(scratch(), "huge", { "huge.md": `---\ndescription: h\n---\n${"x".repeat(1024 * 1024 + 10)}\n`, "small.md": "small\n" });
   if (raw.includes("async function collectCommittedMemoryFiles(")) {
-    await assert.rejects(async () => load(raw, counting([]))(dir), { code: "ENOBUFS" });
-    await assert.rejects(async () => load(patched, counting([]))(dir), { code: "ENOBUFS" });
+    await assert.rejects(async () => load(raw)(dir), { code: "ENOBUFS" });
+    await assert.rejects(async () => load(patched)(dir), { code: "ENOBUFS" });
     return;
   }
-  const oldResult = await load(raw, counting([]))(dir);
-  assert.deepEqual(await load(patched, counting([]))(dir), oldResult);
+  const oldResult = await load(raw)(dir);
+  assert.deepEqual(await load(patched)(dir), oldResult);
   assert.deepEqual((oldResult.files as { label: string }[]).map((file) => file.label), ["small"]);
 });
 
 test("the deployed collector reads the captured revision even when HEAD changes", async () => {
   const { raw, patched } = sources();
   const dir = repo(scratch(), "snapshot", { "system/persona.md": "before" });
-  const original = await load(raw, counting([]))(dir);
-  const advance = (file: string, args: string[], options: object) => {
-    const result = realExecFileSync(file, args, options as never);
-    if (args[0] === "ls-tree") {
+  const original = await load(raw)(dir);
+  const actualCalls: Call[] = [];
+  const result = await load(patched, {
+    calls: actualCalls,
+    batch: "native",
+    afterList() {
       writeFileSync(join(dir, "system/persona.md"), "after");
       git(dir, "commit", "-qam", "advance");
-    }
-    return result;
-  };
-  const actualCalls: Call[] = [];
-  const result = await load(patched, (file, args, options) => {
-    actualCalls.push(args);
-    return advance(file, args, options);
-  }, true)(dir);
+    },
+  })(dir);
   assert.ok(!actualCalls.some(args => args[0] === "show"), "reads through the real batch process");
   if (raw.includes("async function collectCommittedMemoryFiles(")) {
     assert.deepEqual(result, original);
     const controller = new AbortController();
     const cancelled = new Error("cancelled during listing");
-    const cut = (file: string, args: string[], options: object) => {
-      const output = realExecFileSync(file, args, options as never);
-      if (args[0] === "ls-tree") controller.abort(cancelled);
-      return output;
-    };
-    await assert.rejects(async () => load(patched, cut, true)(dir, controller.signal), cancelled);
+    const cut = load(patched, { batch: "native", afterList: () => controller.abort(cancelled) });
+    await assert.rejects(async () => cut(dir, controller.signal), cancelled);
   } else {
     assert.equal((result.files[0] as {value: string}).value, "after");
   }
@@ -306,6 +307,10 @@ test("accounting: the loader reports the patch, a drifted anchor skips only it",
   assert.equal(result.appliedPatches, expected);
   assert.equal(result.skippedPatches, 0);
   assert.ok(result.appliedIds.includes("memoryBatchedRead"));
+  const helpers = ["__lcpBatchRecord", "__lcpReadBatch", "__lcpBatchInput", "__lcpBatchCommittedBlobs"];
+  for (const name of helpers) {
+    assert.equal(result.source.split("function " + name + "(").length, 2, name + " must be injected exactly once");
+  }
   assert.match(bootSummary(result), new RegExp("^lcp-patches applied=" + expected + " skipped=0 ids_sha256=[0-9a-f]{64}$"));
 
   // The upgrade survey's dry run is read-only: it patches a copy in memory.
@@ -322,4 +327,5 @@ test("accounting: the loader reports the patch, a drifted anchor skips only it",
   assert.deepEqual(drift.appliedIds, result.appliedIds.filter(id => id !== "memoryBatchedRead"));
   assert.equal(drift.skippedPatches, 1);
   assert.ok(!drift.source.includes("__lcpBatchCommittedBlobs"), "the old path runs");
+  for (const name of helpers) assert.ok(!drift.source.includes(name), name + " must not be partially injected");
 });

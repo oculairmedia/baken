@@ -14,6 +14,7 @@ import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mj
 // LocalStore and memory-repo helpers in a child process, the way the conversation-list-mtime
 // tests do.
 
+const bundlePath = process.env.LETTA_CLI_PATH_REAL || resolveDeployedLettaBundle();
 const LOADER_URL = new URL("../letta-code-patch-loader.mjs", import.meta.url).href;
 
 // Like local-store-export-hook.mjs, but it also initialises the memory-git module and exports
@@ -30,7 +31,7 @@ export async function load(url, context, nextLoad) {
   return {
     ...result,
     source: source.replace(ENTRY, () => "init_memory_git();\\ninit_local_store();\\n" +
-      "export { LocalStore, initializeLocalMemoryRepo, prepareLocalOnlyMemoryRepoForGitOps, createLocalTranscriptSessionHeader, writeSessionEntryJsonl };"),
+      "export { LocalStore, __lcpEnsureMemoryLineEndings, initializeLocalMemoryRepo, prepareLocalOnlyMemoryRepoForGitOps, createLocalTranscriptSessionHeader, writeSessionEntryJsonl };"),
     shortCircuit: true,
   };
 }
@@ -102,7 +103,6 @@ function sitesFor(bundle: string): Site[] {
 const count = (source: string, token: string) => source.split(token).length - 1;
 
 function deployedBundleOrSkip(t: { skip: (reason: string) => void }): string | null {
-  const bundlePath = resolveDeployedLettaBundle();
   if (!bundlePath) {
     t.skip("no deployed letta-code bundle (>= 0.27) on this host");
     return null;
@@ -161,20 +161,18 @@ test("host-neutral patches: a duplicated anchor is refused, not patched twice", 
   }
 });
 
-/** Whether a parent environment variable may reach the child: not the loader hook and no LETTA_ settings. */
-function inherited(name: string): boolean {
-  return name !== "NODE_OPTIONS" && !name.startsWith("LETTA_");
-}
-
+// The child imports only the patched helpers. Its Git settings, home and working directory are private to this test.
 function runChild(t: { after: (fn: () => void) => void }, body: string, extraEnv: Record<string, string> = {}) {
-  const bundle = resolveDeployedLettaBundle();
+  const bundle = bundlePath;
   assert.ok(bundle, "caller must skip when no deployed bundle exists");
   const workDir = mkdtempSync(join(tmpdir(), "lcp-host-neutral-"));
   t.after(() => rmSync(workDir, { recursive: true, force: true }));
-  const env: Record<string, string> = {};
-  for (const [name, value] of Object.entries(process.env)) {
-    if (value !== undefined && inherited(name)) env[name] = value;
-  }
+  const env = {
+    PATH: process.env.PATH, SystemRoot: process.env.SystemRoot,
+    HOME: workDir, USERPROFILE: workDir, XDG_CONFIG_HOME: workDir,
+    TMP: workDir, TEMP: workDir, TMPDIR: workDir,
+    GIT_CONFIG_NOSYSTEM: "1", GIT_CEILING_DIRECTORIES: workDir,
+  };
   const register = `import { register } from "node:module";\n` +
     `register(${JSON.stringify(LOADER_URL)});\n` +
     `register(${JSON.stringify(EXPORT_HOOK_URL)});\n`;
@@ -197,13 +195,14 @@ function runChild(t: { after: (fn: () => void) => void }, body: string, extraEnv
     encoding: "utf8",
     // The loader compares fileURLToPath(url) with LETTA_CLI_PATH_REAL verbatim, so hand it the
     // platform form of the path (backslashes on Windows).
+    cwd: workDir,
     env: { ...env, LETTA_CLI_PATH_REAL: resolve(bundle), LCP_WORK_DIR: workDir, ...extraEnv },
     timeout: 120_000,
   });
   assert.equal(child.status, 0, child.stderr);
   const line = child.stdout.split("\n").find((entry) => entry.startsWith("RESULT "));
   assert.ok(line, `child printed no RESULT line: ${child.stdout}\n${child.stderr}`);
-  return JSON.parse(line.slice("RESULT ".length));
+  return { ...JSON.parse(line.slice("RESULT ".length)), stderr: child.stderr };
 }
 
 const UUID_SUFFIX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -301,4 +300,90 @@ test("lcp-memory-lf: an existing repo converges once and stays put", (t) => {
   assert.equal(out.commitsAfterRerun, "2", "idempotent: no second commit");
   assert.equal(out.ownAttributes, "*.md text\n");
   assert.equal(out.ownCommits, "1");
+});
+
+test("lcp-memory-lf: a partial policy still normalizes new text and preserves explicit file rules", (t) => {
+  if (!deployedBundleOrSkip(t)) return;
+  const out = runChild(t, `
+    const dir = join(workDir, "partial");
+    fs.mkdirSync(dir);
+    git(dir, "init", "-q");
+    const attrs = "binary.md -text\\nmanual.md text eol=crlf\\n";
+    fs.writeFileSync(join(dir, ".gitattributes"), attrs);
+    git(dir, "add", ".gitattributes");
+    git(dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "seed");
+    const head = git(dir, "rev-parse", "HEAD");
+    await bundle.prepareLocalOnlyMemoryRepoForGitOps(dir, ${AUTHOR});
+    await bundle.prepareLocalOnlyMemoryRepoForGitOps(dir, ${AUTHOR});
+    out.sameHead = git(dir, "rev-parse", "HEAD") === head;
+    out.unchanged = fs.readFileSync(join(dir, ".gitattributes"), "utf8") === attrs;
+    out.status = git(dir, "status", "--porcelain");
+    for (const name of ["plain.md", "binary.md", "manual.md"]) fs.writeFileSync(join(dir, name), "one\\r\\ntwo\\r\\n");
+    git(dir, "add", "plain.md", "binary.md", "manual.md");
+    const staged = name => execFileSync("git", ["show", ":" + name], { cwd: dir, encoding: "utf8" });
+    out.plain = staged("plain.md");
+    out.binary = staged("binary.md");
+    git(dir, "checkout-index", "--force", "manual.md");
+    out.manual = fs.readFileSync(join(dir, "manual.md"), "utf8");
+  `);
+  assert.equal(out.sameHead, true);
+  assert.equal(out.unchanged, true);
+  assert.equal(out.status, "");
+  assert.equal(out.plain, "one\ntwo\n");
+  assert.equal(out.binary, "one\r\ntwo\r\n");
+  assert.equal(out.manual, "one\r\ntwo\r\n");
+});
+
+test("lcp-memory-lf: keep local choices and never commit an untracked policy", (t) => {
+  if (!deployedBundleOrSkip(t)) return;
+  const out = runChild(t, `
+    for (const choice of ["false", "true", "input"]) {
+      const dir = join(workDir, choice);
+      fs.mkdirSync(dir);
+      git(dir, "init", "-q");
+      git(dir, "config", "--local", "core.autocrlf", choice);
+      git(dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "seed");
+      fs.writeFileSync(join(dir, ".gitattributes"), "notes.txt text\\n");
+      await bundle.prepareLocalOnlyMemoryRepoForGitOps(dir, ${AUTHOR});
+      out[choice] = {
+        config: git(dir, "config", "--local", "--get", "core.autocrlf"),
+        status: git(dir, "status", "--porcelain"),
+        commits: git(dir, "rev-list", "--count", "HEAD"),
+      };
+    }
+  `);
+  for (const choice of ["false", "true", "input"]) {
+    assert.deepEqual(out[choice], { config: choice, status: "?? .gitattributes", commits: "1" });
+  }
+});
+
+test("lcp-memory-lf: a local deletion of a tracked policy stays local", (t) => {
+  if (!deployedBundleOrSkip(t)) return;
+  const out = runChild(t, `
+    const dir = join(workDir, "deleted");
+    fs.mkdirSync(dir);
+    git(dir, "init", "-q");
+    fs.writeFileSync(join(dir, ".gitattributes"), "*.md -text\\n");
+    git(dir, "add", ".gitattributes");
+    git(dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "seed");
+    fs.unlinkSync(join(dir, ".gitattributes"));
+    await bundle.prepareLocalOnlyMemoryRepoForGitOps(dir, ${AUTHOR});
+    out.exists = fs.existsSync(join(dir, ".gitattributes"));
+    out.attributes = git(dir, "show", "HEAD:.gitattributes");
+    out.commits = git(dir, "rev-list", "--count", "HEAD");
+  `);
+  assert.equal(out.exists, false);
+  assert.equal(out.attributes, "*.md -text");
+  assert.equal(out.commits, "1");
+});
+
+test("lcp-memory-lf: a failed preparation emits a path-free warning without blocking its caller", (t) => {
+  if (!deployedBundleOrSkip(t)) return;
+  const out = runChild(t, `
+    await bundle.__lcpEnsureMemoryLineEndings(join(workDir, "missing-repo"), ${AUTHOR});
+    out.continued = true;
+  `);
+  assert.equal(out.continued, true);
+  const warnings = out.stderr.split("\n").filter((line: string) => line.startsWith("[lcp-memory-lf]"));
+  assert.deepEqual(warnings, ["[lcp-memory-lf] WARN: could not normalize memory line endings"]);
 });

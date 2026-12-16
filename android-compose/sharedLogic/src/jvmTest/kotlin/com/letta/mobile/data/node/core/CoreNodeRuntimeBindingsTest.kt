@@ -5,11 +5,17 @@ import com.letta.mobile.data.node.core.runtime.CoreNodeRuntimeBindings
 import com.letta.mobile.core.ffi.ModelProfileBinding
 import com.letta.mobile.core.ffi.RuntimeInfo
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
+import com.letta.mobile.data.runtime.host.LocalAppServerLaunch
 import com.letta.mobile.data.runtime.host.LocalAppServerLauncher
+import com.letta.mobile.data.runtime.host.LocalAppServerProcess
 import java.io.File
 import java.nio.file.Path
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.io.TempDir
@@ -86,6 +92,67 @@ class CoreNodeRuntimeBindingsTest {
         val profiles = bindings.create().localBindings?.invoke()?.modelProfiles
         assertEquals(listOf(ModelProfileBinding("profile/main", "local/m")), profiles)
     }
+
+    @Test
+    fun runningChildPathsTakePrecedenceWithoutRewritingOperatorFiles() = runTest {
+        val active = root.resolve("active").toFile().apply { mkdirs() }
+        val catalog = File(active, "catalog.json").apply {
+            writeText("""{"main": {"name":"Main","contextWindow":32768,"input":["text","image"]}}""")
+        }
+        val bindings = File(active, "local.json").apply {
+            writeText("""{"main": {"handle":"local/m","model_settings":{"context_window_limit":4096}}}""")
+        }
+        val pending = root.resolve("pending").toFile().apply { mkdirs() }
+        val nextCatalog = File(pending, "next-catalog.json").apply { writeText("""{"next":{}}""") }
+        val nextBindings = File(pending, "next-local.json").apply { writeText("""{"next":{"handle":"local/n"}}""") }
+        val originals = listOf(catalog, bindings, nextCatalog, nextBindings).associateWith { it.readBytes() }
+        val child = LocalAppServerLaunch(
+            command = listOf("fake"),
+            backendDir = root.resolve("backend").toString(),
+            workingDirectory = active.path,
+            environment = mapOf(
+                RuntimeModelProfiles.CATALOG_ENV to catalog.name,
+                RuntimeModelProfiles.BINDINGS_ENV to bindings.name,
+            ),
+        )
+        val preferences = mapOf(
+            RuntimeModelProfiles.CATALOG_ENV to nextCatalog.name,
+            RuntimeModelProfiles.BINDINGS_ENV to nextBindings.name,
+        )
+
+        fakeAppServer(child).use { server ->
+            val configured = object : Bindings(server, null, File(child.backendDir), preferences) {
+                override fun launchWorkingDirectory(): File = pending
+            }
+            val runtime = configured.create()
+            assertEquals(listOf("profile/next"), runtime.host.info().models)
+            server.acquire().use {
+                assertEquals(listOf("profile/main"), runtime.host.info().models)
+                val expected = ModelProfileBinding("profile/main", "local/m")
+                assertEquals(listOf(expected), runtime.localBindings?.invoke()?.modelProfiles)
+            }
+        }
+        originals.forEach { (file, bytes) -> assertContentEquals(bytes, file.readBytes(), file.name) }
+    }
+
+    private fun TestScope.fakeAppServer(child: LocalAppServerLaunch) = LocalAppServerHost(
+        launcher = LocalAppServerLauncher { _, _, _ ->
+            object : LocalAppServerProcess {
+                private val exit = CompletableDeferred<Int?>()
+                override val stdout = flowOf("Listening on ws://127.0.0.1:40123")
+                override val stderr = emptyFlow<String>()
+                override val isAlive: Boolean get() = !exit.isCompleted
+                override suspend fun awaitExit(): Int? = exit.await()
+                override fun kill() {
+                    exit.complete(0)
+                }
+            }
+        },
+        launch = { child },
+        readyz = { true },
+        scope = backgroundScope,
+        newToken = { "fixture-token" },
+    )
 
     @Test
     fun aLoaderReadsItsOwnStatusOnEveryQueryEvenWhenThePackageShipsAStaleSummary() = runTest {
