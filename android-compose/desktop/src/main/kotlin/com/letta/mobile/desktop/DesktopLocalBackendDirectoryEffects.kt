@@ -59,49 +59,38 @@ internal fun rememberDesktopLocalBackendDirectoryState(
         )
     }
 
-    val actions = remember(scope, secureSettingsStore) {
+    fun changeDirectory(path: String?) {
+        if (state.isSaving) return
+        state = state.copy(isSaving = true, message = null, isError = false)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                if (path != null) DesktopLocalBackendDirectorySettings.save(secureSettingsStore, path)
+                else DesktopLocalBackendDirectorySettings.resetToDefault(secureSettingsStore)
+            }
+            when (result) {
+                is LocalBackendDirectoryValidation.Result.Valid -> {
+                    state = state.copy(
+                        currentPath = path?.trim(),
+                        isSaving = false,
+                        message = if (path == null) "Reset to default. Restarting the bundled runtime…"
+                        else "Saved. Restarting the bundled runtime…",
+                    )
+                    onSaved()
+                }
+                is LocalBackendDirectoryValidation.Result.Invalid ->
+                    state = state.copy(isSaving = false, message = result.reason, isError = true)
+            }
+        }
+    }
+
+    val actions = remember(scope, secureSettingsStore, onSaved) {
         DesktopLocalBackendDirectoryActions(
             onLoad = {
                 val stored = DesktopLocalBackendDirectorySettings.readStoredPath(secureSettingsStore)
                 state = state.copy(currentPath = stored)
             },
-            onChangeDirectory = { path ->
-                scope.launch {
-                    state = state.copy(isSaving = true, message = null, isError = false)
-                    val result = withContext(Dispatchers.IO) {
-                        DesktopLocalBackendDirectorySettings.save(secureSettingsStore, path)
-                    }
-                    when (result) {
-                        is LocalBackendDirectoryValidation.Result.Valid -> {
-                            state = state.copy(
-                                currentPath = path.trim(),
-                                isSaving = false,
-                                message = "Saved. Restarting the bundled runtime…",
-                                isError = false,
-                            )
-                            onSaved()
-                        }
-                        is LocalBackendDirectoryValidation.Result.Invalid -> {
-                            state = state.copy(isSaving = false, message = result.reason, isError = true)
-                        }
-                    }
-                }
-            },
-            onResetToDefault = {
-                scope.launch {
-                    state = state.copy(isSaving = true, message = null, isError = false)
-                    withContext(Dispatchers.IO) {
-                        DesktopLocalBackendDirectorySettings.resetToDefault(secureSettingsStore)
-                    }
-                    state = state.copy(
-                        currentPath = null,
-                        isSaving = false,
-                        message = "Reset to default. Restarting the bundled runtime…",
-                        isError = false,
-                    )
-                    onSaved()
-                }
-            },
+            onChangeDirectory = { changeDirectory(it) },
+            onResetToDefault = { changeDirectory(null) },
         )
     }
 
