@@ -127,6 +127,14 @@ class PairingFlow(
     private var attempt = 0
 
     /**
+     * True while the accepted host is being saved. The host has already recorded this device, and
+     * a save cannot be undone half-way, so the save is the commit point: cancelling or changing the
+     * nearby selection then must not show [PairingState.Idle] or let a new code in while the old
+     * host still becomes saved, active and [PairingState.Paired].
+     */
+    private var committing = false
+
+    /**
      * Handle one scanned/opened/pasted value: parse and check expiry locally, then
      * stop at [PairingState.ConfirmHost]. Ignored while a code is being confirmed
      * or verified.
@@ -162,8 +170,12 @@ class PairingFlow(
         return verify()
     }
 
-    /** "Cancel" on the trust prompt or while verifying: nothing is saved, the code is dropped. */
+    /**
+     * "Cancel" on the trust prompt or while verifying: nothing is saved, the code is dropped.
+     * Ignored once the host accepted and its save began; that attempt ends as Paired or SAVE_FAILED.
+     */
     fun cancel() {
+        if (committing) return
         attempt++
         candidate = null
         _state.value = PairingState.Idle
@@ -198,6 +210,7 @@ class PairingFlow(
     }
 
     private suspend fun persist(outcome: RedeemOutcome.Paired): PairingState = try {
+        committing = true
         store.saveAndActivate(outcome.host)
         candidate = null
         PairingState.Paired(outcome.host, outcome.alreadyPaired, deviceName).also { _state.value = it }
@@ -205,6 +218,8 @@ class PairingFlow(
         throw cancelled
     } catch (_: Exception) {
         fail(PairingError.SAVE_FAILED)
+    } finally {
+        committing = false
     }
 
     private fun fail(error: PairingError, retryable: Boolean = false): PairingState {
