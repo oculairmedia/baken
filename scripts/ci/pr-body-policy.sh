@@ -9,16 +9,24 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-cd "$ROOT"
-
-if ! git rev-parse --verify -q "${BASE_SHA}^{commit}" >/dev/null; then
-  git fetch --no-tags origin "${BASE_REF}:refs/remotes/origin/${BASE_REF}" 2>/dev/null \
-    || git fetch --no-tags origin "${BASE_REF}"
+if (( $# )); then
+  if [[ $1 != --body-file || $# -lt 2 || $# -gt 3 ]]; then
+    echo 'Usage: pr-body-policy.sh --body-file DRAFT [BASE_REF]' >&2
+    exit 2
+  fi
+  PR_BODY="$(cat -- "$2")"
+  unset PR_AUTHOR
+  cd "$ROOT"
+  BASE_SHA="$(git merge-base HEAD "${3:-origin/main}")"
+else
+  cd "$ROOT"
+  if ! git rev-parse --verify -q "${BASE_SHA}^{commit}" >/dev/null; then
+    git fetch --no-tags origin "${BASE_REF}:refs/remotes/origin/${BASE_REF}" 2>/dev/null \
+      || git fetch --no-tags origin "${BASE_REF}"
+  fi
+  # A failed read must not look like an empty (or stale) description.
+  PR_BODY="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.body // ""')"
 fi
-
-# errexit makes a failed read fail the job: a missing token, rate limit or outage must never
-# look like an empty (or stale) description.
-PR_BODY="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.body // ""')"
 export PR_BODY
 # The live read is authoritative, including when it is empty: every guard falls back to the
 # triggering event's (possibly stale) body when PR_BODY is empty, so the event is hidden from them.

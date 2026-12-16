@@ -314,6 +314,8 @@ jobs:
           bash scripts/tests/download-with-retry-test.sh
           # A stale mingw_x64 API dump is otherwise seen only by the Windows runner.
           bash scripts/ci/api-dump-mirror-check.sh
+          python3 -m unittest discover -s scripts/tests -p test_invisible_chars.py -v
+          python3 scripts/ci/check-invisible-chars.py
 
       # letta-mobile-2frn5: the desktop packaging script contracts self-test on
       # every PR. They used to ride desktop.yml's pull_request runs, which no

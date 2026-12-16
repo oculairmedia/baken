@@ -242,6 +242,10 @@ for the local no-Gradle gates (which do not replace the JVM conformance run).
 
 ## Pre-push PR readiness
 
+Before opening a PR, lint the draft description against your committed changes with
+`bash scripts/ci/pr-body-policy.sh --body-file /path/to/draft [base-ref]` (default `origin/main`).
+This runs the shared-search, bundle-budget and test-change checks offline. CI still reads the live description.
+
 CI takes ~20 minutes per iteration, and the most common reason PRs loop through 2–4 review rounds is *avoidable* mechanical debt: stale-base phantom rollbacks, unused imports that detekt flags on every PR, and concurrent-collection defaults that sharedLogic transport code is expected to apply on first commit. **Before opening a PR, run the readiness checklist in [`AGENTS.md`](AGENTS.md)** — scope audit, sensitive-path grep, stale-base detection, mechanical-debt preflight. Catching these at dev cost saves a full CI cycle.
 
 ## Required vs advisory CI

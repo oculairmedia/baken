@@ -481,6 +481,16 @@ run_body_policy() {  # $1 = fake gh stdout, $2 = fake gh exit code
 run_body_policy 'Shared implementation searched: android-compose/sharedUI/' 0 >/dev/null || fail 'pr-body-policy.sh rejected a valid live body'
 if run_body_policy '' 0 >/dev/null; then fail 'pr-body-policy.sh fell back to the event payload on an empty live body'; fi
 if run_body_policy 'Shared implementation searched: android-compose/sharedUI/' 1 >/dev/null; then fail 'pr-body-policy.sh passed although the gh api read failed'; fi
+
+# Local drafts must use the same guards, without fetching a PR or inheriting a stale event.
+check_draft() {
+  PATH="$body_repo/bin:$PATH" GITHUB_EVENT_PATH="$body_repo/event/event.json" \
+    bash "$SOURCE_ROOT/scripts/ci/pr-body-policy.sh" --body-file "$body_repo/draft" HEAD 2>&1
+}
+printf 'Shared implementation searched: android-compose/sharedUI/\n' >"$body_repo/draft"
+out="$(check_draft)" || fail "valid local PR draft rejected: $out"
+: >"$body_repo/draft"
+if check_draft >/dev/null; then fail 'empty draft accepted'; fi
 # A body edit must not start (or cancel) the heavy Android graph, and a main run must never be cancelled.
 assert_not_contains "$pr_triggers" 'edited'
 assert_contains "$pr_triggers" 'types: [opened, synchronize, reopened]'
@@ -555,6 +565,7 @@ assert_contains "$test_job" 'scripts/tests/apt-install-retry-test.sh'
 assert_contains "$test_job" 'scripts/tests/download-with-retry-test.sh'
 # The Linux job must catch a stale mingw API dump: only api-contract-windows regenerates it.
 assert_contains "$test_job" 'bash scripts/ci/api-dump-mirror-check.sh'
+assert_contains "$test_job" 'python3 scripts/ci/check-invisible-chars.py'
 # Workspace-rooted: these jobs default to working-directory android-compose, where a relative
 # scripts/ path does not exist (the first version of this step failed with "No such file").
 # The desktop-prerequisite install itself moved to shared-ui-desktop-tests with :desktop:test.
@@ -1155,6 +1166,27 @@ cp "$SOURCE_ROOT/scripts/ci/check-kdoc-hygiene.py" "$repo/scripts/ci/"
 cp "$SOURCE_ROOT/scripts/ci/check-kmp-common-leaks.py" "$repo/scripts/ci/"
 cp "$SOURCE_ROOT/scripts/ci/check-api-package-coverage.py" "$repo/scripts/ci/"
 cp "$SOURCE_ROOT/scripts/ci/api-dump-mirror-check.sh" "$repo/scripts/ci/"
+mirror_root="$TMP/mirror"
+linux="$mirror_root/example/api/linux_x64"
+windows="$mirror_root/example/api/mingw_x64"
+mkdir -p "$linux" "$windows"
+check_mirror() {
+  API_DUMP_ROOT="$mirror_root" bash "$SOURCE_ROOT/scripts/ci/api-dump-mirror-check.sh" 2>&1
+}
+printf '// Targets: [linuxX64.hostNative, wasmJs]\nclass Example\n' >"$linux/example.klib.api"
+sed 's/linuxX64/mingwX64/' "$linux/example.klib.api" >"$windows/example.klib.api"
+out="$(check_mirror)" || fail "valid platform-specific targets rejected: $out"
+printf '// Targets: [wasmJs]\nclass Example\n' >"$windows/example.klib.api"
+if check_mirror >/dev/null; then fail 'missing native target accepted'; fi
+cp "$linux/example.klib.api" "$windows/example.klib.api"
+if check_mirror >/dev/null; then fail 'Linux target copied into Windows dump accepted'; fi
+sed 's/linuxX64/mingwX64/' "$linux/example.klib.api" >"$windows/example.klib.api"
+printf 'class Extra\n' >"$windows/extra.api"
+if check_mirror >/dev/null; then fail 'Windows-only stale dump accepted'; fi
+mv "$windows" "$mirror_root/removed"
+mkdir -p "$mirror_root/other/api/"{linux_x64,mingw_x64}
+printf 'class Other\n' | tee "$mirror_root/other/api/linux_x64/other.api" >"$mirror_root/other/api/mingw_x64/other.api"
+if check_mirror >/dev/null; then fail 'missing Windows directory hidden by unrelated valid pair'; fi
 # Isolate path selection from the unrelated fixture's lack of production baselines.
 # Dedicated generator/parity tests exercise the real checkers separately.
 mkdir -p "$repo/scripts/docs" "$repo/scripts/appserver"

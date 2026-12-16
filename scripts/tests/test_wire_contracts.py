@@ -44,6 +44,14 @@ class WireContractsTest(unittest.TestCase):
         (self.root / self.module.SPECS / "conversation-lanes-v1.md").write_text("# prose contract\n")
         self.assertEqual(1, len(self.module.contracts(self.root)))
 
+    def test_versioned_fixture_beside_index_cannot_silently_escape_validation(self):
+        self.pair()
+        directory = self.root / self.module.SPECS
+        (directory / "nearby-join-request-v1.md").write_text("# Nearby Join\n")
+        (directory / "nearby-join-request-v1.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError, "nearby-join-request-v1.json"):
+            self.module.contracts(self.root)
+
     def test_object_verbs_fixture_is_not_admin_rpc_coverage(self):
         self.pair()
         fixture = self.root / self.module.FIXTURES / "object-verbs/v1.json"

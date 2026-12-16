@@ -59,6 +59,9 @@ def previous_baseline(root, diff_base):
 
 
 def contracts(root):
+    for fixture in sorted((root / SPECS).glob("*-v[0-9]*.json")):
+        raise ValueError(f"{fixture}: misplaced fixture; use {FIXTURES}/<method>/ for RPCs "
+                         "or a protocol subdirectory for non-RPC contracts")
     # Only <method>/<name>-vN.md files are RPC specs; prose contracts (for example
     # conversation-lanes-v1.md) and the generated README.md sit directly in SPECS.
     specs = rpc_specs(root)
