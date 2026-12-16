@@ -104,15 +104,23 @@ class ShellAgentLibraryTest {
     }
 
     @Test
-    fun collapsedOverflowKeepsPinsFirstAndCapsEvenWhenPinsOverflow() {
+    fun collapsedOverflowKeepsEveryPinOutsideTheRecentCap() {
         val roster = (0 until 12).map { index ->
             "agent-$index" to "Agent ${index.toString().padStart(2, '0')}"
         }
         val pinned = (0..9).mapTo(mutableSetOf()) { "agent-$it" }
         val entries = collapsedRailEntries(roster, ShellRailFocus(pinnedAgentIds = pinned))
 
-        assertEquals(8, entries.size)
-        assertEquals((0..7).map { "Agent ${it.toString().padStart(2, '0')}" }, entries.map { it.name })
-        assertEquals(true, entries.all { it.pinned })
+        assertEquals(12, entries.size)
+        assertEquals((0..11).map { "Agent ${it.toString().padStart(2, '0')}" }, entries.map { it.name })
+        assertEquals(true, entries.take(10).all { it.pinned })
+    }
+
+    @Test
+    fun pinnedAgentsRemainDistinctAndVisibleWhenFocused() {
+        val roster = listOf("a" to "Scout", "b" to "Scout", "c" to "Scout")
+        val entries = collapsedRailEntries(roster, ShellRailFocus(selectedAgentId = "a", pinnedAgentIds = setOf("a", "b")))
+        assertEquals(listOf("a", "b", "c"), entries.map { it.agentId })
+        assertEquals(3, entries.map { it.key }.distinct().size)
     }
 }

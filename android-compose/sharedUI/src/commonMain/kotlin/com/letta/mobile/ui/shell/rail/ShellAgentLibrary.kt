@@ -86,9 +86,14 @@ fun ShellLibraryRail(state: ShellLibraryRailState, actions: ShellAgentRailAction
 }
 
 /** The collapsed rail's bounded recents, in the same pinned/activity order as the full roster. */
-internal fun collapsedRailEntries(agents: List<Pair<String, String>>, focus: ShellRailFocus): List<ShellRailEntry> =
-    ShellRailMapping.entries(ShellRailMapping.groups(agents, focus.selectedAgentId), focus)
-        .take(RecentAgentsPolicy.DEFAULT_MAX_AGENTS)
+internal fun collapsedRailEntries(agents: List<Pair<String, String>>, focus: ShellRailFocus): List<ShellRailEntry> {
+    val pinned = agents.filter { it.first in focus.pinnedAgentIds }
+    val groups = pinned.map { (id, name) -> AgentRailGroup(name, listOf(id)) }
+    val pinnedEntries = ShellRailMapping.entries(groups, focus).map { it.copy(key = "pinned-${it.agentId}") }
+    val recent = agents.filterNot { it.first in focus.pinnedAgentIds }
+    val recentEntries = ShellRailMapping.entries(ShellRailMapping.groups(recent, focus.selectedAgentId), focus)
+    return pinnedEntries + recentEntries.take(RecentAgentsPolicy.DEFAULT_MAX_AGENTS)
+}
 
 /**
  * The expanded rail ("Your Library"): agents grouped into spaces derived from their names, each

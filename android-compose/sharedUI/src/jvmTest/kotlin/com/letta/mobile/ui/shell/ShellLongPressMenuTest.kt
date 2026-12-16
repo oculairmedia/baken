@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.longClick
@@ -124,6 +127,30 @@ class ShellLongPressMenuTest {
         onNodeWithTag(ShellAgentRailTags.orb("Alpha")).performTouchInput { longClick() }
         onNodeWithText("Agent settings").performClick()
         assertEquals(listOf("pin:a1:false", "settings:a1"), events)
+    }
+
+    @Test
+    fun pinAndUnpinAnOrbShowsAndRemovesTheDivider() = runComposeUiTest {
+        var pinned by mutableStateOf(false)
+        setContent {
+            val entries = ShellRailMapping.entries(
+                ShellRailMapping.groups(listOf("a1" to "Alpha", "a2" to "Beta"), selectedAgentId = null),
+                ShellRailFocus(pinnedAgentIds = if (pinned) setOf("a1") else emptySet()),
+            )
+            MaterialTheme {
+                ShellAgentRail(
+                    state = ShellAgentRailState(entries),
+                    actions = ShellAgentRailActions(onAgentPinnedChange = { _, value -> pinned = value }),
+                )
+            }
+        }
+        onNodeWithTag(ShellAgentRailTags.PIN_DIVIDER).assertDoesNotExist()
+        onNodeWithTag(ShellAgentRailTags.orb("Alpha")).performTouchInput { longClick() }
+        onNodeWithText("Pin agent").performClick()
+        onNodeWithTag(ShellAgentRailTags.PIN_DIVIDER).assertExists()
+        onNodeWithTag(ShellAgentRailTags.orb("Alpha")).performTouchInput { longClick() }
+        onNodeWithText("Unpin agent").performClick()
+        onNodeWithTag(ShellAgentRailTags.PIN_DIVIDER).assertDoesNotExist()
     }
 
     @Composable
