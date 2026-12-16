@@ -28,6 +28,9 @@ import com.letta.mobile.data.pairing.PairedHostStore
 import com.letta.mobile.data.pairing.join.BrowserIdentityUnavailable
 import com.letta.mobile.data.pairing.join.browserDisplayName
 import com.letta.mobile.data.pairing.join.machine.BrowserJoin
+import com.letta.mobile.data.shell.ShellDestination
+import com.letta.mobile.data.shell.ShellSettingsSection
+import com.letta.mobile.data.shell.ShellWorkspaceNavigator
 import com.letta.mobile.qr.PortableQrEncoder
 import com.letta.mobile.ui.pairing.BrowserJoinActions
 import com.letta.mobile.ui.pairing.BrowserJoinCard
@@ -46,10 +49,19 @@ interface BrowserSignInBinding {
 
 /** Show browser sign-in before the workspace until a host is paired or a pairing link is requested. */
 @Composable
-fun BrowserSignInGate(serverUrl: String, hosts: PairedHostStore, binding: BrowserSignInBinding, workspace: @Composable () -> Unit) {
+fun BrowserSignInGate(
+    serverUrl: String,
+    hosts: PairedHostStore,
+    binding: BrowserSignInBinding,
+    navigator: ShellWorkspaceNavigator,
+    workspace: @Composable () -> Unit,
+) {
     var pairingByLink by remember { mutableStateOf(false) }
     if (!isIrohBackendUrl(serverUrl) && !pairingByLink) {
-        BrowserSignInPage(hosts, binding, onUseLink = { pairingByLink = true })
+        BrowserSignInPage(hosts, binding, onUseLink = {
+            pairingByLink = true
+            navigator.navigate(ShellDestination.Settings(ShellSettingsSection.Pairing))
+        })
     } else {
         workspace()
     }

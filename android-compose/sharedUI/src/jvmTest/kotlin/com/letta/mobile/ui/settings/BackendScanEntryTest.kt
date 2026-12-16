@@ -4,6 +4,7 @@ package com.letta.mobile.ui.settings
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import com.letta.mobile.data.model.LettaConfig
@@ -29,6 +30,22 @@ class BackendScanEntryTest {
     fun noScannerMeansNoScanRow() = runComposeUiTest {
         val actions = BackendSettingsActions(onConfigSaved = {})
         setContent { MaterialTheme { BackendSettingsSection(BackendFormState(local, BackendSettingsForm.of(local)) {}, actions) } }
+        onNodeWithTag(scanRow).assertDoesNotExist()
+    }
+
+    @Test
+    fun pasteFallbackStillNamesConnectThisDeviceWithoutScanner() = runComposeUiTest {
+        val actions = BackendSettingsActions(onConfigSaved = {})
+        setContent {
+            MaterialTheme {
+                BackendSettingsSection(
+                    BackendFormState(local, BackendSettingsForm.of(local)) {},
+                    actions,
+                    presentation = SettingsConnectionPresentation.NoActiveNoSaved,
+                )
+            }
+        }
+        onNodeWithText("Connect this device").assertExists()
         onNodeWithTag(scanRow).assertDoesNotExist()
     }
 

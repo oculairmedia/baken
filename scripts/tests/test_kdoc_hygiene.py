@@ -57,6 +57,27 @@ class Api
         with self.assertRaisesRegex(ValueError, "Unterminated"):
             list(hygiene.kdoc_blocks("/** unfinished"))
 
+    def test_both_mdns_production_roots_are_checked_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            build = root / "android-compose"
+            build.mkdir()
+            (build / "build.gradle.kts").write_text('dependencies { add("dokka", project(":contract")) }', encoding="utf-8")
+            module = build / "contract"
+            (module / "build.gradle.kts").parent.mkdir(parents=True)
+            (module / "build.gradle.kts").write_text(
+                'kotlin.srcDir("src/mdnsMain/kotlin")\n'
+                'kotlin.srcDir("src/mdnsOff/kotlin")\n'
+                'kotlin.srcDir("src/mdnsTest/kotlin")', encoding="utf-8")
+            for source in ("mdnsMain", "mdnsOff", "mdnsTest"):
+                path = module / "src" / source / "kotlin" / "Api.kt"
+                path.parent.mkdir(parents=True)
+                path.write_text("package example\n/** letta-mobile-abcde */\nclass Api\n", encoding="utf-8")
+            errors = hygiene.check(root)
+            self.assertEqual(2, len(errors))
+            self.assertIn("mdnsMain", str(errors))
+            self.assertIn("mdnsOff", str(errors))
+
     def test_new_production_kdoc_fails_but_test_sources_do_not(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

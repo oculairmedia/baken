@@ -1,6 +1,7 @@
 package com.letta.mobile.data.pairing
 
 import kotlinx.coroutines.CancellationException
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +28,9 @@ enum class PairingError {
 
     /** Paired, but the host could not be saved on this device. */
     SAVE_FAILED,
+
+    /** The invite is for a different device than the one selected in the nearby list. */
+    SELECTION_MISMATCH,
 }
 
 /** A host this device is paired with; [serverUrl] is what the session layer dials. */
@@ -111,9 +115,24 @@ class PairingFlow(
 
     /** The parsed invite awaiting confirmation, or kept for a retry after an unreachable host. */
     private var candidate: ScannedInvite? = null
+    private var expectedHost: TransportPeerId? = null
+
+    /** Pin the selected identity independently of the scan. A new selection invalidates a prior prompt or retry. */
+    fun expectNearbyHost(peer: TransportPeerId?) {
+        if (expectedHost != peer) cancel()
+        expectedHost = peer
+    }
 
     /** Bumped by every confirm/cancel so a cancelled verification cannot persist late. */
     private var attempt = 0
+
+    /**
+     * True while the accepted host is being saved. The host has already recorded this device, and
+     * a save cannot be undone half-way, so the save is the commit point: cancelling or changing the
+     * nearby selection then must not show [PairingState.Idle] or let a new code in while the old
+     * host still becomes saved, active and [PairingState.Paired].
+     */
+    private var committing = false
 
     /**
      * Handle one scanned/opened/pasted value: parse and check expiry locally, then
@@ -127,9 +146,15 @@ class PairingFlow(
             is ParsedInvite.Invalid -> return fail(parsed.error.toPairingError())
             is ParsedInvite.Valid -> parsed.invite
         }
-        if (isExpired(invite)) return fail(PairingError.EXPIRED)
-        candidate = invite
-        return PairingState.ConfirmHost(invite.nodeId, invite.expiresAtMs).also { _state.value = it }
+        val expected = expectedHost
+        return when {
+            expected != null && !invite.nodeId.equals(expected.value, ignoreCase = true) -> fail(PairingError.SELECTION_MISMATCH)
+            isExpired(invite) -> fail(PairingError.EXPIRED)
+            else -> {
+                candidate = invite
+                PairingState.ConfirmHost(invite.nodeId, invite.expiresAtMs).also { _state.value = it }
+            }
+        }
     }
 
     /** "Connect": dial the confirmed host and redeem. No-op unless a host is awaiting confirmation. */
@@ -145,8 +170,12 @@ class PairingFlow(
         return verify()
     }
 
-    /** "Cancel" on the trust prompt or while verifying: nothing is saved, the code is dropped. */
+    /**
+     * "Cancel" on the trust prompt or while verifying: nothing is saved, the code is dropped.
+     * Ignored once the host accepted and its save began; that attempt ends as Paired or SAVE_FAILED.
+     */
     fun cancel() {
+        if (committing) return
         attempt++
         candidate = null
         _state.value = PairingState.Idle
@@ -181,6 +210,7 @@ class PairingFlow(
     }
 
     private suspend fun persist(outcome: RedeemOutcome.Paired): PairingState = try {
+        committing = true
         store.saveAndActivate(outcome.host)
         candidate = null
         PairingState.Paired(outcome.host, outcome.alreadyPaired, deviceName).also { _state.value = it }
@@ -188,6 +218,8 @@ class PairingFlow(
         throw cancelled
     } catch (_: Exception) {
         fail(PairingError.SAVE_FAILED)
+    } finally {
+        committing = false
     }
 
     private fun fail(error: PairingError, retryable: Boolean = false): PairingState {
