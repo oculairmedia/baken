@@ -5,7 +5,7 @@
 // side wraps as a Skia image. The GPU renderer is the point: feathering (soft glow, blur) only
 // exists there - Skia- and Canvas2D-backed Rive renderers silently drop it.
 //
-// Windows adds rive_bridge_render_pipelined for live frame loops: the readback is deferred one
+// Both platforms export rive_bridge_render_pipelined for live loops: readback is deferred one
 // render through two staging slots, so the GPU pipeline is not stalled on this frame's copy.
 // rive_bridge_render keeps this frame's pixels, for still captures and older DLLs.
 //
@@ -514,7 +514,6 @@ RIVE_BRIDGE_EXPORT int rive_bridge_render(RiveBridge* bridge, int width, int hei
     return read_pixels(bridge, width, height, rgbaOut);
 }
 
-#ifdef _WIN32
 // The pipelined readback for a live frame loop. The frame just drawn is copied into one of the two
 // staging slots and the pixels handed back are the PREVIOUS render's: its copy completed a whole
 // frame ago, so the Map returns without waiting on the GPU, where the synchronous rive_bridge_render
@@ -533,6 +532,7 @@ RIVE_BRIDGE_EXPORT int rive_bridge_render_pipelined(RiveBridge* bridge, int widt
         return drawn;
 
     RenderContext* renderContext = bridge->shared->renderContext.get();
+#ifdef _WIN32
     ID3D11DeviceContext* gpuContext = bridge->shared->gpuContext.Get();
     bridge->renderTarget->setTargetTexture(bridge->drawTexture);
     renderContext->flush({.renderTarget = bridge->renderTarget.get()});
@@ -553,8 +553,11 @@ RIVE_BRIDGE_EXPORT int rive_bridge_render_pipelined(RiveBridge* bridge, int widt
     }
     gpuContext->Unmap(bridge->pipelineTexture[read].Get(), 0);
     return 0;
-}
+#else
+    renderContext->flush({.renderTarget = bridge->target.renderTarget.get()});
+    return bridge->target.read(rgbaOut, true) ? 0 : 2;
 #endif
+}
 
 // Pointer events arrive in surface pixels; the state machine hit-tests in artboard space.
 static Vec2D to_artboard(RiveBridge* bridge, float x, float y)

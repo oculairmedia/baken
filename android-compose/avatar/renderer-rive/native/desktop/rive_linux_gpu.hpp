@@ -204,12 +204,17 @@ struct LinuxTarget
 {
     rive::rcp<rive::gpu::TextureRenderTargetGL> renderTarget;
     GLuint texture = 0;
+    GLuint pack[2] = {};
+    int pending = -1;
     uint32_t width = 0, height = 0;
 
     ~LinuxTarget() { reset(); }
 
     void reset()
     {
+        if (pack[0]) glDeleteBuffers(2, pack);
+        pack[0] = pack[1] = 0;
+        pending = -1;
         renderTarget = nullptr;
         if (texture) glDeleteTextures(1, &texture);
         texture = 0;
@@ -233,10 +238,13 @@ struct LinuxTarget
         return true;
     }
 
-    bool read(uint8_t* out)
+    bool read(uint8_t* out, bool pipeline = false)
     {
         renderTarget->bindDestinationFramebuffer(GL_READ_FRAMEBUFFER);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        if (pipeline) return readPrevious(out);
+        // A settled pose or still must never be followed by an older queued frame.
+        pending = -1;
         glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, out);
         if (glGetError() != GL_NO_ERROR) return false;
         // Rive's GL target is bottom-up; the existing JNA/Skia ABI is top-down premultiplied RGBA.
@@ -244,5 +252,45 @@ struct LinuxTarget
         for (uint32_t y = 0; y < height / 2; ++y)
             std::swap_ranges(out + y * stride, out + (y + 1) * stride, out + (height - 1 - y) * stride);
         return true;
+    }
+
+    bool readPrevious(uint8_t* out)
+    {
+        const size_t stride = size_t(width) * 4;
+        const size_t bytes = stride * height;
+        if (!pack[0])
+        {
+            glGenBuffers(2, pack);
+            for (GLuint slot : pack)
+            {
+                glBindBuffer(GL_PIXEL_PACK_BUFFER, slot);
+                glBufferData(GL_PIXEL_PACK_BUFFER, bytes, nullptr, GL_STREAM_READ);
+            }
+        }
+        const int write = pending == 0 ? 1 : 0;
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, pack[write]);
+        if (glGetError() == GL_NO_ERROR && pack[write])
+        {
+            glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            glFlush();
+            if (glGetError() == GL_NO_ERROR)
+            {
+                // Map the current copy only when priming; mapping synchronizes with its GPU write.
+                glBindBuffer(GL_PIXEL_PACK_BUFFER, pack[pending < 0 ? write : pending]);
+                auto pixels = static_cast<const uint8_t*>(
+                    glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, bytes, GL_MAP_READ_BIT));
+                if (pixels)
+                {
+                    for (size_t y = 0; y < height; ++y)
+                        std::memcpy(out + y * stride, pixels + (height - y - 1) * stride, stride);
+                    const bool valid = glUnmapBuffer(GL_PIXEL_PACK_BUFFER) == GL_TRUE;
+                    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+                    if (valid) { pending = write; return true; }
+                }
+            }
+        }
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        glGetError();
+        return read(out);
     }
 };

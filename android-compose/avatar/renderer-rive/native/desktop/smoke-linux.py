@@ -131,6 +131,7 @@ class SmokeScenes:
             'vm_set_color': (c.c_int, [c.c_void_p, c.c_char_p, c.c_uint32]),
             'vm_fire': (c.c_int, [c.c_void_p, c.c_char_p]),
         }
+        signatures['render_pipelined'] = signatures['render']
         for name, (result, args) in signatures.items():
             function = getattr(self.native, 'rive_bridge_' + name)
             function.restype, function.argtypes = result, args
@@ -149,6 +150,21 @@ class SmokeScenes:
         require(self.native.rive_bridge_vm_set_color(scene, b'color', 0xff7189e6) == 0, 'Missing identity color')
         require(self.native.rive_bridge_vm_set_enum(scene, b'state', b'idle') == 0, 'Missing state enum')
         return scene
+
+    def check_pipeline(self, scene):
+        def draw(width, color, live=True):
+            out = (c.c_ubyte * (width * 96 * 4))()
+            render = self.native.rive_bridge_render_pipelined if live else self.native.rive_bridge_render
+            require(render(scene, width, 96, color, out) == 0, 'Readback failed')
+            return bytes(out)
+
+        red, green, blue = 0xffff0000, 0xff00ff00, 0xff0000ff
+        first = draw(128, red)
+        require(first == draw(128, green), 'Second draw did not return first frame')
+        previous = draw(128, blue)
+        require(previous != first and previous == draw(128, green, False), 'Incorrect previous pixels')
+        require(draw(128, red) == first, 'Stale pixels after synchronous draw')
+        require(draw(80, blue) == draw(80, blue, False), 'Stale pixels after resize')
 
     def frame(self, scene, label, size=(192, 192), advance=1):
         width, height = size
@@ -192,6 +208,7 @@ def smoke(library, asset, output, require_hardware=False):
         print(('SOFTWARE GL' if software else 'HARDWARE GL') + ': ' + renderer, flush=True)
         require(not (require_hardware and software), 'Hardware rendering required; software GL is not a hardware pass')
         baseline = scenes.frame(first, 'idle', advance=30)
+        scenes.check_pipeline(first)
         require(scenes.native.rive_bridge_vm_set_enum(first, b'state', b'thinking') == 0, 'Missing state enum')
         thinking = scenes.frame(first, 'thinking', advance=20)
         require(thinking != baseline, 'State input did not change pixels')
