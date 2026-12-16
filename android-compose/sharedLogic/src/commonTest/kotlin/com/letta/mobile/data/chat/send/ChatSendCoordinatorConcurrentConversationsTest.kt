@@ -1023,6 +1023,22 @@ internal abstract class ChatSendCoordinatorConversationFixture {
             get() = activeChatTurn || activeChatTurnConversations.isNotEmpty()
         val sentTexts = mutableListOf<String>()
         val sentConversationIds = mutableListOf<String>()
+        var steeringOutcome: com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome? = null
+        var steeringStarted: CompletableDeferred<Unit>? = null
+        var steeringRelease: CompletableDeferred<Unit>? = null
+        val steered = mutableListOf<SteeredInput>()
+        data class SteeredInput(val conversationId: String, val text: String, val otid: String)
+        override suspend fun steerActiveTurn(
+            target: com.letta.mobile.data.transport.api.SteeringTarget,
+            text: String,
+            otid: String,
+        ): com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome? {
+            val outcome = steeringOutcome ?: return null
+            steered += SteeredInput(target.conversationId, text, otid)
+            steeringStarted?.complete(Unit)
+            steeringRelease?.await()
+            return outcome
+        }
         override suspend fun connect(baseShimUrl: String, token: String, deviceId: String, clientVersion: String) = Unit
         override fun send(
             agentId: String,
