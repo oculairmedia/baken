@@ -183,6 +183,16 @@ class VoiceModeController(
     private val mutableLiveWords = MutableStateFlow<LiveCallWords?>(null)
     val liveWords: StateFlow<LiveCallWords?> = mutableLiveWords.asStateFlow()
 
+    private val mutableEndProposal = MutableStateFlow<com.letta.mobile.data.voice.live.port.LiveVoiceEvent.AutoEndProposed?>(null)
+
+    /** The current call's server-owned end proposal. */
+    val endProposal = mutableEndProposal.asStateFlow()
+
+    /** Declines the exact proposal presented by the shared voice card. */
+    fun keepTalking(proposal: com.letta.mobile.data.voice.live.port.LiveVoiceEvent.AutoEndProposed) {
+        if (mutableEndProposal.value === proposal) call?.driver?.cancelAutoEnd(proposal.proposal)
+    }
+
     private val mutablePartialTranscript = MutableStateFlow<VoiceText?>(null)
 
     /**
@@ -427,6 +437,7 @@ class VoiceModeController(
         live = null
         call = null
         callSession = null
+        mutableEndProposal.value = null
         if (current != null || running != null) telemetry.stopped(reason)
         current?.let { callSupport.releaseLoop(it) }
         running?.let { callSupport.release(it) }
@@ -552,6 +563,7 @@ class VoiceModeController(
         suspend fun liveEnded(ended: LiveVoiceCallHandle, outcome: LiveVoiceOutcome) {
             if (call !== ended) return
             call = null
+            mutableEndProposal.value = null
             val session = callSession
             callSession = null
             ended.watchers.forEach { it.cancel() }
@@ -590,6 +602,11 @@ class VoiceModeController(
             val scope = runtime.scope + job + runtime.dispatcher
             val handle = LiveVoiceCallHandle(driver, job, resumeLoop)
             val states = driver.state
+            handle.watchers += scope.launch {
+                states.map { it.endProposal }.distinctUntilChanged().collect {
+                    if (call === handle) mutableEndProposal.value = it
+                }
+            }
             handle.watchers += scope.launch {
                 states.map { it.phase }.distinctUntilChanged().collect { phase ->
                     telemetry.event("live.state", "phase" attr phase.name)

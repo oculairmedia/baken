@@ -16,6 +16,7 @@ import com.letta.mobile.data.voice.live.capture.LiveMicrophone
 import com.letta.mobile.data.voice.live.output.LiveOutput
 import com.letta.mobile.data.voice.live.port.LiveVoiceCommand
 import com.letta.mobile.data.voice.live.port.LiveVoiceEvent
+import com.letta.mobile.data.voice.host.v2.base.EndProposalId
 import com.letta.mobile.data.voice.live.port.LiveVoiceItemId
 import com.letta.mobile.data.voice.live.port.LiveVoiceRole
 import com.letta.mobile.data.voice.live.port.LiveVoiceSession
@@ -85,7 +86,7 @@ data class LiveVoiceState(
     /** What the call is doing. */
     val phase: LiveVoicePhase = LiveVoicePhase.CONNECTING,
     /** Whether the host proposed ending the call and the proposal was not cancelled. */
-    val autoEndProposed: Boolean = false,
+    val endProposal: LiveVoiceEvent.AutoEndProposed? = null,
     /** Microphone loudness, 0..1. */
     val inputLevel: Float = 0f,
     /** Loudness of the audio being played, 0..1. */
@@ -97,6 +98,8 @@ data class LiveVoiceState(
     /** The host detected speech and has not finished transcribing it. */
     val awaitingTranscript: Boolean = false,
 ) {
+    val autoEndProposed: Boolean get() = endProposal != null
+
     override fun toString(): String = "LiveVoiceState(phase=$phase, autoEndProposed=$autoEndProposed)"
 }
 
@@ -170,7 +173,7 @@ class LiveVoiceDriver(
 
         data object Interrupt : Input
 
-        data object CancelAutoEnd : Input
+        data class CancelAutoEnd(val proposal: EndProposalId) : Input
 
         data object End : Input
 
@@ -184,6 +187,7 @@ class LiveVoiceDriver(
     // overflow: unbounded to preserve all events in reactor order; a stalled reactor can grow memory usage.
     private val inbox = Channel<Input>(Channel.UNLIMITED)
     private val mutableState = MutableStateFlow(LiveVoiceState())
+    private val ending = MutableStateFlow(false)
     private var started = false
 
     /** What the call is doing now. */
@@ -196,11 +200,17 @@ class LiveVoiceDriver(
 
     /** Cancels the host's automatic end proposal. Safe from any thread; does nothing when none is pending. */
     fun cancelAutoEnd() {
-        inbox.trySend(Input.CancelAutoEnd)
+        mutableState.value.endProposal?.let { cancelAutoEnd(it.proposal) }
+    }
+
+    /** Cancels only the proposal displayed when the person chose to keep talking. */
+    fun cancelAutoEnd(proposal: EndProposalId) {
+        inbox.trySend(Input.CancelAutoEnd(proposal))
     }
 
     /** Ends the call; [run] returns [LiveVoiceOutcome.Ended]. Safe from any thread. */
     fun end() {
+        ending.value = true
         inbox.trySend(Input.End)
     }
 
@@ -297,7 +307,7 @@ class LiveVoiceDriver(
             scope.launch { receive() }
             commands.trySend(LiveVoiceCommand.SessionUpdate)
             for (input in inbox) {
-                handle(input, scope)
+                handle(if (ending.value) Input.End else input, scope)
                 if (outcome != null) break
             }
             val result = wrapUp(checkNotNull(outcome))
@@ -321,16 +331,15 @@ class LiveVoiceDriver(
         }
 
         /**
-         * A normal or failed end tells the host and lets the commands already queued reach it first;
-         * returns the call's outcome, which is a failure when the last turn's audio could not be ended.
+         * Stops capture without uploading a partial block, then tells the host if reachable.
          */
         private suspend fun wrapUp(result: LiveVoiceOutcome): LiveVoiceOutcome {
             microphone.stop()
             // Once the host ends or the transport fails, only the local ledger can be settled.
-            val final = if (hostReachable) playback.endWithHost(result) else result.also { playback.settleLocally() }
+            if (hostReachable) playback.endWithHost() else playback.settleLocally()
             commands.close()
             if (!transportDown) withTimeoutOrNull(config.closeTimeout) { sender?.join() }
-            return final
+            return result
         }
 
         private suspend fun send() {
@@ -370,7 +379,7 @@ class LiveVoiceDriver(
         private suspend fun onPress(input: Input, scope: CoroutineScope) {
             when (input) {
                 Input.Interrupt -> settle(send = true)
-                Input.CancelAutoEnd -> playback.cancelAutoEnd()
+                is Input.CancelAutoEnd -> playback.cancelAutoEnd(input.proposal)
                 Input.End -> outcome = LiveVoiceOutcome.Ended(byHost = false)
                 Input.CommitAudio -> commitAudio(scope)
                 Input.ClearAudio -> clearAudio(scope)
@@ -385,7 +394,10 @@ class LiveVoiceDriver(
                     ready = true
                     microphone.start(scope)
                 }
-                LiveVoiceEvent.SpeechStarted -> {
+                LiveVoiceEvent.SpeechStarted, LiveVoiceEvent.ConfirmedSpeechStarted -> {
+                    if (event === LiveVoiceEvent.ConfirmedSpeechStarted) {
+                        mutableState.value.endProposal?.let { playback.cancelAutoEnd(it.proposal) }
+                    }
                     userSpeaking = true
                     thinking = false
                     mutableState.update { it.copy(transcript = null, awaitingTranscript = true, caption = null) }
@@ -425,7 +437,7 @@ class LiveVoiceDriver(
                 outcome = result
             }
             when (event) {
-                LiveVoiceEvent.AutoEndProposed -> mutableState.update { it.copy(autoEndProposed = true) }
+                is LiveVoiceEvent.AutoEndProposed -> mutableState.update { it.copy(endProposal = event) }
                 LiveVoiceEvent.Busy -> hostFinished(LiveVoiceOutcome.Busy)
                 is LiveVoiceEvent.Error -> hostFinished(LiveVoiceOutcome.Failed(event.code))
                 LiveVoiceEvent.Ended -> hostFinished(LiveVoiceOutcome.Ended(byHost = true))
@@ -501,24 +513,19 @@ class LiveVoiceDriver(
         }
 
         private inner class PlaybackSide {
-            suspend fun endWithHost(result: LiveVoiceOutcome): LiveVoiceOutcome {
+            suspend fun endWithHost() {
                 decoderItem?.let { activeItem ->
                     silenced = silenced + activeItem
                     finishDecoder()
                 }
-                val final = if (ready && result is LiveVoiceOutcome.Ended) {
-                    microphone.finish()?.let { LiveVoiceOutcome.Failed(it) } ?: result
-                } else {
-                    result
-                }
                 settle(send = false)
                 commands.trySend(LiveVoiceCommand.End)
-                return final
             }
 
             suspend fun onHost(event: LiveVoiceEvent, scope: CoroutineScope) {
                 when (event) {
-                    LiveVoiceEvent.Ready, LiveVoiceEvent.SpeechStarted, LiveVoiceEvent.SpeechStopped -> onTurn(event, scope)
+                    LiveVoiceEvent.Ready, LiveVoiceEvent.SpeechStarted, LiveVoiceEvent.ConfirmedSpeechStarted,
+                    LiveVoiceEvent.SpeechStopped -> onTurn(event, scope)
                     is LiveVoiceEvent.AudioDelta, is LiveVoiceEvent.AudioDone, is LiveVoiceEvent.TextDelta,
                     LiveVoiceEvent.ResponseDone, is LiveVoiceEvent.Flush, is LiveVoiceEvent.ItemDone,
                     -> onResponse(event)
@@ -553,10 +560,11 @@ class LiveVoiceDriver(
                 publish(phase)
             }
 
-            fun cancelAutoEnd() {
-                if (!mutableState.value.autoEndProposed) return
-                commands.trySend(LiveVoiceCommand.CancelAutoEnd)
-                mutableState.update { it.copy(autoEndProposed = false) }
+            fun cancelAutoEnd(proposal: EndProposalId) {
+                val current = mutableState.value.endProposal ?: return
+                if (ending.value || !current.cancellable || current.proposal != proposal) return
+                commands.trySend(LiveVoiceCommand.CancelAutoEnd(proposal))
+                mutableState.update { it.copy(endProposal = null) }
             }
 
             suspend fun onResponseDone() {

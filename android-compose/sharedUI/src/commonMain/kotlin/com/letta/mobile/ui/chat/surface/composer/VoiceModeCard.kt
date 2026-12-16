@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import com.letta.mobile.sharedui.resources.voice_mode_state_connecting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +36,8 @@ import com.letta.mobile.data.voice.session.VoiceModeState
 import com.letta.mobile.sharedui.resources.Res
 import com.letta.mobile.sharedui.resources.voice_card_agent
 import com.letta.mobile.sharedui.resources.voice_card_label
+import com.letta.mobile.sharedui.resources.voice_call_ending_keep_talking
+import com.letta.mobile.sharedui.resources.voice_call_keep_talking
 import com.letta.mobile.sharedui.resources.voice_card_status_failed
 import com.letta.mobile.sharedui.resources.voice_card_status_hearing
 import com.letta.mobile.sharedui.resources.voice_card_status_listening
@@ -134,11 +138,23 @@ internal fun VoiceModeCard(
                 BoxWithConstraints {
                     VoiceCardHeader(handle, turn, oneLine = maxWidth >= LettaDimens.Pane.voiceCardOneLine)
                 }
+                VoiceCallEndingNotice(handle)
                 if (!handle.cardCollapsed) {
                     VoiceCardBody(handle, state, conversation.reply, remember(now, turnStart) { VoiceCardTiming(now, turnStart) })
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun VoiceCallEndingNotice(handle: VoiceModeHandle) {
+    val proposal by handle.controller.endProposal.collectAsState()
+    val current = proposal ?: return
+    if (!current.cancellable) return
+    Text(stringResource(Res.string.voice_call_ending_keep_talking))
+    TextButton(onClick = { handle.controller.keepTalking(current) }) {
+        Text(stringResource(Res.string.voice_call_keep_talking))
     }
 }
 

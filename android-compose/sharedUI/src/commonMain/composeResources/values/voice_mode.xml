@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="voice_call_ending_keep_talking">Ending call… Keep talking.</string>
+    <string name="voice_call_keep_talking">Keep talking</string>
     <!-- The chat bar's voice mode button. -->
     <string name="voice_mode_start">Start voice conversation</string>
     <string name="voice_mode_stop">Stop voice conversation</string>

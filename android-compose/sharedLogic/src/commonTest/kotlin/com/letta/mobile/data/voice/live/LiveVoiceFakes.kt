@@ -1,5 +1,7 @@
 package com.letta.mobile.data.voice.live
 
+import com.letta.mobile.data.voice.host.v2.base.EndProposalId
+
 import com.letta.mobile.data.voice.AudioLevel
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.audio.AudioCapture
@@ -241,9 +243,9 @@ internal class FakeLiveVoiceSession(
     }
 
     /** The host proposes ending the call. */
-    fun proposeAutoEnd() {
+    fun proposeAutoEnd(proposal: EndProposalId = EndProposalId("end_1")) {
         autoEndPending = true
-        emit(LiveVoiceEvent.AutoEndProposed)
+        emit(LiveVoiceEvent.AutoEndProposed(proposal, "user_goodbye", 3000))
     }
 
     fun sayText(item: LiveVoiceItemId, text: String) = emit(LiveVoiceEvent.TextDelta(item, text))
@@ -328,7 +330,7 @@ internal class FakeLiveVoiceSession(
                 queued.clear()
                 if (!deferCancelAck) emit(LiveVoiceEvent.ResponseDone)
             }
-            LiveVoiceCommand.CancelAutoEnd -> autoEndPending = false
+            is LiveVoiceCommand.CancelAutoEnd -> autoEndPending = false
             LiveVoiceCommand.End -> emit(LiveVoiceEvent.Ended)
             else -> Unit
         }

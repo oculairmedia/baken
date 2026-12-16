@@ -12,7 +12,6 @@ import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import com.letta.mobile.data.voice.host.client.LiveVoiceStream
 import com.letta.mobile.data.voice.host.v2.DeviceSelectRequest
 import com.letta.mobile.data.voice.host.v2.base.CallSample
-import com.letta.mobile.data.voice.host.v2.base.EndProposalId
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2ErrorCode
 import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 import com.letta.mobile.data.voice.host.v2.base.VoiceAgentId
@@ -132,7 +131,6 @@ internal class HostLiveVoiceSession(
     var callId: VoiceCallId? = null
         private set
     private var stream: LiveVoiceStream? = null
-    private var proposal: EndProposalId? = null
 
     override val events = flow {
         val clock = TimeSource.Monotonic.markNow()
@@ -156,7 +154,6 @@ internal class HostLiveVoiceSession(
         val frames = connection.frames.map { json.decodeFromString<LiveEvent>(it) }
             .staged(stages, onPassed = { mark(it) }, onFailed = { mark(LiveVoiceMark.FAILED, it.name) })
         frames.collect { wire ->
-            if (wire.type == LiveEventType.END_PROPOSED) proposal = wire.proposalId
             wire.item?.takeIf { it.type == ItemType.FUNCTION_CALL }?.let { row ->
                 trace(LiveVoiceTiming(
                     LiveVoiceMark.HELPER, LiveVoiceItemId(row.id), clock.elapsedNow().inWholeMilliseconds,
@@ -192,21 +189,19 @@ internal class HostLiveVoiceSession(
     }
 
     override suspend fun send(command: LiveVoiceCommand) {
-        val wire = if (command is LiveVoiceCommand.Playback) command.toProgress() else listOfNotNull(command.toWire(proposal))
+        val wire = if (command is LiveVoiceCommand.Playback) command.toProgress() else listOfNotNull(command.toWire())
         wire.forEach { event -> stream?.send(json.encodeToString(event)) }
     }
 
-    private fun LiveVoiceCommand.toWire(proposal: EndProposalId?): LiveEvent? = when (this) {
+    private fun LiveVoiceCommand.toWire(): LiveEvent? = when (this) {
             // The driver queues its update before ready; the wire handshake sends it after session.created.
             LiveVoiceCommand.SessionUpdate, is LiveVoiceCommand.Playback -> null
             is LiveVoiceCommand.AppendAudio -> LiveClientEvents.append(Base64.encode(audio))
             is LiveVoiceCommand.Truncate -> LiveClientEvents.truncate(LiveItemId(itemId.value), CallSample(position.value))
             LiveVoiceCommand.CancelResponse -> LiveClientEvents.cancelResponse()
-            LiveVoiceCommand.CancelAutoEnd -> cancelEnd(proposal)
+            is LiveVoiceCommand.CancelAutoEnd -> LiveClientEvents.cancelEnd(proposal)
             LiveVoiceCommand.CommitAudio, LiveVoiceCommand.ClearAudio, LiveVoiceCommand.End -> fixedClientEvents.getValue(this)
     }
-
-    private fun cancelEnd(proposal: EndProposalId?): LiveEvent? = proposal?.let(LiveClientEvents::cancelEnd)
 
     /** `voice.barge_in.declined`: the speech the host reported over reply [item] was not the enrolled person. */
     suspend fun declineBargeIn(item: LiveVoiceItemId?) {
@@ -256,16 +251,23 @@ private fun LiveVoiceCommand.Playback.toProgress(): List<LiveEvent> = progress.m
 }
 
 private fun LiveEvent.toDriverEvent(): LiveVoiceEvent? = when (type) {
+    LiveEventType.END_PROPOSED -> toEndProposal()
     LiveEventType.ITEM_DONE -> item?.toDone()
     LiveEventType.ERROR -> LiveVoiceEvent.Error(liveError(error?.code))
     else -> type.toSessionEvent() ?: toSpeechEvent() ?: toOutputEvent()
+}
+
+private fun LiveEvent.toEndProposal(): LiveVoiceEvent.AutoEndProposed? {
+    val proposal = proposalId ?: return null
+    val reason = reason ?: return null
+    val grace = graceMs?.takeIf { it >= 0 } ?: return null
+    return LiveVoiceEvent.AutoEndProposed(proposal, reason, grace)
 }
 
 /** The session-level events that carry no payload. */
 private fun LiveEventType.toSessionEvent(): LiveVoiceEvent? = when (this) {
     LiveEventType.SESSION_CREATED -> LiveVoiceEvent.Ready
     LiveEventType.RESPONSE_DONE -> LiveVoiceEvent.ResponseDone
-    LiveEventType.END_PROPOSED -> LiveVoiceEvent.AutoEndProposed
     LiveEventType.ENDED -> LiveVoiceEvent.Ended
     else -> null
 }

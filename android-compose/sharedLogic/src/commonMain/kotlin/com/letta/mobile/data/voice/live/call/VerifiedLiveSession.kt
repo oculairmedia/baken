@@ -54,7 +54,7 @@ internal class VerifiedLiveSession(
                             val admitted = check.admits(window.await())
                             val prior = state.getAndUpdate { CheckState.IDLE }
                             if (!admitted) return@launch decline(reply)
-                            send(LiveVoiceEvent.SpeechStarted)
+                            send(LiveVoiceEvent.ConfirmedSpeechStarted)
                             if (prior == CheckState.CHECKING_STOPPED) send(LiveVoiceEvent.SpeechStopped)
                         }
                     }

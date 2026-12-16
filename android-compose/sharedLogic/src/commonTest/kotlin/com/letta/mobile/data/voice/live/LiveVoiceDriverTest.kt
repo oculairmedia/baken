@@ -1,5 +1,7 @@
 package com.letta.mobile.data.voice.live
 
+import com.letta.mobile.data.voice.host.v2.base.EndProposalId
+
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.audio.SamplePosition
 import com.letta.mobile.data.voice.live.port.LiveVoiceCommand
@@ -501,6 +503,19 @@ class LiveVoiceDriverTest {
     }
 
     @Test
+    fun manualEndDiscardsThePartialMicrophoneBlock() = runTest {
+        val h = DriverHarness(this)
+        h.settle()
+        h.capture.feed(pcmBytes(100))
+        h.settle()
+
+        assertEquals(LiveVoiceOutcome.Ended(byHost = false), h.finish())
+
+        assertTrue(h.host.sent.none { it is LiveVoiceCommand.AppendAudio })
+        assertTrue(h.host.sent.any { it === LiveVoiceCommand.End })
+    }
+
+    @Test
     fun theHostEndingTheCallEndsItWithoutAnotherEnd() = runTest {
         val h = DriverHarness(this)
         h.settle()
@@ -566,7 +581,7 @@ class LiveVoiceDriverTest {
         h.settle()
         h.driver.cancelAutoEnd()
         h.settle()
-        assertTrue(h.host.sent.none { it === LiveVoiceCommand.CancelAutoEnd }, "nothing to cancel yet")
+        assertTrue(h.host.sent.none { it is LiveVoiceCommand.CancelAutoEnd }, "nothing to cancel yet")
 
         h.host.proposeAutoEnd()
         h.settle()
@@ -575,10 +590,33 @@ class LiveVoiceDriverTest {
         h.driver.cancelAutoEnd()
         h.driver.cancelAutoEnd()
         h.settle()
-        assertEquals(1, h.host.sent.count { it === LiveVoiceCommand.CancelAutoEnd })
+        assertEquals(1, h.host.sent.count { it is LiveVoiceCommand.CancelAutoEnd })
         assertFalse(h.driver.state.value.autoEndProposed)
         assertFalse(h.host.autoEndPending)
         h.finish()
+    }
+
+    @Test
+    fun staleProposalCannotCancelReplacementAndEndWinsOverQueuedCancel() = runTest {
+        val h = DriverHarness(this)
+        h.settle()
+        val old = EndProposalId("end_1")
+        val current = EndProposalId("end_2")
+        h.host.proposeAutoEnd(old)
+        h.settle()
+        h.host.proposeAutoEnd(current)
+        h.settle()
+
+        h.driver.cancelAutoEnd(old)
+        h.settle()
+        assertEquals(current, h.driver.state.value.endProposal?.proposal)
+        assertEquals(3000L, h.driver.state.value.endProposal?.graceMs)
+        h.driver.cancelAutoEnd(current)
+        h.driver.end()
+        h.settle()
+
+        assertEquals(LiveVoiceOutcome.Ended(byHost = false), h.call.await())
+        assertTrue(h.host.sent.none { it is LiveVoiceCommand.CancelAutoEnd })
     }
 
     @Test

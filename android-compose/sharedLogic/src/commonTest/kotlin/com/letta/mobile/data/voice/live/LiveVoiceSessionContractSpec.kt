@@ -1,5 +1,7 @@
 package com.letta.mobile.data.voice.live
 
+import com.letta.mobile.data.voice.host.v2.base.EndProposalId
+
 import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.audio.SamplePosition
 import com.letta.mobile.data.voice.live.port.LiveVoiceCommand
@@ -128,7 +130,7 @@ private fun ContractScope<LiveHostUnderTest>.readinessLaws() {
         session.send(LiveVoiceCommand.SessionUpdate)
         proposeAutoEnd()
         autoEndPending shouldBe true
-        session.send(LiveVoiceCommand.CancelAutoEnd)
+        session.send(LiveVoiceCommand.CancelAutoEnd(EndProposalId("end_1")))
         autoEndPending shouldBe false
     }
 }

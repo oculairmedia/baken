@@ -4,6 +4,7 @@ import com.letta.mobile.data.voice.VoiceErrorCode
 import com.letta.mobile.data.voice.VoiceText
 
 import com.letta.mobile.data.voice.audio.SamplePosition
+import com.letta.mobile.data.voice.host.v2.base.EndProposalId
 import kotlinx.coroutines.flow.Flow
 
 /** Identifies a response audio item within a live call. */
@@ -69,7 +70,7 @@ sealed interface LiveVoiceCommand {
         val progress: List<LiveVoiceItemProgress> = emptyList(),
     ) : LiveVoiceCommand
     /** Cancel the host's outstanding automatic end proposal. */
-    data object CancelAutoEnd : LiveVoiceCommand
+    data class CancelAutoEnd(val proposal: EndProposalId) : LiveVoiceCommand
     /** End the call. */
     data object End : LiveVoiceCommand
 }
@@ -80,6 +81,8 @@ sealed interface LiveVoiceEvent {
     data object Ready : LiveVoiceEvent
     /** `input_audio_buffer.speech_started`. */
     data object SpeechStarted : LiveVoiceEvent
+    /** Speech admitted by the local speaker check, rather than a raw server onset. */
+    data object ConfirmedSpeechStarted : LiveVoiceEvent
     /** `input_audio_buffer.speech_stopped`. */
     data object SpeechStopped : LiveVoiceEvent
     /** `response.audio.delta`: encoded output audio. */
@@ -96,7 +99,10 @@ sealed interface LiveVoiceEvent {
     /** Discard the specified output stream range. */
     data class Flush(/** Samples to discard. */ val range: LiveVoiceSampleRange) : LiveVoiceEvent
     /** The host proposes ending the call; the client may cancel it. */
-    data object AutoEndProposed : LiveVoiceEvent
+    data class AutoEndProposed(val proposal: EndProposalId, val reason: String, val graceMs: Long) : LiveVoiceEvent {
+        /** Goodbye and idle proposals can be declined without reconnecting. */
+        val cancellable: Boolean get() = reason == "user_goodbye" || reason == "idle"
+    }
     /** The host is busy; this session is terminal. */
     data object Busy : LiveVoiceEvent
     /** A failure mapped to the closed [VoiceErrorCode] set. */
