@@ -211,6 +211,7 @@ pub(crate) fn spawn<S: Store + 'static>(inner: Arc<Inner<S>>, log_id: LogId) -> 
         target: None,
         probe: None,
         claim: None,
+        pending_install: false,
         subagents: Vec::new(),
         pending_fences: pending_fences::PendingFences::default(),
     };
@@ -285,6 +286,9 @@ struct Actor<S: Store + 'static> {
     target: Option<TargetMove>,
     probe: Option<Probe>,
     claim: Option<PendingClaim>,
+    /// A takeover whose open is written but whose install failed. No other node retries the
+    /// epoch, so this node reinstalls from a fresh projection on later ticks.
+    pending_install: bool,
     subagents: Vec<AgentId>,
     pending_fences: pending_fences::PendingFences,
     started_ms: u64,
@@ -1657,15 +1661,33 @@ impl<S: Store + 'static> Actor<S> {
             return;
         };
         let backend = self.inner.config.backend_dir.clone();
-        let Ok(job) = self
+        let installed = match self
             .inner
             .backend_jobs
             .spawn(move || target_projection::install_stage(&staging, &backend, &checked))
-        else {
+        {
+            Ok(job) => matches!(job.await, Ok(Ok(()))),
+            Err(_) => false,
+        };
+        if installed {
+            let _ = self.become_holder().await;
+        } else {
+            // Staged sources may already have moved, so a retry rematerializes the line.
+            self.pending_install = true;
+        }
+    }
+
+    /// Retries a failed takeover install while the record still names this node's open epoch.
+    async fn retry_install(&mut self) {
+        let Some(record) = self.record() else {
             return;
         };
-        if matches!(job.await, Ok(Ok(()))) {
-            let _ = self.become_holder().await;
+        if !owes_install(&record, &self.me()) {
+            self.pending_install = false;
+            return;
+        }
+        if self.install_canonical().await.is_ok() {
+            self.pending_install = false;
         }
     }
 
@@ -1739,7 +1761,11 @@ impl<S: Store + 'static> Actor<S> {
         if self.probe.is_some() {
             self.advance_probe().await;
         } else if self.holder.is_none() && self.target.is_none() {
-            self.consider_failover().await;
+            if self.pending_install {
+                self.retry_install().await;
+            } else {
+                self.consider_failover().await;
+            }
         }
     }
 
@@ -2016,4 +2042,10 @@ fn claim_epoch(record: &PlacementRecord, me: &core_proto::NodeId) -> Epoch {
         n: record.max_n_seen.max(sealed_to) + 1,
         claimant: *me,
     }
+}
+
+/// Whether this node's open epoch is still the record's active holder, so a failed takeover
+/// install remains its own to finish.
+fn owes_install(record: &PlacementRecord, me: &core_proto::NodeId) -> bool {
+    matches!(record.state, core_store::PlacementState::Active) && record.epoch.claimant == *me
 }
