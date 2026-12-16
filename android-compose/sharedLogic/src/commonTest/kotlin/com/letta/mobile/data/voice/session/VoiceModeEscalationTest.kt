@@ -36,6 +36,11 @@ import com.letta.mobile.data.voice.loop.FakeMouth
 import com.letta.mobile.data.voice.loop.FakeResponder
 import com.letta.mobile.data.voice.loop.VoiceEngines
 import com.letta.mobile.data.voice.loop.VoiceLoopRuntime
+import com.letta.mobile.data.voice.engine.VoiceEar
+import com.letta.mobile.data.voice.host.client.turn.V2HostTurnLink
+import com.letta.mobile.data.voice.pipeline.ServerTriageEar
+import com.letta.mobile.data.voice.pipeline.HostTurns
+import com.letta.mobile.data.voice.pipeline.TurnIds
 import com.letta.mobile.data.voice.responder.ClientMessageId
 import com.letta.mobile.data.voice.responder.SentUtterance
 import com.letta.mobile.data.voice.responder.VoiceChatSession
@@ -89,6 +94,7 @@ internal class EscalationHarness(
     private val listensOnServer: Boolean = true,
     private val failCalls: Boolean = false,
     private val transportCall: LiveVoiceCalls? = null,
+    private val wrapEar: (VoiceEar) -> VoiceEar = { it },
     /** Whether the loop's engines take part in the host's voice device selection (the host-triage pipeline does, a speech server of its own does not). */
     private val usesHostDevice: Boolean = true,
 ) {
@@ -116,7 +122,7 @@ internal class EscalationHarness(
             override fun create(request: VoiceEngineRequest): VoiceEngineSet {
                 loops++
                 engineRequests += request
-                return VoiceEngineSet(VoiceEngines(ear, responder, FakeMouth(log)), usesHostDevice = usesHostDevice) { releases++ }
+                return VoiceEngineSet(VoiceEngines(wrapEar(ear), responder, FakeMouth(log)), usesHostDevice = usesHostDevice) { releases++ }
             }
 
             override fun listensOnServer(setup: VoiceSetup): Boolean = listensOnServer
@@ -177,6 +183,37 @@ internal fun standbyPush() = kotlinx.serialization.json.Json.parseToJsonElement(
 /** Escalation: the loop gives way to a live call and comes back, under the rules of a press. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceModeEscalationTest {
+    @Test
+    fun localTranscriptWithNoAcknowledgementStartsSeededCall() = runTest {
+        val transport = RecordingLiveTransport()
+        val stream = object : com.letta.mobile.data.voice.host.client.HostVoiceLink by transport {
+            override fun stream(method: String, params: kotlinx.serialization.json.JsonObject) = kotlinx.coroutines.flow.flow {
+                val frames = listOf(
+                    """{"type":"admin_rpc_stream","seq":0,"event":"accepted","agent_id":"agent-1","conversation_id":"c1"}""",
+                    """{"type":"admin_rpc_stream","seq":1,"event":"decision","route":"escalate"}""",
+                    """{"type":"admin_rpc_response","success":true,"result":{"outcome":"escalated","speech_samples":0}}""",
+                )
+                for (frame in frames) emit(kotlinx.serialization.json.Json.parseToJsonElement(frame) as kotlinx.serialization.json.JsonObject)
+            }
+        }
+        val turns = HostTurns(V2HostTurnLink(stream), backgroundScope)
+        val calls = com.letta.mobile.data.voice.live.call.HostLiveVoiceCalls(transport, SilentAudio(), FakeOpusCodec())
+        val h = EscalationHarness(this, listensOnServer = false, transportCall = calls, wrapEar = {
+            ServerTriageEar(it, turns, ids = TurnIds { VoiceTurnRef("host-turn") })
+        })
+        h.settle()
+        h.controller.press()
+        h.settle()
+        h.ear.hear(VoiceEarEvent.SpeechStarted)
+        h.ear.hear(VoiceEarEvent.SpeechEnded)
+        h.ear.hear(VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText("What is the capital of France?"))))
+        h.settle()
+        val starts = transport.calls.filter { it.first == "voice.v2.live.start" }
+        assertEquals("host-turn", starts.single().second["turn_id"]?.jsonPrimitive?.content)
+        h.controller.stop()
+        h.settle()
+    }
+
     @Test
     fun anEscalationFromATurnStartsTheCallWithThatTurnSoTheHostCanSeedIt() = runTest {
         val transport = RecordingLiveTransport()
