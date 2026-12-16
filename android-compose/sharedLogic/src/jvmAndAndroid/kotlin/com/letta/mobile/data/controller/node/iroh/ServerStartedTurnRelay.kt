@@ -79,8 +79,11 @@ internal class ServerStartedTurnRelay(
     /** When this collector last ran, for a tick or a frame. Collector-only. */
     private var lastAwakeMs = nowMs()
 
-    /** Sleeps seen since the last silence tick, which shifts the timestamps taken before each. Collector-only. */
-    private val sleeps = ArrayList<CollectorSleep>()
+    /**
+     * Sleeps seen since the last silence tick, which shifts the timestamps taken before each. Collector-only.
+     * Each is (when the collector last ran before it, how far it slept past one interval).
+     */
+    private val sleeps = ArrayList<Pair<Long, Long>>()
 
     /**
      * Relays [frames] (every runtime-scoped App Server frame) until they end or the collector is cancelled. [ticks]
@@ -108,13 +111,13 @@ internal class ServerStartedTurnRelay(
     private fun noteSleep() {
         val now = nowMs()
         val slept = now - lastAwakeMs - SILENCE_CHECK_MS
-        if (slept > SILENCE_CHECK_MS) sleeps += CollectorSleep(before = lastAwakeMs, slept = slept)
+        if (slept > SILENCE_CHECK_MS) sleeps += lastAwakeMs to slept
         lastAwakeMs = now
     }
 
     /** The silence tick counts each sleep as one ordinary interval. Frames received after a wake keep their real timestamps. */
     private fun closeSilent() {
-        for (sleep in sleeps) seenAtMs.replaceAll { _, seen -> if (seen <= sleep.before) seen + sleep.slept else seen }
+        for ((before, gap) in sleeps) seenAtMs.replaceAll { _, seen -> if (seen <= before) seen + gap else seen }
         sleeps.clear()
         open.keys.filter(::isSilent).forEach { close(it, terminalObserved = false, why = "silent") }
     }
@@ -307,9 +310,6 @@ private fun LoopPhase.waitsLong(): Boolean = when (this) {
     LoopPhase.ExecutingCommand, LoopPhase.WaitingOnInput, LoopPhase.Unknown,
     -> false
 }
-
-/** A gap in which the relay's collector was frozen: [slept] past one interval, after it last ran at [before]. */
-private class CollectorSleep(val before: Long, val slept: Long)
 
 /** At most this many distinct unknown loop statuses are logged, so a misbehaving server cannot grow the set. */
 private const val MAX_LOGGED_UNKNOWN_STATUSES = 32
