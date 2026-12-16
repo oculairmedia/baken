@@ -286,6 +286,7 @@ private fun LazyListScope.pagedRows(scope: PagedRowsScope) {
     if (rows.leading > 0) item(key = THINKING_KEY) { ThinkingRow(scope.params.thinkingMessages) }
     items(count = rows.size - rows.leading, key = { rows.key(it + rows.leading) }) { offset ->
         val index = offset + rows.leading
+<<<<<<< HEAD
         if (offset < rows.liveCount) {
             val item = rows.assembly.live[offset]
             PagedRow(item, rows.itemAt(index + 1), scope, timelineRowMotion(fadesIn = !item.isUserPrompt()))
@@ -293,11 +294,24 @@ private fun LazyListScope.pagedRows(scope: PagedRowsScope) {
             // Settled rows page in from history: they glide when displaced but never fade in,
             // or every page load would flash its rows.
             SettledRow(scope, index, timelineRowMotion(fadesIn = false))
+=======
+        // ONE call site for a live row and the settled row that takes its key: a settled row
+        // reached through a second branch is a second composition of the same row, and its
+        // markdown parses again off-thread and draws empty for a frame (letta-mobile-bglj6.1.12).
+        val item = if (offset < rows.liveCount) rows.assembly.live[offset] else settledItem(scope, offset - rows.liveCount)
+        if (item == null) {
+            // A not-yet-loaded row still occupies space, or the list would collapse toward the
+            // tail while a page loads and drag the reader with it.
+            Box(Modifier.height(ChatTimelineDimens.placeholderRowHeight))
+        } else {
+            PagedRow(item, rows.itemAt(index + 1), scope)
+>>>>>>> 6c63a80b3 (fix(chat): a settled row takes its live row's place without redrawing empty, and metadata writes no longer replace the Paging generation (letta-mobile-bglj6.1.12))
         }
     }
     pagedLoadFooter(scope)
 }
 
+<<<<<<< HEAD
 /**
  * One settled row through [LazyPagingItems.get], so the access registers with Paging and drives
  * prefetch. A not-yet-loaded row still occupies space, or the list would collapse toward the tail
@@ -324,6 +338,10 @@ private fun SettledRow(scope: PagedRowsScope, index: Int, modifier: Modifier) {
         PagedRow(row.item, scope.rows.itemAt(index + 1), scope, modifier)
     }
 }
+=======
+/** One settled row through [LazyPagingItems.get], so the access registers with Paging and drives prefetch. */
+private fun settledItem(scope: PagedRowsScope, settledIndex: Int): ChatRenderItem? = scope.settled[settledIndex]?.item
+>>>>>>> 6c63a80b3 (fix(chat): a settled row takes its live row's place without redrawing empty, and metadata writes no longer replace the Paging generation (letta-mobile-bglj6.1.12))
 
 /** A row plus the divider that begins its day, decided against its older neighbour only. */
 @Composable

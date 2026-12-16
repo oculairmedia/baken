@@ -316,6 +316,14 @@ internal fun AgentText(params: AgentTextParams) {
             SelectionContainer {
                 SharedMarkdownText(
                     text = displayText,
+<<<<<<< HEAD
+=======
+                    // Retaining the previous markdown AST while parsing an update can pair stale
+                    // annotation offsets with a reshaped block (a Compose Desktop crash).
+                    retainState = false,
+                    // Settled prose must draw on the frame it enters: never an empty row first.
+                    parseImmediately = !params.isStreaming,
+>>>>>>> 6c63a80b3 (fix(chat): a settled row takes its live row's place without redrawing empty, and metadata writes no longer replace the Paging generation (letta-mobile-bglj6.1.12))
                     textColor = if (params.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                     // A rich host renderer owns the streaming reveal (cursor, committed blocks,
                     // settle) itself; the default renderer ignores the flag.

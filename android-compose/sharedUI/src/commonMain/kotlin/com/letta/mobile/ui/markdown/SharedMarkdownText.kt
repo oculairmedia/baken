@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontFamily
 import com.mikepenz.markdown.compose.Markdown
 import com.mikepenz.markdown.m3.markdownColor
@@ -58,6 +59,7 @@ fun SharedMarkdownText(
     text: String,
     modifier: Modifier = Modifier,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
+<<<<<<< HEAD
     isStreaming: Boolean = false,
 ) {
     SharedMarkdownText(
@@ -65,6 +67,14 @@ fun SharedMarkdownText(
         paint = MarkdownPaint(textColor),
         modifier = modifier,
         isStreaming = isStreaming,
+=======
+    retainState: Boolean = true,
+    parseImmediately: Boolean = false,
+) {
+    SharedMarkdownText(
+        text = text, paint = MarkdownPaint(textColor), modifier = modifier,
+        retainState = retainState, parseImmediately = parseImmediately,
+>>>>>>> 6c63a80b3 (fix(chat): a settled row takes its live row's place without redrawing empty, and metadata writes no longer replace the Paging generation (letta-mobile-bglj6.1.12))
     )
 }
 
@@ -79,13 +89,26 @@ data class MarkdownPaint(
     val textStyle: TextStyle? = null,
 )
 
-/** [SharedMarkdownText] painted by [paint]. */
+/**
+ * [SharedMarkdownText] painted by [paint].
+ *
+ * @param parseImmediately parse on the composition that creates the renderer instead of off the
+ * UI thread: the renderer draws nothing until its first parse returns, so a settled row that
+ * enters composition (a list recycling it, a run block taking a lone reply's place) draws empty
+ * for a frame and every row above it shifts (letta-mobile-bglj6.1.12). Bounded to
+ * [IMMEDIATE_PARSE_MAX_CHARS]; a longer body still parses off-thread.
+ */
 @Composable
 fun SharedMarkdownText(
     text: String,
     paint: MarkdownPaint,
     modifier: Modifier = Modifier,
+<<<<<<< HEAD
     isStreaming: Boolean = false,
+=======
+    retainState: Boolean = true,
+    parseImmediately: Boolean = false,
+>>>>>>> 6c63a80b3 (fix(chat): a settled row takes its live row's place without redrawing empty, and metadata writes no longer replace the Paging generation (letta-mobile-bglj6.1.12))
 ) {
     if (text.isBlank()) return
     val rich = LocalSharedRichMarkdownRenderer.current
@@ -104,7 +127,13 @@ fun SharedMarkdownText(
     // reconciled (shortened or replaced) resets instead of retaining stale offsets.
     key(retentionKey) {
         Markdown(
+<<<<<<< HEAD
             markdownState = rememberSharedMarkdownState(repaired, retainState = !isStreaming),
+=======
+            markdownState = rememberSharedMarkdownState(
+                repaired, retainState, immediate = parseImmediately && text.length <= IMMEDIATE_PARSE_MAX_CHARS,
+            ),
+>>>>>>> 6c63a80b3 (fix(chat): a settled row takes its live row's place without redrawing empty, and metadata writes no longer replace the Paging generation (letta-mobile-bglj6.1.12))
             modifier = modifier.fillMaxWidth(),
             components = components,
             colors = sharedMarkdownColors(paint.textColor),
@@ -151,7 +180,7 @@ private fun sharedMarkdownTypography(bodyStyle: TextStyle?): MarkdownTypography 
  * The text blinked, and a held selection, with its Copy / Select all toolbar, went with it.
  */
 @Composable
-internal fun rememberSharedMarkdownState(text: String, retainState: Boolean): MarkdownState {
+internal fun rememberSharedMarkdownState(text: String, retainState: Boolean, immediate: Boolean = false): MarkdownState {
     val flavour = remember { GFMFlavourDescriptor() }
     val parser = remember(flavour) { MarkdownParser(flavour) }
     val links = remember { ReferenceLinkHandlerImpl() }
@@ -161,8 +190,12 @@ internal fun rememberSharedMarkdownState(text: String, retainState: Boolean): Ma
         flavour = flavour,
         parser = parser,
         referenceLinkHandler = links,
+        immediate = immediate || LocalInspectionMode.current,
     )
 }
+
+/** A settled reply up to this long parses on the UI thread at its first composition (well under a frame). */
+internal const val IMMEDIATE_PARSE_MAX_CHARS = 8_000
 
 /**
  * Tracks when retained parser state can safely survive a content update.

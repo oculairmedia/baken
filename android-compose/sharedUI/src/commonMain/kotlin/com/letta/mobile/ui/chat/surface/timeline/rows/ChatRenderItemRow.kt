@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.letta.mobile.data.chat.projection.ChatRenderItem
+import com.letta.mobile.data.model.UiMessage
 import com.letta.mobile.data.model.UiImageAttachment
 
 /**
@@ -30,6 +31,7 @@ internal fun ChatRenderItemRow(
     LocalRowComposed.current?.invoke(item.key)
     WithRowFontScale(context.fontScale) {
         Column(modifier = modifier.fillMaxWidth()) {
+<<<<<<< HEAD
             when (item) {
                 is ChatRenderItem.RunBlock -> RunBlockRow(item.messages.map { it.first }, context, callbacks)
                 // A lone message holding its run's key draws as that run, as Android does, so the
@@ -42,9 +44,27 @@ internal fun ChatRenderItemRow(
                         ChatMessageRow(item.message, context, callbacks, item.groupPosition)
                     }
                 }
+=======
+            // A lone message holding its run's key draws as that run, as Android does, so the row
+            // keeps its shape when a sibling step lands and it becomes a run block. ONE call site
+            // for both: a live reply settles from a lone run message into a run block under the
+            // same key, and a run drawn from a second branch is a second composition, whose
+            // markdown parses again off-thread and draws empty for a frame (letta-mobile-bglj6.1.12).
+            val runMessages = item.runMessagesOrNull()
+            if (runMessages != null) {
+                RunBlockRow(runMessages, context, callbacks)
+            } else {
+                ChatMessageRow((item as ChatRenderItem.Single).message, context, callbacks)
+>>>>>>> 6c63a80b3 (fix(chat): a settled row takes its live row's place without redrawing empty, and metadata writes no longer replace the Paging generation (letta-mobile-bglj6.1.12))
             }
         }
     }
+}
+
+/** The run's messages for an item drawn as a run; null for a stand-alone message. */
+private fun ChatRenderItem.runMessagesOrNull(): List<UiMessage>? = when (this) {
+    is ChatRenderItem.RunBlock -> messages.map { it.first }
+    is ChatRenderItem.Single -> if (stableRunId != null || stableRunKey != null) listOf(message) else null
 }
 
 /**

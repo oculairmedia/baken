@@ -687,13 +687,16 @@ class CanonicalTimelineEngine(
         count
     }
 
+    /**
+     * Advances the tool-sweep generation. The ledger stamps the write with a revision, as every
+     * write, but no row changed, so the publication keeps its revision: publishing it replaced
+     * the Paging generation under the chat at every turn start and end (letta-mobile-bglj6.1.12).
+     */
     suspend fun advanceToolSweep(selection: TimelineEngineSelection): Long = mutex.withLock {
         check(selection === mutablePublication.value.selection)
-        val (sweepGeneration, revision) = store.transaction(selection.scope) {
-            CanonicalToolIndex.advanceGeneration(this) to nextRevision()
+        store.transaction(selection.scope) {
+            CanonicalToolIndex.advanceGeneration(this).also { nextRevision() }
         }
-        mutablePublication.value = TimelineEnginePublication(selection, revision)
-        sweepGeneration
     }
 
     suspend fun settleToolSweep(selection: TimelineEngineSelection, generation: Long): Int = mutex.withLock {

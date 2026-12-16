@@ -131,6 +131,35 @@ class TimelineExactCanonicalWriterTest {
         assertEquals(settled, engine.publication.value.durableRevision, "an unchanged page advanced the durable revision")
     }
 
+    /** A return whose call sits outside the page is kept as evidence; replaying it is not a change either. */
+    @Test fun reconcilingAnUnchangedOrphanToolReturnKeepsTheDurableRevision() = runTest {
+        val store = InMemoryTimelineStore()
+        val engine = CanonicalTimelineEngine(store, TimelineExactCanonicalWriter(scope, 100_000), enabled = true)
+        val selection = assertIs<TimelineEngineOpen.Opened>(engine.open(scope)).selection
+        val page = listOf(
+            com.letta.mobile.data.model.ToolReturnMessage(
+                id = "ui-msg-3", toolCallId = "call-orphan", date = "2026-01-01T00:00:02Z",
+                toolReturnRaw = kotlinx.serialization.json.JsonPrimitive("agent_not_found"),
+            ),
+            AssistantMessage(id = "ui-msg-4", contentRaw = kotlinx.serialization.json.JsonPrimitive("Not found."), date = "2026-01-01T00:00:03Z"),
+        ).map(::record).toTypedArray()
+        assertEquals(TimelineEnginePageOutcome.Applied, reconcile(engine, selection, *page))
+        val settled = engine.publication.value.durableRevision
+        assertEquals(TimelineEnginePageOutcome.Applied, reconcile(engine, selection, *page))
+        assertEquals(settled, engine.publication.value.durableRevision, "an unchanged page advanced the durable revision")
+    }
+
+    /** The sweep generation is index metadata: the ledger stamps it, the presentation never sees it. */
+    @Test fun advancingTheToolSweepDoesNotReplaceThePublication() = runTest {
+        val store = InMemoryTimelineStore()
+        val engine = CanonicalTimelineEngine(store, TimelineExactCanonicalWriter(scope, 100_000), enabled = true)
+        val selection = assertIs<TimelineEngineOpen.Opened>(engine.open(scope)).selection
+        val before = engine.publication.value
+        val first = engine.advanceToolSweep(selection)
+        assertEquals(first + 1, engine.advanceToolSweep(selection))
+        assertEquals(before, engine.publication.value, "a sweep generation replaced the Paging generation")
+    }
+
     /** One approval-gated tool turn as the App Server's `message.list` returns it. */
     private fun toolTurnPage(returned: com.letta.mobile.data.model.ToolReturnMessage): Array<TimelineRemoteRecord> {
         val call = com.letta.mobile.data.model.ToolCall(id = "call-1", name = "agent_discover", arguments = "{\"query\":\"PM\"}")
@@ -1164,7 +1193,8 @@ class TimelineExactCanonicalWriterTest {
         assertTrue(store.bodyReads > 0)
         before.forEach { (key, bytes) -> kotlin.test.assertContentEquals(bytes, store.rows.getValue(key).body) }
         assertEquals(2L, store.current.revision)
-        assertEquals(2L, engine.publication.value.durableRevision)
+        // The sweep generation is stamped by the ledger but never published: no row changed.
+        assertEquals(1L, engine.publication.value.durableRevision)
         store.read(scope) {
             assertEquals(generation, toolSweepGeneration())
             assertEquals(listOf("a", "z"), unresolvedTools(null, 64).map { it.callId })

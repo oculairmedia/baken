@@ -75,8 +75,11 @@ class TimelineExactCanonicalWriter(
             if (deferred.size > DEFERRED_RETURN_MAX_BYTES) {
                 throw TimelineMergeUnavailable(TimelineMessageId(returned.id), "deferred_tool_return_budget")
             }
-            transaction.putEvidence(deferredReturnKey(callId), deferred)
-            return CanonicalToolIndex.observe(transaction, callId, null, true)
+            // Replaying the same return is not a change; an unreported write fails the transaction.
+            val key = deferredReturnKey(callId)
+            val stored = transaction.evidence(key, DEFERRED_RETURN_MAX_BYTES)?.contentEquals(deferred) == true
+            if (!stored) transaction.putEvidence(key, deferred)
+            return CanonicalToolIndex.observe(transaction, callId, null, true) || !stored
         }
         val ownerKey = transaction.locate(owner) ?: throw TimelineMergeUnavailable(owner, "tool_owner_missing")
         val metadata = transaction.metadata(TimelineReadPosition.Around(ownerKey), 1)
