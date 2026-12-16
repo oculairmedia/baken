@@ -27,8 +27,8 @@ use core_placement::failover::{
 use core_placement::fenced::report_if_fenced;
 use core_placement::parity;
 use core_placement::pipeline::{
-    MoveOptions, MoveSource, MoveTarget, Prepare, SourceAction, SourceEvent, SourcePhase,
-    TargetAction, TargetEvent, TargetFacts, TargetPhase, check_prepare, check_request,
+    MoveOptions, MoveSource, MoveTarget, Prepare, PrepareRefusal, SourceAction, SourceEvent,
+    SourcePhase, TargetAction, TargetEvent, TargetFacts, TargetPhase, check_prepare, check_request,
     recover_source, recover_target,
 };
 use core_placement::voter::{CastError, ClaimRequest, Tally, VoterView, cast_vote};
@@ -257,12 +257,12 @@ struct SourceMove {
 
 struct TargetMove {
     machine: MoveTarget,
-    source: core_proto::NodeId,
+    source: Epoch,
+    proposed: Epoch,
     complete: Pos,
     staging: PathBuf,
     materialized: Option<Materialized>,
     mismatch: Option<core_projection::Mismatch>,
-    commit: Option<Pos>,
 }
 
 /// A restarted node's startup probe (C1 §5.6): it may resume, or open a sealed-to epoch, once
@@ -891,9 +891,8 @@ impl<S: Store + 'static> Actor<S> {
             self.fence_holder().await;
             self.report_fenced(&record, held);
         }
-        self.advance_target(&record).await;
-        // Blob completion sends LogChanged. A delayed install must pass the startup probe
-        // again, and the marker must still match the exact canonical open.
+        // Only consume an existing wait. Advancing the target below can replace this seal
+        // with our open and start a new wait that belongs to the next notification.
         if self.awaiting_install_blob && self.probe.is_none() && self.holder.is_none() {
             self.awaiting_install_blob = false;
             if record.may_append(&self.me()) {
@@ -902,10 +901,9 @@ impl<S: Store + 'static> Actor<S> {
                 self.inner.startup.done(self.log_id);
             }
         }
+        self.advance_target(&record).await;
         if self.probe.is_some() {
             self.advance_probe().await;
-        } else {
-            self.open_if_sealed_to_me(&record, None).await;
         }
         // Both replicated entries and completed blob fetches send LogChanged.
         let ready = self.pending_fences.ready_in(self.inner.store.as_ref());
@@ -999,7 +997,7 @@ impl<S: Store + 'static> Actor<S> {
                 self.drive_source(SourceEvent::VerifyFailed).await;
             }
             PlaceMessage::Abort { reason } => self.on_move_abort(reason).await,
-            PlaceMessage::Commit { seal } => self.on_move_commit(&seal).await,
+            PlaceMessage::Commit { seal } => self.on_move_commit(from, &seal).await,
             PlaceMessage::Fenced(report) => self.on_fenced(from, report),
             PlaceMessage::ClaimRequest {
                 log_id,
@@ -1033,19 +1031,16 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
-    async fn on_move_commit(&mut self, seal: &[u8]) {
-        if let (Some(target), Ok(entry)) = (&mut self.target, SignedEntry::from_bytes(seal)) {
-            target.commit = Some(Pos {
-                seq: entry.header().seq,
-                hash: entry.hash(),
-            });
-        }
-        let Some(record) = self.record() else {
-            return;
-        };
-        self.advance_target(&record).await;
-        if self.target.is_none() && self.probe.is_none() {
-            self.open_if_sealed_to_me(&record, None).await;
+    /// A commit is a hint. An early one will be followed by log replication, and a
+    /// delayed one cannot name the tip once the receiver has opened its epoch.
+    async fn on_move_commit(&mut self, from: core_proto::NodeId, seal: &[u8]) {
+        if let Ok(entry) = SignedEntry::from_bytes(seal)
+            && entry.header().kind == kind::EPOCH_SEAL
+            && entry.header().epoch.claimant == from
+            && let Some(record) = self.record()
+            && entry.hash() == record.tip.hash
+        {
+            self.advance_target(&record).await;
         }
     }
 
@@ -1220,24 +1215,40 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
-    /// The checkpoint a stored seal names, or `None` while the seal or its payload is missing.
-    fn seal_checkpoint(&self, seal: &Pos) -> Option<Pos> {
+    /// The signed seal is the commit point, even if its writer died before sending
+    /// the control message. Verify the canonical tip and the exact checkpoint it extends.
+    fn sealed_checkpoint(&self, record: &PlacementRecord) -> Option<Pos> {
+        let TargetRecovery::WriteOpen {
+            epoch,
+            prior_epoch,
+            seal,
+        } = recover_target(record, &self.me())
+        else {
+            return None;
+        };
+        let judge = self.inner.judge();
+        let log = AgentLog::new(self.log_id, &judge);
         self.inner
             .store
-            .read(|txn| {
+            .read(|txn| -> Result<_, NodeError> {
+                if PlacementRecord::derive(&log, txn)?.as_ref() != Some(record) {
+                    return Ok(None);
+                }
                 let Some(entry) = txn.entry(&seal.hash)? else {
                     return Ok(None);
                 };
-                if entry.payload_state != PayloadState::Stored {
+                let Ok(Some(Payload::EpochSeal(value))) = fenced_projection::payload(txn, &entry)
+                else {
                     return Ok(None);
-                }
-                let bytes = txn.blob(&entry.payload_hash)?;
-                Ok::<_, core_store::StoreError>(bytes.and_then(|bytes| {
-                    match Payload::decode(entry.kind, &bytes) {
-                        Ok(Payload::EpochSeal(s)) => Some(s.checkpoint),
-                        _ => None,
-                    }
-                }))
+                };
+                let checkpoint = value.checkpoint;
+                let linked = value.next_epoch == Some(epoch)
+                    && entry.log_id == self.log_id
+                    && entry.epoch == prior_epoch
+                    && entry.seq == seal.seq
+                    && entry.prev == checkpoint.hash
+                    && checkpoint.seq.checked_add(1) == Some(seal.seq);
+                Ok(linked.then_some(checkpoint))
             })
             .ok()
             .flatten()
@@ -1436,6 +1447,16 @@ impl<S: Store + 'static> Actor<S> {
                         checkpoint,
                         ts,
                     },
+                    |record| {
+                        // A signed grant may change while the target verifies the checkpoint.
+                        check_request(
+                            record,
+                            &self.inner.membership.view(),
+                            &self.me(),
+                            &prepare.proposed.claimant,
+                        )
+                        .is_ok()
+                    },
                 )
             })
             .ok()?;
@@ -1513,7 +1534,11 @@ impl<S: Store + 'static> Actor<S> {
     // ----- the move, target side -----
 
     fn on_prepare(&mut self, from: core_proto::NodeId, prepare: Prepare) {
-        let Ok(facts) = self.target_facts() else {
+        if prepare.from.claimant != from {
+            return;
+        }
+        let record = self.record();
+        let Ok(facts) = self.target_facts(record.as_ref().map(|r| r.tip)) else {
             self.inner.send_place(
                 from,
                 &PlaceMessage::Abort {
@@ -1523,27 +1548,12 @@ impl<S: Store + 'static> Actor<S> {
             return;
         };
         let view = self.inner.membership.view();
-        match check_prepare(&prepare, &view, &self.me(), &facts) {
-            Ok(complete) => {
-                let staging = self
-                    .inner
-                    .config
-                    .data_dir
-                    .join("staging")
-                    .join(hex::encode(self.log_id.as_bytes()));
-                self.inner.note_move(from, self.log_id);
-                self.target = Some(TargetMove {
-                    machine: MoveTarget::new(prepare, self.now()),
-                    source: from,
-                    complete,
-                    staging,
-                    materialized: None,
-                    mismatch: None,
-                    commit: None,
-                });
-                self.inner
-                    .send_place(from, &PlaceMessage::Prepared { complete });
-            }
+        let checked = check_prepare(&prepare, &view, &self.me(), &facts)
+            .and_then(|complete| self.prepare_receiver(prepare, record.as_ref(), complete));
+        match checked {
+            Ok(complete) => self
+                .inner
+                .send_place(from, &PlaceMessage::Prepared { complete }),
             Err(refusal) => {
                 self.inner.send_place(
                     from,
@@ -1556,8 +1566,39 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
-    fn target_facts(&mut self) -> Result<TargetFacts, NodeError> {
-        let replica = self.record().map(|r| r.tip);
+    fn prepare_receiver(
+        &mut self,
+        prepare: Prepare,
+        record: Option<&PlacementRecord>,
+        complete: Pos,
+    ) -> Result<Pos, PrepareRefusal> {
+        if !record.is_some_and(|r| {
+            r.epoch == prepare.from
+                && r.may_append(&prepare.from.claimant)
+                && r.max_n_seen.checked_add(1) == Some(prepare.proposed.n)
+        }) {
+            return Err(PrepareRefusal::BadEpoch);
+        }
+        // A repeated prepare must not rewind verification or replace its staging.
+        if let Some(target) = &self.target {
+            return (target.source == prepare.from && target.proposed == prepare.proposed)
+                .then_some(target.complete)
+                .ok_or(PrepareRefusal::BadEpoch);
+        }
+        self.inner.note_move(prepare.from.claimant, self.log_id);
+        self.target = Some(TargetMove {
+            source: prepare.from,
+            proposed: prepare.proposed,
+            machine: MoveTarget::new(prepare, self.now()),
+            complete,
+            staging: self.staging_dir(),
+            materialized: None,
+            mismatch: None,
+        });
+        Ok(complete)
+    }
+
+    fn target_facts(&self, replica: Option<Pos>) -> Result<TargetFacts, NodeError> {
         let line = self.inner.canonical(self.log_id, None)?;
         let mut fold = core_log::fold::StateFold::new();
         let mut latest: Option<Checkpoint> = None;
@@ -1610,32 +1651,39 @@ impl<S: Store + 'static> Actor<S> {
         })
     }
 
-    /// Feeds the target machine what the log now shows: the source's checkpoint arriving, or the
-    /// seal a `commit` named being stored with its payload.
+    /// A prepared stage belongs to one source, proposed epoch and verified checkpoint.
+    /// A canonical seal that overtook a stale preparation recovers from the log instead.
     async fn advance_target(&mut self, record: &PlacementRecord) {
-        let Some(target) = &self.target else {
-            return;
-        };
-        let checkpoint_after = |seq: u64| {
-            self.tip_checkpoint(record, seq)
-                .map(TargetEvent::CheckpointComplete)
-        };
-        let event = match target.machine.phase() {
-            TargetPhase::AwaitingCheckpoint { .. } => checkpoint_after(target.complete.seq),
-            // The seal must be stored with its payload before the open can name it as parent; the
-            // commit carries the checkpoint that payload names. Until it arrives, a checkpoint
-            // later than the verified one may be the source's own, so it is verified instead.
-            TargetPhase::AwaitingCommit { checkpoint } => target
-                .commit
-                .and_then(|seal| {
-                    self.seal_checkpoint(&seal)
-                        .map(|checkpoint| TargetEvent::Commit { seal, checkpoint })
+        if let Some(target) = &self.target {
+            if record.epoch == target.source && record.may_append(&target.source.claimant) {
+                let seq = match target.machine.phase() {
+                    TargetPhase::AwaitingCheckpoint { .. } => target.complete.seq,
+                    TargetPhase::AwaitingCommit { checkpoint } => checkpoint.seq,
+                    _ => return,
+                };
+                if let Some(checkpoint) = self.tip_checkpoint(record, seq) {
+                    self.drive_target(TargetEvent::CheckpointComplete(checkpoint))
+                        .await;
+                }
+                return;
+            }
+            if record.epoch == target.source
+                && record.state == core_store::PlacementState::SealedTo(target.proposed)
+                && let TargetPhase::AwaitingCommit { checkpoint } = target.machine.phase()
+                && self.sealed_checkpoint(record) == Some(*checkpoint)
+            {
+                self.drive_target(TargetEvent::Commit {
+                    seal: record.tip,
+                    checkpoint: *checkpoint,
                 })
-                .or_else(|| checkpoint_after(checkpoint.seq)),
-            _ => None,
-        };
-        if let Some(event) = event {
-            self.drive_target(event).await;
+                .await;
+                return;
+            }
+            self.inner.end_move(&target.source.claimant);
+            self.target = None;
+        }
+        if self.probe.is_none() {
+            self.open_if_sealed_to_me(record, None).await;
         }
     }
 
@@ -1675,7 +1723,7 @@ impl<S: Store + 'static> Actor<S> {
                 TargetPhase::Opened | TargetPhase::Aborted(_)
             )
         {
-            let source = target.source;
+            let source = target.source.claimant;
             self.target = None;
             self.inner.end_move(&source);
         }
@@ -1688,7 +1736,7 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     async fn perform_target(&mut self, action: TargetAction) -> Option<TargetEvent> {
-        let source = self.target.as_ref()?.source;
+        let source = self.target.as_ref()?.source.claimant;
         match action {
             TargetAction::Materialize { checkpoint } => Some(
                 self.materialize_staging(checkpoint)
@@ -1833,7 +1881,7 @@ impl<S: Store + 'static> Actor<S> {
         // A seal is irrevocable. Only verification of a still-pending move can refuse.
         if reversible && let Some(refusal) = checked.refusal {
             self.inner.send_place(
-                target.source,
+                target.source.claimant,
                 &PlaceMessage::Refused {
                     reason: refusal.code().to_owned(),
                     detail: refusal.detail(),
@@ -2271,14 +2319,7 @@ impl<S: Store + 'static> Actor<S> {
         else {
             return;
         };
-        let stored = self
-            .inner
-            .store
-            .read(|txn| txn.entry(&seal.hash))
-            .ok()
-            .flatten()
-            .is_some_and(|e| e.payload_state == PayloadState::Stored);
-        if !stored {
+        if self.sealed_checkpoint(record).is_none() {
             return;
         }
         if matches!(

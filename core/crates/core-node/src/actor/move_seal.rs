@@ -23,6 +23,7 @@ pub(super) fn append<J: ClaimJudge>(
     txn: &mut dyn Txn,
     log: &AgentLog<'_, J>,
     request: SealRequest<'_>,
+    still_eligible: impl FnOnce(&PlacementRecord) -> bool,
 ) -> Result<Option<SignedEntry>, LogError> {
     let SealRequest {
         key,
@@ -33,7 +34,7 @@ pub(super) fn append<J: ClaimJudge>(
     let record = PlacementRecord::derive(log, txn)?
         .filter(|record| record.epoch == prepare.from && record.may_append(&key.node_id()))
         .ok_or_else(|| LogError::NotHolder("source superseded before seal".into()))?;
-    if record.tip != checkpoint {
+    if record.tip != checkpoint || !still_eligible(&record) {
         return Ok(None);
     }
     log.seal(txn, key, Some(prepare.proposed), checkpoint, ts)
@@ -228,6 +229,7 @@ mod tests {
                         checkpoint: verified,
                         ts: 4,
                     },
+                    |record| record.may_append(&self.source.node_id()),
                 )
             })
         }
