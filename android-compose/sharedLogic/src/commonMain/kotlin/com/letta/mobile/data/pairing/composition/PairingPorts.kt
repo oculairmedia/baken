@@ -15,8 +15,10 @@ import com.letta.mobile.data.pairing.confirmed.ConfirmedHost
 import com.letta.mobile.data.pairing.confirmed.ConfirmedHostSession
 import com.letta.mobile.data.pairing.join.JoinListener
 import com.letta.mobile.data.pairing.join.machine.JoinApproval
+import com.letta.mobile.data.pairing.nearby.NearbyHost
 import com.letta.mobile.data.pairing.nearby.NearbyHostDiscovery
 import com.letta.mobile.data.pairing.nearby.NearbyHostDiscoveryPort
+import com.letta.mobile.data.pairing.nearby.join.NearbyRequester
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import com.letta.mobile.data.transport.identity.TransportPeerId
 import kotlinx.coroutines.CancellationException
@@ -73,6 +75,9 @@ interface PairingPorts {
      * the generated Iroh binding; no fallback may fabricate discovered hosts.
      */
     val nearbyHostDiscovery: NearbyHostDiscoveryPort? get() = null
+
+    /** Only transports that support a direct authenticated join supply a requester. */
+    fun requesterFor(host: NearbyHost): NearbyRequester? = null
 }
 
 private const val MS_PER_SEC = 1_000L

@@ -76,6 +76,11 @@ internal class NearbyJoinQueue(
         }
     }
 
+    fun requests(): List<Request> = synchronized(lock) {
+        reap()
+        entries.values.filter { it.claimant == null }.map { it.request }.sortedBy { it.createdAtSec }
+    }
+
     fun claim(admission: Queued, authenticatedClaimant: TransportPeerId): Request {
         synchronized(lock) {
             val entry = current(admission) ?: fail(Result.EXPIRED)

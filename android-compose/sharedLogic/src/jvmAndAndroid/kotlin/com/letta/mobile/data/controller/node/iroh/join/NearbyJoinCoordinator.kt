@@ -21,12 +21,12 @@ import kotlinx.coroutines.withContext
 /** Bridges a claimed nearby request onto the existing post-dial join path. */
 internal class NearbyJoinCoordinator(
     private val queue: NearbyJoinQueue,
-    private val pending: PendingJoins,
+    internal val pending: PendingJoins,
     private val pairing: IrohPairingService,
     private val scope: CoroutineScope,
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
-    data class Claimed(val pendingId: PendingJoinId, val started: PendingJoins.Started)
+    data class Claimed(val request: NearbyJoinQueue.Request, val started: PendingJoins.Started)
 
     private sealed interface State {
         val admission: NearbyJoinQueue.Queued
@@ -70,6 +70,11 @@ internal class NearbyJoinCoordinator(
         }
     }
 
+    fun requests(claimant: TransportPeerId): List<NearbyJoinQueue.Request> {
+        currentApprover(claimant)
+        return queue.requests()
+    }
+
     suspend fun claim(requestId: NearbyRequestId, claimant: TransportPeerId): Claimed {
         val original = synchronized(lock) { states[requestId] }
         cleanupExpired()
@@ -108,7 +113,7 @@ internal class NearbyJoinCoordinator(
             withContext(NonCancellable) { pending.cancel(started.pendingId, claimant) }
             fail(NearbyJoinQueue.Result.EXPIRED)
         }
-        return Claimed(started.pendingId, started)
+        return Claimed(request, started)
     }
 
     suspend fun confirm(requestId: NearbyRequestId, claimant: TransportPeerId, nonce: HostNonce): PairedPeer {
