@@ -82,6 +82,17 @@ interface IChannelTransport {
     ): Boolean
 
     /**
+     * Delivers plain text to an already-owned active turn without starting or replacing a turn.
+     * Null means there is no active turn or the transport does not support steering.
+     * In either case nothing was submitted and the ordinary admission path remains available.
+     */
+    suspend fun steerActiveTurn(
+        target: SteeringTarget,
+        text: String,
+        otid: String,
+    ): ActiveTurnSteeringOutcome? = null
+
+    /**
      * Stops [conversationId]'s active turn, and only that turn. Null when the conversation has no
      * active turn here. Otherwise the turn stops rendering output at once, and the returned value
      * completes with how the Stop ended, within the transport's bounded terminal wait.
@@ -168,6 +179,29 @@ interface IChannelTransport {
         toolCallId: String,
         timeoutMs: Long = ChannelTransportDefaults.DEFAULT_CRON_TIMEOUT_MS,
     ): ServerFrame.SubagentTodosResponse
+}
+
+/** Address captured before steering, independent of the foreground chat. */
+data class SteeringTarget(
+    /** Agent that owns the active turn. */
+    val agentId: String,
+    /** Conversation that admitted the original send. */
+    val conversationId: String,
+    /** Original local message ID, stable through promotion to a server run. */
+    val ownerMessageId: String,
+)
+
+/** What the active turn acknowledged about a follow-up. */
+sealed interface ActiveTurnSteeringOutcome {
+    /** The host confirmed the input belongs to the already active turn. */
+    data object Accepted : ActiveTurnSteeringOutcome
+    /** The host definitely did not accept the input; normal queueing remains safe. */
+    data object Rejected : ActiveTurnSteeringOutcome
+    /** Delivery cannot be proven either way. Never replay this input automatically. */
+    data class Unknown(
+        /** Diagnostic describing why delivery could not be confirmed. */
+        val reason: String,
+    ) : ActiveTurnSteeringOutcome
 }
 
 interface RedialAwareChannelTransport {

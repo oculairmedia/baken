@@ -6,7 +6,9 @@ import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.data.transport.TransportFrameEvent
 import com.letta.mobile.data.transport.api.FrameCollectorOverflowAwareChannelTransport
 import com.letta.mobile.data.transport.api.FrameCollectorOverflowIncident
+import com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome
 import com.letta.mobile.data.transport.api.IChannelTransport
+import com.letta.mobile.data.transport.api.SteeringTarget
 import com.letta.mobile.data.transport.api.RedialAwareChannelTransport
 import com.letta.mobile.data.transport.api.RedialWhileTurnActive
 import com.letta.mobile.data.transport.api.SubagentScopeAwareChannelTransport
@@ -320,6 +322,12 @@ class SessionScopedChannelTransport internal constructor(
 
     override suspend fun connect(baseShimUrl: String, token: String, deviceId: String, clientVersion: String): Unit =
         sessionManager.withCurrentSession { it.channelTransport.connect(baseShimUrl, token, deviceId, clientVersion) }
+
+    override suspend fun steerActiveTurn(
+        target: SteeringTarget,
+        text: String,
+        otid: String,
+    ): ActiveTurnSteeringOutcome? = current.steerActiveTurn(target, text, otid)
 
     override fun send(
         agentId: String,

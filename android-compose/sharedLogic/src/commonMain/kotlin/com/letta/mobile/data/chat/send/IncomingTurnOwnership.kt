@@ -6,8 +6,11 @@ import com.letta.mobile.data.transport.WsTimelineEvent
 /** Incoming frame routing policy over the sole registry index; caller holds the lifecycle mutex. */
 /** Replayed echoes cannot bind a live send; UI publication occurs after this index operation. */
 internal fun ConversationTurnRegistry.bindDelta(event: WsTimelineEvent.MessageDelta): ConversationTurnRegistry.Binding? {
-    val otid = event.message.otid ?: return null
     if (event.isReplay) return null
+    val conversation = resolveConversationId(event.conversationId?.let(::ConversationId))
+    sentRuns.followUps.row(event.turnId, event.message.runId, conversation?.value)
+    val otid = event.message.otid ?: return null
+    sentRuns.followUps.row(otid, event.message.runId, conversation?.value)
     return bindInboundTurnByOtid(
         QueuedSendId(otid), event.conversationId?.let(::ConversationId), TurnTail(event.turnId, event.message.runId),
     )

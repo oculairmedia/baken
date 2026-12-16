@@ -25,6 +25,7 @@ internal class SentRunLedger {
     private val settledRuns = MutableStateFlow<Map<SentRunId, Boolean>>(emptyMap())
     private val sentIds = MutableStateFlow<List<SentMessageId>>(emptyList())
     private val settledSends = MutableStateFlow<Map<SentMessageId, Boolean>>(emptyMap())
+    val followUps = FollowUpRuns(this)
 
     /** The published runs. */
     val state: StateFlow<SentMessageRuns> = runs.asStateFlow()
@@ -40,6 +41,11 @@ internal class SentRunLedger {
         sentIds.update { current -> (current - id + id).takeLast(MAX_SENT_MESSAGES) }
     }
 
+    /** A confirmed pairing may arrive after the original turn has already ended. */
+    fun paired(id: SentMessageId, run: SentRunId, settledFailure: Boolean?) {
+        if (settledFailure == null) started(id, setOf(run)) else runs.update { it.withSettledRun(id, run, settledFailure) }
+    }
+
     /**
      * A live row of turn [turn] carried [run]. The host stamps every row of a turn with the client
      * message id of the input that started it, so when [turn] is a message this pipeline sent,
@@ -51,16 +57,16 @@ internal class SentRunLedger {
         val id = turn?.takeIf { it.isNotBlank() }?.let(::SentMessageId) ?: return
         val runId = run?.takeIf { it.isNotBlank() }?.let(::SentRunId) ?: return
         if (id !in sentIds.value) return
-        val settledFailed = settledSends.value[id]
-        if (settledFailed == null) started(id, setOf(runId)) else runs.update { it.withSettledRun(id, runId, settledFailed) }
+        paired(id, runId, settledSends.value[id])
     }
 
     /** True when this pipeline accepted a message under [id] (one of its last [MAX_SENT_MESSAGES]). */
-    fun wasSent(id: SentMessageId): Boolean = id in sentIds.value
+    fun wasSent(id: SentMessageId): Boolean = id in sentIds.value || followUps.tracks(id)
 
     /** The turn the message sent under [id] started has settled, as a failure when [failed]. */
     fun sendSettled(id: SentMessageId, failed: Boolean) {
         settledSends.update { current -> (current - id + (id to failed)).newest(MAX_SENT_MESSAGES) }
+        followUps.settle(id, failed)
     }
 
     /** The run [id] started has ended, as a failure when [failed]. */

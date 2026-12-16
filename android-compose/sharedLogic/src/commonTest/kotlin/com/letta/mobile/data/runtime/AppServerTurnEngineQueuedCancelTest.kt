@@ -1,6 +1,9 @@
 package com.letta.mobile.data.runtime
 
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.MessageId
+import com.letta.mobile.data.runtime.delivery.ActiveTurnInputSubmission
+import com.letta.mobile.data.runtime.delivery.InputAcceptance
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
@@ -9,8 +12,10 @@ import com.letta.mobile.runtime.ConversationId
 import com.letta.mobile.runtime.RuntimeId
 import com.letta.mobile.runtime.TurnCommand
 import com.letta.mobile.runtime.TurnInput
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -68,12 +73,49 @@ class AppServerTurnEngineQueuedCancelTest {
         assertFalse(turn.engine.isBusy(AGENT, CONV))
     }
 
+    @Test
+    fun stopRemovesQueuedFollowUpEvenBeforeItsAcknowledgementArrives() = runTest {
+        val client = QueueRecordingClient()
+        client.ackGate = CompletableDeferred(frames.inputAccepted(InputAckFixture.Started))
+        val engine = AppServerTurnEngine(
+            client = client,
+            requestIdFactory = { TEST_INPUT_REQUEST_ID },
+            nowMs = { testScheduler.currentTime },
+        )
+        val job = launch { engine.runTurn(command).collect { } }
+        runCurrent()
+        val owner = MessageId(LOCAL_MESSAGE_ID)
+        val target = requireNotNull(engine.captureActiveTurnInputTarget(command, owner))
+        val heldAck = CompletableDeferred<AppServerInboundFrame.InputAccepted>()
+        client.ackGate = heldAck
+        val followUp = command.copy(input = TurnInput.UserMessage(localMessageId = "follow-up", text = "more"))
+        val sending = async { engine.submitInputToActiveTurn(followUp, target) }
+        runCurrent()
+        assertFalse(sending.isCompleted)
+        client.emit(frames.updateQueue(QueueUpdateFixture.of(QueueItemFixture("item-8", "follow-up"))))
+        runCurrent()
+        assertEquals(target, engine.captureActiveTurnInputTarget(command, owner))
+
+        engine.abort(AGENT, CONV, runId = null)
+
+        assertEquals(1, client.aborts.size)
+        assertEquals(listOf("item-8"), client.removals.map { it.itemId })
+        heldAck.complete(frames.inputAccepted(InputAckFixture.Queued))
+        assertEquals(ActiveTurnInputSubmission.Accepted(InputAcceptance.Queued), sending.await())
+        assertEquals(
+            ActiveTurnInputSubmission.NotActive("active_turn_is_stale"),
+            engine.submitInputToActiveTurn(followUp, target),
+        )
+        job.cancel()
+    }
+
     private class QueueRecordingClient : TurnEngineTestStreamClient() {
+        var ackGate: CompletableDeferred<AppServerInboundFrame.InputAccepted>? = null
         val removals = mutableListOf<AppServerCommand.RemoveQueueItem>()
         val aborts = mutableListOf<AppServerCommand.AbortMessage>()
 
         override suspend fun inputAwaitingAcceptance(command: AppServerCommand.Input): AppServerInboundFrame.InputAccepted =
-            frames.inputAccepted(InputAckFixture.Queued)
+            ackGate?.await() ?: frames.inputAccepted(InputAckFixture.Queued)
 
         override suspend fun removeQueueItem(
             command: AppServerCommand.RemoveQueueItem,

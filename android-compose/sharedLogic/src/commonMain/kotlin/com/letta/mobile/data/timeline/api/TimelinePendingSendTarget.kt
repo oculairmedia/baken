@@ -19,3 +19,23 @@ interface TimelinePendingSendTarget {
     /** Apply an outcome to the identified retry generation. */
     suspend fun markPendingSend(attempt: TimelinePendingSendAttempt, delivery: Delivery)
 }
+
+/**
+ * A transport whose acknowledgement suspends must first return from [TimelinePendingSendTarget.acceptPendingSend].
+ * The durable writer captures its exact reservation here, so completion cannot undo a newer attempt or an echo.
+ * Stateless writers call [invoke] as usual and have no stored reservation to resolve.
+ */
+internal class PendingSendReservation : () -> Boolean {
+    private var resolve: (suspend (OutboxEvent) -> Unit)? = null
+    val durable: Boolean get() = resolve != null
+
+    override fun invoke(): Boolean = true
+
+    fun capture(completion: suspend (OutboxEvent) -> Unit) {
+        check(resolve == null)
+        resolve = completion
+    }
+
+    suspend fun release() = resolve?.invoke(OutboxEvent.TransportRejected)
+    suspend fun uncertain() = resolve?.invoke(OutboxEvent.Disconnected)
+}

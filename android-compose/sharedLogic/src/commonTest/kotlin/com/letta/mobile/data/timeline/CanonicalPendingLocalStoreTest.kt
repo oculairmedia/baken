@@ -2,6 +2,7 @@ package com.letta.mobile.data.timeline
 
 import com.letta.mobile.data.timeline.api.OUTBOX_ADMISSION_MAX_BYTES
 import com.letta.mobile.data.timeline.api.OutboxState
+import com.letta.mobile.data.timeline.api.PendingSendReservation
 import com.letta.mobile.data.timeline.api.writeOutbox
 import com.letta.mobile.data.timeline.api.readOutbox
 import com.letta.mobile.data.timeline.api.encodeOutbox
@@ -158,6 +159,39 @@ class CanonicalPendingLocalStoreTest {
         assertEquals(OutboxState.Queued, store.read(scope) { readOutbox(timelineCurrentTimeMillis()) }.single().state)
         assertTrue(pending.accept(scope, retry) { true })
         assertEquals(1L, pending.load(scope).single().attempt)
+    }
+
+    @Test fun aDelayedRefusalFreesCapacityButAnUncertainSendWaitsForHistory() = runTest {
+        val store = Store()
+        val pending = CanonicalPendingLocalStore(store)
+        val scope = TimelineScope("backend", "conversation")
+        val record = CanonicalPendingLocalStore.Record("send", "hello", emptyList(), "2026-09-08T00:00:00Z")
+        val refused = PendingSendReservation()
+        assertTrue(pending.accept(scope, record, refused))
+        assertTrue(refused.durable)
+        assertEquals(listOf(record), pending.load(scope))
+        assertFalse(pending.accept(scope, record, PendingSendReservation()))
+        refused.release()
+        assertTrue(pending.load(scope).isEmpty())
+
+        val unknown = PendingSendReservation()
+        assertTrue(pending.accept(scope, record, unknown))
+        unknown.uncertain()
+        assertEquals(OutboxState.Unknown, store.read(scope) { readOutbox(timelineCurrentTimeMillis()) }.single().state)
+        assertTrue(pending.queuedRetries(scope).isEmpty())
+    }
+
+    @Test fun aLiveEchoDuringSteeringCannotBeResurrectedByLateCompletion() = runTest {
+        val store = Store()
+        val pending = CanonicalPendingLocalStore(store)
+        val scope = TimelineScope("backend", "conversation")
+        val record = CanonicalPendingLocalStore.Record("send", "hello", emptyList(), "2026-09-08T00:00:00Z")
+        val reservation = PendingSendReservation()
+        assertTrue(pending.accept(scope, record, reservation))
+        store.transaction(scope) { pending.confirm(this, record.otid) }
+        reservation.uncertain()
+        pending.mark(scope, record.otid, CanonicalPendingLocalStore.Delivery.Sent, expectedAttempt = 0)
+        assertTrue(pending.load(scope).isEmpty())
     }
 
     @Test fun aRetriedOldPromptAwaitsItsEchoFromTheRetryNotFromItsFirstSend() = runTest {

@@ -15,6 +15,7 @@ import com.letta.mobile.data.transport.BridgeTurnStatus
 import com.letta.mobile.data.transport.ChannelTransportState
 import com.letta.mobile.data.transport.WsChatBridge
 import com.letta.mobile.data.transport.WsTimelineEvent
+import com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome
 import com.letta.mobile.data.transport.api.IChannelTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -110,6 +111,99 @@ internal class ChatSendCoordinatorIdentifiedSendTest : ChatSendCoordinatorConver
             send.sentRuns.value.started,
         )
         assertEquals(listOf(firstId.value, secondId.value), timeline.externalLocals.map { it.otid })
+    }
+
+    @Test
+    fun aFollowUpEchoBeforeAcknowledgementSurvivesTheOriginalTerminal() = runTest(UnconfinedTestDispatcher()) {
+        val transport = FakeChannelTransport(mutableListOf(true), activeChatTurn = true)
+        val chat = coordinator(timeline, ui, transport, backgroundScope) { CONV }
+        val sender = chat.identifiedSend
+        val original = assertNotNull(sender.sendIdentified("first"))
+        chat.handleEvent(WsTimelineEvent.TurnStarted("turn", AGENT, CONV, "run"))
+        transport.steeringOutcome = ActiveTurnSteeringOutcome.Accepted
+        transport.steeringStarted = CompletableDeferred()
+        transport.steeringRelease = CompletableDeferred()
+        val response = async { sender.sendIdentified("second") }
+        transport.steeringStarted!!.await()
+        val followUp = SentMessageId(transport.steered.single().otid)
+        assertEquals(original.value, transport.steered.single().ownerMessageId)
+        assertNotEquals(original, followUp)
+        chat.handleEvent(echo(followUp, TurnTail("turn", "run")))
+        chat.handleEvent(echo(original, TurnTail("turn", "run")))
+        chat.handleEvent(WsTimelineEvent.TurnDone("turn", "run", BridgeTurnStatus.Completed))
+        assertEquals(1, ui.turnsFinished.size)
+        assertEquals(setOf(original), sender.sentRuns.value.started.keys)
+        transport.steeringRelease!!.complete(Unit)
+
+        assertEquals(followUp, response.await())
+        assertEquals(setOf(SentRunId("run")), sender.sentRuns.value.started[followUp])
+        assertTrue(sender.sentRuns.value.active.isEmpty())
+    }
+
+    @Test
+    fun acceptedFollowUpPairsByStampAndUncertainFollowUpPairsByEcho() = runTest(UnconfinedTestDispatcher()) {
+        val transport = FakeChannelTransport(mutableListOf(true), activeChatTurn = true)
+        val chat = coordinator(timeline, ui, transport, backgroundScope) { CONV }
+        val sender = chat.identifiedSend
+        val original = assertNotNull(sender.sendIdentified("first"))
+        chat.handleEvent(WsTimelineEvent.TurnStarted("turn", AGENT, CONV, "run"))
+        transport.steeringOutcome = ActiveTurnSteeringOutcome.Accepted
+        val accepted = assertNotNull(sender.sendIdentified("accepted"))
+        chat.handleEvent(echo(SentMessageId("other"), TurnTail(accepted.value, "run")))
+        transport.steeringOutcome = ActiveTurnSteeringOutcome.Unknown("ack lost")
+        val uncertain = assertNotNull(sender.sendIdentified("unknown"))
+        assertEquals(transport.steered.last().otid, uncertain.value)
+        assertEquals(listOf(original.value, original.value), transport.steered.map { it.ownerMessageId })
+        assertTrue(ui.isStreaming() && ui.isAgentTyping())
+        assertTrue(ui.currentError().orEmpty().contains("Could not confirm"))
+        chat.handleEvent(echo(uncertain, TurnTail("turn", "run")))
+        assertEquals(setOf(accepted, uncertain), sender.sentRuns.value.started.keys)
+        assertEquals(setOf(SentRunId("run")), sender.sentRuns.value.active)
+        chat.handleEvent(WsTimelineEvent.TurnDone("turn", "run", BridgeTurnStatus.Completed))
+        assertTrue(sender.sentRuns.value.active.isEmpty())
+        assertEquals(listOf("first"), transport.sentTexts)
+    }
+
+    @Test
+    fun aFullOutboxOrExplicitRefusalLeavesTheOriginalTurnAlone() = runTest(UnconfinedTestDispatcher()) {
+        val transport = FakeChannelTransport(mutableListOf(true), activeChatTurn = true)
+        val chat = coordinator(timeline, ui, transport, backgroundScope) { CONV }
+        val original = assertNotNull(chat.identifiedSend.sendIdentified("first"))
+        transport.steeringOutcome = ActiveTurnSteeringOutcome.Accepted
+        timeline.admissionFailure = IllegalArgumentException("Pending row budget exceeded")
+        assertNull(chat.identifiedSend.sendIdentified("over budget"))
+        assertTrue(transport.steered.isEmpty())
+        assertTrue(ui.isStreaming() && ui.isAgentTyping())
+
+        timeline.admissionFailure = null
+        transport.steeringOutcome = ActiveTurnSteeringOutcome.Rejected
+        assertNull(chat.identifiedSend.sendIdentified("rejected"))
+        assertEquals(original.value, transport.steered.single().ownerMessageId)
+        assertEquals("Follow-up was rejected", ui.currentError())
+        assertTrue(ui.isStreaming() && ui.isAgentTyping())
+        assertEquals(listOf("first"), transport.sentTexts)
+        assertEquals(listOf("first"), timeline.externalLocals.map { it.content })
+    }
+
+    @Test
+    fun unsupportedSteeringReportsOnlyAnActuallyEnqueuedFallback() = runTest(UnconfinedTestDispatcher()) {
+        var ready = true
+        var preparations = 0
+        prepareConversation = {
+            preparations++
+            check(ready) { "not ready" }
+        }
+        val transport = FakeChannelTransport(mutableListOf(true, true), activeChatTurn = true)
+        val chat = coordinator(timeline, ui, transport, backgroundScope) { CONV }
+        chat.send("first").join()
+        val sent = assertNotNull(chat.identifiedSend.sendIdentified("fallback"))
+        assertEquals(transport.steered.single().otid, sent.value)
+        assertEquals(sent.value, timeline.externalLocals.last().otid)
+        ready = false
+        assertNull(chat.identifiedSend.sendIdentified("could not prepare"))
+        assertEquals(3, preparations)
+        assertEquals(2, transport.steered.size)
+        assertEquals(listOf("first", "fallback"), transport.sentTexts)
     }
 
     @Test
