@@ -17,8 +17,35 @@ use core_store::{DivergenceId, EntryHash, Store, StoredEntry};
 
 use super::{AGENT, CONV, MIN};
 
-pub(super) fn desktops(n: u8) -> Vec<NodeSpec> {
-    (1..=n).map(NodeSpec::desktop).collect()
+/// The first node founds the constellation. A scenario decides which peers to admit
+/// and when, independently of which machines exist at the start of the run.
+pub(super) struct Cluster(&'static [NodeSpec]);
+
+impl Cluster {
+    pub(super) const DESKTOP_PAIR: Self = Self(&[NodeSpec::desktop(1), NodeSpec::desktop(2)]);
+    pub(super) const DESKTOP_TRIO: Self = Self(&[
+        NodeSpec::desktop(1),
+        NodeSpec::desktop(2),
+        NodeSpec::desktop(3),
+    ]);
+    pub(super) const FOUR_DESKTOPS: Self = Self(&[
+        NodeSpec::desktop(1),
+        NodeSpec::desktop(2),
+        NodeSpec::desktop(3),
+        NodeSpec::desktop(4),
+    ]);
+    pub(super) const PHONE_PAIR: Self = Self(&[NodeSpec::phone(1), NodeSpec::phone(2)]);
+    pub(super) const DESKTOP_AND_PHONE: Self = Self(&[NodeSpec::desktop(1), NodeSpec::phone(2)]);
+    pub(super) const THREE_VOTERS: Self = Self(&[
+        NodeSpec::desktop(1),
+        NodeSpec::always_on(2),
+        NodeSpec::always_on(3),
+        NodeSpec::always_on(4),
+    ]);
+
+    pub(super) fn run<F: Future<Output = ()>>(&self, seed: u64, scenario: impl FnOnce(Sim) -> F) {
+        core_sim::run(seed, self.0, self.0[0].name, scenario);
+    }
 }
 
 pub(super) fn desktop_caps() -> CapSet {
@@ -44,11 +71,21 @@ pub(super) fn fast() -> Policy {
     Policy::auto(MIN, 10_000)
 }
 
+/// Admit node 2 without automatic failover. A third machine, if present, stays outside.
+pub(super) fn manual_pair(sim: &Sim) {
+    members(sim, &[2], &manual());
+    sim.create_agent(1, AGENT).expect("genesis");
+}
+
+pub(super) fn failover_trio(sim: &Sim) {
+    members(sim, &[2, 3], &fast());
+    sim.create_agent(1, AGENT).expect("genesis");
+}
+
 /// Give each side of a partition its own turn, then reconnect them. The caller chooses
 /// how long to let the two sides reconcile before making its observations.
 pub(super) async fn divergent_turns(sim: &Sim) -> u8 {
-    members(sim, &[2, 3], &fast());
-    sim.create_agent(1, AGENT).expect("genesis");
+    failover_trio(sim);
     sim.turn(1, AGENT, CONV, 2).expect("turn");
     sim.advance(2_000).await;
     sim.partition(&[&[1], &[2, 3]]);
