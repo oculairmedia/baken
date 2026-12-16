@@ -622,7 +622,7 @@ mod tests {
     #[test]
     fn last_append_is_reconciled_after_backoff_but_a_stable_or_retired_writer_stops() {
         let writer = Writer {
-            root: DocUrl::new(DocId::from_bytes([1; 32])),
+            root: DocUrl::new(DocId::from_bytes([1; 16])),
             log_id: LogId::from_bytes([2; 32]),
             epoch: Epoch::genesis(NodeKey::from_seed(&[3; 32]).node_id()),
             tip: EntryHash::from_bytes([4; 32]),
