@@ -162,6 +162,42 @@ interface ConfirmedTimelineSnapshotDao {
     )
     suspend fun getNormalizedRows(backendId: String, conversationId: String): List<NormalizedTimelineSnapshotRowEntity>
 
+    /** Bounded legacy metadata scan for resumable migration; never materializes event bodies. */
+    @Query(
+        """
+        SELECT identity_primary, identity_secondary, event_order, checksum
+        FROM normalized_timeline_snapshot_rows
+        WHERE backend_id = :backendId AND conversation_id = :conversationId
+          AND event_order > :afterOrder
+        ORDER BY event_order
+        LIMIT max(0, min(:limit, 128))
+        """
+    )
+    suspend fun getNormalizedMigrationPage(
+        backendId: String,
+        conversationId: String,
+        afterOrder: Long,
+        limit: Int,
+    ): List<NormalizedTimelineSnapshotRowDigestProjection>
+
+    /** SQLite slices the exact legacy body before it crosses the CursorWindow boundary. */
+    @Query(
+        """
+        SELECT substr(payload, :offset + 1, max(0, min(:byteCount, 65536)))
+        FROM normalized_timeline_snapshot_rows
+        WHERE backend_id = :backendId AND conversation_id = :conversationId
+          AND identity_primary = :identityPrimary AND identity_secondary = :identitySecondary
+        """
+    )
+    suspend fun getNormalizedBodyChunk(
+        backendId: String,
+        conversationId: String,
+        identityPrimary: Long,
+        identitySecondary: Long,
+        offset: Int,
+        byteCount: Int,
+    ): ByteArray?
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertNormalizedRows(rows: List<NormalizedTimelineSnapshotRowEntity>)
 

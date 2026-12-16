@@ -26,14 +26,79 @@ class TimelineRoomStrategyTest {
         repeat(30) {
             val source = dao.generatedOffsetPages("scope")
             val offsetStart = System.nanoTime()
-            source.load(androidx.paging.PagingSource.LoadParams.Refresh(count - 128, 64, false))
+            val loaded = source.load(androidx.paging.PagingSource.LoadParams.Refresh(count - 128, 64, false))
             offsetNanos.add(System.nanoTime() - offsetStart)
-            source.invalidate()
+            try {
+                assertTrue("Benchmark requires a successful generated page: $loaded", loaded is androidx.paging.PagingSource.LoadResult.Page)
+                assertEquals(expected, (loaded as androidx.paging.PagingSource.LoadResult.Page).data)
+            } finally {
+                source.invalidate()
+            }
             val seekStart = System.nanoTime()
-            assertEquals(expected, dao.seekPage("scope", 128, "00000128", 64))
+            val sought = dao.seekPage("scope", 128, "00000128", 64)
             seekNanos.add(System.nanoTime() - seekStart)
+            assertEquals(expected, sought)
         }
         println("Room strategy rows=$count refresh-offset-p95-ns=${offsetNanos.sorted()[28]} seek-p95-ns=${seekNanos.sorted()[28]}")
+    }
+
+    @Test
+    fun `tied order keys traverse exactly once across page boundaries`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TimelineStrategyDatabase::class.java).build()
+        try {
+            val dao = db.metadata()
+            val rows = (0 until 257).map {
+                StrategyMetadata("scope", it.toString().padStart(8, '0'), 42L, "body-$it")
+            }
+            dao.insert(rows)
+            dao.insert(listOf(StrategyMetadata("other", "foreign", 42L, "foreign-body")))
+            val visited = mutableListOf<StrategyMetadata>()
+            var boundary = StrategyMetadata("scope", "", Long.MAX_VALUE, "")
+            repeat(6) {
+                val page = dao.seekPage("scope", boundary.orderKey, boundary.eventId, 64)
+                assertTrue(page.size <= 64)
+                visited.addAll(page)
+                page.lastOrNull()?.let { boundary = it }
+                if (it == 0) {
+                    dao.insert(listOf(StrategyMetadata("scope", "newer-tie", 42L, "new-body")))
+                }
+            }
+            assertEquals(rows.reversed(), visited)
+            assertEquals(257, visited.map { it.eventId }.toSet().size)
+            assertTrue(dao.seekPage("scope", boundary.orderKey, boundary.eventId, 64).isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `typed source caps refresh and round trips adjacent pages`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, TimelineStrategyDatabase::class.java).build()
+        try {
+            val dao = db.metadata()
+            val expected = (0 until 129).map {
+                StrategyMetadata("scope", it.toString().padStart(8, '0'), Long.MAX_VALUE, "body")
+            }.reversed()
+            dao.insert(expected)
+            val source = StrategyKeysetSource(dao, "scope")
+            val first = source.load(androidx.paging.PagingSource.LoadParams.Refresh(null, 192, false))
+                as androidx.paging.PagingSource.LoadResult.Page
+            assertEquals(expected.take(64), first.data)
+            assertEquals(androidx.paging.PagingSource.LoadResult.Page.COUNT_UNDEFINED, first.itemsAfter)
+            val second = source.load(androidx.paging.PagingSource.LoadParams.Append(requireNotNull(first.nextKey), 64, false))
+                as androidx.paging.PagingSource.LoadResult.Page
+            assertEquals(expected.drop(64).take(64), second.data)
+            val previous = source.load(androidx.paging.PagingSource.LoadParams.Prepend(requireNotNull(second.prevKey), 64, false))
+                as androidx.paging.PagingSource.LoadResult.Page
+            assertEquals(first.data, previous.data)
+            source.invalidate()
+            assertTrue(source.load(androidx.paging.PagingSource.LoadParams.Refresh(null, 64, false)) is androidx.paging.PagingSource.LoadResult.Invalid)
+            assertEquals(expected, dao.newestPage("scope", 256))
+        } finally {
+            db.close()
+        }
     }
 
     private fun assertSeekPlan(db: TimelineStrategyDatabase) {

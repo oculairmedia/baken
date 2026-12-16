@@ -41,6 +41,35 @@ import org.robolectric.annotation.Config
 class RoomNormalizedCommitIntegrityTest {
     private var database: LettaDatabase? = null
 
+    @Test
+    fun `migration metadata seeks exclude bodies and body chunks preserve exact bytes`() = runTest {
+        val dao = database().confirmedTimelineSnapshotDao()
+        val payload = ByteArray(2 * 1024 * 1024 + 17) { (it % 251).toByte() }
+        dao.insertNormalizedRows(
+            listOf(
+                NormalizedTimelineSnapshotRowEntity("backend", "conversation", 1L, 2L, 0, payload, "checksum"),
+                NormalizedTimelineSnapshotRowEntity("backend", "conversation", 3L, 4L, 1, byteArrayOf(7), "second"),
+                NormalizedTimelineSnapshotRowEntity("other", "conversation", 1L, 2L, 0, byteArrayOf(9), "foreign"),
+            ),
+        )
+        val first = dao.getNormalizedMigrationPage("backend", "conversation", -1L, 1)
+        assertEquals(listOf(0), first.map { it.eventOrder })
+        assertEquals(listOf(1), dao.getNormalizedMigrationPage("backend", "conversation", 0L, 1).map { it.eventOrder })
+        assertTrue(dao.getNormalizedMigrationPage("backend", "conversation", 1L, 1).isEmpty())
+        assertTrue(dao.getNormalizedMigrationPage("backend", "conversation", -1L, -1).isEmpty())
+        assertEquals(65_536, requireNotNull(dao.getNormalizedBodyChunk("backend", "conversation", 1L, 2L, 0, Int.MAX_VALUE)).size)
+        assertEquals(0, requireNotNull(dao.getNormalizedBodyChunk("backend", "conversation", 1L, 2L, 0, -1)).size)
+        var offset = 0
+        while (offset < payload.size) {
+            val chunk = requireNotNull(dao.getNormalizedBodyChunk("backend", "conversation", 1L, 2L, offset, 65_536))
+            assertTrue(chunk.size in 1..65_536)
+            org.junit.Assert.assertArrayEquals(payload.copyOfRange(offset, offset + chunk.size), chunk)
+            offset += chunk.size
+        }
+        assertNull(dao.getNormalizedBodyChunk("missing", "conversation", 1L, 2L, 0, 65_536))
+        assertEquals(0, requireNotNull(dao.getNormalizedBodyChunk("backend", "conversation", 1L, 2L, offset, 65_536)).size)
+    }
+
     @After
     fun tearDown() {
         database?.close()
