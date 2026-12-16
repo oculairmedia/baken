@@ -4,6 +4,7 @@ import com.letta.mobile.cli.commands.a2a.MailboxWakeCoordinator
 import com.letta.mobile.cli.commands.a2a.MailboxWakePlacement
 import com.letta.mobile.cli.commands.a2a.UnixMailboxWakePort
 import com.letta.mobile.cli.commands.a2a.notice
+import com.letta.mobile.cli.commands.a2a.runNoticeTurn
 import com.letta.mobile.cli.commands.a2a.HostEndpointRecord
 import com.letta.mobile.cli.commands.a2a.A2aArrivalObserver
 import com.letta.mobile.cli.commands.a2a.A2aDeliveryContext
@@ -167,29 +168,20 @@ fun buildA2aWiring(
         A2aArrivalObserver(scope, backendStore, activityTarget) { receiver.markPersisted(AgentId(it.fromAgentId), MessageId(it.msgId)) }
     } else null
     val wakePlacement = MailboxWakePlacement()
-    val mailboxWakeCoordinator = scope?.let {
+    val mailboxWakeCoordinator = scope?.let { wakeScope ->
         MailboxWakeCoordinator(
-            it,
+            wakeScope,
             UnixMailboxWakePort(
                 socketPath = mailboxWakeSocket(config),
                 tokenFile = mailboxWakeToken(config),
+                // The notice runs as an engine turn: placement-checked again once its runtime is ready, then
+                // ledger-tracked until settled.
                 notifyChat = notify@{ key, conversation ->
                     if (!wakePlacement.permits(key)) return@notify false
-                    val agent = key.recipientAgentId
-                    val runtime = wakeController.get()?.startRuntime(
-                        AgentId(agent), com.letta.mobile.runtime.ConversationId(conversation),
-                        recoverApprovals = false, forceDeviceStatus = false,
-                    )
-                    if (runtime?.scope?.agentId != agent || runtime.scope.conversationId != conversation ||
-                        !wakePlacement.permits(key)
-                    ) {
-                        false
-                    } else {
-                        val input = key.notice(System.currentTimeMillis())
-                        val result = inputOnConversation(client(), input, conversation) { accepted, target ->
-                            arrivals?.observe(accepted, target)
-                        }
-                        result.reason == "application_input_accepted"
+                    val controller = wakeController.get() ?: return@notify false
+                    val input = key.notice(System.currentTimeMillis())
+                    runNoticeTurn(wakeScope, controller, input, conversation) { wakePlacement.permits(key) }.also { accepted ->
+                        if (accepted) arrivals?.observe(input, conversation)
                     }
                 },
             ),
