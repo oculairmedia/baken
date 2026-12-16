@@ -27,6 +27,7 @@ internal data class ControlError(
     val error: String,
     val reason: String? = null,
     val detail: List<String>? = null,
+    val capability: String? = null,
 )
 
 internal enum class ControlState {

@@ -94,11 +94,20 @@ class AdminRpcStreamServerTest {
         // P0.4: the stream-per-request path must enforce the same per-method
         // capability matrix as the control channel. A denied method returns
         // forbidden + the required capability and NEVER reaches the router.
+        val methods = listOf(
+            "agent.delete",
+            IrohPeerCapabilities.NODE_PLACEMENT_GET,
+            IrohPeerCapabilities.NODE_AGENT_ADOPT,
+            IrohPeerCapabilities.NODE_AGENT_MOVE,
+        )
+        val grants = setOf(IrohPeerCapabilities.CHAT_READ)
         val dispatched = AtomicBoolean(false)
         val gatedRouter = AdminRpcRouter().apply {
-            register("agent.delete") {
-                dispatched.set(true)
-                JsonPrimitive("deleted")
+            for (method in methods) {
+                register(method) {
+                    dispatched.set(true)
+                    JsonPrimitive("unexpected dispatch")
+                }
             }
         }
         val server = AdminRpcStreamServer(
@@ -107,20 +116,30 @@ class AdminRpcStreamServerTest {
             limits = AdminRpcStreamLimits(
                 firstFrameTimeoutMs = 1_000,
             ),
-            capabilityGate = { method -> if (method == "agent.delete") "admin.full" else null },
+            capabilityGate = { method ->
+                IrohPeerCapabilities.forAdminMethod(method).takeUnless { IrohPeerCapabilities.isAllowed(grants, it) }
+            },
         )
-        val stream = FakeBiStream()
+        val denied = JsonObject(
+            mapOf(
+                "type" to JsonPrimitive("admin_rpc_response"),
+                "request_id" to JsonPrimitive("r1"),
+                "success" to JsonPrimitive(false),
+                "error" to JsonPrimitive("forbidden"),
+                "capability" to JsonPrimitive("admin.full"),
+            ),
+        )
+        for (method in methods) {
+            val stream = FakeBiStream()
+            val job = launchTracked(server, stream)
+            stream.sendFrame(adminRpc("r1", method))
+            stream.closeRecv()
+            val response = stream.awaitFrame()
+            job.join()
 
-        val job = launchTracked(server, stream)
-        stream.sendFrame(adminRpc("r1", "agent.delete"))
-        stream.closeRecv()
-        val response = stream.awaitFrame()
-        job.join()
-
-        assertEquals("forbidden", response["error"]?.jsonPrimitive?.content)
-        assertEquals("admin.full", response["capability"]?.jsonPrimitive?.content)
-        assertFalse(response["success"]?.jsonPrimitive?.boolean == true)
-        assertFalse(dispatched.get(), "a denied method must not reach the router (no proxy side effects)")
+            assertEquals(denied, response, method)
+            assertFalse(dispatched.get(), "denied $method reached the router")
+        }
     }
 
     /**
