@@ -80,8 +80,16 @@ internal class LocalBackendMessageReader(
      * admin-shim: `url.searchParams.get("conversation_id") ?? "default"`, and the bare literal
      * "default" resolves to (default, <agentId>); an unknown id falls back to the default too.
      */
-    fun contextConversationDir(conversationId: String?, agentId: String): File? = runCatching {
-        val requested = conversationId?.takeIf { it.isNotEmpty() } ?: "default"
+    fun contextConversationDir(conversationId: String?, agentId: String): File? =
+        contextConversationDir(agentId) { conversationId }
+
+    /**
+     * [contextConversationDir] resolved lazily: the id is only looked at after the agent is known to
+     * exist, so a repeated `agent.context` read whose `conversation_id` is unchanged resolves no
+     * directory at all once the agent's own files are unchanged.
+     */
+    internal inline fun contextConversationDir(agentId: String, conversationId: () -> String?): File? = runCatching {
+        val requested = conversationId()?.takeIf { it.isNotEmpty() } ?: "default"
         val (internalConvId, resolvedAgentId) = if (requested == "default") {
             "default" to agentId
         } else {
