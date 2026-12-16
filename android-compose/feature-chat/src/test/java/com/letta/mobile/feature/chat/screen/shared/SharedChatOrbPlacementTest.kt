@@ -23,7 +23,6 @@ import com.letta.mobile.data.timeline.TimelineDurableCheckpoint
 import com.letta.mobile.data.timeline.TimelineMetadataPage
 import com.letta.mobile.data.timeline.TimelineStoreReader
 import com.letta.mobile.data.timeline.TimelineStoreTransaction
-import com.letta.mobile.data.timeline.TimelineTransport
 import com.letta.mobile.data.timeline.snapshot.TimelineScope
 import com.letta.mobile.feature.chat.screen.ChatPagingHost
 import com.letta.mobile.feature.chat.screen.ChatPagingPresentation
@@ -61,7 +60,7 @@ class SharedChatOrbPlacementTest {
     fun theRunningTaskShelfNeverOverlapsTheTopPromptBubble() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val rows = MutableStateFlow<List<ChatRenderItem>?>(emptyList())
-        val coordinator = CanonicalTimelineCoordinator(EmptyStore(), mockk<TimelineTransport>())
+        val coordinator = CanonicalTimelineCoordinator(EmptyStore(), emptyArchiveTransport())
         val canonical = runBlocking {
             val owner = coordinator.acquire(TimelineScope("backend", "conversation-orb", "agent-orb"))
             CanonicalTimelinePresentation.open(coordinator, owner, scope, feed = { rows })

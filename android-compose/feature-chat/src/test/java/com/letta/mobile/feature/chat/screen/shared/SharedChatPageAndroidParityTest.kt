@@ -16,6 +16,8 @@ import com.letta.mobile.data.timeline.TimelineMetadataPage
 import com.letta.mobile.data.timeline.TimelineStoreReader
 import com.letta.mobile.data.timeline.TimelineStoreTransaction
 import com.letta.mobile.data.timeline.TimelineTransport
+import com.letta.mobile.data.timeline.TimelineRemotePageRequest
+import com.letta.mobile.data.timeline.TimelineRemotePageResult
 import com.letta.mobile.data.timeline.snapshot.TimelineScope
 import com.letta.mobile.feature.chat.screen.ChatPagingHost
 import com.letta.mobile.feature.chat.screen.ChatPagingPresentation
@@ -53,7 +55,7 @@ class SharedChatPageAndroidParityTest {
     fun renderedRowsFollowCanonicalPresentationRatherThanPortMessages() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val rows = MutableStateFlow<List<ChatRenderItem>?>(emptyList())
-        val coordinator = CanonicalTimelineCoordinator(EmptyStore(), mockk<TimelineTransport>())
+        val coordinator = CanonicalTimelineCoordinator(EmptyStore(), emptyArchiveTransport())
         val canonical = runBlocking {
             val owner = coordinator.acquire(TimelineScope("backend", "conversation-parity", "agent-parity"))
             CanonicalTimelinePresentation.open(coordinator, owner, scope, feed = { rows })
@@ -105,5 +107,12 @@ class SharedChatPageAndroidParityTest {
         }
         override suspend fun <T> read(scope: TimelineScope, block: suspend TimelineStoreReader.() -> T): T = block(transaction)
         override suspend fun <T> transaction(scope: TimelineScope, block: suspend TimelineStoreTransaction.() -> T): T = block(transaction)
+    }
+}
+
+internal fun emptyArchiveTransport(): TimelineTransport = mockk<TimelineTransport>().also { transport ->
+    coEvery { transport.listConversationMessagePage(any(), any()) } answers {
+        val request = firstArg<TimelineRemotePageRequest>()
+        TimelineRemotePageResult.Page(request.requestId, request.selectionGeneration, emptyList(), null, false, 0)
     }
 }
