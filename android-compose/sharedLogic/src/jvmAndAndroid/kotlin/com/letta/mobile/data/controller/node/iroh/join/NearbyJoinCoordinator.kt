@@ -87,7 +87,8 @@ internal class NearbyJoinCoordinator(
             createdAtSec = request.createdAtSec,
         )
         val started = runCatching {
-            pending.admitInbound(joinRequest, approver, inbound.channel, inbound.admission.deadlineMs) {
+            val source = PendingJoins.Inbound(inbound.channel, inbound.admission.deadlineMs)
+            pending.admitInbound(joinRequest, approver, source) {
                 terminal(requestId, inbound, claimant)
             }
         }.getOrElse { error ->
