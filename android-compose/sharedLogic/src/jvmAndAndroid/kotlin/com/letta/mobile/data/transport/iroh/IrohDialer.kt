@@ -2,7 +2,6 @@ package com.letta.mobile.data.transport.iroh
 
 import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.util.attr
-import com.letta.mobile.data.controller.extras.ExternalToolRegistry
 import com.letta.mobile.data.controller.SyncBudgetPolicy
 import com.letta.mobile.data.controller.fanout.AppServerRuntimeEventRouter
 import com.letta.mobile.data.controller.fanout.StreamIntegrityBinding
@@ -48,8 +47,7 @@ internal class IrohDialer(
     private val scope: CoroutineScope,
     private val secretKeyStore: IrohSecretKeyStore = EphemeralIrohSecretKeyStore(),
     private val onConnectionLost: (reason: String, handle: IrohConnectionHandle?) -> Unit,
-    private val externalToolRegistry: ExternalToolRegistry? = null,
-    private val agentDefaults: AgentDefaultsRepository? = null,
+    engineFactory: (CoroutineScope) -> IrohTransportEngine = { IrohTransportEngine(it, externalToolRegistry = null) },
     // Create a fresh handler for each session; its peer policy is independent of App Server auth.
     private val notebookHandlerFactory: ((Endpoint, CoroutineScope) -> IrohNodeProtocolHandler?)? = null,
     private val bindEndpoint: suspend (ByteArray, List<ByteArray>) -> Endpoint = { secretKey, alpns ->
@@ -63,7 +61,7 @@ internal class IrohDialer(
     private val endpointMutex = Mutex()
 
     /** One engine and router for every dial of this transport, built on the first. */
-    private val transportEngine by lazy { IrohTransportEngine(scope, externalToolRegistry, agentDefaults) }
+    private val transportEngine by lazy { engineFactory(scope) }
     private var hostEndpoint: Endpoint? = null
     private var hostNotebook: InboundNotebook? = null
 

@@ -9,6 +9,7 @@ import com.letta.mobile.data.model.RequestId
 import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.transport.appserver.AppServerRequestIdFactory
 import com.letta.mobile.util.runCatchingCancellable
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -115,16 +117,17 @@ class NodeSession private constructor(
     /**
      * Calls the one-shot `admin_rpc` [method] with [params] on a call lane of its own and returns the
      * `admin_rpc_response` frame, success or not. Throws [NodeCarrierException] with [NodeCarrierFailure.Closed] if the
-     * lane ends without one.
+     * lane ends without one. A malformed or mismatched reply fails the call with [NodeCarrierFailure.Refused].
      *
      * For one-shot methods only. It finishes its send half at once, and the node treats a finished send half as the
      * cancel of a streamed method (one that sends `admin_rpc_stream` frames before its response, such as
      * `voice.speech`), so a streamed method called through this is cancelled and its frames are dropped.
      */
     suspend fun adminRpc(method: String, params: JsonObject?): NodeFrame {
-        val lane = link.openCall(adminRpcFrame(RequestId(requestIds()), method, params))
+        val requestId = RequestId(requestIds())
+        val lane = link.openCall(adminRpcFrame(requestId, method, params))
         lane.finishSending()
-        return lane.incoming.firstOrNull { it.type == NodeCarrierWire.ADMIN_RPC_RESPONSE }
+        return lane.incoming.firstOrNull { it.endsAdminCall(requestId, method) }
             ?: throw NodeCarrierException(NodeCarrierFailure.Closed(link.closure.value ?: NodeLinkClosure.LOST))
     }
 
@@ -134,6 +137,7 @@ class NodeSession private constructor(
      * when the lane ends without one. The send half stays open while collecting. A collection stopped before the final
      * response cancels the call on the node: it writes `admin_rpc_cancel` with the call's `request_id`, then finishes
      * the send half. Throws [NodeCarrierException] with [NodeCarrierFailure.Closed] if the link is already closed.
+     * A malformed or mismatched reply fails the call with [NodeCarrierFailure.Refused] before it is emitted.
      */
     fun adminRpcStream(method: String, params: JsonObject?): Flow<NodeFrame> = flow {
         val requestId = RequestId(requestIds())
@@ -142,15 +146,21 @@ class NodeSession private constructor(
         try {
             lane.incoming
                 .transformWhile { frame ->
+                    answered = frame.endsAdminCall(requestId, method)
                     emit(frame)
-                    answered = frame.type == NodeCarrierWire.ADMIN_RPC_RESPONSE
                     !answered
                 }
                 .collect { emit(it) }
         } finally {
             withContext(NonCancellable) {
-                if (!answered) runCatchingCancellable { lane.send(adminRpcCancelFrame(requestId)) }
-                runCatchingCancellable { lane.finishSending() }
+                try {
+                    // A stalled peer must not hold teardown open. The half-close also cancels a stream.
+                    if (!answered) runCatchingCancellable {
+                        withTimeoutOrNull(1.seconds) { lane.send(adminRpcCancelFrame(requestId)) }
+                    }
+                } finally {
+                    runCatchingCancellable { lane.finishSending() }
+                }
             }
         }
     }
@@ -213,6 +223,17 @@ class NodeSession private constructor(
             }
         }
     }
+}
+
+/** Correlate before exposing any payload. A numeric id cannot stand in for a JSON string. */
+private fun NodeFrame.endsAdminCall(requestId: RequestId, method: String): Boolean {
+    val matches = json[NodeCarrierWire.REQUEST_ID] == JsonPrimitive(requestId.value)
+    val kind = json[NodeCarrierWire.TYPE]
+    if (matches && kind == JsonPrimitive("admin_rpc_stream")) return false
+    val success = json[NodeCarrierWire.SUCCESS]
+    val validStatus = success == JsonPrimitive(true) || success == JsonPrimitive(false)
+    if (matches && kind == JsonPrimitive(NodeCarrierWire.ADMIN_RPC_RESPONSE) && validStatus) return true
+    throw NodeCarrierException(NodeCarrierFailure.Refused(method, "malformed_admin_rpc_response"))
 }
 
 private fun requireAcceptedAuth(answer: NodeFrame, requestId: RequestId) {

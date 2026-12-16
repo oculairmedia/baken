@@ -16,6 +16,7 @@ import computer.iroh.SendStream
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
@@ -23,10 +24,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * What both ends of an Iroh link share: the QUIC connection, the one closure, the coroutines that read its streams,
@@ -90,13 +93,20 @@ internal class IrohLinkCore(
         NodeCarrierException(NodeCarrierFailure.Closed(closureState.value ?: NodeLinkClosure.LOST))
 
     /** Writes [frame] on [send] under [mutex]; [frameParts] lets a frame over one Iroh frame go as `frame_part`s. */
-    suspend fun write(send: SendStream, mutex: Mutex, frame: NodeFrame, frameParts: Boolean) {
-        if (closureState.value != null) throw closed()
-        val failure = runCatchingCancellable {
-            mutex.withLock { IrohFrameCodec.write(send, frame.encode(), MAX_FRAME_BYTES, allowFrameParts = frameParts) }
-        }.exceptionOrNull() ?: return
-        // A frame too large is the caller's to handle; any other write failure means the link is gone.
-        throw failure as? IrohFrameCodec.FrameTooLargeException ?: closed()
+    suspend fun write(send: SendStream, mutex: Mutex, frame: NodeFrame, frameParts: Boolean) =
+        writeTo(mutex, permanent = false) {
+            IrohFrameCodec.write(send, frame.encode(), MAX_FRAME_BYTES, allowFrameParts = frameParts)
+        }
+
+    /** Publish a broken permanent writer before another queued write can enter the same stream. */
+    internal suspend fun writeTo(mutex: Mutex, permanent: Boolean, write: suspend () -> Unit) {
+        mutex.withLock {
+            if (closureState.value != null) throw closed()
+            val failure = runCatchingCancellable(write).exceptionOrNull() ?: return@withLock
+            if (failure !is Exception || failure is IrohFrameCodec.FrameTooLargeException) throw failure
+            if (!peerClosed() && permanent) close(NodeLinkClosure.LOST)
+            throw closed()
+        }
     }
 
     /**
@@ -116,7 +126,7 @@ internal class IrohLinkCore(
         sink: SendChannel<NodeFrame>,
         maxReassembledBytes: () -> Int,
         closeAtEnd: Boolean,
-    ) {
+    ): Job {
         val reader = scope.launch {
             val failure = runCatchingCancellable {
                 readFrames(source, maxReassembledBytes) { text ->
@@ -131,16 +141,23 @@ internal class IrohLinkCore(
             }
         }
         if (closeAtEnd) closeWithReader(reader, sink)
+        return reader
     }
 
-    /** A stream reader can wake before the close watcher. Preserve the peer's closure in either order. */
+    /** Either half of a stream can fail before the close watcher wakes. Preserve the peer's closure. */
+    private fun peerClosed(): Boolean {
+        if (closureState.value != null) return true
+        val reason = runCatching { connection.closeReason() }.getOrNull() ?: return false
+        end(IrohCloseReasons.closureOf(reason))
+        return true
+    }
+
     private fun readFailed(sink: SendChannel<NodeFrame>, closeAtEnd: Boolean, failure: Exception?) {
-        if (closureState.value != null) return
-        val reason = runCatching { connection.closeReason() }.getOrNull()
-        when {
-            reason != null -> end(IrohCloseReasons.closureOf(reason))
-            closeAtEnd || (violationsEndTheLane && failure is IrohFrameCodec.ProtocolException) -> sink.close(failure)
-            else -> close(NodeLinkClosure.LOST)
+        if (peerClosed()) return
+        if (closeAtEnd || (violationsEndTheLane && failure is IrohFrameCodec.ProtocolException)) {
+            sink.close(failure)
+        } else {
+            close(NodeLinkClosure.LOST)
         }
     }
 
@@ -205,9 +222,7 @@ internal class IrohCallLane(
     @Volatile
     private var finished = false
 
-    init {
-        core.read(stream.recv(), received, maxReassembledBytes, closeAtEnd = true)
-    }
+    val reader: Job = core.read(stream.recv(), received, maxReassembledBytes, closeAtEnd = true)
 
     override val incoming: Flow<NodeFrame> = received.receiveAsFlow()
 
@@ -220,6 +235,26 @@ internal class IrohCallLane(
         if (finished) return
         finished = true
         writeLock.withLock { runCatching { send.finish() } }
+    }
+}
+
+/**
+ * The shell collects one response stream per call. Release its reader even if it is blocked on a full buffer.
+ * Leave the node side alone: it collects the same lane twice, first for the request and then for cancellation.
+ */
+internal suspend fun openShellCall(lane: NodeCallLane, reader: Job, request: NodeFrame): NodeCallLane {
+    var sent = false
+    try {
+        lane.send(request)
+        sent = true
+    } finally {
+        if (!sent) {
+            reader.cancel()
+            withContext(NonCancellable) { runCatchingCancellable { lane.finishSending() } }
+        }
+    }
+    return object : NodeCallLane by lane {
+        override val incoming: Flow<NodeFrame> = lane.incoming.onCompletion { reader.cancel() }
     }
 }
 
