@@ -61,6 +61,21 @@ class PairingFlowTest {
     }
 
     @Test
+    fun selectedPeerRequiresTheWholeIdentityNotItsPrefixOrAddress() = runTest {
+        val flow = flow(::pairedOutcome)
+        flow.expectNearbyHost(com.letta.mobile.data.transport.identity.TransportPeerId(nodeId))
+        val other = nodeId.dropLast(1) + "0"
+        val mismatch = flow.submit(PairLink(envelope(node = other), "h:1").encode())
+        assertEquals(PairingState.Failed(PairingError.SELECTION_MISMATCH), mismatch)
+        flow.confirm()
+        assertEquals(0, dials)
+        assertTrue(sink.saved.isEmpty())
+        assertIs<PairingState.ConfirmHost>(flow.submit(PairLink(envelope(), "other:2").encode()))
+        assertIs<PairingState.Paired>(flow.confirm())
+        assertEquals(1, dials)
+    }
+
+    @Test
     fun scanStopsAtTheTrustPromptAndDialsOnlyAfterConnect() = runTest {
         val f = flow(::pairedOutcome)
         val prompt = assertIs<PairingState.ConfirmHost>(f.submit(PairLink(envelope(), "h:1").encode()))
@@ -173,6 +188,36 @@ class PairingFlowTest {
         job.join()
         assertEquals(PairingState.Idle, f.state.value)
         assertTrue(sink.saved.isEmpty())
+    }
+
+    @Test
+    fun aSaveInProgressCannotBeCancelledOrSupersededIntoADisagreeingState() = runTest {
+        val saving = CompletableDeferred<Unit>()
+        val stored = mutableListOf<PairedHost>()
+        val f = PairingFlow(
+            redeemer = { invite, _ -> pairedOutcome(invite) },
+            store = { host -> saving.await(); stored += host },
+            deviceName = "pixel",
+            nowMs = { now },
+        )
+        f.submit(envelope())
+        val job = launch { f.confirm() }
+        runCurrent()
+        assertIs<PairingState.Pairing>(f.state.value)
+
+        // The host already accepted: Cancel and a new nearby selection must not show Idle
+        // or admit another code while the old host is still being saved and activated.
+        val other = "cd".repeat(32)
+        f.cancel()
+        f.expectNearbyHost(com.letta.mobile.data.transport.identity.TransportPeerId(other))
+        assertIs<PairingState.Pairing>(f.state.value)
+        assertIs<PairingState.Pairing>(f.submit(PairLink(envelope(node = other), "h:2").encode()))
+
+        saving.complete(Unit)
+        job.join()
+        val paired = assertIs<PairingState.Paired>(f.state.value)
+        assertEquals(listOf(paired.host), stored)
+        assertEquals(nodeId, paired.host.nodeId)
     }
 
     @Test

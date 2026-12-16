@@ -156,6 +156,11 @@ kotlin {
 }
 
 val mermaidNativeDir = layout.buildDirectory.dir("generated/mermaid-native")
+val irohMdnsKotlinOptIn = providers.gradleProperty("irohMdnsKotlinFile").isPresent
+val irohMdnsNativeOptIn = providers.gradleProperty("irohMdnsNativeFile").isPresent
+require(irohMdnsKotlinOptIn == irohMdnsNativeOptIn) {
+    "-PirohMdnsKotlinFile and -PirohMdnsNativeFile must be supplied together"
+}
 val mermaidNativeLibraryName = when {
     System.getProperty("os.name").startsWith("Windows", ignoreCase = true) -> "letta_mermaid_renderer.dll"
     System.getProperty("os.name").startsWith("Mac", ignoreCase = true) -> "libletta_mermaid_renderer.dylib"
@@ -271,7 +276,7 @@ dependencies {
     // transitively for desktop compilation â€” declare it directly here. The JAR
     // bundles host-OS native libs (linux/darwin/win, x86-64 + aarch64), so no
     // native packaging is needed.
-    implementation(libs.iroh)
+    if (!irohMdnsKotlinOptIn) implementation(libs.iroh)
     // The mascot: the shared Rive mapping (brings :avatar:core), driven natively on desktop.
     implementation(project(":avatar:renderer-rive"))
 
