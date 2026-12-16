@@ -22,7 +22,12 @@ class CanvasSessionTest {
         val savedDoc1 = session.saveScene("""{"elements":[{"id":"1"}]}""")
         assertEquals(2L, savedDoc1.revision)
         assertEquals(2L, session.document.value?.revision)
-        assertEquals("""{"elements":[{"id":"1"}]}""", session.sceneJsonOrEmpty())
+        // The stored scene carries the replace's provenance now; what DrawBox is handed is the
+        // scene that was saved.
+        assertEquals(
+            """{"elements":[{"id":"1"}]}""",
+            CanvasOpProjector.stripMetadataForDrawBox(session.sceneJsonOrEmpty()),
+        )
 
         val savedDoc2 = session.saveScene("""{"elements":[{"id":"1"},{"id":"2"}]}""")
         assertEquals(3L, savedDoc2.revision)
@@ -42,12 +47,20 @@ class CanvasSessionTest {
 
         val clearedDoc = session.saveScene("")
         assertEquals(2L, clearedDoc.revision)
-        assertEquals("", clearedDoc.sceneJson)
-        assertEquals("", session.sceneJsonOrEmpty())
+        // A cleared canvas is now an empty scene rather than an empty string. The workspace only
+        // imports a scene it considers non-blank, so storing "" meant clearing left the previous
+        // drawing on screen.
+        assertEquals(
+            """{"bgColor":"#ffffffff","elements":[]}""",
+            CanvasOpProjector.stripMetadataForDrawBox(clearedDoc.sceneJson),
+        )
 
         // Verify persisted in store
         val inStore = store.get(session.canvasId)
-        assertEquals("", inStore?.sceneJson)
+        assertEquals(
+            """{"bgColor":"#ffffffff","elements":[]}""",
+            CanvasOpProjector.stripMetadataForDrawBox(inStore?.sceneJson.orEmpty()),
+        )
         assertEquals(2L, inStore?.revision)
     }
 
@@ -72,8 +85,14 @@ class CanvasSessionTest {
         assertNotNull(loaded)
         assertEquals(canvasId, loaded.id)
         assertEquals(2L, loaded.revision)
-        assertEquals("""{"bgColor":-1,"elements":[{"id":"box1"},{"id":"box2"}]}""", loaded.sceneJson)
-        assertEquals("""{"bgColor":-1,"elements":[{"id":"box1"},{"id":"box2"}]}""", session2.sceneJsonOrEmpty())
+        assertEquals(
+            """{"bgColor":-1,"elements":[{"id":"box1"},{"id":"box2"}]}""",
+            CanvasOpProjector.stripMetadataForDrawBox(loaded.sceneJson),
+        )
+        assertEquals(
+            """{"bgColor":-1,"elements":[{"id":"box1"},{"id":"box2"}]}""",
+            CanvasOpProjector.stripMetadataForDrawBox(session2.sceneJsonOrEmpty()),
+        )
         assertEquals("Architecture", loaded.title)
     }
 
@@ -98,7 +117,10 @@ class CanvasSessionTest {
         )
 
         assertEquals(initialId, sessionB.canvasId)
-        assertEquals("""{"elements":[{"id":"note"}]}""", sessionB.sceneJsonOrEmpty())
+        assertEquals(
+            """{"elements":[{"id":"note"}]}""",
+            CanvasOpProjector.stripMetadataForDrawBox(sessionB.sceneJsonOrEmpty()),
+        )
         assertEquals(2L, sessionB.document.value?.revision)
     }
 }

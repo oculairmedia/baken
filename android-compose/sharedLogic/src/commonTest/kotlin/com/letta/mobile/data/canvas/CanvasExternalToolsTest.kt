@@ -107,16 +107,17 @@ class CanvasExternalToolsTest {
         assertTrue(replaced.ok)
         assertEquals(2L, replaced.revision)
 
-        // Verify active session received the update
+        // Verify active session received the update. The stored scene carries the replace's
+        // lamport and actor now, so compare what DrawBox is handed.
         val currentDoc = session.document.value
         assertNotNull(currentDoc)
-        assertEquals(newSceneJson, currentDoc.sceneJson)
+        assertEquals(newSceneJson, CanvasOpProjector.stripMetadataForDrawBox(currentDoc.sceneJson))
         assertEquals(2L, currentDoc.revision)
 
         // Verify persisted store received the update
         val persistedDoc = store.get(canvasId)
         assertNotNull(persistedDoc)
-        assertEquals(newSceneJson, persistedDoc.sceneJson)
+        assertEquals(newSceneJson, CanvasOpProjector.stripMetadataForDrawBox(persistedDoc.sceneJson))
         assertEquals(2L, persistedDoc.revision)
     }
 

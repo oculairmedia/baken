@@ -66,7 +66,11 @@ class IrohChannelTransportCancelTest {
     fun cancelSendsAbortAndSynthesizesExactlyOneCancelledTerminalWhenServerSilent() = runBlocking {
         val client = ControllableClient()
         val transport = transportWith(client)
-        val frames = mutableListOf<ServerFrame>()
+        // CopyOnWriteArrayList, not mutableListOf: the collector below appends from its own
+        // coroutine while the test body iterates this list to await frames, so a plain ArrayList
+        // throws ConcurrentModificationException whenever the two happen to interleave. It only
+        // showed up under the full suite, where the extra load shifts the timing.
+        val frames = java.util.concurrent.CopyOnWriteArrayList<ServerFrame>()
         val collector = clientScope.async { transport.events.collect { frames.add(it) } }
         try {
             delay(150.milliseconds) // let the SharedFlow collector subscribe before frames are emitted
@@ -103,7 +107,11 @@ class IrohChannelTransportCancelTest {
         // On abort, the server promptly streams its own terminal (stop_reason).
         val client = ControllableClient(emitTerminalOnAbort = true)
         val transport = transportWith(client)
-        val frames = mutableListOf<ServerFrame>()
+        // CopyOnWriteArrayList, not mutableListOf: the collector below appends from its own
+        // coroutine while the test body iterates this list to await frames, so a plain ArrayList
+        // throws ConcurrentModificationException whenever the two happen to interleave. It only
+        // showed up under the full suite, where the extra load shifts the timing.
+        val frames = java.util.concurrent.CopyOnWriteArrayList<ServerFrame>()
         val collector = clientScope.async { transport.events.collect { frames.add(it) } }
         try {
             delay(150.milliseconds) // let the SharedFlow collector subscribe before frames are emitted
@@ -132,7 +140,11 @@ class IrohChannelTransportCancelTest {
     fun firstServerFramePromotesSyntheticRunIdOntoTurnStartedAndTerminal() = runBlocking {
         val client = ControllableClient()
         val transport = transportWith(client)
-        val frames = mutableListOf<ServerFrame>()
+        // CopyOnWriteArrayList, not mutableListOf: the collector below appends from its own
+        // coroutine while the test body iterates this list to await frames, so a plain ArrayList
+        // throws ConcurrentModificationException whenever the two happen to interleave. It only
+        // showed up under the full suite, where the extra load shifts the timing.
+        val frames = java.util.concurrent.CopyOnWriteArrayList<ServerFrame>()
         val collector = clientScope.async { transport.events.collect { frames.add(it) } }
         try {
             delay(150.milliseconds) // let the SharedFlow collector subscribe before frames are emitted
