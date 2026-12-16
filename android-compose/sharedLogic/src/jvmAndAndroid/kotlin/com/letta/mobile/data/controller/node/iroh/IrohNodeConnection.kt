@@ -1110,7 +1110,7 @@ class IrohNodeConnection internal constructor(
         }
         val inputs = (controller as? DefaultAppServerController)?.activeInputs ?: (controller as? ActiveTurnInputController)
         if (heldTurn != null && inputs != null) {
-            acknowledgeSteeredInput(input, command, inputs)
+            acknowledgeSteeredInput(input, command, inputs, heldTurn)
             return
         }
 
@@ -1142,8 +1142,10 @@ class IrohNodeConnection internal constructor(
         input: AppServerCommand.Input,
         command: TurnCommand,
         inputs: ActiveTurnInputController,
+        heldTurn: NodeTurn,
     ) {
-        val result = inputs.submitInputToActiveTurn(command)
+        val result = heldTurn.clientMessageId?.let { inputs.submitInputToActiveTurn(command, it) }
+            ?: ActiveTurnInputSubmission.NotActive("missing_original_input")
         val ack = when (result) {
             is ActiveTurnInputSubmission.Accepted -> result.disposition.toAcknowledgement()
             is ActiveTurnInputSubmission.Unacknowledged -> null

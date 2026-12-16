@@ -138,7 +138,8 @@ private class RecordingSteeringController(
         release.await()
     }
 
-    override suspend fun submitInputToActiveTurn(command: TurnCommand): ActiveTurnInputSubmission {
+    override suspend fun submitInputToActiveTurn(command: TurnCommand, original: String): ActiveTurnInputSubmission {
+        assertEquals(started.single().userMessageId(), original)
         steered += command
         return steeringResult
     }
