@@ -115,6 +115,47 @@ fn local_server_token_stays_out_of_the_log_and_does_not_hide_unknown_files() {
 }
 
 #[test]
+fn credentials_and_variables_are_node_local_and_never_violations() {
+    let (_, store) = fixture();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    store.write(&Gitoxide, root).expect("write store");
+    let node_local = [
+        "secrets/local-agent-secrets.json",
+        "secrets/mcp-oauth/0123abcd/key",
+        "secrets/mcp-oauth/0123abcd/key.backend",
+        "secrets/mcp-oauth/0123abcd/key.lock",
+        "secrets/mcp-oauth/0123abcd/key.7b0c1f2e-0000-4000-8000-000000000000",
+        "variables-x.json",
+    ];
+    for path in node_local {
+        assert!(
+            matches!(classify(path), PathClass::NodeLocal(_)),
+            "{path} is node-local"
+        );
+        write_file(root, path, b"synthetic credential\n").expect("write");
+    }
+    let mut exporter = exporter(root, &store.agent);
+    let batch = exporter.scan().expect("scan");
+    assert!(batch.blocked.is_empty());
+    for payload in &batch.payloads {
+        if let Payload::FilePut { path, .. } | Payload::FileAppend { path, .. } = payload {
+            assert!(
+                !path.starts_with("secrets/") && !path.starts_with("variables-"),
+                "{path} must not be exported"
+            );
+        }
+    }
+    assert!(exporter.findings().is_empty(), "{:?}", exporter.findings());
+    assert!(
+        exporter
+            .checkpoint(Vec::new(), "p")
+            .h1_violations
+            .is_empty()
+    );
+}
+
+#[test]
 fn an_unclassified_path_is_reported_once() {
     let (value, store) = fixture();
     let temp = tempfile::tempdir().expect("tempdir");

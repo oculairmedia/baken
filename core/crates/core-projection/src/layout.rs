@@ -68,8 +68,13 @@ pub enum NodeLocal {
     LegacySidecar,
     /// Approvals, permissions and the local App Server capability stay on the issuing node (X3).
     Grants,
-    /// `settings.json`, `bindings.json`, provider credentials and mods.
+    /// `settings.json`, `bindings.json`, provider credentials, mods and the root-level
+    /// `variables-<id>.json` files of letta-code's local variables store.
     Settings,
+    /// Everything under `secrets/`: letta-code's MCP OAuth entries (`mcp-oauth/<hash>/<key>`, its
+    /// `.backend` and `.lock` files and their temporary files) and `local-agent-secrets.json`.
+    /// Credentials are never replicated and never exported.
+    Credentials,
     /// Run records, search indexes, client read cursors and the runtime database.
     Runtime,
     /// Locks, ids, trash, backups, temporary files and operating-system metadata files.
@@ -88,6 +93,7 @@ impl NodeLocal {
             Self::LegacySidecar => "legacy_sidecar",
             Self::Grants => "grants",
             Self::Settings => "settings",
+            Self::Credentials => "credentials",
             Self::Runtime => "runtime",
             Self::Housekeeping => "housekeeping",
         }
@@ -136,6 +142,8 @@ pub fn classify(path: &str) -> PathClass {
 fn node_local_file(segments: &[&str]) -> Option<NodeLocal> {
     let reason = match segments {
         ["settings.json" | "bindings.json"] | ["providers" | "mods", _, ..] => NodeLocal::Settings,
+        [file] if is_variables_file(file) => NodeLocal::Settings,
+        ["secrets", _, ..] => NodeLocal::Credentials,
         ["approvals.json" | "permissions.json" | "ws-token"] => NodeLocal::Grants,
         ["runs" | "search" | "mobile-conversation-cursors", _, ..]
         | ["state.db" | "state.db-wal" | "state.db-shm" | "state.db-journal"] => NodeLocal::Runtime,
@@ -150,6 +158,13 @@ fn node_local_file(segments: &[&str]) -> Option<NodeLocal> {
         _ => return None,
     };
     Some(reason)
+}
+
+/// `variables-<id>.json` at the backend root: letta-code's local variables store.
+fn is_variables_file(file: &str) -> bool {
+    file.strip_prefix("variables-")
+        .and_then(|rest| rest.strip_suffix(".json"))
+        .is_some_and(|id| !id.is_empty())
 }
 
 /// `messages.jsonl.<suffix>`: a rotated or backed-up transcript beside the live one.
@@ -200,6 +215,7 @@ pub fn classify_dir(path: &str) -> DirClass {
         ["runs" | "search" | "mobile-conversation-cursors", ..] => {
             DirClass::NodeLocal(NodeLocal::Runtime)
         }
+        ["secrets", ..] => DirClass::NodeLocal(NodeLocal::Credentials),
         _ if segments.iter().any(|segment| is_housekeeping(segment)) => {
             DirClass::NodeLocal(NodeLocal::Housekeeping)
         }
@@ -542,6 +558,32 @@ mod tests {
                 "memfs/a/memory/.DS_Store",
                 node_local(NodeLocal::WorkingTree),
             ),
+            (
+                "secrets/local-agent-secrets.json",
+                node_local(NodeLocal::Credentials),
+            ),
+            (
+                "secrets/mcp-oauth/0123abcd/key",
+                node_local(NodeLocal::Credentials),
+            ),
+            (
+                "secrets/mcp-oauth/0123abcd/key.backend",
+                node_local(NodeLocal::Credentials),
+            ),
+            (
+                "secrets/mcp-oauth/0123abcd/key.lock",
+                node_local(NodeLocal::Credentials),
+            ),
+            (
+                "secrets/mcp-oauth/0123abcd/key.7b0c1f2e-0000-4000-8000-000000000000",
+                node_local(NodeLocal::Credentials),
+            ),
+            ("variables-x.json", node_local(NodeLocal::Settings)),
+            ("variables-agent-1.json", node_local(NodeLocal::Settings)),
+            ("variables-.json", PathClass::Unclassified),
+            ("variables-x.txt", PathClass::Unclassified),
+            ("variables-x/y.json", PathClass::Unclassified),
+            ("secrets", PathClass::Unclassified),
             ("runs", PathClass::Unclassified),
             ("conversations/abc/messages.jsonl.", PathClass::Unclassified),
             ("meridian/other.json", PathClass::Unclassified),
@@ -570,6 +612,13 @@ mod tests {
             DirClass::Unclassified
         );
         assert_eq!(classify_dir("meridian/cache"), DirClass::Unclassified);
+        for dir in ["secrets", "secrets/mcp-oauth", "secrets/mcp-oauth/0123abcd"] {
+            assert_eq!(
+                classify_dir(dir),
+                DirClass::NodeLocal(NodeLocal::Credentials),
+                "{dir}"
+            );
+        }
         let agent = "agent-local-212d08ba";
         for path in settings_paths(agent) {
             assert_eq!(settings_owner(&path).as_deref(), Some(agent), "{path}");

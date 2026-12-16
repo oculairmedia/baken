@@ -73,6 +73,12 @@ mod tests {
         assert!(!is_replicated("agents/.json"));
         assert!(!is_replicated("agents/YWdlbnQ.JSON"));
         assert!(!is_replicated("settings.json"));
+        assert!(!is_replicated("variables-x.json"));
+        assert!(!is_replicated("secrets/local-agent-secrets.json"));
+        assert!(!is_replicated("secrets/mcp-oauth/0123abcd/key"));
+        assert!(!is_replicated("secrets/mcp-oauth/0123abcd/key.backend"));
+        assert!(!is_replicated("secrets/mcp-oauth/0123abcd/key.lock"));
+        assert!(!is_replicated("secrets/agents/x.json"));
         assert!(!is_replicated("memfs/agent/.git/config"));
         assert!(!is_replicated("conversations/abc/system-prompt.json"));
         assert!(!is_well_formed("/agents/a.json"));

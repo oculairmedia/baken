@@ -6,7 +6,7 @@ embedded runtime (full APK) and what the host runs. Every file that names it is 
 `android-compose/letta-code-runtime/letta-code-version-sites.json`; `LettaCodeVersionPinsTest`
 reads that list and fails if any site disagrees. The host moves only in the cutover step.
 
-The mechanical work is one command (Node `v24.18.0`, the contract matrix's Node):
+The mechanical work is one command (Node `v24.22.1`, the contract matrix's Node):
 
 ```bash
 node scripts/appserver/letta-code-upgrade.mjs survey <new>   # read-only; exit 1 = not ready
@@ -84,7 +84,7 @@ while the server runs the pin. `/etc/meridian/appserver.env` must set `DISABLE_A
    `mkdir -p /root/letta-code-<new> && cd $_ && npm install --no-audit --no-fund @letta-ai/letta-code@<new>`.
 3. **Service Node, if the engines floor needs it**: the official tarball, verified against `SHASUMS256.txt`, into `/opt/meridian/node/v<ver>/`.
 4. **Pre-flight on the exact install**, with `<letta.js>` = `/root/letta-code-<new>/node_modules/@letta-ai/letta-code/letta.js`:
-   `~/.nvm/versions/node/v24.18.0/bin/node <checkout>/scripts/appserver/letta-code-upgrade.mjs survey <new> --package-root /root/letta-code-<new>`
+   `~/.nvm/versions/node/v24.22.1/bin/node <checkout>/scripts/appserver/letta-code-upgrade.mjs survey <new> --package-root /root/letta-code-<new>`
    must report READY; `<service node> <letta.js> --version`; and
    `LETTA_BIN=<letta.js> bash /usr/local/lib/meridian/check-image-support.sh` (sharp at the pinned version, a successful probe resize).
 5. **Check who else uses the symlink**: `grep -rl /root/.bun/bin/letta /etc/systemd`, and resolve

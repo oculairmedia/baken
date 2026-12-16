@@ -34,7 +34,8 @@ store for one agent, with one entry of every kind the live host store holds and 
 | `conversations/*/system-prompt.json`, `conversations/*/manifest.json` | node-local, `cache` |
 | `conversations/*/_real-times.json`, `_real-times.jsonl`, `_otid-map.json`, `messages.jsonl.<suffix>` | node-local, `legacy_sidecar` |
 | `approvals.json`, `permissions.json`, `ws-token` | node-local, `grants` (X3: re-authorized on the target, never copied) |
-| `settings.json`, `bindings.json`, `providers/*`, `mods/*` | node-local, `settings` |
+| `settings.json`, `bindings.json`, `providers/*`, `mods/*`, and a root-level `variables-<id>.json` (a non-empty `<id>`) | node-local, `settings` |
+| `secrets/*` at any depth: `secrets/local-agent-secrets.json`, `secrets/mcp-oauth/<sha256(service)>/<key>`, `<key>.backend`, `<key>.lock` and their temporary files `<path>.<uuid>` | node-local, `credentials` (never replicated, never exported) |
 | `runs/*`, `search/*`, `mobile-conversation-cursors/*`, `state.db` (and its `-wal`, `-shm`, `-journal`) | node-local, `runtime` |
 | `.baken-node.lock`, `.shim-server-id`; any segment starting `.trash-`, containing `.bak` or ending `.tmp`; any segment named `.DS_Store`, `Thumbs.db` or `desktop.ini` (operating-system metadata, any case) | node-local, `housekeeping` |
 | anything else | unclassified |
@@ -53,6 +54,8 @@ Why each entry the exporter used to pass over is in its class:
 | `permissions.json` | grants | The permission mode and allow rules this node's user granted. Re-authorized on the target (X3). |
 | `meridian/agent-metadata/<agent>.json` | replicated | Agent `metadata` (avatar style, mascot) the App Server drops; it is the agent's own state and moves with it. Any other `meridian/` path is unclassified. |
 | `reflection-settings/<agent>.json` | replicated | The agent's reflection trigger, step count, merge rules and model. It is the agent's own state and moves with it. |
+| `secrets/*` | credentials | letta-code keeps MCP OAuth entries here (0.34.98 writes them on any MCP OAuth set, even when a keychain holds the secret) and, on hosts without a keychain, `local-agent-secrets.json` (0.34.70). Credentials stay on the node that holds them; the target signs in again. Left unclassified, one MCP login would put `U:secrets/` in `h1_violations` and refuse the move of every agent on the node (`PrepareRefusal::H1Violations`). |
+| `variables-<id>.json` | settings | letta-code's local variables store writes it at the backend root (0.34.70 and 0.34.98). Node-local configuration, never replicated. |
 | `mobile-conversation-cursors/*` | runtime | A device's read position per conversation, kept by this node for its clients. Rebuilt from the feed (M5). |
 | `runs/*` | runtime | Run records of turns this node executed. Not moved in v1 (D9); whether letta-code resumes a conversation without them is checked by the two-node move check. |
 | `search/*` | runtime | A search index over this node's transcripts; it rebuilds. |
@@ -76,7 +79,8 @@ Why each entry the exporter used to pass over is in its class:
 ### 2.1 Record fields
 
 - A1-13 The two replicated records are exported as bytes (P-1): a field is never stripped, added or rewritten. Each
-  field letta-code 0.34.70 (with the repo's lcp patch set) writes has one of these classes:
+  field letta-code 0.34.70 (with the repo's lcp patch set) writes has one of these classes (reviewed again at 0.34.98: no
+  record-field changes):
   - `neutral`: the same on every host as written (an id minted globally unique, a timestamp, the agent's content);
     never linted.
   - `profile` (I2): a model name; it must start `profile/` and resolves per node through a `model_profile` binding
