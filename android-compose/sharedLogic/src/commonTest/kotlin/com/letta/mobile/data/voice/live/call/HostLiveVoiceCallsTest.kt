@@ -36,7 +36,7 @@ class HostLiveVoiceCallsTest : FunSpec({
     }
 
     test("a standby device is told to become active, not that the speech server refused it") {
-        shouldThrow<VoiceAudioException> { refused("voice.v2.standby").events.first() }.code shouldBe VoiceErrorCode.BUSY
+        shouldThrow<VoiceAudioException> { refused("voice.v2.standby").events.first() }.code shouldBe VoiceErrorCode.DEVICE_NOT_SELECTED
     }
 
     test("a missing grant is consent the setup asks for, not the speech server's refusal") {

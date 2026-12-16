@@ -36,8 +36,8 @@ fun interface TriageContext {
         val Primary: TriageContext = of { HostTurnTarget.Primary }
 
         /** A context whose target is [target], read per turn. */
-        fun of(target: () -> HostTurnTarget): TriageContext = TriageContext { turn, text, followUpOf, audio ->
-            HostTurnRequest(turn, text, target(), followUpOf, audio)
+        fun of(selectDevice: Boolean = false, target: () -> HostTurnTarget): TriageContext = TriageContext { turn, text, followUpOf, audio ->
+            HostTurnRequest(turn, text, target(), followUpOf, audio, selectDevice)
         }
     }
 }

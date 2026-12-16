@@ -73,6 +73,8 @@ class VoiceEngineRequest internal constructor(
     /** Where speech goes: through the host's shared server, or straight to this device's own. */
     val route: VoiceRoute = VoiceRoute.Direct,
 ) {
+    /** Set by the explicit session entry point; passive activation must not select a device. */
+    internal var selectDevice: Boolean = false
     /**
      * A request whose engines report with their own clock (it starts at the first `mode.started`)
      * and follow controls of their own (unmuted, at the setup's speed).

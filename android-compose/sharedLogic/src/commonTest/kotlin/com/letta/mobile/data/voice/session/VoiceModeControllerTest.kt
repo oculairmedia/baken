@@ -81,6 +81,7 @@ private class ControllerHarness(
     val microphone = FakeMicrophone(microphoneAllowed)
     val store = VoiceSetupStore(InMemorySecureSettingsStore(), InMemorySecureSettingsStore())
     var creates = 0
+    var selectsDevice = false
     var releases = 0
     private val clock = object : Clock {
         override fun now(): Instant = Instant.fromEpochMilliseconds(test.testScheduler.currentTime)
@@ -89,6 +90,7 @@ private class ControllerHarness(
         sessions = VoiceChatSessions { chat },
         store = store,
         engines = VoiceEngineFactory {
+            selectsDevice = it.selectDevice
             creates++
             VoiceEngineSet(VoiceEngines(ear, responder, mouth), bargeInByVoice = bargeInByVoice) { releases++ }
         },
@@ -110,6 +112,14 @@ private class ControllerHarness(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceModeControllerTest {
+    @Test
+    fun explicitPressCarriesDeviceSelectionIntentIntoTheEngines() = runTest {
+        val h = ControllerHarness(this)
+        h.configure()
+        h.press()
+        h.settle()
+        assertTrue(h.selectsDevice)
+    }
     @Test
     fun withoutAnEndpointAPressOpensSetupAndStartsNothing() = runTest {
         val h = ControllerHarness(this)
