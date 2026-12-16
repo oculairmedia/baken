@@ -426,6 +426,26 @@ fn per_agent_settings_are_exported_with_the_agent() {
 }
 
 #[test]
+fn a_conversation_host_root_stays_in_checkpoint_findings_until_corrected() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    let dir = ConversationKey::Conversation { id: "named".into() }.dir_name();
+    let path = format!("conversations/{dir}/conversation.json");
+    write_file(root, &path, br#"{"agent_id":"a","cwd":"/mnt/team"}"#).expect("write");
+    let mut source = exporter(root, "a");
+    let batch = source.scan().expect("scan");
+    let findings = [format!("I5:{path}:cwd")];
+    assert_eq!(source.checkpoint(Vec::new(), "p").h1_violations, findings);
+
+    let mut holder = exporter(root, "a");
+    holder.seed(&batch.payloads).expect("seed");
+    assert_eq!(holder.findings(), findings);
+    write_file(root, &path, br#"{"agent_id":"a","cwd":"workspace:team"}"#).expect("correct");
+    assert!(!holder.scan().expect("rescan").is_empty());
+    assert!(holder.checkpoint(Vec::new(), "p").h1_violations.is_empty());
+}
+
+#[test]
 fn a_new_holder_keeps_the_lint_findings_of_seeded_records() {
     let temp = tempfile::tempdir().expect("tempdir");
     let root = temp.path();

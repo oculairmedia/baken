@@ -8,6 +8,7 @@ use core_projection::materialize::{conflicts, disk_manifest, install};
 use core_projection::{Materialized, ProjectionError};
 
 const AGENT: &str = "agent-one";
+const LOCAL_GRANTS: [&str; 3] = ["approvals.json", "permissions.json", "ws-token"];
 
 fn conversation() -> String {
     let dir = ConversationKey::Conversation {
@@ -84,6 +85,61 @@ fn install_rebuilds_only_missing_current_transcript_metadata() {
                 })
             );
         }
+    }
+}
+
+#[test]
+fn install_neither_overwrites_nor_creates_receiver_grants() {
+    for missing in LOCAL_GRANTS {
+        let live = tempfile::tempdir().expect("live");
+        let temp = tempfile::tempdir().expect("staging");
+        for grant in LOCAL_GRANTS {
+            put(temp.path(), grant, "source");
+            if grant != missing {
+                put(live.path(), grant, "receiver");
+            }
+        }
+        let staged = stage(temp.path());
+        install(temp.path(), live.path(), &staged).expect("install");
+        assert!(live.path().join(layout::agent_record_path(AGENT)).is_file());
+        for grant in LOCAL_GRANTS {
+            let path = live.path().join(grant);
+            if grant == missing {
+                assert!(!path.exists());
+            } else {
+                assert_eq!(fs::read(path).expect("local grant"), b"receiver");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_grant_in_a_supplied_manifest_refuses_the_whole_install() {
+    for grant in LOCAL_GRANTS {
+        let live = tempfile::tempdir().expect("live");
+        let temp = tempfile::tempdir().expect("staging");
+        put(live.path(), grant, "receiver");
+        put(temp.path(), grant, "{}");
+        let mut staged = stage(temp.path());
+        let agent = layout::agent_record_path(AGENT);
+        let mut injected = staged
+            .manifest
+            .iter()
+            .find(|entry| entry.path == agent)
+            .expect("agent entry")
+            .clone();
+        grant.clone_into(&mut injected.path);
+        staged.manifest.push(injected);
+        assert_eq!(
+            install(temp.path(), live.path(), &staged),
+            Err(ProjectionError::PathConflict(vec![grant.to_owned()]))
+        );
+        assert_eq!(
+            fs::read(live.path().join(grant)).expect("local grant"),
+            b"receiver"
+        );
+        assert!(!live.path().join(agent).exists());
+        assert!(!live.path().join(conversation()).exists());
     }
 }
 

@@ -60,6 +60,14 @@ const PATH_FIELDS: [&str; 5] = [
     "MEMORY_DIR",
 ];
 
+// A record can cross operating systems. Recognize POSIX roots and UNC paths even when
+// the exporter runs elsewhere, but keep the narrower prose matcher for descriptions.
+fn has_host_path(field: &str, text: &str) -> bool {
+    let path = text.trim_start();
+    (field != "description" && (path.starts_with('/') || path.starts_with(r"\\")))
+        || ABSOLUTE_PATH.is_match(text)
+}
+
 /// Skip system prompts and other unrelated record data without copying it into a JSON tree.
 struct LintFields;
 
@@ -106,7 +114,7 @@ pub(crate) fn record_lint(path: &str, reader: impl std::io::Read) -> std::io::Re
     }
     for field in PATH_FIELDS {
         if let Some(Value::String(text)) = record.get(field)
-            && ABSOLUTE_PATH.is_match(text)
+            && has_host_path(field, text)
         {
             findings.push(format!("I5:{path}:{field}"));
         }
@@ -227,6 +235,31 @@ impl<'a> StreamCheck<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn structured_paths_are_checked_independently_of_the_exporting_os() {
+        let record = br#"{
+            "cwd":"/srv/team",
+            "memory_dir":"\\\\server\\share",
+            "memoryDir":"/",
+            "MEMORY_DIR":"D:\\data",
+            "description":"/work is a slash command",
+            "system":"see /home/example"
+        }"#;
+        assert_eq!(
+            h1_lint("agents/YQ.json", record),
+            [
+                "I5:agents/YQ.json:cwd",
+                "I5:agents/YQ.json:memory_dir",
+                "I5:agents/YQ.json:memoryDir",
+                "I5:agents/YQ.json:MEMORY_DIR",
+            ]
+        );
+        assert!(h1_lint("conversations/x/messages.jsonl", record).is_empty());
+        let relative =
+            br#"{"cwd":"work/repo","memoryDir":"C:relative","memory_dir":"workspace:alpha"}"#;
+        assert!(h1_lint("agents/YQ.json", relative).is_empty());
+    }
 
     #[test]
     fn the_lint_flags_each_rule() {
