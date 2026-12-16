@@ -21,7 +21,7 @@ use core_log::{AgentLog, LogError, Mode, Pos, SessionConfig, SessionEvent, Signe
 use core_membership::{
     Admission, Capability, MemberStatus, MembershipView, OpId, PushLimits, SignedOp,
 };
-use core_placement::{Gate, NodeClass, PlaceMessage, PlacementRecord};
+use core_placement::{Gate, MembershipJudge, NodeClass, PlaceMessage, PlacementRecord};
 use core_projection::ProjectionError;
 use core_proto::alpn::Alpn;
 use core_proto::closure::Closure;
@@ -962,6 +962,51 @@ impl<S: Store + 'static> Node<S> {
         self.inner.record(core_log::hashes::log_id(agent))
     }
 
+    /// Read the placement and input gate together. Only an agent without a stored log is
+    /// ungoverned. Losing the only valid writer can invalidate every segment of a known log.
+    ///
+    /// # Errors
+    ///
+    /// A store or log error, including [`LogError::NotHolder`] when no stored claim is valid.
+    pub fn placement_for_admission(
+        &self,
+        agent: &AgentId,
+    ) -> Result<Option<(PlacementRecord, Gate)>, NodeError> {
+        self.gated_placement(agent, true)
+    }
+
+    fn gated_placement(
+        &self,
+        agent: &AgentId,
+        require_valid_claim: bool,
+    ) -> Result<Option<(PlacementRecord, Gate)>, NodeError> {
+        let log_id = core_log::hashes::log_id(agent);
+        self.inner.membership.while_current(|view| {
+            let judge = MembershipJudge::new(view, None);
+            let log = AgentLog::new(log_id, &judge);
+            let record = self.inner.store.read(|txn| {
+                let Some(max_n_seen) = txn.max_n_seen(&log_id)? else {
+                    return Ok(None);
+                };
+                let analysis = log.analyze(txn)?;
+                let record = PlacementRecord::from_analysis(log_id, &analysis, max_n_seen);
+                if require_valid_claim && record.is_none() {
+                    return Err(LogError::NotHolder(
+                        "no valid placement for stored log".into(),
+                    ));
+                }
+                Ok(record)
+            })?;
+            let Some(record) = record else {
+                return Ok(None);
+            };
+            // Sample runtime state only after releasing the store transaction.
+            let moving = self.inner.is_moving(log_id);
+            let gate = record.gate(&self.inner.id, moving);
+            Ok(Some((record, gate)))
+        })
+    }
+
     /// The findings inherited by the current failover epoch, from the last checkpoint
     /// before the claim. Later clean checkpoints by the new holder do not hide them.
     ///
@@ -1005,14 +1050,9 @@ impl<S: Store + 'static> Node<S> {
     ///
     /// A store or log error.
     pub fn gate(&self, agent: &AgentId) -> Result<Gate, NodeError> {
-        let log_id = core_log::hashes::log_id(agent);
-        let moving = self.inner.is_moving(log_id);
         Ok(self
-            .inner
-            .record(log_id)?
-            .map_or(Gate::Placeless, |record| {
-                record.gate(&self.inner.id, moving)
-            }))
+            .gated_placement(agent, false)?
+            .map_or(Gate::Placeless, |(_, gate)| gate))
     }
 
     /// node.info.
