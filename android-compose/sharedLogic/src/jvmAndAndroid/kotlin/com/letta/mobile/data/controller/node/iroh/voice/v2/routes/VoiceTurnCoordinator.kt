@@ -1,5 +1,8 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
+import com.letta.mobile.util.Telemetry
+import com.letta.mobile.util.attr
+
 import com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.adminError
@@ -84,8 +87,11 @@ internal class VoiceTurnCoordinator(
         }
     }
 
-    private class Turn(val request: TurnStartRequest, val epoch: Long) {
-        val frames = MutableStateFlow<List<JsonObject>>(emptyList())
+    private class Turn(val request: TurnStartRequest, val epoch: Long, private val speech: VoiceTurnSpeech?) {
+        fun synthesizer() = speech ?: throw VoiceTurnSpeech.Failure("voice.not_configured")
+        data class Retained(val frame: JsonObject, val audio: Boolean)
+
+        val frames = MutableStateFlow<List<Retained>>(emptyList())
         val result = CompletableDeferred<AdminRpcStreamOutcome>()
         lateinit var job: Job
         var offset = 0
@@ -93,7 +99,7 @@ internal class VoiceTurnCoordinator(
         var attachments = 0
         var disconnect: Job? = null
         fun add(frame: JsonObject) = synchronized(this) {
-            val next = frames.value + frame
+            val next = frames.value + Retained(frame, frame["event"] == JsonPrimitive("speech_audio"))
             if (next.size > 256) offset++
             frames.value = next.takeLast(256)
         }
@@ -103,8 +109,8 @@ internal class VoiceTurnCoordinator(
         records[peer to turnId]?.takeIf { it.result.isCompleted }?.seed
     }
 
-    fun register(router: AdminRpcRouter) {
-        stream(router, HostVoiceV2Wire.TURN_START, ::start)
+    fun register(router: AdminRpcRouter, speech: VoiceTurnSpeech? = null) {
+        stream(router, HostVoiceV2Wire.TURN_START) { start(it, speech) }
         stream(router, HostVoiceV2Wire.TURN_REJOIN, ::rejoin)
         router.registerScoped(HostVoiceV2Wire.TURN_CANCEL) { params, context ->
             val peer = context.voicePeer()
@@ -127,7 +133,7 @@ internal class VoiceTurnCoordinator(
         }) { _, context -> context.voicePeer(); adminError("voice.invalid_request") }
     }
 
-    private suspend fun start(call: AdminRpcStreamedCall): AdminRpcStreamOutcome {
+    private suspend fun start(call: AdminRpcStreamedCall, speech: VoiceTurnSpeech?): AdminRpcStreamOutcome {
         val peer = call.voicePeerOrNull()
             ?: adminError("forbidden")
         val request = voiceParams(TurnStartRequest.serializer(), call.params)
@@ -143,7 +149,7 @@ internal class VoiceTurnCoordinator(
         val (turn, duplicate) = synchronized(records) {
             records[key]?.let { return@synchronized it to true }
             if (!arbiter.compareAndSet(false, true)) return AdminRpcStreamOutcome.Failure("voice.busy")
-            val record = Turn(request, epoch)
+            val record = Turn(request, epoch, speech)
             records[key] = record
             record.job = scope.launch(start = CoroutineStart.LAZY) {
                 runTurn(record, peer, text, agent, audioConsent)
@@ -158,7 +164,7 @@ internal class VoiceTurnCoordinator(
             record to false
         }
         if (turn.request != request) return AdminRpcStreamOutcome.Failure("voice.invalid_request")
-        return replay(turn, call, 0, duplicate)
+        return replay(turn, call, 0, duplicate, replayAudio = !duplicate)
     }
 
     private suspend fun runTurn(
@@ -180,6 +186,7 @@ internal class VoiceTurnCoordinator(
             val decision = triage(text, agent, liveAvailable && audioConsent)
             record.add(buildJsonObject { put("event", "decision"); put("route", decision.route.wire) })
             var segment = 0
+            val speechState = VoiceTurnSpeech.State()
             var outcome = when (decision) {
                 VoiceDecisionOutcome.Ignore -> TurnOutcome.IGNORED
                 is VoiceDecisionOutcome.Escalate -> TurnOutcome.ESCALATED
@@ -189,22 +196,33 @@ internal class VoiceTurnCoordinator(
                 turns.submit(agent, conversation, request.turnId, text).collect { reply ->
                     if (!devices.isActive(peer, record.epoch)) throw CancellationException()
                     when (reply) {
-                        is VoiceReply.Text -> record.add(buildJsonObject {
-                            put("event", "reply_text"); put("role", "answer")
-                            put("segment", segment++); put("text", reply.text)
-                        })
+                        is VoiceReply.Text -> {
+                            val replySegment = segment++
+                            record.add(buildJsonObject {
+                                put("event", "reply_text"); put("role", "answer")
+                                put("segment", replySegment); put("text", reply.text)
+                            })
+                            record.synthesizer().speak(agent, replySegment, reply.text, speechState, record::add)
+                        }
                         is VoiceReply.Finished -> if (!reply.failed) outcome = TurnOutcome.ANSWERED
                     }
                 }
             }
             if (outcome == TurnOutcome.ESCALATED) record.seed = Triple(agent, conversation, text)
+            Telemetry.event(
+                "VoiceTurn", "turn.completed", "turnId" attr request.turnId.value,
+                "route" attr decision.route.wire, "outcome" attr outcome.wire,
+                "segments" attr segment, "speechSamples" attr speechState.samples,
+            )
             record.result.complete(AdminRpcStreamOutcome.Success(voiceWire(
                 TurnSummary.serializer(),
-                TurnSummary(request.turnId, conversation.toVoiceConversationId(), agent.toVoiceAgentId(), outcome),
+                TurnSummary(request.turnId, conversation.toVoiceConversationId(), agent.toVoiceAgentId(), outcome, speechState.samples),
             )))
         } catch (failure: CancellationException) {
             throw failure
         } catch (failure: VoiceV2Refusal) {
+            record.result.complete(AdminRpcStreamOutcome.Failure(failure.wire))
+        } catch (failure: VoiceTurnSpeech.Failure) {
             record.result.complete(AdminRpcStreamOutcome.Failure(failure.wire))
         } catch (_: Exception) {
             record.result.complete(AdminRpcStreamOutcome.Failure("voice.upstream_bad_response"))
@@ -220,7 +238,7 @@ internal class VoiceTurnCoordinator(
         if (!turn.result.isCompleted && (devices.stand(peer) as? DeviceStand.Active)?.epoch != turn.epoch) {
             return AdminRpcStreamOutcome.Failure("voice.v2.standby")
         }
-        return replay(turn, call, request.afterSeq.coerceAtLeast(-1).toLong() + 1, false)
+        return replay(turn, call, request.afterSeq.coerceAtLeast(-1).toLong() + 1, false, replayAudio = false)
     }
 
     private suspend fun triage(text: String, agent: com.letta.mobile.data.model.AgentId, canCall: Boolean): VoiceDecisionOutcome {
@@ -232,14 +250,18 @@ internal class VoiceTurnCoordinator(
     }
 
     private suspend fun replay(
-        turn: Turn, call: AdminRpcStreamedCall, start: Long, duplicate: Boolean,
+        turn: Turn, call: AdminRpcStreamedCall, start: Long, duplicate: Boolean, replayAudio: Boolean,
     ): AdminRpcStreamOutcome = coroutineScope {
         synchronized(turn) {
             turn.attachments++
             turn.disconnect?.cancel()
         }
         var index = start
-        val done = launch { turn.result.await(); synchronized(turn) { turn.frames.value = turn.frames.value + JsonObject(emptyMap()) } }
+        val liveFrom = synchronized(turn) { turn.offset.toLong() + turn.frames.value.size }
+        val done = launch {
+            turn.result.await()
+            synchronized(turn) { turn.frames.value = turn.frames.value + Turn.Retained(JsonObject(emptyMap()), false) }
+        }
         try {
             while (true) {
                 turn.frames.first { synchronized(turn) { turn.offset + it.size > index } || turn.result.isCompleted }
@@ -247,8 +269,20 @@ internal class VoiceTurnCoordinator(
                     index = maxOf(index, turn.offset.toLong())
                     turn.frames.value.getOrNull((index - turn.offset).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
                 }
-                if (next.isNullOrEmpty()) break
-                call.emit(if (duplicate && index == 0L) JsonObject(next + ("duplicate" to JsonPrimitive(true))) else next)
+                val frame = next?.frame
+                if (frame.isNullOrEmpty()) break
+                if (!replayAudio && next.audio && index < liveFrom) {
+                    val segment = (frame["segment"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0
+                    val from = (frame["sample_position"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
+                    val bytes = runCatching { kotlin.io.encoding.Base64.decode((frame["pcm"] as? JsonPrimitive)?.content.orEmpty()) }
+                        .getOrDefault(ByteArray(0))
+                    call.emit(buildJsonObject {
+                        put("event", "speech_gap"); put("segment", segment)
+                        put("from_position", from); put("to_position", from + bytes.size / 2)
+                    })
+                } else {
+                    call.emit(if (duplicate && index == 0L) JsonObject(frame + ("duplicate" to JsonPrimitive(true))) else frame)
+                }
                 index++
             }
             turn.result.await()
