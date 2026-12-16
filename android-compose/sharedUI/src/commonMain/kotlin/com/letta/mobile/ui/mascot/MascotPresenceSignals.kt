@@ -20,18 +20,39 @@ import com.letta.mobile.data.presence.RunEdges
 internal class MascotPresenceSignals {
     private var last: AgentPresence? = null
     private var platform = MascotPlatformFacts()
+    private var working = false
 
     fun apply(director: MascotDirector, presence: AgentPresence) {
         val previous = last
         last = presence
-        director.setSignals(presence.toMascotSignals(platform))
-        if (previous != null) mascotEvents(previous, presence).forEach(director::onEvent)
+        val events = previous?.let { mascotEvents(it, presence) }.orEmpty()
+        val continuing = working && MascotEvent.Sent !in events
+        working = when (presence.activity) {
+            AgentActivityKind.WORKING, AgentActivityKind.DELEGATING -> true
+            AgentActivityKind.THINKING -> continuing
+            else -> false
+        }
+        director.setSignals(displaySignals(presence))
+        for (event in events) {
+            when (event) {
+                is MascotEvent.ToolStarted -> if (!continuing && working) director.onEvent(event)
+                MascotEvent.ToolEnded -> Unit // The turn, not each command, owns the completion cue.
+                else -> director.onEvent(event)
+            }
+        }
+    }
+
+    private fun displaySignals(presence: AgentPresence): MascotSignals {
+        val signals = presence.toMascotSignals(platform)
+        return if (working && presence.activity == AgentActivityKind.THINKING) {
+            signals.copy(activity = AvatarActivity.WORKING)
+        } else signals
     }
 
     fun setPlatform(director: MascotDirector, facts: MascotPlatformFacts) {
         if (facts == platform) return
         platform = facts
-        director.setSignals((last ?: AgentPresence.IDLE).toMascotSignals(facts))
+        director.setSignals(displaySignals(last ?: AgentPresence.IDLE))
     }
 }
 

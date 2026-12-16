@@ -269,7 +269,9 @@ private fun memoryPage(controllers: ShellLibraryControllers, host: ShellPageHost
             view = view,
             onViewChange = { view = it },
         )
-        MemoryWorkspacePage(binding, modifier)
+        CompositionLocalProvider(com.letta.mobile.ui.memory.LocalMemoryPositions provides controllers.memoryPositions) {
+            MemoryWorkspacePage(binding, modifier)
+        }
     }
 
 private fun requestMemoryAgent(controllers: ShellLibraryControllers, workspace: ShellWorkspaceState, agent: AgentId) {

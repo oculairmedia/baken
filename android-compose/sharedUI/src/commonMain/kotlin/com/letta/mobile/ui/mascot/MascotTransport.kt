@@ -230,6 +230,7 @@ class MascotTransport(
      */
     internal class Flight {
         val body = MascotBody()
+        val flourish = MascotFlourish()
 
         /** Bumped each frame the body moves; read only at placement and draw time, never in composition. */
         var frame: Int by mutableIntStateOf(0)

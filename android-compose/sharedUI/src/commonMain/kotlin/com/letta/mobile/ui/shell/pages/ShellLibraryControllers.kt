@@ -64,7 +64,9 @@ class ShellLibraryControllers(
     val memfs: MemfsPageController,
     /** Every agent's schedules, which the Schedules page shows while no agent is focused. */
     val scheduleFleet: ScheduleFleetController,
-)
+) {
+    internal var memoryPositions = mutableMapOf<String, com.letta.mobile.data.memory.graph.MemoryGraphLayout>()
+}
 
 /** The controllers over one graph generation; each is built from the shared controller classes. */
 object ShellLibraryFactory {
@@ -150,6 +152,7 @@ fun rememberShellLibraryControllers(
         memfs = remember(sources.memfs, scope) { MemfsPageController(sources.memfs, scope) },
         scheduleFleet = remember(generation, scope) { ShellLibraryFactory.scheduleFleet(graph, scope) },
     )
+    controllers.memoryPositions = remember(controllers.memory) { mutableMapOf() }
     ShellLibraryLifecycles(controllers)
     return controllers
 }

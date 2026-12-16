@@ -110,12 +110,13 @@ internal fun MascotTransport.Flight.applyPose(scope: GraphicsLayerScope, seat: M
         transformOrigin = FEET
         scaleX = flightScale * enter * handoffScale * bodyX * exp(-enterDeform)
         scaleY = flightScale * enter * handoffScale * bodyY * exp(enterDeform)
-        rotationZ = if (deform) body.rotationDegrees else 0f
+        rotationZ = if (deform && !reducedMotion) body.rotationDegrees + flourish.tilt else 0f
         val entranceAlpha = if (reducedMotion) shown else (shown * ENTRANCE_ALPHA_RATE).coerceAtMost(1f)
         alpha = entranceAlpha * handoffAlpha()
         // Scaled about the feet, a smaller seat would drop the character's middle: lift it by the
         // unused height so the seat-to-seat scale stays centred, as it was before the body.
         translationY = -(1f - flightScale) * size.height / 2f
+        if (deform && !reducedMotion) translationY -= size.height * flightScale * flourish.lift
     }
 }
 
@@ -160,18 +161,21 @@ internal suspend fun MascotTransport.Flight.runHandoff(reducedMotion: Boolean) {
  */
 internal suspend fun MascotTransport.Flight.drive(reducedMotion: Boolean, onLanded: (Float) -> Unit) {
     snapshotFlow { wakes }.collect {
-        if (body.atRest) return@collect
+        if (body.atRest && !flourish.active) return@collect
         if (reducedMotion) {
             // No springs under reduced motion: whatever set it moving (a drag, a poke) stands still.
             body.snap()
+            flourish.reset()
             frame++
             return@collect
         }
         var last = withFrameNanos { it }
-        while (!body.atRest) {
+        while (!body.atRest || flourish.active) {
             val now = withFrameNanos { it }
             // A long frame slows the motion down instead of jumping it ahead.
-            val impact = body.step((now - last).nanoseconds.coerceAtMost(MAX_FRAME))
+            val elapsed = (now - last).nanoseconds.coerceAtMost(MAX_FRAME)
+            val impact = body.step(elapsed)
+            flourish.advance(elapsed)
             last = now
             frame++
             if (impact > 0f) onLanded(impact)

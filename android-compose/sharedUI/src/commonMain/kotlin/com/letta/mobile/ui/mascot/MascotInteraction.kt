@@ -277,6 +277,7 @@ internal class FlightReactions(
 
     override fun onReaction(reaction: AvatarReaction, arg: ReactionArg) {
         if (!hostDrawsTheBody()) return
+        flight.flourish.cue(reaction)
         val impact = bodyImpactOf(reaction)
         if (impact > 0f) flight.impulse(impact)
     }
