@@ -9,6 +9,7 @@ import com.letta.mobile.ui.chat.session.ChatSurfaceHost
 import com.letta.mobile.ui.chat.session.ChatSurfaceIntent
 import com.letta.mobile.ui.chat.session.ChatSurfaceMode
 import com.letta.mobile.ui.chat.surface.ChatSurfacePlatform
+import com.letta.mobile.ui.execution.ExecutionPickerBinding
 
 /**
  * Everything one composer frame reads, bundled so the parts take one
@@ -22,6 +23,7 @@ internal data class ComposerModel(
     val capabilities: ChatSurfaceCapabilities,
     val host: ChatSurfaceHost,
     val platform: ChatSurfacePlatform,
+    val executionPicker: ExecutionPickerBinding?,
     val mode: ChatSurfaceMode,
     val onIntent: (ChatSurfaceIntent) -> Unit,
     val decisions: ComposerDecisions,

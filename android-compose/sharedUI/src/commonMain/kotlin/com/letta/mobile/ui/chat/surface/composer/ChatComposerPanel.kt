@@ -39,6 +39,8 @@ import com.letta.mobile.ui.chat.session.ChatSurfaceMode
 import com.letta.mobile.ui.chat.surface.ChatSurfacePlatform
 import com.letta.mobile.ui.chat.surface.liftAboveKeyboard
 import com.letta.mobile.ui.chat.surface.touchStyle
+import com.letta.mobile.ui.execution.ExecutionPickerBinding
+import com.letta.mobile.ui.execution.ExecutionPickerHost
 import com.letta.mobile.ui.a11y.AccessibilityTraversal
 import com.letta.mobile.ui.a11y.accessibilityTraversal
 import com.letta.mobile.ui.theme.LettaDimens
@@ -55,6 +57,8 @@ internal data class ComposerInputs(
     val capabilities: ChatSurfaceCapabilities = ChatSurfaceCapabilities.Default,
     val host: ChatSurfaceHost = ChatSurfaceHost(),
     val platform: ChatSurfacePlatform = ChatSurfacePlatform.Default,
+    /** Optional host-owned execution transfer binding; omitted where teleport is unsupported. */
+    val executionPicker: ExecutionPickerBinding? = null,
     val mode: ChatSurfaceMode = ChatSurfaceMode.FullScreen,
     val onIntent: (ChatSurfaceIntent) -> Unit = {},
 )
@@ -85,11 +89,13 @@ internal fun ChatComposerPanel(inputs: ComposerInputs, modifier: Modifier = Modi
         capabilities = inputs.capabilities,
         host = inputs.host,
         platform = inputs.platform,
+        executionPicker = inputs.executionPicker,
         mode = mode,
         onIntent = inputs.onIntent,
         decisions = decisions,
     )
     val images = rememberComposerImages(composer, actions, modifier)
+    model.executionPicker?.let { ExecutionPickerHost(it) }
     val parts = remember { mutableStateMapOf<String, Rect>() }
     PublishLaneBounds(parts, enabled = mode != ChatSurfaceMode.Docked)
     if (touchStyle()) {

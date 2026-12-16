@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="execution_picker_title">Execution location</string>
+    <string name="execution_picker_current">Current device</string>
+    <string name="execution_picker_remote">Available devices</string>
+    <string name="execution_picker_pending">Moving…</string>
+    <string name="execution_picker_empty">No other devices can run this conversation.</string>
+    <string name="execution_picker_current_device">This device</string>
+    <string name="execution_picker_remote_device">Available device %1$d</string>
+    <string name="execution_picker_control">Execution location</string>
+</resources>

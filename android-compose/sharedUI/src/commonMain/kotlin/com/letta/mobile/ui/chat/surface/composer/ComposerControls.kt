@@ -60,6 +60,7 @@ import com.letta.mobile.sharedui.resources.composer_open_canvas
 import com.letta.mobile.sharedui.resources.composer_send
 import com.letta.mobile.sharedui.resources.composer_stop
 import com.letta.mobile.sharedui.resources.composer_stopping
+import com.letta.mobile.sharedui.resources.execution_picker_control
 import com.letta.mobile.ui.chat.session.ChatSurfaceIntent
 import com.letta.mobile.ui.haptics.LettaHapticCue
 import com.letta.mobile.ui.haptics.LocalHaptics
@@ -98,6 +99,7 @@ internal fun ComposerControlRow(model: ComposerModel, onAttachImage: () -> Unit)
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (model.showModel) model.composer.model?.let { ComposerModelControl(it, model.host) }
+                    model.executionPicker?.let { ExecutionPickerControl(it) }
                     if (!narrow) usage?.let { ComposerContextIndicator(it) }
                 }
             }
@@ -112,6 +114,15 @@ internal fun ComposerControlRow(model: ComposerModel, onAttachImage: () -> Unit)
             )
         }
     }
+}
+
+@Composable
+private fun ExecutionPickerControl(binding: com.letta.mobile.ui.execution.ExecutionPickerBinding) {
+    ComposerActionChip(
+        label = ComposerChipLabel(stringResource(Res.string.execution_picker_control)),
+        onClick = { binding.open = true },
+        enabled = binding.status !is com.letta.mobile.ui.execution.ExecutionPickerStatus.Pending,
+    )
 }
 
 /** The narrow card's second row: chips that flow onto another line rather than overflow. */
