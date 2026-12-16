@@ -345,12 +345,14 @@ for test_result in success failure cancelled skipped; do
   for docs_result in success failure cancelled skipped; do
     for windows_api_result in success failure cancelled skipped; do
       for web_result in success failure skipped; do
-        for event_name in pull_request push; do
+        for event_name in pull_request push merge_group; do
           for body_result in success failure cancelled skipped; do
             combo="$test_result/$docs_result/$windows_api_result/$web_result/$event_name/$body_result"
-            # A PR needs the description checks to succeed; a push has none, so they must be skipped.
+            # A PR needs the description checks to succeed; a push or merge queue entry has none
+            # (the body was gated on the PR), so they must be skipped.
             body_ok=no
-            if [[ "$event_name/$body_result" == pull_request/success || "$event_name/$body_result" == push/skipped ]]; then
+            if [[ "$event_name/$body_result" == pull_request/success || "$event_name/$body_result" == push/skipped \
+              || "$event_name/$body_result" == merge_group/skipped ]]; then
               body_ok=yes
             fi
             if TEST_RESULT="$test_result" DOCS_RESULT="$docs_result" WINDOWS_API_RESULT="$windows_api_result" \
@@ -486,7 +488,21 @@ if run_body_policy 'Shared implementation searched: android-compose/sharedUI/' 1
 # A body edit must not start (or cancel) the heavy Android graph, and a main run must never be cancelled.
 assert_not_contains "$pr_triggers" 'edited'
 assert_contains "$pr_triggers" 'types: [opened, synchronize, reopened]'
-assert_contains "$android_workflow_text" "cancel-in-progress: \${{ github.ref != 'refs/heads/main' }}"
+assert_contains "$android_workflow_text" "cancel-in-progress: \${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}"
+# Merge queue: the required android.yml and core.yml contexts must report on every queue entry, each
+# entry in its own concurrency group (its head_ref), and a merge_group run is never cancelled.
+assert_contains "$android_workflow_text" $'\n  merge_group:\n    types: [checks_requested]\n'
+assert_contains "$android_workflow_text" 'group: android-apk-${{ github.workflow }}-${{ github.event.merge_group.head_ref || github.ref }}'
+core_workflow_text="$(<"$SOURCE_ROOT/.github/workflows/core.yml")"
+assert_contains "$core_workflow_text" $'\n  merge_group:\n    types: [checks_requested]\n'
+assert_contains "$core_workflow_text" 'group: core-${{ github.event.pull_request.number || github.event.merge_group.head_ref || github.ref }}'
+assert_contains "$core_workflow_text" "cancel-in-progress: \${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}"
+assert_contains "$core_workflow_text" 'base="${{ github.event.merge_group.base_sha }}"'
+# A queue commit may never land: no signing secrets, Sentry uploads or release build in merge_group.
+assert_contains "$build_apk_job" "if: matrix.variant == 'play-release' && github.event_name != 'pull_request' && github.event_name != 'merge_group'"
+assert_contains "$build_apk_job" "SENTRY_AUTH_TOKEN: \${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.SENTRY_AUTH_TOKEN || '' }}"
+# Path gates diff a queue entry against its parent, merge_group.base_sha.
+assert_eq "$(grep -c 'github.event.pull_request.base.sha || github.event.merge_group.base_sha }}"' "$android_workflow")" '4'
 # letta-mobile-2frn5: CI runner throughput. Every workflow that can run on a PR
 # or a pushed branch must cancel its stale runs: a rebase or follow-up push
 # otherwise leaves the previous head's advisory run holding a runner for its
@@ -494,14 +510,14 @@ assert_contains "$android_workflow_text" "cancel-in-progress: \${{ github.ref !=
 # cancelled mid-flight (the android-perf queue rationale below: a burst of
 # merges must not drop a pending main run). architecture-graph, api-contract-
 # capture, appserver-contract, iroh-mdns-binding and mascot-rig had no
-# concurrency block at all; core.yml cancelled main runs too.
+# concurrency block at all; core.yml cancelled main runs too (it is asserted with the merge
+# queue checks above, since a merge_group run is never cancelled either).
 for concurrency_workflow in \
   architecture-graph \
   api-contract-capture \
   appserver-contract \
   iroh-mdns-binding \
-  mascot-rig \
-  core; do
+  mascot-rig; do
   concurrency_text="$(<"$SOURCE_ROOT/.github/workflows/$concurrency_workflow.yml")"
   assert_contains "$concurrency_text" 'concurrency:'
   assert_contains "$concurrency_text" "cancel-in-progress: \${{ github.ref != 'refs/heads/main' }}"
@@ -670,7 +686,7 @@ assert_contains "$test_job" 'Enforce structural documentation limits'
 assert_contains "$test_job" ':architecture-tests:structureReport'
 assert_contains "$test_job" 'tools/structure_report/structure_report.py --base-ref "$base"'
 assert_contains "$test_job" 'scripts/ci/package_headroom.py --compare android-compose/build/reports/structure/report.json'
-assert_contains "$test_job" 'STRUCTURE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}'
+assert_contains "$test_job" 'STRUCTURE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}'
 assert_contains "$assemble_pages" 'path: public/api'
 assert_contains "$assemble_pages" 'test -s public/index.html && test -s public/api/index.html'
 assert_contains "$assemble_pages" "github.event_name == 'push' && github.ref == 'refs/heads/main'"
