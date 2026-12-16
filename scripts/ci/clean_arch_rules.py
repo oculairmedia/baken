@@ -3,7 +3,11 @@ import re
 
 from kotlin_source_scan import blank_literals, tokens
 
-STATE = re.compile(r'\bandroidx\.compose\.runtime\.(?:\*|(?:snapshots\.)?(?:Snapshot\w*|(?:mutable|derived)\w*State\w*|State|MutableState|remember)\b)')
+STATE = re.compile(
+    r'\bandroidx\.compose\.runtime\.(?:(?:snapshots\.)?\*|'
+    r'(?:snapshots\.)?Snapshot\w*\b|(?:mutable|derived)\w*State\w*\b|'
+    r'(?:State|MutableState|remember|rememberUpdatedState|collectAsState|produceState|snapshotFlow)\b)'
+)
 
 
 def ui_findings(text):

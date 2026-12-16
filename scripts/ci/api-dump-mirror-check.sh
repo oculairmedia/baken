@@ -4,12 +4,18 @@
 # regenerates and checks the mingw copy, so a change that updates the linux dump and forgets its mirror
 # passes every Linux check and turns main red on api-contract-windows (it did on 2026-11-11, PR #2427).
 # This runs anywhere: for every module with both directories, the JVM dumps must be byte-identical and
-# the klib dumps may differ only in their "// Targets:" header lines.
+# klib headers must agree after translating the Linux native target to its Windows counterpart.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 base="${API_DUMP_ROOT:-$root/android-compose}"
 status=0
 found=0
+windows_equivalent() {
+  case "$1" in
+    *.klib.api) sed -E '/^\/\/ Targets:/s/\blinuxX64\.hostNative\b/mingwX64.hostNative/g' "$1" ;;
+    *) cat "$1" ;;
+  esac
+}
 while IFS= read -r linux_dir; do
   module_api="$(dirname "$linux_dir")"
   mingw_dir="$module_api/mingw_x64"
@@ -23,9 +29,16 @@ while IFS= read -r linux_dir; do
       status=1
       continue
     fi
-    if ! diff -q <(grep -v '^// Targets:' "$linux_file") <(grep -v '^// Targets:' "$mingw_file") >/dev/null; then
+    if [[ "$rel" == *.klib.api ]]; then
+      if ! grep -Eq '^// Targets: .*\blinuxX64\.hostNative\b' "$linux_file" || grep -Eq '^// Targets: .*\bmingwX64\b' "$linux_file"; then
+        echo "::error title=api-dump-mirror::$linux_file has invalid Linux native target headers"
+        status=1
+        continue
+      fi
+    fi
+    if ! diff -q <(windows_equivalent "$linux_file") "$mingw_file" >/dev/null; then
       echo "::error title=api-dump-mirror::${mingw_file#"$root"/} does not match ${linux_file#"$root"/}"
-      diff <(grep -v '^// Targets:' "$linux_file") <(grep -v '^// Targets:' "$mingw_file") | head -n 12 >&2 || true
+      diff -u <(windows_equivalent "$linux_file") "$mingw_file" | head -n 12 >&2 || true
       echo "  What to do: run apiDump, then copy the linux_x64 dump over the mingw_x64 one (keep the klib file's '// Targets:' lines)." >&2
       status=1
     fi

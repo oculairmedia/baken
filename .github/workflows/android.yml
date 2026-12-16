@@ -188,6 +188,7 @@ jobs:
           bash scripts/tests/platform-ui-gate-test.sh
           bash scripts/tests/apt-install-retry-test.sh
           # A stale mingw_x64 API dump is otherwise seen only by the Windows runner.
+          bash scripts/tests/api-dump-mirror-test.sh
           bash scripts/ci/api-dump-mirror-check.sh
 
       - name: Enforce platform parity guardrails

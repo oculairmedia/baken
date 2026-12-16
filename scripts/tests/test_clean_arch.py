@@ -7,6 +7,15 @@ from clean_arch import findings, review_changes
 
 
 class CleanArchitectureTest(unittest.TestCase):
+    def test_snapshot_state_and_flow_bridges_in_transport(self):
+        path = 'android-compose/sharedLogic/transport/F.kt'
+        for member in ('snapshots.*', 'collectAsState', 'produceState', 'rememberUpdatedState', 'snapshotFlow'):
+            with self.subTest(member=member):
+                code = f'import androidx.compose.runtime.{member}'
+                self.assertEqual([r for r, _ in findings(path, code)], ['compose-state'])
+        for member in ('Immutable', 'Stable'):
+            self.assertEqual(list(findings(path, f'import androidx.compose.runtime.{member}')), [])
+
     def test_comparison_requires_a_commit_id(self):
         with self.assertRaisesRegex(ValueError, 'base commit SHA'):
             review_changes('main')
