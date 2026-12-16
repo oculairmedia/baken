@@ -76,7 +76,11 @@ internal class ServerStartedTurnRelay(
     /** The newest App Server connection generation any frame carried. Collector-only. */
     private var newestGeneration: Long? = null
 
-    private var lastCheckMs = nowMs()
+    /** When this collector last ran, for a tick or a frame. Collector-only. */
+    private var lastAwakeMs = nowMs()
+
+    /** Sleeps seen since the last silence tick, which shifts the timestamps taken before each. Collector-only. */
+    private val sleeps = ArrayList<CollectorSleep>()
 
     /**
      * Relays [frames] (every runtime-scoped App Server frame) until they end or the collector is cancelled. [ticks]
@@ -86,22 +90,32 @@ internal class ServerStartedTurnRelay(
         try {
             // A null is a silence check: both reach this one collector, so no state is shared with another coroutine.
             merge<AppServerReceivedFrame?>(frames, ticks.map { null }).collect { received ->
-                runCatching { if (received == null) closeSilent() else onFrame(received) }.onFailure(::noteFailure)
+                runCatching {
+                    noteSleep()
+                    if (received == null) closeSilent() else onFrame(received)
+                }.onFailure(::noteFailure)
             }
         } finally {
             open.keys.toList().forEach { close(it, terminalObserved = false, why = "relay_stopped") }
         }
     }
 
-    /** A timer delayed by sleep may resume before the server can send the next frame. */
-    private fun closeSilent() {
+    /**
+     * A sleep froze this collector, so whatever runs it first afterwards, a delayed tick or a frame, sees the gap. Only
+     * this collector records activity, so everything recorded before that gap predates the sleep, however late the
+     * last tick before it ran.
+     */
+    private fun noteSleep() {
         val now = nowMs()
-        val missed = now - lastCheckMs - SILENCE_CHECK_MS
-        lastCheckMs = now
-        if (missed > SILENCE_CHECK_MS) {
-            // Count one ordinary interval. A frame already received after waking keeps its real timestamp.
-            seenAtMs.replaceAll { _, seen -> if (now - seen >= missed) seen + missed else seen }
-        }
+        val slept = now - lastAwakeMs - SILENCE_CHECK_MS
+        if (slept > SILENCE_CHECK_MS) sleeps += CollectorSleep(before = lastAwakeMs, slept = slept)
+        lastAwakeMs = now
+    }
+
+    /** The silence tick counts each sleep as one ordinary interval. Frames received after a wake keep their real timestamps. */
+    private fun closeSilent() {
+        for (sleep in sleeps) seenAtMs.replaceAll { _, seen -> if (seen <= sleep.before) seen + sleep.slept else seen }
+        sleeps.clear()
         open.keys.filter(::isSilent).forEach { close(it, terminalObserved = false, why = "silent") }
     }
 
@@ -199,13 +213,16 @@ internal class ServerStartedTurnRelay(
     private fun isSilent(key: AppServerRuntimeScope): Boolean =
         key !in busy && nowMs() - (seenAtMs[key] ?: 0L) >= SERVER_TURN_SILENCE_MS
 
+    /** A loop status naming this turn's run as active speaks for it too, whether it reached the relay before a tick or after. */
     private fun AppServerReceivedFrame.ownRunOf(key: AppServerRuntimeScope): Boolean {
-        val run = when (val f = frame) {
-            is AppServerInboundFrame.StreamDelta -> f.parentRunOrNull()
-            is AppServerInboundFrame.TurnFinished -> f.runId?.takeIf { it.isNotBlank() }?.let(::RunId)
-            else -> null
+        val mine = runs[key].orEmpty()
+        val named = when (val f = frame) {
+            is AppServerInboundFrame.StreamDelta -> listOfNotNull(f.parentRunOrNull())
+            is AppServerInboundFrame.TurnFinished -> listOfNotNull(f.runId?.takeIf { it.isNotBlank() }?.let(::RunId))
+            is AppServerInboundFrame.UpdateLoopStatus -> f.loopStatus.activeRunIds.filter { it.isNotBlank() }.map(::RunId)
+            else -> emptyList()
         }
-        return run != null && run in runs[key].orEmpty()
+        return named.any { it in mine }
     }
 
     private fun openTurn(runtime: AppServerRuntimeScope, generation: Long?): NodeTurn {
@@ -290,6 +307,9 @@ private fun LoopPhase.waitsLong(): Boolean = when (this) {
     LoopPhase.ExecutingCommand, LoopPhase.WaitingOnInput, LoopPhase.Unknown,
     -> false
 }
+
+/** A gap in which the relay's collector was frozen: [slept] past one interval, after it last ran at [before]. */
+private class CollectorSleep(val before: Long, val slept: Long)
 
 /** At most this many distinct unknown loop statuses are logged, so a misbehaving server cannot grow the set. */
 private const val MAX_LOGGED_UNKNOWN_STATUSES = 32

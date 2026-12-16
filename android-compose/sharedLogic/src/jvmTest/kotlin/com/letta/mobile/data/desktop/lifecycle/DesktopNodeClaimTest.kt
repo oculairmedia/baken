@@ -58,6 +58,23 @@ class DesktopNodeClaimTest {
     }
 
     @Test
+    fun aBackendAdoptedAfterLaunchRestoresThePrimaryOnItsNextLaunch() {
+        val launched = root.resolve("launched")
+        val adopted = root.resolve("adopted")
+        probe(launched, "primary", "adopt", adopted) { primary ->
+            probe(adopted, "forwarded", "launch")
+            primary.expect("restored")
+            probe(adopted, "busy")
+        }
+        probe(adopted, "primary", "launch")
+    }
+
+    @Test
+    fun aClaimSelectsTheExitBeforeRelaunchUpdate() {
+        probe(root.resolve("update"), "cold", "update")
+    }
+
+    @Test
     fun refusesUnavailableStorageAndNonFileLocks() {
         val backend = Files.createFile(root.resolve("file"))
         assertFailsWith<IOException> { DesktopNodeClaim.directory(backend.toFile()) }
@@ -118,8 +135,14 @@ class DesktopNodeClaimTest {
     }
 
     // Always use children for successful claims, so the test worker never keeps a temp file locked.
-    private fun probe(backend: Path, expected: String, mode: String = "lock", inspect: (BufferedReader) -> Unit = {}) {
-        val child = process(backend, mode).start()
+    private fun probe(
+        backend: Path,
+        expected: String,
+        mode: String = "lock",
+        adopted: Path? = null,
+        inspect: (BufferedReader) -> Unit = {},
+    ) {
+        val child = process(backend, mode, adopted).start()
         val output = child.inputStream.bufferedReader()
         try {
             output.expect(expected)
@@ -141,7 +164,7 @@ class DesktopNodeClaimTest {
         assertEquals("claim:$expected", message)
     }
 
-    private fun process(backend: Path, mode: String): ProcessBuilder {
+    private fun process(backend: Path, mode: String, adopted: Path?): ProcessBuilder {
         val launcher = if (File.separatorChar == '\\') "java.exe" else "java"
         val java = Path.of(System.getProperty("java.home"), "bin", launcher)
         val classpath = listOf(
@@ -149,8 +172,10 @@ class DesktopNodeClaimTest {
             Job::class.java, SingleInstanceManager::class.java,
         ).map { Path.of(it.protectionDomain.codeSource.location.toURI()) }.distinct().joinToString(File.pathSeparator)
         return ProcessBuilder(
-            java.toString(), "-Xmx64m", "-Duser.home=$root", "-Djava.io.tmpdir=$root", "-cp", classpath,
-            DesktopNodeClaimProbe::class.java.name, mode, backend.toString(),
+            listOfNotNull(
+                java.toString(), "-Xmx64m", "-Duser.home=$root", "-Djava.io.tmpdir=$root", "-cp", classpath,
+                DesktopNodeClaimProbe::class.java.name, mode, backend.toString(), adopted?.toString(),
+            ),
         ).directory(root.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD).apply {
             environment()["HOME"] = root.toString()
             environment()["USERPROFILE"] = root.toString()
@@ -163,8 +188,12 @@ internal object DesktopNodeClaimProbe {
     @JvmStatic
     fun main(args: Array<String>) {
         val backend = File(args[1])
-        if (args.first() == "launch") {
-            restore(backend)
+        val mode = args.first()
+        if (mode == "launch" || mode == "adopt") {
+            restore(backend, adopted = args.getOrNull(2)?.let(::File))
+        } else if (mode == "update") {
+            check(DesktopNodeClaim.acquire(backend))
+            signal(if (System.getProperty(DesktopNodeClaim.HOT_UPDATE_DISABLED) == "true") "cold" else "hot")
         } else if (DesktopNodeClaim.acquire(backend)) {
             check(DesktopNodeClaim.acquire(File(backend, ".")))
             signal("held")
@@ -174,11 +203,12 @@ internal object DesktopNodeClaimProbe {
         }
     }
 
-    private fun restore(backend: File) {
+    private fun restore(backend: File, adopted: File?) {
         if (!DesktopNodeLaunch.claim(backend, emptyArray())) {
             signal("forwarded")
             return
         }
+        if (adopted != null) check(DesktopNodeLaunch.adopt(adopted))
         runBlocking {
             val collector = launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
                 DesktopNodeLaunch.collectRestores { signal("restored") }

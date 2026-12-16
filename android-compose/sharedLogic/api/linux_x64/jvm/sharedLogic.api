@@ -25266,6 +25266,7 @@ public final class com/letta/mobile/data/desktop/lifecycle/DesktopNodeClaim {
 
 public final class com/letta/mobile/data/desktop/lifecycle/DesktopNodeLaunch {
 	public static final field INSTANCE Lcom/letta/mobile/data/desktop/lifecycle/DesktopNodeLaunch;
+	public final fun adopt (Ljava/io/File;)Z
 	public final fun claim (Ljava/io/File;[Ljava/lang/String;)Z
 	public final fun collectRestores (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

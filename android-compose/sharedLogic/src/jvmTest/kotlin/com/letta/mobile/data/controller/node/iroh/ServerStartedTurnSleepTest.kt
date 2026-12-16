@@ -1,6 +1,10 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.controller.node.iroh.ServerStartedTurnFixtures.RUN
+import com.letta.mobile.data.controller.node.iroh.ServerStartedTurnFixtures.decode
+import com.letta.mobile.data.controller.node.iroh.ServerStartedTurnFixtures.loopStatus
 import com.letta.mobile.data.controller.node.iroh.ServerStartedTurnFixtures.serverStartedTurn
+import com.letta.mobile.data.runtime.LoopPhase
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.hours
@@ -71,5 +75,47 @@ class ServerStartedTurnSleepTest {
         val journal = journalEntries(node.journal)
         assertEquals(1, journal.count { it.kind == "turn_open" })
         assertEquals("turn_closed", journal.last().kind)
+    }
+
+    @Test
+    fun aLoopStatusNamingTheRunThatBeatTheWakeTimerKeepsTheOriginalTurn() = runTest {
+        val node = startedTurnNode { emptySet() }
+        val turn = serverStartedTurn()
+        turn.take(2).forEach { node.frames.emit(it) }
+        runCurrent()
+
+        node.nowMs += 1.hours.inWholeMilliseconds
+        node.frames.emit(decode(loopStatus(LoopPhase.ProcessingResponse, listOf(RUN))))
+        runCurrent()
+        advanceTimeBy(SILENCE_CHECK_MS)
+        runCurrent()
+        turn.drop(2).forEach { node.frames.emit(it) }
+        runCurrent()
+
+        val journal = journalEntries(node.journal)
+        assertEquals(1, journal.count { it.kind == "turn_open" }, "${journal.map { it.kind }}")
+        assertEquals("true", journal.single { it.kind == "turn_closed" }.payload?.get("terminal_observed").toString())
+    }
+
+    @Test
+    fun aFrameJustBeforeSleepAfterALateTickStillCountsAsPreSleep() = runTest {
+        val node = startedTurnNode { emptySet() }
+        val turn = serverStartedTurn()
+        turn.take(2).forEach { node.frames.emit(it) }
+        runCurrent()
+
+        // The first tick is due at 30 s but has not run yet when a frame arrives at 30.001 s and the machine sleeps.
+        node.nowMs += SILENCE_CHECK_MS + 1
+        node.frames.emit(turn[2])
+        runCurrent()
+        node.nowMs += 1.hours.inWholeMilliseconds
+        advanceTimeBy(SILENCE_CHECK_MS)
+        runCurrent()
+        turn.drop(3).forEach { node.frames.emit(it) }
+        runCurrent()
+
+        val journal = journalEntries(node.journal)
+        assertEquals(1, journal.count { it.kind == "turn_open" }, "${journal.map { it.kind }}")
+        assertEquals("true", journal.single { it.kind == "turn_closed" }.payload?.get("terminal_observed").toString())
     }
 }

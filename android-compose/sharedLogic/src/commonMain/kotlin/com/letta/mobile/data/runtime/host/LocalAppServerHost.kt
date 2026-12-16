@@ -225,9 +225,13 @@ class LocalAppServerHost(
     /** The system woke: clear crash state and bring a dead server back without backoff. */
     fun onResumed() {
         val restart = synchronized(lock) {
-            if (!policy.resumeIfNeeded(clockMs())) return@synchronized false
-            cancelPendingRestart()
-            _health.update { it.copy(consecutiveCrashes = 0, gaveUp = singleLaunchOver) }
+            if (policy.resumeIfNeeded(clockMs())) {
+                cancelPendingRestart()
+                _health.update { it.copy(consecutiveCrashes = 0, gaveUp = singleLaunchOver) }
+            } else if (pendingRestart != null || _health.value.gaveUp) {
+                // This wake already restarted the child; a restart or give-up decided since then stands.
+                return@synchronized false
+            }
             !_health.value.active && !singleLaunchOver
         }
         if (restart) scope.launch { if (!isRunning) restartNow() }

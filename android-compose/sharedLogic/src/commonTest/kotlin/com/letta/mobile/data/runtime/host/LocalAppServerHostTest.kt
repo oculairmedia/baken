@@ -351,6 +351,25 @@ class LocalAppServerHostTest {
     }
 
     @Test
+    fun resumeRestartsAWakeReplacementThatExitedCleanly() = waking { f ->
+        advanceTimeBy(4.seconds)
+        f.latest.crash()
+        runCurrent()
+        assertEquals(2, f.launches.size)
+        f.latest.crash(exitCode = 0)
+        runCurrent()
+        assertFalse(f.host.health.value.active)
+        assertFalse(f.host.health.value.restartPending)
+
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        assertEquals(1, f.resumes)
+        assertEquals(3, f.launches.size)
+        assertTrue(f.host.health.value.active)
+        assertEquals(0, f.host.health.value.consecutiveCrashes)
+    }
+
+    @Test
     fun theSecondExitCountsEvenIfTheResumeTickArrivesDuringBackoff() = waking { f ->
         advanceTimeBy(4.seconds)
         f.latest.crash()

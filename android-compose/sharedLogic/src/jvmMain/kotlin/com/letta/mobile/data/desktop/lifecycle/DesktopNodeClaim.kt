@@ -25,9 +25,17 @@ object DesktopNodeClaim {
     // still owns a backend. A second registry could release a POSIX lock by closing another descriptor.
     private val process = ProcessClaims()
 
-    /** Returns true when this process holds [backend]. Busy or inaccessible storage returns false. */
+    /**
+     * Returns true when this process holds [backend]. Busy or inaccessible storage returns false.
+     *
+     * The claim lasts until the process exits, so an update must not start its replacement while this process still
+     * runs: the replacement could not claim the backend and would exit, leaving the old version running. Holding a
+     * claim therefore selects the updater's exit-before-relaunch handoff.
+     */
     fun acquire(backend: File): Boolean = try {
-        process.hold(directory(backend).resolve("writer.lock"))
+        process.hold(directory(backend).resolve("writer.lock")).also { held ->
+            if (held) System.setProperty(HOT_UPDATE_DISABLED, "true")
+        }
     } catch (_: OverlappingFileLockException) {
         false
     } catch (_: IOException) {
@@ -59,6 +67,9 @@ object DesktopNodeClaim {
     }
 
     private fun unavailable() = IOException("Desktop instance storage is unavailable")
+
+    /** Nucleus's switch from the Windows hot handoff to its exit-before-relaunch install. */
+    internal const val HOT_UPDATE_DISABLED = "nucleus.updater.hotUpdate.disabled"
 
     private fun resolveDirectory(backend: File): Path {
         if (backend.path.isBlank()) throw unavailable()
