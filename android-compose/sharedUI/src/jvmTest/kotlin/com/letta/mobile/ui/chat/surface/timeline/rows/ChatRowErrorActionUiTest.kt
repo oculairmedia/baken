@@ -21,7 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** letta-mobile-bzvro.9 (F09): each actionable run error offers its one action. */
+/** Wait for the error text to lay out above its action before clicking or checking for a missing action. */
 class ChatRowErrorActionUiTest {
     private val prompt = message("u-1", "user", "summarise the repo")
 
@@ -30,33 +30,37 @@ class ChatRowErrorActionUiTest {
     @Test
     fun aRateLimitOffersRetryWhichRerunsTheLastPrompt() = runComposeUiTest {
         val actions = RecordingChatActions()
+        val notice = TurnFailureNotices.messageFor("rate_limited")
         setContent {
             MaterialTheme {
                 ChatMessageRow(
-                    error(TurnFailureNotices.messageFor("rate_limited")),
+                    error(notice),
                     newest(),
                     callbacks(actions, lastPrompt = prompt),
                 )
             }
         }
+        awaitText(notice)
         onNodeWithTag(ChatRowTestTags.ERROR_ACTION).assertTextEquals("Retry").performClick()
-        assertEquals(listOf(prompt), actions.reruns)
+        runOnIdle { assertEquals(listOf(prompt), actions.reruns) }
     }
 
     @Test
     fun withoutRerunRetrySendsThePromptTextAgain() = runComposeUiTest {
         val actions = RecordingChatActions()
+        val notice = "fetch failed: ECONNRESET"
         setContent {
             MaterialTheme {
                 ChatMessageRow(
-                    error("fetch failed: ECONNRESET"),
+                    error(notice),
                     rowContext(capabilities = ChatSurfaceCapabilities(rerun = false), newestMessageId = ERROR_ID),
                     callbacks(actions, lastPrompt = prompt),
                 )
             }
         }
-        onNodeWithTag(ChatRowTestTags.ERROR_ACTION).performClick()
-        assertEquals(listOf("summarise the repo"), actions.sent)
+        awaitText(notice)
+        onNodeWithTag(ChatRowTestTags.ERROR_ACTION).assertTextEquals("Retry").performClick()
+        runOnIdle { assertEquals(listOf("summarise the repo"), actions.sent) }
     }
 
     @Test
@@ -69,6 +73,7 @@ class ChatRowErrorActionUiTest {
                         ChatMessageRow(error(notice), newest(), callbacks(RecordingChatActions(), lastPrompt = prompt))
                     }
                 }
+                awaitText(notice)
                 onNodeWithText("may still be running on the host", substring = true).assertIsDisplayed()
                 onNodeWithText("Reconnect to check it or use Stop", substring = true).assertIsDisplayed()
                 onNodeWithTag(ChatRowTestTags.ERROR_ACTION).assertDoesNotExist()
@@ -79,57 +84,67 @@ class ChatRowErrorActionUiTest {
     @Test
     fun aCreditLimitOffersTheModelPicker() = runComposeUiTest {
         val picker = testModelPicker()
+        val notice = TurnFailureNotices.messageFor("credit_limit")
         setContent {
             MaterialTheme {
                 ChatMessageRow(
-                    error(TurnFailureNotices.messageFor("credit_limit")),
+                    error(notice),
                     newest(),
                     callbacks(RecordingChatActions(), host = ChatSurfaceHost(modelPicker = picker)),
                 )
             }
         }
+        awaitText(notice)
         onNodeWithTag(ChatRowTestTags.ERROR_ACTION).assertTextEquals("Switch model").performClick()
-        assertTrue(picker.pickerOpen)
+        runOnIdle { assertTrue(picker.pickerOpen) }
     }
 
     @Test
     fun aFullContextWindowPutsCompactInTheDraft() = runComposeUiTest {
         val actions = RecordingChatActions()
+        val notice = TurnFailureNotices.messageFor("context_window_exceeded")
         setContent {
             MaterialTheme {
-                ChatMessageRow(error(TurnFailureNotices.messageFor("context_window_exceeded")), newest(), callbacks(actions))
+                ChatMessageRow(error(notice), newest(), callbacks(actions))
             }
         }
+        awaitText(notice)
         onNodeWithTag(ChatRowTestTags.ERROR_ACTION).assertTextEquals("Compact").performClick()
-        assertEquals(listOf(COMPACT_COMMAND), actions.texts)
+        runOnIdle { assertEquals(listOf(COMPACT_COMMAND), actions.texts) }
     }
 
     @Test
     fun anUnknownErrorKeepsTheGenericBubble() = runComposeUiTest {
+        val notice = TurnFailureNotices.GENERIC_MESSAGE
         setContent {
-            MaterialTheme { ChatMessageRow(error(TurnFailureNotices.GENERIC_MESSAGE), newest(), callbacks(RecordingChatActions())) }
+            MaterialTheme { ChatMessageRow(error(notice), newest(), callbacks(RecordingChatActions())) }
         }
+        awaitText(notice)
         onNodeWithTag(ChatRowTestTags.ERROR_ACTION).assertDoesNotExist()
     }
 
     @Test
     fun switchModelIsHiddenWhenThePageCannotOpenThePicker() = runComposeUiTest {
+        val notice = TurnFailureNotices.messageFor("model_not_supported")
         setContent {
             MaterialTheme {
-                ChatMessageRow(error(TurnFailureNotices.messageFor("model_not_supported")), newest(), callbacks(RecordingChatActions()))
+                ChatMessageRow(error(notice), newest(), callbacks(RecordingChatActions()))
             }
         }
+        awaitText(notice)
         onNodeWithTag(ChatRowTestTags.ERROR_ACTION).assertDoesNotExist()
     }
 
     @Test
     fun anOlderErrorOffersNoAction() = runComposeUiTest {
         // ckmub.1 (S4): Retry re-sends the newest prompt, so only the newest error offers it.
+        val notice = TurnFailureNotices.messageFor("rate_limited")
         setContent {
             MaterialTheme {
-                ChatMessageRow(error(TurnFailureNotices.messageFor("rate_limited")), rowContext(newestMessageId = null), callbacks(RecordingChatActions(), lastPrompt = prompt))
+                ChatMessageRow(error(notice), rowContext(newestMessageId = null), callbacks(RecordingChatActions(), lastPrompt = prompt))
             }
         }
+        awaitText(notice)
         onNodeWithTag(ChatRowTestTags.ERROR_ACTION).assertDoesNotExist()
     }
 
