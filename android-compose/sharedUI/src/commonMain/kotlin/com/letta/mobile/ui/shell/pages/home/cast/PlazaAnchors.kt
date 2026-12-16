@@ -7,7 +7,8 @@ import com.letta.mobile.data.storage.SecureSettingsStore
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
-import com.letta.mobile.ui.shell.pages.home.MARK_ID
+
+internal const val MARK_ID = "baken-mark"
 
 /** A mascot's preferred home in the plaza, expressed relative to its usable room. */
 internal data class PlazaAnchor(val x: Float, val y: Float) {

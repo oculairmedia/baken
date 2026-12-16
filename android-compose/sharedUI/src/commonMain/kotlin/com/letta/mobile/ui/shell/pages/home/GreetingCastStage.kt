@@ -53,6 +53,7 @@ import com.letta.mobile.ui.shell.pages.home.cast.CastGuards
 import com.letta.mobile.ui.shell.pages.home.cast.CastMotion
 import com.letta.mobile.ui.shell.pages.home.cast.CastRules
 import com.letta.mobile.ui.shell.pages.home.cast.CastSlot
+import com.letta.mobile.ui.shell.pages.home.cast.MARK_ID
 import com.letta.mobile.ui.shell.pages.home.cast.CastTuning
 import com.letta.mobile.ui.shell.pages.home.cast.castBoundsInRoot
 import com.letta.mobile.ui.shell.pages.home.cast.ClusterCastPhysics
@@ -412,5 +413,4 @@ private const val MILLIS_PER_SECOND = 1_000f
 internal val CastSettledKey = SemanticsPropertyKey<Boolean>("CastSettled")
 internal var SemanticsPropertyReceiver.castSettled by CastSettledKey
 
-internal const val MARK_ID = "baken-mark"
 private const val MARK_PLACE = 2
