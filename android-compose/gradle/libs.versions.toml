@@ -91,6 +91,7 @@ automerge = "0.0.9-letta1"
 jackson-yaml = "2.20.2"
 compose-runtime = "1.8.3"
 nucleus = "3.0.2"
+kopus = "1.6.1.3"
 jewel = "0.43.0-263.8311.126"
 kuiver = "0.3.0"
 colorpicker = "1.3.0"
@@ -296,6 +297,7 @@ nucleus-webview = { module = "dev.nucleusframework:nucleus.webview", version.ref
 nucleus-media-player = { module = "dev.nucleusframework:nucleus.media-player", version.ref = "nucleus" }
 
 nucleus-speech-recognition = { module = "dev.nucleusframework:nucleus.speech-recognition", version.ref = "nucleus" }
+kopus = { module = "eu.buney.kopus:kopus-full", version.ref = "kopus" }
 
 # The OS share sheet on every client, behind sharedUI's OutgoingShareSheet port (send only).
 nucleus-share = { module = "dev.nucleusframework:nucleus.share", version.ref = "nucleus" }
