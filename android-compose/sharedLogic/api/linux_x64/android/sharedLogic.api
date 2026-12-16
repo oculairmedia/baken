@@ -79546,8 +79546,8 @@ public final class com/letta/mobile/data/voice/audio/device/RecoveringFrameSourc
 	public fun getFormat ()Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;
 }
 
-public final class com/letta/mobile/data/voice/audio/opus/AndroidOpusCodec : com/letta/mobile/data/voice/audio/opus/OpusCodec {
-	public static final field INSTANCE Lcom/letta/mobile/data/voice/audio/opus/AndroidOpusCodec;
+public final class com/letta/mobile/data/voice/audio/opus/LiveOpusCodec : com/letta/mobile/data/voice/audio/opus/OpusCodec {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/audio/opus/LiveOpusCodec;
 	public fun newDecoder (I)Lcom/letta/mobile/data/voice/audio/opus/OpusDecoder;
 	public fun newEncoder (II)Lcom/letta/mobile/data/voice/audio/opus/OpusEncoder;
 }
