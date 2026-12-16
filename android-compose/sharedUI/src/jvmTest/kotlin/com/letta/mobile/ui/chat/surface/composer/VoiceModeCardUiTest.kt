@@ -183,7 +183,7 @@ class VoiceModeCardUiTest {
     }
 
     @Test
-    fun backToListeningAfterTheReplyTheCardShowsTheListeningCaptionNotTheFinishedTurn() = runComposeUiTest {
+    fun backToListeningAfterTheReplyShowsOnlyTheHeaderStatus() = runComposeUiTest {
         val heard = VoiceText("hello there")
         val caption = VoiceText("Hi, how can I help?")
         words.value = heard
@@ -202,7 +202,8 @@ class VoiceModeCardUiTest {
         state.value = VoiceModeState.Listening
         waitForIdle()
         inCard(heard.value).assertDoesNotExist()
-        onNodeWithTag(VoiceModeTags.CARD_CAPTION, useUnmergedTree = true).assert(hasText("Listening…"))
+        onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText("Listening"))
+        onNodeWithTag(VoiceModeTags.CARD_CAPTION, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -210,9 +211,9 @@ class VoiceModeCardUiTest {
         showCard(FakeVoiceCardFeed())
         waitForIdle()
         onNodeWithTag(VoiceModeTags.CARD_SPEAKER, useUnmergedTree = true).assert(hasText("You"))
-        // The status is the header's; until there are words the body is one quiet caption line.
+        // The header already says Listening; the body waits for actual words.
         onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText("Listening"))
-        onNodeWithTag(VoiceModeTags.CARD_CAPTION, useUnmergedTree = true).assert(hasText("Listening…"))
+        onNodeWithTag(VoiceModeTags.CARD_CAPTION, useUnmergedTree = true).assertDoesNotExist()
         onNodeWithTag(VoiceModeTags.CARD_BODY, useUnmergedTree = true).assertDoesNotExist()
 
         state.value = VoiceModeState.Hearing
@@ -374,18 +375,20 @@ class VoiceModeCardUiTest {
 
     @Test
     fun foldingLeavesTheHeaderLineAndUnfoldingBringsTheBodyBack() = runComposeUiTest {
+        state.value = VoiceModeState.Hearing
+        words.value = VoiceText("Show my notes")
         showCard(FakeVoiceCardFeed(), width = 360.dp)
         waitForIdle()
-        onNodeWithTag(VoiceModeTags.CARD_CAPTION, useUnmergedTree = true).assertExists()
+        onNodeWithTag(VoiceModeTags.CARD_BODY, useUnmergedTree = true).assert(hasText("Show my notes"))
         onNodeWithTag(VoiceModeTags.CARD_COLLAPSE).assertContentDescriptionEquals("Fold the voice card").performClick()
         waitForIdle()
-        onNodeWithTag(VoiceModeTags.CARD_CAPTION, useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag(VoiceModeTags.CARD_BODY, useUnmergedTree = true).assertDoesNotExist()
         onNodeWithTag(VoiceModeTags.CARD_MIC).assertDoesNotExist()
         onNodeWithTag(VoiceModeTags.CARD_END).assertExists()
         onNodeWithTag(VoiceModeTags.CARD_SPEAKER, useUnmergedTree = true).assertExists()
         onNodeWithTag(VoiceModeTags.CARD_COLLAPSE).assertContentDescriptionEquals("Unfold the voice card").performClick()
         waitForIdle()
-        onNodeWithTag(VoiceModeTags.CARD_CAPTION, useUnmergedTree = true).assertExists()
+        onNodeWithTag(VoiceModeTags.CARD_BODY, useUnmergedTree = true).assert(hasText("Show my notes"))
     }
 
     @Test

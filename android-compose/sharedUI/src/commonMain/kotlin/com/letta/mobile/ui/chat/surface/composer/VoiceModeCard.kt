@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import com.letta.mobile.sharedui.resources.voice_mode_state_connecting
@@ -20,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -30,7 +32,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.letta.mobile.data.voice.session.VoiceModeState
+import com.letta.mobile.data.voice.session.choice.VoicePipeline
+import com.letta.mobile.sharedui.resources.voice_settings_pipeline_cascade
+import com.letta.mobile.sharedui.resources.voice_settings_pipeline_host
+import com.letta.mobile.ui.components.choice.LettaSegment
+import com.letta.mobile.ui.components.choice.LettaSegmentedChoice
+import com.letta.mobile.ui.components.choice.LettaSegmentedControl
 import com.letta.mobile.sharedui.resources.Res
 import com.letta.mobile.sharedui.resources.voice_card_agent
 import com.letta.mobile.sharedui.resources.voice_card_label
@@ -132,7 +141,12 @@ internal fun VoiceModeCard(
                     elapsedMs = elapsedMs,
                 )
                 BoxWithConstraints {
-                    VoiceCardHeader(handle, turn, oneLine = maxWidth >= LettaDimens.Pane.voiceCardOneLine)
+                    val inline = maxWidth >= InlinePipelineWidth
+                    val oneLine = maxWidth >= LettaDimens.Pane.voiceCardOneLine
+                    Column(verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
+                        VoiceCardHeader(handle, turn, oneLine = oneLine, inline = inline)
+                        if (!inline && !handle.cardCollapsed) VoicePipelineSwitch(handle, Modifier.align(Alignment.CenterHorizontally))
+                    }
                 }
                 if (!handle.cardCollapsed) {
                     VoiceCardBody(handle, state, conversation.reply, remember(now, turnStart) { VoiceCardTiming(now, turnStart) })
@@ -140,6 +154,29 @@ internal fun VoiceModeCard(
             }
         }
     }
+}
+
+private val PipelineSwitchWidth = 208.dp
+private val InlinePipelineWidth = 640.dp
+
+@Composable
+internal fun VoicePipelineSwitch(handle: VoiceModeHandle, modifier: Modifier = Modifier) {
+    val store = handle.pipelineStore ?: return
+    val setup by store.setup.collectAsState()
+    LettaSegmentedControl(
+        choice = LettaSegmentedChoice(
+            segments = listOf(
+                LettaSegment(VoicePipeline.CASCADE.name, stringResource(Res.string.voice_settings_pipeline_cascade)),
+                LettaSegment(VoicePipeline.HOST_TRIAGE.name, stringResource(Res.string.voice_settings_pipeline_host)),
+            ),
+            selected = setup.pipeline.name,
+            compact = true,
+            showCheck = false,
+            tagPrefix = "voice-pipeline-",
+        ),
+        onSelect = { handle.switchPipeline(VoicePipeline.valueOf(it)) },
+        modifier = modifier.widthIn(max = PipelineSwitchWidth).fillMaxWidth(),
+    )
 }
 
 /** The seam's glow inside the card: [tint] rising from the bottom edge and fading out by mid-height. */
@@ -154,7 +191,7 @@ private fun DrawScope.drawSeamGlow(tint: Color) {
 }
 
 /** What voice mode is doing in [state], as the header says it. */
-private fun statusOf(state: VoiceModeState): StringResource = when (state) {
+internal fun statusOf(state: VoiceModeState): StringResource = when (state) {
     VoiceModeState.Connecting -> Res.string.voice_mode_state_connecting
     VoiceModeState.Hearing -> Res.string.voice_card_status_hearing
     VoiceModeState.WaitingForReply -> Res.string.voice_card_status_thinking
