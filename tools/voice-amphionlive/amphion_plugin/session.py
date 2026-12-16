@@ -674,7 +674,8 @@ class Session:
         if r is not None and r.item_id == item and not r.closed:
             await self._cut(r, "host_truncate", "incomplete", truncate=played)    # item.truncated, then reply.done
         else:
-            await self.emit({"type": "item.truncated", "item_id": item, "played_samples": min(played, known[item])})
+            await self.emit({"type": "item.truncated", "item_id": item,
+                             "played_samples": min(played, known[item])})
 
     async def _tool_note(self, call_id: str, text: str) -> None:
         frame: dict[str, Any] = {"type": "input.text", "role": "tool", "text": text}
@@ -812,7 +813,7 @@ class Session:
     def _done_event(self, r: Reply, status: str, stopped: bool) -> dict:
         done: dict[str, Any] = {"type": "reply.done", "response_id": r.response_id, "item_id": r.item_id,
                                 "status": status, "audio_samples": r.samples}
-        if r.text:
+        if r.text and not stopped:
             done["text"] = r.text
         if stopped:
             done["audio_stopped_ms"] = self.stamp()     # nothing of this item is written after this instant (r.muted)
