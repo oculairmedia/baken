@@ -13,7 +13,7 @@ import dev.nucleusframework.webview.web.rememberWebViewState
 internal actual fun browserPaneSupported(): Boolean = true
 
 @Composable
-internal actual fun BrowserPane(url: String, modifier: Modifier) {
+internal actual fun BrowserPane(url: String, modifier: Modifier, onClose: (() -> Unit)?) {
     val state = rememberWebViewState(url) {
         desktopWebSettings.incognito = true
         desktopWebSettings.enableDevtools = false

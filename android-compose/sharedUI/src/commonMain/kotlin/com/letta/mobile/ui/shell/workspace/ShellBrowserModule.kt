@@ -42,7 +42,7 @@ internal fun rememberPlacementTabs(store: ShellLayoutConfigStore?): ShellPlaceme
 internal expect fun browserPaneSupported(): Boolean
 
 @Composable
-internal expect fun BrowserPane(url: String, modifier: Modifier)
+internal expect fun BrowserPane(url: String, modifier: Modifier, onClose: (() -> Unit)?)
 
 internal fun isBrowserUrl(url: String): Boolean =
     Regex("https?://[^/@?#\\s\\\\]+(?:[/?#][^\\s\\\\]*)?", RegexOption.IGNORE_CASE).matches(url)
@@ -97,17 +97,18 @@ internal fun ShellBrowserModule(slot: ModuleSlot, modifier: Modifier) {
     val external = LocalUriHandler.current
     Column(modifier) {
         val lane = if (slot in store?.config?.value?.mainLane().orEmpty()) ShellLanes.MAIN else ShellLanes.SIDE
+        val close: (() -> Unit)? = store?.let {
+            { if (it.editBrowser(ShellLayoutOp.Remove(lane, slot))) tabs?.forget(slot) }
+        }
         FlowRow(Modifier.fillMaxWidth()) {
             if (url != null) TextButton(onClick = { external.openUri(url) }) { Text("Open externally") }
             if (store != null) {
                 val otherLane = if (lane == ShellLanes.MAIN) ShellLanes.SIDE else ShellLanes.MAIN
                 TextButton(onClick = { store.editBrowser(ShellLayoutOp.Move(lane, slot, otherLane)) }) { Text("Move") }
-                TextButton(onClick = {
-                    if (store.editBrowser(ShellLayoutOp.Remove(lane, slot))) tabs?.forget(slot)
-                }) { Text("Close") }
+                if (close != null) TextButton(onClick = close) { Text("Close") }
             }
         }
-        if (url != null && browserPaneSupported()) BrowserPane(url, Modifier.fillMaxWidth().weight(1f))
+        if (url != null && browserPaneSupported()) BrowserPane(url, Modifier.fillMaxWidth().weight(1f), close)
         else Text("Browser unavailable")
     }
 }

@@ -5,6 +5,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewCompat
@@ -14,8 +15,10 @@ internal actual fun browserPaneSupported(): Boolean =
     WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
 
 @Composable
-internal actual fun BrowserPane(url: String, modifier: Modifier) {
+internal actual fun BrowserPane(url: String, modifier: Modifier, onClose: (() -> Unit)?) {
     key(url) {
+        val navigation = remember { BrowserPaneNavigation() }
+        navigation.Bind(onClose)
         AndroidView(
             factory = { context ->
                 WebView(context).apply {
@@ -26,11 +29,11 @@ internal actual fun BrowserPane(url: String, modifier: Modifier) {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                             !isBrowserUrl(request.url.toString())
                     }
-                    loadUrl(url)
+                    navigation.attach(this, url)
                 }
             },
             modifier = modifier,
-            onRelease = { it.destroy() },
+            onRelease = navigation::release,
         )
     }
 }
