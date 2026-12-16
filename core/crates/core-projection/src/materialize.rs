@@ -10,6 +10,8 @@
 //!    with the checkpoint: the manifest check is the backstop against any rewrite (L12).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs::File;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use core_log::fold::StateFold;
@@ -19,6 +21,8 @@ use walkdir::WalkDir;
 use crate::ProjectionError;
 use crate::git::{GitBackend, Head, NodeGitConfig};
 use crate::layout::{self, PathClass, classify};
+
+mod durability;
 
 /// A materialized store, read back from disk.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -46,6 +50,33 @@ pub struct Mismatch {
 }
 
 impl Materialized {
+    /// Check file ownership and repository roots before both verification and live installation.
+    /// A deleted subagent can leave old Git entries behind. They confer no ownership.
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error when the live owner or transcript metadata cannot be checked.
+    pub fn install_conflicts(&self, live: &Path) -> Result<Vec<String>, ProjectionError> {
+        let mut blocked = conflicts(live, self.manifest.iter().map(|entry| entry.path.as_str()))?;
+        let agents: BTreeSet<_> = self
+            .manifest
+            .iter()
+            .filter_map(|entry| layout::agent_of_record(&entry.path))
+            .collect();
+        let mut owners = BTreeSet::new();
+        for repo in &self.repos {
+            let allowed = repo_owner(repo)
+                .is_some_and(|owner| agents.contains(owner) && owners.insert(owner));
+            if !allowed {
+                blocked.push(repo.clone());
+            }
+        }
+        if blocked.is_empty() {
+            durability::check_markers(live, self)?;
+        }
+        Ok(blocked)
+    }
+
     /// Compares with `checkpoint` exactly: every manifest line and every ref.
     ///
     /// # Errors
@@ -177,6 +208,15 @@ impl<G: GitBackend> Materializer<G> {
         materialized.alarms = fold.alarms().to_vec();
         Ok(materialized)
     }
+}
+
+// Only the two layouts emitted by memfs_repo_of are replaceable. A flat and a
+// nested tree for the same agent would overlap during publication.
+fn repo_owner(repo: &str) -> Option<&str> {
+    let owner = layout::repo_agent(repo)?;
+    let mut parts = repo.split('/').skip(2);
+    (repo_allowed(repo) && matches!((parts.next(), parts.next()), (None | Some("memory"), None)))
+        .then_some(owner)
 }
 
 fn repo_allowed(repo: &str) -> bool {
@@ -311,10 +351,10 @@ fn foreign_conversation(
     if let Some(layout::ConversationKey::Default { agent }) = layout::conversation_key(dir) {
         return Ok(!tree.contains(&agent));
     }
-    let record = live
-        .join(layout::CONVERSATIONS_DIR)
-        .join(dir)
-        .join("conversation.json");
+    let record = durability::checked_path(
+        live,
+        &format!("{}/{dir}/conversation.json", layout::CONVERSATIONS_DIR),
+    )?;
     let bytes = match std::fs::read(&record) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
@@ -331,34 +371,39 @@ fn foreign_conversation(
 
 /// Moves a materialized agent from `staging` into the live backend `live`: each replicated file
 /// replaces its live copy and each memfs repository replaces the live one. Node-local files in
-/// `live` (caches, settings, other agents) are left alone.
+/// `live` (caches, settings, other agents) are left alone. Successful return means the file
+/// and destination directory barriers have completed, so the caller can retire its intent.
 ///
 /// # Errors
 ///
 /// [ProjectionError::PathConflict] before any mutation if a path is outside the agent tree,
-/// or an I/O error while checking or moving files.
+/// or an I/O error while checking, moving or synchronizing files and directories.
 pub fn install(
     staging: &Path,
     live: &Path,
     materialized: &Materialized,
 ) -> Result<(), ProjectionError> {
-    let blocked = conflicts(
-        live,
-        materialized
-            .manifest
-            .iter()
-            .map(|entry| entry.path.as_str()),
-    )?;
+    install_with_sync(staging, live, materialized, durability::sync)
+}
+
+fn install_with_sync(
+    staging: &Path,
+    live: &Path,
+    materialized: &Materialized,
+    mut sync: impl FnMut(&Path) -> io::Result<()>,
+) -> Result<(), ProjectionError> {
+    let blocked = materialized.install_conflicts(live)?;
     if !blocked.is_empty() {
         return Err(ProjectionError::PathConflict(blocked));
     }
+    let barrier = durability::Barrier::prepare(staging, live, materialized, &mut sync)?;
     for entry in &materialized.manifest {
         let from = layout::to_native(staging, &entry.path);
         let to = layout::to_native(live, &entry.path);
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent).map_err(|e| ProjectionError::io(parent, &e))?;
         }
-        move_path(&from, &to)?;
+        move_path(&from, &to, &barrier)?;
         if layout::is_transcript(&entry.path) {
             restore_transcript_manifest(&to).map_err(|error| ProjectionError::io(&to, &error))?;
         }
@@ -372,9 +417,9 @@ pub fn install(
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent).map_err(|e| ProjectionError::io(parent, &e))?;
         }
-        move_path(&from, &to)?;
+        move_path(&from, &to, &barrier)?;
     }
-    Ok(())
+    barrier.finish(sync)
 }
 
 /// The pinned runtime treats a nonempty transcript without its format marker as legacy.
@@ -384,7 +429,10 @@ fn restore_transcript_manifest(transcript: &Path) -> std::io::Result<()> {
 
     const MANIFEST: &[u8] = br#"{"schema_version":2,"message_format":"pi-session-entry-jsonl","provider_stack":"pi-ai"}"#;
     let cache = transcript.with_file_name("manifest.json");
-    if cache.try_exists()? || !has_session_header(transcript)? {
+    if durability::marker_exists(&cache)? {
+        return Ok(());
+    }
+    if !has_session_header(transcript)? {
         return Ok(());
     }
     publish_marker(&cache, |file| file.write_all(MANIFEST))
@@ -411,7 +459,7 @@ fn has_session_header(transcript: &Path) -> std::io::Result<bool> {
     )
 }
 
-/// A failed write leaves the repair retryable. A marker created concurrently always wins.
+/// A failed write leaves the repair retryable. A regular marker created concurrently wins.
 fn publish_marker(
     path: &Path,
     write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
@@ -422,18 +470,36 @@ fn publish_marker(
     temporary.as_file().sync_all()?;
     match temporary.persist_noclobber(path) {
         Ok(_) => Ok(()),
-        Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => {
+            if durability::marker_exists(path)? {
+                Ok(())
+            } else {
+                Err(error.error)
+            }
+        }
         Err(error) => Err(error.error),
     }
 }
 
-fn move_path(from: &Path, to: &Path) -> Result<(), ProjectionError> {
-    if std::fs::rename(from, to).is_ok() {
+fn move_path(from: &Path, to: &Path, barrier: &durability::Barrier) -> Result<(), ProjectionError> {
+    if !barrier.requires_copy(from) && std::fs::rename(from, to).is_ok() {
         return Ok(());
     }
-    // Across volumes: copy, then remove the staging copy.
-    if from.is_dir() {
-        for entry in WalkDir::new(from) {
+    // Cross-volume moves and Windows read-only sources use synced adjacent copies.
+    copy_path(from, to, std::io::copy)
+}
+
+fn copy_path(
+    from: &Path,
+    to: &Path,
+    mut copy: impl FnMut(&mut File, &mut File) -> io::Result<u64>,
+) -> Result<(), ProjectionError> {
+    if from
+        .symlink_metadata()
+        .map_err(|e| ProjectionError::io(from, &e))?
+        .is_dir()
+    {
+        for entry in WalkDir::new(from).follow_root_links(false) {
             let entry = entry.map_err(|e| ProjectionError::Io(e.to_string()))?;
             let relative = entry
                 .path()
@@ -443,16 +509,56 @@ fn move_path(from: &Path, to: &Path) -> Result<(), ProjectionError> {
             if entry.file_type().is_dir() {
                 std::fs::create_dir_all(&target).map_err(|e| ProjectionError::io(&target, &e))?;
             } else {
-                std::fs::copy(entry.path(), &target)
+                publish_copy(entry.path(), &target, &mut copy)
                     .map_err(|e| ProjectionError::io(&target, &e))?;
             }
         }
         std::fs::remove_dir_all(from).map_err(|e| ProjectionError::io(from, &e))?;
     } else {
-        std::fs::copy(from, to).map_err(|e| ProjectionError::io(to, &e))?;
+        publish_copy(from, to, copy).map_err(|e| ProjectionError::io(to, &e))?;
         std::fs::remove_file(from).map_err(|e| ProjectionError::io(from, &e))?;
     }
     Ok(())
+}
+
+/// Never expose a partial record: on restart, an unreadable owner must block installation.
+fn publish_copy(
+    from: &Path,
+    to: &Path,
+    copy: impl FnOnce(&mut File, &mut File) -> io::Result<u64>,
+) -> io::Result<()> {
+    if !from.symlink_metadata()?.is_file() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let mut source = File::open(from)?;
+    let expected = source.metadata()?;
+    let parent = to.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    // On Windows, tempfile marks a new file temporary and persist resets its read-only bit.
+    // Use an ordinary exclusive handle there so rename preserves the staged permissions.
+    #[cfg(windows)]
+    let mut temporary = tempfile::Builder::new().make_in(parent, |path| File::create_new(path))?;
+    #[cfg(not(windows))]
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+
+    let copied = copy(&mut source, temporary.as_file_mut())?;
+    let written = temporary.as_file().metadata()?;
+    if copied != expected.len() || written.len() != expected.len() {
+        return Err(io::ErrorKind::UnexpectedEof.into());
+    }
+    temporary
+        .as_file()
+        .set_permissions(expected.permissions())?;
+    let result = temporary
+        .as_file()
+        .sync_all()
+        .and_then(|()| std::fs::rename(temporary.path(), to));
+    if result.is_ok() {
+        temporary.disable_cleanup(true);
+    } else {
+        // A read-only file on Windows would otherwise survive the temporary file's cleanup.
+        let _ = temporary.as_file().set_permissions(written.permissions());
+    }
+    result
 }
 
 #[cfg(test)]
@@ -481,6 +587,18 @@ mod marker_tests {
     }
 
     #[test]
+    fn a_concurrent_directory_cannot_win_the_marker_race() {
+        let live = tempfile::tempdir().expect("live");
+        let marker = live.path().join("manifest.json");
+        let result = publish_marker(&marker, |file| {
+            file.write_all(b"repair")?;
+            std::fs::create_dir(&marker)
+        });
+        assert!(result.is_err());
+        assert!(marker.is_dir());
+    }
+
+    #[test]
     fn concurrent_local_metadata_wins_even_after_the_repair_is_written() {
         let dir = tempfile::tempdir().expect("directory");
         let marker = dir.path().join("manifest.json");
@@ -490,5 +608,114 @@ mod marker_tests {
         })
         .expect("local marker wins");
         assert_eq!(std::fs::read(marker).expect("local metadata"), b"local");
+    }
+}
+
+#[cfg(test)]
+mod copy_tests {
+    use std::fs;
+    use std::io::{self, Write as _};
+
+    use super::{conflicts, copy_path, layout};
+    use crate::ProjectionError;
+
+    #[test]
+    fn short_copy_keeps_the_live_owner_readable_for_retry() {
+        let stage = tempfile::tempdir().expect("staging");
+        let live = tempfile::tempdir().expect("live");
+        let dir = layout::ConversationKey::Conversation {
+            id: "shared".into(),
+        }
+        .dir_name();
+        let relative = format!("conversations/{dir}/conversation.json");
+        let from = stage.path().join("conversation.json");
+        let to = layout::to_native(live.path(), &relative);
+        let parent = to.parent().expect("conversation directory");
+        fs::create_dir_all(parent).expect("mkdir");
+        let old = br#"{"agentId":"agent-one","name":"old"}"#;
+        let new = br#"{"agent_id":"agent-one","name":"new"}"#;
+        fs::write(&to, old).expect("original");
+        fs::write(&from, new).expect("staged");
+
+        let failed = copy_path(&from, &to, |_, file| {
+            file.write_all(b"{")?;
+            assert_eq!(fs::read(&to)?, old);
+            Ok(1)
+        });
+        assert!(matches!(failed, Err(ProjectionError::Io(_))));
+        assert_eq!(fs::read(&from).expect("retained source"), new);
+        assert_eq!(fs::read(&to).expect("original intact"), old);
+        assert_eq!(fs::read_dir(parent).expect("no debris").count(), 1);
+
+        let agent = layout::agent_record_path("agent-one");
+        assert!(
+            conflicts(live.path(), [agent.as_str(), &relative])
+                .expect("retry preflight")
+                .is_empty()
+        );
+        copy_path(&from, &to, io::copy).expect("retry");
+        assert_eq!(fs::read(to).expect("installed"), new);
+        assert!(!from.exists());
+    }
+
+    #[test]
+    fn interrupted_tree_copy_leaves_no_partial_file_and_retries_with_source_permissions() {
+        let stage = tempfile::tempdir().expect("staging");
+        let live = tempfile::tempdir().expect("live");
+        let from = stage.path().join("repo");
+        let to = live.path().join("repo");
+        let entry = "nested/data.bin";
+        fs::create_dir_all(from.join("nested")).expect("mkdir");
+        let bytes = b"\0\xff\r\npayload";
+        fs::write(from.join(entry), bytes).expect("staged");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            fs::set_permissions(from.join(entry), fs::Permissions::from_mode(0o751)).expect("mode");
+        }
+        let permissions = fs::metadata(from.join(entry))
+            .expect("source")
+            .permissions();
+        let failed = copy_path(&from, &to, |_, file| {
+            file.write_all(&bytes[..1])?;
+            assert!(!to.join(entry).exists());
+            Err(io::ErrorKind::Interrupted.into())
+        });
+        assert!(matches!(failed, Err(ProjectionError::Io(_))));
+        assert_eq!(fs::read(from.join(entry)).expect("retained source"), bytes);
+        assert_eq!(
+            fs::read_dir(to.join("nested")).expect("no debris").count(),
+            0
+        );
+
+        copy_path(&from, &to, io::copy).expect("retry tree");
+        assert!(!from.exists());
+        assert_eq!(fs::read(to.join(entry)).expect("installed"), bytes);
+        assert_eq!(
+            fs::metadata(to.join(entry)).expect("file").permissions(),
+            permissions
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn replacement_keeps_a_read_only_source_read_only_on_windows() {
+        let dir = tempfile::tempdir().expect("directory");
+        let from = dir.path().join("source");
+        let to = dir.path().join("destination");
+        fs::write(&from, b"object").expect("source");
+        let writable = fs::metadata(&from).expect("source").permissions();
+        let mut readonly = writable.clone();
+        readonly.set_readonly(true);
+        fs::set_permissions(&from, readonly).expect("read-only");
+        super::publish_copy(&from, &to, io::copy).expect("install read-only object");
+        assert!(
+            fs::metadata(&to)
+                .expect("installed")
+                .permissions()
+                .readonly()
+        );
+        fs::set_permissions(from, writable.clone()).expect("allow source cleanup");
+        fs::set_permissions(to, writable).expect("allow target cleanup");
     }
 }
