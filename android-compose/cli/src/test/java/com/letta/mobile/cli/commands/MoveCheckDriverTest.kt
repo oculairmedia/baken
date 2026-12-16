@@ -50,6 +50,56 @@ class MoveCheckDriverTest {
     }
 
     @Test
+    fun aSignedOpenCanPrecedeRuntimeReadinessInBothDirections(@TempDir directory: File) = runTest {
+        for (abort in listOf(false, true)) {
+            val pair = Pairing(fail = 0, abort = abort)
+            pair.unreadyReads = 2
+            val lines = mutableListOf<String>()
+            val report = MoveReport(directory.resolve("record.json")) { lines.add(it) }
+            assertTrue(MoveCheckDriver(pair.a, pair.b, report).run())
+            assertEquals(listOf(Ownership("b", 2), Ownership("a", 3)), pair.opens)
+            assertEquals(4, pair.movingReads)
+            assertEquals(13, lines.size)
+            assertEquals(1, pair.deletions)
+        }
+    }
+
+    @Test
+    fun aReceiverThatNeverStartsCannotPassOrAuthorizeCleanup(@TempDir directory: File) = runTest {
+        val pair = Pairing(fail = 0)
+        pair.unreadyReads = Int.MAX_VALUE
+        val lines = mutableListOf<String>()
+        val report = MoveReport(directory.resolve("record.json")) { lines.add(it) }
+        assertFalse(MoveCheckDriver(pair.a, pair.b, report).run())
+        assertTrue(lines.last().startsWith("MOVE_CHECK 7 store_b FAIL"))
+        assertTrue("TimeoutCancellationException" in lines.last())
+        assertEquals(listOf(Ownership("b", 2)), pair.opens)
+        assertEquals(0, pair.deletions)
+    }
+
+    @Test
+    fun aDifferentActiveEpochFailsEvenIfTheNextReadWouldMatch(@TempDir directory: File) = runTest {
+        val pair = Pairing(fail = 0)
+        val target = object : MoveHost by pair.b {
+            var first = true
+
+            override suspend fun owner(scratch: Scratch): Ownership? {
+                val actual = pair.b.owner(scratch)
+                if (actual?.holder != "b" || !first) return actual
+                first = false
+                return actual.copy(epoch = actual.epoch + 1)
+            }
+        }
+        val lines = mutableListOf<String>()
+        val report = MoveReport(directory.resolve("record.json")) { lines.add(it) }
+        assertFalse(MoveCheckDriver(pair.a, target, report).run())
+        assertTrue(lines.last().startsWith("MOVE_CHECK 7 store_b FAIL"))
+        assertTrue("IllegalStateException" in lines.last())
+        assertEquals(listOf(Ownership("b", 2)), pair.opens)
+        assertEquals(1, pair.deletions)
+    }
+
+    @Test
     fun pairedFactTurnDoesNotReplaceTheMemoryTurnOrAddAStep(@TempDir directory: File) = runTest {
         val pair = Pairing(fail = 0)
         val file = directory.resolve("record.json")
@@ -232,6 +282,10 @@ class MoveCheckDriverTest {
         val a = Fake("a")
         val b = Fake("b")
         var deletions = 0
+        var unreadyReads = 0
+        var movingReads = 0
+        private var remaining = 0
+        val opens = mutableListOf<Ownership>()
         var owner = Ownership("a", 1)
         var fact = ""
         var memory = ""
@@ -254,12 +308,21 @@ class MoveCheckDriverTest {
                 return owner
             }
 
-            override suspend fun owner(scratch: Scratch): Ownership? = owner.takeUnless { fail == 5 }
+            override suspend fun owner(scratch: Scratch): Ownership? {
+                if (id == owner.holder && remaining > 0) {
+                    remaining--
+                    movingReads++
+                    return null
+                }
+                return owner.takeUnless { fail == 5 }
+            }
 
             override suspend fun transfer(scratch: Scratch, target: String): Ownership {
                 check(fail != 6)
                 if (id == "b") drainSlowTurn()
                 owner = Ownership(target, owner.epoch + 1)
+                opens += owner
+                remaining = unreadyReads
                 return owner
             }
 
@@ -284,6 +347,7 @@ class MoveCheckDriverTest {
             }
 
             override suspend fun snapshot(scratch: Scratch): Replica {
+                check(id != owner.holder || remaining == 0)
                 val block = memory.takeUnless { missingMemory && id == "b" }
                 val epochs = (1L..owner.epoch).toList()
                 val observed = if (fail == 10 && epochs.size == 2) listOf(1L, 2L, 2L) else epochs

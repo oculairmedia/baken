@@ -172,7 +172,21 @@ internal class MoveCheckDriver(
         }
     }
 
-    private suspend fun store(): JsonObject = installed(a, b)
+    // The move receipt proves a signed open. The target still has to finish installing
+    // and attach its runtime. Never retry the transfer or accept another active epoch.
+    private suspend fun awaitWriter(node: MoveHost, expected: String) {
+        val writer = Ownership(expected, epoch)
+        awaitEvidence {
+            val active = node.owner(scratch) ?: return@awaitEvidence false
+            check(active == writer)
+            true
+        }
+    }
+
+    private suspend fun store(): JsonObject {
+        awaitWriter(b, target.id)
+        return installed(a, b)
+    }
 
     private suspend fun installed(from: MoveHost, to: MoveHost): JsonObject {
         val manifest = checkNotNull(from.snapshot(scratch).checkpoint)
@@ -238,13 +252,16 @@ internal class MoveCheckDriver(
             buildJsonObject { put("abort", "quiesce_timeout") }
         }
         turn.await()
-        if (holder === a) check(a.snapshot(scratch).slowAnswer)
+        if (holder === a) {
+            awaitWriter(a, source.id)
+            check(a.snapshot(scratch).slowAnswer)
+        }
         result
     }
 
     private suspend fun moveBack(): JsonObject {
         if (holder === b) opened(a, source.id, b.transfer(scratch, source.id))
-        check(a.owner(scratch) == Ownership(source.id, epoch))
+        awaitWriter(a, source.id)
         val files = installed(b, a)
         continued(a)
         fenced(b, source.id)
