@@ -623,6 +623,291 @@ async fn without_a_quorum_a_restarted_holder_resumes_alone_after_its_probe() {
     a.node.shutdown().await;
 }
 
+mod feed_recovery {
+    use std::sync::{Arc, PoisonError};
+
+    use core_node::FeedEntry;
+    use core_proto::{AgentId, ConversationId};
+    use core_store::{FeedRow, MemoryStore, Store};
+
+    use super::{Cluster, FakeHost, Gate, TestNode, create_on, eventually, fixture};
+
+    fn turn(agent: &AgentId, number: u64) -> FeedEntry {
+        FeedEntry {
+            conversation_id: ConversationId::new(format!("default:{}", agent.as_str())),
+            turn: format!("turn-{number}"),
+            kind: "turn_closed".into(),
+            entry: format!(r#"{{"type":"turn_closed","turn":"turn-{number}"}}"#).into_bytes(),
+            replaces_feed_seq: None,
+        }
+    }
+
+    fn rows(node: &TestNode, conversation: &ConversationId) -> Vec<FeedRow> {
+        node.store
+            .read(|txn| txn.feed_rows(conversation, None, 10))
+            .expect("feed journal")
+    }
+
+    // Reproduce the durable state after a blob commit but before the log notification:
+    // the signed feed entry is intact and only its derived journal row is missing.
+    async fn interrupted_index(
+        cluster: &Cluster,
+        checkpoint: bool,
+    ) -> (AgentId, Arc<MemoryStore>, FeedRow) {
+        let a = cluster.start(1, None).await;
+        let agent = create_on(&a, &fixture()).await;
+        let first = turn(&agent, 1);
+        let conversation = first.conversation_id.clone();
+        let writer = a.node.agent(&agent);
+        assert_eq!(writer.append_feed(first).await.expect("first"), 1);
+        if checkpoint {
+            writer
+                .checkpoint()
+                .await
+                .expect("checkpoint with feed head");
+        }
+        let mut original = rows(&a, &conversation);
+        assert_eq!(original.len(), 1);
+        let store = Arc::clone(&a.store);
+        a.node.shutdown().await;
+        assert!(
+            store
+                .write(|txn| txn.delete_feed_row(&conversation, 1))
+                .expect("drop index")
+        );
+        assert_eq!(
+            store
+                .read(|txn| txn.feed_head(&conversation))
+                .expect("head"),
+            None
+        );
+        (agent, store, original.pop().expect("one row"))
+    }
+
+    async fn append_next(node: &TestNode, agent: &AgentId, conversation: &ConversationId) {
+        eventually("writer active", || {
+            node.node.gate(agent).ok() == Some(Gate::Active)
+        })
+        .await;
+        let writer = node.node.agent(agent);
+        let mut next = turn(agent, 2);
+        next.conversation_id = conversation.clone();
+        assert_eq!(writer.append_feed(next).await.expect("second"), 2);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_signed_gap_from_an_older_writer_keeps_its_high_water_without_fabricating_an_entry() {
+        use core_log::{AgentLog, Payload, StructuralJudge};
+
+        let temp = tempfile::tempdir().expect("tempdir");
+        let cluster = Cluster::new(temp.path(), None);
+        let (agent, store, first) = interrupted_index(&cluster, false).await;
+        let log = AgentLog::for_agent(&agent, &StructuralJudge);
+        // The old allocator counted a row from the losing branch and signed 3.
+        let third = turn(&agent, 3);
+        let payload = Payload::FeedAppend {
+            conversation_id: first.conversation_id.clone(),
+            feed_seq: 3,
+            turn: third.turn,
+            entry_kind: third.kind,
+            entry: third.entry,
+            replaces_feed_seq: None,
+        };
+        store
+            .write(|txn| log.append(txn, &super::key(1), &payload, 1_764_300_000_000))
+            .expect("previously signed sequence");
+        let a = cluster.start(1, Some(store)).await;
+        eventually("writer restored from signed history", || {
+            a.node.gate(&agent).ok() == Some(Gate::Active)
+        })
+        .await;
+        let writer = a.node.agent(&agent);
+        assert_eq!(writer.append_feed(turn(&agent, 4)).await.expect("next"), 4);
+        let journal = rows(&a, &first.conversation_id);
+        assert_eq!(journal[0], first);
+        assert_eq!(
+            journal.iter().map(|row| row.feed_seq).collect::<Vec<_>>(),
+            vec![1, 3, 4]
+        );
+        a.node.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_missing_index_row_is_repaired_before_the_holder_starts() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let cluster = Cluster::new(temp.path(), None);
+        let (agent, store, original) = interrupted_index(&cluster, false).await;
+        let host = Arc::new(FakeHost {
+            release_success: Some(tokio::sync::Notify::new()),
+            ..FakeHost::default()
+        });
+        let a = cluster.start_with_host(1, Some(store), host).await;
+        eventually("before the host returns from start", || {
+            a.host
+                .calls
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .iter()
+                .any(|call| call == "attaching")
+        })
+        .await;
+        assert_eq!(
+            rows(&a, &original.conversation_id).as_slice(),
+            std::slice::from_ref(&original)
+        );
+        assert!(!a.host.started());
+        a.host
+            .release_success
+            .as_ref()
+            .expect("blocked start")
+            .notify_one();
+        append_next(&a, &agent, &original.conversation_id).await;
+        let journal = rows(&a, &original.conversation_id);
+        assert_eq!(journal.len(), 2);
+        assert_eq!(journal[0], original);
+        assert_eq!(journal[1].feed_seq, 2);
+        assert_ne!(journal[1].entry_hash, original.entry_hash);
+        a.node.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_checkpoint_preserves_the_head_after_retention_removes_the_last_feed_payload() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let cluster = Cluster::new(temp.path(), None);
+        let (agent, store, original) = interrupted_index(&cluster, true).await;
+        store
+            .write(|txn| txn.prune_payload(&original.entry_hash))
+            .expect("retention");
+
+        let a = cluster.start(1, Some(store)).await;
+        append_next(&a, &agent, &original.conversation_id).await;
+        let journal = rows(&a, &original.conversation_id);
+        assert_eq!(journal.len(), 1, "no invented payload");
+        assert_eq!(journal[0].feed_seq, 2);
+        a.node.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_retained_mapping_preserves_a_named_conversations_first_pruned_turn() {
+        use core_log::prune::{FeedRetention, prune};
+        use core_log::{AgentLog, StructuralJudge};
+
+        let temp = tempfile::tempdir().expect("tempdir");
+        let cluster = Cluster::new(temp.path(), None);
+        let a = cluster.start(1, None).await;
+        let agent = create_on(&a, &fixture()).await;
+        let mut first = turn(&agent, 1);
+        first.conversation_id = ConversationId::new("conv-first-named");
+        let conversation = first.conversation_id.clone();
+        let writer = a.node.agent(&agent);
+        assert_eq!(writer.append_feed(first).await.expect("first"), 1);
+        let original = rows(&a, &conversation);
+        let store = Arc::clone(&a.store);
+        a.node.shutdown().await;
+
+        // The real retention pass drops the oversized closed turn but keeps its row.
+        let log = AgentLog::for_agent(&agent, &StructuralJudge);
+        let retention = FeedRetention {
+            max_bytes: 1,
+            ..FeedRetention::default()
+        };
+        let pruned = store
+            .write(|txn| prune(&log, txn, retention))
+            .expect("prune");
+        assert!(pruned.contains(&original[0].entry_hash));
+        let a = cluster.start(1, Some(store)).await;
+        append_next(&a, &agent, &conversation).await;
+        let journal = rows(&a, &conversation);
+        assert_eq!(journal.len(), 2);
+        assert_eq!(journal[0], original[0]);
+        assert_eq!(journal[1].feed_seq, 2);
+        a.node.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_reclassified_tail_releases_only_its_own_feed_rows() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let cluster = Cluster::new(temp.path(), None);
+        let a = cluster.start(1, None).await;
+        let agent = create_on(&a, &fixture()).await;
+        let writer = a.node.agent(&agent);
+        let first = turn(&agent, 1);
+        let conversation = first.conversation_id.clone();
+        assert_eq!(writer.append_feed(first).await.expect("first"), 1);
+        let fork = super::record(&a, &agent).expect("shared prefix");
+        assert_eq!(writer.append_feed(turn(&agent, 2)).await.expect("tail"), 2);
+        let original = rows(&a, &conversation);
+
+        // The losing branch also wrote another key. Its slot now points to
+        // a real entry of a different agent log and must survive the repair.
+        let other = AgentId::new("another-agent");
+        a.node.create_agent(&other).await.expect("other agent");
+        let foreign = turn(&other, 1);
+        let shared = foreign.conversation_id.clone();
+        assert_eq!(
+            writer.append_feed(foreign.clone()).await.expect("tail row"),
+            1
+        );
+        assert!(
+            a.store
+                .write(|txn| txn.delete_feed_row(&shared, 1))
+                .expect("drop old index")
+        );
+        let other_writer = a.node.agent(&other);
+        assert_eq!(
+            other_writer
+                .append_feed(foreign)
+                .await
+                .expect("foreign row"),
+            1
+        );
+        let protected = rows(&a, &shared);
+        let store = Arc::clone(&a.store);
+        a.node.shutdown().await;
+
+        // Retention preceded failover. The losing row is still indexed but now only
+        // its signed header can identify it. C will remain a replica throughout.
+        store
+            .write(|txn| txn.prune_payload(&original[1].entry_hash))
+            .expect("prune the previously active tail");
+        let replica = Arc::new(store.backup());
+
+        // B's real claim makes both later A entries divergent, leaving the old index intact.
+        super::probe_peer::NewHolder::claim(&cluster, &agent, &store, &fork);
+        assert_eq!(
+            store
+                .read(|txn| txn.feed_head(&conversation))
+                .expect("stale head"),
+            Some(2)
+        );
+        let b = cluster.start(2, Some(store)).await;
+        append_next(&b, &agent, &conversation).await;
+        let repaired = rows(&b, &conversation);
+        assert_eq!(repaired.len(), 2);
+        assert_eq!(repaired[0], original[0]);
+        assert_ne!(repaired[1].entry_hash, original[1].entry_hash);
+        assert_eq!(rows(&b, &shared), protected);
+        assert!(
+            b.node
+                .agent(&agent)
+                .append_feed(turn(&other, 2))
+                .await
+                .is_err()
+        );
+        assert_eq!(rows(&b, &shared), protected);
+        let c = cluster.start(3, Some(replica)).await;
+        super::connect(&c, &b).await;
+        eventually("replica to replace its losing feed row", || {
+            rows(&c, &conversation) == repaired
+        })
+        .await;
+        assert!(!c.host.started());
+        assert_eq!(rows(&c, &shared), protected);
+        c.node.shutdown().await;
+        b.node.shutdown().await;
+    }
+}
+
 async fn assert_still_probing(node: &TestNode, agent: &AgentId, old: &PlacementRecord) {
     assert!(matches!(
         node.node.agent(agent).flush().await,

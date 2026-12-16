@@ -12,7 +12,7 @@
 // Every case reports a broken contract by panicking; that is the point of the module.
 #![allow(clippy::missing_panics_doc)]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use core_proto::{AgentId, ConversationId, Epoch, NodeId};
 use proptest::prelude::*;
@@ -72,6 +72,7 @@ macro_rules! store_contract_suite {
             membership_ops,
             doc_registry,
             feed_index,
+            feed_entry_lookup,
             bindings_are_node_local,
             kv_matches_a_model_under_aborts,
             claims_only_raise_the_placement
@@ -1164,6 +1165,42 @@ pub fn feed_index<F: StoreFixture>(factory: &impl Fn() -> F) {
         read(store, |txn| txn.feed_rows(&c1, Some(3), 1)),
         vec![replaced]
     );
+}
+
+/// Reverse lookup is exact, scoped to the requested hashes and never picks an ambiguous mapping.
+pub fn feed_entry_lookup<F: StoreFixture>(factory: &impl Fn() -> F) {
+    let fixture = factory();
+    let store = fixture.store();
+    let first = feed_row("named", 1);
+    let other = feed_row("other", 2);
+    let missing = feed_row("absent", 3).entry_hash;
+    let requested = BTreeSet::from([first.entry_hash, other.entry_hash, missing]);
+    assert!(read(store, |txn| txn.feed_rows_by_entry(&requested)).is_empty());
+    store
+        .write(|txn| {
+            txn.put_feed_row(&first)?;
+            txn.put_feed_row(&other)?;
+            txn.put_feed_row(&feed_row("unrelated", 4))
+        })
+        .expect("feed entries");
+    assert_eq!(
+        read(store, |txn| txn.feed_rows_by_entry(&requested)),
+        BTreeMap::from([(first.entry_hash, first), (other.entry_hash, other.clone())])
+    );
+    // The contract fixture derives hashes from sequence alone.
+    store
+        .write(|txn| txn.put_feed_row(&feed_row("duplicate", 1)))
+        .expect("ambiguous mapping");
+    assert!(matches!(
+        store.read(|txn| txn.feed_rows_by_entry(&requested)),
+        Err(StoreError::Corrupt(_))
+    ));
+    let unique = BTreeSet::from([other.entry_hash]);
+    assert_eq!(
+        read(store, |txn| txn.feed_rows_by_entry(&unique)),
+        BTreeMap::from([(other.entry_hash, other)])
+    );
+    assert!(read(store, |txn| txn.feed_rows_by_entry(&BTreeSet::new())).is_empty());
 }
 
 /// Bindings: typed keys, durable single writes, invisible to the replicated areas.

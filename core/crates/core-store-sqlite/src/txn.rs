@@ -1,5 +1,7 @@
 //! One transaction over the node database: the [`core_store`] area traits as SQL.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use core_proto::{AgentId, ConversationId, Epoch, NodeId};
 use core_store::kv::KvEntry;
 use core_store::log::check_promise;
@@ -830,11 +832,13 @@ impl FeedJournal for SqliteTxn<'_> {
         after: Option<u64>,
         limit: usize,
     ) -> Result<Vec<FeedRow>, StoreError> {
-        let after = after.map(|seq| int(seq.min(i64::MAX as u64))).transpose()?;
+        // Keep both parts of the primary key usable for a range seek during
+        // recovery. Every stored feed sequence is unsigned, including zero.
+        let after = after.map_or(-1, |seq| i64::try_from(seq).unwrap_or(i64::MAX));
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         self.rows(
             "SELECT conversation_id, feed_seq, entry_hash FROM feed_row \
-             WHERE conversation_id = ?1 AND (?2 IS NULL OR feed_seq > ?2) \
+             WHERE conversation_id = ?1 AND feed_seq > ?2 \
              ORDER BY feed_seq LIMIT ?3",
             params![conversation_id.as_str(), after, limit],
             |row| {
@@ -845,6 +849,38 @@ impl FeedJournal for SqliteTxn<'_> {
                 })
             },
         )
+    }
+
+    fn feed_rows_by_entry(
+        &self,
+        entries: &BTreeSet<EntryHash>,
+    ) -> Result<BTreeMap<EntryHash, FeedRow>, StoreError> {
+        let mut found = BTreeMap::new();
+        if entries.is_empty() {
+            return Ok(found);
+        }
+        // The primary key is (conversation_id, feed_seq). Stream the table once
+        // for the whole batch, retaining only matches and checking for duplicates.
+        let mut statement = self
+            .connection
+            .prepare_cached("SELECT entry_hash, conversation_id, feed_seq FROM feed_row")
+            .sql()?;
+        let mut rows = statement.query([]).sql()?;
+        while let Some(row) = rows.next().sql()? {
+            let hash = EntryHash::from_bytes(bytes(row, 0)?);
+            if !entries.contains(&hash) {
+                continue;
+            }
+            let mapping = FeedRow {
+                conversation_id: ConversationId::new(row.get::<_, String>(1).sql()?),
+                feed_seq: uint(row, 2)?,
+                entry_hash: hash,
+            };
+            if found.insert(hash, mapping).is_some() {
+                return Err(StoreError::Corrupt("ambiguous feed entry mapping".into()));
+            }
+        }
+        Ok(found)
     }
 
     fn feed_head(&self, conversation_id: &ConversationId) -> Result<Option<u64>, StoreError> {

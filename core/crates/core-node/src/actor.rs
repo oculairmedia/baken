@@ -11,7 +11,7 @@
 //! aborts the turn, stops the runtime and the exporter, and reports `fenced` to the new holder,
 //! which records the stranded tail as a divergence.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -37,7 +37,9 @@ use core_projection::exporter::StreamingExporter;
 use core_projection::lint::SecretScanner;
 use core_projection::{BackendWatcher, Gitoxide, Materialized};
 use core_proto::{AgentId, ConversationId, Epoch};
-use core_store::{BindingKey, FeedRow, LogId, PayloadState, Store, StoreError, Txn};
+use core_store::{
+    BindingKey, EntryHash, FeedRow, LogId, PayloadState, Store, StoreError, StoredEntry, Txn,
+};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::host::{AgentRuntime, Quiesce, runtime_env};
@@ -232,20 +234,211 @@ struct Holder {
     _watcher: Option<BackendWatcher>,
 }
 
-fn feed_heads(line: &[(Pos, Payload)]) -> BTreeMap<ConversationId, u64> {
-    let mut heads = BTreeMap::new();
-    for (_, payload) in line {
-        if let Payload::FeedAppend {
-            conversation_id,
-            feed_seq,
-            ..
-        } = payload
-        {
-            let head = heads.entry(conversation_id.clone()).or_insert(0);
-            *head = (*head).max(*feed_seq);
+fn feed_row(entry_hash: EntryHash, payload: &Payload) -> Option<FeedRow> {
+    let Payload::FeedAppend {
+        conversation_id,
+        feed_seq,
+        ..
+    } = payload
+    else {
+        return None;
+    };
+    Some(FeedRow {
+        conversation_id: conversation_id.clone(),
+        feed_seq: *feed_seq,
+        entry_hash,
+    })
+}
+
+// Conversation keys are global to the store. Only replace an existing mapping
+// after proving it belongs to a discarded branch of this log.
+fn indexed_hash(txn: &dyn Txn, row: &FeedRow) -> Result<Option<EntryHash>, StoreError> {
+    Ok(txn
+        .feed_rows(&row.conversation_id, row.feed_seq.checked_sub(1), 1)?
+        .first()
+        .filter(|old| old.feed_seq == row.feed_seq)
+        .map(|old| old.entry_hash))
+}
+
+fn index_row(txn: &mut dyn Txn, row: &FeedRow) -> Result<(), StoreError> {
+    match indexed_hash(txn, row)? {
+        Some(hash) if hash != row.entry_hash => {
+            Err(StoreError::Conflict("feed row already owned".into()))
+        }
+        Some(_) => Ok(()),
+        None => txn.put_feed_row(row),
+    }
+}
+
+fn history_payload(
+    txn: &dyn Txn,
+    entry: &StoredEntry,
+) -> Result<Option<Payload>, fenced_projection::Failure> {
+    use fenced_projection::Failure;
+
+    match fenced_projection::payload(txn, entry) {
+        // A stored entry is never scheduled for blob fetch. Waiting for it would park the writer forever.
+        Err(Failure::Missing(_)) if entry.payload_state == PayloadState::Stored => {
+            Err(Failure::Invalid)
+        }
+        result => result,
+    }
+}
+
+fn discard_divergent_rows(
+    txn: &mut dyn Txn,
+    log_id: LogId,
+    divergences: &[core_log::Divergence],
+) -> Result<(), fenced_projection::Failure> {
+    use fenced_projection::Failure;
+
+    let mut retired = BTreeSet::new();
+    for hash in divergences.iter().flat_map(|d| &d.tail) {
+        let entry = txn.entry(hash)?.ok_or(Failure::Invalid)?;
+        if entry.log_id != log_id || entry.entry_hash != *hash {
+            return Err(Failure::Invalid);
+        }
+        if entry.kind != kind::FEED_APPEND {
+            continue;
+        }
+        match history_payload(txn, &entry) {
+            Ok(Some(payload)) => {
+                let row = feed_row(*hash, &payload).ok_or(Failure::Invalid)?;
+                if indexed_hash(txn, &row)? == Some(*hash) {
+                    txn.delete_feed_row(&row.conversation_id, row.feed_seq)?;
+                }
+            }
+            // This row may have been compacted while it still belonged to the active line.
+            // The verified losing header identifies its exact mapping without the body.
+            Ok(None) | Err(Failure::Missing(_)) => {
+                retired.insert(*hash);
+            }
+            Err(error) => return Err(error),
         }
     }
-    heads
+    for row in txn.feed_rows_by_entry(&retired)?.values() {
+        txn.delete_feed_row(&row.conversation_id, row.feed_seq)?;
+    }
+    Ok(())
+}
+
+#[derive(Default)]
+struct HolderSeed {
+    payloads: Vec<Payload>,
+    feed_heads: BTreeMap<ConversationId, u64>,
+    unassigned_prunes: u64,
+}
+
+impl HolderSeed {
+    // A compacted header alone does not identify a conversation. Only a later
+    // signed sequence or checkpoint can account for the missing positions.
+    fn advance(
+        &mut self,
+        conversation: &ConversationId,
+        seq: u64,
+        appended: bool,
+    ) -> Result<(), fenced_projection::Failure> {
+        use fenced_projection::Failure::Invalid;
+
+        let head = self.feed_heads.entry(conversation.clone()).or_default();
+        let skipped = seq
+            .checked_sub(*head)
+            .and_then(|n| n.checked_sub(u64::from(appended)))
+            .ok_or(Invalid)?;
+        // Older writers allocated from the local index, so a reclassified tail
+        // could leave a gap on the signed line. A later signed append establishes
+        // its own sequence, never the contents of the gap. Still require proof
+        // for every compacted position and any increase from a checkpoint alone.
+        if !appended || self.unassigned_prunes != 0 {
+            self.unassigned_prunes = self.unassigned_prunes.checked_sub(skipped).ok_or(Invalid)?;
+        }
+        *head = seq;
+        Ok(())
+    }
+
+    // A retained row can identify even a conversation's very first closed
+    // turn. Accept only the next sequence of its verified canonical entry.
+    fn retained_prune(&mut self, row: Option<&FeedRow>) {
+        if let Some(row) = row
+            && self
+                .feed_heads
+                .get(&row.conversation_id)
+                .copied()
+                .unwrap_or(0)
+                .checked_add(1)
+                == Some(row.feed_seq)
+        {
+            self.feed_heads
+                .insert(row.conversation_id.clone(), row.feed_seq);
+        } else {
+            // A later signed sequence or checkpoint may still account for this gap.
+            self.unassigned_prunes += 1;
+        }
+    }
+
+    /// Rebuild the derived index from the same verified snapshot that seeds the
+    /// exporter. A missing blob or failed upsert rolls the entire repair back.
+    fn recover<S: Store + 'static>(
+        inner: &Inner<S>,
+        record: &PlacementRecord,
+    ) -> Result<Option<Self>, NodeError> {
+        use fenced_projection::Failure;
+
+        let judge = inner.judge();
+        let log = AgentLog::new(record.log_id, &judge);
+        let result = inner.store.write(|txn| {
+            let analysis = log.analyze(&*txn)?;
+            let line = analysis.line;
+            if line
+                .last()
+                .is_none_or(|tip| tip.entry_hash != record.tip.hash)
+            {
+                return Err(Failure::Invalid);
+            }
+            discard_divergent_rows(txn, record.log_id, &analysis.divergences)?;
+            let pruned = line
+                .iter()
+                .rev()
+                .take_while(|entry| entry.kind != kind::CHECKPOINT)
+                .filter(|entry| {
+                    entry.kind == kind::FEED_APPEND && entry.payload_state == PayloadState::Pruned
+                })
+                .map(|entry| entry.entry_hash)
+                .collect();
+            let retained = txn.feed_rows_by_entry(&pruned)?;
+            let mut seed = Self::default();
+            for entry in line {
+                let Some(payload) = history_payload(txn, &entry)? else {
+                    if entry.kind == kind::FEED_APPEND {
+                        seed.retained_prune(retained.get(&entry.entry_hash));
+                    }
+                    continue;
+                };
+                if let Some(row) = feed_row(entry.entry_hash, &payload) {
+                    seed.advance(&row.conversation_id, row.feed_seq, true)?;
+                    index_row(txn, &row)?;
+                } else if let Payload::Checkpoint(checkpoint) = &payload {
+                    for (conversation, seq) in &checkpoint.feed_heads {
+                        seed.advance(conversation, *seq, false)?;
+                    }
+                }
+                seed.payloads.push(payload);
+            }
+            if seed.unassigned_prunes != 0 {
+                return Err(Failure::Invalid);
+            }
+            Ok(seed)
+        });
+        match result {
+            Ok(seed) => Ok(Some(seed)),
+            Err(Failure::Missing(_)) => Ok(None),
+            Err(Failure::Invalid) => Err(NodeError::Refused(
+                "incomplete or invalid holder history".into(),
+            )),
+            Err(Failure::Store(error)) => Err(error.into()),
+            Err(Failure::Log(error)) => Err(error.into()),
+        }
+    }
 }
 
 struct SourceMove {
@@ -532,7 +725,6 @@ impl<S: Store + 'static> Actor<S> {
             env: runtime_env(&self.inner.config.backend_dir, &bindings),
         };
         let inner = Arc::clone(&self.inner);
-        let log_id = self.log_id;
         let tx = self.tx.clone();
         let subagents = self.subagents.clone();
         let hooks_dir = runtime.hooks_dir.clone();
@@ -540,7 +732,9 @@ impl<S: Store + 'static> Actor<S> {
             .inner
             .backend_jobs
             .spawn(move || {
-                let line = inner.canonical(log_id, None)?;
+                let Some(seed) = HolderSeed::recover(&inner, &record)? else {
+                    return Ok(None);
+                };
                 let bindings = bindings.into_iter().map(|(_, value)| value);
                 let backend = &inner.config.backend_dir;
                 target_projection::ensure_dir(backend)
@@ -554,8 +748,7 @@ impl<S: Store + 'static> Actor<S> {
                 for sub in &subagents {
                     exporter.add_subagent(sub.as_str());
                 }
-                exporter.seed(line.iter().map(|(_, p)| p))?;
-                let feed_heads = feed_heads(&line);
+                exporter.seed(seed.payloads.iter())?;
                 let watcher =
                     BackendWatcher::start(backend, inner.config.watch_debounce, move |_| {
                         let _ = tx.send(Command::Changed);
@@ -563,17 +756,21 @@ impl<S: Store + 'static> Actor<S> {
                     .ok();
                 target_projection::ensure_dir(&hooks_dir)
                     .map_err(|e| NodeError::Refused(e.to_string()))?;
-                Ok::<_, NodeError>(Holder {
+                Ok::<_, NodeError>(Some(Holder {
                     exporter,
                     epoch: record.epoch,
-                    feed_heads,
+                    feed_heads: seed.feed_heads,
                     since_checkpoint: 0,
                     checkpoint_due_ms: None,
                     _watcher: watcher,
-                })
+                }))
             })?
             .await
             .map_err(|_| NodeError::Stopped)??;
+        let Some(holder) = holder else {
+            self.awaiting_install_blob = true;
+            return Err(NodeError::Refused("holder awaiting payload".into()));
+        };
         self.activate_holder(holder, &runtime, probe).await
     }
 
@@ -784,15 +981,32 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     fn append_feed(&mut self, feed: FeedEntry) -> Result<u64, NodeError> {
-        if self.holder.is_none() {
+        let Some(holder) = &self.holder else {
             return Err(NodeError::Refused("not_holder".into()));
-        }
+        };
+        let signed_head = holder
+            .feed_heads
+            .get(&feed.conversation_id)
+            .copied()
+            .unwrap_or(0);
         let judge = self.inner.judge();
         let log = AgentLog::new(self.log_id, &judge);
         let key = Arc::clone(&self.inner.key);
         let ts = self.inner.clock.wall_ms();
         let (entry, seq) = self.inner.write_as_executor(|txn| {
-            let seq = txn.feed_head(&feed.conversation_id)?.map_or(1, |h| h + 1);
+            // The index may have lost a row to retention. It must never advance
+            // beyond the signed history of the writer we attached.
+            if txn
+                .feed_head(&feed.conversation_id)?
+                .is_some_and(|head| head > signed_head)
+            {
+                return Err(NodeError::Refused(
+                    "feed index ahead of signed history".into(),
+                ));
+            }
+            let seq = signed_head
+                .checked_add(1)
+                .ok_or_else(|| NodeError::Refused("feed sequence exhausted".into()))?;
             let payload = Payload::FeedAppend {
                 conversation_id: feed.conversation_id.clone(),
                 feed_seq: seq,
@@ -818,32 +1032,24 @@ impl<S: Store + 'static> Actor<S> {
         Ok(seq)
     }
 
-    /// Replicas index the journal from the canonical line (idempotent).
-    fn index_feed(&self) -> Result<(), NodeError> {
-        let line = self.inner.canonical(self.log_id, None)?;
-        let rows: Vec<FeedRow> = line
-            .iter()
-            .filter_map(|(pos, payload)| match payload {
-                Payload::FeedAppend {
-                    conversation_id,
-                    feed_seq,
-                    ..
-                } => Some(FeedRow {
-                    conversation_id: conversation_id.clone(),
-                    feed_seq: *feed_seq,
-                    entry_hash: pos.hash,
-                }),
-                _ => None,
-            })
-            .collect();
-        if rows.is_empty() {
-            return Ok(());
-        }
+    /// Reclassify losing rows and index the new line in one snapshot. A replica
+    /// need not become the holder before it can serve the corrected journal.
+    fn index_feed(&self) -> Result<(), fenced_projection::Failure> {
+        let judge = self.inner.judge();
+        let log = AgentLog::new(self.log_id, &judge);
         self.inner.store.write(|txn| {
-            for row in &rows {
-                txn.put_feed_row(row)?;
+            let analysis = log.analyze(&*txn)?;
+            discard_divergent_rows(txn, self.log_id, &analysis.divergences)?;
+            for entry in analysis.line {
+                if entry.kind == kind::FEED_APPEND && entry.payload_state == PayloadState::Stored {
+                    let payload =
+                        history_payload(txn, &entry)?.ok_or(fenced_projection::Failure::Invalid)?;
+                    let row = feed_row(entry.entry_hash, &payload)
+                        .ok_or(fenced_projection::Failure::Invalid)?;
+                    index_row(txn, &row)?;
+                }
             }
-            Ok::<_, NodeError>(())
+            Ok(())
         })
     }
 
@@ -876,11 +1082,6 @@ impl<S: Store + 'static> Actor<S> {
         let Some(record) = self.record() else {
             return;
         };
-        if self.holder.is_none() {
-            let _ = self.index_feed();
-        } else if record.may_append(&self.me()) {
-            self.inner.retry_catalog(self.log_id);
-        }
         self.advance_source(&record).await;
         // F4: a holder that sees a higher epoch stops at once.
         if let Some(holder) = &self.holder
@@ -890,6 +1091,11 @@ impl<S: Store + 'static> Actor<S> {
             let held = holder.epoch;
             self.fence_holder().await;
             self.report_fenced(&record, held);
+        }
+        if self.holder.is_none() {
+            let _ = self.index_feed();
+        } else if record.may_append(&self.me()) {
+            self.inner.retry_catalog(self.log_id);
         }
         // Only consume an existing wait. Advancing the target below can replace this seal
         // with our open and start a new wait that belongs to the next notification.
