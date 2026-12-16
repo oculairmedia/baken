@@ -939,6 +939,56 @@ async fn an_uncommitted_memory_edit_moves() {
     b.node.shutdown().await;
 }
 
+/// The target writes its open before installing, so no other node retries that epoch. An install
+/// that fails after the open stays pending, and a later tick rematerializes and finishes it.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_takeover_whose_install_fails_after_the_open_is_retried() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    options.quiesce_timeout_ms = 10_000;
+    // A stale live repository the target cannot remove: preflight accepts it, install fails.
+    let repo = layout::memfs_repo_of(&a.backend, agent.as_str()).expect("fixture memory");
+    let locked = layout::to_native(&b.backend, &repo).join("locked");
+    std::fs::create_dir_all(&locked).expect("stale repository");
+    std::fs::write(locked.join("stale"), b"stale").expect("stale file");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555)).expect("lock");
+    if std::fs::write(locked.join("probe"), b"").is_ok() {
+        // Permission bits do not bind this user, so the install failure cannot be injected.
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).expect("unlock");
+        a.host.finish_turn();
+        a.node.shutdown().await;
+        b.node.shutdown().await;
+        return;
+    }
+    a.host.finish_turn();
+    let handle = a.node.agent(&agent);
+    let target = b.node.id();
+    let moved = tokio::spawn(async move { handle.move_to(target, options).await });
+    eventually("B to open its epoch", || {
+        tip(&b.node, &agent).is_some_and(|(_, claimant)| claimant == b.node.id())
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(
+        !b.host.calls().iter().any(|call| call.starts_with("start")),
+        "the failed install must not start the runtime"
+    );
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).expect("unlock");
+    eventually("B to retry the install and start its runtime", || {
+        b.host.calls().iter().any(|call| call.starts_with("start"))
+    })
+    .await;
+    assert!(
+        !locked.exists(),
+        "the retried install replaced the stale repository"
+    );
+    let _ = moved.await.expect("join");
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
 /// An early Busy is transient. This move has a different deadline from the membership policy.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_early_busy_is_polled_again_with_the_remaining_move_budget() {
