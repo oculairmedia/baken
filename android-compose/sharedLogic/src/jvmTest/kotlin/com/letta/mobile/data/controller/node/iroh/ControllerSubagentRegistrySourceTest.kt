@@ -296,6 +296,128 @@ class ControllerSubagentRegistrySourceTest {
     }
 
     @Test
+    fun sendAgentMessageSpawnReceiptIsNotActiveRuntimeEvidence() = runTest {
+        val source = ControllerSubagentRegistrySource()
+        source.ingest(stream("parent", "parent-conversation", """{
+            "message_type":"tool_call_message",
+            "tool_call":{"name":"SendAgentMessage","tool_call_id":"call-resume",
+            "arguments":{"agent_id":"child-agent","conversation_id":"default","message":"Continue the task"}}
+        }""".replace("\n", "")))
+        source.ingest(stream("parent", "parent-conversation", """{
+            "message_type":"tool_return_message","tool_call_id":"call-resume",
+            "tool_return":{"status":"spawned","conversation_id":"default"}
+        }""".replace("\n", "")))
+
+        assertTrue(source.list("parent-conversation", includeTerminal = false).isEmpty())
+    }
+
+    @Test
+    fun sendAgentMessageQueuedReceiptDoesNotProjectRunningWork() = runTest {
+        val source = ControllerSubagentRegistrySource()
+        source.ingest(stream("parent", "parent-conversation", """{
+            "message_type":"tool_call_message",
+            "tool_call":{"name":"SendAgentMessage","tool_call_id":"call-queued",
+            "arguments":{"agent_id":"child-agent","conversation_id":"default","message":"Continue later"}}
+        }""".replace("\n", "")))
+        source.ingest(stream("parent", "parent-conversation", """{
+            "message_type":"tool_return_message","tool_call_id":"call-queued",
+            "tool_return":{"status":"queued","conversation_id":"default","delivery":"after_current_turn"}
+        }""".replace("\n", "")))
+
+        assertTrue(source.list("parent-conversation", includeTerminal = false).isEmpty())
+    }
+
+    @Test
+    fun unrelatedToolCannotFakeAResumedWorker() = runTest {
+        val source = ControllerSubagentRegistrySource()
+        source.ingest(stream("parent", "parent-conversation", """{
+            "message_type":"tool_call_message",
+            "tool_call":{"name":"Read","tool_call_id":"call-fake","arguments":{"file_path":"README.md"}}
+        }""".replace("\n", "")))
+        source.ingest(stream("parent", "parent-conversation", """{
+            "message_type":"tool_return_message","tool_call_id":"call-fake",
+            "tool_return":{"status":"running","task_id":"task-fake","agent_id":"child-agent",
+            "conversation_id":"default"}
+        }""".replace("\n", "")))
+
+        assertTrue(source.list("parent-conversation", includeTerminal = false).isEmpty())
+    }
+
+    @Test
+    fun realResumedWorkerSnapshotBecomesVisibleAfterOriginalDispatchCompleted() = runTest {
+        val store = InMemorySubagentRegistryStore()
+        val source = ControllerSubagentRegistrySource(DurableSubagentRegistry(store))
+        source.ingest(lettaCodeSnapshot("subagent-original", "call-original", "completed", 1, resolved = true))
+
+        // buildSubagentSnapshot registers parent scope before child initialization resolves identity.
+        source.ingest(lettaCodeSnapshot("subagent-resumed", "call-resumed", "pending", 2, resolved = false))
+        val initializing = source.list("parent-conversation", includeTerminal = false).single()
+        assertEquals("call-resumed", initializing.toolCallId)
+        assertEquals(null, initializing.subagentAgentId)
+        assertEquals(null, initializing.subagentConversationId)
+
+        source.ingest(lettaCodeSnapshot("subagent-resumed", "call-resumed", "running", 3, resolved = true))
+
+        val active = source.list("parent-conversation", includeTerminal = false)
+        assertEquals(listOf("call-resumed"), active.map { it.toolCallId })
+        val resumed = active.single()
+        assertEquals(null, resumed.taskId)
+        assertEquals(SubagentStatus.RUNNING, resumed.status)
+        assertEquals("agent-local-child", resumed.subagentAgentId)
+        assertEquals("default", resumed.subagentConversationId)
+        assertEquals(321L, resumed.totalTokens)
+        assertEquals(4_200L, resumed.durationMs)
+        val roster = com.letta.mobile.data.subagents.projectSubagentRoster(active, now = 9_999_999L)
+        assertEquals(1, roster.runningCount)
+        assertEquals("call-resumed", roster.running.single().toolCallId)
+        assertTrue(roster.running.single().canOpenConversation)
+
+        val original = source.registry.record("parent-conversation", "parent", "call-original")!!
+        assertEquals(SubagentChipState.COMPLETED, original.state)
+        assertEquals(SubagentChipState.RUNNING, source.registry.record(
+            "parent-conversation", "parent", "call-resumed",
+        )?.state)
+
+        val reloaded = ControllerSubagentRegistrySource(DurableSubagentRegistry(store))
+        val reloadedActive = reloaded.list("parent-conversation", includeTerminal = false).single()
+        assertEquals("call-resumed", reloadedActive.toolCallId)
+        assertEquals("agent-local-child", reloadedActive.subagentAgentId)
+        assertEquals("default", reloadedActive.subagentConversationId)
+    }
+
+    /** Exact buildSubagentSnapshot field vocabulary from letta-code 0.34.70; notably no task_id. */
+    private fun lettaCodeSnapshot(
+        subagentId: String,
+        toolCallId: String,
+        status: String,
+        sequence: Long,
+        resolved: Boolean,
+    ) = AppServerInboundFrame.UpdateSubagentState(
+        runtime = AppServerRuntimeScope(agentId = "parent", conversationId = "parent-conversation"),
+        eventSeq = sequence,
+        emittedAt = "t$sequence",
+        idempotencyKey = "$subagentId-$status-$sequence",
+        subagents = listOf(buildJsonObject {
+            put("subagent_id", subagentId)
+            put("subagent_type", "general-purpose")
+            put("description", "Continue the original task")
+            put("status", status)
+            if (resolved) {
+                put("agent_url", "agent-local-child")
+                put("agent_id", "agent-local-child")
+                put("conversation_id", "default")
+            }
+            put("is_background", true)
+            put("tool_call_id", toolCallId)
+            put("parent_agent_id", "parent")
+            put("parent_conversation_id", "parent-conversation")
+            put("start_time", 1_700_000_000_000L + sequence)
+            put("total_tokens", 321L)
+            put("duration_ms", 4_200L)
+        }),
+    )
+
+    @Test
     fun streamDispatchNeedsCorrelatedTaskIdentityBeforeNotificationCanCompleteIt() = runTest {
         val source = ControllerSubagentRegistrySource()
         source.ingest(stream("parent", "conversation", """{
