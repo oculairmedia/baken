@@ -47,7 +47,11 @@ internal class IrohDialer(
     private val scope: CoroutineScope,
     private val secretKeyStore: IrohSecretKeyStore = EphemeralIrohSecretKeyStore(),
     private val onConnectionLost: (reason: String, handle: IrohConnectionHandle?) -> Unit,
-    engineFactory: (CoroutineScope) -> IrohTransportEngine = { IrohTransportEngine(it, externalToolRegistry = null) },
+    /** The saved default cwd a conversation with no working directory yet starts in. */
+    private val agentDefaults: AgentDefaultsRepository? = null,
+    engineFactory: (CoroutineScope) -> IrohTransportEngine = {
+        IrohTransportEngine(it, externalToolRegistry = null, agentDefaults = agentDefaults)
+    },
     // Create a fresh handler for each session; its peer policy is independent of App Server auth.
     private val notebookHandlerFactory: ((Endpoint, CoroutineScope) -> IrohNodeProtocolHandler?)? = null,
     private val bindEndpoint: suspend (ByteArray, List<ByteArray>) -> Endpoint = { secretKey, alpns ->
