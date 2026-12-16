@@ -494,4 +494,18 @@ class ContextBreakdownEstimatorTest {
         transcript = LocalTranscriptContext.read(lines.asSequence()),
         reportedTotal = reportedTotal,
     )
+
+    @Test
+    fun imageBytesAreNotKeptAndStillCountTheFlatEstimate() {
+        val image = "A".repeat(200_000)
+        val line = """{"type":"message","id":"e1","message":{"role":"toolResult","content":[""" +
+            """{"type":"text","text":"shot"},{"type":"image","mimeType":"image/png","data":"$image"}]}}"""
+
+        val transcript = LocalTranscriptContext.read(sequenceOf(line))
+
+        val kept = transcript.messages.single().toString()
+        assertFalse(image in kept, "the image bytes were retained")
+        assertTrue("\"image/png\"" in kept)
+        assertEquals(4L + LocalMessageTokens.IMAGE_TOKENS * 4, LocalMessageTokens.chars(transcript.messages.single()))
+    }
 }
