@@ -28,6 +28,7 @@ data class ShellHistoryControls(
 
 @Composable
 internal fun ShellHistoryButtons(history: ShellHistoryControls) {
+    if (LocalLettaHost.current.input == LettaInput.Touch) return
     val rightToLeft = LocalLayoutDirection.current == LayoutDirection.Rtl
     ShellHistoryButton(
         icon = LettaButtonIcon(
