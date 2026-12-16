@@ -7,6 +7,7 @@ import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.int
+import com.letta.mobile.cli.commands.a2a.MailboxWakePlacement
 import com.letta.mobile.cli.commands.mounts.CanvasMountOptions
 import com.letta.mobile.cli.commands.mounts.CanvasMountWiring
 import com.letta.mobile.cli.commands.mounts.HostCanvasRecords
@@ -46,6 +47,7 @@ import com.letta.mobile.data.node.core.runtime.AlwaysOnCore
 import com.letta.mobile.data.node.core.runtime.HeadlessCoreNetwork
 import com.letta.mobile.data.node.host.AppServerProcessSource
 import com.letta.mobile.data.node.placement.AgentPlacementGate
+import com.letta.mobile.data.node.placement.InputAdmission
 import com.letta.mobile.data.node.host.NodeHostBindings
 import com.letta.mobile.data.node.NodeIdentityConfig
 import com.letta.mobile.data.node.info.NodeInfoWire
@@ -419,7 +421,9 @@ class AppServerServeIrohCommand : CliktCommand(
         val backendDir = effectiveA2aBackendDir(localBackendDir, ownAppServer, System.getProperty("user.home"))
         val a2aClient = java.util.concurrent.atomic.AtomicReference<AppServerClient?>()
         val a2a = earlyA2aWiring(a2aClient, scope, backendDir) { irohEndpoint }
-        val registry = buildProductionExternalToolRegistry(a2a?.mailboxStore)
+        // A plug-in may receive tools before the core supplies its writer gate.
+        if (coreOptions.enabled) a2a?.wakePlacement?.gate = AgentPlacementGate { InputAdmission.Unavailable }
+        val registry = buildProductionExternalToolRegistry(a2a)
         pluginHost = startPluginHost(PluginHostFlags(pluginsMode, pluginsDir), pluginCanvas, registry, scope)
         val node = NodeComposition(
             config = nodeConfig(mailboxStore = a2a?.mailboxStore),
@@ -429,10 +433,12 @@ class AppServerServeIrohCommand : CliktCommand(
 
         ownedServer = if (ownAppServer) ownedAppServerHost(scope, requireNotNull(backendDir)) else null
         core = bindOwnedCore(scope, ownedServer, backendDir, coreNetwork)?.also { it.installControls(node) }
+        val placement = core?.placement ?: AgentPlacementGate.Open
+        a2a?.wakePlacement?.gate = placement
         val endpoint = node.endpoint(
             NodeEndpointParts(
                 authPolicy, pairingService, canvasRelay, listOfNotNull(notebookProtocol, a2a?.receiver),
-                placement = core?.placement ?: AgentPlacementGate.Open,
+                placement = placement,
             ),
         )
         irohEndpoint = endpoint
@@ -763,9 +769,7 @@ class AppServerServeIrohCommand : CliktCommand(
             .getOrElse { throw com.github.ajalt.clikt.core.UsageError(it.message.orEmpty()) }
     }
 
-    private fun buildProductionExternalToolRegistry(
-        mailboxStore: com.letta.mobile.data.mailbox.AgentMailboxStore?,
-    ): ExternalToolRegistry {
+    private fun buildProductionExternalToolRegistry(a2a: A2aWiring?): ExternalToolRegistry {
         val policy = agentToolsPolicy
         println("[iroh-app-server] Agent tools mode: ${policy.describe()}")
         val messaging = hostBindings.agentMessaging(meridianBinary)
@@ -780,7 +784,8 @@ class AppServerServeIrohCommand : CliktCommand(
                 localBackendDir = localBackendDir,
                 hostTools = hostCanvasTools + com.letta.mobile.data.shell.layout.edit.ShellLayoutRelay.hostTools(appToolRelay),
                 runner = messaging?.runner,
-                mailboxStore = mailboxStore,
+                mailboxStore = a2a?.mailboxStore,
+                mailboxPlacement = a2a?.wakePlacement?.takeIf { coreOptions.enabled },
             ),
         )
     }
@@ -995,6 +1000,7 @@ internal fun buildProductionExternalToolRegistryForTesting(
     hostTools: List<com.letta.mobile.data.controller.extras.HostExternalTool> = emptyList(),
     runner: com.letta.mobile.data.controller.extras.IrohCliRunner? = null,
     mailboxStore: com.letta.mobile.data.mailbox.AgentMailboxStore? = null,
+    mailboxPlacement: MailboxWakePlacement? = null,
 ): ExternalToolRegistry {
     if (binary.isBlank() && runner == null) {
         return ExternalToolRegistry.hostTools(hostTools)
@@ -1006,7 +1012,8 @@ internal fun buildProductionExternalToolRegistryForTesting(
         addressStore = addressStore,
         runner = runner ?: com.letta.mobile.data.controller.extras.defaultIrohCliRunnerOrNull(),
         mailbox = mailboxStore?.let {
-            com.letta.mobile.data.node.host.StoreAuthorizedMailboxPort(it)
+            val port = com.letta.mobile.data.node.host.StoreAuthorizedMailboxPort(it)
+            mailboxPlacement?.guardClaims(port) ?: port
         },
     )
     val discovery = localBackendDir?.takeIf { it.isNotBlank() }?.let {

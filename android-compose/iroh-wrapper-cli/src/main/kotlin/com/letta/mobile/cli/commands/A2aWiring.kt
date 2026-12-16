@@ -1,6 +1,7 @@
 package com.letta.mobile.cli.commands
 
 import com.letta.mobile.cli.commands.a2a.MailboxWakeCoordinator
+import com.letta.mobile.cli.commands.a2a.MailboxWakePlacement
 import com.letta.mobile.cli.commands.a2a.UnixMailboxWakePort
 import com.letta.mobile.cli.commands.a2a.notice
 import com.letta.mobile.cli.commands.a2a.HostEndpointRecord
@@ -70,6 +71,7 @@ class A2aWiring internal constructor(
     val addressStore: HostEndpointAddressStore,
     val identityDir: File,
     val mailboxStore: AgentMailboxStore,
+    internal val wakePlacement: MailboxWakePlacement,
     internal val wakeController: java.util.concurrent.atomic.AtomicReference<com.letta.mobile.data.controller.AppServerController?> = java.util.concurrent.atomic.AtomicReference(),
 )
 
@@ -164,19 +166,23 @@ fun buildA2aWiring(
     val arrivals = if (scope != null && backendStore != null && activityTarget != null) {
         A2aArrivalObserver(scope, backendStore, activityTarget) { receiver.markPersisted(AgentId(it.fromAgentId), MessageId(it.msgId)) }
     } else null
+    val wakePlacement = MailboxWakePlacement()
     val mailboxWakeCoordinator = scope?.let {
         MailboxWakeCoordinator(
             it,
             UnixMailboxWakePort(
                 socketPath = mailboxWakeSocket(config),
                 tokenFile = mailboxWakeToken(config),
-                notifyChat = { key, conversation ->
+                notifyChat = notify@{ key, conversation ->
+                    if (!wakePlacement.permits(key)) return@notify false
                     val agent = key.recipientAgentId
                     val runtime = wakeController.get()?.startRuntime(
                         AgentId(agent), com.letta.mobile.runtime.ConversationId(conversation),
                         recoverApprovals = false, forceDeviceStatus = false,
                     )
-                    if (runtime?.scope?.agentId != agent || runtime.scope.conversationId != conversation) {
+                    if (runtime?.scope?.agentId != agent || runtime.scope.conversationId != conversation ||
+                        !wakePlacement.permits(key)
+                    ) {
                         false
                     } else {
                         val input = key.notice(System.currentTimeMillis())
@@ -187,6 +193,7 @@ fun buildA2aWiring(
                     }
                 },
             ),
+            wakePlacement,
         )
     }
     receiver = IrohAgentMessageReceiver(
@@ -212,6 +219,7 @@ fun buildA2aWiring(
         identityDir = config.identityDir,
         mailboxStore = mailboxStore,
         wakeController = wakeController,
+        wakePlacement = wakePlacement,
     )
 }
 

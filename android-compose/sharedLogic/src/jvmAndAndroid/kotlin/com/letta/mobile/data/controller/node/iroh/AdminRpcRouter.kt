@@ -4,6 +4,7 @@ import com.letta.mobile.util.attr
 import com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError
 import com.letta.mobile.data.controller.node.iroh.stream.AdminRpcStreamedHandler
 import com.letta.mobile.data.controller.node.iroh.timing.AdminRpcPhaseTimings
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.transport.iroh.AdminRpcErrors
@@ -110,6 +111,10 @@ class AdminRpcRouter(
      * agent-scoped peer. [ConversationAdminHandlers] installs the App Server lookup; the default knows no owner.
      */
     internal var conversationOwner: suspend (ConversationId) -> String? = { null }
+
+    /** Manual cron and mailbox claim admission on a placement-enabled host. Copied handlers read the registering router's gate. */
+    @Volatile
+    internal var triggerRefusal: (suspend (AgentId) -> String?)? = null
 
     /** Owners already resolved: a conversation never changes agent, so a known owner is kept (unknowns never are). */
     private val knownOwners = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -255,7 +260,7 @@ class AdminRpcRouter(
     internal suspend fun preauthorize(invocation: AdminRpcInvocation): String? {
         if (handlers[invocation.method] == null) {
             Telemetry.event("AdminRpc", "method.not_found", "method" attr invocation.method)
-            return encodeFailure(invocation.requestId, AdminRpcErrors.unknownMethod(invocation.method))
+            return json.encodeFailure(invocation.requestId, AdminRpcErrors.unknownMethod(invocation.method))
         }
         val denial = when {
             isAgentScopeDenied(invocation) -> "authz.agent_scope_denied"
@@ -264,7 +269,7 @@ class AdminRpcRouter(
             else -> return null
         }
         Telemetry.event("AdminRpc", denial, "method" attr invocation.method)
-        return encodeFailure(invocation.requestId, AgentScopeGuard.DENIED)
+        return json.encodeFailure(invocation.requestId, AgentScopeGuard.DENIED)
     }
 
     private fun isAgentScopeDenied(invocation: AdminRpcInvocation): Boolean {
@@ -300,6 +305,9 @@ class AdminRpcRouter(
     internal val recordedOwnerOf: suspend (ConversationId) -> String? = { conversation ->
         knownOwners[conversation.value] ?: lookUpOwner(conversation.value)
     }
+
+    /** Revalidate the owner after suspending work, even if an earlier request populated the cache. */
+    internal suspend fun currentOwnerOf(conversation: ConversationId): String? = lookUpOwner(conversation.value)
 
     /** [conversationOwner] within [OWNER_LOOKUP_TIMEOUT_MS]; a failure or timeout answers null (a denial), a hit is kept. */
     private val lookUpOwner: suspend (String) -> String? = { conversation ->
@@ -347,7 +355,7 @@ class AdminRpcRouter(
             throw cancelled
         } catch (e: Exception) {
             reportHandlerError(invocation.method, e)
-            encodeFailure(invocation.requestId, clientFacingMessage(e), e as? AdminRpcClientError)
+            json.encodeFailure(invocation.requestId, clientFacingMessage(e), e as? AdminRpcClientError)
         }
     }
 
@@ -366,20 +374,20 @@ class AdminRpcRouter(
             "category" attr if (error is AdminRpcClientError) "client_refusal" else "internal",
         )
     }
-
-    private fun encodeFailure(requestId: String, message: String, refusal: AdminRpcClientError? = null): String =
-        json.encodeToString(
-            kotlinx.serialization.serializer(),
-            buildJsonObject {
-                put("type", "admin_rpc_response")
-                put("request_id", requestId)
-                put("success", false)
-                put("error", message)
-                refusal?.reason?.let { put("reason", it) }
-                refusal?.detail?.let { fields -> put("detail", JsonArray(fields.map { JsonPrimitive(it) })) }
-            },
-        )
 }
+
+private fun Json.encodeFailure(requestId: String, message: String, refusal: AdminRpcClientError? = null): String =
+    encodeToString(
+        kotlinx.serialization.serializer(),
+        buildJsonObject {
+            put("type", "admin_rpc_response")
+            put("request_id", requestId)
+            put("success", false)
+            put("error", message)
+            refusal?.reason?.let { put("reason", it) }
+            refusal?.detail?.let { fields -> put("detail", JsonArray(fields.map { JsonPrimitive(it) })) }
+        },
+    )
 
 /**
  * The failure text a remote client may see for [error]: the message of a deliberate

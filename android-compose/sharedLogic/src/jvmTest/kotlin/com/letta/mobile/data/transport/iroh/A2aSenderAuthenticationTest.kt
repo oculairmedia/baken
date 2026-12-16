@@ -122,7 +122,8 @@ class A2aSenderAuthenticationTest {
                     agentId: MailboxParticipant, msgId: MailboxMessageId, fromAgentId: MailboxParticipant,
                     handlingConversationId: MailboxContextId,
                 ) = error("not used")
-                override fun recipientOf(msgId: MailboxMessageId, fromAgentId: MailboxParticipant) = error("not used")
+                override fun recipientOf(msgId: MailboxMessageId, fromAgentId: MailboxParticipant): String? =
+                    stored.singleOrNull { it.msgId == msgId.value && it.fromAgentId == fromAgentId.value }?.toAgentId
             },
         )
 

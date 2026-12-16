@@ -5,6 +5,7 @@ import com.letta.mobile.data.runtime.delivery.placementForOperation
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -26,6 +27,23 @@ class PlacementGateFixtureTest {
         val moving = rows.map { it.jsonObject }.single { it.text("gate") == "moving" }
         val altered = JsonObject(moving + ("refusal" to JsonNull))
         assertFailsWith<AssertionError> { verifyRow(altered) }
+    }
+
+    @Test
+    fun dispatchUsesTheInputHolderHintAndFailsClosedOnErrors() = runTest {
+        assertEquals(null, AgentPlacementGate.Open.dispatchCheck())
+        val agent = AgentId("agent-test")
+        for (item in fixture.getValue("gate_decisions").jsonArray) {
+            val row = item.jsonObject
+            val placement = (row["placement"] as? JsonObject)?.toPlacement()
+            val decision = decidePlacement(row.text("gate").takeUnless { it == "ungoverned" }, placement)
+            val check = requireNotNull(AgentPlacementGate { decision }.dispatchCheck())
+            assertEquals((row["refusal"] as? JsonObject)?.text("error"), check(placement?.agentId ?: agent))
+        }
+        val failed = requireNotNull(AgentPlacementGate { error("private details") }.dispatchCheck())
+        assertEquals(AgentPlacementGate.UNAVAILABLE, failed(agent))
+        val stopped = requireNotNull(AgentPlacementGate { throw CancellationException("closed") }.dispatchCheck())
+        assertFailsWith<CancellationException> { stopped(agent) }
     }
 
     private fun verifyRow(row: JsonObject) {

@@ -5,6 +5,10 @@ import com.letta.mobile.data.mailbox.MailboxMessageId
 import com.letta.mobile.data.mailbox.MailboxContextId
 import com.letta.mobile.data.mailbox.AgentMailboxStore
 import com.letta.mobile.data.mailbox.MailItem
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.AgentIdNamespace
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -52,10 +56,41 @@ internal fun registerMailboxHandlers(router: AdminRpcRouter, store: AgentMailbox
         // Scope proves the peer may see the conversation; ownership binds that conversation to this mailbox agent.
         val owner = router.recordedOwnerOf(com.letta.mobile.data.model.ConversationId(handlingConversationId.value))
         if (owner != agentId.value) adminError("forbidden: conversation is not owned by mailbox agent")
+        router.requireClaimWriter(context, agentId, handlingConversationId)
         val claimed = store.claim(agentId, msgId, fromAgentId, handlingConversationId)
         if (!claimed) adminError("mailbox item not found or already claimed")
         buildJsonObject { put("claimed", true) }
     }
+}
+
+private suspend fun AdminRpcRouter.requireClaimWriter(
+    context: AdminRpcRequestContext,
+    recipient: MailboxParticipant,
+    conversation: MailboxContextId,
+) {
+    val gate = triggerRefusal ?: return
+    val agent = AgentId(AgentIdNamespace.normalizeToBareId(recipient.value))
+    context.requireCurrentClaimAccess(recipient, conversation)
+    val refusal = gate(agent)
+    context.requireCurrentClaimAccess(recipient, conversation)
+    val owner = currentOwnerOf(com.letta.mobile.data.model.ConversationId(conversation.value))
+    if (owner != recipient.value) adminError(AgentScopeGuard.DENIED)
+    context.requireCurrentClaimAccess(recipient, conversation)
+    val denied = refusal ?: gate(agent)
+    currentCoroutineContext().ensureActive()
+    context.requireCurrentClaimAccess(recipient, conversation)
+    if (denied != null) adminError(denied)
+}
+
+private fun AdminRpcRequestContext.requireCurrentClaimAccess(
+    recipient: MailboxParticipant,
+    conversation: MailboxContextId,
+) {
+    val live = requireSamePairedPeer()
+    if (!live.canAccessConversation(conversation.value)) adminError(AgentScopeGuard.DENIED)
+    if (!IrohPeerCapabilities.isAllowed(grantedCapabilities, IrohPeerCapabilities.ADMIN_FULL)) adminError(AgentScopeGuard.DENIED)
+    if (!IrohPeerCapabilities.isAllowed(live.grantedCapabilities, IrohPeerCapabilities.ADMIN_FULL)) adminError(AgentScopeGuard.DENIED)
+    requireMailboxAccess(live, recipient)
 }
 
 private fun requireMailboxAccess(context: AdminRpcRequestContext, agentId: MailboxParticipant) {

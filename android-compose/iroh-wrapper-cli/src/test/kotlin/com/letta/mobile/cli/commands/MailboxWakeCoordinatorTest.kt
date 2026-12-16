@@ -1,7 +1,11 @@
 package com.letta.mobile.cli.commands
 
 import com.letta.mobile.cli.commands.a2a.MailboxWakeCoordinator
+import com.letta.mobile.cli.commands.a2a.MailboxWakePlacement
 import com.letta.mobile.cli.commands.a2a.notice
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.placement.AgentPlacementGate
+import com.letta.mobile.data.node.placement.InputAdmission
 import com.letta.mobile.data.mailbox.MailboxInboundMessage
 import com.letta.mobile.data.mailbox.MailboxMessageKey
 import com.letta.mobile.data.mailbox.MailboxWakePort
@@ -36,6 +40,29 @@ class MailboxWakeCoordinatorTest {
 
         coordinator.onMailboxStored(message())
 
+        assertEquals(1, port.wakes)
+    }
+
+    @Test
+    fun `a delayed wake checks the current writer again before touching the runtime`() = runBlocking {
+        val port = RecordingWakePort(MailboxWakeResult.WOKEN)
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)
+        val placement = MailboxWakePlacement()
+        val coordinator = MailboxWakeCoordinator(scope, port, placement)
+        val stored = message().copy(toAgentId = "letta_agent-recipient")
+        val checked = mutableListOf<AgentId>()
+        placement.gate = AgentPlacementGate {
+            checked += it
+            InputAdmission.Unavailable
+        }
+        coordinator.onMailboxStored(stored)
+        assertEquals(listOf(AgentId("agent-recipient")), checked)
+        assertEquals(0, port.wakes)
+        placement.gate = AgentPlacementGate { error("placement lookup failed") }
+        coordinator.onSafeBoundary(stored)
+        assertEquals(0, port.wakes)
+        placement.gate = AgentPlacementGate { InputAdmission.Admit }
+        coordinator.onSafeBoundary(stored)
         assertEquals(1, port.wakes)
     }
 
