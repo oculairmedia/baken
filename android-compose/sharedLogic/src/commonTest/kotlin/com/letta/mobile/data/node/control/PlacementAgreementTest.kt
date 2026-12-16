@@ -39,6 +39,18 @@ class PlacementAgreementTest {
     }
 
     @Test
+    fun onlyTheOriginalSourceCanReaffirmTheSameRedirect() {
+        assertTrue(redirect.copy().reaffirmsRedirect(agent, redirect))
+        assertFalse(redirect.copy(nodeId = "cc".repeat(32)).reaffirmsRedirect(agent, redirect))
+        val newer = placement.copy(epoch = epoch.copy(n = 3uL))
+        assertFalse(redirect.copy(placement = newer).reaffirmsRedirect(agent, redirect))
+        assertFalse(active.reaffirmsRedirect(agent, redirect))
+        assertFalse(redirect.reaffirmsRedirect(agent, active))
+        val absent = redirect.copy(placement = null)
+        assertFalse(absent.reaffirmsRedirect(agent, absent))
+    }
+
+    @Test
     fun invalidPlacementCannotSupplyEitherHalfOfTheProof() {
         val truncated = holder.dropLast(1)
         val invalid = listOf(
