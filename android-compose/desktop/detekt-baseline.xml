@@ -1,7 +1,19 @@
-<?xml version="1.0" ?>
+<?xml version='1.0' encoding='UTF-8'?>
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
+    <ID>CognitiveComplexMethod:DesktopAmbientChatBackground.kt$@Composable internal fun DesktopAmbientChatBackground( /** The shared run status (rememberChatAmbientStatus), which also drives the docked panel's glow. */ status: AmbientMotionStatus, modifier: Modifier = Modifier, /** * Optional per-agent identity color: non-terminal states lean toward it so * the glow says who you're talking to. Failed keeps the semantic error * tint untouched — the alarm channel must survive every agent palette. */ identitySeed: Color? = null, content: @Composable BoxScope.() -> Unit, )</ID>
+    <ID>CognitiveComplexMethod:DesktopChatController.kt$DesktopChatController$private suspend fun selectRemoteConversation(conversationId: String, generation: Long)</ID>
+    <ID>CognitiveComplexMethod:DesktopChatFontScale.kt$@Composable internal fun DesktopChatFontScaleHost( store: ChatFontScaleStore = remember { ChatFontScaleStore(DesktopPreferences.store) }, content: @Composable () -> Unit, )</ID>
+    <ID>CognitiveComplexMethod:DesktopPersistentTimelineAccess.kt$DesktopPersistentTimelineAccess$suspend fun commit(records: Map&lt;TimelineMessageId, TimelineStoredRecord?>, evidence: Map&lt;String, ByteArray?>, checkpoint: TimelineDurableCheckpoint, tools: Map&lt;String, TimelineToolIndexEntry> = emptyMap(), toolGeneration: Long = roots.toolGeneration)</ID>
+    <ID>CognitiveComplexMethod:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex$private fun change(ref: String?, entry: Entry, delete: Boolean, budget: Budget, depth: Int): String?</ID>
+    <ID>CognitiveComplexMethod:DesktopPhoneShortcuts.kt$internal fun DesktopPhoneState.apply(shortcut: PhoneShortcut)</ID>
+    <ID>CognitiveComplexMethod:DesktopTimelineBoundedStore.kt$DesktopTimelineBoundedStore.Transaction$override suspend fun metadata(position: TimelineReadPosition, maxRows: Int): TimelineMetadataPage</ID>
+    <ID>CognitiveComplexMethod:RiveDesktopSpike.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun MascotBench(file: File, modifier: Modifier)</ID>
+    <ID>CognitiveComplexMethod:RiveDesktopSpike.kt$fun main(args: Array&lt;String>)</ID>
+    <ID>CognitiveComplexMethod:ShaderLookdevMain.kt$@Composable private fun LookdevRoot()</ID>
+    <ID>CognitiveComplexMethod:ShaderLookdevMain.kt$@Composable private fun PreviewPane( state: LookdevState, builder: () -> CompiledShader?, phase: () -> Float, )</ID>
+    <ID>CognitiveComplexMethod:Surround.kt$@Composable fun SurroundLayer( spec: Surround, editing: Boolean, selected: Int, onSelect: (Int) -> Unit, onChange: (Surround) -> Unit, onTap: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit, )</ID>
     <ID>CyclomaticComplexMethod:RiveDesktopSpike.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun MascotBench(file: File, modifier: Modifier)</ID>
     <ID>FunctionNaming:RiveDesktopBridge.kt$RiveBridgeNative$fun rive_bridge_advance(bridge: Pointer, seconds: Float)</ID>
     <ID>FunctionNaming:RiveDesktopBridge.kt$RiveBridgeNative$fun rive_bridge_artboard_height(bridge: Pointer): Float</ID>
@@ -22,44 +34,216 @@
     <ID>FunctionNaming:RiveDesktopBridge.kt$RiveBridgeNative$fun rive_bridge_vm_set_enum(bridge: Pointer, name: String, key: String): Int</ID>
     <ID>FunctionNaming:RiveDesktopBridge.kt$RiveBridgeNative$fun rive_bridge_vm_set_number(bridge: Pointer, name: String, value: Float): Int</ID>
     <ID>LargeClass:DesktopChatController.kt$DesktopChatController</ID>
-    <ID>LongMethod:CanvasWorkspaceUiTest.kt$CanvasWorkspaceUiTest$@Test fun canvasWorkspace_twoSessionsWithSharedHostTransport_converge()</ID>
-    <ID>LongMethod:DesktopAmbientChatBackground.kt$@Composable internal fun DesktopAmbientChatBackground( /** The shared run status (rememberChatAmbientStatus), which also drives the docked panel's glow. */ status: AmbientMotionStatus, modifier: Modifier = Modifier, /** * Optional per-agent identity color: non-terminal states lean toward it so * the glow says who you're talking to. Failed keeps the semantic error * tint untouched — the alarm channel must survive every agent palette. */ identitySeed: Color? = null, content: @Composable BoxScope.() -&gt; Unit, )</ID>
-    <ID>LongMethod:DesktopAppServerChatGateway.kt$DesktopAppServerChatGateway$override suspend fun sendConversationMessage( conversationId: ConversationId, request: MessageCreateRequest, ): Flow&lt;LettaMessage&gt;</ID>
+    <ID>LongMethod:DesktopAmbientChatBackground.kt$@Composable internal fun DesktopAmbientChatBackground( /** The shared run status (rememberChatAmbientStatus), which also drives the docked panel's glow. */ status: AmbientMotionStatus, modifier: Modifier = Modifier, /** * Optional per-agent identity color: non-terminal states lean toward it so * the glow says who you're talking to. Failed keeps the semantic error * tint untouched — the alarm channel must survive every agent palette. */ identitySeed: Color? = null, content: @Composable BoxScope.() -> Unit, )</ID>
+    <ID>LongMethod:DesktopAppServerChatGateway.kt$DesktopAppServerChatGateway$override suspend fun sendConversationMessage( conversationId: ConversationId, request: MessageCreateRequest, ): Flow&lt;LettaMessage></ID>
     <ID>LongMethod:DesktopChatController.kt$DesktopChatController$private suspend fun selectRemoteConversation(conversationId: String, generation: Long)</ID>
-    <ID>LongMethod:DesktopChatModels.kt$private fun sampleDesktopMessagesByConversation(): Map&lt;String, List&lt;UiMessage&gt;&gt;</ID>
-    <ID>LongMethod:DesktopJewelWindow.kt$@Composable internal fun DesktopJewelWindow( title: String, state: WindowState, onCloseRequest: () -&gt; Unit, header: DesktopHeaderChromeState = DesktopHeaderChromeState.Empty, content: @Composable AwtDecoratedWindowScope.() -&gt; Unit, )</ID>
-    <ID>LongMethod:Main.kt$@OptIn(ExperimentalComposeUiApi::class) private fun runDesktopApplication( args: Array&lt;String&gt;, activationHandler: DesktopWindowActivationHandler, )</ID>
+    <ID>LongMethod:DesktopChatModels.kt$private fun sampleDesktopMessagesByConversation(): Map&lt;String, List&lt;UiMessage>></ID>
+    <ID>LongMethod:Main.kt$@OptIn(ExperimentalComposeUiApi::class) private fun runDesktopApplication( args: Array&lt;String>, activationHandler: DesktopWindowActivationHandler, )</ID>
     <ID>LongMethod:RiveDesktopSpike.kt$@OptIn(ExperimentalLayoutApi::class) @Composable private fun MascotBench(file: File, modifier: Modifier)</ID>
     <ID>LongMethod:ShaderLookdevMain.kt$@Composable private fun ControlsColumn(state: LookdevState)</ID>
-    <ID>LongParameterList:DesktopCanonicalChatSend.kt$DesktopCanonicalSendBindings$( val runtimeFor: (TimelineTransport) -&gt; DesktopCanonicalTimelineRuntime, val bridge: WsChatBridge, val conversationRepository: () -&gt; IConversationRepository, val scope: CoroutineScope, val activeConfig: () -&gt; LettaConfig?, val surface: DesktopChatSendSurface, val clearComposerAfterSend: () -&gt; Unit, val activeConversationId: () -&gt; String?, val setActiveConversationId: (String) -&gt; Unit, val startTimelineObserver: (String) -&gt; Unit, val clientVersion: () -&gt; String, )</ID>
-    <ID>LongParameterList:DesktopChatController.kt$DesktopChatController$( private val bootstrapState: DesktopBootstrapState, private val scope: CoroutineScope, /** Read by the shared page's port, so its picker encodes to the limits this controller enforces. */ internal val attachmentLimits: AttachmentLimits = AttachmentLimits.Default, private val gatewayFactory: suspend () -&gt; DesktopChatGateway = { createDefaultDesktopChatGateway(bootstrapState.config) }, /** letta-mobile-fyo4s: the agents whose conversations the list reads (agent by agent) and whose names label them. */ private val rosterProvider: suspend () -&gt; List&lt;Agent&gt;, private val agentByIdProvider: suspend (agentIds: Set&lt;String&gt;) -&gt; Map&lt;String, Agent&gt; = { emptyMap() }, // The backend doesn't yet persist a conversation's archived flag, so we keep a // local, durable record of archived ids and overlay it on every load. Still // PATCHes the server so this lights up automatically once the backend lands. loadArchivedConversationIds: () -&gt; Set&lt;String&gt; = { emptySet() }, private val persistArchivedConversationIds: (Set&lt;String&gt;) -&gt; Unit = {}, /** Window-scoped run state; every conversation this window drives publishes its phase here. */ private val runRegistry: ConversationRunRegistry = ConversationRunRegistry(), private val loopFactory: suspend ( gateway: DesktopChatGateway, conversation: DesktopConversationSummary, scope: CoroutineScope, ) -&gt; DesktopTimelineLoop = { gateway, conversation, loopScope -&gt; RealDesktopTimelineLoop(gateway, conversation, loopScope) }, /** * letta-mobile-lks7m: the transport carrying Meridian's `conversation_updated` pushes. When set, * a conversation another client creates or changes lands in the list without a restart. Null * (HTTP / demo backends) keeps the list to startup, reconnect and this window's own writes. */ private val conversationChanges: IChannelTransport? = null, /** letta-mobile-bzvro.17 / .18: pinned conversations and recently used models. */ private val conversationPrefs: DesktopConversationPrefs = DesktopConversationPrefs(), )</ID>
+    <ID>LongParameterList:DesktopAppServerChatGateway.kt$DesktopAppServerChatGateway$( private val turnEngine: TurnEngine, private val client: AppServerClient, private val admin: AppServerLocalAdminGateway = AppServerLocalAdminGateway(client) { operation -> "desktop-local-$operation-${UUID.randomUUID()}" }, private val transportResources: TransportTeardown? = null, private val onClose: (() -> Unit)? = null, override val permissionModes: PermissionModeRegistry? = null, private val heartbeatIntervalMs: Long = IrohAdminRpcChatGateway.STREAM_HEARTBEAT_INTERVAL_MS, private val agentIdResolver: suspend (conversationId: String) -> String = { conversationId -> admin.getConversation(ConversationId(conversationId)).agentId.value }, /** letta-mobile-by4vm.9/.56: the session that reconnects itself (ws:// and iroh://); null for test fakes. */ private val session: DesktopSelfReconnectingSession? = null, )</ID>
+    <ID>LongParameterList:DesktopCanonicalChatSend.kt$DesktopCanonicalSendBindings$( val runtimeFor: (TimelineTransport) -> DesktopCanonicalTimelineRuntime, val bridge: WsChatBridge, val conversationRepository: () -> IConversationRepository, val scope: CoroutineScope, val activeConfig: () -> LettaConfig?, val surface: DesktopChatSendSurface, val clearComposerAfterSend: () -> Unit, val activeConversationId: () -> String?, val setActiveConversationId: (String) -> Unit, val startTimelineObserver: (String) -> Unit, val clientVersion: () -> String, )</ID>
+    <ID>LongParameterList:DesktopChatController.kt$DesktopChatController$( private val bootstrapState: DesktopBootstrapState, private val scope: CoroutineScope, /** Read by the shared page's port, so its picker encodes to the limits this controller enforces. */ internal val attachmentLimits: AttachmentLimits = AttachmentLimits.Default, private val gatewayFactory: suspend () -> DesktopChatGateway = { createDefaultDesktopChatGateway(bootstrapState.config) }, /** letta-mobile-fyo4s: the agents whose conversations the list reads (agent by agent) and whose names label them. */ private val rosterProvider: suspend () -> List&lt;Agent>, private val agentByIdProvider: suspend (agentIds: Set&lt;String>) -> Map&lt;String, Agent> = { emptyMap() }, // The backend doesn't yet persist a conversation's archived flag, so we keep a // local, durable record of archived ids and overlay it on every load. Still // PATCHes the server so this lights up automatically once the backend lands. loadArchivedConversationIds: () -> Set&lt;String> = { emptySet() }, private val persistArchivedConversationIds: (Set&lt;String>) -> Unit = {}, /** Window-scoped run state; every conversation this window drives publishes its phase here. */ private val runRegistry: ConversationRunRegistry = ConversationRunRegistry(), private val loopFactory: suspend ( gateway: DesktopChatGateway, conversation: DesktopConversationSummary, scope: CoroutineScope, ) -> DesktopTimelineLoop = { gateway, conversation, loopScope -> RealDesktopTimelineLoop(gateway, conversation, loopScope) }, /** * letta-mobile-lks7m: the transport carrying Meridian's `conversation_updated` pushes. When set, * a conversation another client creates or changes lands in the list without a restart. Null * (HTTP / demo backends) keeps the list to startup, reconnect and this window's own writes. */ private val conversationChanges: IChannelTransport? = null, /** letta-mobile-bzvro.17 / .18: pinned conversations and recently used models. */ private val conversationPrefs: DesktopConversationPrefs = DesktopConversationPrefs(), )</ID>
+    <ID>LongParameterList:DesktopJewelControls.kt$( imageVector: ImageVector, contentDescription: String?, onClick: () -> Unit, modifier: Modifier = Modifier, iconModifier: Modifier = Modifier, enabled: Boolean = true, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant, )</ID>
+    <ID>LongParameterList:DesktopJewelControls.kt$( value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, placeholder: String? = null, maxLines: Int = Int.MAX_VALUE, undecorated: Boolean = false, keyboardOptions: KeyboardOptions = KeyboardOptions.Default, keyboardActions: KeyboardActions = KeyboardActions(), // Pads the inner text content away from the field border (e.g. the memory // block value area, which otherwise crowds its edges). decorationBoxModifier: Modifier = Modifier, )</ID>
+    <ID>LongParameterList:DesktopJewelControls.kt$( value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, placeholder: String? = null, visualTransformation: VisualTransformation = VisualTransformation.None, )</ID>
     <ID>LongParameterList:MermaidNativeRenderer.kt$MermaidNativeRenderer$( source: String, darkTheme: Boolean, textArgb: Int, borderArgb: Int, surfaceArgb: Int, primaryArgb: Int, secondaryArgb: Int, tertiaryArgb: Int, )</ID>
     <ID>LongParameterList:MermaidNativeRenderer.kt$MermaidNativeRenderer$( source: String, darkTheme: Boolean, textArgb: Int, borderArgb: Int, surfaceArgb: Int, primaryArgb: Int, secondaryArgb: Int, tertiaryArgb: Int, targetWidthPx: Int, )</ID>
+    <ID>LongParameterList:Surround.kt$( spec: Surround, editing: Boolean, selected: Int, onSelect: (Int) -> Unit, onChange: (Surround) -> Unit, onTap: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit, )</ID>
     <ID>LoopWithTooManyJumpStatements:DesktopChatConnectionWatcher.kt$DesktopChatConnectionWatcher$while</ID>
     <ID>LoopWithTooManyJumpStatements:DesktopChatFontScale.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:DesktopTimelineBoundedStore.kt$DesktopTimelineBoundedStore.Transaction$for</ID>
     <ID>LoopWithTooManyJumpStatements:RiveDesktopSpike.kt$while</ID>
+    <ID>MagicNumber:CanvasOpenCrashRepro.kt$12</ID>
+    <ID>MagicNumber:CanvasOpenCrashRepro.kt$14</ID>
+    <ID>MagicNumber:CanvasOpenCrashRepro.kt$16</ID>
+    <ID>MagicNumber:CanvasOpenCrashRepro.kt$160</ID>
+    <ID>MagicNumber:CanvasOpenCrashRepro.kt$400</ID>
+    <ID>MagicNumber:CanvasOpenCrashRepro.kt$80</ID>
+    <ID>MagicNumber:DesktopAmbientChatBackground.kt$0.0146f</ID>
+    <ID>MagicNumber:DesktopAmbientChatBackground.kt$0.0394f</ID>
+    <ID>MagicNumber:DesktopAmbientChatBackground.kt$0.03f</ID>
+    <ID>MagicNumber:DesktopAmbientChatBackground.kt$0.12f</ID>
+    <ID>MagicNumber:DesktopAmbientChatBackground.kt$0.52f</ID>
+    <ID>MagicNumber:DesktopAmbientChatBackground.kt$0.5f</ID>
+    <ID>MagicNumber:DesktopAmbientChatBackground.kt$1.02f</ID>
+    <ID>MagicNumber:DesktopAmbientChatBackground.kt$1_000_000_000f</ID>
+    <ID>MagicNumber:DesktopAppServerChatGateway.kt$DesktopAppServerChatGateway$502</ID>
+    <ID>MagicNumber:DesktopCanvasDocumentStore.kt$DesktopCanvasDocumentStore.Companion$0xff</ID>
+    <ID>MagicNumber:DesktopCanvasDocumentStore.kt$DesktopCanvasDocumentStore.Companion$4</ID>
+    <ID>MagicNumber:DesktopChatController.kt$DesktopChatController$50</ID>
+    <ID>MagicNumber:DesktopChatControllerSupport.kt$DesktopTimelineHydrateRequest$50</ID>
+    <ID>MagicNumber:DesktopChatGateway.kt$15_000</ID>
+    <ID>MagicNumber:DesktopChatGateway.kt$60_000</ID>
+    <ID>MagicNumber:DesktopMascotStills.kt$0xFF</ID>
+    <ID>MagicNumber:DesktopMascotStills.kt$16</ID>
+    <ID>MagicNumber:DesktopMascotStills.kt$24</ID>
+    <ID>MagicNumber:DesktopMascotStills.kt$3</ID>
+    <ID>MagicNumber:DesktopMascotStills.kt$4</ID>
+    <ID>MagicNumber:DesktopMascotStills.kt$6</ID>
+    <ID>MagicNumber:DesktopMascotStills.kt$8</ID>
+    <ID>MagicNumber:DesktopMermaidDiagram.kt$16f</ID>
+    <ID>MagicNumber:DesktopMermaidDiagram.kt$9f</ID>
+    <ID>MagicNumber:DesktopMermaidDiagram.kt$DesktopMermaidRenderCache.&lt;no name provided>$0.75f</ID>
+    <ID>MagicNumber:DesktopMermaidDiagram.kt$DesktopMermaidRenderCache.&lt;no name provided>$16</ID>
+    <ID>MagicNumber:DesktopNucleusController.kt$DesktopNucleusController$100</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineAccess.kt$DesktopPersistentTimelineAccess$12</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineAccess.kt$DesktopPersistentTimelineAccess$128</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineAccess.kt$DesktopPersistentTimelineAccess$3</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineAccess.kt$DesktopPersistentTimelineAccess$512</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineAccess.kt$DesktopPersistentTimelineAccess$66</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineAccess.kt$DesktopPersistentTimelineAccess.Companion$256</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineAccess.kt$DesktopPersistentTimelineAccess.Companion$520</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineAccess.kt$DesktopPersistentTimelineAccess.Companion$8</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex$1024</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex$212</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex$3</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex$32</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex$64</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex$64L</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex.Companion$16</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex.Companion$255</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex.Companion$32</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex.Limits$1024</ID>
+    <ID>MagicNumber:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex.Limits$64L</ID>
+    <ID>MagicNumber:DesktopPhoneScreen.kt$0xFF0B0C0E</ID>
+    <ID>MagicNumber:DesktopPhoneScreen.kt$0xFF1B1D21</ID>
+    <ID>MagicNumber:DesktopPhoneScreen.kt$0xFF3A3D42</ID>
+    <ID>MagicNumber:DesktopPhoneScreen.kt$285</ID>
+    <ID>MagicNumber:DesktopPhoneState.kt$0.85f</ID>
+    <ID>MagicNumber:DesktopPhoneState.kt$1.15f</ID>
+    <ID>MagicNumber:DesktopPhoneState.kt$1.1f</ID>
+    <ID>MagicNumber:DesktopPhoneState.kt$1.2f</ID>
+    <ID>MagicNumber:DesktopPhoneState.kt$1.3f</ID>
+    <ID>MagicNumber:DesktopPhoneState.kt$1.5f</ID>
+    <ID>MagicNumber:DesktopPortableGit.kt$0xff</ID>
+    <ID>MagicNumber:DesktopPortableGit.kt$16</ID>
+    <ID>MagicNumber:DesktopRuntimeLaunchSettings.kt$1024L</ID>
+    <ID>MagicNumber:DesktopSettingsAdapters.kt$DesktopLettaConfigStore$5</ID>
+    <ID>MagicNumber:DesktopSettingsSections.kt$14</ID>
+    <ID>MagicNumber:DesktopSettingsSections.kt$3</ID>
+    <ID>MagicNumber:DesktopSettingsSections.kt$30</ID>
+    <ID>MagicNumber:DesktopSettingsSections.kt$7</ID>
+    <ID>MagicNumber:DesktopTimelineBoundedStore.kt$DesktopTimelineBoundedStore.Transaction$1024</ID>
+    <ID>MagicNumber:DesktopTimelineBoundedStore.kt$DesktopTimelineBoundedStore.Transaction$128</ID>
+    <ID>MagicNumber:DesktopTimelineBoundedStore.kt$DesktopTimelineBoundedStore.Transaction$256</ID>
+    <ID>MagicNumber:DesktopTimelineBoundedStore.kt$DesktopTimelineBoundedStore.Transaction$300</ID>
+    <ID>MagicNumber:DesktopTimelineBoundedStore.kt$DesktopTimelineBoundedStore.Transaction$64</ID>
+    <ID>MagicNumber:DesktopTimelineBoundedStore.kt$DesktopTimelineBoundedStore.Transaction$64L</ID>
+    <ID>MagicNumber:DesktopTimelineBoundedStore.kt$DesktopTimelineBoundedStore.Transaction$8L</ID>
+    <ID>MagicNumber:DesktopTimelineImageBodies.kt$DesktopTimelineImageBodies$255</ID>
+    <ID>MagicNumber:DesktopTimelineImageBodies.kt$DesktopTimelineImageBodies$3</ID>
+    <ID>MagicNumber:DesktopTimelineImageBodies.kt$DesktopTimelineImageBodies$4</ID>
+    <ID>MagicNumber:DesktopTouchEchoFilter.kt$DesktopTouchEchoFilter$3</ID>
+    <ID>MagicNumber:DesktopTouchEchoFilter.kt$DesktopTouchEchoFilter$4</ID>
+    <ID>MagicNumber:JcefChordForwarder.kt$0xBC</ID>
+    <ID>MagicNumber:JcefChordForwarder.kt$0xBF</ID>
+    <ID>MagicNumber:JcefChordForwarder.kt$0xDB</ID>
+    <ID>MagicNumber:JcefChordForwarder.kt$0xDD</ID>
+    <ID>MagicNumber:Main.kt$0.5f</ID>
+    <ID>MagicNumber:Main.kt$0.8f</ID>
+    <ID>MagicNumber:Main.kt$360</ID>
+    <ID>MagicNumber:Main.kt$560</ID>
+    <ID>MagicNumber:RiveBenchInstruments.kt$BenchInstruments$3</ID>
+    <ID>MagicNumber:RiveBenchInstruments.kt$BenchInstruments$8</ID>
+    <ID>MagicNumber:RiveDesktopScene.kt$RiveDesktopScene$3</ID>
+    <ID>MagicNumber:RiveDesktopScene.kt$RiveDesktopScene$4</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0.002f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0.0722</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0.1f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0.2126</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0.4f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0.5f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0.6f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0.7152</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0.8f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0.9f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0x55000000</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0x55FFFFFF</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0x66000000</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0x66FFFFFF</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0xFF</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0xFF101010</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0xFF141414</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0xFF1A1A1A</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0xFF9FD0A0</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$0xFFBBBBBB</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$1.2f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$1.4f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$1.5f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$1000f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$120f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$128</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$1500</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$150f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$16</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$160f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$1e9f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$2.5f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$2000</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$220f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$22f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$24</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$240f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$255f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$260f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$3</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$350f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$360f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$42f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$44f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$6</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$60f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$72f</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$8</ID>
+    <ID>MagicNumber:RiveDesktopSpike.kt$80f</ID>
+    <ID>MagicNumber:RiveDesktopTelemetry.kt$0xFF6FA8FF</ID>
+    <ID>MagicNumber:RiveDesktopTelemetry.kt$0xFF808080</ID>
+    <ID>MagicNumber:RiveDesktopTelemetry.kt$0xFFBBBBBB</ID>
+    <ID>MagicNumber:RiveDesktopTelemetry.kt$0xFFDDDDDD</ID>
+    <ID>MagicNumber:RiveDesktopTelemetry.kt$100f</ID>
+    <ID>MagicNumber:RiveDesktopTelemetry.kt$3</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$0.25f</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$0.5f</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$0xFF0A0A0A</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$0xFF3FE0C0</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$0xFF8E7CFF</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$0xFFB8C2C4</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$0xFFE0457B</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$0xFFF0A03C</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$0xFFFF5449</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$1_000_000_000f</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$3f</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$4f</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$600</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$8</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$LookdevState$0xFF3FE0C0</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$LookdevState$1.6f</ID>
+    <ID>MagicNumber:ShaderLookdevMain.kt$LookdevState$1.7f</ID>
+    <ID>MagicNumber:Surround.kt$0.5f</ID>
+    <ID>MagicNumber:Surround.kt$0xFFBBBBBB</ID>
+    <ID>MagicNumber:Surround.kt$1.5f</ID>
+    <ID>MagicNumber:Surround.kt$28f</ID>
+    <ID>MagicNumber:Surround.kt$4f</ID>
+    <ID>MagicNumber:Surround.kt$9f</ID>
+    <ID>MagicNumber:TabletPen.kt$TabletPen$16</ID>
     <ID>MatchingDeclarationName:DesktopDreamingPane.kt$DesktopDreamingDeps</ID>
     <ID>MatchingDeclarationName:DesktopImageIngress.kt$DesktopImageIngressConfig</ID>
     <ID>MatchingDeclarationName:DesktopImageIngressSupport.kt$DesktopImageIngressSink</ID>
     <ID>MatchingDeclarationName:DesktopIrohHttpApis.kt$DesktopHttpApis</ID>
     <ID>MatchingDeclarationName:DesktopJewelTheme.kt$DesktopThemeOverride</ID>
-    <ID>MatchingDeclarationName:DesktopLocalBackendRepositories.kt$DesktopAppServerRepositoryBundle</ID>
     <ID>MatchingDeclarationName:DesktopLocalRuntimeEffects.kt$DesktopSuspendResponder</ID>
     <ID>MatchingDeclarationName:DesktopPhoneShellUi.kt$PhoneShellTags</ID>
     <ID>MatchingDeclarationName:DesktopPhoneShortcuts.kt$PhoneShortcut</ID>
-    <ID>MatchingDeclarationName:DesktopShellRoutes.kt$DesktopShellRoute</ID>
     <ID>MatchingDeclarationName:DesktopTouchOrigin.kt$DesktopTouchOriginTracker</ID>
-    <ID>MatchingDeclarationName:LettaDesktopApp.kt$DesktopAppShellBindings</ID>
     <ID>MaxLineLength:CanvasBackgroundSyncUiTest.kt$CanvasBackgroundSyncUiTest$CanvasSession.create(InMemoryCanvasDocumentStore(), CanvasCreateOptions(title = "Board", initialSceneJson = "", syncTransport = relay))</ID>
     <ID>MaxLineLength:CanvasBlockEditorToolbarTest.kt$CanvasBlockEditorToolbarTest$assertEquals(listOf("paragraph"), toolbar!!.holder.state.blocks.map { it.type.typeId }, "a fresh note has one paragraph to type into")</ID>
     <ID>MaxLineLength:CanvasCascadeBlocksOracleTest.kt$CanvasCascadeBlocksOracleTest$assertEquals(canonical(DocumentSchema.encodeToString(libraryBlocks)), canonical(json), "the library writes these blocks differently")</ID>
     <ID>MaxLineLength:CanvasCascadeBlocksOracleTest.kt$CanvasCascadeBlocksOracleTest$listOf(ComposeChecklistItem("Milk"), ComposeChecklistItem("Eggs", checked = true), ComposeChecklistItem("*Bread*", checked = false))</ID>
-    <ID>MaxLineLength:CanvasCascadeBlocksOracleTest.kt$CanvasCascadeBlocksOracleTest$val content = assertIs&lt;BlockContent.Text&gt;(DocumentSchema.decodeFromStringWithReport(CanvasCascadeBlocks.document(blocks)).blocks.single().content)</ID>
+    <ID>MaxLineLength:CanvasCascadeBlocksOracleTest.kt$CanvasCascadeBlocksOracleTest$val content = assertIs&lt;BlockContent.Text>(DocumentSchema.decodeFromStringWithReport(CanvasCascadeBlocks.document(blocks)).blocks.single().content)</ID>
     <ID>MaxLineLength:CanvasGridColorUiTest.kt$CanvasGridColorUiTest$runBlocking { session.setBackgroundPattern(CanvasBackgroundPattern(kind = CanvasBackgroundPattern.GRID, spacing = 32f, colorHex = "#ff0000")) }</ID>
     <ID>MaxLineLength:CanvasImageAssetsUiTest.kt$CanvasImageAssetsUiTest$CanvasSession.create(InMemoryCanvasDocumentStore(), CanvasCreateOptions(title = "Board", initialSceneJson = boardWithAnInlineImage(bytes)))</ID>
-    <ID>MaxLineLength:CanvasPhoneTypingLayoutUiTest.kt$CanvasPhoneTypingLayoutUiTest$waitUntil(timeoutMillis = 5000) { controller.state.value.elements.none { it is Element.Shape &amp;&amp; it.shapeType == ShapeType.RECTANGLE } }</ID>
-    <ID>MaxLineLength:CanvasQuickCreateUiTest.kt$CanvasQuickCreateUiTest$assertTrue(right.left &gt; card.right &amp;&amp; right.left - card.right &lt; 40f, "the right target should sit just off the card at ${card.right}, it is at ${right.left}")</ID>
+    <ID>MaxLineLength:CanvasQuickCreateUiTest.kt$CanvasQuickCreateUiTest$assertTrue(right.left > card.right &amp;&amp; right.left - card.right &lt; 40f, "the right target should sit just off the card at ${card.right}, it is at ${right.left}")</ID>
     <ID>MaxLineLength:CanvasRemoteTextUiTest.kt$CanvasRemoteTextUiTest$CanvasSession.create(InMemoryCanvasDocumentStore(), CanvasCreateOptions(title = "Board", initialSceneJson = "", syncTransport = relay))</ID>
     <ID>MaxLineLength:CanvasShapeLabelMigrationUiTest.kt$CanvasShapeLabelMigrationUiTest$"""{"version":2,"blocks":[{"id":"b","type":{"typeId":"paragraph"},"content":{"kind":"text","version":1,"text":"$text","spans":[]}}]}"""</ID>
     <ID>MaxLineLength:CanvasShapeLabelMigrationUiTest.kt$CanvasShapeLabelMigrationUiTest$waitUntil(timeoutMillis = 10_000) { session.sceneJsonOrEmpty().contains("fdafd") &amp;&amp; session.sceneJsonOrEmpty().contains("\"text\"") }</ID>
@@ -70,13 +254,9 @@
     <ID>MaxLineLength:CanvasSyncWiringTest.kt$CanvasProductionWiringTest$"handle?.openConnection" in wiring.getValue("sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/IrohCanvasRelayClient.kt")</ID>
     <ID>MaxLineLength:CanvasSyncWiringTest.kt$CanvasProductionWiringTest$assertTrue("): com.letta.mobile.data.canvas.CanvasSyncTransport = relay" in appModule, "Android provides the relay client as its canvas transport")</ID>
     <ID>MaxLineLength:CanvasSyncWiringTest.kt$CanvasProductionWiringTest$if (path.endsWith("CanvasRelayClient.kt") &amp;&amp; pattern == "InMemoryCanvasPresenceTransport(") continue</ID>
-    <ID>MaxLineLength:CanvasTouchAndShapeTextUiTest.kt$CanvasTouchAndShapeTextUiTest$assertTrue(controller.state.value.viewport.scale &gt; 1.5f, "spreading two fingers should zoom in, scale is ${controller.state.value.viewport.scale}")</ID>
-    <ID>MaxLineLength:CanvasWorkspaceUiTest.kt$CanvasWorkspaceUiTest$keyDown(androidx.compose.ui.input.key.Key.CtrlLeft); pressKey(androidx.compose.ui.input.key.Key.D); keyUp(androidx.compose.ui.input.key.Key.CtrlLeft)</ID>
-    <ID>MaxLineLength:CanvasWorkspaceUiTest.kt$CanvasWorkspaceUiTest$keyDown(androidx.compose.ui.input.key.Key.CtrlLeft); pressKey(androidx.compose.ui.input.key.Key.Z); keyUp(androidx.compose.ui.input.key.Key.CtrlLeft)</ID>
-    <ID>MaxLineLength:CanvasWorkspaceUiTest.kt$CanvasWorkspaceUiTest$kotlin.test.assertTrue(tl.x &gt;= 0f &amp;&amp; tl.y &gt;= 0f &amp;&amp; br.x &lt;= board.width &amp;&amp; br.y &lt;= board.height, "${element.id} at $tl..$br outside $board")</ID>
+    <ID>MaxLineLength:CanvasTouchAndShapeTextUiTest.kt$CanvasTouchAndShapeTextUiTest$assertTrue(controller.state.value.viewport.scale > 1.5f, "spreading two fingers should zoom in, scale is ${controller.state.value.viewport.scale}")</ID>
+    <ID>MaxLineLength:CanvasWorkspaceUiTest.kt$CanvasWorkspaceUiTest$kotlin.test.assertTrue(tl.x >= 0f &amp;&amp; tl.y >= 0f &amp;&amp; br.x &lt;= board.width &amp;&amp; br.y &lt;= board.height, "${element.id} at $tl..$br outside $board")</ID>
     <ID>MaxLineLength:CanvasWorkspaceUiTest.kt$CanvasWorkspaceUiTest$onNodeWithContentDescription("Opacity").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(0.5f) }</ID>
-    <ID>MaxLineLength:CanvasWorkspaceUiTest.kt$CanvasWorkspaceUiTest$val copyShape = controller.state.value.elements.filterIsInstance&lt;io.ak1.drawbox.domain.model.Element.Shape&gt;().first { it.id != "rect-1" }</ID>
-    <ID>MaxLineLength:CanvasWorkspaceUiTest.kt$CanvasWorkspaceUiTest$waitUntil(timeoutMillis = 5000) { onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }</ID>
     <ID>MaxLineLength:DesktopAppServerChatGateway.kt$DesktopAppServerChatGateway$private</ID>
     <ID>MaxLineLength:DesktopAppServerChatGatewayTest.kt$DesktopAppServerChatGatewayTest$DeltaSpec(messageType = "assistant_message", messageId = "letta-msg-a1", logicalMessageId = "lm-a1", runId = "run-1", content = "Hello")</ID>
     <ID>MaxLineLength:DesktopAppServerChatGatewayTest.kt$DesktopAppServerChatGatewayTest$DeltaSpec(messageType = "reasoning_message", messageId = "letta-msg-r1", logicalMessageId = "lm-r1", runId = "run-1", content = "thinking")</ID>
@@ -89,7 +269,7 @@
     <ID>MaxLineLength:DesktopCanvasDocumentStoreTest.kt$DesktopCanvasDocumentStoreTest$val second = CanvasDocument(id = CanvasId("c-2"), conversationId = "conv-x", title = "Second", revision = 1L, sceneJson = "{}", updatedAtEpochMs = 2L)</ID>
     <ID>MaxLineLength:DesktopCanvasLibrary.kt$internal</ID>
     <ID>MaxLineLength:DesktopCanvasToolRegistryTest.kt$DesktopCanvasToolRegistryTest$val names = desktopCanvasToolRegistry(isIroh = false, canvasSessions = CanvasSessionRegistry()).listAdvertisedTools().map { it.name }</ID>
-    <ID>MaxLineLength:DesktopChatControllerSnapshotTest.kt$DesktopChatControllerSnapshotTest.PresentationStore.&lt;no name provided&gt;$override suspend fun unresolvedTools(afterCallId: String?, maxRows: Int)</ID>
+    <ID>MaxLineLength:DesktopChatControllerSnapshotTest.kt$DesktopChatControllerSnapshotTest.PresentationStore.&lt;no name provided>$override suspend fun unresolvedTools(afterCallId: String?, maxRows: Int)</ID>
     <ID>MaxLineLength:DesktopChatModels.kt$content = "I also kept the A2UI payload as a contract-level card so desktop can display the generated surface even before the Android renderer is extracted."</ID>
     <ID>MaxLineLength:DesktopChatModels.kt$content = "The desktop chat shell now has a persistent conversation list, chronological detail pane, shared run-block rendering, tool cards, A2UI fallback cards, and a local composer queue. Live remote send/receive remains behind the desktop transport/repository follow-up."</ID>
     <ID>MaxLineLength:DesktopChatModels.kt$content = "Transport/runtime interfaces and session graph contracts are now enough for a desktop shell to boot. The next shared layer is projection parity fixtures and real repository implementations."</ID>
@@ -99,9 +279,8 @@
     <ID>MaxLineLength:DesktopChatShellHelpers.kt$private val PaletteAdminDestinations = listOf(DesktopDestination.Runs, DesktopDestination.Templates, DesktopDestination.Projects, DesktopDestination.Plugins)</ID>
     <ID>MaxLineLength:DesktopDisclosureChevronContractTest.kt$DesktopDisclosureChevronContractTest.Companion$"""Icon\s*\(.*?(LettaIcons\.(ExpandMore|ExpandLess|ChevronDown|ChevronUp)|Lucide\.(ChevronDown|ChevronUp)|Icons\.[A-Za-z0-9_]+\.Expand)"""</ID>
     <ID>MaxLineLength:DesktopDisclosureChevronContractTest.kt$DesktopDisclosureChevronContractTest.Companion$"""import\s+(com\.composables\.icons\.lucide\.Chevron(Down|Up)|androidx\.compose\.material\.icons\.[A-Za-z0-9_.]*Expand(More|Less))"""</ID>
-    <ID>MaxLineLength:DesktopLocalRuntimeController.kt$active -&gt; if (consecutiveCrashes &gt; 0) "Running (recovered from $consecutiveCrashes recent crash${if (consecutiveCrashes == 1) "" else "es"})." else "Running."</ID>
+    <ID>MaxLineLength:DesktopLocalRuntimeController.kt$active -> if (consecutiveCrashes > 0) "Running (recovered from $consecutiveCrashes recent crash${if (consecutiveCrashes == 1) "" else "es"})." else "Running."</ID>
     <ID>MaxLineLength:DesktopLocalRuntimeControllerTest.kt$DesktopLocalRuntimeControllerTest$DesktopLocalRuntimeController(InMemoryStore(), this, onRestart, bindings, io = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))</ID>
-    <ID>MaxLineLength:DesktopLocalRuntimeManager.kt$DesktopLocalRuntimeManager$if (exitCode != null) throw DesktopRuntimeStartException("Bundled Letta Code runtime exited before ready (exit=$exitCode)", exitCode)</ID>
     <ID>MaxLineLength:DesktopMainContentPane.kt$private</ID>
     <ID>MaxLineLength:DesktopMemfsBindingTest.kt$DesktopMemfsBindingTest.PagedMemoryClient$"""{"type":"list_memory_response","request_id":"${command.requestId}","entries":[{"relative_path":"system/persona.md","is_system":true,"content":"x","size":1}],"done":true,"total":1,"success":true}"""</ID>
     <ID>MaxLineLength:DesktopMemfsBindingTest.kt$DesktopMemfsBindingTest.RelayingHost$"""{"frames":[{"type":"list_memory_response","request_id":"h","entries":[{"relative_path":"system/human/communication_style.md","is_system":true,"content":"x","size":1}],"done":true,"success":true}]}"""</ID>
@@ -113,32 +292,28 @@
     <ID>MaxLineLength:DesktopPluginViews.kt$DesktopLivePluginViewsStore$internal</ID>
     <ID>MaxLineLength:DesktopRuntimeLaunchSettingsTest.kt$DesktopRuntimeLaunchSettingsTest$DesktopRuntimeLaunchInputs(totalMemoryBytes = null, instanceId = "install-1", workingDirectory = root, allowWindowsAutoReflection = true)</ID>
     <ID>MaxLineLength:DesktopSettingsPage.kt$)</ID>
-    <ID>MaxLineLength:DesktopSettingsPage.kt$private</ID>
-    <ID>MaxLineLength:DesktopSettingsSections.kt$!directory.exists() -&gt; "This folder doesn't exist yet — it will be created empty, and the bundled runtime will start with no agents."</ID>
+    <ID>MaxLineLength:DesktopSettingsSections.kt$!directory.exists() -> "This folder doesn't exist yet — it will be created empty, and the bundled runtime will start with no agents."</ID>
     <ID>MaxLineLength:DesktopSettingsSections.kt$"${if (system.connected == true) "Online" else "Offline"} · ↓${formatBytes(system.receivedBytes)} ↑${formatBytes(system.transmittedBytes)}"</ID>
-    <ID>MaxLineLength:DesktopSettingsSections.kt$DesktopUpdatePhase.ReadyToInstall -&gt; SettingsAction("updates-install", "Install and restart", primary = true) { actions.onInstallUpdate() }</ID>
+    <ID>MaxLineLength:DesktopSettingsSections.kt$DesktopUpdatePhase.ReadyToInstall -> SettingsAction("updates-install", "Install and restart", primary = true) { actions.onInstallUpdate() }</ID>
     <ID>MaxLineLength:DesktopSettingsSections.kt$SettingsAction("updates-download", "Download ${state.updateVersion.orEmpty()}".trim(), primary = true) { actions.onDownloadUpdate() }</ID>
     <ID>MaxLineLength:DesktopSettingsSections.kt$SettingsRow.Info("system-cpu", "CPU", system.cpuUsagePercent?.let { "${it.toInt()}% · ${system.physicalCores ?: "?"} cores" } ?: "—")</ID>
     <ID>MaxLineLength:DesktopSettingsSections.kt$SettingsStatus("Node heap ${launch.heapMb / MB_PER_GB} GB (half of this machine's memory, at least 4 GB) · instance ${launch.instanceId.take(INSTANCE_ID_PREVIEW)}")</ID>
     <ID>MaxLineLength:DesktopSettingsSections.kt$SettingsStatus(state.justUpdatedMessage ?: state.updateMessage ?: "GitHub releases, SHA-512 verification, and safe installer restart.")</ID>
     <ID>MaxLineLength:DesktopSettingsSections.kt$add(SettingsAction("directory-change", if (state.isSaving) "Saving…" else "Change…", primary = true, enabled = !state.isSaving) { actions.pick() })</ID>
     <ID>MaxLineLength:DesktopSettingsSections.kt$if (!state.isDefault) add(SettingsAction("directory-reset", "Reset to default", enabled = !state.isSaving) { actions.reset() })</ID>
-    <ID>MaxLineLength:DesktopSettingsSections.kt$if (launch.workingDirectory != null) add(SettingsAction("runtime-directory-reset", "Use Documents") { actions.resetWorkingDirectory() })</ID>
     <ID>MaxLineLength:DesktopSettingsSections.kt$launch.message?.let { add(SettingsRow.Note("runtime-launch-message", SettingsStatus(it, if (launch.isError) SettingsTone.Error else SettingsTone.Positive))) }</ID>
-    <ID>MaxLineLength:DesktopSettingsSections.kt$problem = { url -&gt; if (url.isBlank() || LocalRuntimeProviderConfig.isValidBaseUrl(url)) null else "Enter an http:// or https:// URL." }</ID>
+    <ID>MaxLineLength:DesktopSettingsSections.kt$problem = { url -> if (url.isBlank() || LocalRuntimeProviderConfig.isValidBaseUrl(url)) null else "Enter an http:// or https:// URL." }</ID>
     <ID>MaxLineLength:DesktopSettingsSections.kt$val externallyLocked = autoLaunch in setOf(AutoLaunchState.DISABLED_BY_USER, AutoLaunchState.DISABLED_BY_POLICY, AutoLaunchState.ENABLED_BY_POLICY)</ID>
-    <ID>MaxLineLength:DesktopSettingsSections.kt$val line = SettingsRow.Note("runtime-git", SettingsStatus("Git: ${git.describe()}", if (missing != null) SettingsTone.Error else SettingsTone.Normal))</ID>
-    <ID>MaxLineLength:DesktopSharedChatKeybindingTest.kt$DesktopSharedChatKeybindingTest.RecordingPort$ChatComposerUiState(text = text, canSend = text.isNotBlank(), commands = persistentListOf&lt;ChatComposerCommand&gt;().addAll(commands))</ID>
+    <ID>MaxLineLength:DesktopSharedChatKeybindingTest.kt$DesktopSharedChatKeybindingTest.RecordingPort$ChatComposerUiState(text = text, canSend = text.isNotBlank(), commands = persistentListOf&lt;ChatComposerCommand>().addAll(commands))</ID>
     <ID>MaxLineLength:DesktopSharedChatPage.kt$private</ID>
-    <ID>MaxLineLength:JcefPluginViewHost.kt$JcefPluginViewHost$val slot = remember(app, session) { JcefViewSlot(views, app, session) { reason -&gt; SwingUtilities.invokeLater { onFailure(reason) } } }</ID>
-    <ID>MaxLineLength:Main.kt$CanvasBubbleLayoutHost</ID>
+    <ID>MaxLineLength:JcefPluginViewHost.kt$JcefPluginViewHost$val slot = remember(app, session) { JcefViewSlot(views, app, session) { reason -> SwingUtilities.invokeLater { onFailure(reason) } } }</ID>
     <ID>MaxLineLength:PhoneAgentPillTest.kt$PhoneAgentPillTest$PhoneCanvasIdentityPill(phoneAgentIdentity("agent-1", "A very long agent name that would run across the whole phone screen") {})</ID>
     <ID>MaxLineLength:PluginViewLifecycleTest.kt$PluginViewLifecycleTest$private val session = PluginViewTestFixtures.session(host, options = ViewBridgeOptions(audit = ViewAuditSink { }, teardownTimeoutMs = TEARDOWN_MS))</ID>
-    <ID>MaxLineLength:PluginViewLifecycleTest.kt$PluginViewLifecycleTest$private val views = JcefLiveViews(runtime, work, PluginBrowserFactory { app, wired -&gt; check(app == APP); wiring = wired; handle }, WAIT_MS)</ID>
-    <ID>MaxLineLength:PluginViewLifecycleTest.kt$PluginViewLifecycleTest$val readyViews = JcefLiveViews(runtime, work, PluginBrowserFactory { _, wired -&gt; readyWiring = wired; FakeBrowserHandle() }, READY_WATCH_MS)</ID>
+    <ID>MaxLineLength:PluginViewLifecycleTest.kt$PluginViewLifecycleTest$private val views = JcefLiveViews(runtime, work, PluginBrowserFactory { app, wired -> check(app == APP); wiring = wired; handle }, WAIT_MS)</ID>
+    <ID>MaxLineLength:PluginViewLifecycleTest.kt$PluginViewLifecycleTest$val readyViews = JcefLiveViews(runtime, work, PluginBrowserFactory { _, wired -> readyWiring = wired; FakeBrowserHandle() }, READY_WATCH_MS)</ID>
     <ID>MaxLineLength:RiveDesktopSpike.kt$Hotspot(HotspotMark("input (you typing)", inputSpot, ink).also { it.width = 260f; it.height = 44f }, target == GazeTarget.INPUT)</ID>
     <ID>MaxLineLength:RiveDesktopSpike.kt$Hotspot(HotspotMark("timeline / code", timelineSpot, ink).also { it.width = 220f; it.height = 160f }, target == GazeTarget.TIMELINE)</ID>
-    <ID>MaxLineLength:RiveDesktopSpike.kt$OutlinedButton({ update(spec.copy(nodes = spec.nodes.filterIndexed { i, _ -&gt; i != sel })); select(-1) }) { Text("remove") }</ID>
+    <ID>MaxLineLength:RiveDesktopSpike.kt$OutlinedButton({ update(spec.copy(nodes = spec.nodes.filterIndexed { i, _ -> i != sel })); select(-1) }) { Text("remove") }</ID>
     <ID>MaxLineLength:RiveDesktopSpike.kt$Slider(((n.argb ushr 24) and 0xFF) / 255f, onValueChange = { set(n.copy(argb = (n.argb and 0x00FFFFFF) or ((it * 255).toInt() shl 24))) })</ID>
     <ID>MaxLineLength:RiveDesktopSpike.kt$SwatchRow(SURROUND_COLORS, n.argb or 0xFF000000.toInt()) { set(n.copy(argb = (it and 0x00FFFFFF) or (n.argb and 0xFF000000.toInt()))) }</ID>
     <ID>MaxLineLength:RiveDesktopSpike.kt$cursorLook = ((p.x - mascotBounds.center.x) / reach).coerceIn(-1f, 1f) to ((p.y - mascotBounds.center.y) / reach).coerceIn(-1f, 1f)</ID>
@@ -146,11 +321,20 @@
     <ID>MaxLineLength:RiveDesktopSpike.kt$val tune = remember { mutableStateMapOf("tuneScale" to 0.5f, "tunePlate" to 0.5f, "tuneGlyph" to 0.5f, "tuneMouth" to 0.5f, "tuneMouthY" to 0.5f) }</ID>
     <ID>MaxLineLength:TabletPen.kt$TabletPen$"TABLET: finger down contact=${sample.contact} fingersDown=${touchContacts.size} at=(${sample.x},${sample.y}) scale=$scale"</ID>
     <ID>MaxLineLength:TabletPen.kt$TabletPen$"TABLET: pen stroke tool=$toolName pressure=${sample.force} at=(${sample.x},${sample.y}) cursor=($cursorX,$cursorY) canvas=$canvas"</ID>
+    <ID>NestedBlockDepth:CanvasSyncWiringTest.kt$CanvasProductionWiringTest$@Test fun canvasUsesActiveAuthenticatedChannelAndNeverBindsEndpoint()</ID>
+    <ID>NestedBlockDepth:DesktopCanvasDocumentStore.kt$DesktopCanvasDocumentStore$private fun loadAllDocumentsInternal(): List&lt;CanvasDocument></ID>
+    <ID>NestedBlockDepth:DesktopDisclosureChevronContractTest.kt$DesktopDisclosureChevronContractTest$private fun scan(root: Path): List&lt;String></ID>
+    <ID>NestedBlockDepth:DesktopLocalRuntimeController.kt$internal fun RuntimeHealth.describe(): String</ID>
+    <ID>NestedBlockDepth:DesktopPersistentTimelineAccess.kt$DesktopPersistentTimelineAccess$suspend fun commit(records: Map&lt;TimelineMessageId, TimelineStoredRecord?>, evidence: Map&lt;String, ByteArray?>, checkpoint: TimelineDurableCheckpoint, tools: Map&lt;String, TimelineToolIndexEntry> = emptyMap(), toolGeneration: Long = roots.toolGeneration)</ID>
+    <ID>NestedBlockDepth:DesktopPluginViews.kt$DesktopLivePluginViewsStore$@Synchronized fun save(enabled: Boolean)</ID>
+    <ID>NestedBlockDepth:DesktopPortableGit.kt$internal fun extractZip(zip: File, dest: File)</ID>
+    <ID>NestedBlockDepth:DesktopPortableGit.kt$internal fun sha256HexOf(file: File): String</ID>
+    <ID>NestedBlockDepth:DesktopPortableGit.kt$private fun writeZipEntry(stream: ZipInputStream, dest: File, name: String, already: Long): Long</ID>
     <ID>NestedBlockDepth:DesktopTimelineBoundedStore.kt$DesktopTimelineBoundedStore.Transaction$override suspend fun metadata(position: TimelineReadPosition, maxRows: Int): TimelineMetadataPage</ID>
-    <ID>NewLineAtEndOfFile:CanvasWorkspaceUiTest.kt$com.letta.mobile.desktop.canvas.CanvasWorkspaceUiTest.kt</ID>
+    <ID>NestedBlockDepth:DesktopTimelineImageBodies.kt$DesktopTimelineImageBodies$fun stage(directory: Path, bytes: ByteArray): Path</ID>
+    <ID>NestedBlockDepth:TabletPen.kt$TabletPen$private fun dispatchEvents(events: FloatArray, target: Component)</ID>
     <ID>NewLineAtEndOfFile:DesktopJewelWindow.kt$com.letta.mobile.desktop.DesktopJewelWindow.kt</ID>
     <ID>ReturnCount:DesktopChatApprovalCoordinator.kt$DesktopChatApprovalCoordinator$private fun validateSubmissionTarget(request: ApprovalSubmissionRequest): SubmissionTarget?</ID>
-    <ID>ReturnCount:DesktopChatController.kt$DesktopChatController$private suspend fun refreshConversationRoster(): Boolean</ID>
     <ID>ReturnCount:DesktopChatController.kt$DesktopChatController$private suspend fun selectRemoteConversation(conversationId: String, generation: Long)</ID>
     <ID>ReturnCount:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex$private fun balance(entry: Entry, left: String?, right: String?, budget: Budget): String</ID>
     <ID>ReturnCount:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex$private fun change(ref: String?, entry: Entry, delete: Boolean, budget: Budget, depth: Int): String?</ID>
@@ -161,53 +345,30 @@
     <ID>SwallowedException:DesktopDirectorySync.kt$rejected: AccessDeniedException</ID>
     <ID>SwallowedException:DesktopLocalRuntimeProviderStore.kt$DesktopLocalRuntimeProviderStore$unsupported: java.nio.file.AtomicMoveNotSupportedException</ID>
     <ID>ThrowingExceptionsWithoutMessageOrCause:JcefPluginViewHost.kt$JcefViewSlot$IllegalStateException()</ID>
-    <ID>ThrowsCount:DesktopLocalRuntimeManager.kt$DesktopLocalRuntimeManager$@Synchronized fun ensureStarted(): String</ID>
     <ID>TooGenericExceptionCaught:DesktopAppServerChatAdapter.kt$DesktopAppServerChatGateways$error: Throwable</ID>
     <ID>TooGenericExceptionCaught:DesktopAppServerChatGatewayBuilder.kt$DesktopAppServerChatGatewayBuilder$error: Throwable</ID>
     <ID>TooGenericExceptionCaught:DesktopCanvasDocumentStore.kt$DesktopCanvasDocumentStore$unreadable: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopChatController.kt$DesktopChatController$failure: Exception</ID>
     <ID>TooGenericExceptionCaught:DesktopChatController.kt$DesktopChatController$t: Throwable</ID>
     <ID>TooGenericExceptionCaught:DesktopChatRemoteSender.kt$DesktopChatRemoteSender$t: Throwable</ID>
-    <ID>TooGenericExceptionCaught:DesktopDirectAppServerSession.kt$DesktopDirectAppServerSession.Companion$error: Throwable</ID>
     <ID>TooGenericExceptionCaught:DesktopIrohAgentResolve.kt$t: Throwable</ID>
     <ID>TooGenericExceptionCaught:DesktopIrohGenerations.kt$DesktopIrohGenerationMinter$error: Throwable</ID>
-    <ID>TooGenericExceptionCaught:DesktopLocalRuntimeManager.kt$DesktopLocalRuntimeManager$error: Throwable</ID>
-    <ID>TooGenericExceptionCaught:DesktopRuntimeSupervisor.kt$DesktopRuntimeSupervisor$e: Exception</ID>
     <ID>TooManyFunctions:DesktopAppServerChatGateway.kt$DesktopAppServerChatGateway : DesktopChatGatewayConnectionStatusGatewayDesktopReconnectOwningGatewayChatGatewayExtrasConversationSummaryGatewayConversationForkGatewayConversationRecompileGatewayDesktopApprovalSubmitterPendingApprovalSourcePermissionModeGatewayDesktopTurnAborterDesktopWorkingDirectoryControllerDesktopRuntimeEventSourceAutoCloseable</ID>
     <ID>TooManyFunctions:DesktopChatController.kt$DesktopChatController</ID>
     <ID>TooManyFunctions:DesktopChatSendUiSink.kt$DesktopChatSendUiSink : ChatSendUiSink</ID>
-    <ID>TooManyFunctions:DesktopChatSessionPort.kt$DesktopChatActions : ChatActions</ID>
-    <ID>TooManyFunctions:DesktopLettaCodeRuntime.kt$DesktopLocalRuntimeHost : DesktopLocalRuntimeLifecycle</ID>
     <ID>TooManyFunctions:DesktopNucleusEffects.kt$com.letta.mobile.desktop.DesktopNucleusEffects.kt</ID>
     <ID>TooManyFunctions:DesktopPersistentTimelineAccess.kt$DesktopPersistentTimelineAccess</ID>
     <ID>TooManyFunctions:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex</ID>
-    <ID>TooManyFunctions:DesktopSettingsAdapters.kt$DesktopLettaConfigStore : BackendConfigStoreSecureTokenStore</ID>
     <ID>TooManyFunctions:DesktopSettingsSections.kt$com.letta.mobile.desktop.DesktopSettingsSections.kt</ID>
     <ID>TooManyFunctions:DesktopTimelineBoundedStore.kt$DesktopTimelineBoundedStore$Transaction : ReaderTimelineStoreTransactionTimelineImageBodyWriter</ID>
-    <ID>TooManyFunctions:DesktopTimelineImageBodies.kt$DesktopTimelineImageBodies</ID>
     <ID>TooManyFunctions:RiveDesktopBridge.kt$RiveBridgeNative : Library</ID>
     <ID>TooManyFunctions:RiveDesktopSpike.kt$com.letta.mobile.desktop.avatar.rive.RiveDesktopSpike.kt</ID>
     <ID>TooManyFunctions:TabletPen.kt$TabletPen</ID>
     <ID>UnusedImports:CanvasOpenCrashRepro.kt$import androidx.compose.runtime.withFrameNanos</ID>
     <ID>UnusedImports:DesktopAppServerChatGateway.kt$import com.letta.mobile.data.chat.runtime.ChatGateway</ID>
     <ID>UnusedImports:DesktopChatControllerTest.kt$import com.letta.mobile.data.chat.runtime.ChatGatewayExtras</ID>
-    <ID>UnusedImports:DesktopChatControllerTest.kt$import com.letta.mobile.data.model.Agent</ID>
     <ID>UnusedImports:DesktopChatControllerTest.kt$import com.letta.mobile.data.model.AgentCreateParams</ID>
     <ID>UnusedImports:DesktopChatControllerTest.kt$import com.letta.mobile.data.model.LlmModel</ID>
-    <ID>UnusedImports:DesktopChatSessionPortTest.kt$import com.letta.mobile.ui.chat.session.ChatSurfaceIntent</ID>
-    <ID>UnusedImports:DesktopChatSessionPortTest.kt$import com.letta.mobile.ui.chat.session.ChatSurfacePresentation</ID>
-    <ID>UnusedImports:DesktopChatShellHelpers.kt$import androidx.compose.runtime.DisposableEffect</ID>
-    <ID>UnusedImports:DesktopChatShellHelpers.kt$import androidx.compose.runtime.LaunchedEffect</ID>
-    <ID>UnusedImports:DesktopChatShellHelpers.kt$import androidx.compose.runtime.mutableStateOf</ID>
-    <ID>UnusedImports:DesktopChatShellHelpers.kt$import com.letta.mobile.data.repository.api.IAgentRepository</ID>
-    <ID>UnusedImports:DesktopJewelWindow.kt$import androidx.compose.runtime.DisposableEffect</ID>
-    <ID>UnusedImports:DesktopSidebarChrome.kt$import androidx.compose.ui.unit.dp</ID>
-    <ID>UnusedImports:Main.kt$import androidx.compose.foundation.layout.Box</ID>
-    <ID>UnusedImports:Main.kt$import androidx.compose.foundation.layout.fillMaxSize</ID>
-    <ID>UnusedImports:Main.kt$import androidx.compose.ui.Modifier</ID>
-    <ID>UnusedImports:Main.kt$import androidx.compose.ui.input.pointer.PointerEventPass</ID>
-    <ID>UnusedImports:Main.kt$import androidx.compose.ui.input.pointer.PointerEventType</ID>
-    <ID>UnusedImports:Main.kt$import androidx.compose.ui.input.pointer.pointerInput</ID>
     <ID>UnusedImports:RiveDesktopTelemetry.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:ShaderLookdevMain.kt$import androidx.compose.ui.unit.sp</ID>
     <ID>UnusedParameter:DesktopChatController.kt$DesktopChatController$attempt: RemoteSendAttempt</ID>

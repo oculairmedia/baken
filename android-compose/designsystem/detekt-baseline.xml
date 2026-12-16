@@ -1,42 +1,210 @@
-<?xml version="1.0" ?>
+<?xml version='1.0' encoding='UTF-8'?>
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>ComplexCondition:StreamingMarkdownParser.kt$atLineStart &amp;&amp; i + 2 &lt; n &amp;&amp; prefix[i] == '`' &amp;&amp; prefix[i + 1] == '`' &amp;&amp; prefix[i + 2] == '`'</ID>
+    <ID>CognitiveComplexMethod:AmbientShaderAgentBackground.kt$@Composable fun AmbientShaderAgentBackground( agentStatus: String, modifier: Modifier = Modifier, /** Monotonic pulse incremented when visible assistant content grows. */ streamActivityPulse: Long = 0L, /** * Optional per-agent identity color: when set, NON-TERMINAL states * (idle/running/active) harmonize toward it, so the ambient background * says who you're talking to, not just what state it's in. Failed and * Completed always harmonize toward the theme seed — error semantics must * survive every agent palette. */ identitySeed: Color? = null, /** * The composer's measured height, read at draw time: the glow stays above a composer taller * than the tenth of the screen it assumes (see AmbientMotion.bandAboveComposer). */ composerHeight: () -> androidx.compose.ui.unit.Dp = { androidx.compose.ui.unit.Dp.Unspecified }, content: @Composable BoxScope.() -> Unit, )</ID>
+    <ID>CognitiveComplexMethod:AmbientShaderAgentBackground.kt$@Composable private fun rememberAmbientMotion( animate: Boolean, speed: () -> Float, streamActivityPulse: Long, ): AmbientCanvasMotion</ID>
+    <ID>CognitiveComplexMethod:ChatTextGeometry.kt$private fun estimateCodeVisualClip( text: String, style: TextStyle, widthPx: Int, density: Density, maxLines: Int, ): EstimatedCodeClip?</ID>
+    <ID>CognitiveComplexMethod:ExpandableTitleSearch.kt$@Composable fun ExpandableTitleSearch( query: String, onQueryChange: (String) -> Unit, onClear: () -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, titleContent: @Composable RowScope.() -> Unit, modifier: Modifier = Modifier, placeholder: String = "Search…", collapsedHint: String = placeholder.removeSuffix("…"), @Suppress("UNUSED_PARAMETER") compactMaxWidth: Dp = 160.dp, enabled: Boolean = true, clearQueryOnCollapse: Boolean = false, openSearchContentDescription: String = "Open search", closeSearchContentDescription: String = "Close search", @Suppress("UNUSED_PARAMETER") clearSearchContentDescription: String = "Clear search", @Suppress("UNUSED_PARAMETER") autoFocus: Boolean = true, showCollapseButton: Boolean = true, isAppBarCollapsed: Boolean = false, )</ID>
+    <ID>CognitiveComplexMethod:HoldToDictateButton.kt$@Composable fun HoldToDictateButton( isRecognizing: Boolean, onStart: () -> Unit, onStop: () -> Unit, onCancel: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier, cancelThresholdDp: Int = 100, )</ID>
+    <ID>CognitiveComplexMethod:MarkdownText.kt$@Composable private fun CodeFenceWithHeader( content: String, node: ASTNode, style: TextStyle, )</ID>
+    <ID>CognitiveComplexMethod:RichInlineText.kt$internal fun prepareRichInlineItems(items: List&lt;RichInlineItem>): List&lt;PreparedRichInlineItem></ID>
+    <ID>CognitiveComplexMethod:StatefulFadingEdges.kt$fun Modifier.statefulFadingEdges( scrollState: LazyListState, backgroundColor: Color, fadeLength: Dp = LettaDimens.Space.xxl, ): Modifier</ID>
+    <ID>CognitiveComplexMethod:StatusTimeline.kt$@Composable fun CollapsibleStatusRow( title: @Composable () -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, statusLabel: String? = null, statusColor: Color? = MaterialTheme.colorScheme.onSurfaceVariant, node: (@Composable () -> Unit)? = null, badge: (@Composable () -> Unit)? = null, motionPolicy: ChatMotionPolicy = rememberChatMotionPolicy(), content: (@Composable () -> Unit)? = null, )</ID>
+    <ID>CognitiveComplexMethod:StatusTimeline.kt$@PreviewLightDark @Composable internal fun PreviewStatusTimelineContent()</ID>
+    <ID>CognitiveComplexMethod:StreamingMarkdownText.kt$@Composable fun StreamingMarkdownText( text: String, modifier: Modifier = Modifier, textColor: Color = MaterialTheme.colorScheme.onSurface, tailTransform: (String) -> String = { it }, cursorText: String? = null, cursorAlpha: Float = 1f, deferUnstableMarkdown: Boolean = true, stabilizeTables: Boolean = false, isStreaming: Boolean = true, animateSettledSize: Boolean = true, fadeAppendedText: Boolean = false, onStableFloorHeightPxChanged: (Int) -> Unit = {}, )</ID>
+    <ID>CognitiveComplexMethod:StreamingMarkdownText.kt$@Composable private fun StreamingMarkdownDocumentBlocks( blocks: List&lt;StreamingMarkdownDocumentBlock>, textColor: Color, stabilizeTables: Boolean, isStreaming: Boolean, tailTransform: (String) -> String, cursorText: String?, cursorAlpha: Float, repairIncompleteMarkdown: Boolean, fadeAppendedText: Boolean = false, )</ID>
+    <ID>CognitiveComplexMethod:StreamingMarkdownText.kt$@Composable private fun rememberAppendedDeltaFade( blocks: List&lt;StreamingMarkdownDocumentBlock>, isStreaming: Boolean, tailTransform: (String) -> String, fadeAppendedText: Boolean, ): ActiveDeltaFade</ID>
+    <ID>CognitiveComplexMethod:Theme.kt$@VisibleForTesting internal fun deriveCustomColors(colorScheme: ColorScheme): CustomColors</ID>
+    <ID>CognitiveComplexMethod:ThinkingTextToken.kt$@Composable fun ThinkingTextToken( visible: Boolean, delayMessage: String? = null, textOverride: String? = null, reducedMotion: Boolean = false, reserveSpace: Boolean = visible || !delayMessage.isNullOrBlank(), modifier: Modifier = Modifier, /** Around the text; the default is the standalone strip's inset. Beside a mascot the caller drops the start. */ contentPadding: PaddingValues = PaddingValues(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.xs), )</ID>
     <ID>ComplexCondition:StreamingMarkdownText.kt$StreamingAppendedDeltaFadeState$!isStreaming || isReducedMotion || !isEligibleBlockKind || activeBlockId == null || activeSource.isEmpty()</ID>
-    <ID>CyclomaticComplexMethod:StreamingMarkdownParser.kt$internal fun findLastSafeBoundary(text: String): Int</ID>
-    <ID>CyclomaticComplexMethod:StreamingMarkdownParser.kt$internal fun splitMarkdownBlocks(prefix: String): List&lt;MarkdownBlock&gt;</ID>
-    <ID>CyclomaticComplexMethod:StreamingMarkdownText.kt$@Composable private fun StreamingMarkdownDocumentBlocks( blocks: List&lt;StreamingMarkdownDocumentBlock&gt;, textColor: Color, stabilizeTables: Boolean, isStreaming: Boolean, tailTransform: (String) -&gt; String, cursorText: String?, cursorAlpha: Float, repairIncompleteMarkdown: Boolean, fadeAppendedText: Boolean = false, )</ID>
+    <ID>CyclomaticComplexMethod:StreamingMarkdownText.kt$@Composable private fun StreamingMarkdownDocumentBlocks( blocks: List&lt;StreamingMarkdownDocumentBlock>, textColor: Color, stabilizeTables: Boolean, isStreaming: Boolean, tailTransform: (String) -> String, cursorText: String?, cursorAlpha: Float, repairIncompleteMarkdown: Boolean, fadeAppendedText: Boolean = false, )</ID>
     <ID>ForbiddenComment:StreamingMarkdownStructuralInvariantTest.kt$StreamingMarkdownInvariantHelpers$* Reusable pure helper for asserting streaming markdown structural invariants. * KMP-portable (Android-free). * * TODO: move to commonMain testFixtures once StreamingMarkdownText is extracted * to shared code.</ID>
     <ID>InvalidPackageDeclaration:HoldToDictateButtonTest.kt$package com.letta.mobile.ui.components.audio</ID>
-    <ID>LongMethod:ActionSheet.kt$@Composable fun ActionSheetItem( text: String, icon: ImageVector, onClick: () -&gt; Unit, destructive: Boolean = false, enabled: Boolean = true, supportingText: String? = null, )</ID>
-    <ID>LongMethod:AmbientShaderAgentBackground.kt$@Composable fun AmbientShaderAgentBackground( agentStatus: String, modifier: Modifier = Modifier, /** Monotonic pulse incremented when visible assistant content grows. */ streamActivityPulse: Long = 0L, /** * Optional per-agent identity color: when set, NON-TERMINAL states * (idle/running/active) harmonize toward it, so the ambient background * says who you're talking to, not just what state it's in. Failed and * Completed always harmonize toward the theme seed — error semantics must * survive every agent palette. */ identitySeed: Color? = null, /** * The composer's measured height, read at draw time: the glow stays above a composer taller * than the tenth of the screen it assumes (see AmbientMotion.bandAboveComposer). */ composerHeight: () -&gt; androidx.compose.ui.unit.Dp = { androidx.compose.ui.unit.Dp.Unspecified }, content: @Composable BoxScope.() -&gt; Unit, )</ID>
+    <ID>LongMethod:ActionSheet.kt$@Composable fun ActionSheetItem( text: String, icon: ImageVector, onClick: () -> Unit, destructive: Boolean = false, enabled: Boolean = true, supportingText: String? = null, )</ID>
+    <ID>LongMethod:AmbientShaderAgentBackground.kt$@Composable fun AmbientShaderAgentBackground( agentStatus: String, modifier: Modifier = Modifier, /** Monotonic pulse incremented when visible assistant content grows. */ streamActivityPulse: Long = 0L, /** * Optional per-agent identity color: when set, NON-TERMINAL states * (idle/running/active) harmonize toward it, so the ambient background * says who you're talking to, not just what state it's in. Failed and * Completed always harmonize toward the theme seed — error semantics must * survive every agent palette. */ identitySeed: Color? = null, /** * The composer's measured height, read at draw time: the glow stays above a composer taller * than the tenth of the screen it assumes (see AmbientMotion.bandAboveComposer). */ composerHeight: () -> androidx.compose.ui.unit.Dp = { androidx.compose.ui.unit.Dp.Unspecified }, content: @Composable BoxScope.() -> Unit, )</ID>
     <ID>LongMethod:ChatTextGeometry.kt$ChatTextGeometryMeasurer$fun clipToVisualLines( text: String, style: TextStyle, widthPx: Int, density: Density, layoutDirection: LayoutDirection, mode: ChatTextLayoutMode, maxLines: Int, maxChars: Int, ): ChatTextVisualClip</ID>
-    <ID>LongMethod:ExpandableTitleSearch.kt$@Composable fun ExpandableTitleSearch( query: String, onQueryChange: (String) -&gt; Unit, onClear: () -&gt; Unit, expanded: Boolean, onExpandedChange: (Boolean) -&gt; Unit, titleContent: @Composable RowScope.() -&gt; Unit, modifier: Modifier = Modifier, placeholder: String = "Search…", collapsedHint: String = placeholder.removeSuffix("…"), @Suppress("UNUSED_PARAMETER") compactMaxWidth: Dp = 160.dp, enabled: Boolean = true, clearQueryOnCollapse: Boolean = false, openSearchContentDescription: String = "Open search", closeSearchContentDescription: String = "Close search", @Suppress("UNUSED_PARAMETER") clearSearchContentDescription: String = "Clear search", @Suppress("UNUSED_PARAMETER") autoFocus: Boolean = true, showCollapseButton: Boolean = true, isAppBarCollapsed: Boolean = false, )</ID>
+    <ID>LongMethod:ExpandableTitleSearch.kt$@Composable fun ExpandableTitleSearch( query: String, onQueryChange: (String) -> Unit, onClear: () -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, titleContent: @Composable RowScope.() -> Unit, modifier: Modifier = Modifier, placeholder: String = "Search…", collapsedHint: String = placeholder.removeSuffix("…"), @Suppress("UNUSED_PARAMETER") compactMaxWidth: Dp = 160.dp, enabled: Boolean = true, clearQueryOnCollapse: Boolean = false, openSearchContentDescription: String = "Open search", closeSearchContentDescription: String = "Close search", @Suppress("UNUSED_PARAMETER") clearSearchContentDescription: String = "Clear search", @Suppress("UNUSED_PARAMETER") autoFocus: Boolean = true, showCollapseButton: Boolean = true, isAppBarCollapsed: Boolean = false, )</ID>
     <ID>LongMethod:HapticEffects.kt$HapticEffects$@SuppressLint("NewApi") internal fun platformSpecFor(cue: LettaHapticCue): PlatformHapticSpec?</ID>
-    <ID>LongMethod:HoldToDictateButton.kt$@Composable fun HoldToDictateButton( isRecognizing: Boolean, onStart: () -&gt; Unit, onStop: () -&gt; Unit, onCancel: () -&gt; Unit, enabled: Boolean = true, modifier: Modifier = Modifier, cancelThresholdDp: Int = 100, )</ID>
-    <ID>LongMethod:LettaInputBar.kt$@OptIn(ExperimentalComposeUiApi::class) @Composable fun LettaInputBar( text: String, onTextChange: (String) -&gt; Unit, onSend: (String) -&gt; Unit, placeholder: String, sendContentDescription: String, modifier: Modifier = Modifier, enabled: Boolean = true, maxLines: Int = 4, canSendOverride: Boolean? = null, actionIcon: ImageVector = LettaIcons.Send, actionContentDescription: String = sendContentDescription, actionContainerColor: Color? = null, actionContentColor: Color? = null, actionSizeFraction: Float = 1f, actionPulse: Boolean = false, actionVisible: Boolean = true, hasStagedContent: Boolean = false, contentPadding: PaddingValues = PaddingValues(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.sm), itemSpacing: Dp = LettaDimens.Space.sm, leadingContent: (@Composable () -&gt; Unit)? = null, customTrailingContent: (@Composable () -&gt; Unit)? = null, )</ID>
+    <ID>LongMethod:HoldToDictateButton.kt$@Composable fun HoldToDictateButton( isRecognizing: Boolean, onStart: () -> Unit, onStop: () -> Unit, onCancel: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier, cancelThresholdDp: Int = 100, )</ID>
+    <ID>LongMethod:LettaInputBar.kt$@OptIn(ExperimentalComposeUiApi::class) @Composable fun LettaInputBar( text: String, onTextChange: (String) -> Unit, onSend: (String) -> Unit, placeholder: String, sendContentDescription: String, modifier: Modifier = Modifier, enabled: Boolean = true, maxLines: Int = 4, canSendOverride: Boolean? = null, actionIcon: ImageVector = LettaIcons.Send, actionContentDescription: String = sendContentDescription, actionContainerColor: Color? = null, actionContentColor: Color? = null, actionSizeFraction: Float = 1f, actionPulse: Boolean = false, actionVisible: Boolean = true, hasStagedContent: Boolean = false, contentPadding: PaddingValues = PaddingValues(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.sm), itemSpacing: Dp = LettaDimens.Space.sm, leadingContent: (@Composable () -> Unit)? = null, customTrailingContent: (@Composable () -> Unit)? = null, )</ID>
     <ID>LongMethod:MarkdownText.kt$@Composable private fun MarkdownTextRaw( text: String, modifier: Modifier = Modifier, textColor: Color = MaterialTheme.colorScheme.onSurface, )</ID>
     <ID>LongMethod:MermaidDiagram.kt$@Composable fun MermaidDiagram( source: String, modifier: Modifier = Modifier, )</ID>
-    <ID>LongMethod:MermaidDiagram.kt$@Composable private fun MermaidFullscreenDialog( request: ImageRequest, onDismiss: () -&gt; Unit, onCopy: () -&gt; Unit, )</ID>
-    <ID>LongMethod:ModelDropdown.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ModelDropdown( selectedModel: String, models: List&lt;LlmModel&gt;, onModelSelected: (String) -&gt; Unit, onLoadModels: () -&gt; Unit, modifier: Modifier = Modifier, label: String = "Model", selectionValue: (LlmModel) -&gt; String = ModelCatalog::valueOf, )</ID>
-    <ID>LongMethod:StatusTimeline.kt$@Composable fun CollapsibleStatusRow( title: @Composable () -&gt; Unit, expanded: Boolean, onExpandedChange: (Boolean) -&gt; Unit, modifier: Modifier = Modifier, subtitle: String? = null, statusLabel: String? = null, statusColor: Color? = MaterialTheme.colorScheme.onSurfaceVariant, node: (@Composable () -&gt; Unit)? = null, badge: (@Composable () -&gt; Unit)? = null, motionPolicy: ChatMotionPolicy = rememberChatMotionPolicy(), content: (@Composable () -&gt; Unit)? = null, )</ID>
-    <ID>LongMethod:StreamingMarkdownParser.kt$internal fun findLastSafeBoundary(text: String): Int</ID>
-    <ID>LongMethod:StreamingMarkdownParser.kt$internal fun splitMarkdownBlocks(prefix: String): List&lt;MarkdownBlock&gt;</ID>
-    <ID>LongMethod:StreamingMarkdownText.kt$@Composable fun StreamingMarkdownText( text: String, modifier: Modifier = Modifier, textColor: Color = MaterialTheme.colorScheme.onSurface, tailTransform: (String) -&gt; String = { it }, cursorText: String? = null, cursorAlpha: Float = 1f, deferUnstableMarkdown: Boolean = true, stabilizeTables: Boolean = false, isStreaming: Boolean = true, animateSettledSize: Boolean = true, fadeAppendedText: Boolean = false, onStableFloorHeightPxChanged: (Int) -&gt; Unit = {}, )</ID>
-    <ID>LongMethod:StreamingMarkdownText.kt$@Composable private fun StreamingMarkdownDocumentBlocks( blocks: List&lt;StreamingMarkdownDocumentBlock&gt;, textColor: Color, stabilizeTables: Boolean, isStreaming: Boolean, tailTransform: (String) -&gt; String, cursorText: String?, cursorAlpha: Float, repairIncompleteMarkdown: Boolean, fadeAppendedText: Boolean = false, )</ID>
+    <ID>LongMethod:MermaidDiagram.kt$@Composable private fun MermaidFullscreenDialog( request: ImageRequest, onDismiss: () -> Unit, onCopy: () -> Unit, )</ID>
+    <ID>LongMethod:ModelDropdown.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable fun ModelDropdown( selectedModel: String, models: List&lt;LlmModel>, onModelSelected: (String) -> Unit, onLoadModels: () -> Unit, modifier: Modifier = Modifier, label: String = "Model", selectionValue: (LlmModel) -> String = ModelCatalog::valueOf, )</ID>
+    <ID>LongMethod:StatusTimeline.kt$@Composable fun CollapsibleStatusRow( title: @Composable () -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, statusLabel: String? = null, statusColor: Color? = MaterialTheme.colorScheme.onSurfaceVariant, node: (@Composable () -> Unit)? = null, badge: (@Composable () -> Unit)? = null, motionPolicy: ChatMotionPolicy = rememberChatMotionPolicy(), content: (@Composable () -> Unit)? = null, )</ID>
+    <ID>LongMethod:StreamingMarkdownText.kt$@Composable fun StreamingMarkdownText( text: String, modifier: Modifier = Modifier, textColor: Color = MaterialTheme.colorScheme.onSurface, tailTransform: (String) -> String = { it }, cursorText: String? = null, cursorAlpha: Float = 1f, deferUnstableMarkdown: Boolean = true, stabilizeTables: Boolean = false, isStreaming: Boolean = true, animateSettledSize: Boolean = true, fadeAppendedText: Boolean = false, onStableFloorHeightPxChanged: (Int) -> Unit = {}, )</ID>
+    <ID>LongMethod:StreamingMarkdownText.kt$@Composable private fun StreamingMarkdownDocumentBlocks( blocks: List&lt;StreamingMarkdownDocumentBlock>, textColor: Color, stabilizeTables: Boolean, isStreaming: Boolean, tailTransform: (String) -> String, cursorText: String?, cursorAlpha: Float, repairIncompleteMarkdown: Boolean, fadeAppendedText: Boolean = false, )</ID>
     <ID>LongMethod:TelemetryGrid.kt$@Composable fun TelemetryGrid( promptTokens: Int, completionTokens: Int, durationMs: Long, costUsd: Double?, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:Theme.kt$@VisibleForTesting internal fun deriveCustomColors(colorScheme: ColorScheme): CustomColors</ID>
     <ID>LongMethod:ThinkingShader.kt$@Composable fun ThinkingShader( tint: Color, bgColor: Color, modifier: Modifier = Modifier, heightDp: Int = 216, animate: Boolean = true, // p2auf: secondary/tertiary themed accents the glow slowly drifts // toward. Default to [tint] so existing single-color callers are // unchanged; pass distinct theme colors for the multi-color drift. tint2: Color = tint, tint3: Color = tint, )</ID>
     <ID>LongMethod:ThinkingShader.kt$@Composable private fun ThinkingShaderFallback( tint: Color, bgColor: Color, modifier: Modifier = Modifier, heightDp: Int = 216, animate: Boolean = true, tint2: Color = tint, tint3: Color = tint, )</ID>
     <ID>LongMethod:ThinkingTextToken.kt$@Composable fun ThinkingTextToken( visible: Boolean, delayMessage: String? = null, textOverride: String? = null, reducedMotion: Boolean = false, reserveSpace: Boolean = visible || !delayMessage.isNullOrBlank(), modifier: Modifier = Modifier, /** Around the text; the default is the standalone strip's inset. Beside a mascot the caller drops the start. */ contentPadding: PaddingValues = PaddingValues(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.xs), )</ID>
-    <ID>LongParameterList:CardGroup.kt$CardGroupScope$( onClick: (() -&gt; Unit)? = null, modifier: Modifier = Modifier, overlineContent: (@Composable () -&gt; Unit)? = null, supportingContent: (@Composable () -&gt; Unit)? = null, leadingContent: (@Composable () -&gt; Unit)? = null, trailingContent: (@Composable () -&gt; Unit)? = null, colors: ListItemColors? = null, headlineContent: @Composable () -&gt; Unit, )</ID>
+    <ID>LongParameterList:Accordions.kt$( title: String, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, subtitle: String = "", content: @Composable () -> Unit, )</ID>
+    <ID>LongParameterList:ActionSheet.kt$( text: String, icon: ImageVector, onClick: () -> Unit, destructive: Boolean = false, enabled: Boolean = true, supportingText: String? = null, )</ID>
+    <ID>LongParameterList:AmbientShaderAgentBackground.kt$( agentStatus: String, modifier: Modifier = Modifier, /** Monotonic pulse incremented when visible assistant content grows. */ streamActivityPulse: Long = 0L, /** * Optional per-agent identity color: when set, NON-TERMINAL states * (idle/running/active) harmonize toward it, so the ambient background * says who you're talking to, not just what state it's in. Failed and * Completed always harmonize toward the theme seed — error semantics must * survive every agent palette. */ identitySeed: Color? = null, /** * The composer's measured height, read at draw time: the glow stays above a composer taller * than the tenth of the screen it assumes (see AmbientMotion.bandAboveComposer). */ composerHeight: () -> androidx.compose.ui.unit.Dp = { androidx.compose.ui.unit.Dp.Unspecified }, content: @Composable BoxScope.() -> Unit, )</ID>
+    <ID>LongParameterList:AmbientShaderAgentBackground.kt$( tint: Color, animate: Boolean, speed: () -> Float, agitation: Float, envelope: State&lt;Float>, streamActivityPulse: Long, composerHeight: () -> androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, )</ID>
+    <ID>LongParameterList:CardGroup.kt$CardGroupScope$( onClick: (() -> Unit)? = null, modifier: Modifier = Modifier, overlineContent: (@Composable () -> Unit)? = null, supportingContent: (@Composable () -> Unit)? = null, leadingContent: (@Composable () -> Unit)? = null, trailingContent: (@Composable () -> Unit)? = null, colors: ListItemColors? = null, headlineContent: @Composable () -> Unit, )</ID>
     <ID>LongParameterList:ChatTextGeometry.kt$ChatTextGeometryMeasurer$( text: String, style: TextStyle, widthPx: Int, density: Density, layoutDirection: LayoutDirection, mode: ChatTextLayoutMode, maxLines: Int, maxChars: Int, )</ID>
     <ID>LongParameterList:ChatTextGeometry.kt$ChatTextGeometryMeasurer$( text: String, style: TextStyle, widthPx: Int, density: Density, layoutDirection: LayoutDirection, mode: ChatTextLayoutMode, softWrap: Boolean = true, maxLines: Int = Int.MAX_VALUE, )</ID>
+    <ID>LongParameterList:ConfirmDialog.kt$( show: Boolean, title: String, confirmText: String, dismissText: String? = null, onConfirm: () -> Unit, onDismiss: () -> Unit, destructive: Boolean = false, content: @Composable () -> Unit, )</ID>
+    <ID>LongParameterList:ConfirmDialog.kt$( show: Boolean, title: String, message: String, confirmText: String, dismissText: String? = null, onConfirm: () -> Unit, onDismiss: () -> Unit, destructive: Boolean = false, )</ID>
+    <ID>LongParameterList:EmptyState.kt$( icon: ImageVector, message: String, modifier: Modifier = Modifier, actionLabel: String? = null, actionIcon: ImageVector? = null, onAction: (() -> Unit)? = null, )</ID>
+    <ID>LongParameterList:ExpandableTitleSearch.kt$( query: String, onQueryChange: (String) -> Unit, onClear: () -> Unit, expanded: Boolean, modifier: Modifier = Modifier, placeholder: String = "Search…", clearSearchContentDescription: String = "Clear search", autoFocus: Boolean = true, enabled: Boolean = true, )</ID>
+    <ID>LongParameterList:ExpandableTitleSearch.kt$( query: String, onQueryChange: (String) -> Unit, onClear: () -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, titleContent: @Composable RowScope.() -> Unit, modifier: Modifier = Modifier, placeholder: String = "Search…", collapsedHint: String = placeholder.removeSuffix("…"), @Suppress("UNUSED_PARAMETER") compactMaxWidth: Dp = 160.dp, enabled: Boolean = true, clearQueryOnCollapse: Boolean = false, openSearchContentDescription: String = "Open search", closeSearchContentDescription: String = "Close search", @Suppress("UNUSED_PARAMETER") clearSearchContentDescription: String = "Clear search", @Suppress("UNUSED_PARAMETER") autoFocus: Boolean = true, showCollapseButton: Boolean = true, isAppBarCollapsed: Boolean = false, )</ID>
+    <ID>LongParameterList:HctColorHarmonizer.kt$HctColorHarmonizer$( hue: Double, chroma: Double, originalTone: Double, contentColor: Color, preferLighter: Boolean, minContrastRatio: Double, )</ID>
+    <ID>LongParameterList:HoldToDictateButton.kt$( isRecognizing: Boolean, onStart: () -> Unit, onStop: () -> Unit, onCancel: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier, cancelThresholdDp: Int = 100, )</ID>
+    <ID>LongParameterList:LettaInputBar.kt$( text: String, onTextChange: (String) -> Unit, onSend: (String) -> Unit, placeholder: String, sendContentDescription: String, modifier: Modifier = Modifier, enabled: Boolean = true, maxLines: Int = 4, canSendOverride: Boolean? = null, actionIcon: ImageVector = LettaIcons.Send, actionContentDescription: String = sendContentDescription, actionContainerColor: Color? = null, actionContentColor: Color? = null, actionSizeFraction: Float = 1f, actionPulse: Boolean = false, actionVisible: Boolean = true, hasStagedContent: Boolean = false, contentPadding: PaddingValues = PaddingValues(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.sm), itemSpacing: Dp = LettaDimens.Space.sm, leadingContent: (@Composable () -> Unit)? = null, customTrailingContent: (@Composable () -> Unit)? = null, )</ID>
+    <ID>LongParameterList:LettaSearchBar.kt$( query: String, onQueryChange: (String) -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier, placeholder: String = "Search\u2026", compact: Boolean = false, searchIconContentDescription: String? = null, clearIconContentDescription: String = "Clear search", )</ID>
+    <ID>LongParameterList:LiveStatusText.kt$( text: String, modifier: Modifier = Modifier, active: Boolean = true, style: TextStyle = LocalTextStyle.current, baseColor: Color = MaterialTheme.colorScheme.onSurfaceVariant, highlightColor: Color = MaterialTheme.colorScheme.onSurface, shimmerProgress: Float? = null, motionPolicy: ChatMotionPolicy = rememberChatMotionPolicy(), )</ID>
+    <ID>LongParameterList:MermaidDiagram.kt$( svg: String, modifier: Modifier, onCopy: () -> Unit, context: android.content.Context, showFullscreen: Boolean, onFullscreenChange: (Boolean) -> Unit, )</ID>
     <ID>LongParameterList:MermaidNativeRenderer.kt$MermaidNativeRenderer$( source: String, darkTheme: Boolean, textArgb: Int, borderArgb: Int, surfaceArgb: Int, primaryArgb: Int, secondaryArgb: Int, tertiaryArgb: Int, )</ID>
+    <ID>LongParameterList:ModelDropdown.kt$( selectedModel: String, models: List&lt;LlmModel>, onModelSelected: (String) -> Unit, onLoadModels: () -> Unit, modifier: Modifier = Modifier, label: String = "Model", selectionValue: (LlmModel) -> String = ModelCatalog::valueOf, )</ID>
+    <ID>LongParameterList:StatusTimeline.kt$( modifier: Modifier = Modifier, containerColor: Color = MaterialTheme.colorScheme.primaryContainer, contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer, borderColor: Color? = null, size: Dp = TimelineDefaults.NodeSize, iconSize: Dp = TimelineDefaults.NodeIconSize, icon: ImageVector? = null, contentDescription: String? = null, onClick: (() -> Unit)? = null, onClickLabel: String? = null, content: (@Composable () -> Unit)? = null, )</ID>
+    <ID>LongParameterList:StatusTimeline.kt$( modifier: Modifier = Modifier, node: (@Composable () -> Unit)? = null, showTopConnector: Boolean = true, showBottomConnector: Boolean = true, connectorColor: Color = MaterialTheme.colorScheme.outlineVariant, connectorWidth: Dp = TimelineDefaults.ConnectorWidth, isConnectorDashed: Boolean = false, railWidth: Dp = TimelineDefaults.RailWidth, nodeHeaderHeight: Dp = TimelineDefaults.HeaderMinHeight, content: @Composable () -> Unit, )</ID>
+    <ID>LongParameterList:StatusTimeline.kt$( title: @Composable () -> Unit, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, statusLabel: String? = null, statusColor: Color? = MaterialTheme.colorScheme.onSurfaceVariant, node: (@Composable () -> Unit)? = null, badge: (@Composable () -> Unit)? = null, motionPolicy: ChatMotionPolicy = rememberChatMotionPolicy(), content: (@Composable () -> Unit)? = null, )</ID>
+    <ID>LongParameterList:StatusTimeline.kt$( title: String, expanded: Boolean, onExpandedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, statusLabel: String? = null, statusColor: Color? = MaterialTheme.colorScheme.onSurfaceVariant, node: (@Composable () -> Unit)? = null, badge: (@Composable () -> Unit)? = null, motionPolicy: ChatMotionPolicy = rememberChatMotionPolicy(), content: (@Composable () -> Unit)? = null, )</ID>
+    <ID>LongParameterList:StreamingMarkdownText.kt$( blocks: List&lt;StreamingMarkdownDocumentBlock>, textColor: Color, stabilizeTables: Boolean, isStreaming: Boolean, tailTransform: (String) -> String, cursorText: String?, cursorAlpha: Float, repairIncompleteMarkdown: Boolean, fadeAppendedText: Boolean = false, )</ID>
+    <ID>LongParameterList:StreamingMarkdownText.kt$( cells: List&lt;String>, textColor: Color, containerColor: Color, outlineColor: Color, fontWeight: FontWeight?, cellTextStyle: androidx.compose.ui.text.TextStyle, alignments: List&lt;ParsedTableColumnAlignment>, columnWeights: List&lt;Int>, inlineCodeBackground: Color, )</ID>
+    <ID>LongParameterList:StreamingMarkdownText.kt$( text: String, modifier: Modifier = Modifier, textColor: Color = MaterialTheme.colorScheme.onSurface, tailTransform: (String) -> String = { it }, cursorText: String? = null, cursorAlpha: Float = 1f, deferUnstableMarkdown: Boolean = true, stabilizeTables: Boolean = false, isStreaming: Boolean = true, animateSettledSize: Boolean = true, fadeAppendedText: Boolean = false, onStableFloorHeightPxChanged: (Int) -> Unit = {}, )</ID>
+    <ID>LongParameterList:TextInputDialog.kt$( show: Boolean, title: String, confirmText: String, dismissText: String, onDismiss: () -> Unit, confirmEnabled: Boolean = true, onConfirm: () -> Unit, content: @Composable () -> Unit, )</ID>
+    <ID>LongParameterList:TextInputDialog.kt$( show: Boolean, title: String, label: String, confirmText: String, dismissText: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit, initialValue: String = "", placeholder: String = "", singleLine: Boolean = true, minLines: Int = 1, validate: (String) -> Boolean = { it.isNotBlank() }, )</ID>
     <ID>LongParameterList:Theme.kt$( primary: Color, primaryContainer: Color, secondary: Color, tertiary: Color, background: Color, surface: Color, surfaceVariant: Color, outline: Color, )</ID>
-    <ID>LoopWithTooManyJumpStatements:StreamingMarkdownParser.kt$for</ID>
-    <ID>LoopWithTooManyJumpStatements:StreamingMarkdownParser.kt$while</ID>
+    <ID>LongParameterList:ThinkingShader.kt$( tint: Color, bgColor: Color, modifier: Modifier = Modifier, heightDp: Int = 216, animate: Boolean = true, // p2auf: secondary/tertiary themed accents the glow slowly drifts // toward. Default to [tint] so existing single-color callers are // unchanged; pass distinct theme colors for the multi-color drift. tint2: Color = tint, tint3: Color = tint, )</ID>
+    <ID>LongParameterList:ThinkingShader.kt$( tint: Color, bgColor: Color, modifier: Modifier = Modifier, heightDp: Int = 216, animate: Boolean = true, tint2: Color = tint, tint3: Color = tint, )</ID>
+    <ID>LongParameterList:ThinkingTextToken.kt$( visible: Boolean, delayMessage: String? = null, textOverride: String? = null, reducedMotion: Boolean = false, reserveSpace: Boolean = visible || !delayMessage.isNullOrBlank(), modifier: Modifier = Modifier, /** Around the text; the default is the standalone strip's inset. Beside a mascot the caller drops the start. */ contentPadding: PaddingValues = PaddingValues(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.xs), )</ID>
+    <ID>LongParameterList:VoiceRecognizerOverlay.kt$( visible: Boolean, recognizedText: String, amplitude: Int, modifier: Modifier = Modifier, listeningLabel: String = "Listening…", instructionLabel: String = "Slide up to cancel · release to send", )</ID>
+    <ID>MagicNumber:AmbientShaderAgentBackground.kt$0.0146f</ID>
+    <ID>MagicNumber:AmbientShaderAgentBackground.kt$0.0394f</ID>
+    <ID>MagicNumber:AmbientShaderAgentBackground.kt$0.03f</ID>
+    <ID>MagicNumber:AmbientShaderAgentBackground.kt$0.12f</ID>
+    <ID>MagicNumber:AmbientShaderAgentBackground.kt$0.46f</ID>
+    <ID>MagicNumber:AmbientShaderAgentBackground.kt$0.52f</ID>
+    <ID>MagicNumber:AmbientShaderAgentBackground.kt$0.5f</ID>
+    <ID>MagicNumber:AmbientShaderAgentBackground.kt$0.985f</ID>
+    <ID>MagicNumber:AmbientShaderAgentBackground.kt$16</ID>
+    <ID>MagicNumber:AmbientShaderAgentBackground.kt$1_000_000_000f</ID>
+    <ID>MagicNumber:AudioAnimation.kt$0.08f</ID>
+    <ID>MagicNumber:AudioAnimation.kt$0.2</ID>
+    <ID>MagicNumber:AudioAnimation.kt$0.4f</ID>
+    <ID>MagicNumber:AudioAnimation.kt$0.5</ID>
+    <ID>MagicNumber:AudioAnimation.kt$0.55f</ID>
+    <ID>MagicNumber:AudioAnimation.kt$0.8f</ID>
+    <ID>MagicNumber:AudioAnimation.kt$0xFF85B1F8</ID>
+    <ID>MagicNumber:AudioAnimation.kt$0xFFA0D0AF</ID>
+    <ID>MagicNumber:AudioAnimation.kt$0xFFE25F57</ID>
+    <ID>MagicNumber:AudioAnimation.kt$0xFFFDDF85</ID>
+    <ID>MagicNumber:AudioAnimation.kt$1000f</ID>
+    <ID>MagicNumber:AudioAnimation.kt$4</ID>
+    <ID>MagicNumber:AudioAnimation.kt$64</ID>
+    <ID>MagicNumber:ChatTextGeometry.kt$ChatTextGeometryCache.&lt;no name provided>$0.75f</ID>
+    <ID>MagicNumber:Color.kt$180f</ID>
+    <ID>MagicNumber:Color.kt$360f</ID>
+    <ID>MagicNumber:Color.kt$4f</ID>
+    <ID>MagicNumber:Color.kt$60f</ID>
+    <ID>MagicNumber:Color.kt$6f</ID>
+    <ID>MagicNumber:DateSeparator.kt$50</ID>
+    <ID>MagicNumber:DeliveryTimeText.kt$0.5f</ID>
+    <ID>MagicNumber:HighlightedCode.kt$HighlightedCodeCache.&lt;no name provided>$0.75f</ID>
+    <ID>MagicNumber:HoldToDictateButton.kt$0.5f</ID>
+    <ID>MagicNumber:LatencyText.kt$0.5f</ID>
+    <ID>MagicNumber:LatencyText.kt$1000f</ID>
+    <ID>MagicNumber:LatencyText.kt$60_000f</ID>
+    <ID>MagicNumber:LettaInputBar.kt$0.7f</ID>
+    <ID>MagicNumber:LiveStatusText.kt$0.4f</ID>
+    <ID>MagicNumber:MarkdownText.kt$0.999f</ID>
+    <ID>MagicNumber:MarkdownText.kt$3</ID>
+    <ID>MagicNumber:MathBlock.kt$0xff</ID>
+    <ID>MagicNumber:MathBlock.kt$100</ID>
+    <ID>MagicNumber:MathBlock.kt$16</ID>
+    <ID>MagicNumber:MathBlock.kt$8</ID>
+    <ID>MagicNumber:MermaidDiagram.kt$0xE6000000</ID>
+    <ID>MagicNumber:MermaidDiagram.kt$2000</ID>
+    <ID>MagicNumber:MessageSkeleton.kt$0.6f</ID>
+    <ID>MagicNumber:MessageSkeleton.kt$0.8f</ID>
+    <ID>MagicNumber:Previews.kt$2023</ID>
+    <ID>MagicNumber:StatusTimeline.kt$12f</ID>
+    <ID>MagicNumber:StatusTimeline.kt$8f</ID>
+    <ID>MagicNumber:StreamingMarkdownText.kt$0.001f</ID>
+    <ID>MagicNumber:StreamingMarkdownText.kt$0.999f</ID>
+    <ID>MagicNumber:TelemetryGrid.kt$0.01</ID>
+    <ID>MagicNumber:TelemetryGrid.kt$10</ID>
+    <ID>MagicNumber:TelemetryGrid.kt$100</ID>
+    <ID>MagicNumber:TelemetryGrid.kt$1_000.0</ID>
+    <ID>MagicNumber:Theme.kt$0.26f</ID>
+    <ID>MagicNumber:Theme.kt$0.30f</ID>
+    <ID>MagicNumber:Theme.kt$0.32f</ID>
+    <ID>MagicNumber:Theme.kt$0.42f</ID>
+    <ID>MagicNumber:Theme.kt$0.45f</ID>
+    <ID>MagicNumber:Theme.kt$0.46f</ID>
+    <ID>MagicNumber:Theme.kt$0.48f</ID>
+    <ID>MagicNumber:Theme.kt$0.58f</ID>
+    <ID>MagicNumber:Theme.kt$0.5f</ID>
+    <ID>MagicNumber:Theme.kt$0.62f</ID>
+    <ID>MagicNumber:Theme.kt$0.68f</ID>
+    <ID>MagicNumber:Theme.kt$0.72f</ID>
+    <ID>MagicNumber:Theme.kt$0.74f</ID>
+    <ID>MagicNumber:Theme.kt$0.78f</ID>
+    <ID>MagicNumber:Theme.kt$0.84f</ID>
+    <ID>MagicNumber:Theme.kt$0.86f</ID>
+    <ID>MagicNumber:Theme.kt$0xFF000000</ID>
+    <ID>MagicNumber:Theme.kt$0xFF004D40</ID>
+    <ID>MagicNumber:Theme.kt$0xFF00BFA5</ID>
+    <ID>MagicNumber:Theme.kt$0xFF06302B</ID>
+    <ID>MagicNumber:Theme.kt$0xFF0D0D0D</ID>
+    <ID>MagicNumber:Theme.kt$0xFF1A73E8</ID>
+    <ID>MagicNumber:Theme.kt$0xFF262626</ID>
+    <ID>MagicNumber:Theme.kt$0xFF2B1B00</ID>
+    <ID>MagicNumber:Theme.kt$0xFF2E2E2E</ID>
+    <ID>MagicNumber:Theme.kt$0xFF2E9E73</ID>
+    <ID>MagicNumber:Theme.kt$0xFF2F6FB0</ID>
+    <ID>MagicNumber:Theme.kt$0xFF303030</ID>
+    <ID>MagicNumber:Theme.kt$0xFF353535</ID>
+    <ID>MagicNumber:Theme.kt$0xFF410002</ID>
+    <ID>MagicNumber:Theme.kt$0xFF46C08F</ID>
+    <ID>MagicNumber:Theme.kt$0xFF4C9AFF</ID>
+    <ID>MagicNumber:Theme.kt$0xFF5C9BD6</ID>
+    <ID>MagicNumber:Theme.kt$0xFF5F6469</ID>
+    <ID>MagicNumber:Theme.kt$0xFF6B4EE6</ID>
+    <ID>MagicNumber:Theme.kt$0xFF6B7480</ID>
+    <ID>MagicNumber:Theme.kt$0xFF6E5BB8</ID>
+    <ID>MagicNumber:Theme.kt$0xFF717A87</ID>
+    <ID>MagicNumber:Theme.kt$0xFF828B98</ID>
+    <ID>MagicNumber:Theme.kt$0xFF8B7CF0</ID>
+    <ID>MagicNumber:Theme.kt$0xFF93000A</ID>
+    <ID>MagicNumber:Theme.kt$0xFF9A6A1F</ID>
+    <ID>MagicNumber:Theme.kt$0xFF9B8AE0</ID>
+    <ID>MagicNumber:Theme.kt$0xFFB26A00</ID>
+    <ID>MagicNumber:Theme.kt$0xFFBDBDBD</ID>
+    <ID>MagicNumber:Theme.kt$0xFFC03D8E</ID>
+    <ID>MagicNumber:Theme.kt$0xFFD1A05A</ID>
+    <ID>MagicNumber:Theme.kt$0xFFD6D6D6</ID>
+    <ID>MagicNumber:Theme.kt$0xFFE0A458</ID>
+    <ID>MagicNumber:Theme.kt$0xFFE0E0E0</ID>
+    <ID>MagicNumber:Theme.kt$0xFFE36FB3</ID>
+    <ID>MagicNumber:Theme.kt$0xFFE6E6E6</ID>
+    <ID>MagicNumber:Theme.kt$0xFFF3F3F3</ID>
+    <ID>MagicNumber:Theme.kt$0xFFF5F5F5</ID>
+    <ID>MagicNumber:Theme.kt$0xFFFFDAD6</ID>
+    <ID>MagicNumber:Theme.kt$0xFFFFFFFF</ID>
+    <ID>MagicNumber:ThinkingShader.kt$0.02f</ID>
+    <ID>MagicNumber:ThinkingShader.kt$0.30f</ID>
+    <ID>MagicNumber:ThinkingShader.kt$0.5f</ID>
+    <ID>MagicNumber:ThinkingShader.kt$0.61803f</ID>
+    <ID>MagicNumber:ThinkingShader.kt$0.98f</ID>
+    <ID>MagicNumber:ThinkingShader.kt$0xFF85B1F8</ID>
+    <ID>MagicNumber:ThinkingShader.kt$0xFFA0D0AF</ID>
+    <ID>MagicNumber:ThinkingShader.kt$0xFFE25F57</ID>
+    <ID>MagicNumber:ThinkingShader.kt$0xFFFDDF85</ID>
+    <ID>MagicNumber:ThinkingShader.kt$1000f</ID>
+    <ID>MagicNumber:ThinkingShader.kt$2.094f</ID>
+    <ID>MagicNumber:ThinkingTextToken.kt$0.35f</ID>
+    <ID>MagicNumber:ThinkingTextToken.kt$0.5f</ID>
+    <ID>MagicNumber:ThinkingTextToken.kt$0.65f</ID>
+    <ID>MagicNumber:Type.kt$400</ID>
+    <ID>MagicNumber:Type.kt$500</ID>
+    <ID>MagicNumber:Type.kt$600</ID>
+    <ID>MagicNumber:Type.kt$700</ID>
     <ID>MatchingDeclarationName:AmbientShaderAgentBackground.kt$AmbientAgentStatus</ID>
     <ID>MatchingDeclarationName:Color.kt$HslColor</ID>
     <ID>MatchingDeclarationName:IconSizing.kt$LettaIconSizing</ID>
@@ -52,27 +220,23 @@
     <ID>MaxLineLength:DesignSystemDisclosureChevronContractTest.kt$DesignSystemDisclosureChevronContractTest.Companion$"""Icon\s*\(.*?(LettaIcons\.(ExpandMore|ExpandLess|ChevronDown|ChevronUp)|Lucide\.(ChevronDown|ChevronUp)|Icons\.[A-Za-z0-9_]+\.Expand)"""</ID>
     <ID>MaxLineLength:HapticEffectsContractTest.kt$HapticEffectsContractTest$assertEquals(HapticFeedbackConstants.CONTEXT_CLICK, HapticEffects.platformSpecFor(LettaHapticCue.ApprovalNeeded)?.fallbackPlatformType)</ID>
     <ID>MaxLineLength:Previews.kt$thinkingText = "Let me analyze this step by step:\n1. First consideration\n2. Second point\n3. **Conclusion**: this approach works best."</ID>
-    <ID>MaxLineLength:SplitMarkdownBlocksTest.kt$SplitMarkdownBlocksTest$val text = "Before\n\n| Language | Runtime | UI |\n| --- | --- | --- |\n| Kotlin | JVM | Compose |\n| Swift | Native | SwiftUI |\nAfter"</ID>
-    <ID>MaxLineLength:StatusChip.kt$"created", "running", "pending", "processing", "working", "busy" -&gt; MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer</ID>
-    <ID>MaxLineLength:StreamingFlickerTest.kt$StreamingFlickerTest$val text = "Here is **bold** and *italic* and `code` mixed together in one paragraph that goes on for a while and then continues with **another bold span** before ending.\n\nNext paragraph here."</ID>
+    <ID>MaxLineLength:StatusChip.kt$"created", "running", "pending", "processing", "working", "busy" -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer</ID>
     <ID>MaxLineLength:UrlAutolinkTest.kt$UrlAutolinkTest$val expected = "Check [https://example.com](https://example.com). Also see [https://test.org](https://test.org), and ([https://another.com](https://another.com))."</ID>
     <ID>MaxLineLength:VoiceRecognizerOverlay.kt$Row</ID>
     <ID>NestedBlockDepth:ChatTextGeometry.kt$private fun estimateCodeVisualClip( text: String, style: TextStyle, widthPx: Int, density: Density, maxLines: Int, ): EstimatedCodeClip?</ID>
-    <ID>NestedBlockDepth:RichInlineText.kt$internal fun prepareRichInlineItems(items: List&lt;RichInlineItem&gt;): List&lt;PreparedRichInlineItem&gt;</ID>
-    <ID>NestedBlockDepth:StreamingFlickerTest.kt$StreamingFlickerTest$@Test fun `active tail is byte-append-only across consecutive ticks`()</ID>
-    <ID>NestedBlockDepth:StreamingFlickerTest.kt$StreamingFlickerTest$private fun unmatchedInlineMarker(line: String): String?</ID>
-    <ID>NestedBlockDepth:StreamingMarkdownParser.kt$internal fun findLastSafeBoundary(text: String): Int</ID>
-    <ID>NestedBlockDepth:StreamingMarkdownParser.kt$internal fun splitMarkdownBlocks(prefix: String): List&lt;MarkdownBlock&gt;</ID>
+    <ID>NestedBlockDepth:DesignSystemDisclosureChevronContractTest.kt$DesignSystemDisclosureChevronContractTest$private fun scan(root: Path): List&lt;String></ID>
+    <ID>NestedBlockDepth:MarkdownText.kt$internal fun splitDisplayMathSegments(text: String): List&lt;MathSegment></ID>
+    <ID>NestedBlockDepth:MarkdownText.kt$internal fun splitInlineMathSegments(text: String): List&lt;MathSegment></ID>
+    <ID>NestedBlockDepth:MarkdownText.kt$private fun extractCodeFenceInfo(content: String, node: ASTNode): Pair&lt;String, String></ID>
+    <ID>NestedBlockDepth:RichInlineText.kt$internal fun prepareRichInlineItems(items: List&lt;RichInlineItem>): List&lt;PreparedRichInlineItem></ID>
+    <ID>NestedBlockDepth:StreamingMarkdownStructuralInvariantTest.kt$StreamingMarkdownStructuralInvariantTest$private fun assertActiveTailNeverClips( previous: StreamingMarkdownDocument, current: StreamingMarkdownDocument, stage: String, prefix: String, )</ID>
     <ID>NewLineAtEndOfFile:SearchHighlightTest.kt$com.letta.mobile.ui.components.SearchHighlightTest.kt</ID>
     <ID>ReturnCount:ChatTextGeometry.kt$ChatTextGeometryMeasurer$fun clipToVisualLines( text: String, style: TextStyle, widthPx: Int, density: Density, layoutDirection: LayoutDirection, mode: ChatTextLayoutMode, maxLines: Int, maxChars: Int, ): ChatTextVisualClip</ID>
-    <ID>ReturnCount:StreamingFlickerTest.kt$StreamingFlickerTest$private fun unmatchedInlineMarker(line: String): String?</ID>
-    <ID>ReturnCount:StreamingMarkdownParser.kt$internal fun parseMarkdownTable(text: String): ParsedMarkdownTable?</ID>
     <ID>ReturnCount:TableCellInlineMarkdown.kt$private fun String.parseDelimitedTableCellSpan( start: Int, marker: String, kind: TableCellInlineSpanKind, allowWordBoundary: Boolean, ): TableCellInlineSpan?</ID>
     <ID>ReturnCount:TableCellInlineMarkdown.kt$private fun String.parseTableCellLinkSpan(start: Int): TableCellInlineSpan?</ID>
     <ID>TooManyFunctions:HapticEffects.kt$HapticEffects</ID>
     <ID>TooManyFunctions:MarkdownText.kt$com.letta.mobile.ui.components.MarkdownText.kt</ID>
     <ID>TooManyFunctions:Previews.kt$com.letta.mobile.ui.components.Previews.kt</ID>
-    <ID>TooManyFunctions:StreamingMarkdownParser.kt$com.letta.mobile.ui.components.StreamingMarkdownParser.kt</ID>
     <ID>UnusedImports:Accordions.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:ColorTest.kt$import kotlin.math.abs</ID>
     <ID>UnusedImports:DateSeparator.kt$import androidx.compose.ui.unit.dp</ID>
@@ -108,7 +272,7 @@
     <ID>UnusedImports:ThinkingSection.kt$import com.letta.mobile.ui.theme.scaledBy</ID>
     <ID>UnusedImports:ThinkingTextToken.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:ToolAffordanceRow.kt$import androidx.compose.ui.unit.dp</ID>
-    <ID>UnusedParameter:ExpandableTitleSearch.kt$onQueryChange: (String) -&gt; Unit</ID>
+    <ID>UnusedParameter:ExpandableTitleSearch.kt$onQueryChange: (String) -> Unit</ID>
     <ID>UnusedParameter:ThinkingShader.kt$tint2: Color = tint</ID>
     <ID>UnusedParameter:ThinkingShader.kt$tint3: Color = tint</ID>
     <ID>UnusedPrivateMember:Previews.kt$@PreviewLightDark @Composable private fun AccordionsPreview()</ID>

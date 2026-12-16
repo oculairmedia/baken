@@ -1,8 +1,13 @@
-<?xml version="1.0" ?>
+<?xml version='1.0' encoding='UTF-8'?>
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>FunctionOnlyReturningConstant:PluginPageDocumentTest.kt$PluginPageDocumentTest$private fun injected(): String</ID>
+    <ID>MagicNumber:CanvasViewBridgeHost.kt$ViewCssVariables$16</ID>
+    <ID>MagicNumber:PluginPagePolicy.kt$PluginPagePolicy.Companion$16</ID>
+    <ID>MagicNumber:PluginPagePolicy.kt$PluginPagePolicy.Companion$4</ID>
+    <ID>MagicNumber:PluginWebView.kt$PluginWebView.Companion$0xFF</ID>
+    <ID>MagicNumber:PluginWebView.kt$PluginWebView.Companion$16</ID>
     <ID>TooManyFunctions:PluginWebViewTest.kt$PluginWebViewTest</ID>
   </CurrentIssues>
 </SmellBaseline>

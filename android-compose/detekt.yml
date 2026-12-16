@@ -3,14 +3,17 @@ build:
   excludeCorrectable: false
 
 complexity:
+  CognitiveComplexMethod:
+    active: true
+    threshold: 15
+  NestedBlockDepth:
+    active: true
+    threshold: 3
   LongMethod:
     threshold: 60
   LongParameterList:
-    functionThreshold: 8
-    constructorThreshold: 10
-    ignoreAnnotated:
-      - "Composable"
-      - "Inject"
+    functionThreshold: 6
+    constructorThreshold: 8
   TooManyFunctions:
     thresholdInFiles: 20
     thresholdInClasses: 15
@@ -74,7 +77,19 @@ potential-bugs:
 
 style:
   MagicNumber:
-    active: false
+    active: true
+    excludes:
+      - "**/src/test*/**"
+      - "**/src/*Test*/**"
+      - "**/*.kts"
+    ignoreNumbers: ["-1", "0", "1", "2"]
+    ignoreHashCodeFunction: true
+    ignoreConstantDeclaration: true
+    ignoreEnums: true
+    ignoreNamedArgument: true
+    # Includes @Preview dimensions and numeric receivers such as 16.dp / 14.sp.
+    ignoreAnnotation: true
+    ignoreExtensionFunctions: true
   MaxLineLength:
     maxLineLength: 140
     excludeCommentStatements: true

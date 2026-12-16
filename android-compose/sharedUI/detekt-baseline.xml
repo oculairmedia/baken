@@ -1,69 +1,409 @@
-<?xml version="1.0" ?>
+<?xml version='1.0' encoding='UTF-8'?>
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>CastToNullableType:ShellPage.kt$ShellPageDeps$as</ID>
+    <ID>CognitiveComplexMethod:A2uiBasicWidgets.kt$@Composable internal fun A2uiButton( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -> Unit, onPendingActionDelta: (Int) -> Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
+    <ID>CognitiveComplexMethod:A2uiBasicWidgets.kt$@Composable internal fun A2uiMedia( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, renderScope: A2uiRenderScope, kind: A2uiMediaKind, )</ID>
+    <ID>CognitiveComplexMethod:A2uiBasicWidgets.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun A2uiChoicePicker( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, surfaceSubmitting: Boolean, renderScope: A2uiRenderScope, )</ID>
+    <ID>CognitiveComplexMethod:A2uiSelectionWidgets.kt$@Composable internal fun A2uiAccordion( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, visited: Set&lt;String>, onAction: (A2uiAction) -> Unit, surfaceSubmitting: Boolean, onPendingActionDelta: (Int) -> Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
+    <ID>CognitiveComplexMethod:A2uiToolApprovalWidgets.kt$@Composable internal fun A2uiToolApprovalCard( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -> Unit, )</ID>
+    <ID>CognitiveComplexMethod:ActiveSubagentRings.kt$@OptIn(ExperimentalFoundationApi::class) @Composable fun ActiveSubagentRings( subagents: ImmutableList&lt;ActiveSubagent>, modifier: Modifier = Modifier, onRingClick: (ActiveSubagent) -> Unit = {}, onViewConversation: (ActiveSubagent) -> Unit = {}, now: Long = Clock.System.now().toEpochMilliseconds(), )</ID>
+    <ID>CognitiveComplexMethod:AgentVaultPageParts.kt$@Composable internal fun SecretEditor(draft: AgentSecretDraft, page: AgentVaultPageScope)</ID>
+    <ID>CognitiveComplexMethod:CanvasBlockEditor.kt$@OptIn(ExperimentalCascadePreviewApi::class) @Composable fun CanvasBlockEditor( session: CanvasSession, documentId: String, storedJson: String, modifier: Modifier = Modifier, actorId: CanvasActorId = CanvasSession.LOCAL_USER_ACTOR, active: Boolean = true, /** True when the editor sits on a pale tint (a coloured note), so its text stays dark. */ onLightSurface: Boolean = false, /** Receives the editor's formatting controls while active, null again when it leaves. */ onToolbar: ((NoteToolbar?) -> Unit)? = null, /** How this document's text is set: size, family, colour, alignment. */ style: CanvasTextStyle? = null, /** Sets the text in the middle of the space, top to bottom, as a shape's label is. */ centerVertically: Boolean = false, )</ID>
+    <ID>CognitiveComplexMethod:CanvasBubbleLayoutControls.kt$@Composable internal fun rememberMascotWheelResize(): Modifier</ID>
+    <ID>CognitiveComplexMethod:CanvasNoteEditorPanel.kt$@Composable fun CanvasNoteEditorPanel( session: CanvasSession, document: CanvasSceneDocument, onClose: () -> Unit, modifier: Modifier = Modifier, onToolbar: ((NoteToolbar?) -> Unit)? = null, /** The whole overlay, scrim included, is chrome: nothing behind it is drawable. */ chromeRegions: CanvasChromeRegions? = null, /** Narrow boards use the same editor inside a bottom sheet. */ compact: Boolean = false, actions: NoteEditorActions? = null, /** What the editor keeps clear of: the system bars and keyboard, and any host chrome over the board. */ insets: WindowInsets = WindowInsets.safeDrawing, )</ID>
+    <ID>CognitiveComplexMethod:CanvasNoteEditorPanel.kt$@Composable private fun NoteFootBar(note: OpenNote, toolbar: NoteToolbar?, actions: NoteEditorActions?)</ID>
+    <ID>CognitiveComplexMethod:CanvasNotesLayer.kt$@Composable private fun CanvasNoteCard( session: CanvasSession, document: CanvasSceneDocument, /** Read in layout and draw only, never in composition. */ viewport: () -> Viewport, defaultFrame: CanvasDocumentFrame, active: Boolean, expanded: Boolean, onActivate: () -> Unit, onExpand: () -> Unit, onToolbar: ((NoteToolbar?) -> Unit)?, selection: NoteSelection, eraseMode: Boolean = false, onErase: () -> Unit = {}, onLiveFrame: (CanvasDocumentFrame?) -> Unit = {}, onFittedHeight: (Float?) -> Unit = {}, )</ID>
+    <ID>CognitiveComplexMethod:CanvasPluginSnapshotTest.kt$CanvasPluginSnapshotTest$private fun snapshot(shot: Shot)</ID>
+    <ID>CognitiveComplexMethod:CanvasPropertyControl.kt$@Composable private fun CanvasPropertyPanel( state: ControlsBarState, properties: CanvasProperties, dispatch: (ControlsBarIntent) -> Unit, dispatchProperty: (CanvasPropertyIntent) -> Unit, note: NoteBarActions?, shapeText: ShapeTextActions?, onClose: () -> Unit, )</ID>
+    <ID>CognitiveComplexMethod:CanvasTableBlock.kt$TableBlockRenderer$@Composable override fun Render( block: Block, selected: Boolean, dragging: Boolean, modifier: Modifier, callbacks: BlockCallbacks, scope: BlockRenderScope, )</ID>
+    <ID>CognitiveComplexMethod:ChatCanvasArtifactSnapshotTest.kt$ChatCanvasArtifactSnapshotTest$private fun snapshot(shot: Shot)</ID>
+    <ID>CognitiveComplexMethod:ChatRowMessage.kt$@Composable internal fun AgentText(params: AgentTextParams)</ID>
+    <ID>CognitiveComplexMethod:ChatRowUserPrompt.kt$@Composable private fun RowScope.PromptBody( message: UiMessage, state: PromptCardState, style: PromptBubbleStyle, callbacks: ChatRowCallbacks, )</ID>
+    <ID>CognitiveComplexMethod:ChatSurfaceSnapshotTest.kt$ChatSurfaceSnapshotTest$private fun Scene.snapshot()</ID>
+    <ID>CognitiveComplexMethod:CollapsedDock.kt$@Composable private fun ReplyBubble(turn: CollapsedTurn, agentName: String, actions: BubbleActions, modifier: Modifier)</ID>
+    <ID>CognitiveComplexMethod:ComposerControls.kt$@Composable internal fun ComposerControlRow(model: ComposerModel, onAttachImage: () -> Unit)</ID>
+    <ID>CognitiveComplexMethod:HomeFleetSection.kt$@Composable private fun FleetAgentIdentity(agent: FleetAgentStat, page: HomePageScope, modifier: Modifier)</ID>
+    <ID>CognitiveComplexMethod:LettaInlineError.kt$@Composable fun LettaInlineError( message: String, modifier: Modifier = Modifier, title: String? = DEFAULT_TITLE, onRetry: (() -> Unit)? = null, retrying: Boolean = false, )</ID>
+    <ID>CognitiveComplexMethod:LettaSearch.kt$@Composable internal fun LettaSearchScaffold( query: String, onQueryChange: (String) -> Unit, sections: List&lt;LettaSearchSection>, onRowSelected: (LettaSearchRow) -> Unit, modifier: Modifier, config: LettaSearchConfig, parts: LettaSearchParts, )</ID>
+    <ID>CognitiveComplexMethod:MascotFlight.kt$internal fun MascotTransport.Flight.applyPose(scope: GraphicsLayerScope, seat: MascotSeatInfo, reducedMotion: Boolean, deform: Boolean)</ID>
+    <ID>CognitiveComplexMethod:MascotTransport.kt$@Composable private fun TransportedMascot( seated: SeatedMascot, origin: Offset, reducedMotion: Boolean, sceneKey: String, )</ID>
+    <ID>CognitiveComplexMethod:MemfsPageEditor.kt$@Composable private fun MemfsEditorToolbar(editor: MemfsEditor, page: MemfsPageScope)</ID>
+    <ID>CognitiveComplexMethod:ModelPickerContent.kt$@Composable private fun PickerRow(model: PickerRowModel)</ID>
+    <ID>CognitiveComplexMethod:ProjectsPageDetail.kt$@Composable internal fun ProjectEditorPane(editor: ProjectEditor, knownPaths: List&lt;String>, actions: ProjectEditorActions)</ID>
+    <ID>CognitiveComplexMethod:ProviderConnectDialog.kt$@Composable private fun ProviderFieldInput(field: ProviderField, value: String, onValueChange: (String) -> Unit)</ID>
+    <ID>CognitiveComplexMethod:ProviderManagementPane.kt$@Composable fun ProviderManagementPane( state: ProviderManagementState, actions: ProviderManagementActions, modifier: Modifier = Modifier, )</ID>
+    <ID>CognitiveComplexMethod:RunSummarySnapshotTest.kt$RunSummarySnapshotTest$private fun render(shot: Shot)</ID>
+    <ID>CognitiveComplexMethod:StreamingFlickerTest.kt$StreamingFlickerTest$@Test fun `active tail is byte-append-only across consecutive ticks`()</ID>
+    <ID>CognitiveComplexMethod:StreamingFlickerTest.kt$StreamingFlickerTest$@Test fun `inline emphasis mid-paragraph never commits unclosed markers`()</ID>
+    <ID>CognitiveComplexMethod:StreamingFlickerTest.kt$StreamingFlickerTest$private fun unmatchedInlineMarker(line: String): String?</ID>
+    <ID>CognitiveComplexMethod:StreamingMarkdownParser.kt$fun splitMarkdownBlocks(prefix: String): List&lt;MarkdownBlock></ID>
+    <ID>CognitiveComplexMethod:StreamingMarkdownParser.kt$internal fun findLastSafeBoundary(text: String): Int</ID>
+    <ID>CognitiveComplexMethod:StreamingMarkdownRepair.kt$private fun inlineMarkdownClosersForLastLine(text: String): String</ID>
+    <ID>CognitiveComplexMethod:StreamingMarkdownRepair.kt$private fun repairDanglingLinkOrImage(text: String): String</ID>
+    <ID>CognitiveComplexMethod:SubagentRosterList.kt$private fun subagentRosterSections( roster: SubagentRoster, backgroundShown: Boolean, actions: SubagentRosterHeaderActions, ): List&lt;RosterSection&lt;SubagentRosterLine>></ID>
+    <ID>CognitiveComplexMethod:TimelinePinchZoom.kt$internal fun Modifier.timelinePinchZoom( enabled: Boolean, pinch: TimelinePinchScale, committedScale: () -> TextScale, onCommit: (Float) -> Unit, ): Modifier</ID>
+    <ID>CognitiveComplexMethod:ToolOutputSyntaxHighlighter.kt$internal fun highlightCodeOutput(text: String, languageHint: String?): List&lt;ToolOutputHighlightSpan></ID>
+    <ID>CognitiveComplexMethod:ToolOutputSyntaxHighlighter.kt$internal fun highlightShellOutput(text: String): List&lt;ToolOutputHighlightSpan></ID>
+    <ID>CognitiveComplexMethod:TouchCanvasDock.kt$@Composable private fun ChatHead(content: TouchHeadContent, place: HeadPlace, onTap: () -> Unit)</ID>
+    <ID>CognitiveComplexMethod:TouchTextSelection.kt$@Composable fun TouchTextToolbarHost(toolbar: TouchTextToolbar, quoteSink: QuoteSink? = null)</ID>
     <ID>ComplexCondition:StreamingMarkdownParser.kt$atLineStart &amp;&amp; i + 2 &lt; n &amp;&amp; prefix[i] == '`' &amp;&amp; prefix[i + 1] == '`' &amp;&amp; prefix[i + 2] == '`'</ID>
-    <ID>ComplexCondition:StreamingMarkdownRepair.kt$(marker.first() == '_' || marker.first() == '*') &amp;&amp; index &gt; 0 &amp;&amp; line[index - 1].isLetterOrDigit() &amp;&amp; line[next].isLetterOrDigit()</ID>
+    <ID>ComplexCondition:StreamingMarkdownRepair.kt$(marker.first() == '_' || marker.first() == '*') &amp;&amp; index > 0 &amp;&amp; line[index - 1].isLetterOrDigit() &amp;&amp; line[next].isLetterOrDigit()</ID>
     <ID>CyclomaticComplexMethod:A2uiBasicWidgets.kt$@Composable private fun A2uiComponent.iconTint(): Color</ID>
     <ID>CyclomaticComplexMethod:A2uiBasicWidgets.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun A2uiChoicePicker( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, surfaceSubmitting: Boolean, renderScope: A2uiRenderScope, )</ID>
-    <ID>CyclomaticComplexMethod:A2uiRenderer.kt$@Composable private fun A2uiComponentNodeContent( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, visited: Set&lt;String&gt;, onAction: (A2uiAction) -&gt; Unit, surfaceSubmitting: Boolean, onPendingActionDelta: (Int) -&gt; Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
-    <ID>CyclomaticComplexMethod:A2uiToolApprovalWidgets.kt$@Composable internal fun A2uiToolApprovalCard( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:A2uiRenderer.kt$@Composable private fun A2uiComponentNodeContent( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, visited: Set&lt;String>, onAction: (A2uiAction) -> Unit, surfaceSubmitting: Boolean, onPendingActionDelta: (Int) -> Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
+    <ID>CyclomaticComplexMethod:A2uiToolApprovalWidgets.kt$@Composable internal fun A2uiToolApprovalCard( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -> Unit, )</ID>
     <ID>CyclomaticComplexMethod:CanvasKeys.kt$internal fun canvasKeyAction(event: KeyEvent): CanvasKeyAction?</ID>
-    <ID>CyclomaticComplexMethod:CanvasNotesLayer.kt$@Composable private fun CanvasNoteCard( session: CanvasSession, document: CanvasSceneDocument, /** Read in layout and draw only, never in composition. */ viewport: () -&gt; Viewport, defaultFrame: CanvasDocumentFrame, active: Boolean, expanded: Boolean, onActivate: () -&gt; Unit, onExpand: () -&gt; Unit, onToolbar: ((NoteToolbar?) -&gt; Unit)?, selection: NoteSelection, eraseMode: Boolean = false, onErase: () -&gt; Unit = {}, onLiveFrame: (CanvasDocumentFrame?) -&gt; Unit = {}, onFittedHeight: (Float?) -&gt; Unit = {}, )</ID>
-    <ID>CyclomaticComplexMethod:CanvasPropertyControl.kt$@Composable private fun CanvasPropertyPanel( state: ControlsBarState, properties: CanvasProperties, dispatch: (ControlsBarIntent) -&gt; Unit, dispatchProperty: (CanvasPropertyIntent) -&gt; Unit, note: NoteBarActions?, shapeText: ShapeTextActions?, onClose: () -&gt; Unit, )</ID>
-    <ID>CyclomaticComplexMethod:LettaSearch.kt$@Composable internal fun LettaSearchScaffold( query: String, onQueryChange: (String) -&gt; Unit, sections: List&lt;LettaSearchSection&gt;, onRowSelected: (LettaSearchRow) -&gt; Unit, modifier: Modifier, config: LettaSearchConfig, parts: LettaSearchParts, )</ID>
-    <ID>CyclomaticComplexMethod:StreamingMarkdownParser.kt$fun splitMarkdownBlocks(prefix: String): List&lt;MarkdownBlock&gt;</ID>
+    <ID>CyclomaticComplexMethod:CanvasNotesLayer.kt$@Composable private fun CanvasNoteCard( session: CanvasSession, document: CanvasSceneDocument, /** Read in layout and draw only, never in composition. */ viewport: () -> Viewport, defaultFrame: CanvasDocumentFrame, active: Boolean, expanded: Boolean, onActivate: () -> Unit, onExpand: () -> Unit, onToolbar: ((NoteToolbar?) -> Unit)?, selection: NoteSelection, eraseMode: Boolean = false, onErase: () -> Unit = {}, onLiveFrame: (CanvasDocumentFrame?) -> Unit = {}, onFittedHeight: (Float?) -> Unit = {}, )</ID>
+    <ID>CyclomaticComplexMethod:CanvasPropertyControl.kt$@Composable private fun CanvasPropertyPanel( state: ControlsBarState, properties: CanvasProperties, dispatch: (ControlsBarIntent) -> Unit, dispatchProperty: (CanvasPropertyIntent) -> Unit, note: NoteBarActions?, shapeText: ShapeTextActions?, onClose: () -> Unit, )</ID>
+    <ID>CyclomaticComplexMethod:LettaSearch.kt$@Composable internal fun LettaSearchScaffold( query: String, onQueryChange: (String) -> Unit, sections: List&lt;LettaSearchSection>, onRowSelected: (LettaSearchRow) -> Unit, modifier: Modifier, config: LettaSearchConfig, parts: LettaSearchParts, )</ID>
+    <ID>CyclomaticComplexMethod:StreamingMarkdownParser.kt$fun splitMarkdownBlocks(prefix: String): List&lt;MarkdownBlock></ID>
     <ID>CyclomaticComplexMethod:StreamingMarkdownParser.kt$internal fun findLastSafeBoundary(text: String): Int</ID>
     <ID>CyclomaticComplexMethod:StreamingMarkdownRepair.kt$private fun inlineMarkdownClosersForLastLine(text: String): String</ID>
-    <ID>CyclomaticComplexMethod:ToolOutputSyntaxHighlighter.kt$internal fun highlightCodeOutput(text: String, languageHint: String?): List&lt;ToolOutputHighlightSpan&gt;</ID>
+    <ID>CyclomaticComplexMethod:ToolOutputSyntaxHighlighter.kt$internal fun highlightCodeOutput(text: String, languageHint: String?): List&lt;ToolOutputHighlightSpan></ID>
     <ID>DestructuringDeclarationWithTooManyEntries:LettaListParts.kt$val (_, icon, trailing, selected) = spec</ID>
     <ID>ForEachOnRange:ScheduleFormPane.kt$1..DAYS_IN_WEEK</ID>
-    <ID>ForEachOnRange:ScheduleWeekView.kt$0 until GRID_HOURS</ID>
     <ID>ForEachOnRange:ToolOutputSyntaxHighlighter.kt$start.coerceAtLeast(0) until end.coerceAtMost(size)</ID>
-    <ID>LongMethod:A2uiBasicWidgets.kt$@Composable internal fun A2uiButton( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -&gt; Unit, onPendingActionDelta: (Int) -&gt; Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
+    <ID>LongMethod:A2uiBasicWidgets.kt$@Composable internal fun A2uiButton( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -> Unit, onPendingActionDelta: (Int) -> Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
     <ID>LongMethod:A2uiBasicWidgets.kt$@Composable internal fun A2uiDateTimeInput( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, renderScope: A2uiRenderScope, )</ID>
-    <ID>LongMethod:A2uiBasicWidgets.kt$@Composable internal fun A2uiListView( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, visited: Set&lt;String&gt;, onAction: (A2uiAction) -&gt; Unit, surfaceSubmitting: Boolean, onPendingActionDelta: (Int) -&gt; Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
+    <ID>LongMethod:A2uiBasicWidgets.kt$@Composable internal fun A2uiListView( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, visited: Set&lt;String>, onAction: (A2uiAction) -> Unit, surfaceSubmitting: Boolean, onPendingActionDelta: (Int) -> Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
     <ID>LongMethod:A2uiBasicWidgets.kt$@Composable internal fun A2uiMedia( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, renderScope: A2uiRenderScope, kind: A2uiMediaKind, )</ID>
     <ID>LongMethod:A2uiBasicWidgets.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun A2uiChoicePicker( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, surfaceSubmitting: Boolean, renderScope: A2uiRenderScope, )</ID>
-    <ID>LongMethod:A2uiRenderer.kt$@Composable private fun A2uiComponentNodeContent( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, visited: Set&lt;String&gt;, onAction: (A2uiAction) -&gt; Unit, surfaceSubmitting: Boolean, onPendingActionDelta: (Int) -&gt; Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
-    <ID>LongMethod:A2uiScheduleWidgets.kt$@Composable internal fun A2uiScheduleCard( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -&gt; Unit, renderScope: A2uiRenderScope, )</ID>
-    <ID>LongMethod:A2uiScheduleWidgets.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun A2uiScheduleSelectorInput( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -&gt; Unit, surfaceSubmitting: Boolean, renderScope: A2uiRenderScope, )</ID>
-    <ID>LongMethod:A2uiSelectionWidgets.kt$@Composable internal fun A2uiAccordion( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, visited: Set&lt;String&gt;, onAction: (A2uiAction) -&gt; Unit, surfaceSubmitting: Boolean, onPendingActionDelta: (Int) -&gt; Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
+    <ID>LongMethod:A2uiRenderer.kt$@Composable private fun A2uiComponentNodeContent( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, visited: Set&lt;String>, onAction: (A2uiAction) -> Unit, surfaceSubmitting: Boolean, onPendingActionDelta: (Int) -> Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
+    <ID>LongMethod:A2uiScheduleWidgets.kt$@Composable internal fun A2uiScheduleCard( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -> Unit, renderScope: A2uiRenderScope, )</ID>
+    <ID>LongMethod:A2uiScheduleWidgets.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun A2uiScheduleSelectorInput( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -> Unit, surfaceSubmitting: Boolean, renderScope: A2uiRenderScope, )</ID>
+    <ID>LongMethod:A2uiSelectionWidgets.kt$@Composable internal fun A2uiAccordion( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, visited: Set&lt;String>, onAction: (A2uiAction) -> Unit, surfaceSubmitting: Boolean, onPendingActionDelta: (Int) -> Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
     <ID>LongMethod:A2uiSelectionWidgets.kt$@Composable internal fun A2uiSlider( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, surfaceSubmitting: Boolean, renderScope: A2uiRenderScope, )</ID>
     <ID>LongMethod:A2uiSelectionWidgets.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable internal fun A2uiDropdown( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, surfaceSubmitting: Boolean, renderScope: A2uiRenderScope, )</ID>
-    <ID>LongMethod:A2uiToolApprovalWidgets.kt$@Composable internal fun A2uiToolApprovalCard( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -&gt; Unit, )</ID>
-    <ID>LongMethod:ActiveSubagentRings.kt$@Composable private fun ActivityRing( subagent: ActiveSubagent, now: Long, modifier: Modifier = Modifier, onClick: () -&gt; Unit = {}, onLongClick: () -&gt; Unit = {}, )</ID>
-    <ID>LongMethod:CanvasBlockEditor.kt$@OptIn(ExperimentalCascadePreviewApi::class) @Composable fun CanvasBlockEditor( session: CanvasSession, documentId: String, storedJson: String, modifier: Modifier = Modifier, actorId: CanvasActorId = CanvasSession.LOCAL_USER_ACTOR, active: Boolean = true, /** True when the editor sits on a pale tint (a coloured note), so its text stays dark. */ onLightSurface: Boolean = false, /** Receives the editor's formatting controls while active, null again when it leaves. */ onToolbar: ((NoteToolbar?) -&gt; Unit)? = null, /** How this document's text is set: size, family, colour, alignment. */ style: CanvasTextStyle? = null, /** Sets the text in the middle of the space, top to bottom, as a shape's label is. */ centerVertically: Boolean = false, )</ID>
-    <ID>LongMethod:CanvasColorPicker.kt$@Composable fun CanvasColorPicker( current: Color, palette: List&lt;NamedColor&gt;, allowNone: Boolean, onPick: (color: Color, done: Boolean) -&gt; Unit, /** True when embedded in another panel, which then owns the surface and padding. */ flat: Boolean = false, /** False for the phone's short form: the preset swatches only, no recents, sliders or hex. */ showCustom: Boolean = true, )</ID>
-    <ID>LongMethod:CanvasNoteEditorPanel.kt$@Composable fun CanvasNoteEditorPanel( session: CanvasSession, document: CanvasSceneDocument, onClose: () -&gt; Unit, modifier: Modifier = Modifier, onToolbar: ((NoteToolbar?) -&gt; Unit)? = null, /** The whole overlay, scrim included, is chrome: nothing behind it is drawable. */ chromeRegions: CanvasChromeRegions? = null, /** Narrow boards use the same editor inside a bottom sheet. */ compact: Boolean = false, actions: NoteEditorActions? = null, /** What the editor keeps clear of: the system bars and keyboard, and any host chrome over the board. */ insets: WindowInsets = WindowInsets.safeDrawing, )</ID>
-    <ID>LongMethod:CanvasNotesLayer.kt$@Composable private fun CanvasNoteCard( session: CanvasSession, document: CanvasSceneDocument, /** Read in layout and draw only, never in composition. */ viewport: () -&gt; Viewport, defaultFrame: CanvasDocumentFrame, active: Boolean, expanded: Boolean, onActivate: () -&gt; Unit, onExpand: () -&gt; Unit, onToolbar: ((NoteToolbar?) -&gt; Unit)?, selection: NoteSelection, eraseMode: Boolean = false, onErase: () -&gt; Unit = {}, onLiveFrame: (CanvasDocumentFrame?) -&gt; Unit = {}, onFittedHeight: (Float?) -&gt; Unit = {}, )</ID>
-    <ID>LongMethod:CanvasPropertyControl.kt$@Composable private fun CanvasPropertyPanel( state: ControlsBarState, properties: CanvasProperties, dispatch: (ControlsBarIntent) -&gt; Unit, dispatchProperty: (CanvasPropertyIntent) -&gt; Unit, note: NoteBarActions?, shapeText: ShapeTextActions?, onClose: () -&gt; Unit, )</ID>
-    <ID>LongMethod:ChatTimeline.kt$@Composable internal fun ChatTimeline( state: ChatUiState, pagedTimeline: CanonicalTimelinePresentation?, actions: ChatActions, capabilities: ChatSurfaceCapabilities, host: ChatSurfaceHost, appearance: ChatSurfaceAppearance, modifier: Modifier = Modifier, /** The page's scroll position; hoisted so it survives docking and expanding the chat. */ listState: LazyListState = rememberLazyListState(), /** * Host chrome floating over the timeline's top edge (ChatSurfacePlatform.topChromeInset). The * list scrolls under it; everything that rests at the top (the oldest row, the goal card, the * loading, welcome and failure states) rests below it. */ topInset: Dp = 0.dp, )</ID>
+    <ID>LongMethod:A2uiToolApprovalWidgets.kt$@Composable internal fun A2uiToolApprovalCard( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -> Unit, )</ID>
+    <ID>LongMethod:ActiveSubagentRings.kt$@Composable private fun ActivityRing( subagent: ActiveSubagent, now: Long, modifier: Modifier = Modifier, onClick: () -> Unit = {}, onLongClick: () -> Unit = {}, )</ID>
+    <ID>LongMethod:CanvasBlockEditor.kt$@OptIn(ExperimentalCascadePreviewApi::class) @Composable fun CanvasBlockEditor( session: CanvasSession, documentId: String, storedJson: String, modifier: Modifier = Modifier, actorId: CanvasActorId = CanvasSession.LOCAL_USER_ACTOR, active: Boolean = true, /** True when the editor sits on a pale tint (a coloured note), so its text stays dark. */ onLightSurface: Boolean = false, /** Receives the editor's formatting controls while active, null again when it leaves. */ onToolbar: ((NoteToolbar?) -> Unit)? = null, /** How this document's text is set: size, family, colour, alignment. */ style: CanvasTextStyle? = null, /** Sets the text in the middle of the space, top to bottom, as a shape's label is. */ centerVertically: Boolean = false, )</ID>
+    <ID>LongMethod:CanvasColorPicker.kt$@Composable fun CanvasColorPicker( current: Color, palette: List&lt;NamedColor>, allowNone: Boolean, onPick: (color: Color, done: Boolean) -> Unit, /** True when embedded in another panel, which then owns the surface and padding. */ flat: Boolean = false, /** False for the phone's short form: the preset swatches only, no recents, sliders or hex. */ showCustom: Boolean = true, )</ID>
+    <ID>LongMethod:CanvasNoteEditorPanel.kt$@Composable fun CanvasNoteEditorPanel( session: CanvasSession, document: CanvasSceneDocument, onClose: () -> Unit, modifier: Modifier = Modifier, onToolbar: ((NoteToolbar?) -> Unit)? = null, /** The whole overlay, scrim included, is chrome: nothing behind it is drawable. */ chromeRegions: CanvasChromeRegions? = null, /** Narrow boards use the same editor inside a bottom sheet. */ compact: Boolean = false, actions: NoteEditorActions? = null, /** What the editor keeps clear of: the system bars and keyboard, and any host chrome over the board. */ insets: WindowInsets = WindowInsets.safeDrawing, )</ID>
+    <ID>LongMethod:CanvasNotesLayer.kt$@Composable private fun CanvasNoteCard( session: CanvasSession, document: CanvasSceneDocument, /** Read in layout and draw only, never in composition. */ viewport: () -> Viewport, defaultFrame: CanvasDocumentFrame, active: Boolean, expanded: Boolean, onActivate: () -> Unit, onExpand: () -> Unit, onToolbar: ((NoteToolbar?) -> Unit)?, selection: NoteSelection, eraseMode: Boolean = false, onErase: () -> Unit = {}, onLiveFrame: (CanvasDocumentFrame?) -> Unit = {}, onFittedHeight: (Float?) -> Unit = {}, )</ID>
+    <ID>LongMethod:CanvasPropertyControl.kt$@Composable private fun CanvasPropertyPanel( state: ControlsBarState, properties: CanvasProperties, dispatch: (ControlsBarIntent) -> Unit, dispatchProperty: (CanvasPropertyIntent) -> Unit, note: NoteBarActions?, shapeText: ShapeTextActions?, onClose: () -> Unit, )</ID>
     <ID>LongMethod:DockedChatPanel.kt$@Composable internal fun DockedChatPanel( state: ChatDockState, content: DockedPanelContent, modifier: Modifier = Modifier, morph: SurfaceMorph = SurfaceMorph.Docked, )</ID>
-    <ID>LongMethod:LettaSearch.kt$@Composable internal fun LettaSearchScaffold( query: String, onQueryChange: (String) -&gt; Unit, sections: List&lt;LettaSearchSection&gt;, onRowSelected: (LettaSearchRow) -&gt; Unit, modifier: Modifier, config: LettaSearchConfig, parts: LettaSearchParts, )</ID>
-    <ID>LongMethod:LettaSearch.kt$@Composable private fun LettaSearchField( query: String, onQueryChange: (String) -&gt; Unit, placeholder: String, prefix: String?, focusRequester: FocusRequester, )</ID>
-    <ID>LongMethod:PagedTimelineList.kt$@Composable private fun PagedTimelineBody( params: PagedTimelineParams, settled: LazyPagingItems&lt;CanonicalTimelinePresentation.Row&gt;, rows: PagedRows, modifier: Modifier, )</ID>
-    <ID>LongMethod:SharedMaterialTheme.kt$fun lettaColorScheme(dark: Boolean): ColorScheme</ID>
-    <ID>LongMethod:StreamingMarkdownParser.kt$fun splitMarkdownBlocks(prefix: String): List&lt;MarkdownBlock&gt;</ID>
+    <ID>LongMethod:LettaSearch.kt$@Composable internal fun LettaSearchScaffold( query: String, onQueryChange: (String) -> Unit, sections: List&lt;LettaSearchSection>, onRowSelected: (LettaSearchRow) -> Unit, modifier: Modifier, config: LettaSearchConfig, parts: LettaSearchParts, )</ID>
+    <ID>LongMethod:LettaSearch.kt$@Composable private fun LettaSearchField( query: String, onQueryChange: (String) -> Unit, placeholder: String, prefix: String?, focusRequester: FocusRequester, )</ID>
+    <ID>LongMethod:StreamingMarkdownParser.kt$fun splitMarkdownBlocks(prefix: String): List&lt;MarkdownBlock></ID>
     <ID>LongMethod:StreamingMarkdownParser.kt$internal fun findLastSafeBoundary(text: String): Int</ID>
-    <ID>LongMethod:TimelineListFrame.kt$@Composable internal fun TimelineListFrame( listState: LazyListState, bindings: TimelineRowBindings, overlays: TimelineFrameOverlays, modifier: Modifier = Modifier, /** Whether the older / newer end of the history is fully loaded, so a fling may bounce there. */ olderHistoryComplete: () -&gt; Boolean = { true }, newerHistoryComplete: () -&gt; Boolean = { true }, content: LazyListScope.() -&gt; Unit, )</ID>
-    <ID>LongMethod:TouchCanvasDock.kt$@Composable private fun ChatHead(content: TouchHeadContent, place: HeadPlace, onTap: () -&gt; Unit)</ID>
-    <ID>LongParameterList:ChatTimeline.kt$TimelineBodyParams$( val state: ChatUiState, val pagedTimeline: CanonicalTimelinePresentation?, val actions: ChatActions, val capabilities: ChatSurfaceCapabilities, val appearance: ChatSurfaceAppearance, val bindings: TimelineRowBindings, val bottomReserve: Dp, val listState: LazyListState, /** The mascot's pencil on the welcome hero. */ val editAgent: (() -&gt; Unit)? = null, /** Host chrome floating over the body's top: the list scrolls under it, the other phases rest below it. */ val topReserve: Dp = 0.dp, )</ID>
+    <ID>LongMethod:TimelineListFrame.kt$@Composable internal fun TimelineListFrame( listState: LazyListState, bindings: TimelineRowBindings, overlays: TimelineFrameOverlays, modifier: Modifier = Modifier, /** Whether the older / newer end of the history is fully loaded, so a fling may bounce there. */ olderHistoryComplete: () -> Boolean = { true }, newerHistoryComplete: () -> Boolean = { true }, content: LazyListScope.() -> Unit, )</ID>
+    <ID>LongMethod:TouchCanvasDock.kt$@Composable private fun ChatHead(content: TouchHeadContent, place: HeadPlace, onTap: () -> Unit)</ID>
+    <ID>LongParameterList:A2uiBasicWidgets.kt$( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -> Unit, onPendingActionDelta: (Int) -> Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
+    <ID>LongParameterList:A2uiBasicWidgets.kt$( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, surfaceSubmitting: Boolean, renderScope: A2uiRenderScope, kind: A2uiBooleanInputKind, )</ID>
+    <ID>LongParameterList:A2uiBasicWidgets.kt$( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, visited: Set&lt;String>, onAction: (A2uiAction) -> Unit, surfaceSubmitting: Boolean, onPendingActionDelta: (Int) -> Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
+    <ID>LongParameterList:A2uiBasicWidgets.kt$( component: A2uiComponent, surface: A2uiSurfaceState, visited: Set&lt;String>, onAction: (A2uiAction) -> Unit, surfaceSubmitting: Boolean, onPendingActionDelta: (Int) -> Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
+    <ID>LongParameterList:A2uiRenderer.kt$( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, visited: Set&lt;String>, onAction: (A2uiAction) -> Unit, surfaceSubmitting: Boolean, onPendingActionDelta: (Int) -> Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope = A2uiRenderScope.Root, )</ID>
+    <ID>LongParameterList:A2uiRenderer.kt$( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, visited: Set&lt;String>, onAction: (A2uiAction) -> Unit, surfaceSubmitting: Boolean, onPendingActionDelta: (Int) -> Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
+    <ID>LongParameterList:A2uiScheduleWidgets.kt$( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -> Unit, surfaceSubmitting: Boolean, renderScope: A2uiRenderScope, )</ID>
+    <ID>LongParameterList:A2uiSelectionWidgets.kt$( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, onAction: (A2uiAction) -> Unit, surfaceSubmitting: Boolean, renderScope: A2uiRenderScope, )</ID>
+    <ID>LongParameterList:A2uiSelectionWidgets.kt$( component: A2uiComponent, surface: A2uiSurfaceState, modifier: Modifier = Modifier, visited: Set&lt;String>, onAction: (A2uiAction) -> Unit, surfaceSubmitting: Boolean, onPendingActionDelta: (Int) -> Unit, actionResolutionToken: Int, renderScope: A2uiRenderScope, )</ID>
+    <ID>LongParameterList:AgentAvatar.kt$( agentId: String?, name: String, size: Dp, modifier: Modifier = Modifier, cornerRadius: Dp = size / 2, live: Boolean = mascotAtWork(agentId), onClick: (() -> Unit)? = null, )</ID>
+    <ID>LongParameterList:AgentEditorPage.kt$AgentEditorPageOptions$( val onBack: (() -> Unit)? = null, val onSaved: (AgentCreated) -> Unit = {}, val onDeleted: () -> Unit = {}, val links: AgentEditorLinks = AgentEditorLinks(), val panels: AgentEditorPanels = AgentEditorPanels(), val settings: SecureSettingsStore = NoSettingsStore, val onIdentityChange: (agentId: String, identity: MascotIdentity) -> Unit = { _, _ -> }, val embedded: Boolean = false, )</ID>
+    <ID>LongParameterList:AgentMessageProvenanceLabel.kt$( provenance: AgentMessageProvenance, expanded: Boolean, onToggleExpand: () -> Unit, resolveName: ((agentId: String) -> String?)? = null, onAgentClick: ((agentId: String) -> Unit)? = null, /** * Set when the label is drawn inside a tinted bubble (the shared timeline's inter-agent prompt): * the bubble's content colour then carries the names and the quiet text, so they read on its * container. Null keeps the page tints (tertiary names, onSurfaceVariant text). */ contentColor: Color? = null, )</ID>
+    <ID>LongParameterList:AgentMessageProvenanceLabel.kt$( provenance: AgentMessageProvenance, spec: ProvenanceLabelSpec, colors: ProvenanceHeaderColors, expanded: Boolean, onToggleExpand: () -> Unit, onAgentClick: (String) -> Unit, )</ID>
+    <ID>LongParameterList:AgentOrb.kt$( index: Int, size: Dp, modifier: Modifier = Modifier, cornerRadius: Dp = LettaDimens.Radius.sm, onClick: (() -> Unit)? = null, /** The agent this orb stands for; with a known identity it draws that mascot. */ agentId: String? = null, /** Whether its mascot animates; list tiles can keep stills without changing other orb callers. */ live: Boolean = mascotAtWork(agentId), content: @Composable (() -> Unit)? = null, )</ID>
+    <ID>LongParameterList:CanvasAnchoredPlacement.kt$( anchor: Rect?, modifier: Modifier = Modifier, topClearance: Dp = 64.dp, bottomClearance: Dp = 72.dp, /** Room kept free on the left, for the desktop tool rail the bar must not slide under. */ startClearance: Dp = 0.dp, /** Space between the anchor and the content; more when quick-create targets sit in it. */ gap: Dp = ANCHOR_GAP, content: @Composable () -> Unit, )</ID>
+    <ID>LongParameterList:CanvasBlockEditor.kt$( session: CanvasSession, documentId: String, storedJson: String, modifier: Modifier = Modifier, actorId: CanvasActorId = CanvasSession.LOCAL_USER_ACTOR, active: Boolean = true, /** True when the editor sits on a pale tint (a coloured note), so its text stays dark. */ onLightSurface: Boolean = false, /** Receives the editor's formatting controls while active, null again when it leaves. */ onToolbar: ((NoteToolbar?) -> Unit)? = null, /** How this document's text is set: size, family, colour, alignment. */ style: CanvasTextStyle? = null, /** Sets the text in the middle of the space, top to bottom, as a shape's label is. */ centerVertically: Boolean = false, )</ID>
+    <ID>LongParameterList:CanvasBoardSelectionLayer.kt$CanvasBoardSelection$( /** Where each note is on screen right now: mid-drag, the card's live frame. */ val anchorDocuments: List&lt;CanvasSceneDocument>, val activeNote: CanvasSceneDocument?, val notesSelected: Boolean, /** The active note's (or shape label's) bar actions, built once for whichever bar shows them. */ val noteActions: NoteBarActions?, val quickAnchor: Rect?, /** The one selected element, when it holds text. */ val editable: Element?, /** * Typing into a shape on a phone: the keyboard takes the bottom half, so the tool bar steps * aside and the selection bar rides on the keyboard instead of over the shape, the way Miro * lays it out. A shape only: a standalone text keeps its usual bars. */ val typingOnPhone: Boolean, /** The note opened large. */ val expanded: CanvasSceneDocument?, )</ID>
+    <ID>LongParameterList:CanvasChrome.kt$( zoom: CanvasZoom, checkpointCount: Int?, onHistory: (() -> Unit)?, onShare: (() -> Unit)?, menu: CanvasMenuActions, background: CanvasBackgroundActions, modifier: Modifier = Modifier, undo: CanvasUndoActions? = null, )</ID>
+    <ID>LongParameterList:CanvasChrome.kt$CanvasOverflow$( val zoom: CanvasZoom, val checkpointCount: Int?, val onHistory: (() -> Unit)?, val menu: CanvasMenuActions, val background: CanvasBackgroundActions, val compact: Boolean, val onShare: (() -> Unit)? = null, val sync: CanvasSyncHealth? = null, val host: List&lt;CanvasHostMenuEntry> = emptyList(), )</ID>
+    <ID>LongParameterList:CanvasColorPicker.kt$( current: Color, palette: List&lt;NamedColor>, allowNone: Boolean, onPick: (color: Color, done: Boolean) -> Unit, /** True when embedded in another panel, which then owns the surface and padding. */ flat: Boolean = false, /** False for the phone's short form: the preset swatches only, no recents, sliders or hex. */ showCustom: Boolean = true, )</ID>
+    <ID>LongParameterList:CanvasColorPicker.kt$( current: Color, palette: List&lt;NamedColor>, label: String, onPick: (Color) -> Unit, modifier: Modifier = Modifier, allowNone: Boolean = false, glyph: ImageVector? = null, swatchSize: androidx.compose.ui.unit.Dp = LettaDimens.Orb.sm, )</ID>
+    <ID>LongParameterList:CanvasControlsBar.kt$( state: ControlsBarState, dispatch: (ControlsBarIntent) -> Unit, modifier: Modifier = Modifier, properties: CanvasProperties? = null, dispatchProperty: (CanvasPropertyIntent) -> Unit = {}, onAddNote: (() -> Unit)? = null, onAddText: (() -> Unit)? = null, )</ID>
+    <ID>LongParameterList:CanvasNoteEditorPanel.kt$( session: CanvasSession, document: CanvasSceneDocument, onClose: () -> Unit, modifier: Modifier = Modifier, onToolbar: ((NoteToolbar?) -> Unit)? = null, /** The whole overlay, scrim included, is chrome: nothing behind it is drawable. */ chromeRegions: CanvasChromeRegions? = null, /** Narrow boards use the same editor inside a bottom sheet. */ compact: Boolean = false, actions: NoteEditorActions? = null, /** What the editor keeps clear of: the system bars and keyboard, and any host chrome over the board. */ insets: WindowInsets = WindowInsets.safeDrawing, )</ID>
+    <ID>LongParameterList:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$( session: CanvasSession, display: Display, viewport: MutableState&lt;Viewport> = mutableStateOf(Viewport()), active: MutableState&lt;String?> = mutableStateOf(null), onToolbar: ((NoteToolbar?) -> Unit)? = null, probe: ((String) -> Unit)? = null, )</ID>
+    <ID>LongParameterList:CanvasNotesLayer.kt$( session: CanvasSession, document: CanvasSceneDocument, /** Read in layout and draw only, never in composition. */ viewport: () -> Viewport, defaultFrame: CanvasDocumentFrame, active: Boolean, expanded: Boolean, onActivate: () -> Unit, onExpand: () -> Unit, onToolbar: ((NoteToolbar?) -> Unit)?, selection: NoteSelection, eraseMode: Boolean = false, onErase: () -> Unit = {}, onLiveFrame: (CanvasDocumentFrame?) -> Unit = {}, onFittedHeight: (Float?) -> Unit = {}, )</ID>
+    <ID>LongParameterList:CanvasNotesLayer.kt$( session: CanvasSession, documents: List&lt;CanvasSceneDocument>, viewport: Viewport, modifier: Modifier = Modifier, activeNoteId: String? = null, expandedNoteId: String? = null, onActivate: (String) -> Unit = {}, onExpand: (String) -> Unit = {}, onToolbar: ((NoteToolbar?) -> Unit)? = null, /** Notes in the board's multi-selection (marquee or shift-click); drawn with the selection border. */ selectedIds: Set&lt;String> = emptySet(), /** How far the multi-selection is being dragged right now, in world units, before it commits. */ groupOffset: Offset = Offset.Zero, /** A press on a card: with Shift it toggles the card in the multi-selection instead of activating it. */ onPress: (id: String, shift: Boolean) -> Unit = { id, _ -> onActivate(id) }, /** Dragging a selected card moves the whole selection; the host owns that gesture. */ onGroupDrag: ((Offset) -> Unit)? = null, onGroupDragEnd: (() -> Unit)? = null, /** True while the eraser tool is held: a press on a card removes it instead of selecting it. */ eraseMode: Boolean = false, onErase: (String) -> Unit = {}, /** * A card's frame while it is being dragged or resized, before the move is committed; null * when the gesture ends. Lets chrome anchored to a note (its menu, its quick-create targets) * follow the card instead of trailing at the committed position. */ onLiveFrame: (id: String, frame: CanvasDocumentFrame?) -> Unit = { _, _ -> }, /** * Where each frameless document sits, by id (`CanvasComposePlacement.placeFrameless` over the * board's content bounds). Null works it out from the notes alone, without the drawing. */ framelessFrames: Map&lt;String, CanvasDocumentFrame>? = null, /** * The height an auto-fitted card is shown at, in world units, or null once it is not fitted; * a group move lands each note at the size it was shown at. */ onFittedHeight: (id: String, height: Float?) -> Unit = { _, _ -> }, )</ID>
+    <ID>LongParameterList:CanvasNotesLayer.kt$( title: String?, cardColor: Color, onCard: Color, onDragStart: () -> Unit, onDrag: (Offset) -> Unit, onDragEnd: () -> Unit, onExpand: () -> Unit, onRemove: () -> Unit, )</ID>
+    <ID>LongParameterList:CanvasNotesLayer.kt$LayerHandlers$( val onActivate: (String) -> Unit, val onExpand: (String) -> Unit, val onToolbar: ((NoteToolbar?) -> Unit)?, val onPress: (id: String, shift: Boolean) -> Unit, val onGroupDrag: ((Offset) -> Unit)?, val onGroupDragEnd: (() -> Unit)?, val onErase: (String) -> Unit, val onLiveFrame: (id: String, frame: CanvasDocumentFrame?) -> Unit, val onFittedHeight: (id: String, height: Float?) -> Unit, )</ID>
+    <ID>LongParameterList:CanvasPropertyControl.kt$( state: ControlsBarState, properties: CanvasProperties, dispatch: (ControlsBarIntent) -> Unit, dispatchProperty: (CanvasPropertyIntent) -> Unit, modifier: Modifier = Modifier, note: NoteBarActions? = null, /** The selected shape's text: offered as a Text target beside stroke and fill. */ shapeText: ShapeTextActions? = null, label: String = "Properties", placement: PropertyPopoverPlacement = PropertyPopoverPlacement.BELOW, )</ID>
+    <ID>LongParameterList:CanvasPropertyControl.kt$( state: ControlsBarState, properties: CanvasProperties, dispatch: (ControlsBarIntent) -> Unit, dispatchProperty: (CanvasPropertyIntent) -> Unit, note: NoteBarActions?, shapeText: ShapeTextActions?, onClose: () -> Unit, )</ID>
+    <ID>LongParameterList:CanvasPropertyControl.kt$ShapeTextActions$( val color: Color, val onColor: (Color) -> Unit, val fontSize: Float, val onFontSize: (Float) -> Unit, val fontFamily: String, val onFontFamily: (String) -> Unit, val alignment: io.ak1.drawbox.domain.model.TextAlignment, val onAlignment: (io.ak1.drawbox.domain.model.TextAlignment) -> Unit, )</ID>
+    <ID>LongParameterList:CanvasSelectionBar.kt$( state: ControlsBarState, properties: CanvasProperties, hasSelection: Boolean, dispatch: (ControlsBarIntent) -> Unit, dispatchProperty: (CanvasPropertyIntent) -> Unit, onBringToFront: () -> Unit, onSendToBack: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, note: NoteBarActions? = null, onDuplicate: (() -> Unit)? = null, /** Puts the caret in the selected shape; offered only when the selection is one that holds text. */ onEditText: (() -> Unit)? = null, /** The selected shape's text, for the property panel's Text target. */ shapeText: ShapeTextActions? = null, /** Turns the selected box, circle or triangle into another of them; null when none is selected. */ reshape: ShapeReshapeActions? = null, )</ID>
+    <ID>LongParameterList:CanvasSelectionBar.kt$NoteBarActions$( val onOpen: () -> Unit, val onDelete: () -> Unit, val style: CanvasTextStyle?, val onStyle: (CanvasTextStyle) -> Unit, val color: androidx.compose.ui.graphics.Color, val onColor: (androidx.compose.ui.graphics.Color) -> Unit, val defaultTextColor: androidx.compose.ui.graphics.Color, /** True for a text element (no card), which has no note colour to offer. */ val plain: Boolean, )</ID>
+    <ID>LongParameterList:CanvasSelectionBar.kt$SelectionActions$( val properties: CanvasProperties, val dispatchProperty: (CanvasPropertyIntent) -> Unit, val onBringToFront: () -> Unit, val onSendToBack: () -> Unit, val onDelete: () -> Unit, val onDuplicate: (() -> Unit)?, val onEditText: (() -> Unit)?, val shapeText: ShapeTextActions?, val reshape: ShapeReshapeActions?, )</ID>
+    <ID>LongParameterList:CanvasSelectionChrome.kt$( style: SelectionChromeStyle, scale: Float, contentWidth: Dp, contentHeight: Dp, modifier: Modifier = Modifier, onResize: ((ResizeHandle, Offset) -> Unit)? = null, onResizeEnd: (() -> Unit)? = null, )</ID>
+    <ID>LongParameterList:CanvasWorkspace.kt$( modifier: Modifier = Modifier, controller: DrawBoxController = remember { DrawBoxController(Reducer(UseCase())) }, session: CanvasSession? = null, /** * The registry external tools look the open session up in. Null means agent commands only * reach the store, not this session, so a host that wires canvas tools must pass its own. */ sessionRegistry: CanvasSessionRegistry? = null, initialJson: String? = null, presenceTransport: CanvasPresenceTransport? = null, /** * Where this board keeps its images (and later other large things) instead of only inside the * drawing; see [CanvasImageAssets]. Null keeps them inline only, as a session-less preview does. */ assets: com.letta.mobile.data.storage.AssetStore? = null, currentPeerId: String? = null, /** This user's name beside their cursor on peers' boards; [currentPeerId] stands in when it is absent. */ currentPeerName: String? = null, onNavigateBack: (() -> Unit)? = null, onExportJson: ((String) -> Unit)? = null, onExportSvg: ((String) -> Unit)? = null, onShareToChat: ((bytes: ByteArray, mimeType: String) -> Unit)? = null, /** False when the host already shows the canvas title and a way back, as the desktop side pane does. */ showTitle: Boolean = true, /** * The host's own control at the end of the header bar (desktop: the background-tasks * button), so the host never has to float one over the board's chrome. */ headerTrailing: (@Composable () -> Unit)? = null, /** Phone or desktop chrome; [CanvasLayout.AUTO] decides by the board's width. */ layout: CanvasLayout = CanvasLayout.AUTO, /** * A finger's long press on open board drags out a selection box, the desktop's way to pick * several at once without a mouse. Off, it opens the board menu, as a phone's does. */ longPressDrawsSelectionBox: Boolean = false, /** * Host chrome floating over the board's top edge, measured from that edge (the phone's shared * chat header over the status bar). The board draws under it; its own chrome keeps below it. */ chromeTopInset: Dp = 0.dp, /** * Where something outside the board asks the camera to go (the chat's "Show on canvas", *); null when nothing outside steers it. */ cameraRequest: CanvasCameraRequest? = null, )</ID>
+    <ID>LongParameterList:CanvasWorkspaceState.kt$CanvasBoard$( val host: CanvasWorkspaceHost, val ui: CanvasBoardUi, val kept: CanvasSessionBoardState, val beforeSessionImport: suspend (CanvasSession) -> Unit, val flows: CanvasBoardFlows, val docs: CanvasBoardDocuments, val view: CanvasBoardView, val work: CanvasBoardWork, )</ID>
+    <ID>LongParameterList:CanvasWorkspaceState.kt$CanvasBoardView$( val resolvedLayout: CanvasLayout?, val compact: Boolean, val actionsInFoot: Boolean, val hostChrome: CanvasHostChrome, val insets: CanvasBoardInsets, val boardCenter: Offset, val boardDensity: Float, val hasSelection: Boolean, )</ID>
+    <ID>LongParameterList:CanvasWorkspaceState.kt$CanvasWorkspaceHost$( val controller: DrawBoxController, val session: CanvasSession?, val sessionRegistry: CanvasSessionRegistry?, val initialJson: String?, val presenceTransport: CanvasPresenceTransport?, val assets: AssetStore?, /** How this device appears on the board to its peers; null when the host names no peer. */ val localPeer: CanvasPresence?, val callbacks: CanvasWorkspaceCallbacks, val chrome: CanvasWorkspaceChromeOptions, )</ID>
+    <ID>LongParameterList:ChatMessageGeometry.kt$( state: ChatRenderItemState, chatMode: String, widthPx: Int, density: Density, layoutDirection: LayoutDirection, activeFontScale: Float, )</ID>
+    <ID>LongParameterList:ChatSurface.kt$( port: ChatSessionPort, presentation: ChatSurfacePresentation, onIntent: (ChatSurfaceIntent) -> Unit, host: ChatSurfaceHost, modifier: Modifier = Modifier, appearance: ChatSurfaceAppearance = ChatSurfaceAppearance(), platform: ChatSurfacePlatform = ChatSurfacePlatform.Default, pagedTimeline: CanonicalTimelinePresentation? = null, canvas: (@Composable (ChatCanvasActions) -> Unit)? = null, dockGeometry: ChatDockGeometry? = ChatDockGeometry.Default, onDockGeometryChange: (ChatDockGeometry) -> Unit = {}, recents: ChatRecentInteractions? = null, )</ID>
+    <ID>LongParameterList:CompanionSeat.kt$( anchors: CompanionSeatAnchors, agentId: String?, pageWeight: () -> Float, onClick: (() -> Unit)?, onEdit: (() -> Unit)?, modifier: Modifier = Modifier, /** Moves the docked chat when the character is grabbed while seated on it (not on the page). */ onDockDrag: ((dxDp: Float, dyDp: Float) -> Unit)? = null, )</ID>
+    <ID>LongParameterList:DisclosureChevron.kt$( expanded: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, emphasis: ChevronEmphasis = ChevronEmphasis.Neutral, indicates: ChevronIndication = ChevronIndication.Expansion, compact: Boolean = false, contentDescription: String? = null, opensUpward: Boolean = false, )</ID>
+    <ID>LongParameterList:DockedChatPanel.kt$DockPlacementTarget$( val geometry: ChatDockGeometry, val frame: ChatDockFrame, val open: ChatDockRect, val wrapHeight: Boolean, val snapping: Boolean, /** See [ChatDockState.foldFrom]. */ val foldFrom: ChatDockGeometry?, /** 1 open, 0 minimised. */ val openness: Float, /** The whole area the morph grows the dock into. */ val page: ChatDockRect, /** How far the morph has grown the dock into [page]. */ val fraction: Float, )</ID>
     <ID>LongParameterList:DockedChatPanelSemantics.kt$DockSemanticsLabels$( val panel: String, val moveUp: String, val moveDown: String, val moveLeft: String, val moveRight: String, val grow: String, val shrink: String, val reset: String, val collapse: String, val restore: String, )</ID>
-    <ID>LongParameterList:InstallAndPairCard.kt$InstallAndPairBindings$( /** Builds the join flow once (identity + paired-host store are platform services). */ val joinFlow: () -&gt; PairingFlow, val qrEncoder: QrEncoder, /** admin_rpc to the connected host; null when no host is connected (inviting needs one). */ val rpc: AdminRpcInvoker?, val agents: List&lt;AgentChoice&gt;, val onOpenChat: () -&gt; Unit, val nowMs: () -&gt; Long, /** A deep-linked pairing link to redeem once; [onPendingLinkConsumed] clears it. */ val pendingLink: String? = null, val onPendingLinkConsumed: () -&gt; Unit = {}, /** This device's own NodeId (groups "This device" in the list); null when unknown. */ val selfNodeId: suspend () -&gt; String? = { null }, /** The platform share sheet, when there is one. */ val onShareLink: ((String) -&gt; Unit)? = null, )</ID>
-    <ID>LongParameterList:LettaHost.kt$LettaHost$( input: LettaInput = this.input, sheet: PaneContainer = this.sheet, popover: PaneContainer = this.popover, dialog: PaneContainer = this.dialog, alert: PaneContainer = this.alert, menu: MenuContainer = this.menu, tooltip: @Composable (String, @Composable () -&gt; Unit) -&gt; Unit = this.tooltip, hoverCard: @Composable (LettaHoverCard, @Composable () -&gt; Unit) -&gt; Unit = this.hoverCard, rowMenu: @Composable (List&lt;LettaMenuItem&gt;, @Composable () -&gt; Unit) -&gt; Unit = this.rowMenu, )</ID>
-    <ID>LongParameterList:SchedulesPageParts.kt$SchedulesBody$( val state: SchedulesPageState, val defs: List&lt;ScheduleDef&gt;, val view: SchedulesView, val clock: ScheduleClock, val dates: SchedulesDates, val selectedId: String?, val history: HistorySummary, val onRefresh: () -&gt; Unit, val onSelectDate: (LocalDate) -&gt; Unit, val onSelectRun: (ScheduleRun) -&gt; Unit, val onSelectSchedule: (String) -&gt; Unit, )</ID>
+    <ID>LongParameterList:InspectorPane.kt$( title: String, onClose: () -> Unit, modifier: Modifier = Modifier, testTag: String? = null, width: Dp = InspectorDefaults.Width, actions: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit, )</ID>
+    <ID>LongParameterList:InstallAndPairCard.kt$InstallAndPairBindings$( /** Builds the join flow once (identity + paired-host store are platform services). */ val joinFlow: () -> PairingFlow, val qrEncoder: QrEncoder, /** admin_rpc to the connected host; null when no host is connected (inviting needs one). */ val rpc: AdminRpcInvoker?, val agents: List&lt;AgentChoice>, val onOpenChat: () -> Unit, val nowMs: () -> Long, /** A deep-linked pairing link to redeem once; [onPendingLinkConsumed] clears it. */ val pendingLink: String? = null, val onPendingLinkConsumed: () -> Unit = {}, /** This device's own NodeId (groups "This device" in the list); null when unknown. */ val selfNodeId: suspend () -> String? = { null }, /** The platform share sheet, when there is one. */ val onShareLink: ((String) -> Unit)? = null, )</ID>
+    <ID>LongParameterList:LegacyTimelineList.kt$LegacyTimelineParams$( val state: ChatUiState, val actions: ChatActions, val capabilities: ChatSurfaceCapabilities, val appearance: ChatSurfaceAppearance, val bindings: TimelineRowBindings, val bottomReserve: Dp, val listState: LazyListState, /** False while the agent's mascot shows its thinking beside the composer. */ val showThinkingRow: Boolean = true, /** Host chrome floating over the list's top (see TimelineFrameOverlays.topReserve). */ val topReserve: Dp = 0.dp, )</ID>
+    <ID>LongParameterList:LettaCatalog.kt$( title: String, description: String?, accent: Color, onClick: () -> Unit, modifier: Modifier = Modifier, leadingLabel: String = title.firstOrNull()?.uppercase() ?: "?", footer: @Composable ColumnScope.() -> Unit = {}, trailing: @Composable () -> Unit = {}, )</ID>
+    <ID>LongParameterList:LettaHost.kt$LettaHost$( /** The primary pointer at the window root, the idiom under the workspace (see [lettaIdiom]). */ val input: LettaInput = LettaInput.Touch, val sheet: PaneContainer = LettaPaneDefaults.Sheet, val popover: PaneContainer = LettaPaneDefaults.Popover, val dialog: PaneContainer = LettaPaneDefaults.Dialog, val alert: PaneContainer = LettaPaneDefaults.Alert, val menu: MenuContainer = LettaPaneDefaults.Menu, /** Wraps a control with a hover label. */ val tooltip: @Composable (text: String, content: @Composable () -> Unit) -> Unit = { _, content -> content() }, /** Wraps a control with a hover card (the rail's agent orbs). */ val hoverCard: @Composable (card: LettaHoverCard, content: @Composable () -> Unit) -> Unit = { _, content -> content() }, /** Wraps a row with its secondary actions: long-press on touch, right-click on a desktop pointer. */ val rowMenu: @Composable (items: List&lt;LettaMenuItem>, content: @Composable () -> Unit) -> Unit = { items, content -> ShellLongPressMenu(items, content) }, )</ID>
+    <ID>LongParameterList:LettaHost.kt$LettaHost$( input: LettaInput = this.input, sheet: PaneContainer = this.sheet, popover: PaneContainer = this.popover, dialog: PaneContainer = this.dialog, alert: PaneContainer = this.alert, menu: MenuContainer = this.menu, tooltip: @Composable (String, @Composable () -> Unit) -> Unit = this.tooltip, hoverCard: @Composable (LettaHoverCard, @Composable () -> Unit) -> Unit = this.hoverCard, rowMenu: @Composable (List&lt;LettaMenuItem>, @Composable () -> Unit) -> Unit = this.rowMenu, )</ID>
+    <ID>LongParameterList:LettaPageScaffold.kt$( modifier: Modifier = Modifier, header: (@Composable () -> Unit)? = null, bottomBar: (@Composable () -> Unit)? = null, floatingAction: (@Composable () -> Unit)? = null, containerColor: Color = Color.Transparent, insets: WindowInsets = LettaPageScaffoldDefaults.insets, imeInsets: WindowInsets = WindowInsets.ime, imeAware: Boolean = true, content: @Composable (PaddingValues) -> Unit, )</ID>
+    <ID>LongParameterList:LettaPane.kt$( kind: LettaPaneKind, onDismiss: () -> Unit, title: String? = null, size: PaneSize = PaneSize.Default, testTag: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit, )</ID>
+    <ID>LongParameterList:LettaSearch.kt$( query: String, onQueryChange: (String) -> Unit, sections: List&lt;LettaSearchSection>, onRowSelected: (LettaSearchRow) -> Unit, modifier: Modifier = Modifier, config: LettaSearchConfig = LettaSearchConfig(), )</ID>
+    <ID>LongParameterList:LettaSearch.kt$( query: String, onQueryChange: (String) -> Unit, sections: List&lt;LettaSearchSection>, onRowSelected: (LettaSearchRow) -> Unit, modifier: Modifier, config: LettaSearchConfig, parts: LettaSearchParts, )</ID>
+    <ID>LongParameterList:LettaSearch.kt$( query: String, onQueryChange: (String) -> Unit, sections: List&lt;LettaSearchSection>, onRowSelected: (LettaSearchRow) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier, config: LettaSearchConfig = LettaSearchConfig(), )</ID>
+    <ID>LongParameterList:LettaSidePane.kt$( title: String, onClose: () -> Unit, modifier: Modifier = Modifier, initialWidth: Dp = 540.dp, minWidth: Dp = 320.dp, maxWidth: Dp = 1100.dp, resizable: Boolean = true, /** False when the content draws its own title, as the canvas does with its title pill. */ showHeader: Boolean = true, actions: @Composable RowScope.() -> Unit = {}, content: @Composable () -> Unit, )</ID>
+    <ID>LongParameterList:MascotAvatar.kt$( agentId: String, identity: MascotIdentity, size: Dp, modifier: Modifier = Modifier, /** The mascot is a control (it opens its agent): pointer becomes a hand and the tile is clickable. */ onClick: (() -> Unit)? = null, /** * Which scene draws: the agent's own by default. A surface that shows one agent after another * in the same place (the transport layer's focused character) passes a key of its own, so the * scene it already has is re-skinned - one character morphing into the next - rather than * a new scene brought up for each agent. */ sceneKey: String = agentId, /** * The character answers touch and pointer (hover, poke, pet, double-click tricks). On * by default wherever it is a control; a seat that takes input without a click (a hero with an * edit pencil) turns it on too, and one that must leave every touch to what is under it, off. */ touch: MascotTouch = MascotTouch.answering(onClick), )</ID>
+    <ID>LongParameterList:MascotAvatar.kt$( agentId: String?, size: Dp, modifier: Modifier = Modifier, cornerRadius: Dp = LettaDimens.Radius.sm, onClick: (() -> Unit)? = null, overscale: Float = MASCOT_TILE_OVERSCALE, live: Boolean = mascotAtWork(agentId), fallback: @Composable () -> Unit, )</ID>
+    <ID>LongParameterList:MascotInPlace.kt$( agentId: String, identity: MascotIdentity, size: Dp, live: Boolean, onClick: (() -> Unit)? = null, /** Live, the character answers gestures (see [MascotLive]); a still only clicks. */ touch: MascotTouch = MascotTouch.answering(onClick), )</ID>
+    <ID>LongParameterList:MascotSeat.kt$( agentId: String?, stage: MascotStage, size: Dp, modifier: Modifier = Modifier, overscale: Float = 1f, identity: MascotIdentity? = null, onClick: (() -> Unit)? = null, onEdit: (() -> Unit)? = null, /** A drag on the character, in dp (see [SeatHandlers.onDrag]). */ onDrag: ((dxDp: Float, dyDp: Float) -> Unit)? = null, /** Whether a drag starting now goes to [onDrag]; one it turns down is left to what is under it. */ dragEnabled: () -> Boolean = { true }, /** * Whether the seat pictures the agent live or as its still ([MascotInPlace]); a seat that * pictures an agent at rest, as the agent panel's hero does, passes [mascotAtWork] so it shows * what every avatar of the agent shows. Drawn in place, or by a layer that * [MascotTransport.followsSeatRule] (Android); any other layer draws live. */ live: Boolean = true, empty: @Composable (MascotSeatVacancy) -> Unit, )</ID>
+    <ID>LongParameterList:MemoryWorkspacePage.kt$MemoryWorkspaceBinding$( val memory: MemoryPageState, val memoryActions: MemoryPageActions, val files: MemfsPageState, val filesActions: MemfsPageActions, /** The files view follows the agent chosen in the graph's agent picker. */ val onFilesAgentChange: (agentId: String?) -> Unit, val view: MemoryWorkspaceView, val onViewChange: (MemoryWorkspaceView) -> Unit, val memoryOptions: MemoryPageOptions = MemoryPageOptions(), val filesOptions: MemfsPageOptions = MemfsPageOptions(), )</ID>
+    <ID>LongParameterList:PagedTimelineList.kt$PagedTimelineParams$( val presentation: CanonicalTimelinePresentation, val agentId: String?, val thinking: Boolean, /** The conversation's messages, for the thinking row's "0:12 Running Bash" clock. */ val thinkingMessages: List&lt;UiMessage> = emptyList(), val bindings: TimelineRowBindings, val bottomReserve: Dp, /** The page's hoisted scroll position for this presentation. */ val listState: LazyListState, /** Drawn instead of the list when history is confirmed empty (the welcome / starter prompts). */ val emptyContent: @Composable () -> Unit, /** Host chrome floating over the list's top (see TimelineFrameOverlays.topReserve). */ val topReserve: Dp = 0.dp, )</ID>
+    <ID>LongParameterList:ProviderSettingsPages.kt$( provider: ConnectableProvider, description: String, busy: Boolean, onClick: () -> Unit, connected: Boolean = false, onRemove: (() -> Unit)? = null, )</ID>
+    <ID>LongParameterList:RiveFrameSurface.kt$( scene: RiveFrameScene, dispatcher: CoroutineDispatcher, modifier: Modifier = Modifier, playing: Boolean = true, onFrameStats: ((nativeMs: Double) -> Unit)? = null, onion: RiveOnionSkin? = null, )</ID>
     <ID>LongParameterList:SendLiftFrameInvariantsTest.kt$SendLiftFrameInvariantsTest$( t: Int, bubble: Rect? = null, ghost: Rect? = null, older: Rect? = null, edge: Boolean = true, composed: Int = 0, chevrons: Int = 0, companion: Float = 0f, departing: Int = 0, )</ID>
-    <ID>LongParameterList:ShellPage.kt$ShellPageDeps$( home: ShellPageContent&lt;ShellDestination.Home&gt;? = null, chat: ShellPageContent&lt;ShellDestination.Chat&gt;? = null, canvas: ShellPageContent&lt;ShellDestination.Canvas&gt;? = null, memory: ShellPageContent&lt;ShellDestination.Memory&gt;? = null, schedules: ShellPageContent&lt;ShellDestination.Schedules&gt;? = null, channels: ShellPageContent&lt;ShellDestination.Channels&gt;? = null, skills: ShellPageContent&lt;ShellDestination.Skills&gt;? = null, settings: ShellPageContent&lt;ShellDestination.Settings&gt;? = null, agentEditor: ShellPageContent&lt;ShellDestination.AgentEditor&gt;? = null, providers: ShellPageContent&lt;ShellDestination.Providers&gt;? = null, admin: ShellAdminPages = ShellAdminPages(), val fallback: ShellPageContent&lt;ShellDestination&gt; = EmptyShellPage, )</ID>
+    <ID>LongParameterList:ShellPage.kt$ShellPageDeps$( home: ShellPageContent&lt;ShellDestination.Home>? = null, chat: ShellPageContent&lt;ShellDestination.Chat>? = null, canvas: ShellPageContent&lt;ShellDestination.Canvas>? = null, memory: ShellPageContent&lt;ShellDestination.Memory>? = null, schedules: ShellPageContent&lt;ShellDestination.Schedules>? = null, channels: ShellPageContent&lt;ShellDestination.Channels>? = null, skills: ShellPageContent&lt;ShellDestination.Skills>? = null, settings: ShellPageContent&lt;ShellDestination.Settings>? = null, agentEditor: ShellPageContent&lt;ShellDestination.AgentEditor>? = null, providers: ShellPageContent&lt;ShellDestination.Providers>? = null, admin: ShellAdminPages = ShellAdminPages(), val fallback: ShellPageContent&lt;ShellDestination> = EmptyShellPage, )</ID>
+    <ID>LongParameterList:ShellTimelineConversationList.kt$ShellTimelineChatBinding$( val workspace: ShellWorkspaceState, /** The session the workspace runs over; a new one resets it. */ val session: String, val connection: BackendConnectionStatus, val agents: List&lt;Agent>, /** Conversation management and the pinned agents that the first list waits for. */ val preferences: TimelineConversationPreferences, /** The live session's chat gateway for its conversations; null while there is none. */ val backend: () -> ChatGateway?, /** A port for the owner's selected conversation in the given scope; null while there is no session. */ val open: (TimelineConversations, TimelineChatTarget, CoroutineScope) -> P?, val close: (P) -> Unit, )</ID>
+    <ID>LongParameterList:SkillsPage.kt$SkillsPageScope$( val state: SkillsPageState, val actions: SkillsPageActions, val options: SkillsPageOptions, val wide: Boolean, val filter: SkillsPageQuery, val rows: List&lt;SkillsPageRow>, val listState: LazyListState, val controls: SkillsPageControls, val selectedSkill: Skill?, )</ID>
+    <ID>LongParameterList:SubagentTodoSheet.kt$( description: String, state: SubagentTodoSheetState, onDismiss: () -> Unit, modifier: Modifier = Modifier, // letta-mobile-vo9y1: when non-null, the sheet shows a "view conversation" // action in the header that jumps to the subagent's transcript. Null hides // the affordance (no correlated agent id). onViewConversation: (() -> Unit)? = null, // letta-mobile-ulcg6 (PR4): every subagent of this conversation, below this // one's todos - the phone's view of the shared roster the desktop pane shows. roster: (@Composable () -> Unit)? = null, )</ID>
+    <ID>LongParameterList:TimelineListFrame.kt$( listState: LazyListState, bindings: TimelineRowBindings, overlays: TimelineFrameOverlays, modifier: Modifier = Modifier, /** Whether the older / newer end of the history is fully loaded, so a fling may bounce there. */ olderHistoryComplete: () -> Boolean = { true }, newerHistoryComplete: () -> Boolean = { true }, content: LazyListScope.() -> Unit, )</ID>
+    <ID>LongParameterList:TimelinePhaseContent.kt$( agentName: String, hasConversation: Boolean, onStarterPrompt: (String) -> Unit, modifier: Modifier = Modifier, /** The conversation's agent: its mascot greets at hero size above the headline. */ agentId: String? = null, /** The mascot's pencil badge: open the agent's editor. */ onEditAgent: (() -> Unit)? = null, )</ID>
+    <ID>LongParameterList:TimelineUiFrameInvariantsTest.kt$TimelineUiFrameInvariantsTest$( index: Int, step: String = "stream", rows: List&lt;RowBounds> = listOf(RowBounds("m:a", 0f, 80f)), spinner: Boolean = false, atEdge: Boolean = true, scrolls: Int = 0, composed: Int = 0, )</ID>
+    <ID>LongParameterList:TouchCanvasDock.kt$TouchHeadContent$( val dock: ChatDockState, val agentId: String?, val agentName: String, val openChat: () -> Unit, val openAgent: (() -> Unit)?, val turn: @Composable () -> CollapsedTurn, /** The input tray is up (a question or a form waits on the person): the reply's popup steps aside. */ val inputPending: Boolean = false, /** * The canvas bubble (the phone's canvas mode, which has no bar). The head * and its reply open the bubble's card instead of the full chat; null keeps the bar's head. */ val bubble: TouchBubble? = null, )</ID>
     <ID>LoopWithTooManyJumpStatements:CanvasBubbleLayoutControls.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:LettaTabStrip.kt$while</ID>
-    <ID>LoopWithTooManyJumpStatements:MemoryGraphCanvas.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:ShellAgentLibrary.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:StreamingMarkdownDocumentParser.kt$StreamingMarkdownDocumentParser$while</ID>
     <ID>LoopWithTooManyJumpStatements:StreamingMarkdownParser.kt$for</ID>
     <ID>LoopWithTooManyJumpStatements:StreamingMarkdownParser.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:StreamingMarkdownRepair.kt$while</ID>
+    <ID>MagicNumber:A2uiBasicWidgets.kt$12</ID>
+    <ID>MagicNumber:A2uiBasicWidgets.kt$16f</ID>
+    <ID>MagicNumber:A2uiBasicWidgets.kt$9f</ID>
+    <ID>MagicNumber:A2uiRendererSupport.kt$100.0</ID>
+    <ID>MagicNumber:A2uiRendererSupport.kt$100f</ID>
+    <ID>MagicNumber:A2uiRendererSupport.kt$64f</ID>
+    <ID>MagicNumber:ActiveSubagentRings.kt$3</ID>
+    <ID>MagicNumber:AgentOrb.kt$0.08f</ID>
+    <ID>MagicNumber:AgentOrb.kt$0.28f</ID>
+    <ID>MagicNumber:AgentOrb.kt$0.32f</ID>
+    <ID>MagicNumber:AgentOrb.kt$0.45f</ID>
+    <ID>MagicNumber:AgentOrb.kt$0.55f</ID>
+    <ID>MagicNumber:AgentOrb.kt$0x00FFFFFF</ID>
+    <ID>MagicNumber:AgentOrb.kt$0x80FFFFFF</ID>
+    <ID>MagicNumber:AgentOrb.kt$0xFF00897B</ID>
+    <ID>MagicNumber:AgentOrb.kt$0xFF00BFA5</ID>
+    <ID>MagicNumber:AgentOrb.kt$0xFF3F6EF0</ID>
+    <ID>MagicNumber:AgentOrb.kt$0xFF3F90A0</ID>
+    <ID>MagicNumber:AgentOrb.kt$0xFF3FA0A0</ID>
+    <ID>MagicNumber:AgentOrb.kt$0xFF3FA0F0</ID>
+    <ID>MagicNumber:AgentOrb.kt$0xFF3FC0D0</ID>
+    <ID>MagicNumber:AgentOrb.kt$0xFF3FE0C0</ID>
+    <ID>MagicNumber:AgentOrb.kt$0xFF7AD08F</ID>
+    <ID>MagicNumber:AgentOrb.kt$0xFF7CF0DE</ID>
+    <ID>MagicNumber:AgentOrb.kt$0xFF8E5CFF</ID>
+    <ID>MagicNumber:AgentOrb.kt$0xFF8E7CFF</ID>
+    <ID>MagicNumber:AgentOrb.kt$0xFFE0457B</ID>
+    <ID>MagicNumber:AgentOrb.kt$0xFFF0A03C</ID>
+    <ID>MagicNumber:CanvasBackgroundPainter.kt$0xFF9CA3AF</ID>
+    <ID>MagicNumber:CanvasChrome.kt$0xFF0B0F17</ID>
+    <ID>MagicNumber:CanvasChrome.kt$0xFF1E1E22</ID>
+    <ID>MagicNumber:CanvasChrome.kt$0xFFEFF6FF</ID>
+    <ID>MagicNumber:CanvasChrome.kt$0xFFF0FDF4</ID>
+    <ID>MagicNumber:CanvasChrome.kt$0xFFF7F3EA</ID>
+    <ID>MagicNumber:CanvasChrome.kt$0xFFFFFFFF</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0.0722f</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0.2126f</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0.5f</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0.6f</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0.7152f</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0.7f</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFF</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFF000000L</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFF1F1F1F</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFF22C55E</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFF3B82F6</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFF6B7280</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFF8B5CF6</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFFBBF7D0</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFFBFDBFE</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFFDDD6FE</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFFE5484D</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFFE5E7EB</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFFEAB308</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFFF59E0B</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFFFBCFE8</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFFFDE68A</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFFFED7AA</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFFFFFF</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$0xFFFFFFFF</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$16</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$24</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$4f</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$6</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$60f</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$6f</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$8</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$Hsl$360f</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$Hsl$3f</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$Hsl$4f</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$Hsl$5f</ID>
+    <ID>MagicNumber:CanvasColorPicker.kt$Hsl$60f</ID>
+    <ID>MagicNumber:CanvasFormattingBar.kt$3</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$0x38</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$0x42</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$0x46</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$0x47</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$0x49</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$0x4D</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$0x4E</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$0x50</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$0x52</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$0x89</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$0xD8</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$0xFF</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$10</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$11</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$112</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$12</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$160</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$72</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$8</ID>
+    <ID>MagicNumber:CanvasImageAssets.kt$CanvasImageAssets$9</ID>
+    <ID>MagicNumber:CanvasNoteAutoFit.kt$CanvasNoteAutoFit$0.9f</ID>
+    <ID>MagicNumber:CanvasNoteEditorPanel.kt$0.85f</ID>
+    <ID>MagicNumber:CanvasPropertyControl.kt$0.55f</ID>
+    <ID>MagicNumber:CanvasPropertyControl.kt$14f</ID>
+    <ID>MagicNumber:CanvasPropertyControl.kt$16f</ID>
+    <ID>MagicNumber:CanvasPropertyControl.kt$24f</ID>
+    <ID>MagicNumber:CanvasPropertyControl.kt$36f</ID>
+    <ID>MagicNumber:CanvasPropertyControl.kt$4f</ID>
+    <ID>MagicNumber:CanvasPropertyControl.kt$56f</ID>
+    <ID>MagicNumber:CanvasPropertyControl.kt$80f</ID>
+    <ID>MagicNumber:CanvasPropertyControl.kt$8f</ID>
+    <ID>MagicNumber:CanvasSelectionBar.kt$0.85f</ID>
+    <ID>MagicNumber:CanvasSelectionBar.kt$1.4f</ID>
+    <ID>MagicNumber:CanvasSnapLayer.kt$CanvasSnapping$0.01f</ID>
+    <ID>MagicNumber:CanvasStorageFaultBanner.kt$10</ID>
+    <ID>MagicNumber:CanvasStorageFaultBanner.kt$1024L</ID>
+    <ID>MagicNumber:CanvasSyncStatus.kt$0xFF22C55E</ID>
+    <ID>MagicNumber:CanvasSyncStatus.kt$0xFFF59E0B</ID>
+    <ID>MagicNumber:CanvasViewportFit.kt$CanvasViewportFit$0.5f</ID>
+    <ID>MagicNumber:CanvasWorkspaceSupport.kt$CanvasWorkspaceSupport$0.01f</ID>
+    <ID>MagicNumber:ChatComposerDimens.kt$ChatComposerColors$0xFF2FB0C7</ID>
+    <ID>MagicNumber:ChatComposerDimens.kt$ChatComposerColors$0xFF34C08A</ID>
+    <ID>MagicNumber:ChatComposerDimens.kt$ChatComposerColors$0xFF4C8DFF</ID>
+    <ID>MagicNumber:ChatComposerDimens.kt$ChatComposerColors$0xFF7C6CF0</ID>
+    <ID>MagicNumber:ChatComposerDimens.kt$ChatComposerColors$0xFF8A93A6</ID>
+    <ID>MagicNumber:ChatComposerDimens.kt$ChatComposerColors$0xFFB07CF0</ID>
+    <ID>MagicNumber:ChatComposerDimens.kt$ChatComposerColors$0xFFD9534F</ID>
+    <ID>MagicNumber:ChatComposerDimens.kt$ChatComposerColors$0xFFE06CB0</ID>
+    <ID>MagicNumber:ChatComposerDimens.kt$ChatComposerColors$0xFFE8622F</ID>
+    <ID>MagicNumber:ChatComposerDimens.kt$ChatComposerColors$0xFFF0A030</ID>
+    <ID>MagicNumber:ChatMessageGeometry.kt$17</ID>
+    <ID>MagicNumber:ChatMessageGeometry.kt$3</ID>
+    <ID>MagicNumber:ChatMessageGeometry.kt$31</ID>
+    <ID>MagicNumber:ChatMessageGeometry.kt$4</ID>
+    <ID>MagicNumber:ChatMotionTokens.kt$ChatMotionTokens.SendFlight$0.1f</ID>
+    <ID>MagicNumber:ChatMotionTokens.kt$ChatMotionTokens.SendFlight$0.3f</ID>
+    <ID>MagicNumber:ChatPanelAmbientGlow.kt$0.5f</ID>
+    <ID>MagicNumber:ChatSurfaceConfig.kt$0.7f</ID>
+    <ID>MagicNumber:ChatSurfaceConfig.kt$1.6f</ID>
+    <ID>MagicNumber:ChatSurfaceDimens.kt$ChatSurfaceDimens$0.6f</ID>
+    <ID>MagicNumber:DockedChatPanel.kt$1.5f</ID>
+    <ID>MagicNumber:DockedChatPanel.kt$3</ID>
+    <ID>MagicNumber:FleetSparkline.kt$0.62f</ID>
+    <ID>MagicNumber:HeadAnchoredShape.kt$3</ID>
+    <ID>MagicNumber:MascotEntry.kt$MascotEntry.Companion$3f</ID>
+    <ID>MagicNumber:MascotFlight.kt$4f</ID>
+    <ID>MagicNumber:MascotLoading.kt$0.35f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.05f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.12f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.16f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.18f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.1f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.22f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.29f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.2f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.42f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.44f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.46f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.55f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.56f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.58f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.5f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.62f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.68f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.78f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.8f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.92f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.96f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.98f</ID>
+    <ID>MagicNumber:MascotPicker.kt$0.9f</ID>
+    <ID>MagicNumber:MascotPicker.kt$1.02f</ID>
+    <ID>MagicNumber:MascotPicker.kt$1.1f</ID>
+    <ID>MagicNumber:MascotPicker.kt$1.2f</ID>
+    <ID>MagicNumber:MascotPicker.kt$1.3f</ID>
+    <ID>MagicNumber:MascotPicker.kt$1.5f</ID>
+    <ID>MagicNumber:MascotPicker.kt$1.84f</ID>
+    <ID>MagicNumber:MascotPicker.kt$16</ID>
+    <ID>MagicNumber:MascotPicker.kt$180.0</ID>
+    <ID>MagicNumber:MascotPicker.kt$3</ID>
+    <ID>MagicNumber:MascotPicker.kt$360f</ID>
+    <ID>MagicNumber:MascotPicker.kt$6</ID>
+    <ID>MagicNumber:MascotPicker.kt$8</ID>
+    <ID>MagicNumber:MascotPicker.kt$90f</ID>
+    <ID>MagicNumber:MascotPicker.kt$SoftPolygon$3</ID>
+    <ID>MagicNumber:MemoryGraphLabels.kt$MemoryLabelText$3</ID>
+    <ID>MagicNumber:NotebookReferencePreview.kt$3</ID>
+    <ID>MagicNumber:PlatformAccessibility.jvm.kt$0xFFL</ID>
+    <ID>MagicNumber:PresenceLayer.kt$0.4f</ID>
+    <ID>MagicNumber:PresenceLayer.kt$0.6f</ID>
+    <ID>MagicNumber:PresenceLayer.kt$0xFF</ID>
+    <ID>MagicNumber:PresenceLayer.kt$0xFF000000</ID>
+    <ID>MagicNumber:PresenceLayer.kt$0xFF2196F3</ID>
+    <ID>MagicNumber:PresenceLayer.kt$0xFFFFFF</ID>
+    <ID>MagicNumber:PresenceLayer.kt$14</ID>
+    <ID>MagicNumber:PresenceLayer.kt$16</ID>
+    <ID>MagicNumber:PresenceLayer.kt$24</ID>
+    <ID>MagicNumber:PresenceLayer.kt$6</ID>
+    <ID>MagicNumber:PresenceLayer.kt$8</ID>
+    <ID>MagicNumber:RiveFrameBudget.kt$10</ID>
+    <ID>MagicNumber:RiveFrameBudget.kt$10.0</ID>
+    <ID>MagicNumber:RiveFrameSurface.kt$0.235f</ID>
+    <ID>MagicNumber:RiveFrameSurface.kt$0.353f</ID>
+    <ID>MagicNumber:RiveFrameSurface.kt$0.588f</ID>
+    <ID>MagicNumber:RiveFrameSurface.kt$RiveRenderTarget$1e6</ID>
+    <ID>MagicNumber:ScheduleFormPane.kt$10</ID>
+    <ID>MagicNumber:ScheduleFormPane.kt$15</ID>
+    <ID>MagicNumber:ScheduleFormPane.kt$23</ID>
+    <ID>MagicNumber:ScheduleFormPane.kt$30</ID>
+    <ID>MagicNumber:ScheduleFormPane.kt$5</ID>
+    <ID>MagicNumber:ScheduleFormPane.kt$59</ID>
+    <ID>MagicNumber:ScheduleHistoryView.kt$100</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFF000000</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFF002B30</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFF002F34</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFF007D8A</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFF06302B</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFF143C42</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFF2B1B00</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFF410002</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFF46C08F</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFF4C9AFF</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFF8B7CF0</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFF93000A</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFFC7F1F5</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFFCF6679</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFFCFF6FB</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFFD2D9E2</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFFE0A458</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFFE36FB3</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFFE6F4F1</ID>
+    <ID>MagicNumber:SharedMaterialTheme.kt$0xFFFFDAD6</ID>
+    <ID>MagicNumber:StreamingMarkdownDocumentParser.kt$StreamingMarkdownDocumentParser$3</ID>
+    <ID>MagicNumber:StreamingMarkdownParser.kt$3</ID>
+    <ID>MagicNumber:StreamingMarkdownParser.kt$56</ID>
+    <ID>MagicNumber:StreamingMarkdownRepair.kt$3</ID>
+    <ID>MagicNumber:StreamingMarkdownRepair.kt$4</ID>
+    <ID>MagicNumber:TimelinePhaseContent.kt$0.6f</ID>
+    <ID>MagicNumber:TimelinePhaseContent.kt$0.8f</ID>
+    <ID>MagicNumber:TimelinePinchZoom.kt$100</ID>
+    <ID>MagicNumber:ToolOutputSyntaxHighlighter.kt$4</ID>
     <ID>MatchingDeclarationName:AgentContextCard.kt$AgentContextTags</ID>
     <ID>MatchingDeclarationName:AgentContextLimitBinding.kt$LimitTarget</ID>
     <ID>MatchingDeclarationName:AgentEditorPanes.kt$AgentEditorPaneInputs</ID>
@@ -92,12 +432,10 @@
     <ID>MatchingDeclarationName:LettaSearch.kt$LettaSearchParts</ID>
     <ID>MatchingDeclarationName:LobeIcon.kt$LobePath</ID>
     <ID>MatchingDeclarationName:MemoryGraphCanvas.kt$MemoryGraphCanvasParams</ID>
-    <ID>MatchingDeclarationName:MemoryGraphDrawing.kt$GraphFrame</ID>
-    <ID>MatchingDeclarationName:MemoryNodeCard.kt$MemoryNodeCardState</ID>
     <ID>MatchingDeclarationName:MemoryPageChrome.kt$MemoryChromeOptions</ID>
     <ID>MatchingDeclarationName:PairInviteCard.kt$AgentChoice</ID>
     <ID>MatchingDeclarationName:PairingStatusCard.kt$PairingScanActions</ID>
-    <ID>MatchingDeclarationName:PersistedLayoutPrefs.kt$LayoutPrefStorage&lt;T : Any&gt;</ID>
+    <ID>MatchingDeclarationName:PersistedLayoutPrefs.kt$LayoutPrefStorage&lt;T : Any></ID>
     <ID>MatchingDeclarationName:ProjectsPageDetail.kt$ProjectDetailKeys</ID>
     <ID>MatchingDeclarationName:ProviderConnectDialog.kt$ProviderFormActions</ID>
     <ID>MatchingDeclarationName:ProviderManagementPane.kt$ProviderManagementActions</ID>
@@ -121,12 +459,10 @@
     <ID>MaxLineLength:ActiveSubagentRings.kt$drawArc(color = color, startAngle = TWELVE_O_CLOCK, sweepAngle = sweep, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)</ID>
     <ID>MaxLineLength:ActiveSubagentRings.kt$drawArc(color = color.copy(alpha = TRACK_ALPHA), startAngle = 0f, sweepAngle = COMPLETED_SWEEP, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)</ID>
     <ID>MaxLineLength:AgentContextCardConversationOverrideTest.kt$AgentContextCardConversationOverrideTest$selections.seedFromHost(listOf(json.decodeFromString(Conversation.serializer(), """{"id":"$CONVERSATION","agent_id":"agent-c356b54a"}""")))</ID>
-    <ID>MaxLineLength:AgentContextCardUiTest.kt$AgentContextCardUiTest$val deps = AgentContextCardDeps(readings, breakdown = null, compaction = CompactionController(repository, readings), pickerSource = null)</ID>
     <ID>MaxLineLength:AgentContextCardUiTest.kt$AgentContextCardUiTest$val result = ConversationCompactResult("execute_command", messagesBefore = 48, messagesAfter = 12, contextTokensBefore = 60_000, contextTokensAfter = 10_000)</ID>
     <ID>MaxLineLength:AgentEditorPageTest.kt$AgentEditorPageTest$private val ada = Agent(id = AgentId("a-1"), name = "Ada", model = "openai/gpt-5", system = "You are Ada.", tools = persistentListOf(search))</ID>
     <ID>MaxLineLength:AgentEditorPanes.kt$TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End).padding(vertical = LettaDimens.Space.sm)) { Text("Done") }</ID>
-    <ID>MaxLineLength:AgentEditorPanes.kt$inputs.actions.update { copy(model = option.handle, reasoningEffort = reasoningEffort?.takeIf { it in option.reasoningEfforts }) }</ID>
-    <ID>MaxLineLength:AgentEditorPanes.kt$onPick = { item -&gt; inputs.actions.update { copy(toolIds = if (item.value in toolIds) toolIds - item.value else toolIds + item.value) } }</ID>
+    <ID>MaxLineLength:AgentEditorPanes.kt$onPick = { item -> inputs.actions.update { copy(toolIds = if (item.value in toolIds) toolIds - item.value else toolIds + item.value) } }</ID>
     <ID>MaxLineLength:AgentMascotIdentityWriterTest.kt$AgentMascotIdentityWriterTest$val writer = AgentMascotIdentityWriter(agentId, FakeSettings(), backgroundScope, { loaded }, remote::push, onFailed = { failures += it })</ID>
     <ID>MaxLineLength:AgentSettingsDrillInUiTest.kt$AgentSettingsDrillInUiTest$ModelPickerEntry(value = value, handle = ModelHandle(value), displayName = value, tier = null, efforts = emptyList(), selected = selected)</ID>
     <ID>MaxLineLength:AgentSettingsDrillInUiTest.kt$AgentSettingsDrillInUiTest$actions = ModelPickerActions(onSelect = {}, onQueryChange = {}, onToggleGroup = {}, onRefresh = {}, onEditModels = null)</ID>
@@ -138,10 +474,9 @@
     <ID>MaxLineLength:BackendConnectionViews.kt$modifier = modifier.widthIn(max = LettaDimens.Pane.noticeMaxWidth).padding(LettaDimens.Space.xl).testTag(BackendConnectionTags.NOTICE)</ID>
     <ID>MaxLineLength:BackendSettingsSection.kt$ConnectionTest.Testing</ID>
     <ID>MaxLineLength:BackendSettingsSection.kt$message = "This device gets a new Iroh identity. Hosts it paired with won't recognise it until you pair it again; this can't be undone."</ID>
-    <ID>MaxLineLength:BackendSettingsSection.kt$state.config.migrationNotice?.let { NoteRow(SettingsRow.Note(BackendSettingsTags.NOTICE, SettingsStatus(it, SettingsTone.Warning))) }</ID>
     <ID>MaxLineLength:BackendSettingsSection.kt$state.connection?.let { StatusRow(SettingsRow.Status(SettingsCopy.STATUS.key, SettingsCopy.STATUS.title, it.settingsStatus(), it.settingsHelper())) }</ID>
-    <ID>MaxLineLength:CanvasBackgroundPainter.kt$PatternTilePainter$Shape.DOTS -&gt; drawCircle(color, radius = (line * DOT_RADIUS_FACTOR), center = Offset(w / 2f, h / 2f), style = Stroke(width = line))</ID>
-    <ID>MaxLineLength:CanvasBubbleLayoutControls.kt$valueText = if (width &gt;= CanvasBubbleLayout.COMPOSER_FULL_DP) stringResource(Res.string.chat_surface_bubble_layout_full) else dpText(width)</ID>
+    <ID>MaxLineLength:CanvasBackgroundPainter.kt$PatternTilePainter$Shape.DOTS -> drawCircle(color, radius = (line * DOT_RADIUS_FACTOR), center = Offset(w / 2f, h / 2f), style = Stroke(width = line))</ID>
+    <ID>MaxLineLength:CanvasBubbleLayoutControls.kt$valueText = if (width >= CanvasBubbleLayout.COMPOSER_FULL_DP) stringResource(Res.string.chat_surface_bubble_layout_full) else dpText(width)</ID>
     <ID>MaxLineLength:CanvasBubbleUiTest.kt$CanvasBubbleUiTest$private val reply = UiMessage(id = "a1", role = "assistant", content = "Here's an L-shaped plan.", timestamp = "2026-09-30T18:02:09Z", runId = "run-1")</ID>
     <ID>MaxLineLength:CanvasChrome.kt$Column</ID>
     <ID>MaxLineLength:CanvasChrome.kt$IconButton</ID>
@@ -153,12 +488,12 @@
     <ID>MaxLineLength:CanvasCompactToolbar.kt$modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs)</ID>
     <ID>MaxLineLength:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest$AssistantMessage(id = "$run-assistant", contentRaw = JsonPrimitive("It's on the board."), runId = run, seqId = 3, otid = "$run-a")</ID>
     <ID>MaxLineLength:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest$ToolCallMessage(id = "$run-call", runId = run, seqId = 1, otid = "$run-c", toolCall = ToolCall(id = callId, name = CanvasToolContract.COMPOSE, arguments = call.input))</ID>
-    <ID>MaxLineLength:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest$assertTrue(drawn.left &gt;= -1f &amp;&amp; drawn.top &gt;= -1f &amp;&amp; drawn.right &lt;= WORKSPACE_WIDTH + 1f &amp;&amp; drawn.bottom &lt;= WORKSPACE_HEIGHT + 1f, "$id is drawn at $drawn")</ID>
+    <ID>MaxLineLength:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest$assertTrue(drawn.left >= -1f &amp;&amp; drawn.top >= -1f &amp;&amp; drawn.right &lt;= WORKSPACE_WIDTH + 1f &amp;&amp; drawn.bottom &lt;= WORKSPACE_HEIGHT + 1f, "$id is drawn at $drawn")</ID>
     <ID>MaxLineLength:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest$put("elementJson", """{"type":"Shape","shapeType":"CIRCLE","points":["80.0,80.0","560.0,400.0"],"strokeColor":"#1f2937ff","strokeWidth":3.0,"zIndex":0}""")</ID>
     <ID>MaxLineLength:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest$putJsonArray("tool_returns") { add(buildJsonObject { put("tool_call_id", callId); put("status", "success"); put("tool_return", answer) }) }</ID>
-    <ID>MaxLineLength:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest$val (a, b) = (frame["points"] as kotlinx.serialization.json.JsonArray).map { p -&gt; (p as JsonPrimitive).content.split(",").map(String::toFloat) }</ID>
+    <ID>MaxLineLength:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest$val (a, b) = (frame["points"] as kotlinx.serialization.json.JsonArray).map { p -> (p as JsonPrimitive).content.split(",").map(String::toFloat) }</ID>
     <ID>MaxLineLength:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest$val elements = (json.parseToJsonElement(session.sceneJsonOrEmpty()).jsonObject["elements"] as kotlinx.serialization.json.JsonArray).map { it.jsonObject }</ID>
-    <ID>MaxLineLength:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest$val narrating = timeline.events.filterIsInstance&lt;TimelineEvent.Confirmed&gt;().single { it.messageType == TimelineMessageType.ASSISTANT }</ID>
+    <ID>MaxLineLength:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest$val narrating = timeline.events.filterIsInstance&lt;TimelineEvent.Confirmed>().single { it.messageType == TimelineMessageType.ASSISTANT }</ID>
     <ID>MaxLineLength:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest$val scales = documents.associate { it.id to onNodeWithContentDescription("Note ${it.id}").fetchSemanticsNode().config.getOrNull(NoteFontScaleKey) }</ID>
     <ID>MaxLineLength:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest$val session = CanvasSession.create(NotebookCanvasDocumentStore(notebooks), CanvasCreateOptions(canvasId = canvasId, conversationId = CONVERSATION, agentId = AGENT))</ID>
     <ID>MaxLineLength:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest.Companion$"""{"version":2,"blocks":[{"id":"b1","type":{"typeId":"paragraph"},"content":{"kind":"text","version":1,"text":"%s","spans":[]}}]}"""</ID>
@@ -173,7 +508,7 @@
     <ID>MaxLineLength:CanvasControlsBridge.kt$CanvasControlsBridge$applyTarget(hasSelection, { controller.setSelectionTextAlignment(intent.alignment) }, { controller.setTextAlignment(intent.alignment) })</ID>
     <ID>MaxLineLength:CanvasFormattingBar.kt$modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = LettaDimens.Space.xs, vertical = LettaDimens.Space.hair)</ID>
     <ID>MaxLineLength:CanvasGetLayoutRenderTest.kt$CanvasGetLayoutRenderTest$assertEquals(listOf(moved.x.toInt(), moved.y.toInt(), moved.width.toInt(), moved.height.toInt()), after.rows.single { it.id == "n-plan" }.frame)</ID>
-    <ID>MaxLineLength:CanvasGetLayoutRenderTest.kt$CanvasGetLayoutRenderTest$assertTrue(node.positionInRoot.x &gt;= -1f &amp;&amp; node.positionInRoot.y &gt;= -1f &amp;&amp; right &lt;= size.width + 1f &amp;&amp; bottom &lt;= size.height + 1f, "${row.id} clipped at $right,$bottom on ${size.width}x${size.height}")</ID>
+    <ID>MaxLineLength:CanvasGetLayoutRenderTest.kt$CanvasGetLayoutRenderTest$assertTrue(node.positionInRoot.x >= -1f &amp;&amp; node.positionInRoot.y >= -1f &amp;&amp; right &lt;= size.width + 1f &amp;&amp; bottom &lt;= size.height + 1f, "${row.id} clipped at $right,$bottom on ${size.width}x${size.height}")</ID>
     <ID>MaxLineLength:CanvasGetLayoutRenderTest.kt$CanvasGetLayoutRenderTest$json.parseToJsonElement(call(CanvasToolContract.GET_SCENE, JsonObject(emptyMap())).content()).jsonObject["scene_json"]!!.jsonPrimitiveContent()</ID>
     <ID>MaxLineLength:CanvasGetLayoutRenderTest.kt$CanvasGetLayoutRenderTest.Companion$"""{"version":2,"blocks":[{"id":"b1","type":{"typeId":"paragraph"},"content":{"kind":"text","version":1,"text":"%s","spans":[]}}]}"""</ID>
     <ID>MaxLineLength:CanvasHistoryDialog.kt$val spec = LettaAlertSpec("Revision History", LettaPaneButtons(confirm = LettaPaneButton("Close", onDismiss)), kind = LettaPaneKind.Modal)</ID>
@@ -196,8 +531,8 @@
     <ID>MaxLineLength:CanvasNoteAutoFitTest.kt$CanvasNoteAutoFitTest.Companion$"""{"id":"path","type":"Path","zIndex":0,"points":[],"strokeColor":"#000000ff","strokeWidth":2.0,"samples":["-20.0,10.0,2.0","40.0,30.0,2.0"]},"""</ID>
     <ID>MaxLineLength:CanvasNoteAutoFitTest.kt$CanvasNoteAutoFitTest.Companion$"""{"id":"rect","type":"Shape","zIndex":1,"points":["0.0,200.0","50.0,220.0","120.0,260.0"],"strokeColor":"#000000ff","strokeWidth":1.0,"shapeType":"RECTANGLE"},"""</ID>
     <ID>MaxLineLength:CanvasNoteAutoFitTest.kt$CanvasNoteAutoFitTest.Companion$"""{"id":"text","type":"Text","zIndex":4,"points":[],"strokeColor":"#000000ff","strokeWidth":1.0,"text":"Hello","textTopLeft":"600.0,50.0","wrapWidth":200.0,"fontSize":20.0},"""</ID>
-    <ID>MaxLineLength:CanvasNoteAutoFitUiTest.kt$CanvasNoteAutoFitUiTest$assertTrue(line.top &gt;= card.top - 0.5f, "'$text' at $line starts above note $id's card $card; ${nodes.size} nodes: ${nodes.map { it.unclipped().toString() + " " + it.config }}")</ID>
-    <ID>MaxLineLength:CanvasNoteAutoFitUiTest.kt$CanvasNoteAutoFitUiTest$println(report.joinToString("\n") { (case, measured, _) -&gt; "reserve-gate ${case.name}: rendered=$measured reserve=${case.reserve}" })</ID>
+    <ID>MaxLineLength:CanvasNoteAutoFitUiTest.kt$CanvasNoteAutoFitUiTest$assertTrue(line.top >= card.top - 0.5f, "'$text' at $line starts above note $id's card $card; ${nodes.size} nodes: ${nodes.map { it.unclipped().toString() + " " + it.config }}")</ID>
+    <ID>MaxLineLength:CanvasNoteAutoFitUiTest.kt$CanvasNoteAutoFitUiTest$println(report.joinToString("\n") { (case, measured, _) -> "reserve-gate ${case.name}: rendered=$measured reserve=${case.reserve}" })</ID>
     <ID>MaxLineLength:CanvasNoteAutoFitUiTest.kt$CanvasNoteAutoFitUiTest$private</ID>
     <ID>MaxLineLength:CanvasNoteAutoFitUiTest.kt$CanvasNoteAutoFitUiTest$private fun Rect.round(): Rect</ID>
     <ID>MaxLineLength:CanvasNoteAutoFitUiTest.kt$CanvasNoteAutoFitUiTest$session.put(FitNote("a", CanvasNoteAutoFitFixtures.shoppingList, CanvasDocumentFrame(80f, 80f, 320f, 150f), CanvasGeometryOwner.AUTO))</ID>
@@ -214,18 +549,18 @@
     <ID>MaxLineLength:CanvasNoteEditorPanel.kt$Box</ID>
     <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$CanvasSession.create(store = InMemoryCanvasDocumentStore(), options = CanvasCreateOptions(title = "World Units", initialSceneJson = ""))</ID>
     <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$assertTrue(kotlin.math.abs(box.width - reference.width) &lt;= 2 &amp;&amp; kotlin.math.abs(box.height - reference.height) &lt;= 2, "at $display the text inks $box, on a desktop $reference")</ID>
-    <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$assertTrue(reserve &gt; com.letta.mobile.data.canvas.compose.CanvasComposeReserve.reserveDocument(flat, 320f), "the reserve reads the indentation")</ID>
+    <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$assertTrue(reserve > com.letta.mobile.data.canvas.compose.CanvasComposeReserve.reserveDocument(flat, 320f), "the reserve reads the indentation")</ID>
     <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$println(cases.indices.joinToString("\n") { "reserve-gate@$phone ${cases[it].name}: rendered=${onPhone[it].first} reserve=${cases[it].reserve}" })</ID>
     <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$session</ID>
     <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$session.put(WorldNote("auto", CanvasNoteAutoFitFixtures.mealPlan, CanvasDocumentFrame(40f, 40f, 320f, 4000f), CanvasGeometryOwner.AUTO))</ID>
     <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$session.put(WorldNote("explicit", CanvasNoteAutoFitFixtures.shoppingList, CanvasDocumentFrame(400f, 40f, 300f, 260f), CanvasGeometryOwner.EXPLICIT))</ID>
     <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$session.put(WorldNote("frameless", CanvasNoteAutoFitFixtures.document(B("heading", "Errands", level = 2), B("paragraph", "Post office, then the bank."))))</ID>
     <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$session.put(WorldNote("n", CanvasNoteAutoFitFixtures.document(B("paragraph", "Pack")), CanvasDocumentFrame(80f, 80f, 320f, 400f), CanvasGeometryOwner.AUTO))</ID>
-    <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$showNotes(session, Display(2.75f, 1f), viewport = viewport, active = active, probe = { id -&gt; compositions[id] = (compositions[id] ?: 0) + 1 })</ID>
+    <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$showNotes(session, Display(2.75f, 1f), viewport = viewport, active = active, probe = { id -> compositions[id] = (compositions[id] ?: 0) + 1 })</ID>
     <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$val</ID>
-    <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$val flat = """{"version":2,"blocks":[${levels.mapIndexed { i, _ -&gt; block("f$i", if (i % 2 == 0) "bullet_list" else "todo", 0) }.joinToString(",")}]}"""</ID>
-    <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$val indented = """{"version":2,"blocks":[${levels.mapIndexed { i, l -&gt; block("i$i", if (i % 2 == 0) "bullet_list" else "todo", l) }.joinToString(",")}]}"""</ID>
-    <ID>MaxLineLength:CanvasNotesLayer.kt$val onMove: (Offset) -&gt; Unit = if (groupDrag != null) groupDrag else { delta -&gt; frame = frame.copy(x = frame.x + delta.x, y = frame.y + delta.y) }</ID>
+    <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$val flat = """{"version":2,"blocks":[${levels.mapIndexed { i, _ -> block("f$i", if (i % 2 == 0) "bullet_list" else "todo", 0) }.joinToString(",")}]}"""</ID>
+    <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$val indented = """{"version":2,"blocks":[${levels.mapIndexed { i, l -> block("i$i", if (i % 2 == 0) "bullet_list" else "todo", l) }.joinToString(",")}]}"""</ID>
+    <ID>MaxLineLength:CanvasNotesLayer.kt$val onMove: (Offset) -> Unit = if (groupDrag != null) groupDrag else { delta -> frame = frame.copy(x = frame.x + delta.x, y = frame.y + delta.y) }</ID>
     <ID>MaxLineLength:CanvasPenInput.kt$CanvasPenRegistry$private</ID>
     <ID>MaxLineLength:CanvasPluginLayer.kt$state = PluginHostState(selected = element.id == selection.selectedId, eraseMode = selection.eraseMode, onSelect = select.select)</ID>
     <ID>MaxLineLength:CanvasPluginLayerUiTest.kt$CanvasPluginLayerUiTest$PluginCardFixtures.element("broken-props", props = JsonObject(mapOf("status" to JsonPrimitive(42), "progress" to JsonPrimitive("lots"))))</ID>
@@ -234,22 +569,22 @@
     <ID>MaxLineLength:CanvasPluginLayerUiTest.kt$CanvasPluginLayerUiTest$assertEquals("Nightly render, plugin element", card.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.single())</ID>
     <ID>MaxLineLength:CanvasPluginLayerUiTest.kt$CanvasPluginLayerUiTest$assertEquals(listOf(null, null, null, null, null, null, null), listOf(move.elementType, move.v, move.ref, move.props, move.snapshot, move.fallback, move.meta))</ID>
     <ID>MaxLineLength:CanvasPluginLayerUiTest.kt$CanvasPluginLayerUiTest$assertNull(onNodeWithTag(CanvasPluginTestTags.card("pe-report")).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions))</ID>
-    <ID>MaxLineLength:CanvasPluginLayerUiTest.kt$CanvasPluginLayerUiTest$selection = PluginBoardSelection(host.selected.value, onSelect = { id -&gt; if (vp.scale &gt; 0f) host.selected.value = id })</ID>
+    <ID>MaxLineLength:CanvasPluginLayerUiTest.kt$CanvasPluginLayerUiTest$selection = PluginBoardSelection(host.selected.value, onSelect = { id -> if (vp.scale > 0f) host.selected.value = id })</ID>
     <ID>MaxLineLength:CanvasPluginLayerUiTest.kt$CanvasPluginLayerUiTest$val actions = onNodeWithTag(CanvasPluginTestTags.card("pe-frame")).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions)</ID>
     <ID>MaxLineLength:CanvasPluginLayerUiTest.kt$CanvasPluginLayerUiTest$waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(CanvasPluginTestTags.placeholder("broken-snapshot")).fetchSemanticsNodes().isNotEmpty() }</ID>
     <ID>MaxLineLength:CanvasPluginLayerUiTest.kt$CanvasPluginLayerUiTest$waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(CanvasPluginTestTags.snapshot("pe-render")).fetchSemanticsNodes().isNotEmpty() }</ID>
     <ID>MaxLineLength:CanvasPluginSnapshotTest.kt$CanvasPluginSnapshotTest$waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(CanvasPluginTestTags.snapshot("pe-render")).fetchSemanticsNodes().isNotEmpty() }</ID>
-    <ID>MaxLineLength:CanvasPropertyControl.kt$ColorTarget.TEXT -&gt; if (shapeText != null) shapeText.onColor(color) else textOwner?.onStyle(style.copy(textColor = color.toHex()))</ID>
+    <ID>MaxLineLength:CanvasPropertyControl.kt$ColorTarget.TEXT -> if (shapeText != null) shapeText.onColor(color) else textOwner?.onStyle(style.copy(textColor = color.toHex()))</ID>
     <ID>MaxLineLength:CanvasPropertyControl.kt$IconButton</ID>
     <ID>MaxLineLength:CanvasPropertyControl.kt$Toggle("Align start", Lucide.AlignLeft, selected = (style.align ?: "start") == "start") { note.onStyle(style.copy(align = "start")) }</ID>
     <ID>MaxLineLength:CanvasPropertyControl.kt$if (color.alpha == 0f) Icon(Lucide.Ban, contentDescription = null, modifier = Modifier.size(LettaDimens.Control.iconSm), tint = MaterialTheme.colorScheme.outline)</ID>
-    <ID>MaxLineLength:CanvasSelectionBar.kt$io.ak1.drawbox.domain.model.TextAlignment.CENTER -&gt; Lucide.AlignCenter to io.ak1.drawbox.domain.model.TextAlignment.RIGHT</ID>
+    <ID>MaxLineLength:CanvasSelectionBar.kt$io.ak1.drawbox.domain.model.TextAlignment.CENTER -> Lucide.AlignCenter to io.ak1.drawbox.domain.model.TextAlignment.RIGHT</ID>
     <ID>MaxLineLength:CanvasSelectionBar.kt$modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs)</ID>
     <ID>MaxLineLength:CanvasStorageFaultBanner.kt$internal</ID>
     <ID>MaxLineLength:CanvasSyncStatus.kt$color = if (inBar) androidx.compose.ui.graphics.Color.Transparent else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f)</ID>
     <ID>MaxLineLength:CanvasTableBlock.kt$.</ID>
     <ID>MaxLineLength:CanvasTableBlock.kt$TableBlockRenderer$Column</ID>
-    <ID>MaxLineLength:CanvasTableBlock.kt$TableBlockRenderer$if ((rows.firstOrNull()?.size ?: 0) &gt; 1) SmallAction(Lucide.Minus, "Remove table column") { write(rows.map { it.dropLast(1) }) }</ID>
+    <ID>MaxLineLength:CanvasTableBlock.kt$TableBlockRenderer$if ((rows.firstOrNull()?.size ?: 0) > 1) SmallAction(Lucide.Minus, "Remove table column") { write(rows.map { it.dropLast(1) }) }</ID>
     <ID>MaxLineLength:CanvasViewportFitTest.kt$CanvasViewportFitTest.Companion$"""{"id":"arrow","type":"Shape","zIndex":3,"points":["300.0,0.0","500.0,0.0"],"strokeColor":"#000000ff","strokeWidth":1.0,"shapeType":"ARROW","bend":"0.0,-80.0"},"""</ID>
     <ID>MaxLineLength:CanvasViewportFitTest.kt$CanvasViewportFitTest.Companion$"""{"id":"circle","type":"Shape","zIndex":2,"points":["100.0,100.0","160.0,180.0"],"strokeColor":"#000000ff","strokeWidth":1.0,"shapeType":"CIRCLE"},"""</ID>
     <ID>MaxLineLength:CanvasViewportFitTest.kt$CanvasViewportFitTest.Companion$"""{"id":"image","type":"Image","zIndex":5,"points":["900.0,400.0","1000.0,500.0"],"strokeColor":"#000000ff","strokeWidth":1.0,"intrinsicWidth":100.0,"intrinsicHeight":100.0}"""</ID>
@@ -267,7 +602,7 @@
     <ID>MaxLineLength:ChatComposerPanelUiTest.kt$ChatComposerPanelUiTest$ChatModelOption(handle = "openai/a", label = "Model A", provider = "OpenAI", reasoningEfforts = persistentListOf("low", "high"))</ID>
     <ID>MaxLineLength:ChatRowApprovalDetailsUiTest.kt$ChatRowApprovalDetailsUiTest$toolCalls = listOf(UiToolCall(name = "Edit", arguments = """{"file_path":"/repo/a.txt"}""", result = null, toolCallId = "call-edit"))</ID>
     <ID>MaxLineLength:ChatRowApprovals.kt$return</ID>
-    <ID>MaxLineLength:ChatRowApprovals.kt$val answer: (ChatApprovalAnswer) -&gt; Unit = if (stepper != null &amp;&amp; steps?.stepping == true) stepper::decide else callbacks.actions::submitApproval</ID>
+    <ID>MaxLineLength:ChatRowApprovals.kt$val answer: (ChatApprovalAnswer) -> Unit = if (stepper != null &amp;&amp; steps?.stepping == true) stepper::decide else callbacks.actions::submitApproval</ID>
     <ID>MaxLineLength:ChatRowBranchActionsUiTest.kt$ChatRowBranchActionsUiTest$setContent { MaterialTheme { RenderRow(single(reply), rowContext(capabilities = branching), rowCallbacks(RecordingChatActions())) } }</ID>
     <ID>MaxLineLength:ChatRowCanvasArtifactUiTest.kt$ChatRowCanvasArtifactUiTest$MaterialTheme { RenderRow(single(narration(published)), callbacks = rowCallbacks(host = ChatSurfaceHost(openCanvas = { opened++ }))) }</ID>
     <ID>MaxLineLength:ChatRowCanvasArtifactUiTest.kt$ChatRowCanvasArtifactUiTest$setContent { MaterialTheme { RenderRow(ChatRenderItem.RunBlock("run-1", listOf(call to GroupPosition.First, other to GroupPosition.Last))) } }</ID>
@@ -289,45 +624,36 @@
     <ID>MaxLineLength:ChatRowReconcileNoJumpTest.kt$ChatRowReconcileNoJumpTest$UiMessage(id = "t", role = "assistant", content = "", timestamp = "2026-10-11T16:00:02Z", runId = "run-1", toolCalls = listOf(call("c1"), call("c2", "error")))</ID>
     <ID>MaxLineLength:ChatRowReconcileNoJumpTest.kt$ChatRowReconcileNoJumpTest$UiToolCall(name = "Bash", arguments = """{"command":"ls"}""", result = if (status == null) null else "ok", status = status, toolCallId = id)</ID>
     <ID>MaxLineLength:ChatRowReconcileNoJumpTest.kt$ChatRowReconcileNoJumpTest$private fun runOf(vararg messages: UiMessage)</ID>
-    <ID>MaxLineLength:ChatRowRunAlignmentUiTest.kt$ChatRowRunAlignmentUiTest$RenderRow(item, rowContext(itemState = renderState(collapsedRunIds = opened), newestMessageId = newest, toolDetails = details))</ID>
     <ID>MaxLineLength:ChatRowRunAlignmentUiTest.kt$ChatRowRunAlignmentUiTest$UiMessage(id = "a", role = "assistant", content = "", timestamp = "2026-07-19T12:00:00Z", runId = "run-1", toolCalls = listOf(call("c1"), call("c2")))</ID>
-    <ID>MaxLineLength:ChatRowRunAlignmentUiTest.kt$ChatRowRunAlignmentUiTest$assertEquals(0, onAllNodesWithContentDescription("command details", substring = true).fetchSemanticsNodes().size, "$details @ $width")</ID>
-    <ID>MaxLineLength:ChatRowRunAlignmentUiTest.kt$ChatRowRunAlignmentUiTest$assertTrue(abs(tools.left - label.left) &lt; TOLERANCE_PX, "the tool step is not under the summary's label ($details @ $width)")</ID>
     <ID>MaxLineLength:ChatRowRunBlockSummaryUiTest.kt$ChatRowRunBlockSummaryUiTest$UiMessage(id = "r", role = "assistant", content = "Thinking it through.", timestamp = "2026-10-11T16:00:00Z", runId = RUN_ID, isReasoning = true)</ID>
     <ID>MaxLineLength:ChatRowRunBlockSummaryUiTest.kt$ChatRowRunBlockSummaryUiTest$UiMessage(id = "t", role = "assistant", content = "", timestamp = "2026-10-11T16:00:02Z", runId = RUN_ID, toolCalls = listOf(call("c1"), call("c2")))</ID>
     <ID>MaxLineLength:ChatRowRunBlockSummaryUiTest.kt$ChatRowRunBlockSummaryUiTest$UiToolCall(name = "Bash", arguments = """{"command":"ls"}""", result = if (status == null) null else "ok", status = status, toolCallId = id)</ID>
-    <ID>MaxLineLength:ChatRowRunBlockSummaryUiTest.kt$ChatRowRunBlockSummaryUiTest$private</ID>
     <ID>MaxLineLength:ChatRowRunBlockSummaryUiTest.kt$ChatRowRunBlockSummaryUiTest$private fun runOf(vararg messages: UiMessage)</ID>
     <ID>MaxLineLength:ChatRowRunSettleGlitchTest.kt$ChatRowRunSettleGlitchTest$UiMessage(id = "a", role = "assistant", content = "", timestamp = "2026-07-19T12:00:00Z", runId = "run-1", toolCalls = listOf(call("c1"), call("c2")))</ID>
-    <ID>MaxLineLength:ChatRowRunSettleGlitchTest.kt$ChatRowRunSettleGlitchTest$assertEquals(activeHeight, settledFromCold, "a settled run is not the working run's shape (active=$activeHeight, settled=$settledFromCold)")</ID>
     <ID>MaxLineLength:ChatRowRunStep.kt$RunStepDisclosureLabels.Companion$val</ID>
-    <ID>MaxLineLength:ChatRowRunStep.kt$RunSummaryTone.Attention -&gt; Icon(LettaIcons.Warning, contentDescription = null, modifier = glyph, tint = MaterialTheme.colorScheme.secondary)</ID>
-    <ID>MaxLineLength:ChatRowRunStep.kt$RunSummaryTone.Done -&gt; Icon(LettaIcons.Check, contentDescription = null, modifier = glyph, tint = MaterialTheme.colorScheme.onSurfaceVariant)</ID>
-    <ID>MaxLineLength:ChatRowRunStep.kt$RunSummaryTone.Failed -&gt; Icon(LettaIcons.Error, contentDescription = null, modifier = glyph, tint = MaterialTheme.colorScheme.error)</ID>
-    <ID>MaxLineLength:ChatRowRunStep.kt$val states = remember(toolCalls, calls.approvals) { toolCalls.map { call -&gt; call.runState(calls.approvals.requestFor(call), toolCalls) } }</ID>
-    <ID>MaxLineLength:ChatRowRunStepPrimitivesUiTest.kt$ChatRowRunStepPrimitivesUiTest$RenderRow(item, rowContext(itemState = renderState(collapsedRunIds = setOf(RUN_ID)), newestMessageId = "a", toolDetails = details))</ID>
+    <ID>MaxLineLength:ChatRowRunStep.kt$RunSummaryTone.Attention -> Icon(LettaIcons.Warning, contentDescription = null, modifier = glyph, tint = MaterialTheme.colorScheme.secondary)</ID>
+    <ID>MaxLineLength:ChatRowRunStep.kt$RunSummaryTone.Done -> Icon(LettaIcons.Check, contentDescription = null, modifier = glyph, tint = MaterialTheme.colorScheme.onSurfaceVariant)</ID>
+    <ID>MaxLineLength:ChatRowRunStep.kt$RunSummaryTone.Failed -> Icon(LettaIcons.Error, contentDescription = null, modifier = glyph, tint = MaterialTheme.colorScheme.error)</ID>
+    <ID>MaxLineLength:ChatRowRunStep.kt$val states = remember(toolCalls, calls.approvals) { toolCalls.map { call -> call.runState(calls.approvals.requestFor(call), toolCalls) } }</ID>
     <ID>MaxLineLength:ChatRowRunStepPrimitivesUiTest.kt$ChatRowRunStepPrimitivesUiTest$UiMessage(id = "t", role = "assistant", content = "", timestamp = "2026-10-11T16:00:02Z", runId = RUN_ID, toolCalls = calls.toList())</ID>
-    <ID>MaxLineLength:ChatSurface.kt$head = frame.dock?.let { touchHeadContent(frame, it, TouchHeadInputs(touchInputPending(frame, turn.pendingApproval), bubble)) { turn } }</ID>
     <ID>MaxLineLength:ChatSurfaceContinuityTest.kt$ChatSurfaceContinuityTest$val seat = assertNotNull(shell.transport.seat(MascotTransport.SeatKey(ChatSurfaceFlickerRig.AGENT, MascotStage.COMPOSER_COMPANION)))</ID>
     <ID>MaxLineLength:ChatSurfaceFlickerRig.kt$ChatSurfaceFlickerRig$appendLine("canvas $canvas, timeline $timeline, composer $composer, mascot scene $mascotScene, seat registrations $seatRegistrations")</ID>
     <ID>MaxLineLength:ChatSurfaceFlickerRig.kt$ChatSurfaceFlickerRig$f.label</ID>
     <ID>MaxLineLength:ChatSurfacePhoneSnapshotTest.kt$ChatSurfacePhoneSnapshotTest$Shot(PhoneScenes.canvasReplyPopup.copy(id = "phone-morph", presentation = ChatSurfacePresentation.ChatFirst), morphMillis = MID_MORPH_MILLIS)</ID>
     <ID>MaxLineLength:ChatSurfaceSnapshotTest.kt$ChatSurfaceSnapshotTest$UiToolCall(name = "canvas_add_element", arguments = "{\"kind\":\"checklist\"}", result = "ok", status = "success", toolCallId = "t1")</ID>
-    <ID>MaxLineLength:ChatSurfaceStability.kt$return forwardIfSet&lt;(CanvasArtifactReceipt) -&gt; Unit&gt;(current.value.showOnCanvas) { { receipt -&gt; current.value.showOnCanvas?.invoke(receipt) } }</ID>
-    <ID>MaxLineLength:ChatSurfaceUiTest.kt$ChatSurfaceUiTest$ChatSurface(port = port, presentation = presentation, onIntent = {}, host = ChatSurfaceHost(), canvas = { _ -&gt; Text("CANVAS") })</ID>
+    <ID>MaxLineLength:ChatSurfaceStability.kt$return forwardIfSet&lt;(CanvasArtifactReceipt) -> Unit>(current.value.showOnCanvas) { { receipt -> current.value.showOnCanvas?.invoke(receipt) } }</ID>
+    <ID>MaxLineLength:ChatSurfaceUiTest.kt$ChatSurfaceUiTest$ChatSurface(port = port, presentation = presentation, onIntent = {}, host = ChatSurfaceHost(), canvas = { _ -> Text("CANVAS") })</ID>
     <ID>MaxLineLength:ChatTimelineLogicTest.kt$ChatTimelineLogicTest$ChatRenderItem.Single(UiMessage(id = id, role = "assistant", content = "body", timestamp = "2026-09-12T10:00:00Z"), GroupPosition.None)</ID>
     <ID>MaxLineLength:ChatTimelineUiTest.kt$ChatTimelineUiTest$assertTrue(oldest.top.value - list.top.value &lt; SHORT_CHAT_TOP_SLACK_DP, "the short chat starts at the top, not on the composer: $oldest in $list")</ID>
     <ID>MaxLineLength:CollapsedDockUiTest.kt$CollapsedDockUiTest$val answer = UiMessage(id = "a2", role = "assistant", content = "Island added.", timestamp = "2026-09-30T18:03:05Z", runId = "run-2")</ID>
     <ID>MaxLineLength:CommandPalettePane.kt$internal</ID>
     <ID>MaxLineLength:CommandPalettePane.kt$val</ID>
-    <ID>MaxLineLength:CommandPalettePane.kt$val groups = sections.map { section -&gt; PickerSection(section.title, section.title, section.rows.map { it.toPickerItem(section.title) }) }</ID>
-    <ID>MaxLineLength:CommandPalettePane.kt$val unified = rememberUnifiedSearchSections(UnifiedSearchQuery(query, filterToAgent = false, surface = UnifiedSearchSurface.Palette), sources)</ID>
-    <ID>MaxLineLength:CommandPalettePaneTest.kt$CommandPalettePaneTest$listOf(MessageSearchHit("c1", "a1", "m1", "Ask Emmanuel about the ${query.text} release")).takeIf { query.text == "emmanuel" }.orEmpty()</ID>
+    <ID>MaxLineLength:CommandPalettePane.kt$val groups = sections.map { section -> PickerSection(section.title, section.title, section.rows.map { it.toPickerItem(section.title) }) }</ID>
     <ID>MaxLineLength:ComposerAgentMentionUiTest.kt$ComposerAgentMentionUiTest$setContent { MaterialTheme { ChatComposerPanel(ComposerInputs(composer = composer("plain text"), actions = RecordingChatActions())) } }</ID>
     <ID>MaxLineLength:ComposerThinkingPlacementTest.kt$ComposerThinkingPlacementTest$messages = persistentListOf(UiMessage(id = "u1", role = "user", content = "update the changelog", timestamp = "2026-10-11T16:06:00Z"))</ID>
     <ID>MaxLineLength:ContextLimitSliderUiTest.kt$ContextLimitSliderUiTest$AgentContextCardInputs("opus", null, ContextMeter.of(112_800, 1_000_000), true, null, compacting = false, turnRunning = false)</ID>
     <ID>MaxLineLength:ContextLimitStrings.kt$ContextLimitStrings$"Below the ${usedTokens?.let(::formatContextTokens).orEmpty()} already in context: compact first, or the next turn compacts to fit"</ID>
-    <ID>MaxLineLength:ConversationsPage.kt$menu = { model, row -&gt; shellConversationMenu(model, conversationRowActions(model, panel), ui, row) + actions.rowMenu(model) }</ID>
+    <ID>MaxLineLength:ConversationsPage.kt$menu = { model, row -> shellConversationMenu(model, conversationRowActions(model, panel), ui, row) + actions.rowMenu(model) }</ID>
     <ID>MaxLineLength:ConversationsPage.kt$selection = RosterSelection(isSelected = ShellConversationRowModel::selected, onSelect = { panel.onConversationSelected(it.id) })</ID>
     <ID>MaxLineLength:DockedReplyTurnTest.kt$DockedReplyTurnTest$val newestFirst = listOf(item("a2", "assistant"), item("a1", "assistant"), item("u2", "user"), item("a0", "assistant"), item("u1", "user"))</ID>
     <ID>MaxLineLength:DreamingPanel.kt$Button</ID>
@@ -339,24 +665,14 @@
     <ID>MaxLineLength:DreamingSettingsSection.kt$IconButton</ID>
     <ID>MaxLineLength:DreamingSettingsSection.kt$TextButton</ID>
     <ID>MaxLineLength:DreamingSettingsSection.kt$state.error?.let { Text(DreamingStrings.failure(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }</ID>
-    <ID>MaxLineLength:DreamingStrings.kt$DreamingStrings$DreamUnsupportedReason.HostNeedsUpdate -&gt; "This Iroh host is too old for dreaming controls. Update the host (meridian-iroh-wrapper)."</ID>
-    <ID>MaxLineLength:DreamingStrings.kt$DreamingStrings$DreamUnsupportedReason.NoConnection -&gt; "Dreaming needs a connection to letta-code: the bundled local runtime, an App Server, or an Iroh host."</ID>
-    <ID>MaxLineLength:HomeCompactDashboard.kt$if (page.offers(HomeShortcut.RUNS)) page.navigation.onOpenShortcut(HomeShortcut.RUNS) else page.navigation.onOpenAgent(running.first().agentId)</ID>
-    <ID>MaxLineLength:HomeCompactDashboard.kt$leadingIcon = { Icon(item.shortcut.icon, contentDescription = null, modifier = Modifier.size(LettaDimens.Control.iconSm)) }</ID>
-    <ID>MaxLineLength:HomeConnectionPanel.kt$is ChatScreenStatus.NoConversations -&gt; "Ask a question, paste an error, or point me at a repo. I can read code, run tools, and help you ship."</ID>
-    <ID>MaxLineLength:HomeFleetSection.kt$FleetCell(agent.conversationCount.toString(), Modifier.width(CountWidth), strong = agent.conversationCount &gt; 0, align = TextAlign.End)</ID>
+    <ID>MaxLineLength:DreamingStrings.kt$DreamingStrings$DreamUnsupportedReason.HostNeedsUpdate -> "This Iroh host is too old for dreaming controls. Update the host (meridian-iroh-wrapper)."</ID>
+    <ID>MaxLineLength:DreamingStrings.kt$DreamingStrings$DreamUnsupportedReason.NoConnection -> "Dreaming needs a connection to letta-code: the bundled local runtime, an App Server, or an Iroh host."</ID>
+    <ID>MaxLineLength:HomeConnectionPanel.kt$is ChatScreenStatus.NoConversations -> "Ask a question, paste an error, or point me at a repo. I can read code, run tools, and help you ship."</ID>
+    <ID>MaxLineLength:HomeFleetSection.kt$FleetCell(agent.conversationCount.toString(), Modifier.width(CountWidth), strong = agent.conversationCount > 0, align = TextAlign.End)</ID>
     <ID>MaxLineLength:HomeFleetSection.kt$Text("${agent.modelLabel} · ${agent.conversationCount} chats", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)</ID>
     <ID>MaxLineLength:HomeFleetSection.kt$color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = MUTED_ALPHA)</ID>
     <ID>MaxLineLength:HomeFleetSection.kt$horizontalArrangement = if (alignEnd) Arrangement.spacedBy(LettaDimens.Space.xs, Alignment.End) else Arrangement.spacedBy(LettaDimens.Space.xs)</ID>
     <ID>MaxLineLength:HomeFleetSection.kt$style = if (agent.nameIsIdFallback) MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace) else MaterialTheme.typography.bodyMedium</ID>
-    <ID>MaxLineLength:HomePageParts.kt$AgentAvatar(agentId = conversation.agentId, name = conversation.agentName, size = LettaDimens.Orb.sm, cornerRadius = LettaDimens.Radius.sm)</ID>
-    <ID>MaxLineLength:HomePageParts.kt$Text(caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = MUTED_ALPHA))</ID>
-    <ID>MaxLineLength:HomePageParts.kt$Text(conversation.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)</ID>
-    <ID>MaxLineLength:HomePageParts.kt$Text(secondary, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)</ID>
-    <ID>MaxLineLength:HomePageParts.kt$Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align, modifier = modifier)</ID>
-    <ID>MaxLineLength:HomePageParts.kt$Text(tile.label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)</ID>
-    <ID>MaxLineLength:HomePageParts.kt$Text(tile.value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)</ID>
-    <ID>MaxLineLength:HomePageParts.kt$val secondary = if (page.wide) conversation.preview else listOf(conversation.agentName, conversation.preview).filter { it.isNotBlank() }.joinToString(" · ")</ID>
     <ID>MaxLineLength:HomePageTest.kt$HomePageTest$val state = HomePageReducer.withPersistedAgentNames(baseState(pins = listOf(HomePinnedItem.agentKey("a-1"))), mapOf("a-1" to "Scout"))</ID>
     <ID>MaxLineLength:HomePinnedGrid.kt$AgentAvatar(agentId = agent.id, name = agent.name, size = LettaDimens.Control.iconButtonSm, cornerRadius = LettaDimens.Radius.sm)</ID>
     <ID>MaxLineLength:HomePinnedGrid.kt$Icon(tile.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(LettaDimens.Control.iconButtonSm))</ID>
@@ -371,10 +687,10 @@
     <ID>MaxLineLength:HomeSearchResults.kt$SearchSection("tools", "Tools", LettaIcons.Tool, search.tools.map { SearchHit(it.id.value, it.name, it.description) { nav.onOpenTool(it.id.value) } })</ID>
     <ID>MaxLineLength:HomeSearchResults.kt$Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = section.maxSecondaryLines, overflow = TextOverflow.Ellipsis)</ID>
     <ID>MaxLineLength:HomeSearchResults.kt$modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onToggle).padding(vertical = LettaDimens.Space.xs)</ID>
-    <ID>MaxLineLength:InspectorPaneTest.kt$InspectorPaneTest$setContent { Frame(WIDE, LettaHost.Pointer) { if (open) BackgroundTasksSidePane(subagents = emptyList&lt;SubagentEntry&gt;(), onClose = { open = false }) } }</ID>
+    <ID>MaxLineLength:InspectorPaneTest.kt$InspectorPaneTest$setContent { Frame(WIDE, LettaHost.Pointer) { if (open) BackgroundTasksSidePane(subagents = emptyList&lt;SubagentEntry>(), onClose = { open = false }) } }</ID>
     <ID>MaxLineLength:LettaCatalog.kt$.</ID>
     <ID>MaxLineLength:LettaCatalog.kt$Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)</ID>
-    <ID>MaxLineLength:LettaHost.kt$LettaHost$LettaPaneKind.Modal -&gt; if (input == LettaInput.Touch &amp;&amp; windowClass == PaneWindowClass.Compact) LettaPaneKind.Sheet else LettaPaneKind.Dialog</ID>
+    <ID>MaxLineLength:LettaHost.kt$LettaHost$LettaPaneKind.Modal -> if (input == LettaInput.Touch &amp;&amp; windowClass == PaneWindowClass.Compact) LettaPaneKind.Sheet else LettaPaneKind.Dialog</ID>
     <ID>MaxLineLength:LettaPaneDefaults.kt$modifier = Modifier.padding(start = LettaDimens.Space.xl, end = LettaDimens.Space.xl, top = LettaDimens.Space.lg, bottom = LettaDimens.Space.md)</ID>
     <ID>MaxLineLength:LettaPaneTest.kt$LettaPaneTest$LettaConfirmPane(request, onConfirm = { outcomes += "confirm"; shown = false }, onDismiss = { outcomes += "dismiss"; shown = false })</ID>
     <ID>MaxLineLength:LettaPaneTest.kt$LettaPaneTest$MaterialTheme { CompositionLocalProvider(LocalPaneWindowClass provides PaneWindowClass.Compact) { ProvideLettaHost(host, content) } }</ID>
@@ -383,16 +699,14 @@
     <ID>MaxLineLength:LettaPickerTest.kt$LettaPickerTest$callbacks = PickerCallbacks(onQuery = {}, onPick = { chosen = if (it.key in chosen) chosen - it.key else chosen + it.key })</ID>
     <ID>MaxLineLength:LettaPickerTest.kt$LettaPickerTest$spec = LettaPickerSpec(listOf(PickerSection("root", null, listOf(PickerItem("model", "model", "Model", drillIn = true)))))</ID>
     <ID>MaxLineLength:LettaRefreshableTest.kt$LettaRefreshableTest$LettaRefreshable</ID>
-    <ID>MaxLineLength:LettaSearchAnchoredField.kt$LettaSearchTriggerStyle.Icon -&gt; LettaSearchIconTrigger(active = query.isNotBlank(), label = config.placeholder) { expanded = true }</ID>
+    <ID>MaxLineLength:LettaSearchAnchoredField.kt$LettaSearchTriggerStyle.Icon -> LettaSearchIconTrigger(active = query.isNotBlank(), label = config.placeholder) { expanded = true }</ID>
     <ID>MaxLineLength:LettaSearchAnchoredFieldTest.kt$LettaSearchAnchoredFieldTest$config = LettaSearchConfig(placeholder = PLACEHOLDER, autoFocus = false, toggle = toggle, showResults = showResults)</ID>
     <ID>MaxLineLength:LettaTabStrip.kt$Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(LettaDimens.Control.icon), tint = MaterialTheme.colorScheme.onSurface)</ID>
     <ID>MaxLineLength:MascotLayerDragUiTest.kt$MascotLayerDragUiTest.Port$UiMessage(id = "a1", role = "assistant", content = "Here's an L-shaped plan.", timestamp = "2026-09-30T18:02:09Z", runId = "run-1")</ID>
     <ID>MaxLineLength:MascotPicker.kt$.</ID>
-    <ID>MaxLineLength:MascotPicker.kt$MascotShape.PILL -&gt; drawRoundRect(color, Offset(c.x - r, c.y - r * 0.68f), Size(2 * r, 2 * r * 0.68f), androidx.compose.ui.geometry.CornerRadius(r * 0.68f))</ID>
-    <ID>MaxLineLength:MascotPicker.kt$MascotShape.ROUNDED_SQUARE -&gt; drawRoundRect(color, Offset(c.x - r * 0.92f, c.y - r * 0.92f), Size(1.84f * r, 1.84f * r), androidx.compose.ui.geometry.CornerRadius(r * 0.16f))</ID>
+    <ID>MaxLineLength:MascotPicker.kt$MascotShape.PILL -> drawRoundRect(color, Offset(c.x - r, c.y - r * 0.68f), Size(2 * r, 2 * r * 0.68f), androidx.compose.ui.geometry.CornerRadius(r * 0.68f))</ID>
+    <ID>MaxLineLength:MascotPicker.kt$MascotShape.ROUNDED_SQUARE -> drawRoundRect(color, Offset(c.x - r * 0.92f, c.y - r * 0.92f), Size(1.84f * r, 1.84f * r), androidx.compose.ui.geometry.CornerRadius(r * 0.16f))</ID>
     <ID>MaxLineLength:MascotPicker.kt$drawRoundRect(color, Offset(c.x - r * 0.62f, c.y + r * 0.05f), Size(r * 1.5f, r * 0.58f), androidx.compose.ui.geometry.CornerRadius(r * 0.29f))</ID>
-    <ID>MaxLineLength:MascotPresenceTest.kt$MascotPresenceTest$val</ID>
-    <ID>MaxLineLength:MascotSeat.kt$is SeatPresence.InPlace -&gt; MascotInPlace(presence.mascot.agentId, presence.mascot.identity, size = size * overscale, live = live, onClick = onClick)</ID>
     <ID>MaxLineLength:MascotStillsTest.kt$MascotStillsTest$private</ID>
     <ID>MaxLineLength:MemfsPageEditor.kt$modifier = Modifier.fillMaxWidth().padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.xs).testTag(MemfsPageTags.CONFLICT)</ID>
     <ID>MaxLineLength:MemfsPageEditor.kt$tags = LettaConfirmTags(pane = MemfsPageTags.DISCARD_DIALOG, confirm = MemfsPageTags.DISCARD_CONFIRM, dismiss = MemfsPageTags.DISCARD_CANCEL)</ID>
@@ -401,7 +715,6 @@
     <ID>MaxLineLength:MemfsPageList.kt$Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)</ID>
     <ID>MaxLineLength:MemfsPageOverIrohTest.kt$MemfsPageOverIrohTest$"""{"relative_path":"system/human/communication_style.md","is_system":true,"content":"x","size":1}],"done":true,"success":true}]}"""</ID>
     <ID>MaxLineLength:MemfsPageTest.kt$MemfsPageTest$val patch = "diff --git a/system/persona.md b/system/persona.md\n--- a/system/persona.md\n+++ b/system/persona.md\n@@ -1 +1 @@\n-I like tea.\n+I like coffee."</ID>
-    <ID>MaxLineLength:MemoryNodeCard.kt$Text(detail.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)</ID>
     <ID>MaxLineLength:MessageMenu.kt$if (available.canCopy) add(LettaMenuItem(label = copy, icon = LettaIcons.Copy) { clipboard.setText(AnnotatedString(message.content)) })</ID>
     <ID>MaxLineLength:ModelControlStrings.kt$ModelControlStrings$const val CONNECT_ACCOUNT_SUBTITLE = "Use a subscription you already pay for. The host keeps the sign-in; every app on it can use the models."</ID>
     <ID>MaxLineLength:ModelControlUiFixtures.kt$ModelControlUiFixtures$model = LlmModel(id = handle, name = label, handle = handle, displayNameOverride = label, providerType = handle.substringBefore('/'))</ID>
@@ -435,7 +748,7 @@
     <ID>MaxLineLength:PairedDevicesList.kt$!confirming</ID>
     <ID>MaxLineLength:PairedDevicesList.kt$TextButton</ID>
     <ID>MaxLineLength:PairedDevicesList.kt$colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)</ID>
-    <ID>MaxLineLength:PairingScanScreen.kt$CameraSection(camera, onDecoded = { raw -&gt; if (state is PairingState.Idle) actions.onSubmit(raw) }, onPaste = { pasting = true })</ID>
+    <ID>MaxLineLength:PairingScanScreen.kt$CameraSection(camera, onDecoded = { raw -> if (state is PairingState.Idle) actions.onSubmit(raw) }, onPaste = { pasting = true })</ID>
     <ID>MaxLineLength:PairingScanScreen.kt$PasteSection(pasteOnly = pasteOnly, enabled = state.acceptsInput(), onSubmit = actions.onSubmit, onUseCamera = { pasting = false })</ID>
     <ID>MaxLineLength:PairingScanScreen.kt$Surface</ID>
     <ID>MaxLineLength:PairingSurfacesUiTest.kt$PairingSurfacesUiTest$MaterialTheme { PairingScanContent(PairingScan(PairingState.ConfirmHost(nodeId, 900_000), ScanCamera.Unavailable, Recorder().actions()), nowMs = 0) }</ID>
@@ -443,7 +756,7 @@
     <ID>MaxLineLength:PairingSurfacesUiTest.kt$PairingSurfacesUiTest$MaterialTheme { PairingStatusCard(PairingState.Failed(PairingError.HOST_UNREACHABLE, retryable = true), r.actions(), nowMs = 0) }</ID>
     <ID>MaxLineLength:PairingSurfacesUiTest.kt$PairingSurfacesUiTest$PairingScanContent(PairingScan(PairingState.Idle, ScanCamera(CameraAccess.NEEDS_RATIONALE, onRequestAccess = { requested++ }), Recorder().actions()), nowMs = 0)</ID>
     <ID>MaxLineLength:PairingSurfacesUiTest.kt$PairingSurfacesUiTest$PairingStatusCard(PairingState.Paired(PairedHost(nodeId, nodeId), alreadyPaired = false, deviceName = "Pixel 9"), r.actions(), nowMs = 0)</ID>
-    <ID>MaxLineLength:PairingSurfacesUiTest.kt$PairingSurfacesUiTest$redeemer = { invite, _ -&gt; dials++; RedeemOutcome.Paired(PairedHost(invite.nodeId, "${invite.nodeId}@h:1"), alreadyPaired = false) }</ID>
+    <ID>MaxLineLength:PairingSurfacesUiTest.kt$PairingSurfacesUiTest$redeemer = { invite, _ -> dials++; RedeemOutcome.Paired(PairedHost(invite.nodeId, "${invite.nodeId}@h:1"), alreadyPaired = false) }</ID>
     <ID>MaxLineLength:PairingSurfacesUiTest.kt$PairingSurfacesUiTest$setContent { MaterialTheme { PairingScanContent(PairingScan(PairingState.Idle, ScanCamera.Unavailable, Recorder().actions()), nowMs = 0) } }</ID>
     <ID>MaxLineLength:PluginCardFixtures.kt$PluginCardFixtures$fallback = com.letta.mobile.data.canvas.plugin.CanvasPluginFallback(title = "Card $id", subtitle = "Example", icon = "box", openUrl = "https://example.test/$id")</ID>
     <ID>MaxLineLength:PluginCardFixtures.kt$PluginCardFixtures$if (card.snapshot == "image" &amp;&amp; snapshot != null) card.copy(element = card.element.copy(snapshot = snapshot.copy(assetRef = picture.ref))) else card</ID>
@@ -464,7 +777,6 @@
     <ID>MaxLineLength:PluginsPageParts.kt$modifier = Modifier.testTag(PluginsPageTags.fault(id)).semantics(mergeDescendants = true) { contentDescription = "$FAULT: $reason" }</ID>
     <ID>MaxLineLength:PluginsPageTest.kt$PluginsPageTest$listOf("canvas:place", "assets:write", "ui:pages", "pages/chart.html").forEach { onNodeWithText(it).performScrollTo().assertExists() }</ID>
     <ID>MaxLineLength:PointerHost.jvm.kt$Column</ID>
-    <ID>MaxLineLength:PointerHost.jvm.kt$modifier = Modifier.padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.sm).widthIn(max = LettaDimens.Pane.sidePanelWidth)</ID>
     <ID>MaxLineLength:ProjectsPage.kt$Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))</ID>
     <ID>MaxLineLength:ProjectsPage.kt$private const val UNAVAILABLE_BODY = "Projects come from a VibeSync host relayed over Iroh. This backend has none: connect to an Iroh host to see its projects."</ID>
     <ID>MaxLineLength:ProjectsPageDetail.kt$LettaPane</ID>
@@ -479,53 +791,44 @@
     <ID>MaxLineLength:ProviderConnectDialog.kt$val spec = LettaAlertSpec("Connect ${form.provider.displayName}", buttons, kind = LettaPaneKind.Dialog, icon = form.provider.logoOrNull())</ID>
     <ID>MaxLineLength:ProviderManagementPane.kt$ProviderHeaderRow(section, expanded = expanded, inAppSignIn = actions.canSignIn, onClick = { actions.onToggleExpanded(section.key) })</ID>
     <ID>MaxLineLength:ProviderManagementPane.kt$item("empty") { LettaEmptyHint(if (state.error == null) "No providers reported by the host yet" else "Nothing to show") }</ID>
-    <ID>MaxLineLength:ProviderSettingsPages.kt$Icon(LettaIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(LettaDimens.Control.iconSm))</ID>
     <ID>MaxLineLength:ProviderSettingsPages.kt$Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier, content = inner)</ID>
     <ID>MaxLineLength:ProviderSettingsPages.kt$modifier = Modifier.testTag("${if (connected) ProviderSettingsTags.EDIT_PREFIX else ProviderSettingsTags.ADD_PREFIX}${provider.id}")</ID>
     <ID>MaxLineLength:ProviderSignInDialog.kt$LettaPaneButton(ModelControlStrings.SIGN_IN_CONNECT, actions.onSubmitCode, enabled = state.canSubmit, testTag = ProviderSignInTags.SUBMIT)</ID>
-    <ID>MaxLineLength:ProviderSignInDialog.kt$is ProviderSignInState.Failed -&gt; LettaPaneButton(ModelControlStrings.SIGN_IN_TRY_AGAIN, actions.onRetry, testTag = ProviderSignInTags.RETRY)</ID>
+    <ID>MaxLineLength:ProviderSignInDialog.kt$is ProviderSignInState.Failed -> LettaPaneButton(ModelControlStrings.SIGN_IN_TRY_AGAIN, actions.onRetry, testTag = ProviderSignInTags.RETRY)</ID>
     <ID>MaxLineLength:ReasoningEffortSliderUiTest.kt$ReasoningEffortSliderUiTest$ModelPickerGroup("anthropic", "Anthropic", listOf(entry("opus", tiers, selected = true), entry("fable-5", emptyList(), false)))</ID>
     <ID>MaxLineLength:ReasoningEffortSliderUiTest.kt$ReasoningEffortSliderUiTest$actions = ModelPickerActions(onSelect = {}, onQueryChange = {}, onToggleGroup = {}, onRefresh = {}, onEditModels = null)</ID>
     <ID>MaxLineLength:RecordingChatActions.kt$RecordingChatActions$approvals += Approval(answer.requestId, answer.toolCallIds, answer.approve, answer.reason, answer.selectedSuggestionIds, answer.suggestionBinding)</ID>
     <ID>MaxLineLength:RefreshButtonGuardTest.kt$RefreshButtonGuardTest.Companion$private val REFRESH_GLYPH = Regex("""LettaIcons\.Refresh\b|Icons\.\w+\.Refresh\b|import androidx\.compose\.material\.icons\.\w+\.Refresh\b""")</ID>
-    <ID>MaxLineLength:RosterDrag.kt$RosterDrag$val neighbour = (shown.lines.getOrNull(line + direction) as? RosterLine.Row&lt;*&gt;)?.takeIf { it.sectionKey == row.sectionKey } ?: return null</ID>
-    <ID>MaxLineLength:RosterListTest.kt$RosterListTest$actions = RosterActions(rename = RosterRename(titleOf = Fruit::name, onRename = { item, title -&gt; renames += item.id to title }))</ID>
-    <ID>MaxLineLength:RosterListTest.kt$RosterListTest$listOf(RosterSection("a", listOf(banana), title = "A"), RosterSection("b", emptyList&lt;Fruit&gt;(), title = "B", emptyHint = "None"))</ID>
+    <ID>MaxLineLength:RosterDrag.kt$RosterDrag$val neighbour = (shown.lines.getOrNull(line + direction) as? RosterLine.Row&lt;*>)?.takeIf { it.sectionKey == row.sectionKey } ?: return null</ID>
+    <ID>MaxLineLength:RosterListTest.kt$RosterListTest$actions = RosterActions(rename = RosterRename(titleOf = Fruit::name, onRename = { item, title -> renames += item.id to title }))</ID>
+    <ID>MaxLineLength:RosterListTest.kt$RosterListTest$listOf(RosterSection("a", listOf(banana), title = "A"), RosterSection("b", emptyList&lt;Fruit>(), title = "B", emptyHint = "None"))</ID>
     <ID>MaxLineLength:RosterListTest.kt$RosterListTest$val layout = RosterLayout.of(listOf(RosterSection("a", listOf(apple)), RosterSection("fruit", listOf(banana, cherry, apple)))) { it.id }</ID>
     <ID>MaxLineLength:RunStatusLineUiTest.kt$RunStatusLineUiTest$CommandActivity("cmd-9", "git status", slash = false, state = CommandState.Failed, output = "fatal: not a repo", preformatted = true)</ID>
     <ID>MaxLineLength:RunStatusLineUiTest.kt$RunStatusLineUiTest$RuntimeLiveStatus(phase = LoopPhase.ExecutingCommand, notice = LiveNotice("Compacting conversation", NoticeLevel.Warning))</ID>
     <ID>MaxLineLength:RunsPageDetail.kt$ActionButton(RunDetailTags.OPEN_CONVERSATION, "Open conversation", { openConversation(run.agentId, conversationId.orEmpty()) }, primary = true)</ID>
     <ID>MaxLineLength:RunsPageTest.kt$RunsPageTest$show(RunsPageState(monitor = RunMonitorState(loading = false, error = "host down")), RunsPageActions(onRefresh = { calls += "refresh" }))</ID>
     <ID>MaxLineLength:RunsPageTest.kt$RunsPageTest$show(loaded(running, detail = RunDetail(run = running, full = true), canManage = true), RunsPageActions(onCancelRun = { cancelled += it }))</ID>
-    <ID>MaxLineLength:RunsPageTest.kt$RunsPageTest$show(loaded(running, detail = detail), RunsPageActions(onOpenConversation = { agent, conversation -&gt; opened += "$agent/$conversation" }))</ID>
+    <ID>MaxLineLength:RunsPageTest.kt$RunsPageTest$show(loaded(running, detail = detail), RunsPageActions(onOpenConversation = { agent, conversation -> opened += "$agent/$conversation" }))</ID>
     <ID>MaxLineLength:ScheduleFormPane.kt$Text(CronBuilder.preview(state), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)</ID>
     <ID>MaxLineLength:ScheduleFormPane.kt$Text(ScheduleFormat.clockLabel(state.hour, state.minute), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.customColors.onSurfaceMutedColor)</ID>
     <ID>MaxLineLength:ScheduleHistoryView.kt$Box(Modifier.size(LettaDimens.Control.icon).clip(RoundedCornerShape(LettaDimens.Radius.sm)).background(reliabilitySquareColor(ok)))</ID>
-    <ID>MaxLineLength:ScheduleRail.kt$Box</ID>
     <ID>MaxLineLength:ScheduleRail.kt$Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = LettaDimens.Alpha.hairline)))</ID>
     <ID>MaxLineLength:ScheduleRail.kt$Icon(Icons.Outlined.ArrowBack, description, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(LettaDimens.Control.icon))</ID>
     <ID>MaxLineLength:ScheduleRail.kt$Modifier.fillMaxWidth().clip(RoundedCornerShape(LettaDimens.Radius.md)).background(MaterialTheme.colorScheme.surfaceContainer).padding(LettaDimens.Space.lg)</ID>
-    <ID>MaxLineLength:ScheduleRail.kt$StatCell(history.overallSuccessRate?.let { "${(it * 100).toInt()}%" } ?: "—", "success", MaterialTheme.customColors.successColor, Modifier.weight(1f))</ID>
     <ID>MaxLineLength:ScheduleRail.kt$Text("${reliability.succeeded}/${reliability.total}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)</ID>
     <ID>MaxLineLength:ScheduleRail.kt$Text(ScheduleRailText.nextRunHeadline(now, next), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)</ID>
     <ID>MaxLineLength:ScheduleRail.kt$Text(def.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)</ID>
-    <ID>MaxLineLength:ScheduleRail.kt$Text(run.scheduleName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)</ID>
-    <ID>MaxLineLength:ScheduleRail.kt$is ScheduleRailState.Detail -&gt; params.defsById[rail.scheduleId]?.let { ScheduleDetailRail(it, params) } ?: ScheduleOverviewRail(params)</ID>
-    <ID>MaxLineLength:ScheduleTimelineView.kt$Box(Modifier.size(width = LettaDimens.Space.hair, height = LettaDimens.Control.iconSm).background(MaterialTheme.colorScheme.primary))</ID>
-    <ID>MaxLineLength:ScheduleTimelineView.kt$Modifier.size(width = LettaDimens.Space.sm, height = LettaDimens.Control.icon).clip(RoundedCornerShape(LettaDimens.Radius.sm))</ID>
-    <ID>MaxLineLength:SchedulesPageParts.kt$Icon(Icons.Outlined.Schedule, null, tint = MaterialTheme.customColors.onSurfaceMutedColor, modifier = Modifier.size(LettaDimens.Orb.lg))</ID>
-    <ID>MaxLineLength:SchedulesPageParts.kt$if (def.active) ScheduleRailText.relativeOrDash(now, ScheduleProjection.nextRun(def, now)) else ScheduleRailText.status(false)</ID>
+    <ID>MaxLineLength:ScheduleRail.kt$is ScheduleRailState.Detail -> params.defsById[rail.scheduleId]?.let { ScheduleDetailRail(it, params) } ?: ScheduleOverviewRail(params)</ID>
     <ID>MaxLineLength:SearchSlot.kt$SearchSlot(query = query, onQuery = onQuery, config = LettaSearchConfig(placeholder = placeholder, autoFocus = false, showResults = false))</ID>
     <ID>MaxLineLength:SendFrame.kt$SendFrame$"scrolls=$scrollCommands composed=$rowCompositions chevrons=$chevronCount departing=$departingTextCount latestButton=$latestButton"</ID>
     <ID>MaxLineLength:SendLiftFrameInvariants.kt$return if (last.atNewestEdge) emptyList() else listOf("ends at item ${last.firstVisibleItemIndex} offset ${last.scrollOffset}, not the newest edge")</ID>
-    <ID>MaxLineLength:SendLiftFrameInvariants.kt$return if (total &gt; MAX_ARRIVAL_COMPOSITIONS) listOf("$total row compositions from the send frame, at most $MAX_ARRIVAL_COMPOSITIONS allowed") else emptyList()</ID>
+    <ID>MaxLineLength:SendLiftFrameInvariants.kt$return if (total > MAX_ARRIVAL_COMPOSITIONS) listOf("$total row compositions from the send frame, at most $MAX_ARRIVAL_COMPOSITIONS allowed") else emptyList()</ID>
     <ID>MaxLineLength:SendLiftListView.kt$SendLiftListView$test.onNodeWithTag(ChatTimelineTags.LIST).performTouchInput { swipeDown(startY = top + SWIPE_FROM_PX, endY = top + SWIPE_TO_PX, durationMillis = SWIPE_MILLIS) }</ID>
     <ID>MaxLineLength:SendLiftPort.kt$SendLiftPort.Companion$UiMessage(id = "a$i", role = "assistant", content = "Answer number $i, a sentence long.", timestamp = STAMP, runId = "seed-run-$i")</ID>
     <ID>MaxLineLength:SettingsCopy.kt$SettingsCopy$val RESET_IDENTITY = SettingsLabel(BackendSettingsTags.RESET_IDENTITY, "Reset device identity", "Paired hosts must pair this device again")</ID>
     <ID>MaxLineLength:SettingsLayout.kt$Column</ID>
     <ID>MaxLineLength:SettingsLayout.kt$internal</ID>
     <ID>MaxLineLength:SettingsPageBody.kt$SettingsPageModel$val bar = Modifier.widthIn(max = LettaDimens.Pane.settingsColumnMaxWidth).padding(horizontal = LettaDimens.Space.xl, vertical = LettaDimens.Space.sm)</ID>
-    <ID>MaxLineLength:SettingsPageTest.kt$SettingsPageTest$assertEquals(listOf(SettingsGroup.Backend to emptyList(), SettingsGroup.About to listOf(about)), services.visibleGroups(LettaConfig.Mode.SELF_HOSTED, true))</ID>
     <ID>MaxLineLength:SettingsPageTest.kt$SettingsPageTest$page(SettingsPageState(remote), SettingsPageServices(BackendSettingsActions(onConfigSaved = {}), contributions = listOf(onlyLocal, about)))</ID>
     <ID>MaxLineLength:SettingsPageTest.kt$SettingsPageTest$val about = SettingsContribution(SettingsGroup.About, SettingsSectionModel("about", "About", listOf(SettingsRow.Info("v", "Version", "1.0"))))</ID>
     <ID>MaxLineLength:SettingsPageTest.kt$SettingsPageTest$val local = SettingsContribution(SettingsGroup.Backend, SettingsSectionModel("m", "Model", emptyList()), showForMode = LettaConfig.Mode.LOCAL)</ID>
@@ -533,7 +836,7 @@
     <ID>MaxLineLength:SettingsQualityPassTest.kt$SettingsQualityPassTest$SettingsSectionModel("s", "S", listOf(SettingsRow.Status("st", "Host", SettingsStatus("Can't reach host", SettingsTone.Error))))</ID>
     <ID>MaxLineLength:SettingsQualityPassTest.kt$SettingsQualityPassTest$assertTrue(services.visibleGroups(LettaConfig.Mode.SELF_HOSTED, true, hasSavedToken = false).none { it.first == SettingsGroup.Danger })</ID>
     <ID>MaxLineLength:SettingsQualityPassTest.kt$SettingsQualityPassTest$listOf("Vibrate while replies run", "Pick one", "Tap to copy", "Since 10:00", "Accounts and keys").forEach { onNodeWithText(it).assertExists() }</ID>
-    <ID>MaxLineLength:SettingsQualityPassTest.kt$SettingsQualityPassTest$rows.forEach { row -&gt; onNodeWithTag(SettingsSectionTags.ROW_PREFIX + row.key).assertHeightIsAtLeast(LettaDimens.Control.minTouchTarget) }</ID>
+    <ID>MaxLineLength:SettingsQualityPassTest.kt$SettingsQualityPassTest$rows.forEach { row -> onNodeWithTag(SettingsSectionTags.ROW_PREFIX + row.key).assertHeightIsAtLeast(LettaDimens.Control.minTouchTarget) }</ID>
     <ID>MaxLineLength:SettingsQualityPassTest.kt$SettingsQualityPassTest$setContent { Frame { DangerZoneSection(BackendFormState(remote.copy(accessToken = "sk"), BackendSettingsForm.of(remote)) {}, services.backend) } }</ID>
     <ID>MaxLineLength:SettingsQualityPassTest.kt$SettingsQualityPassTest$val about = SettingsContribution(SettingsGroup.About, SettingsSectionModel("about", "About", listOf(SettingsRow.Info("v", "Version", "1.0"))))</ID>
     <ID>MaxLineLength:SettingsSearch.kt$private val PAIRING_ENTRY = SettingsSearchEntry(SettingsGroup.Backend, SettingsGroup.Backend.title, "Pair a device", "Install Letta elsewhere and pair it with this host")</ID>
@@ -560,9 +863,9 @@
     <ID>MaxLineLength:SkillsPageParts.kt$modifier = Modifier.fillMaxWidth().padding(start = horizontal, end = horizontal, top = LettaDimens.Space.lg, bottom = LettaDimens.Space.sm)</ID>
     <ID>MaxLineLength:SkillsPageParts.kt$modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(LettaDimens.Space.lg).testTag(SkillsPageTags.DETAIL)</ID>
     <ID>MaxLineLength:SkillsPageParts.kt$val background = if (installed) MaterialTheme.colorScheme.primary.copy(alpha = INSTALLED_ALPHA) else MaterialTheme.colorScheme.surfaceContainerHighest</ID>
-    <ID>MaxLineLength:SkillsPageRows.kt$SkillsPageRows$library.isLoading &amp;&amp; library.tools.isEmpty() -&gt; listOf(SkillsPageRow.Info("tools-loading", "Loading tools from the active backend."))</ID>
+    <ID>MaxLineLength:SkillsPageRows.kt$SkillsPageRows$library.isLoading &amp;&amp; library.tools.isEmpty() -> listOf(SkillsPageRow.Info("tools-loading", "Loading tools from the active backend."))</ID>
     <ID>MaxLineLength:SkillsPageRows.kt$SkillsPageRows$listOf(SkillsPageRow.Group(SkillsPageSection.Tools, category.label)) + inGroup.chunked(columns).map { SkillsPageRow.ToolCards(it) }</ID>
-    <ID>MaxLineLength:SkillsPageRows.kt$SkillsPageRows$state.skillsLoading &amp;&amp; state.skills.isEmpty() -&gt; add(SkillsPageRow.Info("skills-loading", "Loading skills from the active backend."))</ID>
+    <ID>MaxLineLength:SkillsPageRows.kt$SkillsPageRows$state.skillsLoading &amp;&amp; state.skills.isEmpty() -> add(SkillsPageRow.Info("skills-loading", "Loading skills from the active backend."))</ID>
     <ID>MaxLineLength:SkillsPageTest.kt$SkillsPageTest$private val gitStatus = Tool(id = ToolId("tool-git"), name = "git_status", description = "Show the working tree status", toolType = "custom")</ID>
     <ID>MaxLineLength:SkillsPageTest.kt$SkillsPageTest$show(state().copy(tools = ToolLibraryState(tools = listOf(withSource), isLoading = false, hasMorePages = false)), frame = TestFrame(pointer = true))</ID>
     <ID>MaxLineLength:SkillsPageTest.kt$SkillsPageTest$show(state(skills = many, installed = emptySet()), options = SkillsPageOptions(initialSection = SkillsPageSection.Tools), frame = TestFrame(width = COMPACT))</ID>
@@ -571,8 +874,8 @@
     <ID>MaxLineLength:SplitMarkdownBlocksTest.kt$SplitMarkdownBlocksTest$val text = "Before\n\n| Language | Runtime | UI |\n| --- | --- | --- |\n| Kotlin | JVM | Compose |\n| Swift | Native | SwiftUI |\nAfter"</ID>
     <ID>MaxLineLength:StackedToolRunSnapshotTest.kt$StackedToolRunSnapshotTest$UiMessage(id = "u1", role = "user", content = "Run the checks and fix what fails.", timestamp = secondsAgo(START_SECONDS_AGO))</ID>
     <ID>MaxLineLength:StreamingFlickerTest.kt$StreamingFlickerTest$val text = "Here is **bold** and *italic* and `code` mixed together in one paragraph that goes on for a while and then continues with **another bold span** before ending.\n\nNext paragraph here."</ID>
-    <ID>MaxLineLength:SubagentRingsOverlay.kt$onOpenConversation = onViewConversation?.let { view -&gt; { item -&gt; item.openWith { agent, id -&gt; target = null; view(agent, id) } } }</ID>
-    <ID>MaxLineLength:SubagentRingsOverlay.kt$onViewConversation = { subagent -&gt; subagent.conversation()?.let { (agent, conversation) -&gt; onViewConversation?.invoke(agent, conversation) } }</ID>
+    <ID>MaxLineLength:SubagentRingsOverlay.kt$onOpenConversation = onViewConversation?.let { view -> { item -> item.openWith { agent, id -> target = null; view(agent, id) } } }</ID>
+    <ID>MaxLineLength:SubagentRingsOverlay.kt$onViewConversation = { subagent -> subagent.conversation()?.let { (agent, conversation) -> onViewConversation?.invoke(agent, conversation) } }</ID>
     <ID>MaxLineLength:SubagentRingsOverlayTest.kt$SubagentRingsOverlayTest$SubagentRingsOverlay(listOf(entry("subagent-reflect", type = "Reflection")), SubagentTodoLoader { Result.success(emptyList()) })</ID>
     <ID>MaxLineLength:SubagentRingsOverlayTest.kt$SubagentRingsOverlayTest$val background = SubagentEntry(toolCallId = "", taskId = "task_9", description = "Build", subagentType = "Bash", status = "success").toActiveSubagent()</ID>
     <ID>MaxLineLength:SubagentRosterList.kt$add(RosterSection("running", roster.running.map { SubagentRosterLine(it, card = true) }, title = "Running · ${roster.running.size}"))</ID>
@@ -582,13 +885,13 @@
     <ID>MaxLineLength:TimelineDockedPromptImageUiTest.kt$TimelineDockedPromptImageUiTest$private</ID>
     <ID>MaxLineLength:TimelineDomainRig.kt$TimelineDomainRig$coordinator.appendPending(owner, CanonicalPendingLocalStore.Record(echo.otid.orEmpty(), echo.content, emptyList(), echo.date.orEmpty()))</ID>
     <ID>MaxLineLength:TimelineNewChatFollowTest.kt$TimelineNewChatFollowTest$assertTrue(buttons.isEmpty(), "scroll-to-latest showed while the reader never scrolled:\n" + buttons.joinToString("\n") + "\n\n$log")</ID>
-    <ID>MaxLineLength:TimelineNewChatFollowTest.kt$TimelineNewChatFollowTest$val tall = frames.filter { it.step.startsWith("stream") }.any { f -&gt; f.rows.sumOf { it.height.toDouble() } &gt; TimelineUiFrameRecorder.HEIGHT }</ID>
+    <ID>MaxLineLength:TimelineNewChatFollowTest.kt$TimelineNewChatFollowTest$val tall = frames.filter { it.step.startsWith("stream") }.any { f -> f.rows.sumOf { it.height.toDouble() } > TimelineUiFrameRecorder.HEIGHT }</ID>
     <ID>MaxLineLength:TimelineScrollToLatestUiTest.kt$TimelineScrollToLatestUiTest$runOnIdle { assertTrue(listState.atNewestEdge(), "landed at ${listState.firstVisibleItemIndex}/${listState.firstVisibleItemScrollOffset}") }</ID>
     <ID>MaxLineLength:TimelineScrollToLatestVisibilityTest.kt$TimelineScrollToLatestVisibilityTest$assertFalse(nextScrollToLatestVisible(visible = false, eligible = false, distancePx = Float.POSITIVE_INFINITY, thresholds = thresholds))</ID>
     <ID>MaxLineLength:TimelineScrollToLatestVisibilityTest.kt$TimelineScrollToLatestVisibilityTest$assertTrue(nextScrollToLatestVisible(visible = false, eligible = true, distancePx = Float.POSITIVE_INFINITY, thresholds = thresholds))</ID>
     <ID>MaxLineLength:TimelineUiFrame.kt$UiFrame$"latestButton=$scrollToLatestShown scrolls=$scrollCommands composed=$rowCompositions rows="</ID>
     <ID>MaxLineLength:TimelineUiFrameRecorder.kt$TimelineUiFrameRecorder$check(deadline.hasNotPassedNow()) { "$step never finished (store failures: [${rig.storeFailures}]); last frame: ${recorded.last()}" }</ID>
-    <ID>MaxLineLength:TimelineUiFrameRecorder.kt$TimelineUiFrameRecorder$rows.any { it.key == FOOTER_LOADING_KEY } || SPINNER_TAGS.any { tag -&gt; test.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }</ID>
+    <ID>MaxLineLength:TimelineUiFrameRecorder.kt$TimelineUiFrameRecorder$rows.any { it.key == FOOTER_LOADING_KEY } || SPINNER_TAGS.any { tag -> test.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }</ID>
     <ID>MaxLineLength:TimelineUiFramesTest.kt$TimelineUiFramesTest.Companion$AssistantMessage(id = "old-reply-$i", contentRaw = JsonPrimitive("Earlier answer $i."), date = "2026-09-25T03:%02d:01.000Z".format(i))</ID>
     <ID>MaxLineLength:TimelineUiFramesTest.kt$TimelineUiFramesTest.Companion$UserMessage(id = "old-prompt-$i", contentRaw = JsonPrimitive("Earlier question $i"), date = "2026-09-25T03:%02d:00.000Z".format(i), otid = "cm-old-$i")</ID>
     <ID>MaxLineLength:TouchCanvasDock.kt$border = BorderStroke(LettaDimens.Stroke.hairline, MaterialTheme.colorScheme.outlineVariant.copy(alpha = LettaDimens.Alpha.hairline))</ID>
@@ -604,25 +907,50 @@
     <ID>MaxLineLength:WorkingDirectoryPicker.kt$confirm = LettaPaneButton(stringResource(Res.string.cwd_picker_create), { onCreate(name) }, enabled = valid, testTag = WorkingDirectoryPickerTags.CREATE)</ID>
     <ID>MaxLineLength:WorkingDirectoryPicker.kt$modifier = Modifier.weight(1f, fill = false).fillMaxWidth().padding(bottom = LettaDimens.Space.lg).testTag(WorkingDirectoryPickerTags.ROOT)</ID>
     <ID>MaxLineLength:WorkingDirectoryPicker.kt$private</ID>
-    <ID>MaxLineLength:WorkingDirectoryPickerUiTest.kt$WorkingDirectoryPickerUiTest$show("/work/repo", host = WorkingDirectoryPickerHost(openInFileManager = { opened += it }, pickWithSystemDialog = { systemDialogs++ }))</ID>
     <ID>MaxLineLength:WorkspaceFileViewer.kt$Box</ID>
-    <ID>MaxLineLength:WorkspaceFileViewer.kt$Text(WorkspacePaths.fileName(path), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)</ID>
     <ID>MaxLineLength:WorkspaceFileViewer.kt$Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)</ID>
-    <ID>MaxLineLength:WorkspaceFileViewer.kt$modifier = Modifier.fillMaxWidth().padding(start = LettaDimens.Space.lg, end = LettaDimens.Space.xs, top = LettaDimens.Space.sm)</ID>
     <ID>MayBeConst:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest.Companion$val SECOND_REQUEST = """{"title":"Where to eat","items":[ {"kind":"NOTE","title":"Alfama","markdown":"- Taberna Sal Grosso\n- Prado"}, {"kind":"NOTE","title":"Baixa","markdown":"- Cervejaria Ramiro\n- *O Trevo* for a bifana"}, {"kind":"CHECKLIST","title":"Book ahead","items":[{"text":"Ramiro, Friday"},{"text":"Prado, Saturday"}]} ]}"""</ID>
-    <ID>MayBeConst:CanvasSamples.kt$CanvasSamples$/** Build cycle sample diagram: Idea -&gt; Plan -&gt; Build -&gt; Ship */ val buildCycleJson: String = """{ "bgColor": "#eceff1ff", "elements": [ { "id": "title", "type": "Text", "zIndex": 10, "points": [], "strokeColor": "#1b2a41ff", "strokeWidth": 0.0, "modifiedAt": 1782669085173, "text": "Build Cycle", "fontFamilyKey": "serif", "fontSize": 64.0, "alignment": "CENTER", "textTopLeft": "502.0,212.0", "wrapWidth": 900.0 }, { "id": "subtitle", "type": "Text", "zIndex": 10, "points": [], "strokeColor": "#5d6d7eff", "strokeWidth": 0.0, "modifiedAt": 1782669082446, "text": "an idea on monday is a shipped feature by friday", "fontFamilyKey": "sans", "fontSize": 22.0, "alignment": "CENTER", "textTopLeft": "366.0,408.0", "wrapWidth": 1274.0 }, { "id": "track", "type": "Shape", "zIndex": 0, "points": [ "268.0,650.0", "1528.0,650.0" ], "strokeColor": "#d5dbdbff", "strokeWidth": 2.0, "shapeType": "LINE", "strokeStyle": "DOTTED", "modifiedAt": 1782669074313 }, { "id": "idea-tri", "type": "Shape", "zIndex": 1, "points": [ "210.0,542.0", "490.0,762.0" ], "strokeColor": "#f39c12ff", "strokeWidth": 5.0, "shapeType": "TRIANGLE", "fillColor": "#fce9c4ff", "cornerRadius": 12.0, "modifiedAt": 1782669102603 }, { "id": "idea-label", "type": "Text", "zIndex": 5, "points": [], "strokeColor": "#1b2a41ff", "strokeWidth": 0.0, "modifiedAt": 1782669105793, "text": "Idea", "fontFamilyKey": "sans", "fontSize": 30.0, "alignment": "CENTER", "textTopLeft": "294.0,643.0", "wrapWidth": 280.0 }, { "id": "arrow-1", "type": "Shape", "zIndex": 2, "points": [ "420.0,652.0", "568.0,650.0" ], "strokeColor": "#34495eff", "strokeWidth": 3.0, "shapeType": "ARROW", "startBinding": "idea-tri", "endBinding": "plan-rect", "modifiedAt": 1782669102603 }, { "id": "plan-rect", "type": "Shape", "zIndex": 1, "points": [ "568.0,560.0", "868.0,740.0" ], "strokeColor": "#16a085ff", "strokeWidth": 5.0, "shapeType": "RECTANGLE", "fillColor": "#d1f2ebff", "cornerRadius": 24.0, "modifiedAt": 1782669074313 }, { "id": "plan-label", "type": "Text", "zIndex": 5, "points": [], "strokeColor": "#0e6655ff", "strokeWidth": 0.0, "modifiedAt": 1782669108292, "text": "Plan", "fontFamilyKey": "sans", "fontSize": 36.0, "alignment": "CENTER", "textTopLeft": "642.0,600.0", "wrapWidth": 300.0 }, { "id": "arrow-2", "type": "Shape", "zIndex": 2, "points": [ "868.0,650.0", "948.0,650.0" ], "strokeColor": "#34495eff", "strokeWidth": 3.0, "shapeType": "ARROW", "startBinding": "plan-rect", "endBinding": "build-rect", "modifiedAt": 1782669074313 }, { "id": "build-rect", "type": "Shape", "zIndex": 1, "points": [ "948.0,560.0", "1248.0,740.0" ], "strokeColor": "#e74c3cff", "strokeWidth": 5.0, "shapeType": "RECTANGLE", "fillColor": "#fadbd8ff", "cornerRadius": 24.0, "strokeStyle": "DASHED", "modifiedAt": 1782669074313 }, { "id": "build-label", "type": "Text", "zIndex": 5, "points": [], "strokeColor": "#922b21ff", "strokeWidth": 0.0, "modifiedAt": 1782669111523, "text": "Build", "fontFamilyKey": "mono", "fontSize": 36.0, "alignment": "CENTER", "textTopLeft": "988.0,602.0", "wrapWidth": 300.0 }, { "id": "arrow-3", "type": "Shape", "zIndex": 2, "points": [ "1248.0,650.0", "1328.0,650.0" ], "strokeColor": "#34495eff", "strokeWidth": 3.0, "shapeType": "ARROW", "startBinding": "build-rect", "endBinding": "ship-circle", "modifiedAt": 1782669074313 }, { "id": "ship-circle", "type": "Shape", "zIndex": 1, "points": [ "1328.0,650.0", "1528.0,650.0" ], "strokeColor": "#27ae60ff", "strokeWidth": 0.0, "shapeType": "CIRCLE", "fillColor": "#27ae60ff", "modifiedAt": 1782669074313, "strokeEnabled": false }, { "id": "ship-label", "type": "Text", "zIndex": 5, "points": [], "strokeColor": "#ffffffff", "strokeWidth": 0.0, "modifiedAt": 1782669113638, "text": "Ship", "fontFamilyKey": "sans", "fontSize": 32.0, "alignment": "CENTER", "textTopLeft": "1360.0,607.0", "wrapWidth": 200.0 }, { "id": "caption", "type": "Text", "zIndex": 10, "points": [], "strokeColor": "#7f8c8dff", "strokeWidth": 0.0, "modifiedAt": 1782669122928, "text": "from sketch to release · four moves · one repo", "fontFamilyKey": "serif", "fontSize": 20.0, "alignment": "CENTER", "textTopLeft": "428.0,822.0", "wrapWidth": 900.0 } ] } """</ID>
+    <ID>MayBeConst:CanvasSamples.kt$CanvasSamples$/** Build cycle sample diagram: Idea -> Plan -> Build -> Ship */ val buildCycleJson: String = """{ "bgColor": "#eceff1ff", "elements": [ { "id": "title", "type": "Text", "zIndex": 10, "points": [], "strokeColor": "#1b2a41ff", "strokeWidth": 0.0, "modifiedAt": 1782669085173, "text": "Build Cycle", "fontFamilyKey": "serif", "fontSize": 64.0, "alignment": "CENTER", "textTopLeft": "502.0,212.0", "wrapWidth": 900.0 }, { "id": "subtitle", "type": "Text", "zIndex": 10, "points": [], "strokeColor": "#5d6d7eff", "strokeWidth": 0.0, "modifiedAt": 1782669082446, "text": "an idea on monday is a shipped feature by friday", "fontFamilyKey": "sans", "fontSize": 22.0, "alignment": "CENTER", "textTopLeft": "366.0,408.0", "wrapWidth": 1274.0 }, { "id": "track", "type": "Shape", "zIndex": 0, "points": [ "268.0,650.0", "1528.0,650.0" ], "strokeColor": "#d5dbdbff", "strokeWidth": 2.0, "shapeType": "LINE", "strokeStyle": "DOTTED", "modifiedAt": 1782669074313 }, { "id": "idea-tri", "type": "Shape", "zIndex": 1, "points": [ "210.0,542.0", "490.0,762.0" ], "strokeColor": "#f39c12ff", "strokeWidth": 5.0, "shapeType": "TRIANGLE", "fillColor": "#fce9c4ff", "cornerRadius": 12.0, "modifiedAt": 1782669102603 }, { "id": "idea-label", "type": "Text", "zIndex": 5, "points": [], "strokeColor": "#1b2a41ff", "strokeWidth": 0.0, "modifiedAt": 1782669105793, "text": "Idea", "fontFamilyKey": "sans", "fontSize": 30.0, "alignment": "CENTER", "textTopLeft": "294.0,643.0", "wrapWidth": 280.0 }, { "id": "arrow-1", "type": "Shape", "zIndex": 2, "points": [ "420.0,652.0", "568.0,650.0" ], "strokeColor": "#34495eff", "strokeWidth": 3.0, "shapeType": "ARROW", "startBinding": "idea-tri", "endBinding": "plan-rect", "modifiedAt": 1782669102603 }, { "id": "plan-rect", "type": "Shape", "zIndex": 1, "points": [ "568.0,560.0", "868.0,740.0" ], "strokeColor": "#16a085ff", "strokeWidth": 5.0, "shapeType": "RECTANGLE", "fillColor": "#d1f2ebff", "cornerRadius": 24.0, "modifiedAt": 1782669074313 }, { "id": "plan-label", "type": "Text", "zIndex": 5, "points": [], "strokeColor": "#0e6655ff", "strokeWidth": 0.0, "modifiedAt": 1782669108292, "text": "Plan", "fontFamilyKey": "sans", "fontSize": 36.0, "alignment": "CENTER", "textTopLeft": "642.0,600.0", "wrapWidth": 300.0 }, { "id": "arrow-2", "type": "Shape", "zIndex": 2, "points": [ "868.0,650.0", "948.0,650.0" ], "strokeColor": "#34495eff", "strokeWidth": 3.0, "shapeType": "ARROW", "startBinding": "plan-rect", "endBinding": "build-rect", "modifiedAt": 1782669074313 }, { "id": "build-rect", "type": "Shape", "zIndex": 1, "points": [ "948.0,560.0", "1248.0,740.0" ], "strokeColor": "#e74c3cff", "strokeWidth": 5.0, "shapeType": "RECTANGLE", "fillColor": "#fadbd8ff", "cornerRadius": 24.0, "strokeStyle": "DASHED", "modifiedAt": 1782669074313 }, { "id": "build-label", "type": "Text", "zIndex": 5, "points": [], "strokeColor": "#922b21ff", "strokeWidth": 0.0, "modifiedAt": 1782669111523, "text": "Build", "fontFamilyKey": "mono", "fontSize": 36.0, "alignment": "CENTER", "textTopLeft": "988.0,602.0", "wrapWidth": 300.0 }, { "id": "arrow-3", "type": "Shape", "zIndex": 2, "points": [ "1248.0,650.0", "1328.0,650.0" ], "strokeColor": "#34495eff", "strokeWidth": 3.0, "shapeType": "ARROW", "startBinding": "build-rect", "endBinding": "ship-circle", "modifiedAt": 1782669074313 }, { "id": "ship-circle", "type": "Shape", "zIndex": 1, "points": [ "1328.0,650.0", "1528.0,650.0" ], "strokeColor": "#27ae60ff", "strokeWidth": 0.0, "shapeType": "CIRCLE", "fillColor": "#27ae60ff", "modifiedAt": 1782669074313, "strokeEnabled": false }, { "id": "ship-label", "type": "Text", "zIndex": 5, "points": [], "strokeColor": "#ffffffff", "strokeWidth": 0.0, "modifiedAt": 1782669113638, "text": "Ship", "fontFamilyKey": "sans", "fontSize": 32.0, "alignment": "CENTER", "textTopLeft": "1360.0,607.0", "wrapWidth": 200.0 }, { "id": "caption", "type": "Text", "zIndex": 10, "points": [], "strokeColor": "#7f8c8dff", "strokeWidth": 0.0, "modifiedAt": 1782669122928, "text": "from sketch to release · four moves · one repo", "fontFamilyKey": "serif", "fontSize": 20.0, "alignment": "CENTER", "textTopLeft": "428.0,822.0", "wrapWidth": 900.0 } ] } """</ID>
     <ID>MayBeConst:CanvasSamples.kt$CanvasSamples$/** Daily loop sample diagram */ val dailyLoopJson: String = """{ "bgColor": "#fff8f0ff", "elements": [ { "id": "title", "type": "Text", "zIndex": 10, "points": [], "strokeColor": "#2c3e50ff", "strokeWidth": 0.0, "modifiedAt": 1782669322976, "text": "Daily Loop", "fontFamilyKey": "serif", "fontSize": 56.0, "alignment": "CENTER", "textTopLeft": "108.0,34.0", "wrapWidth": 600.0 }, { "id": "subtitle", "type": "Text", "zIndex": 10, "points": [], "strokeColor": "#7f8c8dff", "strokeWidth": 0.0, "modifiedAt": 1782669330731, "text": "eat · drink coffee · sleep · repeat", "fontFamilyKey": "sans", "fontSize": 22.0, "alignment": "CENTER", "textTopLeft": "78.0,160.0", "wrapWidth": 692.0 }, { "id": "divider", "type": "Shape", "zIndex": 1, "points": [ "280.0,200.0", "520.0,200.0" ], "strokeColor": "#bdc3c7ff", "strokeWidth": 2.0, "shapeType": "LINE" }, { "id": "eat-box", "type": "Shape", "zIndex": 1, "points": [ "150.0,240.0", "650.0,360.0" ], "strokeColor": "#e67e22ff", "strokeWidth": 5.0, "shapeType": "RECTANGLE", "fillColor": "#ffeaa7ff", "cornerRadius": 30.0 }, { "id": "eat-label", "type": "Text", "zIndex": 5, "points": [], "strokeColor": "#2c3e50ff", "strokeWidth": 0.0, "modifiedAt": 1782669303327, "text": "Eat", "fontFamilyKey": "mono", "fontSize": 42.0, "alignment": "CENTER", "textTopLeft": "324.0,251.0", "wrapWidth": 162.0 }, { "id": "arrow-eat-coffee", "type": "Shape", "zIndex": 2, "points": [ "400.0,360.0", "400.0,430.29437" ], "strokeColor": "#34495eff", "strokeWidth": 4.0, "shapeType": "ARROW", "startBinding": "eat-box", "endBinding": "coffee-circle", "modifiedAt": 1782669280844 }, { "id": "coffee-circle", "type": "Shape", "zIndex": 1, "points": [ "280.0,480.0", "520.0,720.0" ], "strokeColor": "#6f4e37ff", "strokeWidth": 0.0, "shapeType": "CIRCLE", "fillColor": "#a0522dff", "strokeEnabled": false }, { "id": "coffee-label", "type": "Text", "zIndex": 5, "points": [], "strokeColor": "#ffffffff", "strokeWidth": 0.0, "modifiedAt": 1782669296172, "text": "Drink\nCoffee", "fontFamilyKey": "serif", "fontSize": 32.0, "alignment": "CENTER", "textTopLeft": "302.0,516.0", "wrapWidth": 240.0 }, { "id": "arrow-coffee-sleep", "type": "Shape", "zIndex": 2, "points": [ "400.0,769.7056", "400.0,840.0" ], "strokeColor": "#34495eff", "strokeWidth": 4.0, "shapeType": "ARROW", "startBinding": "coffee-circle", "endBinding": "sleep-box", "modifiedAt": 1782669280844 }, { "id": "sleep-box", "type": "Shape", "zIndex": 1, "points": [ "150.0,840.0", "650.0,960.0" ], "strokeColor": "#3498dbff", "strokeWidth": 5.0, "shapeType": "RECTANGLE", "fillColor": "#d6eaf8ff", "cornerRadius": 30.0, "strokeStyle": "DASHED" }, { "id": "sleep-label", "type": "Text", "zIndex": 5, "points": [], "strokeColor": "#2c3e50ff", "strokeWidth": 0.0, "modifiedAt": 1782669310972, "text": "Sleep", "fontFamilyKey": "mono", "fontSize": 42.0, "alignment": "CENTER", "textTopLeft": "270.0,847.0", "wrapWidth": 270.0 }, { "id": "arrow-sleep-repeat", "type": "Shape", "zIndex": 2, "points": [ "400.0,960.0", "400.0,1080.0" ], "strokeColor": "#34495eff", "strokeWidth": 4.0, "shapeType": "ARROW", "startBinding": "sleep-box", "endBinding": "repeat-box" }, { "id": "repeat-box", "type": "Shape", "zIndex": 1, "points": [ "150.0,1080.0", "650.0,1200.0" ], "strokeColor": "#9b59b6ff", "strokeWidth": 5.0, "shapeType": "RECTANGLE", "fillColor": "#f4ecf7ff", "cornerRadius": 30.0 }, { "id": "repeat-label", "type": "Text", "zIndex": 5, "points": [], "strokeColor": "#2c3e50ff", "strokeWidth": 0.0, "modifiedAt": 1782669318743, "text": "Repeat", "fontFamilyKey": "sans", "fontSize": 42.0, "alignment": "CENTER", "textTopLeft": "250.0,1085.0", "wrapWidth": 300.0 }, { "id": "86f85c95-0098-4258-8f45-5fd9ef0dd10e", "type": "Path", "zIndex": 15, "points": [], "strokeColor": "#ff0000ff", "strokeWidth": 10.0, "alpha": 1.0, "createdAt": 1782669276307, "modifiedAt": 1782669276307, "samples": [ "768.0,846.0,10.0" ] } ] } """</ID>
     <ID>MayBeConst:StreamingRevealCue.kt$private val STREAMING_REVEAL_CUE_BOUNDARY_CHARS = ".,;:!?)]}"</ID>
     <ID>MayBeConst:TimelineNewChatFollowTest.kt$TimelineNewChatFollowTest.Companion$private val sentence = "Once upon a time a very long reply kept streaming in, line after line after line. "</ID>
     <ID>MemberNameEqualsClassName:TouchCanvasChromeUiTest.kt$TouchCanvasChromeUiTest.Host$val host = ChatSurfaceHost(openCanvas = {}, openAgentSwitcher = { switched++ }, openAgentPane = { menus++ })</ID>
+    <ID>NestedBlockDepth:CanvasBoardGestures.kt$private suspend fun AwaitPointerEventScope.awaitTapUp(down: PointerInputChange, consume: Boolean): PointerInputChange?</ID>
+    <ID>NestedBlockDepth:CanvasBoardPersistence.kt$internal suspend fun CanvasBoard.flushDrawingLocked(): Boolean</ID>
+    <ID>NestedBlockDepth:CanvasBoardSync.kt$private suspend fun CanvasBoard.importLatestRevision(lastImportedRev: Long): Long</ID>
+    <ID>NestedBlockDepth:CanvasComposeEndToEndRenderTest.kt$CanvasComposeEndToEndRenderTest$@Test fun theComposedBoardRendersCleanlyAndShowOnCanvasFramesIt()</ID>
+    <ID>NestedBlockDepth:CanvasImagesTest.kt$CanvasImagesTest$private fun encoded(width: Int, height: Int, alpha: Boolean, format: String): ByteArray</ID>
+    <ID>NestedBlockDepth:CanvasLocalPresence.kt$private suspend fun publishLocalPresence( transport: CanvasPresenceTransport, canvasId: CanvasId, pointer: StateFlow&lt;CanvasPresence?>, )</ID>
+    <ID>NestedBlockDepth:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$private fun BufferedImage.inkBounds(): java.awt.Rectangle?</ID>
+    <ID>NestedBlockDepth:CanvasNotesLayer.kt$@Composable private fun CanvasNoteCard( session: CanvasSession, document: CanvasSceneDocument, /** Read in layout and draw only, never in composition. */ viewport: () -> Viewport, defaultFrame: CanvasDocumentFrame, active: Boolean, expanded: Boolean, onActivate: () -> Unit, onExpand: () -> Unit, onToolbar: ((NoteToolbar?) -> Unit)?, selection: NoteSelection, eraseMode: Boolean = false, onErase: () -> Unit = {}, onLiveFrame: (CanvasDocumentFrame?) -> Unit = {}, onFittedHeight: (Float?) -> Unit = {}, )</ID>
+    <ID>NestedBlockDepth:CanvasWorkspaceSupport.kt$CanvasWorkspaceSupport$suspend fun foldLabelsIntoShapes(session: CanvasSession, controller: DrawBoxController)</ID>
+    <ID>NestedBlockDepth:PagedTimelineSlotEffectsTest.kt$PagedTimelineSlotEffectsTest.MountedTimeline$private fun source(): PagingSource&lt;Int, CanonicalTimelinePresentation.Row></ID>
+    <ID>NestedBlockDepth:PickerModel.kt$PickerLayout.Companion$fun &lt;T> of(sections: List&lt;PickerSection&lt;T>>, query: String, filterLocally: Boolean = true): PickerLayout&lt;T></ID>
+    <ID>NestedBlockDepth:SendFlightChatSurfaceTest.kt$SendFlightChatSurfaceTest$private fun ComposeUiTest.fillPixels(area: Rect, fill: Color): Int</ID>
+    <ID>NestedBlockDepth:SendFlightChoreographyTest.kt$SendFlightChoreographyTest$private fun ComposeUiTest.rowPixels(): Int</ID>
+    <ID>NestedBlockDepth:SharedMarkdownCodeFence.kt$private fun extractCodeFenceInfo(content: String, node: ASTNode): Pair&lt;String, String></ID>
     <ID>NestedBlockDepth:SharedUiDisclosureChevronContractTest.kt$SharedUiDisclosureChevronContractTest$@Test fun `no unapproved disclosure icons in sharedUI production sources`()</ID>
-    <ID>NestedBlockDepth:SharedUiSourceScan.kt$SharedUiSourceScan$fun scan(skip: Set&lt;String&gt; = emptySet(), find: (String) -&gt; List&lt;String&gt;): Map&lt;String, List&lt;String&gt;&gt;</ID>
+    <ID>NestedBlockDepth:SharedUiSourceScan.kt$SharedUiSourceScan$fun scan(skip: Set&lt;String> = emptySet(), find: (String) -> List&lt;String>): Map&lt;String, List&lt;String>></ID>
     <ID>NestedBlockDepth:StreamingFlickerTest.kt$StreamingFlickerTest$@Test fun `active tail is byte-append-only across consecutive ticks`()</ID>
+    <ID>NestedBlockDepth:StreamingFlickerTest.kt$StreamingFlickerTest$private fun assertCommittedBlocksAppendOnly( text: String, partitions: List&lt;StreamingMarkdownPartition>, )</ID>
+    <ID>NestedBlockDepth:StreamingFlickerTest.kt$StreamingFlickerTest$private fun assertCommittedBlocksAreFenceClosed( partitions: List&lt;StreamingMarkdownPartition>, )</ID>
+    <ID>NestedBlockDepth:StreamingFlickerTest.kt$StreamingFlickerTest$private fun findRun(s: String, from: Int, ch: Char, runLen: Int): Int</ID>
     <ID>NestedBlockDepth:StreamingFlickerTest.kt$StreamingFlickerTest$private fun unmatchedInlineMarker(line: String): String?</ID>
-    <ID>NestedBlockDepth:StreamingMarkdownParser.kt$fun splitMarkdownBlocks(prefix: String): List&lt;MarkdownBlock&gt;</ID>
+    <ID>NestedBlockDepth:StreamingMarkdownDocumentParser.kt$StreamingMarkdownDocumentParser$private fun parseCodeFence( text: String, opener: MarkdownLine, openerMatch: MatchResult, ): ParsedStreamingMarkdownBlock</ID>
+    <ID>NestedBlockDepth:StreamingMarkdownDocumentParser.kt$StreamingMarkdownDocumentParser$private fun parseList( text: String, firstLine: MarkdownLine, kind: StreamingMarkdownBlockKind, ): ParsedStreamingMarkdownBlock</ID>
+    <ID>NestedBlockDepth:StreamingMarkdownParser.kt$fun splitMarkdownBlocks(prefix: String): List&lt;MarkdownBlock></ID>
     <ID>NestedBlockDepth:StreamingMarkdownParser.kt$internal fun findLastSafeBoundary(text: String): Int</ID>
     <ID>NestedBlockDepth:StreamingMarkdownRepair.kt$private fun findUnclosedInlineCodeMarker(text: String): String?</ID>
-    <ID>NestedBlockDepth:ToolOutputSyntaxHighlighter.kt$internal fun highlightShellOutput(text: String): List&lt;ToolOutputHighlightSpan&gt;</ID>
+    <ID>NestedBlockDepth:StreamingMarkdownRepair.kt$private fun findUnclosedInlineMathOpener(line: String): Int</ID>
+    <ID>NestedBlockDepth:StreamingMarkdownRepair.kt$private fun hasOpenCodeFence(text: String): Boolean</ID>
+    <ID>NestedBlockDepth:StreamingMarkdownRepair.kt$private fun inlineMarkdownClosersForLastLine(text: String): String</ID>
+    <ID>NestedBlockDepth:StreamingMarkdownRepair.kt$private fun isAtLineStart(text: String, index: Int): Boolean</ID>
+    <ID>NestedBlockDepth:StreamingMarkdownRepair.kt$private fun repairDanglingLinkOrImage(text: String): String</ID>
+    <ID>NestedBlockDepth:TimelineDayDividers.kt$internal fun withDayDividers( chatOrderRows: List&lt;TimelineRow>, zone: TimeZone = TimeZone.currentSystemDefault(), ): List&lt;TimelineRow></ID>
+    <ID>NestedBlockDepth:TimelineStickyPromptUiTest.kt$TimelineStickyPromptUiTest$private fun ComposeUiTest.assertPinsWithoutAJump(topInset: Dp)</ID>
+    <ID>NestedBlockDepth:ToolOutputSyntaxHighlighter.kt$fun limitDiffFilesForRendering( files: List&lt;DiffFile>, maxLines: Int = ToolOutputMaxRenderedLines, ): LimitedDiffFiles</ID>
+    <ID>NestedBlockDepth:ToolOutputSyntaxHighlighter.kt$internal fun highlightJsonOutput(text: String): List&lt;ToolOutputHighlightSpan></ID>
+    <ID>NestedBlockDepth:ToolOutputSyntaxHighlighter.kt$internal fun highlightShellOutput(text: String): List&lt;ToolOutputHighlightSpan></ID>
     <ID>NewLineAtEndOfFile:ChatHapticCuesTest.kt$com.letta.mobile.ui.chat.surface.composer.ChatHapticCuesTest.kt</ID>
     <ID>NewLineAtEndOfFile:RosterModel.kt$com.letta.mobile.ui.components.list.RosterModel.kt</ID>
     <ID>NewLineAtEndOfFile:SharedMarkdownRendererSeamTest.kt$com.letta.mobile.ui.markdown.SharedMarkdownRendererSeamTest.kt</ID>
@@ -636,7 +964,7 @@
     <ID>ReturnCount:CanvasWorkspaceSupport.kt$CanvasWorkspaceSupport$fun quickCreateAnchor(params: QuickCreateAnchorParams): Rect?</ID>
     <ID>ReturnCount:CanvasWorkspaceSupport.kt$CanvasWorkspaceSupport$private fun validatePenPosition( event: CanvasPenEvent, params: PenConsumerParams, ): Offset?</ID>
     <ID>ReturnCount:CanvasWorkspaceSupport.kt$CanvasWorkspaceSupport.PenInk$fun consume(event: CanvasPenEvent): Boolean</ID>
-    <ID>ReturnCount:RosterDrag.kt$RosterDrag$private fun stepTowards(dragged: String, shown: RosterLayout&lt;*&gt;, items: List&lt;LazyListItemInfo&gt;): RosterDragStep?</ID>
+    <ID>ReturnCount:RosterDrag.kt$RosterDrag$private fun stepTowards(dragged: String, shown: RosterLayout&lt;*>, items: List&lt;LazyListItemInfo>): RosterDragStep?</ID>
     <ID>ReturnCount:StreamingFlickerTest.kt$StreamingFlickerTest$private fun unmatchedInlineMarker(line: String): String?</ID>
     <ID>ReturnCount:StreamingMarkdownDocumentParser.kt$StreamingMarkdownDocumentParser$private fun MarkdownLine.startsInterruptingBlock(): Boolean</ID>
     <ID>ReturnCount:StreamingMarkdownParser.kt$fun parseMarkdownTable(text: String): ParsedMarkdownTable?</ID>
@@ -688,7 +1016,6 @@
     <ID>UnusedImports:DockedChatPanel.kt$import androidx.compose.foundation.layout.Row</ID>
     <ID>UnusedImports:ImageDropOverlay.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:LegacyTimelineList.kt$import androidx.compose.foundation.lazy.rememberLazyListState</ID>
-    <ID>UnusedImports:LettaListParts.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:LettaPopupMenu.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:MascotLoading.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:MascotSeat.kt$import androidx.compose.animation.core.Animatable</ID>
@@ -720,24 +1047,21 @@
     <ID>UnusedImports:MascotSeat.kt$import kotlinx.coroutines.flow.conflate</ID>
     <ID>UnusedImports:MascotSeat.kt$import kotlinx.coroutines.flow.distinctUntilChanged</ID>
     <ID>UnusedImports:MascotSeat.kt$import kotlinx.coroutines.launch</ID>
-    <ID>UnusedImports:MascotTransport.kt$import androidx.compose.ui.unit.Dp</ID>
-    <ID>UnusedImports:MascotTransport.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:MemoryWorkspacePageTest.kt$import com.letta.mobile.data.memory.graph.MemoryPageActions</ID>
     <ID>UnusedImports:MemoryWorkspacePageTest.kt$import com.letta.mobile.data.memory.memfs.MemfsPageActions</ID>
     <ID>UnusedImports:PresenceLayer.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:PresenceLayer.kt$import androidx.compose.ui.unit.sp</ID>
     <ID>UnusedImports:ScheduleHistoryView.kt$import androidx.compose.ui.unit.dp</ID>
-    <ID>UnusedImports:ScheduleViewSupport.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:TimelineListChrome.kt$import androidx.compose.foundation.background</ID>
     <ID>UnusedImports:TimelineListChrome.kt$import androidx.compose.foundation.layout.Arrangement</ID>
     <ID>UnusedImports:TimelineListChrome.kt$import androidx.compose.material3.CircularProgressIndicator</ID>
     <ID>UnusedImports:ToolOutputSyntaxHighlighterTest.kt$import org.junit.Assert.assertEquals</ID>
-    <ID>UnusedParameter:CanvasControlsBar.kt$onAddText: (() -&gt; Unit)? = null</ID>
+    <ID>UnusedParameter:CanvasControlsBar.kt$onAddText: (() -> Unit)? = null</ID>
     <ID>UnusedParameter:CanvasNotesLayer.kt$cardColor: Color</ID>
-    <ID>UnusedParameter:CanvasNotesLayer.kt$onActivate: () -&gt; Unit</ID>
+    <ID>UnusedParameter:CanvasNotesLayer.kt$onActivate: () -> Unit</ID>
     <ID>UnusedParameter:MascotAvatar.kt$identity: MascotIdentity</ID>
-    <ID>UnusedPrivateMember:CanvasColorPicker.kt$@Composable private fun HslSlider(label: String, value: Float, range: ClosedFloatingPointRange&lt;Float&gt;, onChange: (Float) -&gt; Unit)</ID>
-    <ID>UnusedPrivateProperty:ActiveSubagentRingsTest.kt$ActiveSubagentRingsTest$val expired = holds.filterValues { ts -&gt; now + COMPLETED_FILL_LINGER_MS - ts &lt;= COMPLETED_FILL_LINGER_MS }</ID>
+    <ID>UnusedPrivateMember:CanvasColorPicker.kt$@Composable private fun HslSlider(label: String, value: Float, range: ClosedFloatingPointRange&lt;Float>, onChange: (Float) -> Unit)</ID>
+    <ID>UnusedPrivateProperty:ActiveSubagentRingsTest.kt$ActiveSubagentRingsTest$val expired = holds.filterValues { ts -> now + COMPLETED_FILL_LINGER_MS - ts &lt;= COMPLETED_FILL_LINGER_MS }</ID>
     <ID>UnusedPrivateProperty:ChatRowRunAlignmentUiTest.kt$ChatRowRunAlignmentUiTest$/** A run with no tool calls: its label sits on a line of its own. */ private val proseRun = ChatRenderItem.RunBlock( runId = "run-2", messages = listOf( UiMessage(id = "p", role = "assistant", content = "Looking into it.", timestamp = "2026-07-19T12:00:00Z", runId = "run-2"), UiMessage(id = "q", role = "assistant", content = "All done here.", timestamp = "2026-07-19T12:00:04Z", runId = "run-2"), ).map { it to GroupPosition.None }, )</ID>
     <ID>UnusedPrivateProperty:TimelineElasticOverscroll.kt$TimelineElasticOverscroll.Companion$private const val MIN_BOUNCE_VELOCITY: Float = 1f</ID>
   </CurrentIssues>

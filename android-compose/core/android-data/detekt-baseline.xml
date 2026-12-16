@@ -1,42 +1,68 @@
-<?xml version="1.0" ?>
+<?xml version='1.0' encoding='UTF-8'?>
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CyclomaticComplexMethod:FakeMcpServerApi.kt$FakeMcpServerApi$private fun parseArgsFast(configValue: Any?): List&lt;String&gt;</ID>
+    <ID>CognitiveComplexMethod:FakeMcpServerApi.kt$FakeMcpServerApi$private fun parseArgsFast(configValue: Any?): List&lt;String></ID>
+    <ID>CognitiveComplexMethod:RoomLedgerCardinalityTest.kt$RoomLedgerCardinalityTest$@Test fun twentyEightThousandRowsUseIndexedBoundedMetadataAndStableSnapshot()</ID>
+    <ID>CognitiveComplexMethod:RoomTimelineToolIndexTest.kt$RoomTimelineToolIndexTest$@Test fun twentyEightThousandEntriesEnumerateOnlyUnresolvedWithSqlCapsAndUtf16Ordering()</ID>
+    <ID>CognitiveComplexMethod:TimelineOwnershipAuthority.kt$TimelineOwnershipAuthority$private fun read(scope: TimelineScope): State</ID>
+    <ID>CyclomaticComplexMethod:FakeMcpServerApi.kt$FakeMcpServerApi$private fun parseArgsFast(configValue: Any?): List&lt;String></ID>
     <ID>CyclomaticComplexMethod:TimelineOwnershipAuthority.kt$TimelineOwnershipAuthority$private fun read(scope: TimelineScope): State</ID>
     <ID>LargeClass:MessageMapperTest.kt$MessageMapperTest : WordSpec</ID>
     <ID>LongMethod:AgentUpdateParamsSerializationTest.kt$AgentUpdateParamsSerializationTest$@Test fun `agent update advanced settings serialize with server wire keys and typed values`()</ID>
     <ID>LongMethod:RoomLedgerCardinalityTest.kt$RoomLedgerCardinalityTest$@Test fun twentyEightThousandRowsUseIndexedBoundedMetadataAndStableSnapshot()</ID>
     <ID>LongMethod:RoomTimelineBoundedStoreTest.kt$RoomTimelineBoundedStoreTest$@Test fun largeInlineImageSurvivesCanonicalColdReopenByteIdentically()</ID>
-    <ID>LongMethod:RuntimeEventMappers.kt$fun LettaMessage.toRuntimeEventDrafts( backend: BackendDescriptor, fallbackAgentId: AgentId? = null, fallbackConversationId: ConversationId? = null, source: RuntimeEventSource = RuntimeEventSource.RemoteLetta, ): List&lt;RuntimeEventDraft&gt;</ID>
-    <ID>LongMethod:RuntimeEventMappers.kt$fun WsTimelineEvent.toRuntimeEventDrafts( backend: BackendDescriptor, fallbackAgentId: AgentId? = null, fallbackConversationId: ConversationId? = null, ): List&lt;RuntimeEventDraft&gt;</ID>
-    <ID>LongParameterList:CanvasDocumentDao.kt$CanvasDocumentDao$( id: String, expectedRevision: Long, agentId: String?, conversationId: String?, title: String, revision: Long, sceneJson: String, updatedAtEpochMs: Long, aclJson: String?, )</ID>
-    <ID>LongParameterList:SessionGraph.kt$SessionGraph$( override val id: Long, override val backendDescriptor: BackendDescriptor, override val localRuntimeBackend: LocalLettaBackend?, val scope: CoroutineScope, override val agentRepository: AgentRepository, val allConversationsRepository: AllConversationsRepository, override val channelTransport: IChannelTransport, override val conversationRepository: ConversationRepository, override val cronRepository: CronRepository, override val mcpServerRepository: McpServerRepository, override val modelRepository: ModelRepository, override val passageRepository: PassageRepository, override val projectRepository: ProjectRepository, override val projectWorkRepository: ProjectWorkRepository, override val runRepository: RunRepository, override val providerRepository: ProviderRepository, override val scheduleRepository: IScheduleRepository, override val selfTodoRepository: SelfTodoRepository, override val stepRepository: StepRepository, override val subagentRepository: SubagentRepository, override val toolRepository: ToolRepository, override val vibesyncEventStreamRepository: VibesyncEventStreamRepository, override val capabilities: SessionCapabilities, override val blockRepository: BlockRepository? = null, val conversationCursorStore: com.letta.mobile.data.local.CapturedBackendConversationCursorStore? = null, /** Configuration captured at creation, never resolved from mutable settings. */ val capturedConfig: LettaConfig? = null, /** letta-mobile-r2zo8: each conversation's latest context total, fed by [channelTransport]. */ val contextTokenReadings: ContextTokenReadings = contextTokenReadingsOf(channelTransport, scope), )</ID>
-    <ID>LongParameterList:SessionRemoteSources.kt$SessionRemoteSources$( val agents: RemoteRoute&lt;AgentRemoteSource&gt; = RemoteRoute.Absent(SessionRoute.AGENTS), val conversations: RemoteRoute&lt;ConversationCrudRemoteSource&gt; = RemoteRoute.Absent(SessionRoute.CONVERSATIONS), val mcpServers: RemoteRoute&lt;McpServerRemoteSource&gt; = RemoteRoute.Absent(SessionRoute.MCP_SERVERS), val models: RemoteRoute&lt;ModelRemoteSource&gt; = RemoteRoute.Absent(SessionRoute.MODELS), val passages: RemoteRoute&lt;PassageRemoteSource&gt; = RemoteRoute.Absent(SessionRoute.PASSAGES), val projects: RemoteRoute&lt;ProjectRemoteSource&gt; = RemoteRoute.Absent(SessionRoute.PROJECTS), val projectWork: RemoteRoute&lt;ProjectWorkRemoteSource&gt; = RemoteRoute.Absent(SessionRoute.PROJECT_WORK), val providers: RemoteRoute&lt;ProviderRemoteSource&gt; = RemoteRoute.Absent(SessionRoute.PROVIDERS), val runs: RemoteRoute&lt;RunRemoteSource&gt; = RemoteRoute.Absent(SessionRoute.RUNS), val schedules: RemoteRoute&lt;ScheduleRemoteSource&gt; = RemoteRoute.Absent(SessionRoute.SCHEDULES), /** Absent: no backend answers step queries, so the step repository reports none. */ val steps: RemoteRoute&lt;StepRemoteSource&gt; = RemoteRoute.Absent(SessionRoute.STEPS), val tools: RemoteRoute&lt;ToolRemoteSource&gt; = RemoteRoute.Absent(SessionRoute.TOOLS), )</ID>
+    <ID>LongMethod:RuntimeEventMappers.kt$fun LettaMessage.toRuntimeEventDrafts( backend: BackendDescriptor, fallbackAgentId: AgentId? = null, fallbackConversationId: ConversationId? = null, source: RuntimeEventSource = RuntimeEventSource.RemoteLetta, ): List&lt;RuntimeEventDraft></ID>
+    <ID>LongParameterList:RuntimeEventMappers.kt$( backend: BackendDescriptor, agentId: AgentId?, conversationId: ConversationId?, runId: RunId?, source: RuntimeEventSource, payload: RuntimeEventPayload, )</ID>
+    <ID>LongParameterList:SessionRemoteSources.kt$SessionRemoteSources$( val agents: RemoteRoute&lt;AgentRemoteSource> = RemoteRoute.Absent(SessionRoute.AGENTS), val conversations: RemoteRoute&lt;ConversationCrudRemoteSource> = RemoteRoute.Absent(SessionRoute.CONVERSATIONS), val mcpServers: RemoteRoute&lt;McpServerRemoteSource> = RemoteRoute.Absent(SessionRoute.MCP_SERVERS), val models: RemoteRoute&lt;ModelRemoteSource> = RemoteRoute.Absent(SessionRoute.MODELS), val passages: RemoteRoute&lt;PassageRemoteSource> = RemoteRoute.Absent(SessionRoute.PASSAGES), val projects: RemoteRoute&lt;ProjectRemoteSource> = RemoteRoute.Absent(SessionRoute.PROJECTS), val projectWork: RemoteRoute&lt;ProjectWorkRemoteSource> = RemoteRoute.Absent(SessionRoute.PROJECT_WORK), val providers: RemoteRoute&lt;ProviderRemoteSource> = RemoteRoute.Absent(SessionRoute.PROVIDERS), val runs: RemoteRoute&lt;RunRemoteSource> = RemoteRoute.Absent(SessionRoute.RUNS), val schedules: RemoteRoute&lt;ScheduleRemoteSource> = RemoteRoute.Absent(SessionRoute.SCHEDULES), /** Absent: no backend answers step queries, so the step repository reports none. */ val steps: RemoteRoute&lt;StepRemoteSource> = RemoteRoute.Absent(SessionRoute.STEPS), val tools: RemoteRoute&lt;ToolRemoteSource> = RemoteRoute.Absent(SessionRoute.TOOLS), )</ID>
+    <ID>LongParameterList:TestData.kt$TestData$( id: String = "agent-1", name: String = "Test Agent", model: String? = "letta/letta-free", description: String? = "A test agent", tags: List&lt;String> = listOf("test"), system: String? = null, blocks: List&lt;Block> = emptyList(), )</ID>
     <ID>LongParameterList:TestData.kt$TestData$( id: String = "msg-1", messageType: MessageType = MessageType.USER, content: String = "Hello", runId: String? = null, stepId: String? = null, isPending: Boolean = false, localId: String? = null, toolName: String? = null, toolCallId: String? = null, date: Instant = Instant.parse("2024-03-15T10:00:00Z"), )</ID>
+    <ID>LongParameterList:TimelineRemotePageTransportParityTest.kt$TimelineRemotePageTransportParityTest$( id: String, continuation: TimelineContinuation, order: TimelineRemoteOrder, maxRows: Int, maxBytes: Long = 16_384, conversationId: String = "conv-parity", )</ID>
+    <ID>LongParameterList:TimelineServerMergeTest.kt$TimelineServerMergeTest$( otid: String, pos: Double, type: TimelineMessageType = TimelineMessageType.ASSISTANT, serverId: String = "server-$otid", date: Instant = Instant.now(), content: String = "confirmed", runId: String? = null, )</ID>
+    <ID>MagicNumber:ColorHarmonizer.kt$ColorHarmonizer$40</ID>
+    <ID>MagicNumber:ConversationEpochBackfill.kt$ConversationEpochBackfill$3</ID>
+    <ID>MagicNumber:ConversationEpochBackfill.kt$ConversationEpochBackfill$4</ID>
+    <ID>MagicNumber:EmojiDetector.kt$0x1F300</ID>
+    <ID>MagicNumber:EmojiDetector.kt$0x1F9FF</ID>
+    <ID>MagicNumber:EmojiDetector.kt$0x2600</ID>
+    <ID>MagicNumber:EmojiDetector.kt$0x26FF</ID>
+    <ID>MagicNumber:EmojiDetector.kt$0x2700</ID>
+    <ID>MagicNumber:EmojiDetector.kt$0x27BF</ID>
+    <ID>MagicNumber:IrohAdminRpcTimelineTransport.kt$IrohAdminRpcTimelineTransport$12</ID>
+    <ID>MagicNumber:IrohAdminRpcTimelineTransport.kt$IrohAdminRpcTimelineTransport$502</ID>
+    <ID>MagicNumber:RoomTimelineBoundedStore.kt$255</ID>
+    <ID>MagicNumber:RoomTimelineBoundedStore.kt$RoomTimelineBoundedStore.Session$128</ID>
+    <ID>MagicNumber:RoomTimelineBoundedStore.kt$RoomTimelineBoundedStore.Session$256</ID>
+    <ID>MagicNumber:RoomTimelineBoundedStore.kt$RoomTimelineBoundedStore.Session$3</ID>
+    <ID>MagicNumber:RoomTimelineBoundedStore.kt$RoomTimelineBoundedStore.Session$4</ID>
+    <ID>MagicNumber:RoomTimelineBoundedStore.kt$RoomTimelineBoundedStore.Session$4096</ID>
+    <ID>MagicNumber:TimelineLedgerDatabase.kt$255</ID>
+    <ID>MagicNumber:TimelineLedgerDatabase.kt$8</ID>
+    <ID>MagicNumber:TimelineLedgerDatabase.kt$TimelineLedgerDatabase.Companion.&lt;no name provided>$3</ID>
+    <ID>MagicNumber:TimelineLedgerDatabase.kt$TimelineLedgerDatabase.Companion.&lt;no name provided>$4</ID>
+    <ID>MagicNumber:TimelineOwnershipAuthority.kt$100</ID>
+    <ID>MagicNumber:TimelineOwnershipAuthority.kt$25</ID>
+    <ID>MagicNumber:TimelineOwnershipAuthority.kt$99</ID>
+    <ID>MagicNumber:TimelineOwnershipAuthority.kt$TimelineOwnershipAuthority$255</ID>
+    <ID>MagicNumber:TimelineOwnershipAuthority.kt$TimelineOwnershipAuthority$32</ID>
+    <ID>MagicNumber:TimelineOwnershipAuthority.kt$TimelineOwnershipAuthority$33</ID>
     <ID>MatchingDeclarationName:ApprovalMessageMapper.kt$FoldedToolApproval</ID>
-    <ID>MatchingDeclarationName:NoAppServerRoute.kt$NoAppServerRouteException : UnsupportedOperationException</ID>
     <ID>MatchingDeclarationName:SessionFakeDaos.kt$FakeAgentDao : AgentDao</ID>
     <ID>MatchingDeclarationName:TestSettingsStorage.kt$InMemorySecureSettingsStore : SecureSettingsStore</ID>
     <ID>MatchingDeclarationName:TimelineSyncLoopTestFixtures.kt$TimelineTestMessageSpec</ID>
-    <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$assertEquals(LocalAgentRuntimeMetadata.LOCAL_LETTA_CODE_RUNTIME, fakeDao.get().getAllOnce().single().toAgent().metadata[LocalAgentRuntimeMetadata.RUNTIME_KEY]?.jsonPrimitive?.contentOrNull)</ID>
     <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$com.letta.mobile.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse(requestId = "req", success = true, result = kotlinx.serialization.json.JsonNull, error = null)</ID>
     <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$initialActiveConfig = com.letta.mobile.data.model.LettaConfig(id = "test", mode = com.letta.mobile.data.model.LettaConfig.Mode.SELF_HOSTED, serverUrl = "iroh://test", accessToken = "t")</ID>
-    <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$metadata = mapOf(LocalAgentRuntimeMetadata.RUNTIME_KEY to kotlinx.serialization.json.JsonPrimitive(LocalAgentRuntimeMetadata.LOCAL_LETTA_CODE_RUNTIME))</ID>
-    <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$metadata = mapOf(LocalAgentRuntimeMetadata.RUNTIME_PROVIDER_KEY to JsonPrimitive(LocalAgentRuntimeMetadata.LOCAL_LETTA_CODE_RUNTIME))</ID>
-    <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$org.junit.Assert.assertTrue("expected NoAppServerRouteException, got $failure", failure is com.letta.mobile.data.backend.NoAppServerRouteException)</ID>
     <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$requestId = "req"</ID>
     <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$val repo = AgentRepository(apiThatThrows, lazyOf(FakeAgentDao()), settingsRepository = settings, transport = transport, irohAgentSource = irohSource)</ID>
-    <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest.&lt;no name provided&gt;$override suspend fun listAgents(limit: Int?, offset: Int?, tags: List&lt;String&gt;?): List&lt;com.letta.mobile.data.model.Agent&gt;</ID>
+    <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest.&lt;no name provided>$override suspend fun listAgents(limit: Int?, offset: Int?, tags: List&lt;String>?): List&lt;com.letta.mobile.data.model.Agent></ID>
     <ID>MaxLineLength:AgentSearchTest.kt$AgentSearchTest$TestData.agent(id = "1", name = "General Assistant", model = "letta/letta-free", tags = listOf("default", "chat"), description = "A general purpose agent")</ID>
     <ID>MaxLineLength:AgentSearchTest.kt$AgentSearchTest$TestData.agent(id = "2", name = "Code Helper", model = "openai/gpt-4o", tags = listOf("code", "programming"), description = "Helps with code")</ID>
     <ID>MaxLineLength:AgentSearchTest.kt$AgentSearchTest$TestData.agent(id = "3", name = "Research Bot", model = "anthropic/claude-3.5-sonnet", tags = listOf("research"), description = "Does research")</ID>
     <ID>MaxLineLength:AgentSearchTest.kt$AgentSearchTest$TestData.agent(id = "4", name = "Writer", model = "openai/gpt-4o", tags = listOf("writing"), description = "Creative writing assistant")</ID>
     <ID>MaxLineLength:AllConversationsRepositoryTest.kt$AllConversationsRepositoryTest$result = Json.parseToJsonElement("""{"id":"1","agent_id":"agent-1","summary":"Archived elsewhere","archived":true}""")</ID>
     <ID>MaxLineLength:BlockRepositoryTest.kt$BlockRepositoryTest$initialActiveConfig = LettaConfig(id = "test", mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = "iroh://test", accessToken = "t")</ID>
-    <ID>MaxLineLength:ConversationPagingSourceTest.kt$ConversationPagingSourceTest$"""{"agent_id":"agent-1","limit":"20","archive_status":"unarchived","summary_search":"important","order":"desc","order_by":"last_message_at"}"""</ID>
     <ID>MaxLineLength:FakeMcpServerApi.kt$FakeMcpServerApi$authToken = config?.get("auth_token")?.toString()?.trim('"') ?: config?.get("token")?.toString()?.trim('"') ?: current.authToken</ID>
-    <ID>MaxLineLength:FakeMcpServerApi.kt$FakeMcpServerApi$customHeaders = config?.get("custom_headers")?.jsonObject?.mapValues { (_, value) -&gt; value.jsonPrimitive.content } ?: current.customHeaders</ID>
+    <ID>MaxLineLength:FakeMcpServerApi.kt$FakeMcpServerApi$customHeaders = config?.get("custom_headers")?.jsonObject?.mapValues { (_, value) -> value.jsonPrimitive.content } ?: current.customHeaders</ID>
     <ID>MaxLineLength:FakeProviderApi.kt$FakeProviderApi$override suspend</ID>
     <ID>MaxLineLength:FakeProviderApi.kt$FakeProviderApi$val provider = Provider(id = ProviderId("provider-${providers.size + 1}"), name = params.name, providerType = params.providerType, apiKey = params.apiKey, baseUrl = params.baseUrl, accessKey = params.accessKey, region = params.region)</ID>
     <ID>MaxLineLength:FakeProviderApi.kt$FakeProviderApi$val updated = providers[index].copy(apiKey = params.apiKey, baseUrl = params.baseUrl, accessKey = params.accessKey, region = params.region)</ID>
@@ -83,105 +109,49 @@
     <ID>MaxLineLength:HeadlessTimelineResumeChaosTest.kt$HeadlessTimelineResumeChaosTest.Companion$extra = """"agent_id":"$AGENT_ID","conversation_id":"$CONVERSATION_ID","turn_id":"$TURN_ID","run_id":"$RUN_ID","tool_call":{"tool_call_id":"call-chaos","name":"lookup","arguments":"{}"}"""</ID>
     <ID>MaxLineLength:HeadlessTimelineResumeChaosTest.kt$HeadlessTimelineResumeChaosTest.Companion$extra = """"agent_id":"$AGENT_ID","conversation_id":"$CONVERSATION_ID","turn_id":"$TURN_ID","run_id":"$RUN_ID","tool_call_id":"$LONG_TOOL_CALL_ID","tool_return":"$LONG_TOOL_RESULT""""</ID>
     <ID>MaxLineLength:HeadlessTimelineResumeChaosTest.kt$HeadlessTimelineResumeChaosTest.Companion$extra = """"agent_id":"$AGENT_ID","conversation_id":"$CONVERSATION_ID","turn_id":"$TURN_ID","run_id":"$RUN_ID","tool_call_id":"call-chaos","tool_return":"ok""""</ID>
-    <ID>MaxLineLength:IrohAdminRpcTimelineTransportOlderMessagesTest.kt$IrohAdminRpcTimelineTransportOlderMessagesTest$adminRpcHandler = { _, _, _ -&gt; ok("""{"messages":[{"id":"first","message_type":"assistant_message","content":"a"},{"id":"last","message_type":"assistant_message","content":"b"}],"has_more":true,"next_before":"wrong-direction"}""") }</ID>
-    <ID>MaxLineLength:IrohAdminRpcTimelineTransportOlderMessagesTest.kt$IrohAdminRpcTimelineTransportOlderMessagesTest$adminRpcHandler = { _, _, _ -&gt; ok("""{"messages":[{"id":"last","message_type":"assistant_message","content":"duplicate"}],"has_more":true,"next_before":"wrong-direction"}""") }</ID>
-    <ID>MaxLineLength:IrohAdminRpcTimelineTransportOlderMessagesTest.kt$IrohAdminRpcTimelineTransportOlderMessagesTest$adminRpcHandler = { _, _, _ -&gt; ok("""{"messages":[{"id":"old","message_type":"assistant_message","content":"a"}],"has_more":true,"next_before":" "}""") }</ID>
+    <ID>MaxLineLength:IrohAdminRpcTimelineTransportOlderMessagesTest.kt$IrohAdminRpcTimelineTransportOlderMessagesTest$adminRpcHandler = { _, _, _ -> ok("""{"messages":[{"id":"first","message_type":"assistant_message","content":"a"},{"id":"last","message_type":"assistant_message","content":"b"}],"has_more":true,"next_before":"wrong-direction"}""") }</ID>
+    <ID>MaxLineLength:IrohAdminRpcTimelineTransportOlderMessagesTest.kt$IrohAdminRpcTimelineTransportOlderMessagesTest$adminRpcHandler = { _, _, _ -> ok("""{"messages":[{"id":"last","message_type":"assistant_message","content":"duplicate"}],"has_more":true,"next_before":"wrong-direction"}""") }</ID>
+    <ID>MaxLineLength:IrohAdminRpcTimelineTransportOlderMessagesTest.kt$IrohAdminRpcTimelineTransportOlderMessagesTest$adminRpcHandler = { _, _, _ -> ok("""{"messages":[{"id":"old","message_type":"assistant_message","content":"a"}],"has_more":true,"next_before":" "}""") }</ID>
     <ID>MaxLineLength:IrohAdminRpcTimelineTransportOlderMessagesTest.kt$IrohAdminRpcTimelineTransportOlderMessagesTest$kotlinx.coroutines.runBlocking { transport(fake).listConversationMessagePage(typedRequest(TimelineContinuation.Before(TimelineMessageId("cursor")))) }</ID>
     <ID>MaxLineLength:MessageMapperTest.kt$MessageMapperTest$content = """{"subagent_type":"general","description":"Review implementation","run_in_background":true,"prompt":"Do the review"}"""</ID>
     <ID>MaxLineLength:MessageMapperTest.kt$MessageMapperTest$content = """{"subagent_type":"researcher","description":"Investigate qd5gq","run_in_background":true,"prompt":"Huge private prompt body"}"""</ID>
     <ID>MaxLineLength:MessageMapperTest.kt$MessageMapperTest$content = "{\"type\":\"generated_ui\",\"component\":\"suggestion_chips\",\"props\":{\"title\":\"Next steps\",\"suggestions\":[{\"label\":\"Explain coroutines\",\"message\":\"Explain Kotlin coroutines\"}]},\"text\":\"Choose a follow-up\"}"</ID>
     <ID>MaxLineLength:MessageMapperTest.kt$MessageMapperTest$content = "{\"type\":\"generated_ui\",\"component\":\"summary_card\",\"props\":{\"title\":\"Today\",\"body\":\"3 tasks pending\"},\"text\":\"Here is your summary\"}"</ID>
-    <ID>MaxLineLength:PassageRepositoryTest.kt$PassageRepositoryTest$org.junit.Assert.assertTrue("expected NoAppServerRouteException, got $failure", failure is com.letta.mobile.data.backend.NoAppServerRouteException)</ID>
-    <ID>MaxLineLength:ProviderRepositoryTest.kt$ProviderRepositoryTest.&lt;no name provided&gt;$override suspend</ID>
-    <ID>MaxLineLength:RoomCanvasDocumentStoreTest.kt$RoomCanvasDocumentStoreTest$store.upsert(CanvasDocument(id = CanvasId("canvas-room-no-acl"), title = "Open", revision = 1L, sceneJson = "{}", updatedAtEpochMs = 1L))</ID>
-    <ID>MaxLineLength:RoomCanvasDocumentStoreTest.kt$RoomCanvasDocumentStoreTest$val first = CanvasDocument(id = CanvasId("c-1"), conversationId = "conv-x", title = "First", revision = 1L, sceneJson = "{}", updatedAtEpochMs = 1L)</ID>
-    <ID>MaxLineLength:RoomCanvasDocumentStoreTest.kt$RoomCanvasDocumentStoreTest$val second = CanvasDocument(id = CanvasId("c-2"), conversationId = "conv-x", title = "Second", revision = 1L, sceneJson = "{}", updatedAtEpochMs = 2L)</ID>
+    <ID>MaxLineLength:ProviderRepositoryTest.kt$ProviderRepositoryTest.&lt;no name provided>$override suspend</ID>
     <ID>MaxLineLength:RoomLedgerCardinalityTest.kt$RoomLedgerCardinalityTest$"EXPLAIN QUERY PLAN SELECT * FROM ledger_row WHERE scope = ? AND position &lt; ? ORDER BY position DESC, identity DESC LIMIT 128"</ID>
     <ID>MaxLineLength:RoomLedgerCardinalityTest.kt$RoomLedgerCardinalityTest$"EXPLAIN QUERY PLAN SELECT * FROM ledger_row WHERE scope = ? AND position = ? AND identity &lt; ? ORDER BY identity DESC LIMIT 128"</ID>
     <ID>MaxLineLength:RoomLedgerCardinalityTest.kt$RoomLedgerCardinalityTest$val sql = db.openHelper.writableDatabase.compileStatement("INSERT INTO ledger_row(scope, identity, position, pointer, bytes, contentType, revision) VALUES (?, ?, ?, ?, ?, ?, ?)")</ID>
-    <ID>MaxLineLength:RoomTimelineBoundedStore.kt$RoomTimelineBoundedStore.Session$is TimelineReadPosition.Before -&gt; dao.before(scope, position.key.order, ledgerKey(position.key.identity.value), maxRows).reversed()</ID>
+    <ID>MaxLineLength:RoomTimelineBoundedStore.kt$RoomTimelineBoundedStore.Session$is TimelineReadPosition.Before -> dao.before(scope, position.key.order, ledgerKey(position.key.identity.value), maxRows).reversed()</ID>
     <ID>MaxLineLength:RoomTimelineBoundedStore.kt$RoomTimelineBoundedStore.Session$older + listOfNotNull(exact) + dao.after(scope, key.order, ledgerKey(key.identity.value), maxRows - older.size - if (exact == null) 0 else 1)</ID>
     <ID>MaxLineLength:RoomTimelineBoundedStore.kt$RoomTimelineBoundedStore.Session$rows.map { TimelineLedgerMetadata(it.key(), TimelineBodyPointer(it.pointer, it.bytes), it.contentType, if (it.revision == -1L) revision ?: checkpoint().revision else it.revision) }</ID>
-    <ID>MaxLineLength:RoomTimelineToolIndexTest.kt$RoomTimelineToolIndexTest$"EXPLAIN QUERY PLAN SELECT * FROM ledger_tool_call WHERE scope = ? AND unresolved = 1 AND callId &gt; ? AND owner IS NOT NULL AND returned = 0 ORDER BY callId LIMIT 37"</ID>
-    <ID>MaxLineLength:RoomTimelineToolIndexTest.kt$RoomTimelineToolIndexTest.&lt;no name provided&gt;$db.execSQL("CREATE TABLE ledger_blob (scope BLOB NOT NULL, pointer TEXT NOT NULL, bytes INTEGER NOT NULL, checksum TEXT NOT NULL, PRIMARY KEY(scope,pointer))")</ID>
-    <ID>MaxLineLength:RoomTimelineToolIndexTest.kt$RoomTimelineToolIndexTest.&lt;no name provided&gt;$db.execSQL("CREATE TABLE ledger_head (scope BLOB NOT NULL PRIMARY KEY, revision INTEGER NOT NULL, checkpoint BLOB NOT NULL)")</ID>
+    <ID>MaxLineLength:RoomTimelineToolIndexTest.kt$RoomTimelineToolIndexTest$"EXPLAIN QUERY PLAN SELECT * FROM ledger_tool_call WHERE scope = ? AND unresolved = 1 AND callId > ? AND owner IS NOT NULL AND returned = 0 ORDER BY callId LIMIT 37"</ID>
+    <ID>MaxLineLength:RoomTimelineToolIndexTest.kt$RoomTimelineToolIndexTest.&lt;no name provided>$db.execSQL("CREATE TABLE ledger_blob (scope BLOB NOT NULL, pointer TEXT NOT NULL, bytes INTEGER NOT NULL, checksum TEXT NOT NULL, PRIMARY KEY(scope,pointer))")</ID>
+    <ID>MaxLineLength:RoomTimelineToolIndexTest.kt$RoomTimelineToolIndexTest.&lt;no name provided>$db.execSQL("CREATE TABLE ledger_head (scope BLOB NOT NULL PRIMARY KEY, revision INTEGER NOT NULL, checkpoint BLOB NOT NULL)")</ID>
     <ID>MaxLineLength:SessionManagerTest.kt$SessionManagerTest$settingsRepository.activeConfigState.value = LettaConfig(id = "backend-b", mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = "https://backend-a.example.test")</ID>
     <ID>MaxLineLength:SessionScopedAdminRepositoriesTest.kt$SessionScopedAdminRepositoriesTest$val providerApi = FakeProviderApi().apply { providers = mutableListOf(sampleProvider(ProviderId("provider-a"), "Backend A Provider")) }</ID>
-    <ID>MaxLineLength:SessionScopedAgentRepository.kt$SessionScopedAgentRepository$override suspend fun attachArchive(agentId: AgentId, archiveId: String): Unit</ID>
-    <ID>MaxLineLength:SessionScopedAgentRepository.kt$SessionScopedAgentRepository$override suspend fun createAgent(params: AgentCreateParams): Agent</ID>
-    <ID>MaxLineLength:SessionScopedAgentRepository.kt$SessionScopedAgentRepository$override suspend fun createLocalAgent(params: AgentCreateParams): Agent</ID>
-    <ID>MaxLineLength:SessionScopedAgentRepository.kt$SessionScopedAgentRepository$override suspend fun detachArchive(agentId: AgentId, archiveId: String): Unit</ID>
-    <ID>MaxLineLength:SessionScopedAgentRepository.kt$SessionScopedAgentRepository$override suspend fun updateAgent(id: AgentId, params: AgentUpdateParams): Agent</ID>
-    <ID>MaxLineLength:SessionScopedAllConversationsRepository.kt$SessionScopedAllConversationsRepository$override</ID>
     <ID>MaxLineLength:SessionScopedChannelTransport.kt$SessionScopedChannelTransport$)</ID>
     <ID>MaxLineLength:SessionScopedChannelTransport.kt$SessionScopedChannelTransport$override suspend</ID>
-    <ID>MaxLineLength:SessionScopedCronRepository.kt$SessionScopedCronRepository$override suspend fun addSchedule(params: CronAddParams): Result&lt;CronTask&gt;</ID>
-    <ID>MaxLineLength:SessionScopedCronRepository.kt$SessionScopedCronRepository$override suspend fun deleteSchedule(target: CronScheduleRef): Result&lt;Unit&gt;</ID>
-    <ID>MaxLineLength:SessionScopedCronRepository.kt$SessionScopedCronRepository$override suspend fun pauseSchedule(target: CronScheduleRef): Result&lt;Unit&gt;</ID>
-    <ID>MaxLineLength:SessionScopedCronRepository.kt$SessionScopedCronRepository$override suspend fun refresh(scope: AgentScheduleScope): Result&lt;List&lt;CronTask&gt;&gt;</ID>
-    <ID>MaxLineLength:SessionScopedCronRepository.kt$SessionScopedCronRepository$override suspend fun resumeSchedule(target: CronResumeTarget): Result&lt;Unit&gt;</ID>
-    <ID>MaxLineLength:SessionScopedMcpServerRepository.kt$SessionScopedMcpServerRepository$override suspend fun createServer(params: McpServerCreateParams): McpServer</ID>
-    <ID>MaxLineLength:SessionScopedMcpServerRepository.kt$SessionScopedMcpServerRepository$override suspend fun refreshServerTools(serverId: McpServerId): Unit</ID>
-    <ID>MaxLineLength:SessionScopedMcpServerRepository.kt$SessionScopedMcpServerRepository$override suspend fun updateServer(id: McpServerId, params: McpServerUpdateParams): McpServer</ID>
-    <ID>MaxLineLength:SessionScopedPassageRepository.kt$SessionScopedPassageRepository$override suspend fun createPassage(agentId: AgentId, text: String): Passage</ID>
-    <ID>MaxLineLength:SessionScopedPassageRepository.kt$SessionScopedPassageRepository$override suspend fun refreshPassages(agentId: AgentId): Unit</ID>
-    <ID>MaxLineLength:SessionScopedProjectRepository.kt$SessionScopedProjectRepository$override suspend fun archiveProject(identifier: String): ProjectSummary</ID>
-    <ID>MaxLineLength:SessionScopedProjectRepository.kt$SessionScopedProjectRepository$override suspend fun deleteProject(identifier: String): Unit</ID>
-    <ID>MaxLineLength:SessionScopedProjectRepository.kt$SessionScopedProjectRepository$override suspend fun getProject(identifier: String): ProjectSummary</ID>
-    <ID>MaxLineLength:SessionScopedProjectRepository.kt$SessionScopedProjectRepository$override suspend fun refreshProjectsIfStale(maxAgeMs: Long): Boolean</ID>
-    <ID>MaxLineLength:SessionScopedProjectRepository.kt$SessionScopedProjectRepository$override suspend fun triggerSync(identifier: String): ProjectSyncTriggerResponse</ID>
-    <ID>MaxLineLength:SessionScopedProjectWorkRepository.kt$SessionScopedProjectWorkRepository$)</ID>
-    <ID>MaxLineLength:SessionScopedProjectWorkRepository.kt$SessionScopedProjectWorkRepository$override suspend fun invalidateProjectCache(projectId: String): Unit</ID>
-    <ID>MaxLineLength:SessionScopedProviderRepository.kt$SessionScopedProviderRepository$override suspend fun checkExistingProvider(providerId: ProviderId): Unit</ID>
-    <ID>MaxLineLength:SessionScopedProviderRepository.kt$SessionScopedProviderRepository$override suspend fun checkProvider(params: ProviderCheckParams): Unit</ID>
-    <ID>MaxLineLength:SessionScopedProviderRepository.kt$SessionScopedProviderRepository$override suspend fun createProvider(params: ProviderCreateParams): Provider</ID>
-    <ID>MaxLineLength:SessionScopedProviderRepository.kt$SessionScopedProviderRepository$override suspend fun deleteProvider(providerId: ProviderId): Unit</ID>
-    <ID>MaxLineLength:SessionScopedProviderRepository.kt$SessionScopedProviderRepository$override suspend fun getProvider(providerId: ProviderId): Provider</ID>
-    <ID>MaxLineLength:SessionScopedRunRepository.kt$SessionScopedRunRepository$override suspend fun getRunMessages(runId: RunId): List&lt;LettaMessage&gt;</ID>
-    <ID>MaxLineLength:SessionScopedRunRepository.kt$SessionScopedRunRepository$override suspend fun getRunMetrics(runId: RunId): RunMetrics</ID>
-    <ID>MaxLineLength:SessionScopedRunRepository.kt$SessionScopedRunRepository$override suspend fun getRunUsage(runId: RunId): UsageStatistics</ID>
-    <ID>MaxLineLength:SessionScopedRunRepository.kt$SessionScopedRunRepository$override suspend fun refreshRuns(params: RunListParams): Unit</ID>
-    <ID>MaxLineLength:SessionScopedStepRepository.kt$SessionScopedStepRepository$override suspend fun getStepMessages(stepId: String): List&lt;LettaMessage&gt;</ID>
-    <ID>MaxLineLength:SessionScopedStepRepository.kt$SessionScopedStepRepository$override suspend fun getStepMetrics(stepId: String): StepMetrics</ID>
-    <ID>MaxLineLength:SessionScopedStepRepository.kt$SessionScopedStepRepository$override suspend fun getStepTrace(stepId: String): ProviderTrace?</ID>
-    <ID>MaxLineLength:SessionScopedStepRepository.kt$SessionScopedStepRepository$override suspend fun listSteps(params: StepListParams): List&lt;Step&gt;</ID>
-    <ID>MaxLineLength:SessionScopedStepRepository.kt$SessionScopedStepRepository$override suspend fun refreshSteps(params: StepListParams): Unit</ID>
-    <ID>MaxLineLength:SessionScopedToolRepository.kt$SessionScopedToolRepository$override suspend fun attachTool(agentId: AgentId, toolId: ToolId): Unit</ID>
-    <ID>MaxLineLength:SessionScopedToolRepository.kt$SessionScopedToolRepository$override suspend fun detachTool(agentId: AgentId, toolId: ToolId): Unit</ID>
-    <ID>MaxLineLength:SessionScopedToolRepository.kt$SessionScopedToolRepository$override suspend fun fetchToolsPage(limit: Int, offset: Int): List&lt;Tool&gt;</ID>
-    <ID>MaxLineLength:SessionScopedToolRepository.kt$SessionScopedToolRepository$override suspend fun refreshToolsIfStale(maxAgeMs: Long): Boolean</ID>
-    <ID>MaxLineLength:SessionScopedToolRepository.kt$SessionScopedToolRepository$override suspend fun updateTool(toolId: ToolId, params: ToolUpdateParams): Tool</ID>
-    <ID>MaxLineLength:SessionScopedToolRepository.kt$SessionScopedToolRepository$override suspend fun upsertTool(params: ToolCreateParams): Tool</ID>
     <ID>MaxLineLength:SseParserTest.kt$SseParserTest$val sse = "data: {\"id\":\"1\",\"message_type\":\"tool_call_message\",\"tool_call\":{\"name\":\"search\",\"arguments\":\"{}\",\"type\":\"function\"}}\n\n"</ID>
     <ID>MaxLineLength:TimelineLedgerDatabase.kt$LedgerToolCall$data</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, callId, owner, returned, unresolved FROM ledger_tool_call WHERE scope = :scope AND callId &gt; :after ORDER BY callId LIMIT 1")</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, callId, owner, returned, unresolved FROM ledger_tool_call WHERE scope = :scope AND unresolved = 1 AND callId &gt; :after AND owner IS NOT NULL AND returned = 0 ORDER BY callId LIMIT min(128, max(0, :limit))")</ID>
+    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, callId, owner, returned, unresolved FROM ledger_tool_call WHERE scope = :scope AND unresolved = 1 AND callId > :after AND owner IS NOT NULL AND returned = 0 ORDER BY callId LIMIT min(128, max(0, :limit))")</ID>
     <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, callId, owner, returned, unresolved FROM ledger_tool_call WHERE scope = :scope AND unresolved = 1 AND owner IS NOT NULL AND returned = 0 ORDER BY callId LIMIT min(128, max(0, :limit))")</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, generation, position, primaryIdentity, secondaryIdentity, pointer, bytes, checksum FROM ledger_migration_row WHERE scope = :scope AND generation = :generation AND position &gt; :after ORDER BY position LIMIT min(128, max(0, :limit))")</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, identity, pointer, bytes FROM ledger_evidence WHERE scope = :scope AND (:after IS NULL OR identity &gt; :after) ORDER BY identity LIMIT 128")</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, identity, pointer, bytes FROM ledger_evidence WHERE scope = :scope AND identity != :excluded AND identity &gt; :after ORDER BY identity LIMIT 1")</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, identity, pointer, bytes FROM ledger_evidence WHERE scope = :scope AND identity != :excluded ORDER BY identity LIMIT 1")</ID>
+    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, identity, pointer, bytes FROM ledger_evidence WHERE scope = :scope AND (:after IS NULL OR identity > :after) ORDER BY identity LIMIT 128")</ID>
     <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, identity, position, pointer, bytes, contentType, revision FROM ledger_row WHERE scope = :scope AND identity = :identity")</ID>
     <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, identity, position, pointer, bytes, contentType, revision FROM ledger_row WHERE scope = :scope AND position &lt; :position ORDER BY position DESC, identity DESC LIMIT min(128, max(0, :limit))")</ID>
     <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, identity, position, pointer, bytes, contentType, revision FROM ledger_row WHERE scope = :scope AND position = :position AND identity &lt; :identity ORDER BY identity DESC LIMIT min(128, max(0, :limit))")</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, identity, position, pointer, bytes, contentType, revision FROM ledger_row WHERE scope = :scope AND position = :position AND identity &gt; :identity ORDER BY identity ASC LIMIT min(128, max(0, :limit))")</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, identity, position, pointer, bytes, contentType, revision FROM ledger_row WHERE scope = :scope AND position &gt; :position ORDER BY position ASC, identity ASC LIMIT min(128, max(0, :limit))")</ID>
+    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, identity, position, pointer, bytes, contentType, revision FROM ledger_row WHERE scope = :scope AND position = :position AND identity > :identity ORDER BY identity ASC LIMIT min(128, max(0, :limit))")</ID>
+    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, identity, position, pointer, bytes, contentType, revision FROM ledger_row WHERE scope = :scope AND position > :position ORDER BY position ASC, identity ASC LIMIT min(128, max(0, :limit))")</ID>
     <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, identity, position, pointer, bytes, contentType, revision FROM ledger_row WHERE scope = :scope ORDER BY position DESC, identity DESC LIMIT min(128, max(0, :limit))")</ID>
     <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, pointer, ordinal, payload, checksum FROM ledger_chunk WHERE scope = :scope AND pointer = :pointer AND ordinal = :ordinal")</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT scope, sourceToken, generation, afterOrder, copiedRows, complete, pendingPointer, pendingOffset, pendingDigest FROM ledger_migration WHERE scope = :scope")</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDao$@Query("SELECT substr(payload, max(0, :start) + 1, min(32768, max(0, :limit))) FROM ledger_chunk WHERE scope = :scope AND pointer = :pointer AND ordinal = :ordinal")</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDatabase$entities = [LedgerHead::class, LedgerRow::class, LedgerBlob::class, LedgerChunk::class, LedgerEvidence::class, LedgerMigrationState::class, LedgerMigrationRow::class, LedgerToolCall::class, LedgerToolSweep::class, LedgerValidationState::class]</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE INDEX IF NOT EXISTS index_ledger_tool_call_scope_unresolved_callId ON ledger_tool_call(scope, unresolved, callId)")</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE TABLE IF NOT EXISTS ledger_tool_call (scope BLOB NOT NULL, callId BLOB NOT NULL, owner BLOB, returned INTEGER NOT NULL, unresolved INTEGER NOT NULL, PRIMARY KEY(scope, callId))")</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE TABLE IF NOT EXISTS ledger_tool_sweep (scope BLOB NOT NULL, generation INTEGER NOT NULL, PRIMARY KEY(scope))")</ID>
-    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE TABLE IF NOT EXISTS ledger_validation (scope BLOB NOT NULL, payload BLOB NOT NULL, checksum TEXT NOT NULL, PRIMARY KEY(scope))")</ID>
-    <ID>MaxLineLength:TimelineOwnedStorageFactory.kt$DormantCanonicalTimelineStore$override suspend</ID>
+    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDatabase.Companion.&lt;no name provided>$db.execSQL("CREATE INDEX IF NOT EXISTS index_ledger_tool_call_scope_unresolved_callId ON ledger_tool_call(scope, unresolved, callId)")</ID>
+    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDatabase.Companion.&lt;no name provided>$db.execSQL("CREATE TABLE IF NOT EXISTS ledger_tool_call (scope BLOB NOT NULL, callId BLOB NOT NULL, owner BLOB, returned INTEGER NOT NULL, unresolved INTEGER NOT NULL, PRIMARY KEY(scope, callId))")</ID>
+    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDatabase.Companion.&lt;no name provided>$db.execSQL("CREATE TABLE IF NOT EXISTS ledger_tool_sweep (scope BLOB NOT NULL, generation INTEGER NOT NULL, PRIMARY KEY(scope))")</ID>
+    <ID>MaxLineLength:TimelineLedgerDatabase.kt$TimelineLedgerDatabase.Companion.&lt;no name provided>$db.execSQL("CREATE TABLE IF NOT EXISTS ledger_validation (scope BLOB NOT NULL, payload BLOB NOT NULL, checksum TEXT NOT NULL, PRIMARY KEY(scope))")</ID>
     <ID>MaxLineLength:TimelineOwnershipAuthority.kt$TimelineOwnershipAuthority$FileChannel.open(temporary, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)</ID>
     <ID>MaxLineLength:TimelineOwnershipAuthority.kt$TimelineOwnershipAuthority$State</ID>
     <ID>MaxLineLength:TimelineOwnershipAuthority.kt$TimelineOwnershipAuthority$private fun statePath(scope: TimelineScope): Path</ID>
     <ID>MaxLineLength:TimelineOwnershipAuthority.kt$TimelineOwnershipAuthority$state.receipt?.let { writeUTF(it.sourceToken); writeUTF(it.targetGeneration); writeLong(it.targetRevision); writeUTF(it.certificateId) }</ID>
-    <ID>MaxLineLength:TimelineRemotePageTransportParityTest.kt$TimelineRemotePageTransportParityTest$assertEquals(listOf("old", if (messages.size == 2 &amp;&amp; messages[1].id == "new") "new" else "middle"), (http as TimelineRemotePageResult.Page).records.map { it.identity.value })</ID>
-    <ID>MaxLineLength:TimelineRemotePageTransportParityTest.kt$TimelineRemotePageTransportParityTest$private fun http(messages: List&lt;AssistantMessage&gt;)</ID>
+    <ID>MaxLineLength:TimelineRemotePageTransportParityTest.kt$TimelineRemotePageTransportParityTest$private fun http(messages: List&lt;AssistantMessage>)</ID>
     <ID>MaxLineLength:TimelineRemotePageTransportParityTest.kt$TimelineRemotePageTransportParityTest$private fun iroh(result: String): IrohAdminRpcTimelineTransport</ID>
     <ID>MaxLineLength:TimelineRemotePageTransportParityTest.kt$TimelineRemotePageTransportParityTest$val advancingRequest = request("advance", TimelineContinuation.Before(TimelineMessageId("previous")), TimelineRemoteOrder.NewestFirst, 1)</ID>
     <ID>MaxLineLength:TimelineRemotePageTransportParityTest.kt$TimelineRemotePageTransportParityTest$val cancelRequest = request("cancel-owner", TimelineContinuation.Initial, TimelineRemoteOrder.OldestFirst, 2, conversationId = "conv-cancel")</ID>
@@ -191,7 +161,6 @@
     <ID>MaxLineLength:TimelineRemotePageTransportParityTest.kt$TimelineRemotePageTransportParityTest$val timeoutRequest = request("timeout-owner", TimelineContinuation.Initial, TimelineRemoteOrder.OldestFirst, 2, conversationId = "conv-timeout")</ID>
     <ID>MaxLineLength:TimelineRepositoryTest.kt$TimelineRepositoryTest$assertFalse("agent-b scoped loop should not receive agent-a repair", agentBTimeline.value.events.any { (it as? TimelineEvent.Confirmed)?.serverId == "msg-a" })</ID>
     <ID>MaxLineLength:TimelineRepositoryTest.kt$TimelineRepositoryTest$assertTrue("agent-a scoped loop should receive repaired message", agentATimeline.value.events.any { (it as? TimelineEvent.Confirmed)?.serverId == "msg-a" })</ID>
-    <ID>MaxLineLength:TimelineRepositoryTest.kt$TimelineRepositoryTest$val repository = TimelineRepository(MessageApiTimelineTransport(api), NoOpPendingLocalStore, cursorStore, repositoryScope = repositoryScope)</ID>
     <ID>MaxLineLength:TimelineRepositoryTest.kt$TimelineRepositoryTest$val repository = TimelineRepository(MessageApiTimelineTransport(api), NoOpPendingLocalStore, maxCachedLoops = 2, repositoryScope = repositoryScope)</ID>
     <ID>MaxLineLength:TimelineRepositoryTest.kt$TimelineRepositoryTest$val repository = TimelineRepository(MessageApiTimelineTransport(api), NoOpPendingLocalStore, maxCachedLoops = 4, repositoryScope = repositoryScope)</ID>
     <ID>MaxLineLength:TimelineStrategyDatabase.kt$StrategyMetadataDao$@Query("SELECT scope,eventId,orderKey,bodyKey FROM strategy_metadata WHERE scope=:scope AND (orderKey,eventId)&lt;(:orderKey,:eventId) ORDER BY orderKey DESC,eventId DESC LIMIT :limit")</ID>
@@ -200,23 +169,22 @@
     <ID>MaxLineLength:ToolRepositoryTest.kt$ToolRepositoryTest$com.letta.mobile.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse(requestId = "req", success = true, result = kotlinx.serialization.json.JsonNull, error = null)</ID>
     <ID>MaxLineLength:ToolRepositoryTest.kt$ToolRepositoryTest$initialActiveConfig = com.letta.mobile.data.model.LettaConfig(id = "test", mode = com.letta.mobile.data.model.LettaConfig.Mode.SELF_HOSTED, serverUrl = "iroh://test", accessToken = "t")</ID>
     <ID>MaxLineLength:ToolRepositoryTest.kt$ToolRepositoryTest$result = json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(com.letta.mobile.data.model.Tool.serializer()), testTools)</ID>
-    <ID>MaxLineLength:ToolRepositoryTest.kt$ToolRepositoryTest.&lt;no name provided&gt;$override suspend</ID>
-    <ID>NestedBlockDepth:FakeMcpServerApi.kt$FakeMcpServerApi$private fun parseArgsFast(configValue: Any?): List&lt;String&gt;</ID>
+    <ID>MaxLineLength:ToolRepositoryTest.kt$ToolRepositoryTest.&lt;no name provided>$override suspend</ID>
+    <ID>NestedBlockDepth:BlockPaginationTest.kt$BlockPaginationTest.PaginatingBlockApi$override suspend fun listAgentsForBlock(params: BlockAgentsListParams): List&lt;Agent></ID>
+    <ID>NestedBlockDepth:FakeMcpServerApi.kt$FakeMcpServerApi$private fun parseArgsFast(configValue: Any?): List&lt;String></ID>
+    <ID>NestedBlockDepth:ProviderPaginationTest.kt$ProviderPaginationTest.PaginatingProviderApi$override suspend fun listProviders( before: String?, after: String?, limit: Int?, order: String?, name: String?, providerType: String?, ): List&lt;Provider></ID>
     <ID>NestedBlockDepth:TimelineKeysetStrategyTest.kt$TimelineKeysetStrategyTest$@Test fun `metadata projection excludes heavy bodies and body slices obey byte limit`()</ID>
+    <ID>NestedBlockDepth:TimelineKeysetStrategyTest.kt$TimelineKeysetStrategyTest$@Test fun `metadata seek remains stable when live insertion shifts offsets`()</ID>
     <ID>NewLineAtEndOfFile:BlockPaginationTest.kt$com.letta.mobile.data.repository.BlockPaginationTest.kt</ID>
     <ID>NewLineAtEndOfFile:PaginationHelpersTest.kt$com.letta.mobile.data.repository.PaginationHelpersTest.kt</ID>
     <ID>NewLineAtEndOfFile:ProviderPaginationTest.kt$com.letta.mobile.data.repository.ProviderPaginationTest.kt</ID>
-    <ID>ReturnCount:ApprovalMessageMapper.kt$private fun canAbsorbApprovalResponse( response: ApprovalResponsePayload, folded: List&lt;FoldedToolApproval&gt;, renderedToolCallIds: Set&lt;String&gt;, ): Boolean</ID>
-    <ID>ReturnCount:DomainToUiMessageMapper.kt$private fun AppMessage.subagentTaskBinding( returnsByCallId: Map&lt;String, AppMessage&gt;, ): SubagentTaskBinding?</ID>
+    <ID>ReturnCount:ApprovalMessageMapper.kt$private fun canAbsorbApprovalResponse( response: ApprovalResponsePayload, folded: List&lt;FoldedToolApproval>, renderedToolCallIds: Set&lt;String>, ): Boolean</ID>
+    <ID>ReturnCount:DomainToUiMessageMapper.kt$private fun AppMessage.subagentTaskBinding( returnsByCallId: Map&lt;String, AppMessage>, ): SubagentTaskBinding?</ID>
     <ID>ReturnCount:RoomTimelineBoundedStore.kt$RoomTimelineBoundedStore.Session$override suspend fun resolveImage(reference: StoredImageBodyReference): String?</ID>
-    <ID>SpreadOperator:LettaDatabase.kt$LettaDatabase.Companion$(*LettaDatabaseMigrations.ALL)</ID>
     <ID>SwallowedException:MessageApiTimelineTransport.kt$MessageApiTimelineTransport$e: NoActiveRunException</ID>
-    <ID>ThrowsCount:SessionScopedAllConversationsRepository.kt$SessionScopedAllConversationsRepository$private suspend fun &lt;T&gt; withCurrentSessionAndRetryOnSwitch(block: suspend (SessionGraph) -&gt; T): T</ID>
     <ID>TooGenericExceptionCaught:CapabilityRepository.kt$CapabilityRepository$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:ConversationPagingSource.kt$ConversationPagingSource$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ConversationRepository.kt$ConversationRepository$e: Exception</ID>
     <ID>TooGenericExceptionCaught:CoroutineExtensions.kt$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:MessagePagingSource.kt$MessagePagingSource$e: Exception</ID>
     <ID>TooGenericExceptionCaught:SessionManager.kt$SessionManager$t: Throwable</ID>
     <ID>TooGenericExceptionThrown:BackendSwitchInvalidatorTest.kt$BackendSwitchInvalidatorTest$throw RuntimeException("b")</ID>
     <ID>TooGenericExceptionThrown:CoroutineExtensionsTest.kt$CoroutineExtensionsTest$throw RuntimeException("Test Error")</ID>
@@ -224,62 +192,16 @@
     <ID>TooManyFunctions:DomainIdConverters.kt$DomainIdConverters</ID>
     <ID>TooManyFunctions:IrohAdminRpcTimelineTransport.kt$IrohAdminRpcTimelineTransport : TimelineTransport</ID>
     <ID>TooManyFunctions:RoomTimelineBoundedStore.kt$RoomTimelineBoundedStore$Session : TimelineStoreTransactionTimelineImageBodyWriter</ID>
-    <ID>TooManyFunctions:SessionScopedAgentRepository.kt$SessionScopedAgentRepository : IAgentRepositoryBackendScopedCache</ID>
     <ID>TooManyFunctions:SessionScopedChannelTransport.kt$SessionScopedChannelTransport : IChannelTransportRedialAwareChannelTransportFrameCollectorOverflowRecoveryMonitorSubagentScopeAwareChannelTransport</ID>
-    <ID>TooManyFunctions:SessionScopedConversationRepository.kt$SessionScopedConversationRepository : IConversationRepositoryBackendScopedCache</ID>
     <ID>TooManyFunctions:TimelineLedgerDatabase.kt$TimelineLedgerDao</ID>
-    <ID>TooManyFunctions:TimelineOwnershipAuthority.kt$TimelineOwnershipAuthority</ID>
     <ID>UnusedImports:AgentRepositoryTest.kt$import kotlinx.coroutines.flow.first</ID>
-    <ID>UnusedImports:BlockRepositoryTest.kt$import kotlinx.serialization.json.buildJsonObject</ID>
-    <ID>UnusedImports:BlockRepositoryTest.kt$import kotlinx.serialization.json.put</ID>
     <ID>UnusedImports:ContractsTest.kt$import com.letta.mobile.data.model.Agent</ID>
     <ID>UnusedImports:ContractsTest.kt$import com.letta.mobile.data.model.AgentId</ID>
     <ID>UnusedImports:FakeAgentApi.kt$import com.letta.mobile.data.model.ProjectId</ID>
     <ID>UnusedImports:FakeAgentRepository.kt$import com.letta.mobile.data.model.ProjectId</ID>
     <ID>UnusedImports:RunRepositoryTest.kt$import kotlinx.serialization.json.buildJsonObject</ID>
-    <ID>UnusedImports:SelfTodoTimelineExclusionTest.kt$import com.letta.mobile.data.transport.TransportFrameEvent</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.data.local.AgentDao</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.data.local.AgentEntity</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.data.local.ConversationDao</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.data.local.ConversationEntity</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.data.local.ConversationRefreshEntity</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeAgentApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeConversationApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeMcpServerApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeModelApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakePassageApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeProjectApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeProjectWorkApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeProviderApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeRunApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeScheduleApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeStepApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeToolApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import io.mockk.mockk</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import kotlinx.coroutines.flow.Flow</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import kotlinx.coroutines.flow.MutableStateFlow</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import kotlinx.coroutines.flow.map</ID>
     <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.data.local.AgentDao</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.data.local.AgentEntity</ID>
     <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.data.local.ConversationDao</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.data.local.ConversationEntity</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.data.local.ConversationRefreshEntity</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeAgentApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeConversationApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeMcpServerApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeModelApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakePassageApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeProjectApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeProjectWorkApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeProviderApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeRunApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeScheduleApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeStepApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeToolApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import io.mockk.mockk</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import kotlinx.coroutines.flow.Flow</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import kotlinx.coroutines.flow.MutableStateFlow</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import kotlinx.coroutines.flow.map</ID>
     <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.data.local.AgentDao</ID>
     <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.data.local.AgentEntity</ID>
     <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.data.local.ConversationDao</ID>
@@ -300,26 +222,6 @@
     <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import io.mockk.mockk</ID>
     <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import kotlinx.coroutines.flow.Flow</ID>
     <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import kotlinx.coroutines.flow.MutableStateFlow</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.data.local.AgentDao</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.data.local.AgentEntity</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.data.local.ConversationDao</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.data.local.ConversationEntity</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.data.local.ConversationRefreshEntity</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.data.model.LettaConfig</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeAgentApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeMcpServerApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeModelApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakePassageApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeProjectApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeProjectWorkApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeProviderApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeRunApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeScheduleApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeStepApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeToolApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import io.mockk.mockk</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import kotlinx.coroutines.flow.Flow</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import kotlinx.coroutines.flow.MutableStateFlow</ID>
     <ID>UnusedImports:SessionScopedChannelTransportRecoveryTest.kt$import kotlinx.serialization.json.JsonArray</ID>
     <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.data.local.AgentDao</ID>
     <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.data.local.AgentEntity</ID>
@@ -651,30 +553,29 @@
     <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import kotlinx.serialization.json.jsonPrimitive</ID>
     <ID>UnusedImports:WsChatBridgeTest.kt$import com.letta.mobile.data.transport.BridgeTurnStatus</ID>
     <ID>UnusedParameter:ClientToolRegistry.kt$ClientToolRegistry$arguments: String</ID>
-    <ID>UnusedPrivateMember:SessionManagerTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao&gt; / Lazy&lt;ConversationDao&gt;. private fun &lt;T&gt; lazyOf(value: T): dagger.Lazy&lt;T&gt;</ID>
-    <ID>UnusedPrivateMember:SessionScopedAgentRepositoryTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao&gt; / Lazy&lt;ConversationDao&gt;. private fun &lt;T&gt; lazyOf(value: T): dagger.Lazy&lt;T&gt;</ID>
-    <ID>UnusedPrivateMember:SessionScopedAllConversationsRepositoryTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao&gt; / Lazy&lt;ConversationDao&gt;. private fun &lt;T&gt; lazyOf(value: T): dagger.Lazy&lt;T&gt;</ID>
-    <ID>UnusedPrivateMember:SessionScopedChannelTransportTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao&gt; / Lazy&lt;ConversationDao&gt;. private fun &lt;T&gt; lazyOf(value: T): dagger.Lazy&lt;T&gt;</ID>
-    <ID>UnusedPrivateMember:SessionScopedConversationRepositoryTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao&gt; / Lazy&lt;ConversationDao&gt;. private fun &lt;T&gt; lazyOf(value: T): dagger.Lazy&lt;T&gt;</ID>
-    <ID>UnusedPrivateMember:SessionScopedProjectRepositoryTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao&gt; / Lazy&lt;ConversationDao&gt;. private fun &lt;T&gt; lazyOf(value: T): dagger.Lazy&lt;T&gt;</ID>
-    <ID>UnusedPrivateMember:SessionScopedProjectWorkRepositoryTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao&gt; / Lazy&lt;ConversationDao&gt;. private fun &lt;T&gt; lazyOf(value: T): dagger.Lazy&lt;T&gt;</ID>
+    <ID>UnusedPrivateMember:SessionManagerTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao> / Lazy&lt;ConversationDao>. private fun &lt;T> lazyOf(value: T): dagger.Lazy&lt;T></ID>
+    <ID>UnusedPrivateMember:SessionScopedAgentRepositoryTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao> / Lazy&lt;ConversationDao>. private fun &lt;T> lazyOf(value: T): dagger.Lazy&lt;T></ID>
+    <ID>UnusedPrivateMember:SessionScopedChannelTransportTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao> / Lazy&lt;ConversationDao>. private fun &lt;T> lazyOf(value: T): dagger.Lazy&lt;T></ID>
+    <ID>UnusedPrivateMember:SessionScopedConversationRepositoryTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao> / Lazy&lt;ConversationDao>. private fun &lt;T> lazyOf(value: T): dagger.Lazy&lt;T></ID>
+    <ID>UnusedPrivateMember:SessionScopedProjectRepositoryTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao> / Lazy&lt;ConversationDao>. private fun &lt;T> lazyOf(value: T): dagger.Lazy&lt;T></ID>
+    <ID>UnusedPrivateMember:SessionScopedProjectWorkRepositoryTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao> / Lazy&lt;ConversationDao>. private fun &lt;T> lazyOf(value: T): dagger.Lazy&lt;T></ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun assistantStreamMessage(plan: TimelineAssistantStreamPlan): LettaMessage</ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun expiredPlanConversation(plan: TimelineExpiredStreamPlan): ConversationId</ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun failurePolicy(policy: TimelineListFailurePolicy): TimelineListFailurePolicy</ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun heartbeatChannel(plan: TimelineHeartbeatStreamPlan): ByteChannel</ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun idleConversation(plan: TimelineIdleStreamPlan): ConversationId</ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun limitedOrderedView(view: TimelineOrderedMessageView): TimelineMessageBatch</ID>
-    <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun listGateRelease(gate: TimelineListGate): CompletableDeferred&lt;List&lt;LettaMessage&gt;&gt;</ID>
-    <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun listGateStarted(gate: TimelineListGate): CompletableDeferred&lt;Unit&gt;</ID>
+    <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun listGateRelease(gate: TimelineListGate): CompletableDeferred&lt;List&lt;LettaMessage>></ID>
+    <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun listGateStarted(gate: TimelineListGate): CompletableDeferred&lt;Unit></ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun mergeOrderedViews( left: TimelineOrderedMessageView, right: TimelineOrderedMessageView, ): TimelineMessageBatch</ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun reversedOrderedView(view: TimelineOrderedMessageView): TimelineMessageBatch</ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun sendCaptureMessages(capture: TimelineSendCapture): TimelineMessageBatch</ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun sendCaptureRequest(capture: TimelineSendCapture): MessageCreateRequest</ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun sendPipelineCapture(pipeline: TimelineSendPipeline): TimelineSendCapture</ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun sendPipelineSink(pipeline: TimelineSendPipeline): TimelineStoredMessageSink</ID>
-    <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun storedSinkMessages(sink: TimelineStoredMessageSink): List&lt;LettaMessage&gt;</ID>
+    <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun storedSinkMessages(sink: TimelineStoredMessageSink): List&lt;LettaMessage></ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun streamChannelRequest( request: TimelineStreamChannelRequest, ): TimelineStreamChannelRequest</ID>
-    <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun streamOpenSignal(signal: TimelineStreamOpenSignal): CompletableDeferred&lt;Unit&gt;</ID>
+    <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun streamOpenSignal(signal: TimelineStreamOpenSignal): CompletableDeferred&lt;Unit></ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun touchMessageSpec(spec: TimelineTestMessageSpec): TimelineTestMessageSpec</ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun touchQueryBatch( query: ConversationListQuery, batch: TimelineMessageBatch, ): TimelineOrderedMessageView</ID>
     <ID>UnusedPrivateMember:TimelineTestMessageApi.kt$private fun userPersistRequest(plan: TimelineUserPersistPlan): MessageCreateRequest</ID>
@@ -683,7 +584,6 @@
     <ID>UseCheckOrError:FakeConversationApi.kt$FakeConversationApi$throw IllegalStateException("admin_rpc is not supported by this transport")</ID>
     <ID>UseCheckOrError:IrohAdminRpcSlashCommandSource.kt$IrohAdminRpcSlashCommandSource$throw IllegalStateException("Iroh admin_rpc $method returned no result")</ID>
     <ID>UseCheckOrError:IrohAdminRpcSlashCommandSource.kt$IrohAdminRpcSlashCommandSource$throw IllegalStateException("Iroh admin_rpc goal.get returned no result")</ID>
-    <ID>UseCheckOrError:SessionScopedAllConversationsRepository.kt$SessionScopedAllConversationsRepository$throw IllegalStateException( "Session graph kept switching; refresh abandoned after $MAX_SESSION_SWITCH_RETRIES attempts", )</ID>
     <ID>WildcardImport:RoomLedgerCardinalityTest.kt$import com.letta.mobile.data.timeline.*</ID>
     <ID>WildcardImport:RoomLedgerCardinalityTest.kt$import org.junit.Assert.*</ID>
     <ID>WildcardImport:RoomTimelineBoundedStore.kt$import com.letta.mobile.data.timeline.*</ID>
