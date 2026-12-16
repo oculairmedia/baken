@@ -271,6 +271,27 @@ contractTestFixtures.forEach { (name, fixture, packageName) ->
     kotlin.sourceSets.getByName("commonTest").kotlin.srcDir(generate.map { it.outputs.files.singleFile.parentFile })
 }
 
+// The alba-voice-v1 fixtures (one JSON file per endpoint or frame) as one map for common tests.
+val generateAlbaVoiceFixtures = tasks.register("generateAlbaVoiceContractTestData") {
+    val directory = layout.projectDirectory.dir("src/commonTest/resources/contracts/alba-voice-v1")
+    inputs.dir(directory)
+    outputs.file(layout.buildDirectory.file("generated/contractTests/AlbaVoice/AlbaVoiceContractText.kt"))
+    doLast {
+        val entries = directory.asFile.listFiles { file -> file.extension == "json" }.orEmpty().sortedBy { it.name }
+        val escape = { text: String ->
+            text.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$").replace("\r", "\\r").replace("\n", "\\n")
+        }
+        val body = entries.joinToString(",\n") { "    \"${it.nameWithoutExtension}\" to \"${escape(it.readText())}\"" }
+        val output = outputs.files.singleFile
+        output.parentFile.mkdirs()
+        output.writeText(
+            "package com.letta.mobile.data.voice.alba\n\n" +
+                "internal val albaVoiceContractFixtures: Map<String, String> = mapOf(\n$body,\n)\n",
+        )
+    }
+}
+kotlin.sourceSets.getByName("commonTest").kotlin.srcDir(generateAlbaVoiceFixtures.map { it.outputs.files.singleFile.parentFile })
+
 // Offline reference tooling reuses the two parity tests and their authoritative renderers.
 // Normal jvmTest keeps check mode; only the explicit write task changes Markdown bodies.
 val contractReferenceJvmTests = tasks.named<Test>("jvmTest")
