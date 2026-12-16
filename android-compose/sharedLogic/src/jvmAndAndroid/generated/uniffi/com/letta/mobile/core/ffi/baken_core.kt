@@ -1411,7 +1411,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_node_id() and 0xFFFF) != 26599) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_corenode_placement() and 0xFFFF) != 63616) {
+    if ((lib.uniffi_baken_core_checksum_method_corenode_placement() and 0xFFFF) != 52625) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_runtime_parity() and 0xFFFF) != 27023) {
@@ -2563,11 +2563,12 @@ public interface CoreNodeInterface {
     
     /**
      * Where `agent_id` lives according to this node's copy of its log, and this node's input gate
-     * for it; none when the node holds no valid segment of the agent's log.
+     * for it. Returns none only when this node has no log for the agent.
      *
      * # Errors
      *
-     * [`CoreError::NotRunning`], [`CoreError::Store`] or [`CoreError::Log`].
+     * [`CoreError::NotRunning`], [`CoreError::Store`] or [`CoreError::Log`], including when a known
+     * log has no valid placement after its writer loses execution authority.
      */
     suspend fun `placement`(`agentId`: kotlin.String): PlacementStatus?
     
@@ -3265,11 +3266,12 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
     
     /**
      * Where `agent_id` lives according to this node's copy of its log, and this node's input gate
-     * for it; none when the node holds no valid segment of the agent's log.
+     * for it. Returns none only when this node has no log for the agent.
      *
      * # Errors
      *
-     * [`CoreError::NotRunning`], [`CoreError::Store`] or [`CoreError::Log`].
+     * [`CoreError::NotRunning`], [`CoreError::Store`] or [`CoreError::Log`], including when a known
+     * log has no valid placement after its writer loses execution authority.
      */
     @Throws(CoreException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")

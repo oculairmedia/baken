@@ -996,6 +996,65 @@ async fn a_member_revoked_at_runtime_is_tombstoned_and_learns_it() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn revoking_the_only_writer_never_makes_its_log_ungoverned() {
+    const AGENT: &str = "agent-revoked";
+    let home = constellation();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let node = CoreNode::new(
+        options(dir.path(), &home.id, vec![home.genesis, home.add]),
+        Transport::InProcess {
+            network: InProcessNetwork::new(),
+        },
+        Arc::new(ReadyHost::default()),
+        Hooks::new(2),
+    )
+    .expect("node");
+    let subject = node.start().await.expect("start");
+    assert!(
+        node.placement(AGENT.into())
+            .await
+            .expect("no log")
+            .is_none()
+    );
+    node.create_agent(AGENT.into()).await.expect("create");
+    let held = node
+        .placement(AGENT.into())
+        .await
+        .expect("lookup")
+        .expect("held");
+    assert_eq!(held.gate, "active");
+    assert_eq!(held.holder_node_id.as_deref(), Some(subject.as_str()));
+
+    let revoke = sign_revoke(
+        vec![1; 32],
+        RevokeRequest {
+            constellation: home.id,
+            parents: node.membership_heads().expect("heads"),
+            subject,
+            reason: None,
+            ts_ms: 3,
+        },
+    )
+    .expect("revoke");
+    assert!(
+        node.add_membership_ops(vec![revoke.envelope])
+            .await
+            .expect("apply revoke")
+    );
+    assert!(matches!(
+        node.placement(AGENT.into()).await,
+        Err(CoreError::Log { .. })
+    ));
+    assert!(
+        node.placement("agent-absent".into())
+            .await
+            .expect("unrelated log")
+            .is_none()
+    );
+    node.stop().await.expect("stop");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn read_only_members_cannot_publish_catalog_entries_or_append_feed() {
     let home = constellation();
     let dir = tempfile::tempdir().expect("tempdir");

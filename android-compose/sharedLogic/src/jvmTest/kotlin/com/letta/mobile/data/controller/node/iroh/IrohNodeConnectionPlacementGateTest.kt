@@ -138,6 +138,25 @@ class IrohNodeConnectionPlacementGateTest {
     }
 
     @Test
+    fun aKnownLogWithoutAValidWriterRefusesInputBeforeStartingATurn() = runTest {
+        val core = PlacementCore { throw CoreException.Log("no valid placement for stored log") }
+        val controller = HangingTurnController()
+        val host = gatedHost(core)
+        val wire = serveConnection(peerId, controller, host)
+
+        send(wire, inputFrame(requestId))
+
+        val refusal = refusals(wire).single()
+        assertEquals(JsonPrimitive(requestId), refusal["request_id"])
+        assertEquals(JsonPrimitive("placement_unavailable"), refusal["error"])
+        assertEquals(2_000L, refusal.getValue("retry_after_ms").jsonPrimitive.long)
+        assertTrue("placement" !in refusal)
+        assertTrue(controller.commands.isEmpty())
+        assertEquals(0, host.liveTurnCount)
+        wire.inbound.close()
+    }
+
+    @Test
     fun aTurnAlreadyRunningIsStillServedWhileTheAgentMovesButANewInputIsHeld() = runTest {
         val core = PlacementCore { placementOf("active_here") }
         val controller = HangingTurnController()
