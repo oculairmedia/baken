@@ -27,18 +27,28 @@ enum Wait {
 #[derive(Default)]
 pub(super) struct PendingFences(BTreeMap<Epoch, (FencedReport, Wait)>);
 
+pub(super) struct Recording<'a, J: ClaimJudge> {
+    pub(super) log: &'a AgentLog<'a, J>,
+    pub(super) key: &'a NodeKey,
+    pub(super) sender: NodeId,
+    pub(super) ts_ms: u64,
+}
+
 impl PendingFences {
     /// Reassess against the same snapshot that will receive the signed entries. A
     /// delayed input rolls back the transaction, including any earlier sibling.
     pub(super) fn record<J: ClaimJudge>(
         &mut self,
         store: &impl Store,
-        log: &AgentLog<'_, J>,
-        key: &NodeKey,
-        sender: NodeId,
+        context: &Recording<'_, J>,
         report: FencedReport,
-        ts_ms: u64,
     ) -> Result<Vec<SignedEntry>, Failure> {
+        let Recording {
+            log,
+            key,
+            sender,
+            ts_ms,
+        } = *context;
         if sender != report.epoch.claimant || report.log_id != log.log_id() {
             return Ok(Vec::new());
         }
@@ -83,6 +93,14 @@ impl PendingFences {
             }
             Ok(entries)
         });
+        self.settle(report, result)
+    }
+
+    fn settle(
+        &mut self,
+        report: FencedReport,
+        result: Result<Vec<SignedEntry>, Failure>,
+    ) -> Result<Vec<SignedEntry>, Failure> {
         match result {
             Err(Failure::Missing(hash)) => self.defer(report, Wait::Payload(hash)),
             Err(
@@ -316,26 +334,32 @@ mod tests {
             ..
         } = delayed_blobs(&log, agent, &old, &holder)?;
         let mut pending = PendingFences::default();
-        let record = |queue: &mut PendingFences, sender| {
-            queue.record(&replica, &log, &holder, sender, report, 6)
+        let record = |queue: &mut PendingFences, sender, report| {
+            queue.record(
+                &replica,
+                &Recording {
+                    log: &log,
+                    key: &holder,
+                    sender,
+                    ts_ms: 6,
+                },
+                report,
+            )
         };
-        assert!(record(&mut pending, holder.node_id())?.is_empty());
+        assert!(record(&mut pending, holder.node_id(), report)?.is_empty());
         assert!(
             pending.0.is_empty(),
             "an unrelated peer cannot authorize a retry"
         );
         let mut wrong = report;
         wrong.head.seq += 1;
-        assert!(
-            pending
-                .record(&replica, &log, &holder, old.node_id(), wrong, 6)?
-                .is_empty()
-        );
+        let rejected = record(&mut pending, old.node_id(), wrong)?;
+        assert!(rejected.is_empty());
         assert!(
             pending.0.is_empty(),
             "a mismatched head is not a late entry"
         );
-        assert!(record(&mut pending, old.node_id())?.is_empty());
+        assert!(record(&mut pending, old.node_id(), report)?.is_empty());
         assert!(pending.ready_in(&replica).is_empty());
 
         let attach = |(entry, value): &(SignedEntry, Payload)| {
@@ -346,7 +370,7 @@ mod tests {
         };
         attach(&tail)?;
         assert_eq!(pending.ready_in(&replica), [report]);
-        assert!(record(&mut pending, old.node_id())?.is_empty());
+        assert!(record(&mut pending, old.node_id(), report)?.is_empty());
         let rows = replica.read(|txn| txn.divergences(&report.log_id))?;
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].recorded_entry, None);
@@ -358,10 +382,19 @@ mod tests {
             "no report after restart"
         );
         assert_eq!(pending.ready_in(&replica), [report]);
-        let entries = record(&mut pending, old.node_id())?;
+        let entries = record(&mut pending, old.node_id(), report)?;
         assert_eq!(entries.len(), 1);
-        assert!(record(&mut pending, old.node_id())?.is_empty());
+        assert!(record(&mut pending, old.node_id(), report)?.is_empty());
         assert!(pending.ready_in(&replica).is_empty());
+        assert_signed_recording(&replica, &log, &entries[0], report)
+    }
+
+    fn assert_signed_recording(
+        replica: &MemoryStore,
+        log: &AgentLog<'_, StructuralJudge>,
+        entry: &SignedEntry,
+        report: FencedReport,
+    ) -> Result<(), Failure> {
         let line = replica.read(|txn| log.canonical_line(txn))?;
         assert_eq!(
             line.iter()
@@ -370,7 +403,7 @@ mod tests {
             1
         );
         let bytes = replica
-            .read(|txn| txn.blob(&entries[0].header().payload_hash))?
+            .read(|txn| txn.blob(&entry.header().payload_hash))?
             .expect("signed payload");
         let Payload::Divergence(saved) =
             Payload::decode(kind::DIVERGENCE, &bytes).expect("projection")
@@ -379,9 +412,10 @@ mod tests {
         };
         assert_eq!(saved.tail_head, report.head);
         assert_eq!(saved.conversations.len(), 1);
-        assert_eq!(saved.conversations[0].conversation_id.as_str(), "chat");
+        let conversation = &saved.conversations[0];
+        assert_eq!(conversation.conversation_id.as_str(), "chat");
         assert_eq!(
-            saved.conversations[0].last_common_message_id.as_deref(),
+            conversation.last_common_message_id.as_deref(),
             Some("shared")
         );
         Ok(())
@@ -428,7 +462,16 @@ mod tests {
         let report = fixture.report;
         let mut pending = PendingFences::default();
         let attempt = |queue: &mut PendingFences| {
-            queue.record(replica, &log, &holder, old.node_id(), report, 9)
+            queue.record(
+                replica,
+                &Recording {
+                    log: &log,
+                    key: &holder,
+                    sender: old.node_id(),
+                    ts_ms: 9,
+                },
+                report,
+            )
         };
         assert!(attempt(&mut pending)?.is_empty());
         for (entry, value) in [&fixture.prefix, &fixture.tail] {
@@ -438,11 +481,13 @@ mod tests {
         let before = Instant::now();
         let failed = pending.record(
             &FailedCommit(replica),
-            &log,
-            &holder,
-            old.node_id(),
+            &Recording {
+                log: &log,
+                key: &holder,
+                sender: old.node_id(),
+                ts_ms: 8,
+            },
             report,
-            8,
         )?;
         assert!(failed.is_empty());
         let rows = replica.read(|txn| txn.divergences(&report.log_id))?;
@@ -506,7 +551,16 @@ mod tests {
             replica.write(|txn| log.receive(txn, entry, &Incoming::Inline(value.encode())))?;
         }
         let record = |queue: &mut PendingFences, sender, report| {
-            queue.record(replica, &log, &holder, sender, report, 9)
+            queue.record(
+                replica,
+                &Recording {
+                    log: &log,
+                    key: &holder,
+                    sender,
+                    ts_ms: 9,
+                },
+                report,
+            )
         };
         let mut pending = PendingFences::default();
         let first = record(&mut pending, old.node_id(), fixture.report)?;
@@ -552,6 +606,15 @@ mod tests {
             expected.push(report.head);
         }
         assert!(record(&mut pending, old.node_id(), fixture.report)?.is_empty());
+        assert_sibling_history(replica, &log, &heads[0], &expected)
+    }
+
+    fn assert_sibling_history(
+        replica: &MemoryStore,
+        log: &AgentLog<'_, StructuralJudge>,
+        head: &SignedEntry,
+        expected: &[Pos],
+    ) -> Result<(), Failure> {
         let analysis = replica.read(|txn| log.analyze(txn))?;
         let [divergence] = analysis.divergences.as_slice() else {
             panic!("one fork");
@@ -560,7 +623,7 @@ mod tests {
         let row = replica
             .read(|txn| txn.divergence(&divergence.inputs.id()))?
             .expect("row");
-        assert_eq!(row.tail_head_seq, heads[0].header().seq);
+        assert_eq!(row.tail_head_seq, head.header().seq);
         assert_eq!(row.recorded_entry, divergence.recorded_entry);
         let mut history = Vec::new();
         for entry in analysis.line.iter().filter(|e| e.kind == kind::DIVERGENCE) {
