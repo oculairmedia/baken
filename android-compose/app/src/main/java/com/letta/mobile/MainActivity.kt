@@ -110,7 +110,8 @@ class MainActivity : ComponentActivity() {
                 LocalShellTaskRegistry provides deps.subagentRepository,
                 com.letta.mobile.ui.shell.workspace.LocalSharedNotebooks provides deps.sharedNotebooks,
             ) {
-                LettaTheme(
+                com.letta.mobile.ui.shell.pages.home.ProvidePlazaAnchorStorage(deps.secureSettingsStore) {
+                    LettaTheme(
                     appTheme = appThemeState.value,
                     themePreset = themePresetState.value,
                     dynamicColor = dynamicColorState.value,
@@ -135,6 +136,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    }
                     }
                 }
             }

@@ -58,7 +58,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * lineup, and a neighbour's tile must not take the pointer.
  */
 @Composable
-internal fun GreetingMascot(agent: HomeAgentRef, scene: GreetingScene, size: Dp, modifier: Modifier = Modifier) {
+internal fun GreetingMascot(agent: HomeAgentRef, scene: GreetingScene, size: Dp, openAgent: ((String) -> Unit)? = null) {
     val actor = remember(agent, scene) { GreetingActorHandle(agent, scene) }
     val intent by remember(actor) { derivedStateOf { scene.state.intentFor(agent.id) } }
     val identity = liveIdentity(AgentId(agent.id))
@@ -69,13 +69,15 @@ internal fun GreetingMascot(agent: HomeAgentRef, scene: GreetingScene, size: Dp,
     // a lean moved the very rect its side was read from, so a neighbour about half a tile away flipped
     // between "beside" and "level" and the mascot swung back and forth on its own.
     Box(
-        modifier
+        Modifier
             .onGloballyPositioned { scene.place(actor.self, it.boundsInWindow()) }
             .offset(x = nudge)
             .testTag(HomeGreetingTags.mascot(AgentId(agent.id))),
     ) {
         CompositionLocalProvider(LocalMascotWake provides wake.intValue, LocalMascotHover provides actor.onHover) {
-            GreetingMascotFace(agent, identity, size, actor.onTap)
+            GreetingMascotFace(agent, identity, size) {
+                if (openAgent == null) actor.onTap() else openAgent(agent.id)
+            }
         }
     }
 }
@@ -101,7 +103,7 @@ private class GreetingActorHandle(val agent: HomeAgentRef, val scene: GreetingSc
 private fun liveIdentity(agent: AgentId): MascotIdentity? {
     val identity = LocalMascotRegistry.current.identities[agent.value]
     val drawsLive = !LocalReducedMotion.current && LocalMascotHost.current.available
-    return identity.takeIf { drawsLive }
+    return identity.takeIf { drawsLive && LocalPlazaLive.current?.contains(agent.value) != false }
 }
 
 /** Drives the agent's own director with the intent, once the host has its live entry. */
