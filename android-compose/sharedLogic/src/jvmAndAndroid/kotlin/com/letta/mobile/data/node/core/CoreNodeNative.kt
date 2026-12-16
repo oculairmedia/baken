@@ -9,6 +9,7 @@ import com.letta.mobile.core.ffi.Transport
 import com.letta.mobile.core.ffi.nodeIdOfSecretKey
 import com.letta.mobile.core.ffi.signGenesisOp
 import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
+import com.letta.mobile.data.node.info.RuntimePatchStatusFileSource
 import java.io.File
 import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +34,7 @@ interface CoreNodeNative {
  * What kind of node a platform runs: its [nodeClass], the [appVersion] node.info reports, the core's
  * [workerThreads], and the [signals] its platform hooks forward. The default transport listens on loopback only.
  * The desktop supplies its [runtime] and a light node uses [NoRuntimeHost]. Explicit [bindings] replace the runtime defaults.
+ * Only the light node reads [packagedPatches] when a build ships a prepatched bundle.
  */
 class CoreNodeSpec(
     val nodeClass: NodeClass,
@@ -41,6 +43,7 @@ class CoreNodeSpec(
     val signals: PlatformSignals,
     val runtime: CoreNodeRuntime? = null,
     val bindings: NodeBindings? = null,
+    val packagedPatches: RuntimePatchStatusFileSource? = null,
 )
 
 /**
@@ -89,7 +92,7 @@ class BakenCoreNative internal constructor(
         val keys = FixedIrohSecretKeyStore(secret)
         val hooks = CorePlatformHooks(keys, spec.signals, scope)
         return UniffiCoreNode(
-            CoreNode(options, transport, spec.runtime?.host ?: NoRuntimeHost(), hooks),
+            CoreNode(options, transport, spec.runtime?.host ?: NoRuntimeHost(spec.packagedPatches), hooks),
             Dispatchers.IO,
             bootstrap?.let { CoreMembershipBootstrap(options, keys) },
         )

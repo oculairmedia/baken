@@ -33,6 +33,8 @@ pub struct RuntimeInfo {
     pub models: Vec<String>,
     /// The boot summary's `ids_sha256`, for a host that sees the loader's digest but not the ids.
     pub patch_ids_sha256: Option<String>,
+    /// True when the host read the patch summary from a status file instead of server output.
+    pub patches_from_file: bool,
 }
 
 /// Starting the runtime for one agent.

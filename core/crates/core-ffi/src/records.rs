@@ -251,7 +251,7 @@ pub struct StoreFormat {
 /// `runtime_patches`.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct RuntimePatches {
-    /// `boot_line` when read from the patch loader, else `unknown`.
+    /// `boot_line` for server output, `status_file` for a saved summary, or `unknown` without counts.
     pub source: String,
     /// Patches applied, if known.
     pub applied: Option<u32>,
@@ -261,7 +261,28 @@ pub struct RuntimePatches {
     pub patch_ids_sha256: Option<String>,
 }
 
-/// `node.info` v1.
+/// A local snapshot for one binding of the core's network endpoint.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct EndpointCounters {
+    /// The core endpoint's public node id as lowercase hex.
+    pub node_id: String,
+    /// A new lowercase, hyphenated UUIDv4 on every successful bind.
+    pub startup_id: String,
+    /// Cumulative direct and relay datagram bytes submitted by this endpoint.
+    pub bytes_sent: u64,
+}
+
+impl From<core_carrier::EndpointCounters> for EndpointCounters {
+    fn from(counters: core_carrier::EndpointCounters) -> Self {
+        Self {
+            node_id: counters.node_id.to_hex(),
+            startup_id: counters.startup_id,
+            bytes_sent: counters.bytes_sent,
+        }
+    }
+}
+
+/// Local `node.info` v1 with optional transport accounting.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct NodeInfo {
     /// The schema.
@@ -280,6 +301,9 @@ pub struct NodeInfo {
     pub models: Vec<String>,
     /// The runtime patch set.
     pub runtime_patches: RuntimePatches,
+    /// Available locally for a measured transport. Absent on in-process nodes.
+    #[uniffi(default = None)]
+    pub endpoint_counters: Option<EndpointCounters>,
 }
 
 impl From<core_node::NodeInfo> for NodeInfo {
@@ -301,6 +325,7 @@ impl From<core_node::NodeInfo> for NodeInfo {
                 skipped: info.runtime_patches.skipped,
                 patch_ids_sha256: info.runtime_patches.patch_ids_sha256,
             },
+            endpoint_counters: None,
         }
     }
 }
@@ -482,6 +507,9 @@ pub struct RuntimeInfo {
     /// The patch loader's boot-summary digest (`ids_sha256`), for a host that sees it but not the
     /// ids (runtime-host-v1 RH-9).
     pub patch_ids_sha256: Option<String>,
+    /// True when the host read the patch summary from a status file instead of server output.
+    #[uniffi(default = false)]
+    pub patches_from_file: bool,
 }
 
 impl From<RuntimeInfo> for core_node::RuntimeInfo {
@@ -494,6 +522,7 @@ impl From<RuntimeInfo> for core_node::RuntimeInfo {
                 .map(|applied| (applied, info.patches_skipped.unwrap_or(0))),
             models: info.models,
             patch_ids_sha256: info.patch_ids_sha256,
+            patches_from_file: info.patches_from_file,
         }
     }
 }

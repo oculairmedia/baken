@@ -148,15 +148,22 @@ fi
 "$cli" node move-check --stage 1 --a "$(cat "$BAKEN_MOVE_CHECK_ROOT/a/shell.peer")" \
   --b "$(cat "$BAKEN_MOVE_CHECK_ROOT/b/shell.peer")"
 
-if [[ ${BAKEN_MOVE_CHECK_PAIRED_TURN:-} == 1 ]]; then
-  python3 - "$BAKEN_MOVE_CHECK_OUT/record.json" <<'PY'
+python3 - "$BAKEN_MOVE_CHECK_OUT/record.json" "${BAKEN_MOVE_CHECK_PAIRED_TURN:-}" <<'PY'
 import json, pathlib, sys
 
-steps = json.loads(pathlib.Path(sys.argv[1]).read_text())["steps"]
+record = json.loads(pathlib.Path(sys.argv[1]).read_text())
+steps = record["steps"]
 if len(steps) != 13 or any(step["result"] != "PASS" for step in steps):
     raise SystemExit("Move check did not complete all thirteen steps")
-proof = steps[3]["evidence"]
-if steps[3]["step"] != "turns_a" or proof.get("scoped_peer_turn") is not True or proof.get("revoked_redial_denied") is not True:
-    raise SystemExit("Missing scoped peer turn or revoked-redial evidence")
+for name in ("a", "b"):
+    sample = record["bytes_sent"][name]
+    if sample["node_id"] != steps[0]["evidence"][name]:
+        raise SystemExit("Endpoint counter belongs to a different core")
+    start, end, delta = (int(sample[key]) for key in ("start", "end", "delta"))
+    if not (0 <= start < end < 2**64 and end - start == delta):
+        raise SystemExit("Invalid endpoint byte delta")
+if sys.argv[2] == "1":
+    proof = steps[3]["evidence"]
+    if steps[3]["step"] != "turns_a" or proof.get("scoped_peer_turn") is not True or proof.get("revoked_redial_denied") is not True:
+        raise SystemExit("Missing scoped peer turn or revoked-redial evidence")
 PY
-fi

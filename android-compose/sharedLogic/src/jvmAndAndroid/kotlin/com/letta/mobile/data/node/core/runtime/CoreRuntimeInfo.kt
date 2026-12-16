@@ -1,6 +1,7 @@
 package com.letta.mobile.data.node.core.runtime
 
 import com.letta.mobile.core.ffi.RuntimeInfo
+import com.letta.mobile.data.node.core.toRuntimeInfo
 import com.letta.mobile.data.node.info.RuntimePatchSetSource
 import java.io.File
 import kotlinx.serialization.json.JsonPrimitive
@@ -18,18 +19,8 @@ class CoreRuntimeInfo(
     private val models: () -> List<String>,
 ) {
     /** The core's view of the runtime now. */
-    fun current(): RuntimeInfo {
-        val set = patches.current()
-        val read = set.isKnown && set.applied != null
-        return RuntimeInfo(
-            lettaCodeVersion = lettaCodeVersion()?.takeIf(String::isNotBlank),
-            patchIds = null,
-            patchesApplied = set.applied?.takeIf { read }?.toUInt(),
-            patchesSkipped = set.skipped?.takeIf { read }?.toUInt(),
-            models = models(),
-            patchIdsSha256 = set.digest?.takeIf { read },
-        )
-    }
+    fun current(): RuntimeInfo =
+        patches.current().toRuntimeInfo(lettaCodeVersion()?.takeIf(String::isNotBlank), models())
 
     companion object {
         /**

@@ -26,7 +26,7 @@ pub struct StoreFormat {
 /// `runtime_patches`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuntimePatches {
-    /// `boot_line` when read from the patch loader, else `unknown`.
+    /// `boot_line` for server output, `status_file` for a saved summary, or `unknown` without counts.
     pub source: String,
     /// Patches applied, or null.
     pub applied: Option<u32>,
@@ -161,7 +161,12 @@ pub fn node_info(
         models: runtime.models.clone(),
         runtime_patches: match runtime.patches_applied {
             Some((applied, skipped)) => RuntimePatches {
-                source: "boot_line".to_owned(),
+                source: if runtime.patches_from_file {
+                    "status_file"
+                } else {
+                    "boot_line"
+                }
+                .to_owned(),
                 applied: Some(applied),
                 skipped: Some(skipped),
                 patch_ids_sha256: patch_digest(runtime),
@@ -190,6 +195,7 @@ mod tests {
             patches_applied: Some((40, 0)),
             models: vec!["profile/main".into()],
             patch_ids_sha256: None,
+            patches_from_file: false,
         };
         let parity = runtime_parity(&runtime);
         assert!(parity.starts_with("letta-code@0.34.70+lcp:"));
@@ -234,6 +240,41 @@ mod tests {
             runtime_parity(&RuntimeInfo::default()),
             "letta-code@unknown+lcp:unknown"
         );
+    }
+
+    #[test]
+    fn a_bundled_status_file_reports_its_source_without_implying_execution() {
+        let mut runtime = RuntimeInfo {
+            patches_from_file: true,
+            patches_applied: Some((46, 0)),
+            patch_ids_sha256: Some("ab".repeat(32)),
+            ..RuntimeInfo::default()
+        };
+        let describe = |runtime: &RuntimeInfo| {
+            node_info(
+                &NodeId::from_bytes([1; 32]),
+                None,
+                NodeClass::Phone,
+                "1",
+                runtime,
+            )
+        };
+        let info = describe(&runtime);
+        assert_eq!(info.runtime_patches.source, "status_file");
+        assert_eq!(info.runtime_patches.applied, Some(46));
+        assert_eq!(info.runtime_patches.skipped, Some(0));
+        assert_eq!(
+            info.runtime_patches.patch_ids_sha256,
+            runtime.patch_ids_sha256
+        );
+        assert_eq!(info.letta_code_version, "unknown");
+        assert!(info.models.is_empty());
+        assert!(info.capabilities.is_empty());
+        assert!(!is_known(&runtime_parity(&runtime)));
+        runtime.patches_applied = None;
+        let absent = describe(&runtime).runtime_patches;
+        assert_eq!(absent.source, "unknown");
+        assert_eq!(absent.patch_ids_sha256, None);
     }
 
     #[test]

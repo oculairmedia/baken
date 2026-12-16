@@ -12,6 +12,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -35,6 +37,43 @@ class NodeInfoRouteTest {
         assertEquals(NodeInfoWire.UNKNOWN, info.lettaCodeVersion, "no App Server is wired")
         assertEquals(listOf("catalog", "always-on"), info.capabilities)
         assertEquals(36, info.runtimePatches.applied)
+    }
+
+    @Test
+    fun onlyTheExactBooleanOptInMaySelectMoveCheck() = runTest {
+        val router = AdminRpcRegistry.buildRouter()
+        val malformed = listOf(
+            """{"move_check":false}""",
+            """{"move_check":"true"}""",
+            """{"move_check":1}""",
+            """{"move_check":null}""",
+            """{"move_check":{}}""",
+            """{"move_check":true,"extra":1}""",
+        )
+        for (request in malformed) {
+            val params = Json.parseToJsonElement(request).jsonObject
+            val reply = info(router, params)
+            assertEquals(JsonPrimitive("invalid_params"), reply["error"])
+            assertFalse("result" in reply)
+        }
+        val optIn = JsonObject(mapOf("move_check" to JsonPrimitive(true)))
+        assertEquals(JsonPrimitive("permission_denied"), info(router, optIn)["error"])
+    }
+
+    @Test
+    fun ordinaryInfoNeverSamplesOrDisclosesCounters() = runTest {
+        val router = AdminRpcRegistry.buildRouter()
+        val before = info(router, JsonObject(emptyMap()))
+        assertEquals(JsonPrimitive(true), before["success"])
+        assertFalse("move_check" in before.getValue("result").jsonObject)
+        router.moveCheckCounters = { error("ordinary peer must not sample counters") }
+        assertEquals(before, info(router, JsonObject(mapOf("future" to JsonPrimitive(true)))))
+        assertEquals(before, info(router, null))
+    }
+
+    private suspend fun info(router: AdminRpcRouter, params: JsonObject?): JsonObject {
+        val invocation = AdminRpcInvocation("r", NodeInfoWire.METHOD, params)
+        return Json.parseToJsonElement(router.dispatch(invocation)).jsonObject
     }
 
     @Test

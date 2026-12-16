@@ -384,7 +384,11 @@ impl CoreNode {
     ///
     /// [`CoreError::NotRunning`].
     pub fn info(&self) -> Result<NodeInfo, CoreError> {
-        Ok(self.current()?.node.info().into())
+        // Pin a single running instance across both reads, even during a restart.
+        let running = self.current()?;
+        let mut info = NodeInfo::from(running.node.info());
+        info.endpoint_counters = running.node.endpoint_counters().map(Into::into);
+        Ok(info)
     }
 
     /// The I6 runtime parity this node reports (`letta-code@<version>+lcp:<sha256>`).

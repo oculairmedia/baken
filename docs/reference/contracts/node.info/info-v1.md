@@ -17,8 +17,8 @@
   - `models` (string array): the model handles `model.list` shows by default; empty without an App Server.
   - `runtime_patches` (object): the letta-code runtime patch set, from the patch loader's boot summary
     `lcp-patches applied=N skipped=M ids_sha256=<hex>`. `source` is `boot_line` when the node read
-    that line from an App Server it supervises, `status_file` when it read the copy the loader writes
-    to `LETTA_PATCH_STATUS_FILE` (an App Server in its own service unit), else `unknown`, in which
+    that line from an App Server it supervises, `status_file` when it read a saved copy from
+    `LETTA_PATCH_STATUS_FILE` or the Android bundle's `lcp-patches.status`, else `unknown`, in which
     case `applied`, `skipped` and `patch_ids_sha256` are null. `patch_ids_sha256` is the lowercase hex
     sha256 of the applied patch ids, sorted and joined with `\n` (the `lcp:` part of the runtime
     parity string `letta-code@<letta_code_version>+lcp:<patch_ids_sha256>`); it is null when the
@@ -56,3 +56,19 @@ failover policy sets `runtime_mismatch_failover`.
 
 The fixture is a node configured with nothing and an App Server that rejects every call. Host
 conformance uses `AdminRpcRegistry.buildRouter` and the real handler.
+
+## Optional move-check measurement
+
+The ordinary compatibility response above is unchanged. A paired, unrestricted administrator can
+request a local core counter with the sole parameter `{"move_check":true}`. This requires
+`admin.full`, a verified endpoint and unrestricted agent and conversation access both before and
+after the read. Only this request returns `{"move_check":{"core_node_id":"…","startup_id":"…","bytes_sent":"…"}}`.
+The core ID is lowercase hex. The startup ID is a lowercase UUIDv4 for this endpoint binding.
+The cumulative byte count is a canonical unsigned 64-bit decimal string. It covers outgoing
+IPv4, IPv6 and relay datagrams across the endpoint, including retransmissions. It excludes
+outer transport framing. A submitted datagram does not prove delivery.
+
+A malformed measurement request fails with `invalid_params`. A missing grant or unconfigured control route fails with
+`permission_denied`. An absent or replaced core or unavailable measurement fails with `core_off`.
+Older nodes that ignore the option return an ordinary response, which cannot satisfy a measurement.
+The Rust peer protocol's ordinary `node.info` never publishes the counters.

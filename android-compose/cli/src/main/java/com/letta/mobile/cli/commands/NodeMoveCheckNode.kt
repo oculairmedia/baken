@@ -42,6 +42,11 @@ internal class LiveMoveHost(
         return MoveReceipt(id, data.text("constellation"), active.keys, data.text("parity"))
     }
 
+    override suspend fun counter(): MoveCounter {
+        val response = dial.rpc("node.info", buildJsonObject { put("move_check", true) })
+        return parseMoveCounter(response)
+    }
+
     override suspend fun createAgent(): Scratch {
         check(created == null)
         val agent = dial.rpc("agent.create", buildJsonObject {
@@ -143,6 +148,22 @@ internal class LiveMoveHost(
     private companion object {
         const val TAG = "baken:move-check"
     }
+}
+
+/** Reject legacy responses, coerced JSON and any noncanonical value before recording evidence. */
+internal fun parseMoveCounter(response: JsonObject): MoveCounter {
+    val fields = response.getValue("move_check").jsonObject
+    fun text(key: String) = fields.getValue(key).jsonPrimitive.also { check(it.isString) }.content
+
+    val node = text("core_node_id")
+    check(node.matches(Regex("[0-9a-f]{64}")))
+    val generation = text("startup_id")
+    val uuid = UUID.fromString(generation)
+    check(uuid.version() == 4 && uuid.variant() == 2 && generation == uuid.toString())
+    val sent = text("bytes_sent")
+    val total = checkNotNull(sent.toULongOrNull())
+    check(total.toString() == sent)
+    return MoveCounter(node, generation, total)
 }
 
 /** Redirect stdout so neither a full pipe nor a stalled writer can hold the step open past its deadline. */

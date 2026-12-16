@@ -87,6 +87,15 @@ internal class MoveReport(
     private val output: (String) -> Unit = ::println,
 ) {
     private val rows = mutableListOf<JsonObject>()
+    private var traffic: JsonObject? = null
+
+    fun recordTraffic(sentA: JsonObject, sentB: JsonObject) {
+        traffic = buildJsonObject {
+            put("a", sentA)
+            put("b", sentB)
+        }
+    }
+
     var cleanupAttempted = false
         private set
 
@@ -147,6 +156,7 @@ internal class MoveReport(
     private fun save(cleanup: String? = null) {
         val record = buildJsonObject {
             put("steps", JsonArray(rows))
+            traffic?.let { put("bytes_sent", it) }
             cleanup?.let { put("cleanup_after_failure", it) }
         }
         file.writeText(record.toString())

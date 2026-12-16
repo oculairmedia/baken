@@ -1021,6 +1021,12 @@ impl<S: Store + 'static> Node<S> {
         self.inner.info()
     }
 
+    /// Local transport counters, kept separate from the network node.info response.
+    #[must_use]
+    pub fn endpoint_counters(&self) -> Option<core_carrier::EndpointCounters> {
+        self.inner.carrier.endpoint_counters()
+    }
+
     /// The node's membership: the ops it holds and the view evaluated from them.
     #[must_use]
     pub fn membership(&self) -> &Membership {

@@ -6377,6 +6377,61 @@ public object FfiConverterTypeCatalogDocument: FfiConverterRustBuffer<CatalogDoc
 
 
 /**
+ * A local snapshot for one binding of the core's network endpoint.
+ */
+data class EndpointCounters (
+    /**
+     * The core endpoint's public node id as lowercase hex.
+     */
+    var `nodeId`: kotlin.String
+    , 
+    /**
+     * A new lowercase, hyphenated UUIDv4 on every successful bind.
+     */
+    var `startupId`: kotlin.String
+    , 
+    /**
+     * Cumulative direct and relay datagram bytes submitted by this endpoint.
+     */
+    var `bytesSent`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEndpointCounters: FfiConverterRustBuffer<EndpointCounters> {
+    override fun read(buf: ByteBuffer): EndpointCounters {
+        return EndpointCounters(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: EndpointCounters) = (
+            FfiConverterString.allocationSize(value.`nodeId`) +
+            FfiConverterString.allocationSize(value.`startupId`) +
+            FfiConverterULong.allocationSize(value.`bytesSent`)
+    )
+
+    override fun write(value: EndpointCounters, buf: ByteBuffer) {
+            FfiConverterString.write(value.`nodeId`, buf)
+            FfiConverterString.write(value.`startupId`, buf)
+            FfiConverterULong.write(value.`bytesSent`, buf)
+    }
+}
+
+
+
+/**
  * One conversation feed entry. The actor assigns its sequence and maintains the journal index.
  */
 data class FeedAppendRequest (
@@ -6882,7 +6937,7 @@ public object FfiConverterTypeNodeBindings: FfiConverterRustBuffer<NodeBindings>
 
 
 /**
- * `node.info` v1.
+ * Local `node.info` v1 with optional transport accounting.
  */
 data class NodeInfo (
     /**
@@ -6924,6 +6979,11 @@ data class NodeInfo (
      * The runtime patch set.
      */
     var `runtimePatches`: RuntimePatches
+    , 
+    /**
+     * Available locally for a measured transport. Absent on in-process nodes.
+     */
+    var `endpointCounters`: EndpointCounters? = null 
     
 ){
     
@@ -6948,6 +7008,7 @@ public object FfiConverterTypeNodeInfo: FfiConverterRustBuffer<NodeInfo> {
             FfiConverterSequenceString.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterTypeRuntimePatches.read(buf),
+            FfiConverterOptionalTypeEndpointCounters.read(buf),
         )
     }
 
@@ -6959,7 +7020,8 @@ public object FfiConverterTypeNodeInfo: FfiConverterRustBuffer<NodeInfo> {
             FfiConverterTypeStoreFormat.allocationSize(value.`storeFormat`) +
             FfiConverterSequenceString.allocationSize(value.`capabilities`) +
             FfiConverterSequenceString.allocationSize(value.`models`) +
-            FfiConverterTypeRuntimePatches.allocationSize(value.`runtimePatches`)
+            FfiConverterTypeRuntimePatches.allocationSize(value.`runtimePatches`) +
+            FfiConverterOptionalTypeEndpointCounters.allocationSize(value.`endpointCounters`)
     )
 
     override fun write(value: NodeInfo, buf: ByteBuffer) {
@@ -6971,6 +7033,7 @@ public object FfiConverterTypeNodeInfo: FfiConverterRustBuffer<NodeInfo> {
             FfiConverterSequenceString.write(value.`capabilities`, buf)
             FfiConverterSequenceString.write(value.`models`, buf)
             FfiConverterTypeRuntimePatches.write(value.`runtimePatches`, buf)
+            FfiConverterOptionalTypeEndpointCounters.write(value.`endpointCounters`, buf)
     }
 }
 
@@ -7397,6 +7460,11 @@ data class RuntimeInfo (
      * ids (runtime-host-v1 RH-9).
      */
     var `patchIdsSha256`: kotlin.String?
+    , 
+    /**
+     * True when the host read the patch summary from a status file instead of server output.
+     */
+    var `patchesFromFile`: kotlin.Boolean = false 
     
 ){
     
@@ -7419,6 +7487,7 @@ public object FfiConverterTypeRuntimeInfo: FfiConverterRustBuffer<RuntimeInfo> {
             FfiConverterOptionalUInt.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -7428,7 +7497,8 @@ public object FfiConverterTypeRuntimeInfo: FfiConverterRustBuffer<RuntimeInfo> {
             FfiConverterOptionalUInt.allocationSize(value.`patchesApplied`) +
             FfiConverterOptionalUInt.allocationSize(value.`patchesSkipped`) +
             FfiConverterSequenceString.allocationSize(value.`models`) +
-            FfiConverterOptionalString.allocationSize(value.`patchIdsSha256`)
+            FfiConverterOptionalString.allocationSize(value.`patchIdsSha256`) +
+            FfiConverterBoolean.allocationSize(value.`patchesFromFile`)
     )
 
     override fun write(value: RuntimeInfo, buf: ByteBuffer) {
@@ -7438,6 +7508,7 @@ public object FfiConverterTypeRuntimeInfo: FfiConverterRustBuffer<RuntimeInfo> {
             FfiConverterOptionalUInt.write(value.`patchesSkipped`, buf)
             FfiConverterSequenceString.write(value.`models`, buf)
             FfiConverterOptionalString.write(value.`patchIdsSha256`, buf)
+            FfiConverterBoolean.write(value.`patchesFromFile`, buf)
     }
 }
 
@@ -7448,7 +7519,7 @@ public object FfiConverterTypeRuntimeInfo: FfiConverterRustBuffer<RuntimeInfo> {
  */
 data class RuntimePatches (
     /**
-     * `boot_line` when read from the patch loader, else `unknown`.
+     * `boot_line` for server output, `status_file` for a saved summary, or `unknown` without counts.
      */
     var `source`: kotlin.String
     , 
@@ -8849,6 +8920,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
         } else {
             buf.put(1)
             FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeEndpointCounters: FfiConverterRustBuffer<EndpointCounters?> {
+    override fun read(buf: ByteBuffer): EndpointCounters? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeEndpointCounters.read(buf)
+    }
+
+    override fun allocationSize(value: EndpointCounters?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeEndpointCounters.allocationSize(value)
+        }
+    }
+
+    override fun write(value: EndpointCounters?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeEndpointCounters.write(value, buf)
         }
     }
 }

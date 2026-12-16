@@ -45,9 +45,9 @@ pub use ops::{
     sign_revoke, sign_rotate,
 };
 pub use records::{
-    AgentRuntimeSpec, CatalogDocument, FeedAppendRequest, LogPosition, Member, MemberPreset,
-    MemberStatus, MembershipView, ModelProfileBinding, NodeBindings, NodeClass, NodeEvent,
-    NodeInfo, NodeOptions, PeerAddress, PlacementStatus, QuiesceOutcome, RuntimeInfo,
+    AgentRuntimeSpec, CatalogDocument, EndpointCounters, FeedAppendRequest, LogPosition, Member,
+    MemberPreset, MemberStatus, MembershipView, ModelProfileBinding, NodeBindings, NodeClass,
+    NodeEvent, NodeInfo, NodeOptions, PeerAddress, PlacementStatus, QuiesceOutcome, RuntimeInfo,
     RuntimePatches, StoreFormat, WorkspacePathBinding,
 };
 pub use stream::{
