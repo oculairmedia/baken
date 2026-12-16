@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.letta.mobile.data.pairing.nearby.NearbyHost
+import com.letta.mobile.data.pairing.nearby.join.NearbyRequester
 import com.letta.mobile.data.pairing.nearby.NearbyHostDiscovery
 import com.letta.mobile.data.pairing.nearby.NearbyHostDiscoveryState
 import com.letta.mobile.ui.theme.tokens.LettaTextStyles
@@ -26,7 +27,11 @@ import kotlinx.coroutines.withContext
 private const val SEARCH_MS = 5_000
 
 @Composable
-internal fun NearbyHostsSection(discovery: NearbyHostDiscovery, onSelection: (NearbyHost?) -> Unit = {}) {
+internal fun NearbyHostsSection(
+    discovery: NearbyHostDiscovery,
+    requesterFor: (NearbyHost) -> NearbyRequester? = { null },
+    onSelection: (NearbyHost?) -> Unit = {},
+) {
     var scanning by remember(discovery) { mutableStateOf(false) }
     var selected by remember(discovery) { mutableStateOf<NearbyHost?>(null) }
     var message by remember(discovery) { mutableStateOf(PairingStrings.NEARBY_BODY) }
@@ -44,6 +49,9 @@ internal fun NearbyHostsSection(discovery: NearbyHostDiscovery, onSelection: (Ne
             style = MaterialTheme.typography.bodySmall,
         )
         if (selected != null) {
+            val host = checkNotNull(selected)
+            val requester = remember(discovery, host) { requesterFor(host) }
+            if (requester != null) NearbyRequestSection(host, requester)
             TextButton(onClick = {
                 selected = null
                 onSelection(null)
@@ -80,7 +88,7 @@ private suspend fun NearbyHostDiscovery.browseUntilComplete(): String = try {
 @Composable
 private fun NearbyChoices(hosts: List<NearbyHost>, onChoice: (NearbyHost?) -> Unit) {
     hosts.forEach { host ->
-        TextButton(onClick = { onChoice(host) }, modifier = Modifier.testTag(PairingTags.nearbyHost(host.peer.value))) {
+        TextButton(onClick = { onChoice(host) }, modifier = Modifier.testTag(PairingTags.nearbyHost(host))) {
             Text(PairingStrings.nearbyHost(host))
         }
     }

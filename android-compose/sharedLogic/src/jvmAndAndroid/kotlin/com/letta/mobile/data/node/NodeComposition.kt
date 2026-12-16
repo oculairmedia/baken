@@ -17,6 +17,9 @@ import com.letta.mobile.data.controller.node.iroh.feed.FeedJournalStore
 import com.letta.mobile.data.controller.node.iroh.join.HostJoinProtocol
 import com.letta.mobile.data.controller.node.iroh.join.IrohJoinDialer
 import com.letta.mobile.data.controller.node.iroh.join.JoinAdminHandlers
+import com.letta.mobile.data.controller.node.iroh.join.NearbyJoinCoordinator
+import com.letta.mobile.data.controller.node.iroh.join.NearbyJoinProtocol
+import com.letta.mobile.data.controller.node.iroh.join.NearbyJoinQueue
 import com.letta.mobile.data.controller.node.iroh.join.PendingJoins
 import com.letta.mobile.data.controller.node.iroh.feed.FeedPusher
 import com.letta.mobile.data.controller.node.iroh.feed.FeedRoutes
@@ -90,7 +93,20 @@ class NodeComposition(
     private val connector = NodeAppServerConnector(ports, config.requestTimeoutMs, scope)
 
     /** The node's Iroh endpoint with every protocol handler in [parts]; the host creates (binds) it. */
-    fun endpoint(parts: NodeEndpointParts): IrohNodeEndpoint = IrohNodeEndpoint(
+    fun endpoint(parts: NodeEndpointParts): IrohNodeEndpoint {
+        lateinit var bound: IrohNodeEndpoint
+        val hostId = { checkNotNull(JoinNodeId.parse(bound.nodeIdHex())) }
+        val nearby = parts.pairingService?.takeIf { System.getenv("BAKEN_NEARBY_JOIN") == "1" }?.let { pairing ->
+            val dialer = IrohJoinDialer({ address, alpn -> bound.connect(address, alpn) })
+            val pending = PendingJoins(dialer, pairing, hostId, scope)
+            val owner = NearbyJoinCoordinator(NearbyJoinQueue(hostId), pending, pairing, scope)
+            NearbyJoinProtocol(owner, hostId)
+        }
+        bound = bindEndpoint(parts, nearby)
+        return bound
+    }
+
+    private fun bindEndpoint(parts: NodeEndpointParts, nearby: NearbyJoinProtocol?): IrohNodeEndpoint = IrohNodeEndpoint(
         scope = scope,
         binding = IrohEndpointBinding(
             relayConfig = config.endpoint.relay,
@@ -102,7 +118,9 @@ class NodeComposition(
         pairingService = parts.pairingService,
         canvasRelay = parts.canvasRelay,
         // A node that pairs devices may also sign browsers in, which needs the join ALPN to dial them.
-        protocolHandlers = parts.protocolHandlers + listOfNotNull(HostJoinProtocol.takeIf { parts.pairingService != null }, liveVoice),
+        protocolHandlers = parts.protocolHandlers + listOfNotNull(
+            HostJoinProtocol.takeIf { parts.pairingService != null }, nearby, liveVoice,
+        ),
         turnIdentity = turnIdentity,
         turnJournal = feedJournal,
         placementRefusal = parts.placement.refusals(),
@@ -135,7 +153,10 @@ class NodeComposition(
             config.hostStateDirectory.toPath(), scope, endpoint::pushToPeer,
             endpoint::addConnectionClosedListener, connection.client, liveVoice, extras.voiceMemoryDir,
         ).register(router)
-        extras.pairingService?.let { pairing -> JoinAdminHandlers.register(router, browserJoins(endpoint, pairing)) }
+        extras.pairingService?.let { pairing ->
+            val nearby = endpoint.nearbyJoins
+            JoinAdminHandlers.register(router, nearby?.pending ?: browserJoins(endpoint, pairing), nearby)
+        }
         connection.client?.let(endpoint::attachToolsetStatuses)
         endpoint.attachPermissionModePublisher(publishers.permissionModes)
         endpoint.adminRpcRouter.copyHandlersFrom(router)

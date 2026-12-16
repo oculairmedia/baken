@@ -6413,7 +6413,7 @@ public final class com/letta/mobile/ui/pairing/PairingTags {
 	public final fun cancelInvite (Ljava/lang/String;)Ljava/lang/String;
 	public final fun chosenAgent (Ljava/lang/String;)Ljava/lang/String;
 	public final fun deviceRow (Ljava/lang/String;)Ljava/lang/String;
-	public final fun nearbyHost (Ljava/lang/String;)Ljava/lang/String;
+	public final fun nearbyHost (Lcom/letta/mobile/data/pairing/nearby/NearbyHost;)Ljava/lang/String;
 	public final fun revokeConfirm (Ljava/lang/String;)Ljava/lang/String;
 	public final fun revokeDevice (Ljava/lang/String;)Ljava/lang/String;
 	public final fun revoking (Ljava/lang/String;)Ljava/lang/String;

@@ -44,7 +44,7 @@ class NearbyJoinCoordinatorTest {
     }
 
     private fun request() = NearbyJoinQueue.Request(
-        requestId = "nearby-1",
+        requestId = NearbyRequestId("nearby-1"),
         requester = JoinFixtures.browser,
         selectedHost = JoinFixtures.host,
         nonce = JoinFixtures.nonce.text,
@@ -64,10 +64,10 @@ class NearbyJoinCoordinatorTest {
         val requester = world.network.listen(JoinFixtures.browser)
         world.enqueue()
         val channel = requester.accept()
-        world.coordinator.claim("nearby-1", claimant)
+        world.coordinator.claim(NearbyRequestId("nearby-1"), claimant)
         assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
 
-        val peer = world.coordinator.confirm("nearby-1", claimant)
+        val peer = world.coordinator.confirm(NearbyRequestId("nearby-1"), claimant)
 
         assertEquals(IrohPeerCapabilities.CHAT_ROLE, peer.capabilities)
         assertEquals(setOf("agent-1"), peer.agentIds)
@@ -82,10 +82,10 @@ class NearbyJoinCoordinatorTest {
         val listener = world.network.listen(JoinFixtures.browser)
         world.enqueue()
         val channel = listener.accept()
-        world.coordinator.claim("nearby-1", claimant)
+        world.coordinator.claim(NearbyRequestId("nearby-1"), claimant)
         assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
         assertFailsWith<com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError> {
-            world.coordinator.confirm("nearby-1", claimant)
+            world.coordinator.confirm(NearbyRequestId("nearby-1"), claimant)
         }
         assertEquals(0, world.pending.waiting)
         assertEquals(0, world.coordinator.retained)
@@ -102,10 +102,10 @@ class NearbyJoinCoordinatorTest {
             val listener = world.network.listen(JoinFixtures.browser)
             world.enqueue()
             val channel = listener.accept()
-            world.coordinator.claim("nearby-1", claimant)
+            world.coordinator.claim(NearbyRequestId("nearby-1"), claimant)
             assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
             world.pairing.setAgentScope(claimant.value, changed)
-            assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { world.coordinator.confirm("nearby-1", claimant) }
+            assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { world.coordinator.confirm(NearbyRequestId("nearby-1"), claimant) }
             assertFalse(world.pairing.isPaired(JoinFixtures.browser.hex))
             assertEquals(0, world.pending.waiting)
             assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(channel.receive())))
@@ -118,11 +118,11 @@ class NearbyJoinCoordinatorTest {
         val requester = world.network.listen(JoinFixtures.browser)
         world.enqueue()
         requester.accept()
-        world.coordinator.claim("nearby-1", claimant)
+        world.coordinator.claim(NearbyRequestId("nearby-1"), claimant)
         world.pairing.setCapabilities(claimant.value, IrohPeerCapabilities.CHAT_ROLE)
 
-        assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { world.coordinator.confirm("nearby-1", claimant) }
-        assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { world.coordinator.cancelClaim("nearby-1", claimant) }
+        assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { world.coordinator.confirm(NearbyRequestId("nearby-1"), claimant) }
+        assertResult(NearbyJoinQueue.Result.NOT_ALLOWED) { world.coordinator.cancelClaim(NearbyRequestId("nearby-1"), claimant) }
         assertFalse(world.pairing.isPaired(JoinFixtures.browser.hex))
     }
 
@@ -132,7 +132,7 @@ class NearbyJoinCoordinatorTest {
         val listener = before.network.listen(JoinFixtures.browser)
         before.enqueue()
         val channel = listener.accept()
-        assertTrue(before.coordinator.cancelRequester("nearby-1", JoinFixtures.browser))
+        assertTrue(before.coordinator.cancelRequester(NearbyRequestId("nearby-1"), JoinFixtures.browser))
         assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(channel.receive())))
         assertEquals(0, before.coordinator.retained)
 
@@ -140,13 +140,13 @@ class NearbyJoinCoordinatorTest {
         val after = World(this)
         val second = after.network.listen(JoinFixtures.browser)
         after.coordinator.enqueue(
-            request().copy(requestId = "nearby-2", nonce = JoinFixtures.otherNonce.text),
+            request().copy(requestId = NearbyRequestId("nearby-2"), nonce = JoinFixtures.otherNonce.text),
             after.network.dialer(JoinFixtures.host).dial(JoinFixtures.browser),
         )
         val claimedChannel = second.accept()
-        after.coordinator.claim("nearby-2", claimant)
+        after.coordinator.claim(NearbyRequestId("nearby-2"), claimant)
         claimedChannel.receive()
-        assertTrue(after.coordinator.cancelRequester("nearby-2", JoinFixtures.browser))
+        assertTrue(after.coordinator.cancelRequester(NearbyRequestId("nearby-2"), JoinFixtures.browser))
         assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(claimedChannel.receive())))
         assertEquals(0, after.pending.waiting)
         assertEquals(0, after.coordinator.retained)
@@ -174,7 +174,7 @@ class NearbyJoinCoordinatorTest {
         val listener = world.network.listen(JoinFixtures.browser)
         world.enqueue()
         val channel = listener.accept()
-        world.coordinator.claim("nearby-1", claimant)
+        world.coordinator.claim(NearbyRequestId("nearby-1"), claimant)
         assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
 
         channel.send(JoinFrame.encode(JoinFrame.Mismatch))
@@ -196,7 +196,7 @@ class NearbyJoinCoordinatorTest {
         world.coordinator.cleanupExpired()
         assertEquals(null, channel.receive())
         assertEquals(0, world.coordinator.retained)
-        assertResult(NearbyJoinQueue.Result.EXPIRED) { world.coordinator.claim("nearby-1", claimant) }
+        assertResult(NearbyJoinQueue.Result.EXPIRED) { world.coordinator.claim(NearbyRequestId("nearby-1"), claimant) }
     }
 
     private suspend fun assertResult(expected: NearbyJoinQueue.Result, block: suspend () -> Unit) {
