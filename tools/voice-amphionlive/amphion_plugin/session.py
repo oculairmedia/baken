@@ -119,6 +119,7 @@ class Session:
         self.item_samples: dict[str, int] = {}    # reply item -> samples sent (for item.truncate clamping)
         self.tool_calls: dict[str, int | None] = {}   # call_id -> AmphionLive frame of the tool_call
         self.host_results: set[str] = set()           # host-originated call ids already answered (each is taken once)
+        self.host_progress: dict[str, str] = {}        # started host call id -> exact final user item
         self.final_users: set[str] = set()            # user items whose user.transcript.final was written
         self.tool_n = 0
         self._up_task: asyncio.Task | None = None
@@ -615,6 +616,8 @@ class Session:
                 return
             await self._tool_note(f["call_id"], f"result done\n{text}")
             self.tool_calls.pop(f["call_id"], None)
+        elif t == "tool.error" and str(f.get("call_id")).startswith(HOST_CALL_PREFIX):
+            await self._on_host_error(f)
         elif t == "tool.error":
             if f.get("call_id") not in self.tool_calls:
                 await self.error("invalid_event", fatal=False, detail={"event": t})
@@ -643,8 +646,20 @@ class Session:
             await self.error("invalid_event", fatal=False, detail={"event": "tool.result"})
             return
         self.host_results.add(call_id)
+        self.host_progress.pop(call_id, None)
         log.info("host delegation result for %s", line)
         await self._tool_note(call_id, f"result done\n{text}")
+
+    async def _on_host_error(self, f: dict) -> None:
+        """Close a host lookup that visibly started, without exposing its typed backend failure to the model."""
+        call_id, line = f["call_id"], f.get("in_reply_to")
+        if not isinstance(line, str) or self.host_progress.get(call_id) != line or call_id in self.host_results:
+            await self.error("invalid_event", fatal=False, detail={"event": "tool.error"})
+            return
+        self.host_results.add(call_id)
+        self.host_progress.pop(call_id, None)
+        log.info("host delegation failed for %s", line)
+        await self._tool_note(call_id, "result failed\nI couldn't finish that lookup.")
 
     async def _on_host_progress(self, f: dict) -> None:
         """A host-originated delegation has started (contract section 7): the host tells the model the line ``in_reply_to`` is
@@ -652,9 +667,10 @@ class Session:
         tool hold already knows), without ``tool_call_frame``, so the model says it is looking and waits for the answer. Taken
         only for a host id whose result has not been taken yet, for a user line this call finalised."""
         call_id, text, line = f["call_id"], f.get("text"), f.get("in_reply_to")
-        if not self._takes_host_result(call_id, text, line):
+        if not self._takes_host_result(call_id, text, line) or call_id in self.host_progress:
             await self.error("invalid_event", fatal=False, detail={"event": "tool.progress"})
             return
+        self.host_progress[call_id] = line
         log.info("host delegation started for %s", line)
         await self._tool_note(call_id, f"progress\n{text}")
 
@@ -662,7 +678,7 @@ class Session:
         """A host result is taken once per call id, for a user line (a string) this call finalised, with text within the cap."""
         if call_id in self.host_results or not isinstance(line, str) or line not in self.final_users:
             return False
-        return isinstance(text, str) and len(text) <= MAX_TOOL_RESULT_CHARS
+        return self.host_progress.get(call_id, line) == line and isinstance(text, str) and len(text) <= MAX_TOOL_RESULT_CHARS
 
     async def _on_truncate(self, f: dict) -> None:
         item, played = f.get("item_id"), f.get("played_samples")

@@ -97,7 +97,7 @@ internal object BackendEventShapes {
         BackendEventType.TOOL_STATUS to stamped(setOf("call_id", "name", "phase"), setOf("text"), "tools"),
         BackendEventType.TOOL_PROGRESS to EventShape(host, setOf("call_id", "text"), setOf("phase", "in_reply_to"), "tools"),
         BackendEventType.TOOL_RESULT to EventShape(host, setOf("call_id", "text"), setOf("in_reply_to"), "tools"),
-        BackendEventType.TOOL_ERROR to EventShape(host, setOf("call_id", "code"), extension = "tools"),
+        BackendEventType.TOOL_ERROR to EventShape(host, setOf("call_id", "code"), optional = setOf("in_reply_to"), extension = "tools"),
         BackendEventType.TOOL_CANCELLED to stamped(setOf("call_id", "cause"), extension = "tools"),
         BackendEventType.END_PROPOSED to stamped(setOf("proposal_id", "reason", "grace_ms"), extension = "end_proposals"),
         BackendEventType.END_CANCEL to EventShape(host, setOf("proposal_id"), extension = "end_proposals"),

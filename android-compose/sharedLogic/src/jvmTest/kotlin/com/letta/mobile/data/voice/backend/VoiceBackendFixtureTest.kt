@@ -432,7 +432,8 @@ class VoiceBackendFixtureTest {
             "handshake-personaplex.json", "handshake-amphionlive.json", "handshake-cascade.json", "host-reply.json",
             "core-only-call.json", "happy-call.json", "latency-trace.json", "barge-in.json", "barge-in-declined.json",
             "barge-in-model-yield.json",
-            "cancel-host-barge-in.json", "delegation.json", "delegation-failure.json", "host-delegation.json", "context-too-large.json",
+            "cancel-host-barge-in.json", "delegation.json", "delegation-failure.json", "host-delegation.json",
+            "host-delegation-failure.json", "context-too-large.json",
             TOLERANCE,
         )
     }
