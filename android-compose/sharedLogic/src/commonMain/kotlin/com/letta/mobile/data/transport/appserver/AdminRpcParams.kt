@@ -1,5 +1,6 @@
 package com.letta.mobile.data.transport.appserver
 
+import io.ktor.http.decodeURLQueryComponent
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -31,7 +32,11 @@ private fun adminRpcPathParams(path: String): Map<String, String> {
         .forEach { part ->
             val key = part.substringBefore('=')
             val value = part.substringAfter('=', missingDelimiterValue = "")
-            if (key.isNotBlank()) values[key] = value
+            // The host compares opaque message IDs literally, not their URL representation.
+            if (key.isNotBlank()) values[key] = when (key) {
+                "before", "after" -> value.decodeURLQueryComponent(plusIsSpace = false)
+                else -> value
+            }
         }
     return values
 }
