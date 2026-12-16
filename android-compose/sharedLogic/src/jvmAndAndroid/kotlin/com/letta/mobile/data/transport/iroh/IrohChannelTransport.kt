@@ -548,18 +548,35 @@ class IrohChannelTransport(
             "textLength" attr text.length,
             "state" attr state.value::class.simpleName,
         )
-        return turnDispatcher.submit(
-            IrohTurnSubmission(
-                agentId = agentId,
-                conversationId = conversationId,
-                input = TurnInput.UserMessage(
-                    localMessageId = otid ?: IrohTransportSupport.frameId("local"),
-                    text = text,
-                    contentPartsJson = contentParts?.toString(),
-                ),
-            ),
-        )
+        return turnDispatcher.submit(turnSubmission(agentId, conversationId, text, otid, contentParts))
     }
+
+    /** Internal opt-in path for a caller that owns an already-active local turn. */
+    internal suspend fun steerActiveTurn(
+        agentId: String,
+        conversationId: String,
+        text: String,
+        otid: String?,
+        contentParts: JsonArray?,
+    ): IrohTurnSteeringOutcome = turnDispatcher.steerActiveTurn(
+        turnSubmission(agentId, conversationId, text, otid, contentParts),
+    )
+
+    private fun turnSubmission(
+        agentId: String,
+        conversationId: String,
+        text: String,
+        otid: String?,
+        contentParts: JsonArray?,
+    ) = IrohTurnSubmission(
+        agentId = agentId,
+        conversationId = conversationId,
+        input = TurnInput.UserMessage(
+            localMessageId = otid ?: IrohTransportSupport.frameId("local"),
+            text = text,
+            contentPartsJson = contentParts?.toString(),
+        ),
+    )
 
     /**
      * Emits a turn frame through the single exactly-one-terminal guard shared by
