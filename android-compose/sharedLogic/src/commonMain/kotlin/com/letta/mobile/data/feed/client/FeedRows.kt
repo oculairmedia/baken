@@ -1,10 +1,6 @@
 package com.letta.mobile.data.feed.client
 
-import com.letta.mobile.data.chat.projection.CanvasArtifactReceipts
-import com.letta.mobile.data.chat.projection.ChatDisplayMode
 import com.letta.mobile.data.chat.projection.ChatRenderItem
-import com.letta.mobile.data.chat.projection.buildChatRenderModel
-import com.letta.mobile.data.chat.projection.timelineEventToUiMessage
 import com.letta.mobile.data.feed.wire.ConversationFeedWire
 import com.letta.mobile.data.feed.wire.FeedDelta
 import com.letta.mobile.data.model.AgentId
@@ -18,11 +14,10 @@ import com.letta.mobile.data.timeline.Timeline
 import com.letta.mobile.data.timeline.TimelineEvent
 import com.letta.mobile.data.timeline.TimelineMutation
 import com.letta.mobile.data.timeline.TimelineReducerState
-import com.letta.mobile.data.timeline.keyedByOwnRecords
+import com.letta.mobile.data.timeline.feedItems
 import com.letta.mobile.data.timeline.reduceLive
 import com.letta.mobile.data.timeline.reduceProductionMutation
 import com.letta.mobile.data.timeline.unresolvedToolCallIds
-import com.letta.mobile.data.timeline.withPromptOwnedRunIds
 import com.letta.mobile.data.transport.WsFrameMapper
 import com.letta.mobile.data.transport.iroh.RuntimeEventServerFrameMapper
 import com.letta.mobile.runtime.RuntimeEventPayload
@@ -148,20 +143,7 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
     ).mapNotNull(WsFrameMapper::toLettaMessage)
 
     /** The rows now, newest first (what the chat list takes). */
-    fun items(): List<ChatRenderItem> {
-        val events = reduction.timeline.events.filterIsInstance<TimelineEvent.Confirmed>()
-        val receipts = CanvasArtifactReceipts.attach(events)
-        val messages = events.mapNotNull { event ->
-            timelineEventToUiMessage(event, agent.value, receipts[CanvasArtifactReceipts.eventKey(event)].orEmpty())
-        }.withPromptOwnedRunIds()
-        return buildChatRenderModel(messages, ChatDisplayMode.Interactive, agent.value).renderItems.map { it.keyedByOwnRecords() }
-    }
-
-    /** A stored page arrives oldest first, independently of the running feed reducer. */
-    internal fun archive(messages: List<LettaMessage>): List<ChatRenderItem> {
-        reduction = reduceProductionMutation(empty, TimelineMutation.ReconcileSnapshot(1L, messages)).next
-        return items()
-    }
+    fun items(): List<ChatRenderItem> = reduction.feedItems(agent)
 
     private fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull
 

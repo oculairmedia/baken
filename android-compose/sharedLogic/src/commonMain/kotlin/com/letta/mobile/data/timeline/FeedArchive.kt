@@ -5,9 +5,11 @@ import androidx.paging.PagingConfig
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import com.letta.mobile.data.chat.projection.ChatRenderItem
-import com.letta.mobile.data.feed.client.FeedRowProjector
+import com.letta.mobile.data.chat.projection.CanvasArtifactReceipts
+import com.letta.mobile.data.chat.projection.ChatDisplayMode
+import com.letta.mobile.data.chat.projection.buildChatRenderModel
+import com.letta.mobile.data.chat.projection.timelineEventToUiMessage
 import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.timeline.CanonicalTimelinePresentation.Row
 import kotlinx.coroutines.CancellationException
 
@@ -25,14 +27,14 @@ internal fun feedArchive(
         initialLoadSize = budget.maxMetadataRows,
         enablePlaceholders = false,
     ),
-) { FeedArchiveSource(selection, transport, budget, initial) }.flow
+) { feedArchiveSource(selection, transport, budget, initial) }.flow
 
-internal class FeedArchiveSource(
-    private val selection: TimelineEngineSelection,
-    private val transport: TimelineTransport,
-    private val budget: TimelinePageBudget,
+internal fun feedArchiveSource(
+    selection: TimelineEngineSelection,
+    transport: TimelineTransport,
+    budget: TimelinePageBudget,
     initial: List<ChatRenderItem>,
-) : PagingSource<TimelineContinuation, Row>() {
+): PagingSource<TimelineContinuation, Row> = object : PagingSource<TimelineContinuation, Row>() {
     private val boundary = initial.lastOrNull()?.messagesInOrder()?.firstOrNull()?.id
         ?.removeSuffix(":REASONING")?.takeIf { it.isNotBlank() }
     private val seen = initial.flatMap { it.messagesInOrder() }
@@ -73,12 +75,22 @@ internal class FeedArchiveSource(
 
     private fun project(page: TimelineRemotePageResult.Page): List<Row> {
         val scope = selection.scope
-        val projector = FeedRowProjector(AgentId(requireNotNull(scope.agentId)), ConversationId(scope.conversationId))
+        val empty = TimelineReducerState(Timeline(conversationId = scope.conversationId))
         val messages = page.records.map { it.message }.filterNot {
             it.id in seen || it.otid in seen || it.logicalMessageId in seen
         }
-        return projector.archive(messages).map { item ->
+        val state = reduceProductionMutation(empty, TimelineMutation.ReconcileSnapshot(1L, messages)).next
+        return state.feedItems(AgentId(requireNotNull(scope.agentId))).map { item ->
             Row(TimelineMessageId(item.key), revision = 0L, item = item)
         }
     }
+}
+
+internal fun TimelineReducerState.feedItems(agent: AgentId): List<ChatRenderItem> {
+    val events = timeline.events.filterIsInstance<TimelineEvent.Confirmed>()
+    val receipts = CanvasArtifactReceipts.attach(events)
+    val messages = events.mapNotNull { event ->
+        timelineEventToUiMessage(event, agent.value, receipts[CanvasArtifactReceipts.eventKey(event)].orEmpty())
+    }.withPromptOwnedRunIds()
+    return buildChatRenderModel(messages, ChatDisplayMode.Interactive, agent.value).renderItems.map { it.keyedByOwnRecords() }
 }
