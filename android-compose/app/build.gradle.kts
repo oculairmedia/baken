@@ -499,6 +499,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.androidx.metrics.performance)
     debugImplementation(libs.leakcanary.android)
+    debugImplementation(project(":voice-test-harness"))
 
     // Navigation
     implementation(libs.androidx.navigation.compose)

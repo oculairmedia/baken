@@ -1,0 +1,63 @@
+# Voice: one live call from the scratch agent's chat (voice-device-check), started with the chat's voice button and ended with the
+# voice card's End control (letta-mobile-4f61v layer 2, letta-mobile-ce3g5.1). Driven by scripts/voice/device-live-call-check.sh,
+# which collects the logcat / wrapper / voice-server evidence this flow cannot see. Deliberately NOT named
+# smoke-*.yaml: run-pixel2xl-smokes.sh picks up smoke-*.yaml only, and this flow takes the host's single
+# voice slot (the owner's other devices lose it), so it must never run as part of a routine smoke pass.
+#
+# Pre-conditions: the phone is paired with a host that advertises voice v2 and has a shared speech setup
+# (the voice button then starts a call). On a phone whose host has no voice v2 / no speech setup the
+# button opens Settings > Voice instead and this flow FAILS at the `voice-card` wait: that is the finding,
+# not a flow defect. Never typed here: no key, no URL, no setting is changed.
+#
+# The microphone: the runner arms the root-debug build's scripted microphone (a bundled speech clip, chosen by name) before this
+# flow runs, so the call hears the clip instead of the room. Without it the room is silent and the host, which holds the mic
+# until the user's first speech (hold_until_speech), never replies.
+#
+# The flow takes no input and stops once the call is live: the runner then samples the card (the person's words, then the agent's reply
+# text, which the card draws from response.audio_transcript.delta) and presses the card's End control itself (a tap on its bounds), which
+# keeps the whole call under 30 s (a second Maestro launch costs ~15 s).
+#
+# Flow: Home -> header menu -> voice-device-check orb (opens its last chat) -> voice button -> the voice card
+# appears (connecting) -> its live status. Every wait is required; the runner requires the screenshots voice-1..voice-4.
+appId: com.letta.mobile.dev
+onFlowComplete:
+  # Runs on pass and on fail: what the screen showed when the flow stopped.
+  - takeScreenshot: voice-9-final
+---
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "home_page"
+    timeout: 20000
+- tapOn:
+    id: "shell-header-menu"
+- extendedWaitUntil:
+    visible:
+      id: "shell-agent-rail-orb-voice-device-check"
+    timeout: 10000
+- tapOn:
+    id: "shell-agent-rail-orb-voice-device-check"
+# The orb opens the agent's last chat; voice-device-check is the only agent this check may touch (it is the one
+# agent the phone's pairing is scoped to on the main host).
+- extendedWaitUntil:
+    visible:
+      id: "composer-input"
+    timeout: 20000
+- assertVisible:
+    id: "voice-mode-button"
+- takeScreenshot: voice-1-before
+- tapOn:
+    id: "voice-mode-button"
+# Captured straight after the press: the card's "Connecting" caption where the call is still opening.
+- takeScreenshot: voice-2-connecting
+# A live call shows the voice card (state Connecting and every state after). If the press opened
+# Settings instead (no voice setup), this wait fails: that is the "voice does not start" result.
+- extendedWaitUntil:
+    visible:
+      id: "voice-card"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "voice-card-status"
+    timeout: 15000
+- takeScreenshot: voice-3-live
