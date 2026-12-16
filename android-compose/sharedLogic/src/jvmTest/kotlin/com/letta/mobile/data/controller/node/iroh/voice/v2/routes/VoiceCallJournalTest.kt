@@ -638,6 +638,64 @@ class VoiceCallJournalTest {
         )
     }
 
+    @Test
+    fun aCutReplyKeepsOnlyTextExplicitlyAttributedToHeardPlayback() = runBlocking {
+        val record = journalOf(VoiceTurns { _, _, _, _ -> flow { } }) { relay ->
+            relay.fromBackend(ev(BackendEventType.REPLY_STARTED, 1_000, "item-a1", response = "resp-1"))
+            relay.fromBackend(ev(BackendEventType.REPLY_TEXT, 1_100, "item-a1", response = "resp-1", delta = "The unheard tail"))
+            relay.fromBackend(
+                BackendEvent(
+                    type = BackendEventType.ITEM_TRUNCATED, tMs = 1_200, itemId = "item-a1",
+                    playedSamples = com.letta.mobile.data.voice.host.v2.base.CallSample(0),
+                ),
+            )
+            relay.fromBackend(
+                BackendEvent(
+                    type = BackendEventType.REPLY_DONE, tMs = 1_300, responseId = "resp-1", itemId = "item-a1",
+                    status = ResponseStatus.INCOMPLETE, text = "The unheard tail",
+                ),
+            )
+        }
+        assertTrue(record.lines.none { it.speaker == VoiceSpeaker.VOICE }, "zero played samples are unknown, not spoken: ${record.lines}")
+    }
+
+    @Test
+    fun aCutReplyPreservesKnownHeardWordsAndIgnoresLaterDoneTail() = runBlocking {
+        val record = journalOf(VoiceTurns { _, _, _, _ -> flow { } }) { relay ->
+            relay.fromBackend(ev(BackendEventType.REPLY_STARTED, 1_000, "item-a1", response = "resp-1"))
+            relay.fromBackend(ev(BackendEventType.REPLY_TEXT, 1_100, "item-a1", response = "resp-1", delta = "Known heard words plus tail"))
+            relay.fromBackend(
+                BackendEvent(
+                    type = BackendEventType.ITEM_TRUNCATED, tMs = 1_200, itemId = "item-a1", text = "Known heard words",
+                    playedSamples = com.letta.mobile.data.voice.host.v2.base.CallSample(8_000),
+                ),
+            )
+            relay.fromBackend(
+                BackendEvent(
+                    type = BackendEventType.REPLY_DONE, tMs = 1_300, responseId = "resp-1", itemId = "item-a1",
+                    status = ResponseStatus.INCOMPLETE, text = "Known heard words plus tail",
+                ),
+            )
+        }
+        assertEquals(listOf("Known heard words"), record.lines.map { it.text })
+        assertTrue(record.lines.single().interrupted)
+    }
+
+    @Test
+    fun anIncompleteDoneWithoutHeardEvidenceDoesNotFallBackToStreamedGeneratedWords() = runBlocking {
+        val record = journalOf(VoiceTurns { _, _, _, _ -> flow { } }) { relay ->
+            relay.fromBackend(ev(BackendEventType.REPLY_STARTED, 1_000, "item-a1", response = "resp-1"))
+            relay.fromBackend(ev(BackendEventType.REPLY_TEXT, 1_100, "item-a1", response = "resp-1", delta = "Generated but unheard"))
+            relay.fromBackend(
+                BackendEvent(
+                    type = BackendEventType.REPLY_DONE, tMs = 1_200, responseId = "resp-1", itemId = "item-a1",
+                    status = ResponseStatus.INCOMPLETE,
+                ),
+            )
+        }
+        assertTrue(record.lines.none { it.speaker == VoiceSpeaker.VOICE }, "incomplete without playback evidence: ${record.lines}")
+    }
+
     /** No `user.speech_started` reached the device for an item: its first partial is the best start there is, before its final. */
     @Test
     fun aUserLineWithNoSpeechStartIsPlacedAtItsFirstPartial() = runBlocking {

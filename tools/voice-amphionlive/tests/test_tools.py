@@ -114,8 +114,11 @@ async def test_delegation_rule_is_in_the_instructions_only_when_the_call_offers_
     h = await open_tools(call, fake, context={"summary": "Earlier we talked about concerts.", "recent_turns": []})
     ins = fake.start_frames[0]["instructions"]
     assert DELEGATION_RULE in ins
-    assert "Never say you can't look something up" in ins and "complete, self-contained request" in ins
-    assert 'Never send a fragment like "go ahead"' in ins and "Set kind to task" in ins
+    assert "can't look" not in DELEGATION_RULE and "use delegate" in ins
+    assert "complete, self-contained request" in ins and "Set kind to task" in ins
+    assert "expand a short confirmation" in ins
+    assert "acknowledge it once" in ins and "wait for the result" in ins
+    assert "latest correction" in ins and "answer first" in ins
     assert ins.index(PERSONA) < ins.index(DELEGATION_RULE) < ins.index("Prior chat")      # persona, rule, then context
 
 
@@ -246,6 +249,39 @@ async def test_a_host_progress_reaches_the_model_as_an_interim_tool_note_before_
     err = await h.expect("error")
     assert err["error"]["code"] == "invalid_event" and err["error"]["fatal"] is False
     assert len(fake.inputs) == 2
+
+
+async def test_a_started_host_lookup_failure_reaches_the_model_once_without_raw_error_or_another_party(call, fake):
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    await h.send({"type": "tool.progress", "call_id": "host_1", "text": LOOKING, "in_reply_to": item})
+    await h.send({"type": "tool.error", "call_id": "host_1", "code": "upstream_unreachable", "in_reply_to": item})
+    await wait_until(lambda: len(fake.inputs) == 2, what="the host lookup failure")
+    assert fake.inputs == [
+        {"type": "input.text", "role": "tool", "text": "progress\n" + LOOKING},
+        {"type": "input.text", "role": "tool", "text": "result failed\nI couldn't finish that lookup."},
+    ]
+    assert "upstream" not in fake.inputs[-1]["text"] and "agent" not in fake.inputs[-1]["text"].lower()
+    await h.send({"type": "tool.error", "call_id": "host_1", "code": "unknown", "in_reply_to": item})
+    assert (await h.expect("error"))["error"]["code"] == "invalid_event"
+    assert len(fake.inputs) == 2
+
+
+async def test_wrong_turn_or_unstarted_failure_cannot_close_a_lookup(call, fake):
+    h = await open_tools(call, fake)
+    first = await _final_line(h, fake)
+    second = await _final_line(h, fake, "What about Sunday?")
+    await h.send({"type": "tool.progress", "call_id": "host_1", "text": LOOKING, "in_reply_to": first})
+    for bad in (
+        {"type": "tool.error", "call_id": "host_2", "code": "unknown"},
+        {"type": "tool.error", "call_id": "host_1", "code": "unknown", "in_reply_to": second},
+        {"type": "tool.result", "call_id": "host_1", "text": "wrong answer", "in_reply_to": second},
+    ):
+        await h.send(bad)
+        assert (await h.expect("error"))["error"]["code"] == "invalid_event"
+    await h.send({"type": "tool.result", "call_id": "host_1", "text": "correct answer", "in_reply_to": first})
+    await wait_until(lambda: len(fake.inputs) == 2, what="matched terminal note")
+    assert [i["text"] for i in fake.inputs] == ["progress\n" + LOOKING, "result done\ncorrect answer"]
 
 
 async def test_a_host_progress_for_an_unknown_line_or_after_its_result_is_a_nonfatal_invalid_event(call, fake):

@@ -427,7 +427,7 @@ Each event is legal only when its extension (section 2) was offered and named. P
   up now; the answer will come in a moment."), and names no other party. It answers with
   `tool.result` `{call_id, text, in_reply_to}`: `call_id` starts with `host_` (the prefix is reserved for the host: a plugin never
   issues a `call_id` that starts with `host_`), and `in_reply_to` is the `item_id` of the user line (its `user.transcript.final`)
-  the result answers. `in_reply_to` rides only on a host-originated progress or result. The plugin hands the progress to its
+  the result answers. After progress, a host result or error must match both its call ID and its user item. The plugin hands the progress to its
   model as an interim tool note and the result as the tool output for that line, exactly as it hands over the progress and
   result of the model's own call, and the model speaks it (`reply.*` as for any reply). The progress is sent once, before the
   result; a plugin whose `accepts_progress` is `false` ignores it, as it ignores any progress. Each host `call_id` is
@@ -436,8 +436,12 @@ Each event is legal only when its extension (section 2) was offered and named. P
   `user.*` event before it. The host does not delegate a line the model already delegated; if the model calls the delegation tool
   for a line the host is already delegating, the host answers the model's `call_id` with that delegation's result (a `tool.result`
   without `in_reply_to`, or `tool.error`) and sends no host-originated result for it; if the host result was already sent, the
-  model's call gets the same text. A host-originated delegation that fails sends nothing (there is no `tool.error` with a `host_`
-  id: the voice's own judgement stands). The delegated request is the user's line,
+  model's call gets the same text. A host-originated delegation refused before it starts sends nothing, including no progress. If
+  it fails after its progress was sent, the host closes that started lookup once with `tool.error` `{call_id, code, in_reply_to}`:
+  the code is closed and carries no raw error text, and `in_reply_to` is the exact user item from the progress. The plugin gives
+  its model a short failure note in the voice's own words so it can close the lookup honestly; the note names no other party and
+  must not repeat the progress or invent an answer. Repeated terminal frames are ignored. Older plugins that did not advertise
+  `host_delegation` never receive these frames. The delegated request is the user's line,
   preceded by the last few turns of the call when there are any, so references ("that", "same with Vancouver") resolve.
 - **`playback_feedback`.** `playback.progress` (H→P) `{item_id, played_samples, dropped, buffered_samples}`: `played_samples` is
   cumulative, `dropped` is half-open `[from, to)` ranges of the item since the previous report (cleared audio counts as
@@ -625,6 +629,7 @@ every plugin stage stamp (`speech_start` through `ended`) into its voice telemet
 | `cancel-host-barge-in.json` | Host-detected barge-in on a core-only cascade: `reply.cancel`, `barge_in` `source: host`, `cancelled`. |
 | `delegation.json` | Tool call, progress and result round trip (AmphionLive). |
 | `delegation-failure.json` | Tool call answered by `tool.error`; one dropped by the backend (PersonaPlex). |
+| `host-delegation-failure.json` | A started lookup closes with one typed failure on the same user item. |
 | `host-delegation.json` | Host-originated delegation (AmphionLive, `tools.host_delegation`): the voice answers a lookup line without calling the tool, the host's `tool.progress` (the lookup has started) and then its `tool.result`, both with a `host_` id and `in_reply_to`, arrive, and the model speaks the answer. |
 | `context-too-large.json` | A stale-manifest `session.open` rejected with `context_too_large` and `ended` `setup_failed`. |
 | `unknown-event-tolerance.json` | Unknown event type, field, enum value, error code and end reason: all tolerated. |

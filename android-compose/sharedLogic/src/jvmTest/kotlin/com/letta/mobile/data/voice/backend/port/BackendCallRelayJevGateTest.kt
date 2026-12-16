@@ -200,6 +200,29 @@ class BackendCallRelayJevGateTest {
     }
 
     @Test
+    fun aHostDelegationThatStartedThenFailedClosesOnceWithATypedErrorForTheExactItem() = runTest {
+        val failedTurns = VoiceTurns { _, _, _, request ->
+            requests += request
+            flow { emit(VoiceReply.Finished(true)) }
+        }
+        val relay = BackendCallRelay(
+            backend, target, backgroundScope, failedTurns, { out += it }, { true },
+            LiveLineJudge(FakeJev(mapOf(TORONTO to (0.9 to 0.2))), VoiceAgentId("a"), "call-1", { true }, testScheduler.timeSource),
+        )
+        relay.fromBackend(started("item-u1"))
+        relay.fromBackend(final("item-u1", TORONTO))
+        advanceTimeBy(LiveDelegationGate.MODEL_GRACE_MS + 1)
+        runCurrent()
+        val (progress, error) = backend.sent.toList().also { assertEquals(2, it.size, "$it") }
+        assertHostProgress(progress, "host_1", "item-u1")
+        assertEquals(BackendEventType.TOOL_ERROR, error.type)
+        assertEquals("host_1", error.callId)
+        assertEquals("item-u1", error.inReplyTo)
+        assertEquals(com.letta.mobile.data.voice.backend.wire.ToolErrorCode.DELEGATION_FAILED, error.code)
+        assertEquals(setOf("type", "call_id", "code", "in_reply_to"), (BackendFixtures.encode(error) as JsonObject).keys)
+    }
+
+    @Test
     fun aHostDelegationThatIsRefusedTellsTheVoiceNothing() = runTest {
         val slowTurns = VoiceTurns { _, _, _, request ->
             requests += request

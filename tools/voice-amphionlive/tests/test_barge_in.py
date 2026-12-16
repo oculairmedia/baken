@@ -190,6 +190,41 @@ async def test_item_truncate_mid_reply_cuts_and_acks_clamped(call, fake):
     assert check_shapes(h.frames[1:]) == [] and check_invariants(h.frames) == []
 
 
+async def test_truncate_does_not_invent_text_alignment_even_when_all_emitted_audio_played(call, fake):
+    h = await open_call(call, fake, extensions=["playback_feedback"])
+    await start_reply(h, fake, patches=2, text="All heard")
+    sent = sum(a["samples"] for a in h.of("reply.audio"))
+    await h.send({"type": "playback.progress", "item_id": "item-a1", "played_samples": sent, "dropped": [], "buffered_samples": 0})
+    await h.send({"type": "item.truncate", "item_id": "item-a1", "played_samples": sent})
+    trunc = await h.expect("item.truncated")
+    done = await h.expect("reply.done")
+    assert "text" not in trunc and "text" not in done
+
+
+async def test_cut_before_any_audio_never_claims_generated_text(call, fake):
+    h = await open_call(call, fake, extensions=["playback_feedback"])
+    await fake.push({"type": "reply.started", "frame": 1})
+    await fake.push({"type": "reply.text", "frame": 2, "delta": "Generated ahead of audio"})
+    await h.expect("reply.text")
+    await h.send({"type": "item.truncate", "item_id": "item-a1", "played_samples": 0})
+    trunc = await h.expect("item.truncated")
+    done = await h.expect("reply.done")
+    assert trunc["played_samples"] == done["audio_samples"] == 0
+    assert "text" not in trunc and "text" not in done
+
+
+async def test_late_playback_after_cut_does_not_rewrite_the_cut_reply(call, fake):
+    h = await open_call(call, fake, extensions=["playback_feedback"])
+    await start_reply(h, fake, patches=2, text="Never claim this tail")
+    await h.send({"type": "reply.cancel", "response_id": "resp-1"})
+    done = await h.expect("reply.done")
+    assert "text" not in done
+    await h.send({"type": "playback.progress", "item_id": "item-a1", "played_samples": done["audio_samples"], "dropped": [], "buffered_samples": 0})
+    await fake.push({"type": "reply.done", "frame": 30, "reason": "eos", "text": "Never claim this tail"})
+    await asyncio.sleep(0.1)
+    assert len(h.of("reply.done")) == 1 and "text" not in h.of("reply.done")[0]
+
+
 async def test_item_truncate_clamps_and_is_idempotent_after_the_reply_ended(call, fake):
     h = await open_call(call, fake, extensions=["playback_feedback"])
     await start_reply(h, fake, patches=2)
@@ -209,7 +244,12 @@ async def test_item_truncate_clamps_and_is_idempotent_after_the_reply_ended(call
 
 async def test_playback_progress_is_accepted_silently_and_unnamed_truncate_is_refused(call, fake):
     h = await open_call(call, fake, extensions=["playback_feedback"])
+    await start_reply(h, fake, patches=1, text="Hello there")
+    await h.send({"type": "playback.progress", "item_id": "item-wrong", "played_samples": 10_000, "dropped": [], "buffered_samples": 0})
     await h.send({"type": "playback.progress", "item_id": "item-a1", "played_samples": 0, "dropped": [], "buffered_samples": 0})
+    await h.send({"type": "reply.cancel", "response_id": "resp-1"})
+    done = await h.expect("reply.done")
+    assert "text" not in done
     await asyncio.sleep(0.1)
     assert not h.of("error")
     await h.send({"type": "end", "reason": "client_end"}); await h.wait_closed()

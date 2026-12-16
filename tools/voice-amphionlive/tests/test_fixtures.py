@@ -152,6 +152,21 @@ async def test_replay_core_only_call(call, fake):
     assert check_shapes(h.frames[1:]) == [] and check_invariants(h.frames) == []
 
 
+async def test_replay_host_delegation_failure(call, fake):
+    fx = plugin_frames("host-delegation-failure")
+    from tests.test_tools import TOOLS
+    h = await open_call(call, fake, extensions=["tools", "input_control"], tools=TOOLS)
+    line = next(f for f in fx if f["type"] == "user.transcript.final")["text"]
+    await fake.caption(line); await fake.caption_final(line)
+    item = (await h.expect("user.transcript.final"))["item_id"]
+    progress, error = host_frames("host-delegation-failure")
+    await h.send({**progress, "in_reply_to": item})
+    await h.send({**error, "in_reply_to": item})
+    await wait_until(lambda: len(fake.inputs) == 2, what="the host failure close")
+    assert fake.inputs[-1]["text"] == "result failed\nI couldn't finish that lookup."
+    assert not h.of("error")
+
+
 async def test_replay_barge_in_model_yield(call, fake):
     """barge-in-model-yield.json: reply.started, text, two audio chunks, barge_in (plugin, not resumable), reply.done incomplete."""
     fx = plugin_frames("barge-in-model-yield")

@@ -1,0 +1,45 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "host-delegation-failure",
+  "description": "A host-originated lookup starts, then fails: progress and the typed terminal error are bound to the same user item and host_ call id; the plugin gives the model one short failure note so it can close the lookup honestly without raw error text or naming another party.",
+  "scope": "slice",
+  "manifest_from": "handshake-amphionlive.json",
+  "steps": [
+    {
+      "from": "plugin",
+      "frame": {"type": "user.speech_started", "item_id": "item-u1", "audio_start_sample": 5000, "t_ms": 4000}
+    },
+    {
+      "from": "plugin",
+      "frame": {"type": "user.speech_ended", "item_id": "item-u1", "audio_end_sample": 21000, "t_ms": 5000}
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.final",
+        "item_id": "item-u1",
+        "text": "What's happening in Toronto this weekend?",
+        "t_ms": 5400
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.progress",
+        "call_id": "host_1",
+        "text": "Looking that up now; the answer will come in a moment.",
+        "in_reply_to": "item-u1"
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.error",
+        "call_id": "host_1",
+        "code": "upstream_unreachable",
+        "in_reply_to": "item-u1"
+      }
+    }
+  ]
+}
