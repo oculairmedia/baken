@@ -71,6 +71,8 @@ data class HostTurnRequest(
     val followUpOf: VoiceTurnRef? = null,
     /** The clip of the turn, when the host needs it. */
     val audio: AudioClip? = null,
+    /** An explicit user activation may claim an unowned device slot, never displace its owner. */
+    val selectDevice: Boolean = false,
 ) {
     override fun toString(): String = "HostTurnRequest(turn=${turn.value}, textLength=${text.value.length}, audio=${audio != null})"
 }

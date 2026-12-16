@@ -370,10 +370,11 @@ class VoiceModeController(
         callSupport.startLoop(session, setup, route, kind)
     }
 
-    private fun launchLoop(session: BoundVoiceChatSession, setup: VoiceSetup, route: VoiceRoute): LiveVoice? {
+    private fun launchLoop(session: BoundVoiceChatSession, setup: VoiceSetup, route: VoiceRoute, kind: VoiceActivationKind): LiveVoice? {
         val job = SupervisorJob(runtime.scope.coroutineContext[Job])
         val scope = runtime.scope + job + runtime.dispatcher
         val request = callSupport.engineRequest(session, setup, route, scope)
+        request.selectDevice = kind == VoiceActivationKind.TAP
         val built = runCatching { engines.create(request) }
         val error = built.exceptionOrNull()
         if (error is CancellationException) throw error
@@ -464,7 +465,7 @@ class VoiceModeController(
             route: VoiceRoute,
             kind: VoiceActivationKind = VoiceActivationKind.TAP,
         ) {
-            val started = launchLoop(session, setup, route) ?: return
+            val started = launchLoop(session, setup, route, kind) ?: return
             live = started
             mutableBargeInByVoice.value = started.set.bargeInByVoice
             telemetry.started(echoCancelled = started.set.echoCancelled, bargeInByVoice = started.set.bargeInByVoice)

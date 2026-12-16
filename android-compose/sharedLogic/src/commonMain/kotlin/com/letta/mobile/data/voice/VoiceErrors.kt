@@ -112,6 +112,9 @@ enum class VoiceErrorCode(
     /** The engine is already in use (a second concurrent listener); the running one is unaffected. */
     BUSY(VoiceUserAction.NONE),
 
+    /** This device does not hold the host's active voice-device selection. */
+    DEVICE_NOT_SELECTED(VoiceUserAction.NONE),
+
     /** The capture offered for a retry is no longer held by the ear. */
     CAPTURE_EXPIRED(VoiceUserAction.NONE),
 

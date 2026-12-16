@@ -96,7 +96,7 @@ class HostTriageEngineFactory(
         if (setup.pipeline == VoicePipeline.HOST_TRIAGE && host.link() != null) false else cascade.listensOnServer(setup)
 
     /** The turn's target: the wake phrase's model when one started the session, else the agent of the chat in focus, else the primary agent. */
-    private fun contextOf(request: VoiceEngineRequest, wakeModel: () -> WakeModelRef?): TriageContext = TriageContext.of {
+    private fun contextOf(request: VoiceEngineRequest, wakeModel: () -> WakeModelRef?): TriageContext = TriageContext.of(request.selectDevice) {
         val wake = wakeModel()
         val agent = request.session.focusedAgentId?.takeIf { it.isNotBlank() }
         when {
