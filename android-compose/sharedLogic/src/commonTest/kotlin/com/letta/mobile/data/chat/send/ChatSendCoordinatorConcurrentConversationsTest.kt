@@ -1033,10 +1033,11 @@ internal abstract class ChatSendCoordinatorConversationFixture {
             text: String,
             otid: String,
         ): com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome? {
+            val outcome = steeringOutcome ?: return null
             steered += SteeredInput(target.conversationId, text, otid)
             steeringStarted?.complete(Unit)
             steeringRelease?.await()
-            return steeringOutcome
+            return outcome
         }
         override suspend fun connect(baseShimUrl: String, token: String, deviceId: String, clientVersion: String) = Unit
         override fun send(

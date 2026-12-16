@@ -34,6 +34,8 @@ internal class IdentifiedPipelineSend(
 ) : SendIdentityBookkeeping {
     private val ordinarySend = SendAttempt(generateOtid, reuseTaken = false)
 
+    fun newAttempt(): SendIdentityBookkeeping = SendAttempt(generateOtid, reuseTaken = true)
+
     /** Preserve the pipeline's serialized bookkeeping for ordinary composer sends. */
     override fun nextOtid(): String = ordinarySend.nextOtid()
 

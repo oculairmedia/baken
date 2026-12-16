@@ -570,6 +570,7 @@ class PendingSendReconnectProjectionTest {
         val redials = MutableSharedFlow<RedialWhileTurnActive>()
         val transport: IChannelTransport = object : IChannelTransport by proxy<IChannelTransport>(::invoke), RedialAwareChannelTransport {
             override val redialWhileTurnActive = redials
+            override suspend fun steerActiveTurn(target: com.letta.mobile.data.transport.api.SteeringTarget, text: String, otid: String) = null
         }
 
         private fun invoke(method: Method, args: Array<out Any?>): Any? = when (method.name) {

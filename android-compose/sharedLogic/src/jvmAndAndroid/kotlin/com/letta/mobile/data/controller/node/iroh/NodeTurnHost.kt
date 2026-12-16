@@ -200,7 +200,8 @@ class NodeTurnHost internal constructor(
     }
 
     /** Client turns running per conversation; an entry exists only while one runs. */
-    private val clientTurns = ConcurrentHashMap<ConversationId, List<NodeTurn>>()
+    private val ownedTurns = ConcurrentHashMap<ConversationId, List<NodeTurn>>()
+    internal val clientTurns: Map<ConversationId, List<NodeTurn>> get() = ownedTurns
 
     /** The runs finished client turns relayed, for the most recently used conversations. */
     private val clientRuns = object : LinkedHashMap<ConversationId, LinkedHashSet<RunId>>(INITIAL_CAPACITY, LOAD_FACTOR, true) {
@@ -246,12 +247,12 @@ class NodeTurnHost internal constructor(
     internal suspend fun run(turn: NodeTurn, admitted: Boolean = false) {
         if (!admitted) synchronized(admissionLock) { live.incrementAndGet() }
         // Lists are immutable and replaced inside compute, so a reader never sees one being changed.
-        clientTurns.compute(ConversationId(turn.conversationId)) { _, running -> running.orEmpty() + turn }
+        ownedTurns.compute(ConversationId(turn.conversationId)) { _, running -> running.orEmpty() + turn }
         val job = scope.launch {
             try {
                 turn.body()
             } finally {
-                noteClientTurnEnded(turn, clientRuns, clientTurns)
+                noteClientTurnEnded(turn, clientRuns, ownedTurns)
                 turn.journal.close(terminalObserved = turn.fanout.anyTerminalWritten)
             }
         }
@@ -382,5 +383,7 @@ internal class NodeTurn(
     val clientMessageId: String?,
     val fanout: ConversationTurnFanout,
     val journal: TurnJournalWriter,
+    val agentId: AgentId = AgentId(""),
+    val initiatorEndpointId: String = "",
     val body: suspend () -> Unit,
 )

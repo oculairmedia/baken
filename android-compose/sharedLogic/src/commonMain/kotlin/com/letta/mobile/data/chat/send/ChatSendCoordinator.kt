@@ -274,7 +274,7 @@ class ChatSendCoordinator(
         // (and so attaches) before its turn's first frame can arrive.
         eventSubscription.claimForSend()
         return scope.launch {
-            sendWithActiveTurnSteering(text, attachments, targetConversationId?.let(::ConversationId), identified)
+            sendWithActiveTurnSteering(text, attachments, targetConversationId?.let(::ConversationId), identified.newAttempt())
         }
     }
 
@@ -337,8 +337,7 @@ class ChatSendCoordinator(
     ): Pair<ConversationId, QueuedSendId>? {
         val conversation = targetConversation?.takeIf { it.value.isNotBlank() } ?: return null
         val queue = queuedSends.queueFor(QueueConversationId(conversation.value))
-        val state = turnRegistry.peekState(conversation)
-        if (!canSteerActiveTurn(text, attachments, queue, state, conversation)) return null
+        if (!canSteerActiveTurn(text, attachments, queue, conversation)) return null
         return conversation to QueuedSendId(identity.nextOtid())
     }
 
@@ -346,20 +345,15 @@ class ChatSendCoordinator(
         text: String,
         attachments: List<MessageContentPart.Image>,
         queue: ConversationSendQueue,
-        state: ConversationTurnState?,
         conversation: ConversationId,
     ): Boolean = hasSteerableContent(text, attachments) &&
         queue.isReadyForActiveTurnSteering() &&
-        state?.isSteerableActiveTurn() == true &&
         wsChatBridge.hasActiveChatTurn(conversation.value)
 
     private fun hasSteerableContent(text: String, attachments: List<MessageContentPart.Image>): Boolean =
         text.isNotBlank() && attachments.isEmpty()
 
     private fun ConversationSendQueue.isReadyForActiveTurnSteering(): Boolean = isEmpty && !paused
-
-    private fun ConversationTurnState.isSteerableActiveTurn(): Boolean =
-        !reachedTerminal && inFlightSend != null
 
     private suspend fun sendInternalLocked(
         text: String,
