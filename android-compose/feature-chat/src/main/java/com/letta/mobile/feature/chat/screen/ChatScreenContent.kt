@@ -148,12 +148,15 @@ private fun rememberChatRenderItems(
 ): List<com.letta.mobile.data.chat.projection.ChatRenderItem> {
     val renderItemsCache = remember { IncrementalChatRenderItemsCache() }
     val chatDisplayMode = chatMode.toChatDisplayMode()
-    return remember(state.messages, chatMode, state.messageListChange) {
+    return remember(state.messages, chatMode, state.messageListChange, state.conversationState, state.agentId) {
         renderItemsCache.renderItems(
             messages = state.messages,
             mode = chatDisplayMode,
             change = state.messageListChange,
             activeAgentId = state.agentId,
+            projectionScope = (state.conversationState as? ConversationState.Ready)?.conversationId?.let {
+                com.letta.mobile.data.chat.projection.ToolActivityScope(it)
+            },
         ).also { built ->
             com.letta.mobile.ui.chat.render.RenderDiagnostics.onRenderItemsBuilt(
                 conversationId = (state.conversationState as? ConversationState.Ready)?.conversationId ?: "<active>",

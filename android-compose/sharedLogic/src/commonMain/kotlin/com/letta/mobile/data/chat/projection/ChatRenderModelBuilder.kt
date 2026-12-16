@@ -48,18 +48,14 @@ fun buildChatRenderModel(
     // unknown) is kept — we only exclude a PROVEN foreign agent, never same-agent
     // or unscoped history.
     activeAgentId: String? = null,
+    projectionScope: ToolActivityScope? = null,
+    terminalRunIds: Set<String> = emptySet(),
 ): ChatRenderModel {
     val agentScoped = scopeMessagesToAgent(messages, activeAgentId)
     val afterReasoningDedup = dedupeReasoningAssistantEchoes(agentScoped)
 
-    val visibleMessages = backfillMissingAssistantRunIds(
-        attachLatencyMetadata(
-        filterMessagesForMode(
-            messages = afterReasoningDedup,
-            mode = mode,
-        )
-        )
-    )
+    val filteredMessages = attachLatencyMetadata(filterMessagesForMode(afterReasoningDedup, mode))
+    val visibleMessages = if (projectionScope == null) backfillMissingAssistantRunIds(filteredMessages) else filteredMessages
 
     val groupedMessages = groupMessages(
         messages = visibleMessages,
@@ -74,7 +70,10 @@ fun buildChatRenderModel(
     // single common chokepoint so EVERY caller — incremental cache, desktop's
     // buildDesktopChatRenderItems, and any other direct render path — is covered
     // (#824 review P2).
-    val renderItems = deduplicateRenderItemsByMessageId(groupMessagesForRender(reversed))
+    val renderItems = if (projectionScope != null) {
+        aggregateToolActivity(reversed.asReversed(), projectionScope, terminalRunIds = terminalRunIds)
+            .entries.sortedByDescending { it.key }.map { it.value }
+    } else deduplicateRenderItemsByMessageId(groupMessagesForRender(reversed))
 
     return ChatRenderModel(
         visibleMessages = visibleMessages,
@@ -157,6 +156,8 @@ class IncrementalChatRenderItemsCache {
     var incrementalBuildCount: Int = 0
         private set
 
+    private var cachedScope: ToolActivityScope? = null
+    private var cachedTerminalRunIds: Set<String> = emptySet()
     private var cachedMode: ChatDisplayMode? = null
     private var previousMessages: List<UiMessage> = emptyList()
     private var previousTailStartIndex: Int = -1
@@ -173,7 +174,12 @@ class IncrementalChatRenderItemsCache {
         // letta-mobile-c4igq.4: active conversation agent; forwarded to
         // buildChatRenderModel so foreign-agent messages are scoped out.
         activeAgentId: String? = null,
+        projectionScope: ToolActivityScope? = null,
+        terminalRunIds: Set<String> = emptySet(),
     ): List<ChatRenderItem> {
+        if (projectionScope != null) {
+            return renderScoped(messages, mode, change, activeAgentId, projectionScope, terminalRunIds)
+        }
         val normalizedMessages = backfillMissingAssistantRunIds(scopeMessagesToAgent(messages, activeAgentId))
         if (normalizedMessages.isEmpty()) {
             cachedMode = mode
@@ -229,6 +235,44 @@ class IncrementalChatRenderItemsCache {
         }
 
         return rebuildFull(normalizedMessages, mode, tailStartIndex, activeAgentId = activeAgentId)
+    }
+
+    private fun renderScoped(
+        messages: List<UiMessage>,
+        mode: ChatDisplayMode,
+        change: ChatMessageListChange,
+        activeAgentId: String?,
+        scope: ToolActivityScope,
+        terminalRunIds: Set<String>,
+    ): List<ChatRenderItem> {
+        val scoped = scopeMessagesToAgent(messages, activeAgentId)
+        var start = if (scoped.isEmpty()) 0 else activeTailStartIndex(scoped)
+        while (start > 0 && scoped[start].role == "assistant" && scoped[start].runId.isNullOrBlank() &&
+            scoped[start - 1].role == "assistant" && scoped[start - 1].agentMessageProvenance == null
+        ) start--
+        // Pull the frontier backwards until no exact run straddles the split.
+        while (start > 0) {
+            val runs = scoped.drop(start).mapNotNullTo(mutableSetOf()) { it.runId?.takeIf(String::isNotBlank) }
+            val first = scoped.take(start).indexOfFirst { it.runId in runs }
+            if (first < 0) break
+            start = first
+        }
+        val reuse = cachedScope == scope && cachedTerminalRunIds == terminalRunIds &&
+            canReuseCommittedHistory(scoped, mode, change, start) &&
+            scoped.take(start) == previousMessages.take(start)
+        if (!reuse) {
+            committedRenderItems = buildChatRenderModel(scoped.take(start), mode, activeAgentId, scope, terminalRunIds).renderItems
+        }
+        val tail = buildChatRenderModel(scoped.drop(start), mode, activeAgentId, scope, terminalRunIds).renderItems
+        val next = reuseUnchangedInstances(tail + committedRenderItems)
+        cachedScope = scope
+        cachedTerminalRunIds = terminalRunIds
+        cachedMode = mode
+        previousMessages = scoped
+        previousTailStartIndex = start
+        previousResultByKey = next.associateBy { it.key }
+        if (reuse) incrementalBuildCount++ else fullBuildCount++
+        return next
     }
 
     private fun canReuseCommittedHistory(

@@ -134,7 +134,9 @@ internal object PagedTimelineEffects {
         LaunchedEffect(params.presentation, params.routeTarget, params.pages.itemSnapshotList, params.displayedLive) {
             val target = params.routeTarget ?: params.restoreAnchor?.messageId ?: return@LaunchedEffect
             if (!targetPositioned.value) {
-                val index = resolveTargetScrollPosition(target, params.displayedLive, params.pages.itemSnapshotList)
+                val composition = params.presentation.residentComposition
+                val index = if (composition != null) composition.indexOf(target)
+                    else resolveTargetScrollPosition(target, params.displayedLive, params.pages.itemSnapshotList)
                 if (index != null) {
                     applyTargetScroll(params, index)
                     targetPositioned.value = true
@@ -152,7 +154,9 @@ internal object PagedTimelineEffects {
             if (!params.canSaveViewport(targetPositioned.value)) return@LaunchedEffect
             snapshotFlow { params.listState.firstVisibleItemIndex to params.listState.firstVisibleItemScrollOffset }
                 .collect { (index, offset) ->
-                    val messageId = resolveFirstVisibleMessageId(index, params.displayedLive, params.pages)
+                    val messageId = params.presentation.residentComposition?.rows?.getOrNull(index)
+                        ?.constituents?.firstOrNull()?.identity?.value
+                        ?: resolveFirstVisibleMessageId(index, params.displayedLive, params.pages)
                     if (messageId != null) params.presentation.saveViewport(ChatPagingViewport(messageId, offset, params.following))
                 }
         }

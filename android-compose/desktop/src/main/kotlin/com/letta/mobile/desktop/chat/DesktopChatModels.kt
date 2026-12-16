@@ -76,7 +76,7 @@ data class DesktopChatSurfaceState(
         get() = selectedConversationId?.let { messagesByConversationId[it] }.orEmpty()
 
     val renderItems: List<ChatRenderItem>
-        get() = buildDesktopChatRenderItems(selectedMessages)
+        get() = buildDesktopChatRenderItems(selectedMessages, selectedConversationId)
 
     val canSend: Boolean
         get() = ChatSessionReducer.canSend(runtimeState)
@@ -218,10 +218,12 @@ fun DesktopChatSurfaceState.sendLocalMessage(): DesktopChatSurfaceState {
 
 private fun buildDesktopChatRenderItems(
     messages: List<UiMessage>,
+    conversationId: String?,
 ): List<ChatRenderItem> =
     buildChatRenderModel(
         messages = messages,
         mode = ChatDisplayMode.Interactive,
+        projectionScope = conversationId?.let { com.letta.mobile.data.chat.projection.ToolActivityScope(it) },
     ).renderItems.asReversed()
 
 private fun sampleDesktopMessagesByConversation(): Map<String, List<UiMessage>> = mapOf(

@@ -70,6 +70,7 @@ class CanonicalTimelinePresentation private constructor(
         val otid: String = "",
         // Storage identity may be remapped; server identity still matches the live event.
         val serverId: String = "",
+        val pagingGeneration: Long = 0L,
     )
 
     private val anchor = MutableStateFlow(lease.anchor)
@@ -90,11 +91,16 @@ class CanonicalTimelinePresentation private constructor(
         return true
     }
 
+    private val mutablePagingGeneration = MutableStateFlow(0L)
+    val pagingGeneration: StateFlow<Long> = mutablePagingGeneration.asStateFlow()
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val settled: Flow<PagingData<Row>> = anchor.flatMapLatest { key ->
         owner.session.paging(owner.selection, key, settledProjectionAdapter).map { page ->
+            val generation = mutablePagingGeneration.value + 1
+            mutablePagingGeneration.value = generation
             page.filter { it.preparedPresentation !is TimelineSettledPresentation.Drop }
-                .map { record -> project(record, requireNotNull(record.preparedPresentation)) }
+                .map { record -> project(record, requireNotNull(record.preparedPresentation)).copy(pagingGeneration = generation) }
         }
     }.cachedIn(scope)
 
@@ -129,12 +135,19 @@ class CanonicalTimelinePresentation private constructor(
         echoedOtids.retainAll(pending.mapTo(mutableSetOf()) { it.otid })
         val optimistic = pending.filterNot { it.otid in echoedOtids || it.otid in settledOtids }
             .map { it.toRenderItem(owner.selection.scope.agentId) }
-        val active = events.mapNotNull { event ->
-            timelineEventToUiMessage(event, owner.selection.scope.agentId)?.let {
-                ChatRenderItem.Single(it, GroupPosition.None, keyOverride = "segment-${event.serverId}")
-            }
+        val active = com.letta.mobile.data.chat.projection.aggregateToolActivity(
+            events.map { event -> timelineEventToUiMessage(event, owner.selection.scope.agentId)?.let {
+                it to GroupPosition.None
+            } },
+            com.letta.mobile.data.chat.projection.ToolActivityScope(owner.selection.scope.conversationId),
+            terminalRunIds = if (publication?.block?.terminal == true) {
+                events.mapNotNullTo(mutableSetOf()) { it.runId }
+            } else emptySet(),
+        ).entries.sortedByDescending { it.key }.map { (index, item) ->
+            if ((item as? ChatRenderItem.RunBlock)?.toolActivity != null) item
+            else item.withKeyOverride("segment-${events[index].serverId}")
         }
-        active.asReversed() + optimistic.asReversed()
+        active + optimistic.asReversed()
     }
 
     private fun cacheStreamedAliases(publication: TimelineLivePublication?) {
@@ -151,13 +164,21 @@ class CanonicalTimelinePresentation private constructor(
         scope.launch { liveProjection.collect { mutableLive.value = it } }
     }
 
+    fun onResidentComposition(composition: ResidentTimelineComposition) = onResidentRows(composition.constituents)
+
     /** Only actual resident rows count, never prefetched rows or a remembered revision watermark. */
     fun onResidentRows(rows: List<Row>) {
         if (!job.isActive) return
-        val presented = rows.take(128).associate { it.identity to it.revision }
+        val members = rows.flatMap { row ->
+            val absorbed = (row.item as? ChatRenderItem.RunBlock)?.toolActivity?.residentMembers.orEmpty()
+            absorbed + com.letta.mobile.data.chat.projection.ToolActivityResidentMember(
+                row.identity, row.revision, row.serverId, row.otid,
+            )
+        }
+        val presented = members.groupBy { it.identity }.mapValues { (_, versions) -> versions.maxOf { it.revision } }
         resident.value = presented
-        residentOtids.value = rows.take(128).mapNotNullTo(mutableSetOf()) { it.otid.takeIf(String::isNotBlank) }
-        residentServerIds.value = rows.take(128).mapNotNullTo(mutableSetOf()) { it.serverId.takeIf(String::isNotBlank) }
+        residentOtids.value = members.mapNotNullTo(mutableSetOf()) { it.otid.takeIf(String::isNotBlank) }
+        residentServerIds.value = members.mapNotNullTo(mutableSetOf()) { it.serverId.takeIf(String::isNotBlank) }
         val fence = owner.session.live.value?.fence ?: return
         scope.launch { coordinator.acknowledgeSettlement(owner, fence, presented) }
     }
@@ -229,7 +250,8 @@ class CanonicalTimelinePresentation private constructor(
         is TimelineSettledPresentation.Render -> Row(
             record.key.identity,
             record.revision,
-            presentation.item.settledToolCalls().withKeyOverride(replacementKey(record.key.identity)),
+            if ((presentation.item as? ChatRenderItem.RunBlock)?.toolActivity != null) presentation.item
+            else presentation.item.settledToolCalls().withKeyOverride(replacementKey(record.key.identity)),
             otid = presentation.event.otid,
             serverId = presentation.event.serverId,
         )

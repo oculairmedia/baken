@@ -118,6 +118,7 @@ sealed interface ChatRenderItem {
         val runId: String,
         val messages: List<Pair<UiMessage, GroupPosition>>,
         private val stableKey: String? = null,
+        val toolActivity: ToolActivityAggregate? = null,
         /**
          * Set by [deduplicateRenderKeys] only when this item's natural key
          * would collide with another render item. Null in the common case,
@@ -148,7 +149,7 @@ sealed interface ChatRenderItem {
             messages.maxOf { it.first.timestamp }
 
         override fun containsMessageId(messageId: String): Boolean =
-            messages.any { it.first.id == messageId }
+            messageId in toolActivity?.sourceMessageIds.orEmpty() || messages.any { it.first.id == messageId }
     }
 
 }

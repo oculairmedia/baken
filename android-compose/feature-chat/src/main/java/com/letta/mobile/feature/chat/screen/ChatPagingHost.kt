@@ -69,6 +69,8 @@ class ChatPagingPresentation(
      */
     val deferredReader: (ChatRenderItem) -> DeferredBodyRead? = { null },
 ) {
+    internal var composeResident: ((List<ChatRenderItem>, List<ChatRenderItem>) -> com.letta.mobile.data.timeline.ResidentTimelineComposition)? = null
+    internal var residentComposition: com.letta.mobile.data.timeline.ResidentTimelineComposition? = null
     internal var viewport: ChatPagingViewport? = null
     internal var saveViewport: (ChatPagingViewport) -> Unit = {}
     internal var clearViewport: () -> Unit = {}

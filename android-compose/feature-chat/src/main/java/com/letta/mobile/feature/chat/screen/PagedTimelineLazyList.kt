@@ -141,7 +141,7 @@ internal object PagedTimelineLazyLayout {
     private fun LazyListScope.timelineRowItems(params: PagedTimelineLazyListParams) {
         val settledKey = params.pages.itemKey { it.key }
         items(
-            count = params.displayedLive.size + params.pages.itemCount,
+            count = params.displayedLive.size + if (params.presentation.residentComposition == null) params.pages.itemCount else 0,
             key = { index ->
                 params.displayedLive.getOrNull(index)?.key
                     ?: settledKey(index - params.displayedLive.size)
@@ -156,6 +156,15 @@ internal object PagedTimelineLazyLayout {
         index: Int,
         params: PagedTimelineLazyListParams,
     ) {
+        val composed = params.presentation.residentComposition?.rows?.getOrNull(index)
+        if (composed != null) {
+            composed.pagingIndices.forEach { params.pages[it + params.pages.itemSnapshotList.placeholdersBefore] }
+            composed.constituents.forEach { source ->
+                params.presentation.deferredReader(source.item)?.let { reader -> DeferredWindowControls(source.item.key, reader) }
+            }
+            Row(composed.item, index, params.displayedLive.getOrNull(index + 1), params.context)
+            return
+        }
         val liveRow = params.displayedLive.getOrNull(index)
         val pageIndex = index - params.displayedLive.size
         val row = liveRow ?: params.pages[pageIndex]

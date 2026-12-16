@@ -98,6 +98,44 @@ class ToolTimelineContractTest {
     }
 
     @Test
+    fun hydratedEventsAndStreamedEventsConvergeAtEachCheckpoint() {
+        val first = ToolTimelineFixtures.RunningToSuccess.callFrame
+        val returned = ToolTimelineFixtures.RunningToSuccess.returnFrame
+        val frames = listOf(
+            first,
+            first.copy(id = "msg-second", otid = "otid-second", seqId = 2,
+                toolCall = ToolCall(id = "call-second", name = "shell", arguments = "{}")),
+            returned.copy(seqId = 3),
+            returned.copy(id = "ret-second", toolCallId = "call-second", seqId = 4),
+        )
+        var streamed = Timeline(ToolTimelineFixtures.TEST_CONVERSATION_ID)
+        var pending = TimelineReducerInput(prev = streamed, frame = frames.first(), pendingToolReturnsByCallId = persistentMapOf()).pendingToolReturnsByCallId
+        frames.indices.forEach { checkpoint ->
+            val output = reduceStreamFrame(TimelineReducerInput(prev = streamed, frame = frames[checkpoint], pendingToolReturnsByCallId = pending))
+            streamed = output.next
+            pending = output.updatedPendingToolReturnsByCallId
+            val hydrated = TimelineHydrationReducer.reduce(
+                conversationId = ToolTimelineFixtures.TEST_CONVERSATION_ID,
+                serverMessagesChronological = frames.take(checkpoint + 1),
+                timelineBeforeFetch = Timeline(ToolTimelineFixtures.TEST_CONVERSATION_ID),
+                currentTimeline = Timeline(ToolTimelineFixtures.TEST_CONVERSATION_ID), diskRecords = emptyList(),
+            ).timeline
+            fun aggregate(timeline: Timeline) = com.letta.mobile.data.chat.projection.aggregateToolActivity(
+                timeline.events.mapNotNull { timelineEventToUiMessage(it) }.map { it to com.letta.mobile.ui.common.GroupPosition.None },
+                com.letta.mobile.data.chat.projection.ToolActivityScope(ToolTimelineFixtures.TEST_CONVERSATION_ID),
+            ).values.single() as com.letta.mobile.data.chat.projection.ChatRenderItem.RunBlock
+            assertEquals(aggregate(hydrated).key, aggregate(streamed).key)
+            assertEquals(aggregate(hydrated).toolActivity!!.group, aggregate(streamed).toolActivity!!.group)
+            assertTrue(!aggregate(streamed).toolActivity!!.runTerminal)
+            if (checkpoint == 2) {
+                val calls = aggregate(streamed).toolActivity!!.group.calls
+                assertEquals(2, calls.size)
+                assertEquals(1, calls.count { it.state == com.letta.mobile.data.chat.projection.ToolTimelineState.Running })
+            }
+        }
+    }
+
+    @Test
     fun runningToSuccessTerminalValuesAreEquivalent() {
         // Live stream path
         val callOutput = reduceStreamFrame(

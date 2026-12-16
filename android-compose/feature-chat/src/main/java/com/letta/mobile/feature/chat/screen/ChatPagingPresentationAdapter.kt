@@ -44,22 +44,32 @@ internal suspend fun createCanonicalChatPagingPresentation(
     val canonical = CanonicalTimelinePresentation.open(coordinator, owner, uiScope, target?.let(::TimelineMessageId))
     val job = SupervisorJob(uiScope.coroutineContext[Job])
     val scope = uiScope + job
-    // Bounded metadata only. Evicted keys cannot acknowledge settlement until seen again.
-    val rows = java.util.IdentityHashMap<ChatRenderItem, CanonicalTimelinePresentation.Row>()
-    val order = java.util.ArrayDeque<ChatRenderItem>()
+    // Weak keys follow Paging ownership; metadata must not retain the render item.
+    data class Metadata(
+        val identity: TimelineMessageId,
+        val revision: Long,
+        val deferred: com.letta.mobile.data.timeline.TimelineBodyReference?,
+        val otid: String,
+        val serverId: String,
+        val generation: Long,
+    ) {
+        fun row(item: ChatRenderItem) = CanonicalTimelinePresentation.Row(identity, revision, item, deferred, otid, serverId, generation)
+    }
+    val rows = java.util.WeakHashMap<ChatRenderItem, Metadata>()
+    var lineage = emptyList<com.letta.mobile.data.timeline.ResidentSegmentLineage>()
+    var residentGeneration: Long? = null
     return ChatPagingPresentation(
         settled = canonical.settled.map { page ->
+            lineage = emptyList()
             page.map { row ->
                 synchronized(rows) {
-                    if (!rows.containsKey(row.item)) order.addLast(row.item)
-                    rows[row.item] = row
-                    while (rows.size > 128) rows.remove(order.removeFirst())
+                    rows[row.item] = Metadata(row.identity, row.revision, row.deferred, row.otid, row.serverId, row.pagingGeneration)
                 }
                 row.item
             }
         }.cachedIn(scope),
         deferredReader = { item ->
-            val row = synchronized(rows) { rows[item] }
+            val row = synchronized(rows) { rows[item]?.row(item) }
             if (row?.deferred == null) null else {
                 val read: DeferredBodyRead = { field, offset ->
                     canonical.readTextWindow(row, field, offset, decodeDispatcher)
@@ -71,14 +81,24 @@ internal suspend fun createCanonicalChatPagingPresentation(
         missingTarget = MutableStateFlow(canonical.missingTarget),
         onResidentRows = { resident ->
             if (job.isActive) {
-                canonical.onResidentRows(synchronized(rows) { resident.mapNotNull { rows[it] } })
+                canonical.onResidentRows(synchronized(rows) { resident.mapNotNull { rows[it]?.row(it) } })
             }
         },
         close = {
             job.cancel()
-            synchronized(rows) { rows.clear(); order.clear() }
+            synchronized(rows) { rows.clear() }
             // Cleanup must survive UI scope cancellation; canonical.close only detaches the viewport.
             (uiScope + kotlinx.coroutines.NonCancellable).launch { canonical.close() }
         },
-    )
+    ).also { host ->
+        host.composeResident = { resident, live ->
+            val current = synchronized(rows) { resident.map { requireNotNull(rows[it]).row(it) } }
+            val generation = current.firstOrNull()?.pagingGeneration
+            if (generation != residentGeneration) lineage = emptyList()
+            residentGeneration = generation
+            val composition = com.letta.mobile.data.timeline.composeResidentTimeline(current, live, lineage)
+            lineage = composition.lineage
+            composition
+        }
+    }
 }

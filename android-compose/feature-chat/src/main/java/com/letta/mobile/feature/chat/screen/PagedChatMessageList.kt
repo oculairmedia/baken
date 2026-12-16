@@ -85,7 +85,9 @@ private fun PagedChatMessageListContent(
     val routeTarget = if (presentation.hasBoundRoute) presentation.routeTarget else appearance.scrollToMessageId
     val pages = presentation.settled.collectAsLazyPagingItems()
     val live by presentation.live.collectAsStateWithLifecycle()
-    val displayedLive = displayedLiveRows(live, pages.itemSnapshotList.items)
+    val composition = presentation.composeResident?.invoke(pages.itemSnapshotList.items, live)
+    presentation.residentComposition = composition
+    val displayedLive = composition?.rows?.map { it.item } ?: displayedLiveRows(live, pages.itemSnapshotList.items)
     val refresh = pages.loadState.source.refresh
     if (!rememberHistoryGate(presentation, pages)) {
         PagedTimelineLazyLayout.InitialLoadingView(refresh = refresh, onRetry = pages::retry, modifier = modifier)

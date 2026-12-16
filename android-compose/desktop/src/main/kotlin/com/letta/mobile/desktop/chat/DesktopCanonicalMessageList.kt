@@ -98,7 +98,16 @@ private fun CanonicalMessageListContent(
         if (following && !listState.isScrollInProgress) listState.scrollToItem(0)
     }
 
-    val rows = CanonicalRows(live, settled)
+    val pagingGeneration by presentation.pagingGeneration.collectAsState()
+    var lineage by remember(presentation, pagingGeneration, settled.itemSnapshotList.items.firstOrNull()?.pagingGeneration) {
+        mutableStateOf(emptyList<com.letta.mobile.data.timeline.ResidentSegmentLineage>())
+    }
+    val composition = com.letta.mobile.data.timeline.composeResidentTimeline(settled.itemSnapshotList.items, live, lineage)
+    LaunchedEffect(composition) {
+        lineage = composition.lineage
+        presentation.onResidentComposition(composition)
+    }
+    val rows = CanonicalRows(live, settled, composition)
     if (!anchorRestored) {
         RestoreReadingPosition(listState, rows, restoreAnchor) { anchorRestored = true }
     } else {
@@ -143,15 +152,13 @@ private fun CanonicalMessageListContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.lg),
             ) {
-                items(live.size, key = { "overlay-" + live[it].key }) { index ->
-                    val older = live.getOrNull(index + 1) ?: settled.itemSnapshotList.items.firstOrNull()?.item
-                    CanonicalRow(live[index], older, today)
-                }
-                items(
-                    settled.itemCount,
-                    key = { index -> settled.peek(index)?.let { "settled-" + it.item.key } ?: "settled-slot-$index" },
-                ) { index ->
-                    CanonicalSettledRow(presentation, settled, index, today)
+                items(composition.rows.size, key = { composition.rows[it].item.key }) { index ->
+                    val row = composition.rows[index]
+                    row.pagingIndices.forEach { settled[it + settled.itemSnapshotList.placeholdersBefore] }
+                    row.constituents.forEach { source ->
+                        if (source.deferred != null) DesktopDeferredWindow(presentation, source, Dispatchers.Default)
+                    }
+                    CanonicalRow(row.item, composition.rows.getOrNull(index + 1)?.item, today)
                 }
                 val load = settled.loadState
                 if (load.refresh is LoadState.Loading || load.append is LoadState.Loading) {
@@ -314,8 +321,9 @@ private const val PinnedPromptScanLimit = 400
 private class CanonicalRows(
     val live: List<ChatRenderItem>,
     val settled: LazyPagingItems<CanonicalTimelinePresentation.Row>,
+    val composition: com.letta.mobile.data.timeline.ResidentTimelineComposition,
 ) {
-    val size: Int get() = live.size + settled.itemCount
+    val size: Int get() = composition.rows.size
 
     /**
      * Changes whenever either source does, so effects keyed on it re-run exactly when they should.
@@ -330,13 +338,13 @@ private class CanonicalRows(
     val identity: Identity get() = Identity(live, settled.itemSnapshotList)
 
     fun rowAt(index: Int): ChatRenderItem? =
-        if (index < live.size) live.getOrNull(index) else settled.peek(index - live.size)?.item
+        composition.rows.getOrNull(index)?.item
 
     fun settledRowAt(index: Int): CanonicalTimelinePresentation.Row? =
-        (index - live.size).takeIf { it in 0 until settled.itemCount }?.let(settled::peek)
+        composition.rows.getOrNull(index)?.constituents?.firstOrNull()
 
     fun indexOf(identity: String): Int? =
-        canonicalRowIndex(live, settled.itemSnapshotList.items, identity)
+        composition.indexOf(identity)
 
     /** The first user row at or above [top], with its index, or null within the search budget. */
     fun owningPrompt(top: Int): Pair<Int, ChatRenderItem>? {

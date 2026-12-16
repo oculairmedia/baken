@@ -125,6 +125,39 @@ class TimelinePageProjectionTest {
         assertEquals(0, store.puts)
     }
 
+    @Test fun settledPageAndLiveTailShareAggregateIdentity() {
+        val events = (1..2).map { id -> TimelineEvent.Confirmed(
+            position = id.toDouble(), otid = "", content = "", serverId = "tool-$id",
+            messageType = TimelineMessageType.TOOL_CALL, date = parseTimelineInstant("2026-01-01T00:00:00Z"),
+            runId = "run-a", stepId = null,
+            toolCalls = kotlinx.collections.immutable.persistentListOf(
+                com.letta.mobile.data.model.ToolCall(name = "shell", arguments = "{}", toolCallId = "call-$id"),
+            ),
+        ) }
+        val input = TimelinePageProjectionInput(
+            TimelineProjectionContext(scope, null),
+            events.mapIndexed { index, event -> TimelineProjectionRecord(
+                TimelineSettledRecord(key(index + 1), TIMELINE_EVENT_CONTENT_TYPE, byteArrayOf(), 1), event, false,
+            ) },
+            TimelineRunEnvelope(TimelineRunBoundary.Continues("run-a"), TimelineRunBoundary.Unknown),
+        )
+        val presentations = input.project(DefaultTimelineSettledProjectionAdapter).map { it.preparedPresentation }
+        assertEquals(1, presentations.count { it == TimelineSettledPresentation.Drop })
+        val settled = presentations.filterIsInstance<TimelineSettledPresentation.Render>().single().item
+        val live = com.letta.mobile.data.chat.projection.buildChatRenderModel(
+            events.mapNotNull { com.letta.mobile.data.chat.projection.timelineEventToUiMessage(it) },
+            com.letta.mobile.data.chat.projection.ChatDisplayMode.Interactive,
+            projectionScope = com.letta.mobile.data.chat.projection.ToolActivityScope(scope.conversationId),
+        ).renderItems.single()
+        assertEquals(live.key, settled.key)
+        val block = assertIs<com.letta.mobile.data.chat.projection.ChatRenderItem.RunBlock>(settled)
+        assertEquals(2, block.toolActivity!!.group.toolCount)
+        assertEquals(setOf(key(1).identity, key(2).identity), block.toolActivity.residentMembers.map { it.identity }.toSet())
+        assertEquals(setOf("tool-1", "tool-2"), block.toolActivity.residentMembers.map { it.serverId }.toSet())
+        assertTrue(block.toolActivity.partial)
+        assertTrue(!block.toolActivity.runTerminal)
+    }
+
     private fun assertUnknown(page: TimelinePreparedPage) {
         assertEquals(TimelineRunEnvelope(TimelineRunBoundary.Unknown, TimelineRunBoundary.Unknown),
             page.projectionInput.envelope)

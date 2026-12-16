@@ -32,17 +32,46 @@ data class TimelinePageProjectionInput(
 
 /** No final render rows are constructed until the complete bounded input has been prepared. */
 internal fun TimelinePageProjectionInput.project(adapter: TimelineSettledProjectionAdapter): List<TimelineSettledRecord> =
-    records.map { input ->
+    projectRecords(adapter)
+
+private fun TimelinePageProjectionInput.projectRecords(adapter: TimelineSettledProjectionAdapter): List<TimelineSettledRecord> {
+    val entries = records.map { input ->
+        if (input.excluded) null else input.event?.let {
+            com.letta.mobile.data.chat.projection.timelineEventToUiMessage(it, context.ownAgentId)
+        }?.let { it to com.letta.mobile.ui.common.GroupPosition.None }
+    }
+    val aggregateRows = com.letta.mobile.data.chat.projection.aggregateToolActivity(
+        entries, com.letta.mobile.data.chat.projection.ToolActivityScope(context.scope.conversationId), envelope,
+    )
+    return records.mapIndexed { index, input ->
         val record = input.record
         val presentation = when {
             input.excluded -> TimelineSettledPresentation.Drop
             input.event == null -> TimelineSettledPresentation.Defer
-            else -> adapter.project(record, input.event, context.ownAgentId)
-                ?.let { TimelineSettledPresentation.Render(input.event, it) }
+            entries[index] != null && index !in aggregateRows -> TimelineSettledPresentation.Drop
+            else -> (aggregateRows[index]?.takeIf {
+                it is com.letta.mobile.data.chat.projection.ChatRenderItem.RunBlock && it.toolActivity != null
+            } ?: adapter.project(record, input.event, context.ownAgentId))
+                ?.let { item ->
+                    val block = item as? com.letta.mobile.data.chat.projection.ChatRenderItem.RunBlock
+                    val activity = block?.toolActivity
+                    val withMembers = if (activity == null) item else block.copy(
+                        toolActivity = activity.copy(residentMembers = records.filterIndexed { sourceIndex, source ->
+                            !source.excluded && entries[sourceIndex]?.first?.id in activity.sourceMessageIds
+                        }.map { source ->
+                            com.letta.mobile.data.chat.projection.ToolActivityResidentMember(
+                                source.record.key.identity, source.record.revision,
+                                requireNotNull(source.event).serverId, source.event.otid,
+                            )
+                        }),
+                    )
+                    TimelineSettledPresentation.Render(input.event, withMembers)
+                }
                 ?: TimelineSettledPresentation.Drop
         }
         record.copy(preparedPresentation = presentation)
     }
+}
 
 /** At most two metadata queries (one row each), two body reads, and 32 KiB additional bytes.
  * Body bytes also consume the remaining configured page budget; no scanning past an unknown edge.

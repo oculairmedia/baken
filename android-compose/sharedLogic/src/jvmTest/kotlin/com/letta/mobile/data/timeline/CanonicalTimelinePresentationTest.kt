@@ -155,6 +155,31 @@ class CanonicalTimelinePresentationTest {
         assertTrue(coordinator.retire(owner))
     }
 
+    @Test fun absorbedMembersBeyondFormerResidentLimitDrainTheFence() = runTest {
+        val coordinator = CanonicalTimelineCoordinator(EmptyStore(), NoTransport)
+        val owner = coordinator.acquire(TimelineScope("backend", "conversation"))
+        val presentation = CanonicalTimelinePresentation.open(coordinator, owner, backgroundScope)
+        val fence = coordinator.beginLive(owner)
+        assertTrue(coordinator.ingest(owner, fence, TimelineStreamFrame.Message(assistant("hello", "absorbed"))))
+        assertTrue(coordinator.ingest(owner, fence, TimelineStreamFrame.Done))
+        runCurrent()
+        val message = com.letta.mobile.data.model.UiMessage("aggregate", "assistant", "", "", runId = "run",
+            toolCalls = listOf(com.letta.mobile.data.model.UiToolCall("shell", "{}", null, toolCallId = "call")))
+        val block = com.letta.mobile.data.chat.projection.aggregateToolActivity(
+            listOf(message to com.letta.mobile.ui.common.GroupPosition.None),
+            com.letta.mobile.data.chat.projection.ToolActivityScope("conversation"),
+        ).values.single() as ChatRenderItem.RunBlock
+        val aggregate = block.copy(toolActivity = block.toolActivity!!.copy(residentMembers = listOf(
+            com.letta.mobile.data.chat.projection.ToolActivityResidentMember(TimelineMessageId("absorbed"), 1L, "absorbed", ""),
+        )))
+        presentation.onResidentRows((0 until 128).map { row("unrelated-$it", 0L) } + row("aggregate", 1L).copy(item = aggregate))
+        runCurrent()
+        assertEquals(null, owner.session.live.value)
+        assertEquals(emptyList(), presentation.live.value)
+        presentation.close()
+        assertTrue(coordinator.retire(owner))
+    }
+
     @Test fun turnWithoutEventsReleasesTheFenceWithoutAnyResidentRow() = runTest {
         val coordinator = CanonicalTimelineCoordinator(EmptyStore(), NoTransport)
         val owner = coordinator.acquire(TimelineScope("backend", "conversation"))
