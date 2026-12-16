@@ -106,12 +106,13 @@ class CustomIrohMessagingToolTest {
 
     @Test
     fun transportAcceptedNeverClaimsDelivered() = runTest {
-        val tool = toolWithRunner(FixedRunner(IrohCliSendResult.Accepted("msg-accepted", "tgt")))
+        val tool = toolWithRunner(FixedRunner(IrohCliSendResult.Accepted("msg-accepted", "tgt", "delivery_timeout")))
         val success = assertIs<ExternalToolResult.Success>(tool.invoke(inputWithBody(), "src"))
         assertTrue(success.content.contains("\"accepted\":true"))
         assertTrue(success.content.contains("\"delivered\":false"))
         assertFalse(success.content.contains("\"delivered\":true"))
         assertTrue(success.content.contains("\"msgId\":\"msg-accepted\""))
+        assertTrue(success.content.contains("\"reason\":\"delivery_timeout\""))
     }
 
     @Test

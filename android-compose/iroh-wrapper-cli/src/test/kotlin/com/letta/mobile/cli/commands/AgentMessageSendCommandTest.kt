@@ -26,7 +26,7 @@ class AgentMessageSendCommandTest {
     fun acceptedButUndeliveredResultJsonContract() {
         val json = agentSendResultJson(AgentSendResult.Accepted("m-accepted", "agent-x"), "m-accepted")
         assertEquals(
-            """{"ok":true,"accepted":true,"applicationDelivered":false,"msgId":"m-accepted","toAgentId":"agent-x"}""",
+            """{"ok":true,"accepted":true,"applicationDelivered":false,"msgId":"m-accepted","toAgentId":"agent-x","reason":"application_delivery_unconfirmed"}""",
             json,
         )
     }
@@ -53,6 +53,12 @@ class AgentMessageSendCommandTest {
     fun jsonEscapesSpecialCharactersInReason() {
         val json = agentSendResultJson(AgentSendResult.Failed("a", "he said \"hi\""), "m-4")
         assertTrue(json.contains("\\\"hi\\\""), "quotes in reason must be escaped: $json")
+    }
+
+    @Test
+    fun acceptedReasonIsValidJson() {
+        val json = agentSendResultJson(AgentSendResult.Accepted("m", "a", "timeout\nretry"), "m")
+        assertTrue(json.contains("\"reason\":\"timeout\\nretry\""))
     }
 }
 

@@ -2,6 +2,7 @@ package com.letta.mobile.data.controller.extras
 
 import com.letta.mobile.data.controller.capability.Capability
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -195,7 +196,7 @@ class CustomIrohMessagingTool(
                 """{"ok":true,"delivered":true,"msgId":"${result.msgId}","to":"$toAgentId"}""",
             )
             is IrohCliSendResult.Accepted -> ExternalToolResult.Success(
-                """{"ok":true,"accepted":true,"delivered":false,"msgId":"${result.msgId}","to":"${result.toAgentId}"}""",
+                """{"ok":true,"accepted":true,"delivered":false,"msgId":"${result.msgId}","to":"${result.toAgentId}","reason":${JsonPrimitive(result.reason)}}""",
             )
             is IrohCliSendResult.Unaddressable -> ExternalToolResult.Error(
                 "agent_message_send: target '$toAgentId' is unaddressable (msgId unavailable at resolution): ${result.reason}",

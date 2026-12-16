@@ -19,6 +19,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Paths
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.system.exitProcess
 
 /**
@@ -143,12 +144,12 @@ internal fun resolveBody(inlineBody: String?, bodyFile: String?): String {
 
 /** The harness-facing JSON result contract for the a2a-send tool entry point. */
 internal fun agentSendResultJson(result: AgentSendResult, id: String): String {
-    fun q(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+    fun q(s: String) = JsonPrimitive(s).toString()
     return when (result) {
         is AgentSendResult.Delivered ->
             """{"ok":true,"accepted":true,"applicationDelivered":true,"msgId":${q(result.msgId)}}"""
         is AgentSendResult.Accepted ->
-            """{"ok":true,"accepted":true,"applicationDelivered":false,"msgId":${q(result.msgId)},"toAgentId":${q(result.toAgentId)}}"""
+            """{"ok":true,"accepted":true,"applicationDelivered":false,"msgId":${q(result.msgId)},"toAgentId":${q(result.toAgentId)},"reason":${q(result.reason)}}"""
         is AgentSendResult.Unaddressable ->
             """{"ok":false,"accepted":false,"applicationDelivered":false,"msgId":${q(id)},"error":"unaddressable","toAgentId":${q(result.toAgentId)},"reason":${q(result.reason)}}"""
         is AgentSendResult.Failed ->

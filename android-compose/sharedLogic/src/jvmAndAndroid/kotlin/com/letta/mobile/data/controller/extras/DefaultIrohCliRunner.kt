@@ -254,7 +254,10 @@ class DefaultIrohCliRunner(
                 parsed.accepted && parsed.applicationDelivered ->
                     IrohCliSendResult.Delivered(msgId = parsed.msgId)
                 parsed.accepted && !parsed.applicationDelivered ->
-                    IrohCliSendResult.Accepted(msgId = parsed.msgId, toAgentId = toAgentId)
+                    IrohCliSendResult.Accepted(
+                        msgId = parsed.msgId, toAgentId = toAgentId,
+                        reason = parsed.reason ?: "application_delivery_unconfirmed",
+                    )
                 else -> if (parsed.error == "unaddressable") {
                     IrohCliSendResult.Unaddressable(
                         toAgentId = parsed.toAgentId,

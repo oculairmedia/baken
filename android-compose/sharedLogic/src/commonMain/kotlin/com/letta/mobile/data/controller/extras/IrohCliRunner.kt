@@ -113,8 +113,12 @@ sealed interface IrohCliSendResult {
     /** Application delivery was confirmed by the recipient. */
     data class Delivered(val msgId: String) : IrohCliSendResult
 
-    /** Transport was accepted, but application delivery is not confirmed. */
-    data class Accepted(val msgId: String, val toAgentId: String) : IrohCliSendResult
+    /** Transport was accepted, but application delivery is not confirmed; [reason] explains why. */
+    data class Accepted(
+        val msgId: String,
+        val toAgentId: String,
+        val reason: String = "application_delivery_unconfirmed",
+    ) : IrohCliSendResult
 
     /** The CLI exited non-zero because the target was unaddressable. */
     data class Unaddressable(val toAgentId: String, val reason: String) : IrohCliSendResult

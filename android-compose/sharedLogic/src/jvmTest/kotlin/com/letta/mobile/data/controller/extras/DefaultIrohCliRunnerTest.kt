@@ -111,6 +111,7 @@ class DefaultIrohCliRunnerTest {
         val result = DefaultIrohCliRunner().send(script.absolutePath, "from", "to", "hi", IrohCliPaths())
         assertTrue(result is IrohCliSendResult.Accepted)
         assertEquals("m-accepted", (result as IrohCliSendResult.Accepted).msgId)
+        assertEquals("delivery_timeout", result.reason)
     }
 
     @Test

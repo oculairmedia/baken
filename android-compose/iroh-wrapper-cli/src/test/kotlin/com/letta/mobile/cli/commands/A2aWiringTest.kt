@@ -290,6 +290,54 @@ class A2aWiringTest {
     }
 
     @Test
+    fun `dormant default conversation without acceptance is not reported delivered`() {
+        val client = RecordingClient(withholdAcceptance = true)
+        val message = IrohAgentMessage(
+            fromAgentId = "agent-sender", toAgentId = "agent-recipient", body = "ping",
+            msgId = "msg-dormant", ts = 1_700_000_000_000L,
+        )
+        val decision = IrohAgentMessageRouter.RoutingDecision.Deliver("conv-default-agent-recipient")
+
+        val outcome = runBlocking { handleDecision(client, message, decision) }
+
+        assertFalse(outcome.delivered, "a socket write without acceptance is not delivery")
+        assertEquals("application_acceptance_timeout", outcome.reason)
+        assertEquals("default", client.captured.single().runtime.conversationId)
+        val failure = com.letta.mobile.util.Telemetry.snapshot().single { it.name == "a2a.application_failed" }
+        assertEquals(com.letta.mobile.util.Telemetry.Level.WARN, failure.level)
+        assertEquals("application_acceptance_timeout", failure.attrs["reason"]?.textOrNull)
+    }
+
+    @Test
+    fun `dormant default conversation is translated before accepted input`() {
+        val client = RecordingClient()
+        val message = IrohAgentMessage(
+            fromAgentId = "agent-sender", toAgentId = "agent-recipient", body = "ping",
+            msgId = "msg-dormant-accepted", ts = 1_700_000_000_000L,
+        )
+        val outcome = runBlocking {
+            handleDecision(client, message, IrohAgentMessageRouter.RoutingDecision.Deliver("conv-default-agent-recipient"))
+        }
+        assertTrue(outcome.delivered)
+        assertEquals("default", client.captured.single().runtime.conversationId)
+    }
+
+    @Test
+    fun `unknown conversation is rejected before the server can acknowledge it`() {
+        val client = RecordingClient()
+        val message = IrohAgentMessage(
+            fromAgentId = "agent-sender", toAgentId = "agent-recipient", body = "ping",
+            msgId = "msg-unknown", ts = 1_700_000_000_000L,
+        )
+        val outcome = runBlocking {
+            handleDecision(client, message, IrohAgentMessageRouter.RoutingDecision.Deliver("conv-unknown"))
+        }
+        assertFalse(outcome.delivered)
+        assertEquals("conversation_target_not_resolved", outcome.reason)
+        assertTrue(client.captured.isEmpty())
+    }
+
+    @Test
     fun `handleDecision logs a2a deliver for RoutingDecision Deliver and calls client input`() {
         // Recording stub: captures the Input command the receiver hands to
         // the client when a Deliver decision lands. The handleDecision
@@ -517,6 +565,7 @@ class A2aWiringTest {
      */
     private class RecordingClient(
         val captured: MutableList<AppServerCommand.Input> = mutableListOf(),
+        val withholdAcceptance: Boolean = false,
         val capturedCreate: MutableList<AppServerCommand.ConversationCreate> = mutableListOf(),
         var conversationCreateResult: (AppServerCommand.ConversationCreate) -> AppServerInboundFrame.ConversationCreateResponse = { cmd ->
             AppServerInboundFrame.ConversationCreateResponse(
@@ -531,6 +580,33 @@ class A2aWiringTest {
             error("unused path")
         override suspend fun input(command: AppServerCommand.Input) {
             captured += command
+        }
+        override suspend fun agentRetrieve(command: AppServerCommand.AgentRetrieve): AppServerInboundFrame.AgentRetrieveResponse {
+            val exists = command.agentId in setOf("agent-recipient", "agent-to-456", "PM-letta-mobile")
+            return AppServerInboundFrame.AgentRetrieveResponse(
+                command.requestId, success = exists,
+                agent = if (exists) buildJsonObject {
+                    put("id", command.agentId)
+                    put("model", "lmstudio/nonexistent-model")
+                } else null,
+            )
+        }
+        override suspend fun conversationRetrieve(command: AppServerCommand.ConversationRetrieve): AppServerInboundFrame.ConversationRetrieveResponse {
+            val owner = when (command.conversationId) {
+                "conv-norm" -> "agent-to-456"
+                "conv-deliver", "conv-created-1" -> "PM-letta-mobile"
+                else -> null
+            }
+            return AppServerInboundFrame.ConversationRetrieveResponse(
+                command.requestId, success = owner != null, conversation = owner?.let {
+                    buildJsonObject { put("id", command.conversationId); put("agent_id", it) }
+                },
+            )
+        }
+        override suspend fun inputAwaitingAcceptance(command: AppServerCommand.Input): AppServerInboundFrame.InputAccepted {
+            captured += command
+            if (withholdAcceptance) kotlinx.coroutines.awaitCancellation()
+            return AppServerInboundFrame.InputAccepted(requireNotNull(command.requestId), command.runtime, accepted = true, disposition = "started")
         }
         override suspend fun conversationCreate(command: AppServerCommand.ConversationCreate): AppServerInboundFrame.ConversationCreateResponse {
             capturedCreate += command

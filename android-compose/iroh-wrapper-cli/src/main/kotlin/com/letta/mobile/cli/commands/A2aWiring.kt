@@ -11,6 +11,7 @@ import com.letta.mobile.data.model.AgentIdNamespace
 import com.letta.mobile.data.model.Conversation
 import com.letta.mobile.data.model.ConversationClass
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerInputMessage
@@ -30,6 +31,8 @@ import computer.iroh.EndpointAddr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -453,6 +456,8 @@ internal suspend fun handleCreateAndDeliver(
     return DeliveryOutcome(false, "conversation_create_failure")
 }
 
+private val A2A_ACCEPTANCE_TIMEOUT = 7.seconds
+
 private suspend fun inputOnConversation(
     client: AppServerClient?,
     message: IrohAgentMessage,
@@ -469,59 +474,92 @@ private suspend fun inputOnConversation(
         )
         return DeliveryOutcome(false, "application_enqueue_failure")
     }
-    return runCatching {
-        client.input(
-            AppServerCommand.Input(
-                runtime = AppServerRuntimeScope(
-                    agentId = message.toAgentId,
-                    conversationId = conversationId,
-                ),
-                payload = AppServerInputPayload.CreateMessage(
-                    messages = listOf(
-                        // letta-mobile-8kbqd: persist/render the plain body.
-                        // Envelope metadata (from/to/ts/msg_id) stays on the
-                        // wire + telemetry; the body text itself NEVER carries
-                        // wrapA2aEnvelope(...) JSON — it must stay readable to
-                        // both the human and the receiving agent's own turn.
-                        //
-                        // letta-mobile-slqfp: structural (non-heuristic)
-                        // provenance instead rides the clientMessageId field,
-                        // which already survives Local -> Confirmed
-                        // reconciliation end to end as an opaque string (see
-                        // AgentMessageClientId). The receiving client's chat
-                        // render projects fromAgentId/toAgentId/msgId back out
-                        // of this id — never by parsing the body above.
-                        AppServerInputMessage(
-                            role = "user",
-                            content = JsonPrimitive(message.body),
-                            clientMessageId = AgentMessageClientId.encode(
-                                msgId = message.msgId,
-                                fromAgentId = message.fromAgentId,
-                                toAgentId = message.toAgentId,
+    val target = if (IdFormats.hasDefaultConversationPrefix(conversationId)) {
+        if (conversationId != IdFormats.defaultConversationIdFor(message.toAgentId)) {
+            return failedA2aInput(message, conversationId, "conversation_owner_mismatch")
+        }
+        IdFormats.DEFAULT_CONVERSATION_ID
+    } else {
+        conversationId
+    }
+    val outcome = try {
+        withTimeoutOrNull(A2A_ACCEPTANCE_TIMEOUT) {
+            val validTarget = if (target == IdFormats.DEFAULT_CONVERSATION_ID) {
+                val response = client.agentRetrieve(AppServerCommand.AgentRetrieve("a2a-agent-${UUID.randomUUID()}", message.toAgentId))
+                response.success && response.agent?.get("id")?.stringOrNullSafe() == message.toAgentId
+            } else {
+                val response = client.conversationRetrieve(AppServerCommand.ConversationRetrieve("a2a-conv-${UUID.randomUUID()}", target))
+                response.success && response.conversation?.get("id")?.stringOrNullSafe() == target &&
+                    response.conversation?.get("agent_id")?.stringOrNullSafe() == message.toAgentId
+            }
+            if (!validTarget) return@withTimeoutOrNull DeliveryOutcome(false, "conversation_target_not_resolved")
+            val acceptance = client.inputAwaitingAcceptance(
+                AppServerCommand.Input(
+                    requestId = "a2a-input-${UUID.randomUUID()}",
+                    runtime = AppServerRuntimeScope(
+                        agentId = message.toAgentId,
+                        conversationId = target,
+                    ),
+                    payload = AppServerInputPayload.CreateMessage(
+                        messages = listOf(
+                            // letta-mobile-8kbqd: persist/render the plain body.
+                            // Envelope metadata (from/to/ts/msg_id) stays on the
+                            // wire + telemetry; the body text itself NEVER carries
+                            // wrapA2aEnvelope(...) JSON — it must stay readable to
+                            // both the human and the receiving agent's own turn.
+                            //
+                            // letta-mobile-slqfp: structural (non-heuristic)
+                            // provenance instead rides the clientMessageId field,
+                            // which already survives Local -> Confirmed
+                            // reconciliation end to end as an opaque string (see
+                            // AgentMessageClientId). The receiving client's chat
+                            // render projects fromAgentId/toAgentId/msgId back out
+                            // of this id — never by parsing the body above.
+                            AppServerInputMessage(
+                                role = "user",
+                                content = JsonPrimitive(message.body),
+                                clientMessageId = AgentMessageClientId.encode(
+                                    msgId = message.msgId,
+                                    fromAgentId = message.fromAgentId,
+                                    toAgentId = message.toAgentId,
+                                ),
                             ),
                         ),
                     ),
                 ),
-            ),
-        )
-    }.map {
+            )
+            when {
+                !acceptance.accepted -> DeliveryOutcome(false, "application_input_rejected")
+                acceptance.runtime.agentId != message.toAgentId || acceptance.runtime.conversationId != target ->
+                    DeliveryOutcome(false, "application_ack_scope_mismatch")
+                else -> DeliveryOutcome(true)
+            }
+        } ?: DeliveryOutcome(false, "application_acceptance_timeout")
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        DeliveryOutcome(false, "application_input_failure:${e::class.simpleName ?: "unknown"}")
+    }
+    if (outcome.delivered) {
         Telemetry.event(
             "A2aHost", "a2a.application_delivered",
             "msgId" attr message.msgId,
             "toAgentId" attr message.toAgentId,
-            "conversationId" attr conversationId,
+            "conversationId" attr target,
         )
-        DeliveryOutcome(true)
-    }.getOrElse { t ->
-        if (t is CancellationException) throw t
-        Telemetry.event(
-            "A2aHost", "a2a.application_failed",
-            "msgId" attr message.msgId,
-            "toAgentId" attr message.toAgentId,
-            "conversationId" attr conversationId,
-            "reason" attr "application_input_failure",
-            level = Telemetry.Level.WARN,
-        )
-        DeliveryOutcome(false, "application_input_failure")
+        return outcome
     }
+    return failedA2aInput(message, target, requireNotNull(outcome.reason))
+}
+
+private fun failedA2aInput(message: IrohAgentMessage, conversationId: String, reason: String): DeliveryOutcome {
+    Telemetry.event(
+        "A2aHost", "a2a.application_failed",
+        "msgId" attr message.msgId,
+        "toAgentId" attr message.toAgentId,
+        "conversationId" attr conversationId,
+        "reason" attr reason,
+        level = Telemetry.Level.WARN,
+    )
+    return DeliveryOutcome(false, reason)
 }
