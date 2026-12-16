@@ -13,6 +13,7 @@ import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
+import com.letta.mobile.util.time.SleepGapLedger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -76,14 +77,8 @@ internal class ServerStartedTurnRelay(
     /** The newest App Server connection generation any frame carried. Collector-only. */
     private var newestGeneration: Long? = null
 
-    /** When this collector last ran, for a tick or a frame. Collector-only. */
-    private var lastAwakeMs = nowMs()
-
-    /**
-     * Sleeps seen since the last silence tick, which shifts the timestamps taken before each. Collector-only.
-     * Each is (when the collector last ran before it, how far it slept past one interval).
-     */
-    private val sleeps = ArrayList<Pair<Long, Long>>()
+    /** Sleeps this collector was frozen through since the last silence tick, for a tick or a frame. Collector-only. */
+    private val sleepGaps = SleepGapLedger(nowMs, SILENCE_CHECK_MS)
 
     /**
      * Relays [frames] (every runtime-scoped App Server frame) until they end or the collector is cancelled. [ticks]
@@ -94,7 +89,8 @@ internal class ServerStartedTurnRelay(
             // A null is a silence check: both reach this one collector, so no state is shared with another coroutine.
             merge<AppServerReceivedFrame?>(frames, ticks.map { null }).collect { received ->
                 runCatching {
-                    noteSleep()
+                    // A sleep froze this collector, so whatever runs it first afterwards sees the gap.
+                    sleepGaps.noteWake()
                     if (received == null) closeSilent() else onFrame(received)
                 }.onFailure(::noteFailure)
             }
@@ -103,22 +99,9 @@ internal class ServerStartedTurnRelay(
         }
     }
 
-    /**
-     * A sleep froze this collector, so whatever runs it first afterwards, a delayed tick or a frame, sees the gap. Only
-     * this collector records activity, so everything recorded before that gap predates the sleep, however late the
-     * last tick before it ran.
-     */
-    private fun noteSleep() {
-        val now = nowMs()
-        val slept = now - lastAwakeMs - SILENCE_CHECK_MS
-        if (slept > SILENCE_CHECK_MS) sleeps += lastAwakeMs to slept
-        lastAwakeMs = now
-    }
-
     /** The silence tick counts each sleep as one ordinary interval. Frames received after a wake keep their real timestamps. */
     private fun closeSilent() {
-        for ((before, gap) in sleeps) seenAtMs.replaceAll { _, seen -> if (seen <= before) seen + gap else seen }
-        sleeps.clear()
+        sleepGaps.shiftPastSleeps(seenAtMs)
         open.keys.filter(::isSilent).forEach { close(it, terminalObserved = false, why = "silent") }
     }
 
