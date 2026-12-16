@@ -115,7 +115,7 @@ class NodeSessionAppServerTransport(
 
     private fun stateOf(closure: NodeLinkClosure?): AppServerConnectionState = when (closure) {
         null -> AppServerConnectionState.Ready
-        else -> AppServerConnectionState.Failed(terminal = closure in TERMINAL_CLOSURES, reason = closure.reason)
+        else -> AppServerConnectionState.Failed(terminal = closure.authenticationDenied, reason = closure.reason)
     }
 
     private companion object {
@@ -124,7 +124,5 @@ class NodeSessionAppServerTransport(
         /** As over Iroh: headroom for a large one-shot read (block.list), bounded so a dead call still fails. */
         const val ADMIN_RPC_TIMEOUT_MS = 30_000L
 
-        /** Closures a redial cannot fix: the node refused this shell. */
-        val TERMINAL_CLOSURES = setOf(NodeLinkClosure.AUTH_FAILURES, NodeLinkClosure.PEER_REVOKED)
     }
 }

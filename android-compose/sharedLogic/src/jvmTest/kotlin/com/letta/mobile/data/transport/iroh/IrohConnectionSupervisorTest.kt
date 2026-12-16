@@ -171,6 +171,42 @@ class IrohConnectionSupervisorTest {
     }
 
     @Test
+    fun revokedSessionCannotRedialOrStopADifferentGeneration() = runTest {
+        var dials = 0
+        val closed = mutableListOf<String>()
+        val supervisor = supervisor(config = { configA }) {
+            dials++
+            fakeHandle(it, "same-ticket") { reason -> closed.add(reason) }
+        }
+        val current = supervisor.ready()
+        supervisor.onPeerRefused(current.copy())
+        assertIs<IrohConnectionState.Ready>(supervisor.state.value)
+        supervisor.onPeerRefused(current)
+        supervisor.onConnectionLost("reader_exit", current)
+        advanceUntilIdle()
+        assertIs<IrohConnectionState.AuthFailed>(supervisor.state.value)
+        assertEquals(listOf("auth_failed"), closed)
+        assertEquals(1, dials)
+    }
+
+    @Test
+    fun refusalBeforeInstallationWinsOverAnOrdinaryTransportLoss() = runTest {
+        var dials = 0
+        lateinit var connection: IrohConnectionSupervisor
+        connection = supervisor(config = { configA }) {
+            dials++
+            val pending = fakeHandle(it, "revoked")
+            connection.onPeerRefused(pending)
+            connection.onConnectionLost("reader_exit", pending)
+            pending
+        }
+        assertFailsWith<IllegalStateException> { connection.ready() }
+        advanceUntilIdle()
+        assertIs<IrohConnectionState.AuthFailed>(connection.state.value)
+        assertEquals(1, dials)
+    }
+
+    @Test
     fun authFailureBecomesTerminalAndDoesNotRedial() = runTest {
         var dials = 0
         val supervisor = supervisor(config = { configA }) {

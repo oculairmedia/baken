@@ -44446,6 +44446,10 @@ final class com.letta.mobile.data.controller.node/RemoteNodeHandle { // com.lett
     final suspend fun sync(com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, kotlin/Boolean = ..., kotlin/Boolean = ...): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SyncResponse // com.letta.mobile.data.controller.node/RemoteNodeHandle.sync|sync(com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;kotlin.Boolean;kotlin.Boolean){}[0]
 }
 
+final class com.letta.mobile.data.controller.reconnect/AppServerAuthenticationException : kotlin/IllegalStateException { // com.letta.mobile.data.controller.reconnect/AppServerAuthenticationException|null[0]
+    constructor <init>(kotlin/String, kotlin/Throwable? = ...) // com.letta.mobile.data.controller.reconnect/AppServerAuthenticationException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+}
+
 final class com.letta.mobile.data.controller.reconnect/AppServerClientGeneration { // com.letta.mobile.data.controller.reconnect/AppServerClientGeneration|null[0]
     constructor <init>(com.letta.mobile.data.transport.appserver/AppServerClient, kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.transport.appserver/AppServerConnectionState>, kotlin/Function1<kotlin/String?, kotlin/Unit>) // com.letta.mobile.data.controller.reconnect/AppServerClientGeneration.<init>|<init>(com.letta.mobile.data.transport.appserver.AppServerClient;kotlinx.coroutines.flow.StateFlow<com.letta.mobile.data.transport.appserver.AppServerConnectionState>;kotlin.Function1<kotlin.String?,kotlin.Unit>){}[0]
 

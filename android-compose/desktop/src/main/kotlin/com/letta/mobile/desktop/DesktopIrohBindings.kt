@@ -71,8 +71,8 @@ private fun createIrohTransport(config: LettaConfig, runtime: DesktopChatRuntime
     IrohChannelTransport(
         activeConfigProvider = { desktopIrohConnectConfig(config) },
         agentDefaults = runtime.agentDefaults,
-        // d6e8g.9: reuse the persisted, vault-encrypted desktop identity so this
-        // machine keeps one stable NodeId across reconnects (enables pairing).
+        remoteSessions = com.letta.mobile.data.node.remoteNodeSessions,
+        // Reuse the paired desktop identity across reconnects.
         secretKeyStore = { com.letta.mobile.desktop.security.DesktopIrohIdentity.loadOrCreate() },
         notebookStore = DesktopNotebookCanvasStore.notebooks,
         notebookPeers = {

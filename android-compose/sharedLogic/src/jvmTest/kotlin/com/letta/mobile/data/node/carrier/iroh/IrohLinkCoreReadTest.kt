@@ -18,10 +18,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 
 /**
@@ -69,6 +72,62 @@ class IrohLinkCoreReadTest {
     @Test
     fun aFailedCloseWatcherEndsPendingReadsAsLost() = assertWatcherLoss {
         it.completeExceptionally(IllegalStateException("native connection unavailable"))
+    }
+
+    @Test
+    fun ownerCancellationDetachesTheNativeConnectionOnceEvenBeforeTheWatcherStarts() = runTest {
+        for (started in listOf(false, true)) {
+            val owner = SupervisorJob(coroutineContext.job)
+            val waiting = CompletableDeferred<Unit>()
+            val closes = mutableListOf<NodeLinkClosure>()
+            val link = IrohLinkCore(watchedConnection(waiting, closes), CoroutineScope(coroutineContext + owner))
+            val ended = mutableListOf<NodeLinkClosure?>()
+            link.whenEnded { ended += link.closure.value }
+            link.watchConnection()
+            if (started) waiting.await()
+
+            owner.cancelAndJoin()
+            assertEquals(started, waiting.isCompleted)
+            assertEquals(listOf<NodeLinkClosure?>(NodeLinkClosure.NORMAL), ended)
+            assertEquals(listOf(NodeLinkClosure.NORMAL), closes)
+            link.close(NodeLinkClosure.LOST)
+            assertEquals(NodeLinkClosure.NORMAL, link.closure.value)
+            assertEquals(1, closes.size)
+        }
+    }
+
+    @Test
+    fun cancellingTheWatcherPreservesAnAlreadyReportedPeerRefusal() = runTest {
+        val owner = SupervisorJob(coroutineContext.job)
+        val waiting = CompletableDeferred<Unit>()
+        val closes = mutableListOf<NodeLinkClosure>()
+        val peer = NodeLinkClosure.PEER_REVOKED
+        val connection = watchedConnection(waiting, closes, peer)
+        val link = IrohLinkCore(connection, CoroutineScope(coroutineContext + owner))
+        link.watchConnection()
+        waiting.await()
+
+        owner.cancelAndJoin()
+        link.close(NodeLinkClosure.NORMAL)
+        assertEquals(peer, link.closure.value)
+        assertTrue(closes.isEmpty())
+    }
+
+    private fun watchedConnection(
+        waiting: CompletableDeferred<Unit>,
+        closes: MutableList<NodeLinkClosure>,
+        peer: NodeLinkClosure? = null,
+    ): Connection = object : Connection(NoHandle) {
+        override suspend fun closed(): String {
+            waiting.complete(Unit)
+            awaitCancellation()
+        }
+
+        override fun closeReason(): String? = peer?.let { "closed by peer: ${it.reason} (code ${it.code})" }
+
+        override fun close(errorCode: Long, reason: ByteArray) {
+            closes += NodeLinkClosure(errorCode, reason.decodeToString())
+        }
     }
 
     // Exercise the native callback boundary. The carrier contract separately requires an actual QUIC outage.

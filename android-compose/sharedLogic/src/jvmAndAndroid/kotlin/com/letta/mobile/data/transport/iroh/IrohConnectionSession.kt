@@ -3,6 +3,7 @@ package com.letta.mobile.data.transport.iroh
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.transport.api.ReplayedHostTurns
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
+import com.letta.mobile.data.transport.identity.IrohSessionGeneration
 import com.letta.mobile.runtime.ConversationId
 import com.letta.mobile.util.Telemetry
 import kotlinx.atomicfu.atomic
@@ -235,9 +236,4 @@ internal data class IrohViewedConversation(
             return IrohViewedConversation(ConversationId(id), path)
         }
     }
-}
-
-@JvmInline
-private value class IrohSessionGeneration(val value: Long) {
-    override fun toString(): String = value.toString()
 }
