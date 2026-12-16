@@ -89,8 +89,7 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
         LocalShellPairing provides desktopPairingBindings(context, frame),
         com.letta.mobile.ui.shell.workspace.LocalSharedNotebooks provides context.core.bootstrap.dataBindings.sharedNotebooks,
     ) {
-        com.letta.mobile.ui.shell.pages.home.ProvidePlazaAnchorStorage(context.core.bootstrap.secureSettingsStore) {
-        PlainContextMenus(enabled = Platform.Current == Platform.Windows && !nativeContextMenusActive()) {
+        com.letta.mobile.ui.shell.pages.home.ProvidePlazaAnchorStorage(context.core.bootstrap.secureSettingsStore) { PlainContextMenus(enabled = Platform.Current == Platform.Windows && !nativeContextMenusActive()) {
             ShellPluginViews(context.core.bootstrap.dataBindings.pluginViews) {
             LettaShellWorkspace(
                 state = LettaShellWorkspaceState(
@@ -117,8 +116,7 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
                     )
                 },
             )
-        } }
-        }
+        } } }
     }
 }
 
