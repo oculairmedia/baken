@@ -63,6 +63,8 @@ class MascotPresenceSignalsTest {
 
         fun present(presence: AgentPresence) = feed.apply(director, presence)
 
+        fun advance(millis: Long) = feed.advance(director, millis * 1_000_000L)
+
         /** Publish [events] the way a platform does, then hand the shell's sample to the director. */
         fun publish(vararg events: RuntimeEventPayload) {
             events.forEach { publisher.onEvent(SCOPE, it) }
@@ -94,20 +96,64 @@ class MascotPresenceSignalsTest {
         rig.publish(assistant())
         rig.publish(lifecycle(RuntimeRunStatus.Completed))
         assertEquals(
-            listOf(AvatarReaction.SENT, AvatarReaction.TOOL_START, AvatarReaction.TOOL_DONE, AvatarReaction.RUN_DONE),
+            listOf(AvatarReaction.SENT, AvatarReaction.TOOL_START, AvatarReaction.RUN_DONE),
             rig.runtime.reactions,
         )
         assertEquals(
             listOf(
                 AvatarState.THINKING,
                 AvatarState.WORKING,
-                AvatarState.THINKING,
                 AvatarState.SPEAKING,
                 AvatarState.IDLE,
                 AvatarState.SUCCESS,
             ),
             rig.entered,
         )
+    }
+
+    @Test
+    fun interleavedReasoningDoesNotInterruptAnOngoingReply() {
+        val rig = rig()
+        rig.publish(send(), lifecycle(RuntimeRunStatus.Started))
+        repeat(6) {
+            rig.publish(assistant())
+            rig.publish(RuntimeEventPayload.RemoteStreamFrame(frameId = "r$it", messageType = "reasoning_message", body = ""))
+            assertEquals(AgentActivityKind.THINKING, rig.registry.runs.value.presenceByAgent()[AGENT]?.activity)
+            rig.advance(100)
+        }
+        rig.publish(assistant())
+        assertEquals(listOf(AvatarState.THINKING, AvatarState.SPEAKING), rig.entered)
+        rig.publish(lifecycle(RuntimeRunStatus.Completed))
+        assertEquals(AvatarState.SUCCESS, rig.director.state)
+    }
+
+    @Test
+    fun sustainedReasoningResumesWithoutAnotherFrame() {
+        val rig = rig()
+        rig.present(AgentPresence(activity = AgentActivityKind.SPEAKING))
+        rig.present(AgentPresence(activity = AgentActivityKind.THINKING))
+        rig.advance(200)
+        assertEquals(AvatarState.SPEAKING, rig.director.state)
+        rig.advance(300)
+        assertEquals(AvatarState.THINKING, rig.director.state)
+    }
+
+    @Test
+    fun spacedCommandsStayInOneWorkingPoseUntilTheReply() {
+        val rig = rig()
+        rig.publish(send(), lifecycle(RuntimeRunStatus.Started))
+        repeat(6) { index ->
+            val id = ToolCallId("command-$index")
+            rig.publish(toolCall(id))
+            rig.director.tick(2f)
+            rig.publish(toolReturn(id))
+            rig.director.tick(3f)
+            assertEquals(AvatarState.WORKING, rig.director.state)
+        }
+        assertEquals(listOf(AvatarState.THINKING, AvatarState.WORKING), rig.entered)
+        assertEquals(listOf(AvatarReaction.SENT, AvatarReaction.TOOL_START), rig.runtime.reactions)
+        rig.publish(assistant())
+        assertEquals(AvatarState.SPEAKING, rig.director.state)
     }
 
     @Test

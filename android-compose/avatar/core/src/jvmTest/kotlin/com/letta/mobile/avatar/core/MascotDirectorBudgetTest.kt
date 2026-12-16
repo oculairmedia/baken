@@ -97,13 +97,18 @@ class MascotDirectorBudgetTest {
             avatar.setLookTarget(pose.lookTarget)
             runtime.setHeadTurn(pose.headX, pose.headY)
         }
-        repeat(WARMUP) { baseline() }
+        // Warm both callers before sampling either: tiered compilation of the shared gaze
+        // code can otherwise land between the two allocation windows.
+        val director = mascot()
+        repeat(ALLOCATION_WARMUP) {
+            baseline()
+            director.setKeystrokes(it / 6)
+            director.tick(STEP)
+        }
         val baselineStart = allocatedBytes()
         repeat(TICKS) { baseline() }
         val baselinePerTick = (allocatedBytes() - baselineStart).toDouble() / TICKS
 
-        val director = mascot()
-        repeat(WARMUP) { director.setKeystrokes(it / 6); director.tick(STEP) }
         val start = allocatedBytes()
         repeat(TICKS) { director.setKeystrokes(it / 6); director.tick(STEP) }
         val perTick = (allocatedBytes() - start).toDouble() / TICKS
@@ -133,6 +138,7 @@ class MascotDirectorBudgetTest {
     private companion object {
         const val STEP = 1f / 60f
         const val WARMUP = 20_000
+        const val ALLOCATION_WARMUP = 160_000
         const val TICKS = 20_000
         const val BUDGET_MS = 0.2
         /** Measurement noise of the allocation counter over this many ticks, per tick. */

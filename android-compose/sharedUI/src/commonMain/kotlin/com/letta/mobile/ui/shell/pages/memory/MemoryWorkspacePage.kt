@@ -4,9 +4,15 @@ import com.letta.mobile.ui.memory.MemoryViewSwitch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import com.letta.mobile.ui.memory.GraphSession
+import com.letta.mobile.ui.memory.LocalGraphSession
+import com.letta.mobile.ui.memory.rememberStandaloneViewport
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -20,7 +26,7 @@ import com.letta.mobile.ui.shell.pages.memfs.MemfsPage
 import com.letta.mobile.ui.shell.pages.memfs.MemfsPageOptions
 
 /** The Memory destination's two views of the same agent. */
-enum class MemoryWorkspaceView(val label: String) { Blocks("Blocks"), Files("Files") }
+enum class MemoryWorkspaceView(val label: String) { Blocks("Graph"), Files("List") }
 
 /** The view a Memory destination shows; saved across configuration changes. */
 @Composable
@@ -61,7 +67,18 @@ fun MemoryWorkspacePage(binding: MemoryWorkspaceBinding, modifier: Modifier = Mo
     LaunchedEffect(agentId) { binding.onFilesAgentChange(agentId) }
     // Both views draw the same page header with this switch on its controls row, so the title, the
     // switch and the actions hold their place when the view changes.
-    val switch: @Composable () -> Unit = { MemoryWorkspaceSwitch(binding.view, binding.onViewChange) }
+    val explorer = remember(agentId, binding.files.agentId) { MemoryExplorer() }
+    val session = key(agentId, binding.memoryActions) {
+        val viewport = rememberStandaloneViewport()
+        val live = com.letta.mobile.ui.memory.rememberAgentLayout(agentId)
+        remember(viewport, live) { GraphSession(viewport, live) }
+    }
+    val switch: @Composable () -> Unit = {
+        androidx.compose.foundation.layout.Row {
+            MemoryWorkspaceSwitch(binding.view, binding.onViewChange)
+            if (binding.view == MemoryWorkspaceView.Blocks) explorer.SearchButton()
+        }
+    }
     Box(modifier.fillMaxSize().testTag(MemoryWorkspaceTags.PAGE)) {
         if (binding.view == MemoryWorkspaceView.Files) {
             MemfsPage(
@@ -70,14 +87,35 @@ fun MemoryWorkspacePage(binding: MemoryWorkspaceBinding, modifier: Modifier = Mo
                 options = binding.filesOptions.copy(title = PAGE_TITLE, headerControls = switch),
             )
         } else {
-            MemoryPage(
-                state = binding.memory.withoutAgentPicker(),
-                actions = binding.memoryActions,
-                options = binding.memoryOptions.copy(headerControls = switch),
-            )
+            val paths = remember(agentId, binding.files.agentId, binding.files.files, binding.files.memfsEnabled) {
+                externalPaths(agentId, binding.files)
+            }
+            val detail = session.viewport.showDetails
+            val projected = remember(binding.memory.view, binding.memory.layout, agentId, paths, detail) {
+                binding.memory.withExternalMemory(paths, detail)
+            }
+            CompositionLocalProvider(LocalGraphSession provides session) {
+                MemoryPage(
+                    state = binding.memory.copy(view = projected.view, layout = projected.layout).withoutAgentPicker(),
+                    actions = binding.graphActions(paths, explorer),
+                    options = binding.memoryOptions.copy(headerControls = switch),
+                )
+            }
+            explorer.Content(binding, paths)
         }
     }
 }
+
+internal fun MemoryWorkspaceBinding.graphActions(paths: List<String>, explorer: MemoryExplorer): MemoryPageActions =
+    object : MemoryPageActions by memoryActions {
+        override fun selectNode(nodeId: String) {
+            if (nodeId.startsWith(TOPIC_PREFIX)) return explorer.browse(nodeId.removePrefix(TOPIC_PREFIX))
+            if (!nodeId.startsWith(EXTERNAL_PREFIX)) return memoryActions.selectNode(nodeId)
+            val path = nodeId.removePrefix(EXTERNAL_PREFIX)
+            if (paths.isEmpty() || (path.isNotEmpty() && path !in paths)) return
+            if (path.isEmpty()) explorer.browse("") else explorer.preview(path)
+        }
+    }
 
 /** The state without agent options: the shell, not the page, chooses the agent. */
 private fun MemoryPageState.withoutAgentPicker(): MemoryPageState =

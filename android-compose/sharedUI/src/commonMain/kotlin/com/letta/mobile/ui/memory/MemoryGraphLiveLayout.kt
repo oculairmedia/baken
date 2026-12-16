@@ -30,11 +30,13 @@ import kotlinx.coroutines.channels.Channel
  * drag, nodes added); once it settles the loop parks, so a still graph does no work per frame.
  */
 @Stable
-internal class MemoryGraphLiveLayout {
-    var layout: MemoryGraphLayout by mutableStateOf(MemoryGraphLayout())
+internal class MemoryGraphLiveLayout(initial: MemoryGraphLayout = MemoryGraphLayout()) {
+    var layout: MemoryGraphLayout by mutableStateOf(initial)
         private set
 
     private var physics: MemoryGraphPhysics? = null
+    var settledLayout by mutableStateOf<MemoryGraphLayout?>(null)
+        private set
 
     // Set by a drag: the next frame steps whatever the step rate.
     private var stepNow = false
@@ -86,6 +88,7 @@ internal class MemoryGraphLiveLayout {
         )
         physics = next
         layout = next.snapshot()
+        settledLayout = if (next.isHot) null else layout
         wake()
     }
 
@@ -129,16 +132,23 @@ internal class MemoryGraphLiveLayout {
                 }
                 val due = stepNow || steppedAt == NOT_STEPPED || now - steppedAt >= interval
                 if (sim != null && sim.isHot && due) {
-                    stepNow = false
-                    from = layout
+                    from = stepOrigin(to)
                     sim.tick()
                     to = sim.snapshot()
                     steppedAt = now
                 }
                 val progress = if (interval <= 0L) 1f else ((now - steppedAt).toFloat() / interval).coerceIn(0f, 1f)
-                layout = if (progress >= 1f) to else from.easedTo(to, progress)
+                layout = from.easedTo(to, progress)
             }
+            settledLayout = layout
         }
+    }
+
+    /** Finish the previous step unless a drag has already published a newer pin. */
+    private fun stepOrigin(previousTarget: MemoryGraphLayout): MemoryGraphLayout {
+        if (!stepNow) return previousTarget
+        stepNow = false
+        return layout
     }
 
     /** Nanoseconds between steps; 0 steps every frame. */
@@ -154,6 +164,25 @@ internal class MemoryGraphLiveLayout {
 
 val LocalMemoryGraphTunings = staticCompositionLocalOf<MemoryGraphTunings?> { null }
 
+internal val LocalMemoryPositions = staticCompositionLocalOf<MutableMap<String, MemoryGraphLayout>?> { null }
+
+/** Only retain coordinates, bounded to the last few agents in this backend generation. */
+@Composable
+internal fun rememberAgentLayout(agent: String?): MemoryGraphLiveLayout {
+    val positions = LocalMemoryPositions.current
+    val live = remember(positions, agent) { MemoryGraphLiveLayout(agent?.let { positions?.get(it) } ?: MemoryGraphLayout()) }
+    DisposableEffect(live) {
+        onDispose {
+            if (positions != null && agent != null && !live.layout.isEmpty) {
+                positions.remove(agent)
+                positions[agent] = live.layout
+                if (positions.size > 4) positions.remove(positions.keys.first())
+            }
+        }
+    }
+    return live
+}
+
 /** Keeps a [MemoryGraphLiveLayout] retargeted (before the next draw) whenever the graph changes. */
 @Composable
 internal fun rememberMemoryGraphLiveLayout(
@@ -162,7 +191,7 @@ internal fun rememberMemoryGraphLiveLayout(
     looks: Map<String, MemoryNodeLook>,
     motion: Boolean,
 ): MemoryGraphLiveLayout {
-    val live = remember { MemoryGraphLiveLayout() }
+    val live = LocalGraphSession.current?.live ?: remember { MemoryGraphLiveLayout() }
     val localTunings = LocalMemoryGraphTunings.current
     val tunings = remember(localTunings) { localTunings ?: MemoryGraphTunings() }
     val tuning by tunings.current.collectAsState()
@@ -214,6 +243,8 @@ private const val NANOS_PER_SECOND = 1_000_000_000f
 
 /** Positions [fraction] of the way from these to [to]'s; a node only one side has is drawn where that side puts it. */
 private fun MemoryGraphLayout.easedTo(to: MemoryGraphLayout, fraction: Float): MemoryGraphLayout {
+    if (fraction <= 0f) return this
+    if (fraction >= 1f) return to
     val eased = to.positions.mapValues { (id, end) ->
         val start = positions[id] ?: return@mapValues end
         MemoryGraphPoint(start.x + (end.x - start.x) * fraction, start.y + (end.y - start.y) * fraction)

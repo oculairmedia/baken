@@ -38,6 +38,8 @@ internal class MemoryGraphPhysics private constructor(
     val motion = start.motion && n <= LIVE_NODE_LIMIT
     private val indexById = ids.withIndex().associate { (index, id) -> id to index }
     private var pinned = MemoryGraphForceField.FREE
+    private val centerIndex = ids.indices.singleOrNull { ids[it].startsWith("agent:") }
+    private val outer = ids.indices.filter { ids[it].startsWith("external-memory:") }
     private var ticksSinceHeat = 0
 
     var isHot: Boolean = false
@@ -73,7 +75,9 @@ internal class MemoryGraphPhysics private constructor(
     /** One integration step. Returns whether the graph is still moving. */
     fun tick(): Boolean {
         if (!isHot) return false
+        val anchor = centerIndex?.let(field::point)
         val fastest = field.step(pinned, stepping, alpha)
+        if (anchor != null) constrainOrbits(anchor)
         lastSpeed = fastest
         alpha = stepping.cool(alpha)
         ticksSinceHeat++
@@ -81,6 +85,23 @@ internal class MemoryGraphPhysics private constructor(
         // Stopped means still: no leftover velocity for a later heat to start from.
         if (!isHot) field.rest()
         return isHot
+    }
+
+    private fun constrainOrbits(anchor: MemoryGraphPoint) {
+        field.hold(requireNotNull(centerIndex), anchor)
+        if (outer.isEmpty()) return
+        val radius = tuning.lengthOf(com.letta.mobile.data.memory.MemoryGraphEdgeKind.Remembers) * 1.55f
+        for (index in outer) {
+            if (index == pinned) continue
+            val point = field.point(index)
+            val dx = point.x - anchor.x
+            val dy = point.y - anchor.y
+            val distance = kotlin.math.hypot(dx, dy).coerceAtLeast(0.01f)
+            if (distance < radius) {
+                val scale = 1f + (radius / distance - 1f) * 0.18f
+                field.place(index, MemoryGraphPoint(anchor.x + dx * scale, anchor.y + dy * scale))
+            }
+        }
     }
 
     fun snapshot(): MemoryGraphLayout {
@@ -124,7 +145,8 @@ internal class MemoryGraphPhysics private constructor(
             val springs = MemoryGraphForceField.springsOf(view)
             val field = MemoryGraphForceField(ids.size, springs, radii = radii)
             field.applyTuning(tuning, elements)
-            val physics = MemoryGraphPhysics(ids, field, start, MemoryGraphMotion.forGraph(ids.size, springs.size / 2, tuning))
+            val motion = MemoryGraphMotion.forGraph(ids.size, springs.size / 2, motionTuning(ids, tuning))
+            val physics = MemoryGraphPhysics(ids, field, start, motion)
             val moved = if (physics.motion && MemoryGraphSeeds.applies(view, tuning)) {
                 physics.seedFleet(view, target, start.previous)
             } else {
@@ -132,6 +154,12 @@ internal class MemoryGraphPhysics private constructor(
             }
             if (moved || start.reheat) physics.heat()
             return physics
+        }
+
+        private fun motionTuning(ids: List<String>, tuning: MemoryGraphTuning): MemoryGraphTuning {
+            // Fleet layouts need the full cooling tail to avoid stopping mid-flight.
+            val focused = ids.singleOrNull { it.startsWith("agent:") } != null
+            return if (focused && tuning == MemoryGraphTuning()) tuning.copy(coolingFrames = 90f) else tuning
         }
     }
 

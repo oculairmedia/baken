@@ -1,6 +1,9 @@
 package com.letta.mobile.ui.memory
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.BroadcastFrameClock
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import com.letta.mobile.data.memory.MemoryGraphEdge
 import com.letta.mobile.data.memory.MemoryGraphEdgeKind
 import com.letta.mobile.data.memory.MemoryGraphNode
@@ -34,6 +37,21 @@ class MemoryGraphPhysicsTest {
         radiusOf = { MemoryNodeLooks.SMALL_RADIUS },
         start = MemoryGraphPhysicsStart(previous, bloom = true, motion = motion, tuning = MemoryGraphTestTunings.classic),
     )
+
+    @Test
+    fun slowFramesStillPresentEachCompletedStep() = runTest {
+        val clock = BroadcastFrameClock()
+        val live = MemoryGraphLiveLayout()
+        live.retarget(view, target, emptyMap(), motion = true)
+        val start = live.layout.positions
+        backgroundScope.launch(clock) { live.run() }
+        repeat(4) { frame ->
+            testScheduler.runCurrent()
+            clock.sendFrame(frame * 40_000_000L)
+        }
+        testScheduler.runCurrent()
+        assertTrue(live.layout.positions != start, "25 fps must not freeze the bloom until settlement")
+    }
 
     @Test
     fun theFirstChangedTuningKeepsAnExistingLayoutHot() {
@@ -98,6 +116,37 @@ class MemoryGraphPhysicsTest {
         assertFalse(sim.tick())
         assertEquals(pin, sim.snapshot()["leaf-1"])
         assertEquals(target["leaf-2"], sim.snapshot()["leaf-2"], "nothing else drifts")
+    }
+
+    @Test
+    fun zoomRevealsFilesWithoutLosingThePinchAnchor() {
+        val state = MemoryGraphViewportState(MemoryGraphZoomLimits(0.01f, 10f, 1f), 20f, 20f)
+        val size = MemoryGraphSize(360f, 640f)
+        state.sync(target, size)
+        state.zoomBy(2f)
+        assertTrue(state.showDetails)
+        val zoomed = state.viewport
+        state.sync(target.copy(), size)
+        assertEquals(zoomed, state.viewport)
+        state.zoomBy(0.8f)
+        assertTrue(state.showDetails)
+        state.zoomBy(0.6f)
+        assertFalse(state.showDetails)
+    }
+
+    @Test
+    fun settledBoundsReplaceInitialFitButNeverOverridePanning() {
+        val state = MemoryGraphViewportState(MemoryGraphZoomLimits.forDensity(2f), fitPaddingPx = 80f, compactFitPaddingPx = 40f)
+        val size = MemoryGraphSize(720f, 1220f)
+        state.sync(target, size)
+        val shifted = target.positions.mapValues { (_, point) -> point.copy(x = point.x + 1000f) }
+        val live = MemoryGraphLayout(shifted, com.letta.mobile.data.memory.graph.MemoryGraphBounds.of(shifted.values))
+        state.fitIfUntouched(live)
+        shifted.values.forEach { assertTrue(state.viewport.toScreen(it).x in 0f..size.width) }
+        state.transform(Offset.Zero, Offset(100f, 0f), 1f)
+        val panned = state.viewport
+        state.fitIfUntouched(target)
+        assertEquals(panned, state.viewport)
     }
 
     @Test

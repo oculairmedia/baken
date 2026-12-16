@@ -244,6 +244,9 @@ class AvatarDirector(
         // quiet-gap release once the activity moves on (§6 / letta-mobile-z4b83).
         if (next == AvatarActivity.WORKING || next == AvatarActivity.DELEGATING) {
             workingHoldRemaining = config.workingMinDwellSeconds
+        } else if (next == AvatarActivity.SPEAKING) {
+            // A short reply must not reveal the previous tool pose when speech ends.
+            workingHoldRemaining = 0f
         }
         // LISTENING can arrive via this legacy input too; keep typing-derived
         // LISTENING independent so setUserTyping(false) doesn't cancel it.

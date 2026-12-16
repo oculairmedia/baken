@@ -1,0 +1,9 @@
+{
+  "method": "memory.move",
+  "version": 1,
+  "authority": "App Server, authenticated agent-scoped memory write, explicit user confirmation only",
+  "request": {"agent_id":"agent-fixture","from":"reference/notes.md","to":"system/notes.md","expected_head":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+  "response": {"success":true,"path":"system/notes.md","sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+  "rules": ["Exactly one side is system/<label>.md. Preserve the filename and all file bytes.","Resolve the repository from the authorized agent, never from wire input.","Under the memory operation lock require a clean checkout at expected_head, no symlinks, an absent destination and a tracked regular Markdown source.","Commit both paths together. Reject stale retries. Refresh the listing and context after success; never fall back to independent client writes."],
+  "refusals": ["unsupported","forbidden","invalid_path","stale","occupied","dirty","commit_failed","recovery_required"]
+}

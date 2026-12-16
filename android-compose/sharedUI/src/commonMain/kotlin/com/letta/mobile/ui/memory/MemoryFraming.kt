@@ -31,8 +31,12 @@ internal fun FrameSelectionAboveSheet(framing: MemoryFraming, viewportState: Mem
         viewportState.insets = viewportState.insets.copy(bottom = coveredPx.toFloat())
         val ids = nodeId?.let(framing.state.view::node)?.let { selectionIds(framing.state, it) }
         when {
-            ids != null -> framing.boundsOf(ids)?.let { viewportState.frame(it, framing.reducedMotion) }
-            framedSelection -> viewportState.frame(framing.state.layout.bounds, framing.reducedMotion)
+            ids != null -> framing.boundsOf(ids)?.let {
+                viewportState.rememberSelectionOrigin()
+                framedSelection = true
+                viewportState.frame(it, framing.reducedMotion)
+            }
+            framedSelection -> viewportState.restoreSelectionOrigin()
         }
         framedSelection = ids != null
     }

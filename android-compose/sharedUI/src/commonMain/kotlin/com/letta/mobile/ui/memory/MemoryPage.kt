@@ -1,6 +1,9 @@
 package com.letta.mobile.ui.memory
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -137,6 +140,7 @@ private fun CompactMemoryLayout(layout: MemoryPageLayout, maxHeight: Dp) {
     val viewportState = rememberMemoryGraphViewportState()
     val runtime = rememberMemoryGraphRuntime(layout, compact = true)
     val selection = layout.state.selection
+    var expanded by remember(selection?.detail?.nodeId) { mutableStateOf(false) }
     // The sheet's height (with its margin), so the graph is framed above it and the fit button sits on it.
     var sheetPx by remember { mutableIntStateOf(0) }
     runtime.coveredPx = if (selection != null) sheetPx else 0
@@ -146,7 +150,7 @@ private fun CompactMemoryLayout(layout: MemoryPageLayout, maxHeight: Dp) {
         if (selection != null) {
             // Editing may take the full height (keyboard up); reading keeps the
             // top of the graph visible so the selected node stays in view.
-            val cap = if (selection.editor != null) maxHeight else maxHeight * CARD_READ_HEIGHT_FRACTION
+            val cap = if (selection.editor != null || expanded) maxHeight else maxHeight * CARD_READ_HEIGHT_FRACTION
             Surface(
                 shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -159,7 +163,21 @@ private fun CompactMemoryLayout(layout: MemoryPageLayout, maxHeight: Dp) {
                     .heightIn(max = cap),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    BottomSheetDefaults.DragHandle()
+                    BottomSheetDefaults.DragHandle(
+                        modifier = Modifier.pointerInput(expanded, selection.editor != null) {
+                            var travel = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = { travel = 0f },
+                                onDragEnd = {
+                                    if (travel < -viewConfiguration.touchSlop) expanded = true
+                                    if (travel > viewConfiguration.touchSlop) {
+                                        if (!expanded && selection.editor == null) layout.actions.clearSelection()
+                                        expanded = false
+                                    }
+                                },
+                            ) { change, dy -> change.consume(); travel += dy }
+                        },
+                    )
                     MemoryNodeCardFor(layout.state, selection, layout.actions)
                 }
             }
@@ -202,7 +220,7 @@ private fun MemoryGraphArea(
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
             MemoryGraphBody(layout, runtime, viewportState)
-            if (!state.view.isEmpty) MemoryGraphControls(state, viewportState, runtime.compact, runtime.coveredPx)
+            if (!state.view.isEmpty) MemoryGraphControls(runtime.live, viewportState, runtime.compact, runtime.coveredPx)
         }
     }
 }
@@ -236,7 +254,7 @@ private fun BoxScope.MemoryGraphBody(layout: MemoryPageLayout, runtime: MemoryGr
  */
 @Composable
 private fun BoxScope.MemoryGraphControls(
-    state: MemoryPageState,
+    live: MemoryGraphLiveLayout,
     viewportState: MemoryGraphViewportState,
     compact: Boolean,
     coveredPx: Int,
@@ -256,7 +274,7 @@ private fun BoxScope.MemoryGraphControls(
     }
     MemoryGraphZoomControls(
         viewportState = viewportState,
-        onFit = { viewportState.fit(state.layout) },
+        onFit = { viewportState.fit(live.layout) },
         fitOnly = compact,
         modifier = placement,
     )

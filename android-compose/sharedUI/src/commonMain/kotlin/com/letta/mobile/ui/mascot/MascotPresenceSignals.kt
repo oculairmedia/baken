@@ -20,18 +20,56 @@ import com.letta.mobile.data.presence.RunEdges
 internal class MascotPresenceSignals {
     private var last: AgentPresence? = null
     private var platform = MascotPlatformFacts()
+    private var working = false
+    private var replyGraceNanos = 0L
 
     fun apply(director: MascotDirector, presence: AgentPresence) {
         val previous = last
         last = presence
-        director.setSignals(presence.toMascotSignals(platform))
-        if (previous != null) mascotEvents(previous, presence).forEach(director::onEvent)
+        val events = previous?.let { mascotEvents(it, presence) }.orEmpty()
+        // A stream can interleave reasoning and answer frames. Smooth only the pose, not presence.
+        replyGraceNanos = when {
+            presence.awaitingApproval || presence.error -> 0L
+            presence.activity == AgentActivityKind.SPEAKING -> 450_000_000L
+            presence.activity != AgentActivityKind.THINKING || events.isNotEmpty() -> 0L
+            else -> replyGraceNanos
+        }
+        val continuing = working && MascotEvent.Sent !in events
+        working = when (presence.activity) {
+            AgentActivityKind.WORKING, AgentActivityKind.DELEGATING -> true
+            AgentActivityKind.THINKING -> continuing
+            else -> false
+        }
+        director.setSignals(displaySignals(presence))
+        for (event in events) {
+            when (event) {
+                is MascotEvent.ToolStarted -> if (!continuing && working) director.onEvent(event)
+                MascotEvent.ToolEnded -> Unit // The turn, not each command, owns the completion cue.
+                else -> director.onEvent(event)
+            }
+        }
+    }
+
+    fun advance(director: MascotDirector, elapsedNanos: Long) {
+        if (replyGraceNanos <= 0L || last?.activity != AgentActivityKind.THINKING) return
+        replyGraceNanos -= elapsedNanos
+        if (replyGraceNanos <= 0L) last?.let { director.setSignals(displaySignals(it)) }
+    }
+
+    private fun displaySignals(presence: AgentPresence): MascotSignals {
+        val signals = presence.toMascotSignals(platform)
+        if (replyGraceNanos > 0L && presence.activity == AgentActivityKind.THINKING) {
+            return signals.copy(activity = AvatarActivity.SPEAKING)
+        }
+        return if (working && presence.activity == AgentActivityKind.THINKING) {
+            signals.copy(activity = AvatarActivity.WORKING)
+        } else signals
     }
 
     fun setPlatform(director: MascotDirector, facts: MascotPlatformFacts) {
         if (facts == platform) return
         platform = facts
-        director.setSignals((last ?: AgentPresence.IDLE).toMascotSignals(facts))
+        director.setSignals(displaySignals(last ?: AgentPresence.IDLE))
     }
 }
 

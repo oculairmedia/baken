@@ -169,9 +169,11 @@ abstract class MascotEntry internal constructor(
     /** Advances the director's clock once per frame, however many surfaces draw this agent. */
     fun tickTo(nowNanos: Long) {
         if (nowNanos == lastTickNanos) return
-        val dt = if (lastTickNanos == 0L) 0f else ((nowNanos - lastTickNanos) / NANOS_PER_SECOND).coerceIn(0f, MAX_TICK_SECONDS)
+        val elapsed = if (lastTickNanos == 0L) 0L else nowNanos - lastTickNanos
+        val dt = (elapsed / NANOS_PER_SECOND).coerceIn(0f, MAX_TICK_SECONDS)
         lastTickNanos = nowNanos
         if (dt > 0f) {
+            presenceSignals.advance(director, elapsed)
             director.tick(dt)
             advanceMorph(dt)
         }
