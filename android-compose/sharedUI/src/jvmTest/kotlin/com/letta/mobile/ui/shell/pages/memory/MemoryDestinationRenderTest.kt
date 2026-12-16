@@ -16,6 +16,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import com.letta.mobile.data.memory.graph.MemoryPageState
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.memory.memfs.MemfsFile
 import com.letta.mobile.data.memory.memfs.MemfsFileKind
 import com.letta.mobile.data.memory.memfs.MemfsLoad
@@ -45,9 +46,9 @@ class MemoryDestinationRenderTest {
     @Test
     fun externalNodesUseOnlyTheSelectedAgentsOnDemandFiles() {
         val memory = graph.pageState(MemoryGraphRenderTest.HUMAN_BLOCK)
-        val paths = externalPaths("agent-1", FILES.copy(query = "unrelated"))
+        val paths = externalPaths(AgentId("agent-1"), FILES.copy(query = "unrelated"))
         kotlin.test.assertEquals(listOf("reference/pm/checkpoint.md", "reference/pm/routing.md"), paths)
-        assertTrue(externalPaths("other", FILES).isEmpty())
+        assertTrue(externalPaths(AgentId("other"), FILES).isEmpty())
         assertTrue(externalPaths(null, FILES).isEmpty())
         val expanded = memory.withExternalMemory(paths)
         for (path in paths) {
@@ -79,7 +80,7 @@ class MemoryDestinationRenderTest {
             onViewChange = { views += it },
         )
         val explorer = MemoryExplorer()
-        val actions = binding.graphActions(externalPaths("agent-1", FILES), explorer)
+        val actions = binding.graphActions(externalPaths(AgentId("agent-1"), FILES), explorer)
         actions.selectNode(EXTERNAL_PREFIX + "system/persona.md")
         assertTrue(explorer.path == null)
         actions.selectNode(EXTERNAL_PREFIX + "reference/pm/routing.md")
