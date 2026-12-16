@@ -20,6 +20,7 @@ import com.letta.mobile.ui.shell.pages.rememberShellLibraryControllers
 import com.letta.mobile.data.notify.AttentionPrefsRepository
 import com.letta.mobile.data.notify.StoredAttentionPrefs
 import com.letta.mobile.data.runtime.AgentDefaultsRepository
+import com.letta.mobile.data.runtime.forBackend
 import com.letta.mobile.data.runtime.StoredAgentDefaults
 import com.letta.mobile.data.repository.SubagentRepository
 import com.letta.mobile.data.repository.iroh.IrohAdminRpcAgentDirectory
@@ -68,7 +69,7 @@ internal data class DesktopShellCore(
     /** letta-mobile-bzvro.27: per-agent notification mutes, kept in the settings store. */
     val attentionPrefs: AttentionPrefsRepository,
     /** letta-mobile-k5nbq.9: per-agent default cwd (and uu3ol's permission mode). */
-    val agentDefaults: AgentDefaultsRepository,
+    val agentDefaults: AgentDefaultsRepository?,
 )
 
 /** The per-backend panels and libraries behind the shell's destinations. */
@@ -101,11 +102,14 @@ internal fun rememberDesktopShellCore(): DesktopShellCore {
     val chatScope = rememberCoroutineScope()
     val railPrefs = rememberDesktopRailPrefs(bootstrap.secureSettingsStore)
     val attentionPrefs = remember(bootstrap.secureSettingsStore) { StoredAttentionPrefs(bootstrap.secureSettingsStore) }
-    val agentDefaults = remember(bootstrap.secureSettingsStore) { StoredAgentDefaults(bootstrap.secureSettingsStore) }
+    val defaults = remember(bootstrap.secureSettingsStore) { StoredAgentDefaults(bootstrap.secureSettingsStore) }
+    val agentDefaults = remember(defaults, bootstrap.activeConfig) {
+        defaults.forBackend(bootstrap.activeConfig, com.letta.mobile.desktop.chat.DesktopAppServerRuntimeConfig.fromProcess().serverUrl)
+    }
     val canvasShell = rememberDesktopCanvasShell(chatScope)
     val nucleusController = rememberDesktopNucleusController(chatScope)
-    val iroh = rememberDesktopIrohLink(bootstrap, chatScope, canvasShell.sessions)
     val chatRuntime = DesktopChatRuntime(bootstrap.bootstrapState, chatScope, bootstrap.dataBindings, agentDefaults, canvasShell.sessions)
+    val iroh = rememberDesktopIrohLink(bootstrap, chatRuntime)
     val chatController = rememberShellChatController(bootstrap, iroh, chatRuntime)
     val localConfig = rememberDesktopLocalConfigState(
         scope = chatScope,
@@ -157,12 +161,8 @@ private fun rememberDesktopShellLayout(backend: LettaConfig): DesktopShellLayout
 }
 
 @Composable
-private fun rememberDesktopIrohLink(
-    bootstrap: DesktopConfigBootstrap,
-    chatScope: CoroutineScope,
-    canvasSessions: com.letta.mobile.data.canvas.CanvasSessionRegistry,
-): DesktopIrohLink {
-    val transport = rememberIrohTransport(bootstrap.activeConfig, chatScope, canvasSessions)
+private fun rememberDesktopIrohLink(bootstrap: DesktopConfigBootstrap, runtime: DesktopChatRuntime): DesktopIrohLink {
+    val transport = rememberIrohTransport(bootstrap.activeConfig, runtime)
     val agentDirectory = remember(transport) {
         transport?.let { IrohAdminRpcAgentDirectory(it) }
     }

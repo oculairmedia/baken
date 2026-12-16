@@ -55217,6 +55217,8 @@ public final class com/letta/mobile/data/runtime/AgentDefaults$Companion {
 
 public final class com/letta/mobile/data/runtime/AgentDefaultsKt {
 	public static final fun cwd-0BYXKD8 (Lcom/letta/mobile/data/runtime/AgentDefaultsRepository;Ljava/lang/String;)Ljava/lang/String;
+	public static final fun forBackend (Lcom/letta/mobile/data/runtime/AgentDefaultsRepository;Lcom/letta/mobile/data/model/LettaConfig;Ljava/lang/String;)Lcom/letta/mobile/data/runtime/AgentDefaultsRepository;
+	public static synthetic fun forBackend$default (Lcom/letta/mobile/data/runtime/AgentDefaultsRepository;Lcom/letta/mobile/data/model/LettaConfig;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/runtime/AgentDefaultsRepository;
 }
 
 public abstract interface class com/letta/mobile/data/runtime/AgentDefaultsRepository : com/letta/mobile/data/workspace/directory/DefaultWorkingDirectoryStore {

@@ -31,6 +31,7 @@ import com.letta.mobile.platform.push.backgroundPushController
 import com.letta.mobile.data.model.AppTheme
 import com.letta.mobile.data.model.ThemePreset
 import com.letta.mobile.data.push.activePushHost
+import com.letta.mobile.data.runtime.forBackend
 import com.letta.mobile.debug.AutomationAuthBootstrap
 import com.letta.mobile.debug.TouchDispatchDiagnostics
 import com.letta.mobile.debug.debugRootPointerObserver
@@ -105,7 +106,7 @@ class MainActivity : ComponentActivity() {
                 LocalWindowSizeClass provides windowSizeClass,
                 LocalAttentionPrefs provides deps.attentionPrefs,
                 com.letta.mobile.ui.host.LocalPaneWindowSemantics provides rootDebugSemantics(),
-                LocalAgentDefaults provides deps.agentDefaults,
+                LocalAgentDefaults provides remember(canvasOwner) { deps.agentDefaults.forBackend(canvasOwner) },
                 LocalShellTaskRegistry provides deps.subagentRepository,
                 com.letta.mobile.ui.shell.workspace.LocalSharedNotebooks provides deps.sharedNotebooks,
             ) {

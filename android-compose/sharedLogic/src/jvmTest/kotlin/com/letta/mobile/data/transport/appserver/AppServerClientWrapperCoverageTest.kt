@@ -8,6 +8,8 @@ import com.letta.mobile.data.transport.appserver.AppServerClientForwardingProbe.
 import com.letta.mobile.data.transport.appserver.AppServerClientForwardingProbe.recordingClient
 import com.letta.mobile.data.transport.appserver.AppServerClientForwardingProbe.requests
 import com.letta.mobile.data.transport.appserver.AppServerClientForwardingProbe.unforwarded
+import com.letta.mobile.data.transport.iroh.IrohConnectConfig
+import com.letta.mobile.data.transport.iroh.IrohDialAttachment
 import com.letta.mobile.data.transport.iroh.IrohDialSwitchingClient
 import com.letta.mobile.data.workspace.relay.WorkspaceRelayClient
 import java.io.File
@@ -85,6 +87,22 @@ class AppServerClientWrapperCoverageTest {
     }
 
     @Test
+    fun dialWithoutWorkingDirectoryForwardsEveryRequestToItsOwnClient() {
+        val seen = newLog()
+        val configured = "ab".repeat(32)
+        val attachment = IrohDialAttachment(
+            config = IrohConnectConfig("iroh://$configured", "", "device", "client"),
+            ticket = "cd".repeat(32),
+            client = recordingClient("dial", seen),
+            serverCapabilities = null,
+        )
+
+        for (request in requests) {
+            assertEquals(listOf("dial"), lanesReached(attachment, request, seen), request.name)
+        }
+    }
+
+    @Test
     fun everyImplementationIsClassified() {
         val classified = (WRAPPERS + LEAVES).map { it.name }.toSortedSet()
         assertEquals(classified, sharedLogicImplementations().toSortedSet())
@@ -128,6 +146,7 @@ class AppServerClientWrapperCoverageTest {
         val WRAPPERS = listOf(
             DualLaneAppServerClient::class.java,
             ReconnectingAppServerClient::class.java,
+            IrohDialAttachment::class.java,
             IrohDialSwitchingClient::class.java,
         )
 

@@ -67,9 +67,10 @@ private fun localNodeTransport(sessionScope: CoroutineScope, canvasSessions: Can
 }
 
 /** iroh:// backend: one QUIC channel transport shared by the chat gateway and admin_rpc reads; closed on dispose. */
-private fun createIrohTransport(config: LettaConfig): IrohChannelTransport =
+private fun createIrohTransport(config: LettaConfig, runtime: DesktopChatRuntime): IrohChannelTransport =
     IrohChannelTransport(
         activeConfigProvider = { desktopIrohConnectConfig(config) },
+        agentDefaults = runtime.agentDefaults,
         // d6e8g.9: reuse the persisted, vault-encrypted desktop identity so this
         // machine keeps one stable NodeId across reconnects (enables pairing).
         secretKeyStore = { com.letta.mobile.desktop.security.DesktopIrohIdentity.loadOrCreate() },
@@ -166,25 +167,21 @@ internal fun shouldBindIrohTransport(config: LettaConfig): Boolean =
 
 /** The window's node transport for [activeConfig]: an Iroh node, the desktop's own node, or null for a direct ws:// host. */
 @Composable
-internal fun rememberIrohTransport(
-    activeConfig: LettaConfig,
-    chatScope: CoroutineScope,
-    canvasSessions: CanvasSessionRegistry,
-): IrohChannelTransport? {
-    val irohTransport = remember(activeConfig) {
+internal fun rememberIrohTransport(activeConfig: LettaConfig, runtime: DesktopChatRuntime): IrohChannelTransport? {
+    val irohTransport = remember(activeConfig, runtime.agentDefaults) {
         if (shouldBindIrohTransport(activeConfig)) {
-            createIrohTransport(activeConfig)
+            createIrohTransport(activeConfig, runtime)
         } else {
             // No Iroh host behind this backend: canvases stay on this device, and say so.
             com.letta.mobile.desktop.canvas.DesktopCanvasHostSync.client.detach()
-            if (shouldAttachLocalNode(activeConfig)) localNodeTransport(chatScope, canvasSessions) else null
+            if (shouldAttachLocalNode(activeConfig)) localNodeTransport(runtime.chatScope, runtime.canvasSessions) else null
         }
     }
     DesktopTransportLifecycleEffect(
         DesktopTransportLifecycleRequest(
             transport = irohTransport,
             activeConfig = activeConfig,
-            chatScope = chatScope,
+            chatScope = runtime.chatScope,
             hooks = DesktopTransportLifecycleHooks(
                 onConnect = ::connectIrohTransport,
                 // by4vm.10: close, not disconnect: this instance dies with its config key, so its

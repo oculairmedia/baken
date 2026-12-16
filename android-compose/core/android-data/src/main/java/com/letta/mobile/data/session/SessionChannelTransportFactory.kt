@@ -9,6 +9,7 @@ import com.letta.mobile.data.repository.api.ISettingsRepository
 import com.letta.mobile.data.repository.routedBackendKind
 import com.letta.mobile.data.repository.usesAppServerChannel
 import com.letta.mobile.data.runtime.AgentDefaultsRepository
+import com.letta.mobile.data.runtime.forBackend
 import com.letta.mobile.data.transport.api.IChannelTransport
 import com.letta.mobile.data.transport.api.NoOpChannelTransport
 import com.letta.mobile.data.transport.iroh.IrohChannelTransport
@@ -70,7 +71,7 @@ class SessionChannelTransportFactory @Inject constructor(
                     // the identity a host paired; sealed with a Keystore key.
                     secretKeyStore = com.letta.mobile.data.security.KeystoreIrohIdentityStore.forApp(appContext),
                     externalToolRegistry = externalToolRegistry,
-                    agentDefaults = agentDefaults,
+                    agentDefaults = agentDefaults?.forBackend(activeConfig),
                     notebookStore = notebookStore,
                     // by4vm.50: cadence syncs only on unmetered + (charging or screen on).
                     syncBudget = AndroidSyncBudgetPolicy(appContext),
@@ -96,7 +97,7 @@ class SessionChannelTransportFactory @Inject constructor(
                 val serverUrl = activeConfig?.serverUrl?.trim()?.takeIf { activeConfig.usesAppServerChannel() }
                     ?: return NoOpChannelTransport().also { reportChoice("noop-no-app-server") }
                 reportChoice("direct-ws")
-                directTransport(scope, settingsRepository, agentDefaults = agentDefaults) { _ ->
+                directTransport(scope, settingsRepository, agentDefaults = agentDefaults?.forBackend(activeConfig)) { _ ->
                     openDirectAppServerDial(AppServerWebSocketDial(serverUrl, activeConfig.accessToken), scope)
                 }
             }

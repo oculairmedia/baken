@@ -36,6 +36,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import com.letta.mobile.data.runtime.AgentDefaultsRepository
+import com.letta.mobile.data.runtime.StoredAgentDefaults
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
@@ -135,7 +136,7 @@ internal class IrohDialer(
     }
 
     /**
-     * Binds an authenticated dial's [IrohDialAttachment.client] to the transport's engine and
+     * Binds an authenticated dial's [IrohDialAttachment.clientFor] to the transport's engine and
      * resumes an interrupted session on it. Closing the returned handle
      * interrupts the session again and then releases the dial's resources; turns end only when the
      * transport ends the session ([endSessionTurns]). Tests attach scripted clients here.
@@ -145,7 +146,7 @@ internal class IrohDialer(
         openConnection: (suspend (alpn: ByteArray) -> Connection)? = null,
         closeResources: suspend (reason: String) -> Unit = {},
     ): IrohConnectionHandle {
-        val client = attachment.client
+        val client = attachment.clientFor(agentDefaults)
         val engine = transportEngine.engine(attachment.config.clientVersion)
         val bound = transportEngine.startDial(client) { router ->
             // letta-mobile-by4vm.50: per dial, since event_seq is the dial's.
@@ -378,7 +379,15 @@ internal class IrohDialer(
 internal class IrohDialAttachment(
     val config: IrohConnectConfig,
     val ticket: String,
-    val client: AppServerClient,
+    private val client: AppServerClient,
     val serverCapabilities: Set<String>?,
     val transport: IrohAppServerTransport? = null,
-)
+) : AppServerClient by client {
+    /** A redial can switch the target while get_cwd_map is suspended. Check the actual dial on the send side. */
+    fun clientFor(defaults: AgentDefaultsRepository?): AppServerClient =
+        if (defaults == null || (defaults as? StoredAgentDefaults)?.matchesDial(ticket) == true) client else this
+
+    /** Only a dial that cannot use the configured host's defaults goes through this wrapper. */
+    override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) =
+        client.runtimeStart(if (command.cwd == null) command else command.copy(cwd = null))
+}
