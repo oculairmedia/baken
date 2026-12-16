@@ -1,6 +1,8 @@
 package com.letta.mobile.data.repository.iroh
 
 import com.letta.mobile.data.model.Agent
+import com.letta.mobile.data.model.asVisibleAgents
+import com.letta.mobile.data.model.visibleInLists
 import com.letta.mobile.data.model.AgentCreateParams
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.AgentSummary
@@ -71,7 +73,7 @@ class IrohAgentRepository(
             }
     }
 
-    override val agents: StateFlow<List<Agent>> = agentsFlow
+    override val agents: StateFlow<List<Agent>> = agentsFlow.asVisibleAgents()
     override val isRefreshing: StateFlow<Boolean> = refreshingFlow
     override val refreshError: StateFlow<Throwable?> = refreshErrorFlow
 
@@ -114,7 +116,7 @@ class IrohAgentRepository(
 
     override suspend fun listAgentSummaries(): List<AgentSummary> {
         refreshAgentsIfStale(DEFAULT_REFRESH_MAX_AGE_MS)
-        return agentsFlow.value.map { AgentSummary(id = it.id, name = it.name, description = it.description) }
+        return agentsFlow.value.visibleInLists().map { AgentSummary(id = it.id, name = it.name, description = it.description) }
     }
 
     override suspend fun refreshAgentsIfStale(maxAgeMs: Long): Boolean {

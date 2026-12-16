@@ -8,6 +8,8 @@ import com.letta.mobile.data.local.ConversationRefreshEntity
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.AgentRuntimeBinding
 import com.letta.mobile.data.model.Conversation
+import com.letta.mobile.data.model.isHiddenFromLists
+import com.letta.mobile.data.model.visibleInLists
 import com.letta.mobile.data.model.ConversationCreateParams
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.ConversationUpdateParams
@@ -112,7 +114,7 @@ open class ConversationRepository(
 
     override fun getConversations(agentId: AgentId): Flow<List<Conversation>> {
         return conversationDao.get().observeForAgent(agentId.value).map { rows ->
-            rows.map { it.toConversation() }.also { conversations ->
+            rows.map { it.toConversation() }.visibleInLists().also { conversations ->
                 updateMemoryCache(agentId, conversations)
             }
         }
@@ -149,7 +151,7 @@ open class ConversationRepository(
             )
         }
         val refreshedAt = System.currentTimeMillis()
-        writeAgentConversations(agentId, conversations, refreshedAt)
+        writeAgentConversations(agentId, conversations.visibleInLists(), refreshedAt)
     }
 
     override fun getCachedConversations(agentId: AgentId): List<Conversation> = _conversationsByAgent.value[agentId] ?: emptyList()
@@ -167,7 +169,7 @@ open class ConversationRepository(
         if (irohSource?.shouldUseIroh() != true) {
             return@withLock emptyList()
         }
-        irohSource.listConversationsForAgent(agentId, limit)
+        irohSource.listConversationsForAgent(agentId, limit).visibleInLists()
     }
 
     override fun hasFreshConversations(agentId: AgentId, maxAgeMs: Long): Boolean {
@@ -319,6 +321,8 @@ open class ConversationRepository(
     }
 
     private suspend fun upsertCachedConversation(conversation: Conversation, markAgentFresh: Boolean = false) {
+        // A hidden conversation opened by id is returned to the caller but never enters the list cache.
+        if (conversation.isHiddenFromLists) return
         conversationDao.get().upsert(ConversationEntity.fromConversation(conversation))
         val current = snapshotForAgent(conversation.agentId)
         val updated = listOf(conversation) + current.filterNot { it.id == conversation.id }

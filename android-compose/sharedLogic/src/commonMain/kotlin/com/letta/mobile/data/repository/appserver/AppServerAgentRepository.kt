@@ -1,6 +1,8 @@
 package com.letta.mobile.data.repository.appserver
 
 import com.letta.mobile.data.model.Agent
+import com.letta.mobile.data.model.asVisibleAgents
+import com.letta.mobile.data.model.visibleInLists
 import com.letta.mobile.data.model.AgentCreateParams
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.AgentImportParams
@@ -30,7 +32,7 @@ class AppServerAgentRepository(
     private val refreshMutex = Mutex()
     private var lastRefreshMs = 0L
 
-    override val agents: StateFlow<List<Agent>> = agentsFlow
+    override val agents: StateFlow<List<Agent>> = agentsFlow.asVisibleAgents()
     override val isRefreshing: StateFlow<Boolean> = refreshingFlow
     override val refreshError: StateFlow<Throwable?> = refreshErrorFlow
 
@@ -73,7 +75,7 @@ class AppServerAgentRepository(
 
     override suspend fun listAgentSummaries(): List<AgentSummary> {
         refreshAgentsIfStale(DEFAULT_REFRESH_MAX_AGE_MS)
-        return agentsFlow.value.map { AgentSummary(it.id, it.name, it.description) }
+        return agentsFlow.value.visibleInLists().map { AgentSummary(it.id, it.name, it.description) }
     }
 
     override fun getCachedAgent(id: AgentId): Agent? = agentsFlow.value.firstOrNull { it.id == id }

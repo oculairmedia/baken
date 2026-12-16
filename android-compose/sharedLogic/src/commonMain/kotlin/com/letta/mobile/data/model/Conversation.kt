@@ -25,6 +25,9 @@ data class Conversation(
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("last_message_at") val lastMessageAt: String? = null,
     val archived: Boolean? = null,
+    // letta-mobile-fxoew.6: server-side `hidden: true` marks background (subagent) conversations;
+    // list surfaces drop them via [visibleInLists]. Absent = visible.
+    val hidden: Boolean? = null,
     @SerialName("archived_at") val archivedAt: String? = null,
     @SerialName("in_context_message_ids") val inContextMessageIds: List<String> = emptyList(),
     @SerialName("isolated_block_ids") val isolatedBlockIds: List<String> = emptyList(),

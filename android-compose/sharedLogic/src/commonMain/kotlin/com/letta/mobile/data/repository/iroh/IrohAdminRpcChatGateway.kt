@@ -1,5 +1,6 @@
 package com.letta.mobile.data.repository.iroh
 
+import com.letta.mobile.data.model.visibleInLists
 import com.letta.mobile.data.chat.runtime.ApprovalSubmittingGateway
 import com.letta.mobile.data.chat.runtime.ChatGateway
 import com.letta.mobile.data.chat.runtime.ChatGatewayExtras
@@ -150,6 +151,7 @@ class IrohAdminRpcChatGateway(
             .also { conversations ->
                 conversations.forEach { agentIdByConversation[it.id] = it.agentId }
             }
+            .visibleInLists()
     }
 
     override suspend fun listConversationsForAgent(
@@ -184,6 +186,7 @@ class IrohAdminRpcChatGateway(
                 .also { conversations ->
                     conversations.forEach { agentIdByConversation[it.id] = it.agentId }
                 }
+                .visibleInLists()
         }.getOrElse { emptyList() }
     }
 

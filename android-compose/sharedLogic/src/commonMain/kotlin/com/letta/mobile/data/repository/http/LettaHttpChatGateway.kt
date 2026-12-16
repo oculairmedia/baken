@@ -1,5 +1,6 @@
 package com.letta.mobile.data.repository.http
 
+import com.letta.mobile.data.model.visibleInLists
 import com.letta.mobile.data.chat.runtime.ChatGateway
 import com.letta.mobile.data.chat.runtime.ChatGatewayExtras
 import com.letta.mobile.data.chat.runtime.ConversationSummaryUpdate
@@ -78,7 +79,7 @@ open class LettaHttpChatGateway(
             archiveStatus?.let { parameter("archive_status", it) }
         }
         response.requireSuccess()
-        return response.body()
+        return response.body<List<Conversation>>().visibleInLists()
     }
 
     override suspend fun getConversation(conversationId: String): Conversation {

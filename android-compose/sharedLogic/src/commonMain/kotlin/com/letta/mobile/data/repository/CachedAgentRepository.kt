@@ -5,6 +5,8 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.AgentCreateParams
 import com.letta.mobile.data.model.AgentRuntimeBinding
 import com.letta.mobile.data.model.AgentSummary
+import com.letta.mobile.data.model.asVisibleAgents
+import com.letta.mobile.data.model.visibleInLists
 import com.letta.mobile.data.model.AgentUpdateParams
 import com.letta.mobile.data.model.ContextWindowOverview
 import com.letta.mobile.data.model.ConversationId
@@ -56,7 +58,7 @@ open class CachedAgentRepository(
     private val irohAgentSource: AgentIrohSource? = null,
 ) : IAgentRepository, BackendScopedCache {
     private val _agents = MutableStateFlow<List<Agent>>(emptyList())
-    override val agents: StateFlow<List<Agent>> = _agents.asStateFlow()
+    override val agents: StateFlow<List<Agent>> = _agents.asVisibleAgents()
     private val _isRefreshing = MutableStateFlow(false)
     override val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
     private val _refreshError = MutableStateFlow<Throwable?>(null)
@@ -118,6 +120,7 @@ open class CachedAgentRepository(
         }
         if (irohAgentSource?.shouldUseIroh() == true) {
             return irohAgentSource.listAgents()
+                .visibleInLists()
                 .distinctBy { it.id }
                 .map { AgentSummary(id = it.id, name = it.name, description = it.description) }
         }

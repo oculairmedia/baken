@@ -1,5 +1,6 @@
 package com.letta.mobile.data.repository.appserver
 
+import com.letta.mobile.data.model.visibleInLists
 import com.letta.mobile.data.controller.node.iroh.withDefaultContextWindow
 import com.letta.mobile.data.model.Agent
 import com.letta.mobile.data.model.AgentCreateParams
@@ -36,6 +37,7 @@ class AppServerLocalAdminGateway(
         )
         return Payload(response.success, response.error, response.conversations)
             .decodeList(Operation.ConversationList, Conversation.serializer())
+            .visibleInLists()
     }
 
     suspend fun getConversation(conversationId: String): Conversation {
