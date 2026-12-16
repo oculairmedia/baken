@@ -1,5 +1,6 @@
 package com.letta.mobile.data.repository
 
+import com.letta.mobile.data.repository.modelcontrol.followHost
 import com.letta.mobile.data.backend.RemoteRoute
 import com.letta.mobile.data.backend.SessionRoute
 import com.letta.mobile.data.model.Agent
@@ -69,6 +70,31 @@ class ConversationInvalidationTest {
         runCurrent()
         assertEquals(setOf(a, b), remote.requests.toSet())
         assertEquals(2, remote.requests.size)
+    }
+
+    @Test
+    fun anotherClientsSwitchRefreshesTheModelChipThroughTheRealCache() = runTest {
+        val remote = Backend(listOf(row("a").copy(model = "provider/model-x")))
+        val repository = CachedAllConversationsRepository(
+            roster = { roster }, remote = RemoteRoute.Absent(SessionRoute.CONVERSATIONS), repositoryScope = backgroundScope,
+            irohConversationListSource = remote.source(), transport = remote,
+        )
+        val selections = com.letta.mobile.data.repository.modelcontrol.ConversationModelSelections()
+        backgroundScope.launch { selections.followHost(repository.conversations) }
+        runCurrent()
+        repository.refresh()
+        runCurrent()
+        assertEquals("provider/model-x", selections["a"])
+        remote.rows = listOf(row("a").copy(model = "provider/model-y"))
+        remote.events.emit(push("a"))
+        runCurrent()
+        assertEquals("provider/model-y", selections["a"])
+        // B's own unconfirmed pick must not mask a subsequent switch on A.
+        selections.record("a", "provider/model-z")
+        remote.rows = listOf(row("a").copy(model = "provider/model-next"))
+        remote.events.emit(push("a"))
+        runCurrent()
+        assertEquals("provider/model-next", selections["a"])
     }
 
     @Test

@@ -24,17 +24,18 @@ import kotlinx.serialization.json.put
  * `provider.*` lives in [ProviderAdminHandlers].
  */
 object ModelAdminHandlers {
+    /** Registers model routes with the host's existing coalesced change publishers. */
     fun register(
         router: AdminRpcRouter,
-        nativeClient: AppServerClient? = null,
+        tiers: NativeReadTiers = NativeReadTiers(),
         exposure: ModelExposureStore = InMemoryModelExposureStore(),
     ) {
-        router.register("model.list") { params -> listModels(nativeClient, exposure, params) }
-        router.register("model.update") { params -> updateModel(nativeClient, params) }
+        router.register("model.list") { params -> listModels(tiers.nativeClient, exposure, params) }
+        router.register("model.update") { params -> updateModel(tiers, params) }
         router.register("model.exposure.get") { exposureState(exposure.decisions()) }
         router.register("model.exposure.set") { params -> setExposure(exposure, params) }
         router.register("model.list.embedding") { NativeAdminCatalogs.embeddingModelCatalog() }
-        ProviderAdminHandlers.register(router, nativeClient)
+        ProviderAdminHandlers.register(router, tiers.nativeClient)
     }
 
     private suspend fun listModels(
@@ -58,12 +59,20 @@ object ModelAdminHandlers {
         }
     }
 
-    private suspend fun updateModel(nativeClient: AppServerClient?, params: JsonObject?): JsonObject {
+    private suspend fun updateModel(tiers: NativeReadTiers, params: JsonObject?): JsonObject {
         val command = ModelUpdateParams.toCommand(params, NativeAdmin.requestId())
-        return NativeAdmin.require(nativeClient, NativeAdminOp.ModelUpdate) { c ->
+        return NativeAdmin.require(tiers.nativeClient, NativeAdminOp.ModelUpdate) { c ->
             val response = c.updateModel(command)
             ModelControlTelemetry.modelUpdated(command, response.success, response.appliedTo)
             if (!response.success) adminError(response.error ?: "update_model failed")
+            if (response.appliedTo != "agent") {
+                tiers.conversationChanges?.notify(
+                    command.runtime.conversationId, command.runtime.agentId, ConversationChangeKind.Updated,
+                )
+            }
+            if (response.appliedTo != "conversation") {
+                command.runtime.agentId?.let { tiers.agentChanges?.notify(it, AgentChangeKind.Updated) }
+            }
             buildJsonObject {
                 put("agent_id", command.runtime.agentId)
                 put("conversation_id", command.runtime.conversationId)

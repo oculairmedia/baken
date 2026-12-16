@@ -6,6 +6,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -18,6 +20,46 @@ import kotlinx.serialization.json.put
 
 /** letta-mobile-w4q4p: model.update, model.list exposure filtering, model.exposure.*. */
 class ModelControlHandlersTest {
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun successfulSwitchesPushOnlyTheAppliedScopeAndFailuresPushNothing() = runTest {
+        for (applied in listOf("conversation", "agent", null, "unknown")) {
+            for (success in listOf(true, false)) {
+                val conversations = mutableListOf<String>()
+                val agents = mutableListOf<String>()
+                val conversationChanges = ConversationChangeNotifier(backgroundScope, windowMs = 1)
+                    .also { it.attach { frame -> conversations += frame } }
+                val agentChanges = AgentChangeNotifier(backgroundScope, windowMs = 1)
+                    .also { it.attach { frame -> agents += frame } }
+                val router = AdminRpcRegistry.buildRouter(
+                    native = AdminRpcNativeSources(nativeClient = FakeProviderModelClient(updateSucceeds = success, appliedTo = applied)),
+                    notifications = AdminRpcNotifications(agentChanges = agentChanges, conversationChanges = conversationChanges),
+                )
+                router.dispatch("r", "model.update", scope {
+                    put("model_handle", "lmstudio/minimax-m3")
+                    if (applied == "agent") put("conversation_id", com.letta.mobile.data.model.IdFormats.DEFAULT_CONVERSATION_ID)
+                })
+                advanceTimeBy(2)
+                runCurrent()
+                assertEquals(if (success && applied != "agent") 1 else 0, conversations.size, "scope=$applied success=$success")
+                assertEquals(if (success && applied != "conversation") 1 else 0, agents.size, "scope=$applied success=$success")
+                conversations.forEach { frame ->
+                    val decoded = kotlinx.serialization.json.Json.parseToJsonElement(frame).jsonObject
+                    assertEquals("conversation_updated", decoded.string("type"))
+                    assertEquals("conv-1", decoded.string("conversation_id"))
+                    assertEquals("agent-1", decoded.string("agent_id"))
+                    assertEquals("updated", decoded.string("reason"))
+                }
+                agents.forEach { frame ->
+                    val decoded = kotlinx.serialization.json.Json.parseToJsonElement(frame).jsonObject
+                    assertEquals("agent_updated", decoded.string("type"))
+                    assertEquals("agent-1", decoded.string("agent_id"))
+                    assertEquals("updated", decoded.string("reason"))
+                }
+            }
+        }
+    }
+
     @Test
     fun modelUpdateTargetsTheConversationScopeAndForwardsTheHandle() = runTest {
         val client = FakeProviderModelClient()
@@ -36,7 +78,7 @@ class ModelControlHandlersTest {
     @Test
     fun modelUpdateMapsExplicitNullEffortToRestoreDefault() = runTest {
         val client = FakeProviderModelClient()
-        val params = scope { put("reasoning_effort", JsonNull) }
+        val params = scope { put("model_handle", "lmstudio/minimax-m3"); put("reasoning_effort", JsonNull) }
 
         router(client).dispatch("r", "model.update", params)
 
@@ -124,7 +166,7 @@ class ModelControlHandlersTest {
     private fun router(
         client: FakeProviderModelClient?,
         exposure: ModelExposureStore = InMemoryModelExposureStore(),
-    ): AdminRpcRouter = AdminRpcRouter().also { ModelAdminHandlers.register(it, client, exposure) }
+    ): AdminRpcRouter = AdminRpcRouter().also { ModelAdminHandlers.register(it, NativeReadTiers(nativeClient = client), exposure) }
 
     private fun JsonObject.string(key: String): String = getValue(key).jsonPrimitive.content
 }
