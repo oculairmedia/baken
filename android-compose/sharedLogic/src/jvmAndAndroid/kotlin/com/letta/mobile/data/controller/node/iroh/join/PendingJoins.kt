@@ -96,13 +96,16 @@ class PendingJoins(
         return request.start(approver)
     }
 
+    /** The original inbound channel and its absolute admission deadline travel together. */
+    internal class Inbound(val channel: JoinChannel, val deadlineMs: Long)
+
     internal suspend fun admitInbound(
         request: JoinRequest,
         approver: Approver,
-        channel: JoinChannel,
-        deadlineMs: Long,
+        inbound: Inbound,
         onTerminal: suspend () -> Unit = {},
     ): Started {
+        val channel = inbound.channel
         if (channel.remote != request.browser) {
             channel.close()
             refuse(JoinRefusalCode.UNREACHABLE)
@@ -110,7 +113,7 @@ class PendingJoins(
         // Nearby approval requires an explicit intersection even for an administrator.
         // Keep the full reviewed identity in the coordinator for authorization rechecks.
         val limited = approver.copy(capabilities = approver.capabilities - IrohPeerCapabilities.ADMIN_FULL)
-        return request.start(limited, deadlineMs, onTerminal, channel)
+        return request.start(limited, inbound.deadlineMs, onTerminal, channel)
     }
 
     private suspend fun JoinRequest.start(

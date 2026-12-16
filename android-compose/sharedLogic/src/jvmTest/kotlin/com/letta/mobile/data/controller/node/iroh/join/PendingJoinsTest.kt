@@ -292,7 +292,8 @@ class PendingJoinsTest {
         }
         joins = PendingJoins(dialer, host.pairing, hostId, backgroundScope, { nowMs })
 
-        val first = joins.admitInbound(JoinFixtures.request, admin, inbound, nowMs + JoinPolicy.PENDING_TTL_SEC * 1_000)
+        val admission = PendingJoins.Inbound(inbound, nowMs + JoinPolicy.PENDING_TTL_SEC * 1_000)
+        val first = joins.admitInbound(JoinFixtures.request, admin, admission)
         val otherStarted = second.await()
         assertEquals(PendingJoins.MAX_PER_APPROVER, joins.waiting)
         val extra = link(fresh(JoinFixtures.browser, 2))
@@ -388,7 +389,8 @@ class PendingJoinsTest {
         // A nearby administrator with no explicit desktop grant must also keep that peer unchanged.
         val inbound = host.network.dialer(JoinFixtures.host).dial(JoinFixtures.browser)
         val next = JoinFixtures.request.copy(nonce = JoinFixtures.otherNonce)
-        val nearby = host.joins.admitInbound(next, admin, inbound, nowMs + JoinPolicy.PENDING_TTL_SEC * 1_000)
+        val admission = PendingJoins.Inbound(inbound, nowMs + JoinPolicy.PENDING_TTL_SEC * 1_000)
+        val nearby = host.joins.admitInbound(next, admin, admission)
         assertEquals(peer, host.joins.confirm(nearby.pendingId, admin.nodeId, JoinAccess.DESKTOP))
     }
 
