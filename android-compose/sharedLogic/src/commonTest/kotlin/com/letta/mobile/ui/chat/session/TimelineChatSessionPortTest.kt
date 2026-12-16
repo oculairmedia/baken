@@ -1,5 +1,7 @@
 package com.letta.mobile.ui.chat.session
 
+import com.letta.mobile.data.chat.exchanges.AgentExchangeState
+import com.letta.mobile.data.chat.exchanges.AgentExchangeTimelineProjection
 import com.letta.mobile.data.chat.runtime.ChatRunInterrupter
 import com.letta.mobile.data.chat.send.ConversationSendQueue
 import com.letta.mobile.data.chat.send.QueueConversationId
@@ -44,6 +46,27 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimelineChatSessionPortTest {
     private val target = TimelineChatTarget(agentId = "agent-1", agentName = "Nora", conversationId = "conv-1")
+
+    @Test
+    fun bindsLiveAgentExchangesIntoUiState() = runTest {
+        val exchanges = MutableStateFlow<List<AgentExchangeTimelineProjection>>(emptyList())
+        val options = TimelineChatSessionOptions(agentExchanges = exchanges)
+        val port = TimelineChatSessionPort(FakeTimelineChatSession(), target, backgroundScope, options)
+        backgroundScope.launch { port.uiState.collect {} }
+        exchanges.value = listOf(
+            AgentExchangeTimelineProjection(
+                exchangeId = "ax-1",
+                originTaskId = "task-1",
+                sender = AgentId("agent-1"),
+                recipient = AgentId("agent-2"),
+                state = AgentExchangeState.Working,
+                rounds = emptyList(),
+                authorizedConversation = ConversationId("conv-2"),
+            ),
+        )
+        runCurrent()
+        assertEquals(listOf("ax-1"), port.uiState.value.agentExchanges.map { it.exchangeId })
+    }
 
     @Test
     fun loadsTheConversationAndNamesItsAgent() = runTest {

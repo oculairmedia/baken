@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import com.letta.mobile.data.chat.exchanges.AgentExchangeTimelineProjection
 import com.letta.mobile.data.chat.projection.ChatRenderItem
 import com.letta.mobile.data.media.UiMediaAttachment
 import com.letta.mobile.data.model.UiMessage
@@ -29,6 +30,9 @@ internal class TimelineRowContexts(
     private val streaming: ChatRowContext?,
     /** The conversation's newest message; the row holding it gets [ChatRowContext.newestMessageId]. */
     private val newestMessageId: String? = null,
+    /** Immutable exchange projections rendered as dedicated timeline rows. */
+    val exchangeRows: List<AgentExchangeTimelineProjection> = emptyList(),
+    val openExchangeConversation: ((String, String) -> Unit)? = null,
 ) {
     private val newest: ChatRowContext? = newestMessageId?.let { base.copy(newestMessageId = it) }
     private val streamingNewest: ChatRowContext? = newestMessageId?.let { streaming?.copy(newestMessageId = it) }
@@ -39,7 +43,7 @@ internal class TimelineRowContexts(
      * own, so a settled run's header never lingers over a newer prompt.
      */
     fun withNewest(id: String?): TimelineRowContexts =
-        if (id == newestMessageId) this else TimelineRowContexts(base, streaming, id)
+        if (id == newestMessageId) this else TimelineRowContexts(base, streaming, id, exchangeRows, openExchangeConversation)
 
     fun forItem(item: ChatRenderItem): ChatRowContext {
         val holdsNewest = newestMessageId != null && item.containsMessageId(newestMessageId)
@@ -85,6 +89,7 @@ internal fun rememberRowContexts(
     capabilities: ChatSurfaceCapabilities,
     appearance: ChatSurfaceAppearance,
     fontScale: Float,
+    openExchangeConversation: ((String, String) -> Unit)? = null,
 ): TimelineRowContexts {
     val itemState = state.toChatRenderItemState()
     val streamingId = streamingMessageIdOf(state)
@@ -99,6 +104,8 @@ internal fun rememberRowContexts(
         appearance.displayOptions,
         capabilities,
         fontScale,
+        state.agentExchanges,
+        openExchangeConversation,
     ) {
         val base = ChatRowContext(
             itemState = itemState,
@@ -109,7 +116,13 @@ internal fun rememberRowContexts(
             fontScale = fontScale,
             displayOptions = appearance.displayOptions,
         )
-        TimelineRowContexts(base, streamingId?.let { base.copy(streamingMessageId = it) }, newestId)
+        TimelineRowContexts(
+            base,
+            streamingId?.let { base.copy(streamingMessageId = it) },
+            newestId,
+            state.agentExchanges.distinctBy(AgentExchangeTimelineProjection::exchangeId),
+            openExchangeConversation,
+        )
     }
 }
 

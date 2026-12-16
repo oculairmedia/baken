@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh
 
+import com.letta.mobile.data.controller.node.iroh.feed.FeedJournalStore
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.RunId
@@ -122,7 +123,7 @@ internal class ServerStartedTurnRelay(
         val run = delta.runOrNull()
         val current = open[key] ?: run {
             if (host.clientOwns(ConversationId(key.conversationId), run)) return
-            openTurn(key, received.connectionGeneration)
+            openTurn(key, received.connectionGeneration, delta.clientMessageId())
         }
         seenAtMs[key] = nowMs()
         gates[key]?.decide(received.boundaryInput())
@@ -198,9 +199,14 @@ internal class ServerStartedTurnRelay(
         return run != null && run in runs[key].orEmpty()
     }
 
-    private fun openTurn(runtime: AppServerRuntimeScope, generation: Long?): NodeTurn {
+    private fun openTurn(runtime: AppServerRuntimeScope, generation: Long?, clientMessageId: String?): NodeTurn {
         val turnId = "turn-${UUID.randomUUID()}"
-        val writer = host.journal.openTurn(AgentId(runtime.agentId), ConversationId(runtime.conversationId), turnId)
+        val writer = (host.journal as? FeedJournalStore)?.openServerStartedTurn(
+            AgentId(runtime.agentId),
+            ConversationId(runtime.conversationId),
+            turnId,
+            clientMessageId,
+        ) ?: host.journal.openTurn(AgentId(runtime.agentId), ConversationId(runtime.conversationId), turnId)
         val fanout = ConversationTurnFanout(
             conversationId = runtime.conversationId,
             runtime = runtime,
@@ -209,7 +215,7 @@ internal class ServerStartedTurnRelay(
             trackInitiatorFrame = writer::append,
             turnId = turnId,
         )
-        val opened = NodeTurn(runtime.conversationId, clientMessageId = null, fanout, writer) {}
+        val opened = NodeTurn(runtime.conversationId, clientMessageId, fanout, writer) {}
         open[runtime] = opened
         gates[runtime] = TurnBoundaryGate()
         seenAtMs[runtime] = nowMs()
@@ -248,6 +254,9 @@ internal class ServerStartedTurnRelay(
 
 private fun JsonObject.runOrNull(): RunId? =
     (this["run_id"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let(::RunId)
+
+private fun JsonObject.clientMessageId(): String? =
+    (this["client_message_id"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
 
 /** The run a delta of the parent agent names; a child agent's delta (its own runs) names none, so it never speaks for the turn. */
 private fun AppServerInboundFrame.StreamDelta.parentRunOrNull(): RunId? =

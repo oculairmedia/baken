@@ -138,6 +138,7 @@ internal class VoiceCallJournal(
         var text: String? = null
         var interrupted = false
         var done = false
+        var heardKnown = false
     }
 
     private val started = now()
@@ -161,7 +162,8 @@ internal class VoiceCallJournal(
             BackendEventType.REPLY_DONE -> event.itemId?.let { reply(it, event) }?.let { replyDone(it, event) }
             BackendEventType.ITEM_TRUNCATED -> replies[event.itemId]?.let { reply ->
                 reply.interrupted = true
-                event.text?.let { reply.text = it }
+                reply.heardKnown = true
+                reply.text = event.text?.takeIf { it.isNotBlank() }
             }
             else -> Unit
         }
@@ -198,11 +200,15 @@ internal class VoiceCallJournal(
     private fun replyDone(reply: Turn, event: BackendEvent) {
         reply.done = true
         if (event.status != ResponseStatus.COMPLETED) reply.interrupted = true
-        if (reply.text == null) event.text?.let { reply.text = it }
+        if (reply.text == null && (!reply.interrupted || !reply.heardKnown)) event.text?.let { reply.text = it }
     }
 
     private fun lineOf(turn: Turn): VoiceCallLine? {
-        val words = oneLine(turn.text ?: turn.streamed.toString()).takeIf { it.isNotEmpty() } ?: return null
+        val source = when {
+            turn.interrupted -> turn.text
+            else -> turn.text ?: turn.streamed.toString()
+        }
+        val words = oneLine(source.orEmpty()).takeIf { it.isNotEmpty() } ?: return null
         return VoiceCallLine(turn.speaker, turn.atMs, words, interrupted = turn.interrupted || !turn.done)
     }
 

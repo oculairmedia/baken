@@ -1,8 +1,11 @@
 package com.letta.mobile.feature.chat.screen
 
 import androidx.paging.PagingData
+import com.letta.mobile.data.chat.exchanges.AgentExchangeTimelineProjection
 import com.letta.mobile.data.chat.projection.ChatRenderItem
+import com.letta.mobile.data.timeline.CanonicalTimelinePresentation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 
@@ -67,8 +70,15 @@ class ChatPagingPresentation(
      * letta-mobile-bglj6.1: the canonical presentation this one adapts, when it has one. The
      * shared chat page reads it directly instead of this Android paging adapter.
      */
-    val canonical: com.letta.mobile.data.timeline.CanonicalTimelinePresentation? = null,
+    val canonical: CanonicalTimelinePresentation? = null,
 ) {
+    /** Exchanges from the same canonical feed source as [live], without another subscription. */
+    val agentExchanges: StateFlow<List<AgentExchangeTimelineProjection>>
+        get() = canonical?.agentExchanges ?: EmptyAgentExchanges
+
+    private companion object {
+        val EmptyAgentExchanges = MutableStateFlow<List<AgentExchangeTimelineProjection>>(emptyList())
+    }
     /** Session-owned turn; presentation disposal must never clear or retire it. */
     var activeTurnCoordinator: com.letta.mobile.data.presence.ActiveTurnCoordinator? = null
     /** Exact-turn abort supplied by the same captured session, returning transport acceptance. */

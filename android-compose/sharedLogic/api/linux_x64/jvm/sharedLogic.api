@@ -15789,6 +15789,381 @@ public final class com/letta/mobile/data/chat/display/TranscriptMarkdown {
 	public final fun fileName (Ljava/lang/String;)Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire {
+	public static final field Companion Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId ()Ljava/lang/String;
+	public final fun getConversationId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire {
+	public static final field Companion Lcom/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire$Companion;
+	public fun <init> (Ljava/lang/String;Z)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun copy (Ljava/lang/String;Z)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire;Ljava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAuthorized ()Z
+	public final fun getConversationId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeEventWire {
+	public static final field Companion Lcom/letta/mobile/data/chat/exchanges/AgentExchangeEventWire$Companion;
+	public fun <init> (JLcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (JLcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()J
+	public final fun component2 ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (JLcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeEventWire;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/exchanges/AgentExchangeEventWire;JLcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeEventWire;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAt ()Ljava/lang/String;
+	public final fun getEvidence ()Ljava/lang/String;
+	public final fun getSequence ()J
+	public final fun getState ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/chat/exchanges/AgentExchangeEventWire$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/exchanges/AgentExchangeEventWire$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeEventWire;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeEventWire;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeEventWire$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire {
+	public static final field Companion Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire$Companion;
+	public fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;
+	public final fun copy (Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire;Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChatTaskId ()Ljava/lang/String;
+	public final fun getSender ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire {
+	public static final field Companion Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire$Companion;
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessage ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeProjectionKt {
+	public static final field AGENT_EXCHANGE_WIRE_VERSION I
+	public static final fun toTimelineProjectionOrNull (Lcom/letta/mobile/data/chat/exchanges/AgentExchangeWire;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeTimelineProjection;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangePublicReply {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-zqmzO_A ()Ljava/lang/String;
+	public final fun component2-zqmzO_A ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;
+	public final fun copy-3dfV8EQ (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangePublicReply;
+	public static synthetic fun copy-3dfV8EQ$default (Lcom/letta/mobile/data/chat/exchanges/AgentExchangePublicReply;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangePublicReply;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getRecipient-zqmzO_A ()Ljava/lang/String;
+	public final fun getSender-zqmzO_A ()Ljava/lang/String;
+	public final fun getState ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire {
+	public static final field Companion Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire$Companion;
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire {
+	public static final field Companion Lcom/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire$Companion;
+	public fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;
+	public final fun copy (Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire;Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getSender ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeAddressWire;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeRound {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangePublicReply;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangePublicReply;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangePublicReply;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangePublicReply;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRound;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRound;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangePublicReply;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRound;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getOutgoingMessage ()Ljava/lang/String;
+	public final fun getReply ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangePublicReply;
+	public final fun getRoundId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeRoundWire {
+	public static final field Companion Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRoundWire$Companion;
+	public fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;Ljava/util/List;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;Ljava/util/List;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire;
+	public final fun component3 ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire;
+	public final fun copy (Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;Ljava/util/List;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRoundWire;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRoundWire;Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;Ljava/util/List;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRoundWire;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEvents ()Ljava/util/List;
+	public final fun getOutgoing ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOutgoingWire;
+	public final fun getReply ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeReplyWire;
+	public final fun getRoundId ()Ljava/lang/String;
+	public final fun getState ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/chat/exchanges/AgentExchangeRoundWire$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRoundWire$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRoundWire;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRoundWire;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeRoundWire$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeState : java/lang/Enum {
+	public static final field Failed Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;
+	public static final field Queued Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;
+	public static final field Received Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;
+	public static final field Replied Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;
+	public static final field Sent Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;
+	public static final field Working Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;
+	public static fun values ()[Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeStateWire : java/lang/Enum {
+	public static final field Companion Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire$Companion;
+	public static final field Failed Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;
+	public static final field Queued Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;
+	public static final field Received Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;
+	public static final field Replied Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;
+	public static final field Sent Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;
+	public static final field Working Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;
+	public static fun values ()[Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeStateWire$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeTimelineProjection {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3-zqmzO_A ()Ljava/lang/String;
+	public final fun component4-zqmzO_A ()Ljava/lang/String;
+	public final fun component5 ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;
+	public final fun component6 ()Ljava/util/List;
+	public final fun component7-hsG4S5c ()Ljava/lang/String;
+	public final fun copy-wl1rzcQ (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;Ljava/util/List;Ljava/lang/String;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeTimelineProjection;
+	public static synthetic fun copy-wl1rzcQ$default (Lcom/letta/mobile/data/chat/exchanges/AgentExchangeTimelineProjection;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeTimelineProjection;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAuthorizedConversation-hsG4S5c ()Ljava/lang/String;
+	public final fun getExchangeId ()Ljava/lang/String;
+	public final fun getOriginTaskId ()Ljava/lang/String;
+	public final fun getRecipient-zqmzO_A ()Ljava/lang/String;
+	public final fun getRounds ()Ljava/util/List;
+	public final fun getSender-zqmzO_A ()Ljava/lang/String;
+	public final fun getState ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeState;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeWire {
+	public static final field Companion Lcom/letta/mobile/data/chat/exchanges/AgentExchangeWire$Companion;
+	public fun <init> (ILjava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;Ljava/util/List;)V
+	public final fun component1 ()I
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire;
+	public final fun component4 ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire;
+	public final fun component5 ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire;
+	public final fun component6 ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;
+	public final fun component7 ()Ljava/util/List;
+	public final fun copy (ILjava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;Ljava/util/List;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeWire;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/exchanges/AgentExchangeWire;ILjava/lang/String;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeWire;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDestination ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeDestinationWire;
+	public final fun getExchangeId ()Ljava/lang/String;
+	public final fun getOrigin ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeOriginWire;
+	public final fun getRecipient ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeRecipientWire;
+	public final fun getRounds ()Ljava/util/List;
+	public final fun getState ()Lcom/letta/mobile/data/chat/exchanges/AgentExchangeStateWire;
+	public final fun getVersion ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/chat/exchanges/AgentExchangeWire$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/exchanges/AgentExchangeWire$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeWire;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/chat/exchanges/AgentExchangeWire;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeWire$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/chat/exchanges/AgentExchangeWireCodec {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/exchanges/AgentExchangeWireCodec;
+	public final fun decodeOrNull (Ljava/lang/String;)Lcom/letta/mobile/data/chat/exchanges/AgentExchangeWire;
+}
+
 public final class com/letta/mobile/data/chat/layout/ChatViews {
 	public static final field INSTANCE Lcom/letta/mobile/data/chat/layout/ChatViews;
 	public final fun getCOMPOSER-p0dNODo ()Ljava/lang/String;
@@ -16301,6 +16676,11 @@ public final class com/letta/mobile/data/chat/projection/ToolTimelineState : jav
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/chat/projection/ToolTimelineState;
 	public static fun values ()[Lcom/letta/mobile/data/chat/projection/ToolTimelineState;
+}
+
+public final class com/letta/mobile/data/chat/projection/VoiceCallAcknowledgementsKt {
+	public static final fun endsWithVoiceCallAcknowledgement (Ljava/util/List;)Z
+	public static final fun withoutVoiceCallAcknowledgements (Ljava/util/List;)Ljava/util/List;
 }
 
 public final class com/letta/mobile/data/chat/projection/meridian/MeridianCommandCall {
@@ -18599,6 +18979,132 @@ public final class com/letta/mobile/data/chat/tools/steps/ToolStepExpansions {
 }
 
 public final class com/letta/mobile/data/chat/tools/steps/ToolStepExpansions$Companion {
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallAcknowledgement {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallAcknowledgement;
+	public static final field MAX_CHARS I
+	public final fun hiddenIndices (Ljava/util/List;ZLkotlin/jvm/functions/Function1;)Ljava/util/Set;
+	public static synthetic fun hiddenIndices$default (Lcom/letta/mobile/data/chat/voicecall/VoiceCallAcknowledgement;Ljava/util/List;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/util/Set;
+	public final fun isBare (Ljava/lang/String;)Z
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallJournalEntry {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallJournalEntry;
+	public final fun looksLikeEntry (Ljava/lang/String;)Z
+	public final fun parse (Ljava/lang/String;)Lcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallLine {
+	public fun <init> (Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;JLjava/lang/String;Z)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;JLjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;
+	public final fun component2 ()J
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Z
+	public final fun copy (Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;JLjava/lang/String;Z)Lcom/letta/mobile/data/chat/voicecall/VoiceCallLine;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/voicecall/VoiceCallLine;Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;JLjava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/chat/voicecall/VoiceCallLine;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAtMs ()J
+	public final fun getCutOff ()Z
+	public final fun getSpeaker ()Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallRecord {
+	public fun <init> (Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;Ljava/util/List;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lkotlin/time/Instant;
+	public final fun component3 ()Lkotlin/time/Instant;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Z
+	public final fun copy (Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;Ljava/util/List;Z)Lcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/time/Instant;Ljava/util/List;ZILjava/lang/Object;)Lcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCallId ()Ljava/lang/String;
+	public final fun getDurationMs ()J
+	public final fun getEndedAt ()Lkotlin/time/Instant;
+	public final fun getLines ()Ljava/util/List;
+	public final fun getStartOmitted ()Z
+	public final fun getStartedAt ()Lkotlin/time/Instant;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallSpeaker : java/lang/Enum {
+	public static final field USER Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;
+	public static final field VOICE Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;
+	public static fun values ()[Lcom/letta/mobile/data/chat/voicecall/VoiceCallSpeaker;
+}
+
+public abstract interface class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Action : com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Action;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Entry : com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Entry;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Neutral : com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Neutral;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Prompt : com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Prompt;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Reply : com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Reply;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Reply;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Reply;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Thought : com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Thought;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Undecoded : com/letta/mobile/data/chat/voicecall/VoiceCallTurnRow {
+	public static final field INSTANCE Lcom/letta/mobile/data/chat/voicecall/VoiceCallTurnRow$Undecoded;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/chat/voicecall/filing/VoiceCallFilings {
+	public fun <init> ()V
+	public synthetic fun <init> (JLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JLkotlin/jvm/functions/Function0;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun consume-LfPRSJk (Ljava/lang/String;)Z
+	public final fun follow (Lkotlinx/coroutines/flow/Flow;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun observe-1iDlvEA (Ljava/lang/String;Ljava/util/List;)V
 }
 
 public final class com/letta/mobile/data/clientstore/BackgroundPushPreferences {
@@ -37697,8 +38203,8 @@ public final class com/letta/mobile/data/model/UiGeneratedComponent {
 }
 
 public final class com/letta/mobile/data/model/UiMessage {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;Z)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;ZLcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;ZLcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()Z
 	public final fun component11 ()Z
@@ -37714,6 +38220,7 @@ public final class com/letta/mobile/data/model/UiMessage {
 	public final fun component20 ()Lcom/letta/mobile/data/messaging/AgentMessageProvenance;
 	public final fun component21 ()Ljava/util/List;
 	public final fun component22 ()Z
+	public final fun component23 ()Lcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component5 ()Ljava/lang/String;
@@ -37721,8 +38228,8 @@ public final class com/letta/mobile/data/model/UiMessage {
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()Ljava/lang/String;
 	public final fun component9 ()Z
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;Z)Lcom/letta/mobile/data/model/UiMessage;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/model/UiMessage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;ZILjava/lang/Object;)Lcom/letta/mobile/data/model/UiMessage;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;ZLcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;)Lcom/letta/mobile/data/model/UiMessage;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/model/UiMessage;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZZZLjava/lang/Long;Ljava/util/List;Lcom/letta/mobile/data/model/UiGeneratedComponent;Lcom/letta/mobile/data/model/UiApprovalRequest;Lcom/letta/mobile/data/model/UiApprovalResponse;Lcom/letta/mobile/data/model/UiSubagentNotification;Ljava/util/List;Lcom/letta/mobile/data/messaging/AgentMessageProvenance;Ljava/util/List;ZLcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;ILjava/lang/Object;)Lcom/letta/mobile/data/model/UiMessage;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgentId ()Ljava/lang/String;
 	public final fun getAgentMessageProvenance ()Lcom/letta/mobile/data/messaging/AgentMessageProvenance;
@@ -37741,6 +38248,7 @@ public final class com/letta/mobile/data/model/UiMessage {
 	public final fun getSubagentNotification ()Lcom/letta/mobile/data/model/UiSubagentNotification;
 	public final fun getTimestamp ()Ljava/lang/String;
 	public final fun getToolCalls ()Ljava/util/List;
+	public final fun getVoiceCall ()Lcom/letta/mobile/data/chat/voicecall/VoiceCallRecord;
 	public fun hashCode ()I
 	public final fun isCompaction ()Z
 	public final fun isError ()Z
@@ -41742,16 +42250,19 @@ public final class com/letta/mobile/data/notify/AttentionEvent$ApprovalNeeded : 
 }
 
 public final class com/letta/mobile/data/notify/AttentionEvent$TurnDone : com/letta/mobile/data/notify/AttentionEvent {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/notify/AttentionEvent$TurnDone;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/notify/AttentionEvent$TurnDone;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/notify/AttentionEvent$TurnDone;
+	public final fun component4 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)Lcom/letta/mobile/data/notify/AttentionEvent$TurnDone;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/notify/AttentionEvent$TurnDone;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/notify/AttentionEvent$TurnDone;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getAgentId ()Ljava/lang/String;
 	public fun getConversationId ()Ljava/lang/String;
 	public fun getDedupKey ()Ljava/lang/String;
+	public final fun getFilesVoiceCall ()Z
 	public final fun getTurnKey ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -41804,6 +42315,7 @@ public final class com/letta/mobile/data/notify/AttentionSuppression : java/lang
 	public static final field Attended Lcom/letta/mobile/data/notify/AttentionSuppression;
 	public static final field Duplicate Lcom/letta/mobile/data/notify/AttentionSuppression;
 	public static final field Muted Lcom/letta/mobile/data/notify/AttentionSuppression;
+	public static final field VoiceCallFiled Lcom/letta/mobile/data/notify/AttentionSuppression;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/notify/AttentionSuppression;
 	public static fun values ()[Lcom/letta/mobile/data/notify/AttentionSuppression;
@@ -41838,6 +42350,39 @@ public final class com/letta/mobile/data/notify/StoredAttentionPrefs : com/letta
 }
 
 public final class com/letta/mobile/data/notify/StoredAttentionPrefs$Companion {
+}
+
+public abstract interface class com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable {
+}
+
+public final class com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$Found : com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable {
+	public fun <init> (Lcom/letta/mobile/data/repository/ConversationInspectorMessage;)V
+	public final fun component1 ()Lcom/letta/mobile/data/repository/ConversationInspectorMessage;
+	public final fun copy (Lcom/letta/mobile/data/repository/ConversationInspectorMessage;)Lcom/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$Found;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$Found;Lcom/letta/mobile/data/repository/ConversationInspectorMessage;ILjava/lang/Object;)Lcom/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$Found;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessage ()Lcom/letta/mobile/data/repository/ConversationInspectorMessage;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$None : com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable {
+	public static final field INSTANCE Lcom/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$None;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$VoiceCallFiled : com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable {
+	public static final field INSTANCE Lcom/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable$VoiceCallFiled;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/notify/heartbeat/HeartbeatNotifiables {
+	public static final field INSTANCE Lcom/letta/mobile/data/notify/heartbeat/HeartbeatNotifiables;
+	public final fun pick (Ljava/util/List;)Lcom/letta/mobile/data/notify/heartbeat/HeartbeatNotifiable;
 }
 
 public final class com/letta/mobile/data/objectverbs/ObjectFacets {
@@ -88249,52 +88794,54 @@ public final class com/letta/mobile/ui/chat/render/ChatUiModelsKt {
 
 public final class com/letta/mobile/ui/chat/render/ChatUiState {
 	public fun <init> ()V
-	public fun <init> (Lcom/letta/mobile/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/chat/projection/ChatMessageListChange;ZZZLcom/letta/mobile/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lcom/letta/mobile/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lcom/letta/mobile/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lcom/letta/mobile/ui/chat/render/ChatTransport;Lcom/letta/mobile/ui/chat/render/GoalStatusUi;ZZLcom/letta/mobile/data/chat/send/ConversationSendQueue;Z)V
-	public synthetic fun <init> (Lcom/letta/mobile/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/chat/projection/ChatMessageListChange;ZZZLcom/letta/mobile/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lcom/letta/mobile/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lcom/letta/mobile/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lcom/letta/mobile/ui/chat/render/ChatTransport;Lcom/letta/mobile/ui/chat/render/GoalStatusUi;ZZLcom/letta/mobile/data/chat/send/ConversationSendQueue;ZIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/chat/projection/ChatMessageListChange;ZZZLcom/letta/mobile/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lcom/letta/mobile/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lcom/letta/mobile/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lcom/letta/mobile/ui/chat/render/ChatTransport;Lcom/letta/mobile/ui/chat/render/GoalStatusUi;ZZLcom/letta/mobile/data/chat/send/ConversationSendQueue;Z)V
+	public synthetic fun <init> (Lcom/letta/mobile/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/chat/projection/ChatMessageListChange;ZZZLcom/letta/mobile/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lcom/letta/mobile/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lcom/letta/mobile/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lcom/letta/mobile/ui/chat/render/ChatTransport;Lcom/letta/mobile/ui/chat/render/GoalStatusUi;ZZLcom/letta/mobile/data/chat/send/ConversationSendQueue;ZIILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/ui/chat/render/ConversationState;
-	public final fun component10 ()Lkotlinx/collections/immutable/ImmutableList;
-	public final fun component11 ()Ljava/lang/String;
+	public final fun component10 ()Z
+	public final fun component11 ()Lkotlinx/collections/immutable/ImmutableList;
 	public final fun component12 ()Ljava/lang/String;
 	public final fun component13 ()Ljava/lang/String;
-	public final fun component14 ()Ljava/lang/Integer;
+	public final fun component14 ()Ljava/lang/String;
 	public final fun component15 ()Ljava/lang/Integer;
 	public final fun component16 ()Ljava/lang/Integer;
-	public final fun component17 ()Ljava/lang/String;
-	public final fun component18 ()Lkotlinx/collections/immutable/ImmutableSet;
+	public final fun component17 ()Ljava/lang/Integer;
+	public final fun component18 ()Ljava/lang/String;
 	public final fun component19 ()Lkotlinx/collections/immutable/ImmutableSet;
 	public final fun component2 ()Lkotlinx/collections/immutable/ImmutableList;
 	public final fun component20 ()Lkotlinx/collections/immutable/ImmutableSet;
-	public final fun component21 ()Lcom/letta/mobile/ui/chat/render/ContextWindowUiState;
-	public final fun component22 ()Ljava/lang/String;
-	public final fun component23 ()Z
+	public final fun component21 ()Lkotlinx/collections/immutable/ImmutableSet;
+	public final fun component22 ()Lcom/letta/mobile/ui/chat/render/ContextWindowUiState;
+	public final fun component23 ()Ljava/lang/String;
 	public final fun component24 ()Z
-	public final fun component25 ()Lkotlinx/collections/immutable/ImmutableList;
-	public final fun component26 ()Lcom/letta/mobile/data/search/MessageSearchSelection;
-	public final fun component27 ()Lkotlinx/collections/immutable/ImmutableMap;
+	public final fun component25 ()Z
+	public final fun component26 ()Lkotlinx/collections/immutable/ImmutableList;
+	public final fun component27 ()Lcom/letta/mobile/data/search/MessageSearchSelection;
 	public final fun component28 ()Lkotlinx/collections/immutable/ImmutableMap;
-	public final fun component29 ()Lcom/letta/mobile/ui/chat/render/A2uiActionSnackbarUi;
-	public final fun component3 ()Lcom/letta/mobile/data/chat/projection/ChatMessageListChange;
-	public final fun component30 ()Ljava/lang/String;
-	public final fun component31 ()Lcom/letta/mobile/ui/chat/render/ChatTransport;
-	public final fun component32 ()Lcom/letta/mobile/ui/chat/render/GoalStatusUi;
-	public final fun component33 ()Z
+	public final fun component29 ()Lkotlinx/collections/immutable/ImmutableMap;
+	public final fun component3 ()Lkotlinx/collections/immutable/ImmutableList;
+	public final fun component30 ()Lcom/letta/mobile/ui/chat/render/A2uiActionSnackbarUi;
+	public final fun component31 ()Ljava/lang/String;
+	public final fun component32 ()Lcom/letta/mobile/ui/chat/render/ChatTransport;
+	public final fun component33 ()Lcom/letta/mobile/ui/chat/render/GoalStatusUi;
 	public final fun component34 ()Z
-	public final fun component35 ()Lcom/letta/mobile/data/chat/send/ConversationSendQueue;
-	public final fun component36 ()Z
-	public final fun component4 ()Z
+	public final fun component35 ()Z
+	public final fun component36 ()Lcom/letta/mobile/data/chat/send/ConversationSendQueue;
+	public final fun component37 ()Z
+	public final fun component4 ()Lcom/letta/mobile/data/chat/projection/ChatMessageListChange;
 	public final fun component5 ()Z
 	public final fun component6 ()Z
-	public final fun component7 ()Lcom/letta/mobile/data/presence/RunPhase;
-	public final fun component8 ()Z
+	public final fun component7 ()Z
+	public final fun component8 ()Lcom/letta/mobile/data/presence/RunPhase;
 	public final fun component9 ()Z
-	public final fun copy (Lcom/letta/mobile/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/chat/projection/ChatMessageListChange;ZZZLcom/letta/mobile/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lcom/letta/mobile/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lcom/letta/mobile/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lcom/letta/mobile/ui/chat/render/ChatTransport;Lcom/letta/mobile/ui/chat/render/GoalStatusUi;ZZLcom/letta/mobile/data/chat/send/ConversationSendQueue;Z)Lcom/letta/mobile/ui/chat/render/ChatUiState;
-	public static synthetic fun copy$default (Lcom/letta/mobile/ui/chat/render/ChatUiState;Lcom/letta/mobile/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/chat/projection/ChatMessageListChange;ZZZLcom/letta/mobile/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lcom/letta/mobile/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lcom/letta/mobile/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lcom/letta/mobile/ui/chat/render/ChatTransport;Lcom/letta/mobile/ui/chat/render/GoalStatusUi;ZZLcom/letta/mobile/data/chat/send/ConversationSendQueue;ZIILjava/lang/Object;)Lcom/letta/mobile/ui/chat/render/ChatUiState;
+	public final fun copy (Lcom/letta/mobile/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/chat/projection/ChatMessageListChange;ZZZLcom/letta/mobile/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lcom/letta/mobile/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lcom/letta/mobile/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lcom/letta/mobile/ui/chat/render/ChatTransport;Lcom/letta/mobile/ui/chat/render/GoalStatusUi;ZZLcom/letta/mobile/data/chat/send/ConversationSendQueue;Z)Lcom/letta/mobile/ui/chat/render/ChatUiState;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/chat/render/ChatUiState;Lcom/letta/mobile/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/chat/projection/ChatMessageListChange;ZZZLcom/letta/mobile/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lcom/letta/mobile/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lcom/letta/mobile/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lcom/letta/mobile/ui/chat/render/ChatTransport;Lcom/letta/mobile/ui/chat/render/GoalStatusUi;ZZLcom/letta/mobile/data/chat/send/ConversationSendQueue;ZIILjava/lang/Object;)Lcom/letta/mobile/ui/chat/render/ChatUiState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getA2uiActionSnackbar ()Lcom/letta/mobile/ui/chat/render/A2uiActionSnackbarUi;
 	public final fun getA2uiResolvedActionCounters ()Lkotlinx/collections/immutable/ImmutableMap;
 	public final fun getA2uiSurfaces ()Lkotlinx/collections/immutable/ImmutableMap;
 	public final fun getA2uiThinkingDelayMessage ()Ljava/lang/String;
 	public final fun getActiveApprovalRequestId ()Ljava/lang/String;
+	public final fun getAgentExchanges ()Lkotlinx/collections/immutable/ImmutableList;
 	public final fun getAgentId ()Ljava/lang/String;
 	public final fun getAgentName ()Ljava/lang/String;
 	public final fun getCollapsedRunIds ()Lkotlinx/collections/immutable/ImmutableSet;
@@ -89373,10 +89920,11 @@ public final class com/letta/mobile/ui/chat/session/ChatSurfaceCapabilities$Comp
 
 public final class com/letta/mobile/ui/chat/session/ChatSurfaceHost {
 	public fun <init> ()V
-	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/repository/modelcontrol/ModelPickerBinding;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/repository/modelcontrol/ModelPickerBinding;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/repository/modelcontrol/ModelPickerBinding;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/repository/modelcontrol/ModelPickerBinding;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lkotlin/jvm/functions/Function0;
 	public final fun component10 ()Lkotlin/jvm/functions/Function0;
+	public final fun component11 ()Lkotlin/jvm/functions/Function2;
 	public final fun component2 ()Lkotlin/jvm/functions/Function1;
 	public final fun component3 ()Lkotlin/jvm/functions/Function1;
 	public final fun component4 ()Lkotlin/jvm/functions/Function1;
@@ -89385,8 +89933,8 @@ public final class com/letta/mobile/ui/chat/session/ChatSurfaceHost {
 	public final fun component7 ()Lkotlin/jvm/functions/Function0;
 	public final fun component8 ()Lkotlin/jvm/functions/Function0;
 	public final fun component9 ()Lkotlin/jvm/functions/Function0;
-	public final fun copy (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/repository/modelcontrol/ModelPickerBinding;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Lcom/letta/mobile/ui/chat/session/ChatSurfaceHost;
-	public static synthetic fun copy$default (Lcom/letta/mobile/ui/chat/session/ChatSurfaceHost;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/repository/modelcontrol/ModelPickerBinding;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/letta/mobile/ui/chat/session/ChatSurfaceHost;
+	public final fun copy (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/repository/modelcontrol/ModelPickerBinding;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;)Lcom/letta/mobile/ui/chat/session/ChatSurfaceHost;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/chat/session/ChatSurfaceHost;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;Lcom/letta/mobile/data/repository/modelcontrol/ModelPickerBinding;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lcom/letta/mobile/ui/chat/session/ChatSurfaceHost;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getEditAgent ()Lkotlin/jvm/functions/Function0;
 	public final fun getModelPicker ()Lcom/letta/mobile/data/repository/modelcontrol/ModelPickerBinding;
@@ -89394,6 +89942,7 @@ public final class com/letta/mobile/ui/chat/session/ChatSurfaceHost {
 	public final fun getOpenAgentPane ()Lkotlin/jvm/functions/Function0;
 	public final fun getOpenAgentSwitcher ()Lkotlin/jvm/functions/Function0;
 	public final fun getOpenCanvas ()Lkotlin/jvm/functions/Function0;
+	public final fun getOpenExchangeConversation ()Lkotlin/jvm/functions/Function2;
 	public final fun getOpenSubagent ()Lkotlin/jvm/functions/Function3;
 	public final fun getPickWorkingDirectory ()Lkotlin/jvm/functions/Function0;
 	public final fun getResolveAgentName ()Lkotlin/jvm/functions/Function1;

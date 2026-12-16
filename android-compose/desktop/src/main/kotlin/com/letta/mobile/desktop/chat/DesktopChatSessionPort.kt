@@ -39,6 +39,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.runningFold
@@ -154,6 +156,7 @@ internal class DesktopChatSessionPort(
         sendQueue = ConversationSendQueue(),
         local = localTimeline.value,
         approvals = if (controller.isSelectionCurrent()) controller.approvals.currentHostApprovals() else TimelineHostApprovals(),
+        agentExchanges = controller.canonicalPresentation.value?.agentExchanges?.value.orEmpty(),
     )
 
     private fun timelineInputs(): Flow<DesktopChatTimelineInputs> = combine(
@@ -161,13 +164,17 @@ internal class DesktopChatSessionPort(
         controller.replyPresence,
         controller.activeTurnStates,
         controller.sendQueue.queue,
-        combine(localTimeline, controller.approvals.hostApprovals(), ::Pair),
-    ) { surface, presence, turns, queue, (local, approvals) ->
+        combine(
+            localTimeline,
+            controller.approvals.hostApprovals(),
+            controller.canonicalPresentation.flatMapLatest { it?.agentExchanges ?: flowOf(emptyList()) },
+        ) { local, approvals, exchanges -> Triple(local, approvals, exchanges) },
+    ) { surface, presence, turns, queue, (local, approvals, exchanges) ->
         val cancelling = surface.selectedConversationId.takeIf { turns[it]?.phase == ActiveTurnPhase.Cancelling }
         if (controller.workspaceOwner != null && !controller.isSelectionCurrent()) {
             DesktopChatTimelineInputs(surface, ChatStreamingPresence(false, false), null, ConversationSendQueue(), local,
                 TimelineHostApprovals())
-        } else DesktopChatTimelineInputs(surface, presence, cancelling, queue, local, approvals)
+        } else DesktopChatTimelineInputs(surface, presence, cancelling, queue, local, approvals, exchanges)
     }.onEach { inputs ->
         // Once the error is gone (a send cleared it), the same message later is a new error.
         localTimeline.update { it.forgetAcknowledgedOnceCleared(inputs.surface.errorMessage) }

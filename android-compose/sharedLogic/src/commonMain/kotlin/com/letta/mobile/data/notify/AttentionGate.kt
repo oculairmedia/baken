@@ -27,6 +27,9 @@ enum class AttentionSuppression {
 
     /** The person is already looking at the conversation. */
     Attended,
+
+    /** The turn only filed a live voice call ([AttentionEvent.TurnDone.filesVoiceCall]): nothing to announce. */
+    VoiceCallFiled,
 }
 
 sealed interface AttentionDecision {
@@ -60,6 +63,7 @@ class AttentionGate(
     }
 
     private fun suppressionFor(event: AttentionEvent, current: AttentionPrefs): AttentionSuppression? = when {
+        event is AttentionEvent.TurnDone && event.filesVoiceCall -> AttentionSuppression.VoiceCallFiled
         event is AttentionEvent.ApprovalNeeded && !current.approvalNotificationsEnabled -> AttentionSuppression.ApprovalsDisabled
         current.isMuted(event.agentId) -> AttentionSuppression.Muted
         focus.isAttending(event.conversationId) -> AttentionSuppression.Attended

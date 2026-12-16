@@ -82,8 +82,10 @@ internal fun ChatMessageRow(
 ) {
     // letta-mobile-zxk2n.5: a row the chat options hide (a paged row the list cannot drop) draws nothing.
     if (context.displayOptions.hides(message)) return
+    val voiceCall = message.voiceCall
     when {
         message.isCompaction -> CompactionDividerRow(message.content)
+        voiceCall != null -> VoiceCallRow(voiceCall)
         isUserRole(message.role) && message.subagentNotification == null ->
             UserPromptRow(message, context, callbacks, PromptGrouping.of(position))
         message.isReasoning && message.subagentNotification == null -> ReasoningRow(message, context, callbacks)

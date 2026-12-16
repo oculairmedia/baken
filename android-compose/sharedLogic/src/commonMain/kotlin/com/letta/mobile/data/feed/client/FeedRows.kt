@@ -1,5 +1,8 @@
 package com.letta.mobile.data.feed.client
 
+import com.letta.mobile.data.chat.exchanges.AgentExchangeTimelineProjection
+import com.letta.mobile.data.chat.exchanges.AgentExchangeWireCodec
+import com.letta.mobile.data.chat.exchanges.toTimelineProjectionOrNull
 import com.letta.mobile.data.chat.projection.CanvasArtifactReceipts
 import com.letta.mobile.data.chat.projection.ChatDisplayMode
 import com.letta.mobile.data.chat.projection.ChatRenderItem
@@ -52,6 +55,7 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
 
     /** Approvals left pending by a non-terminal close, oldest first, at most [MAX_CARRIED_APPROVALS]. */
     private val carriedApprovals = LinkedHashSet<String>()
+    private val exchangesById = LinkedHashMap<String, AgentExchangeTimelineProjection>()
 
     /** Turns tracked as open (their `turn_closed` not yet seen). */
     val openTurnCount: Int get() = toolCallsByTurn.size
@@ -65,14 +69,28 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
         pointerEntries = 0
         toolCallsByTurn.clear()
         carriedApprovals.clear()
+        exchangesById.clear()
     }
 
+    /** Frozen origin exchanges now held in journal order. */
+    fun exchanges(): List<AgentExchangeTimelineProjection> = exchangesById.values.toList()
+
     /** Folds [entry] into the rows and returns the messages it carried (for a consumer that ingests them itself). */
-    fun apply(entry: FeedDelta): List<LettaMessage> {
-        if (entry.kind == ConversationFeedWire.KIND_TURN_CLOSED) settleClosedTurn(entry.turn, entry.payload.endedTheTurn())
-        if (entry.kind != ConversationFeedWire.KIND_STREAM_DELTA) return emptyList()
-        val payload = entry.payload
-        if (payload == null) {
+    fun apply(entry: FeedDelta): List<LettaMessage> = when (entry.kind) {
+        ConversationFeedWire.KIND_AGENT_EXCHANGE_V1 -> {
+            applyExchange(entry)
+            emptyList()
+        }
+        ConversationFeedWire.KIND_TURN_CLOSED -> {
+            settleClosedTurn(entry.turn, entry.payload.endedTheTurn())
+            emptyList()
+        }
+        ConversationFeedWire.KIND_STREAM_DELTA -> applyStreamDelta(entry)
+        else -> emptyList()
+    }
+
+    private fun applyStreamDelta(entry: FeedDelta): List<LettaMessage> {
+        val payload = entry.payload ?: run {
             pointerEntries += 1
             return emptyList()
         }
@@ -138,6 +156,24 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
         val approvals = mutableSetOf<String>()
 
         fun all(): Set<String> = plain + approvals
+    }
+
+    private fun applyExchange(entry: FeedDelta) {
+        val exchange = entry.payload?.let { AgentExchangeWireCodec.decodeOrNull(it.toString()) }
+            ?.takeIf { it.origin.sender.agentId == agent.value && it.origin.sender.conversationId == conversationId }
+            ?.toTimelineProjectionOrNull() ?: return
+        val previous = exchangesById[exchange.exchangeId]
+        exchangesById[exchange.exchangeId] = if (previous == null) exchange else {
+            val incomingById = exchange.rounds.associateBy { it.roundId }
+            val rounds = previous.rounds.map { existing ->
+                if (existing.reply != null) existing else incomingById[existing.roundId] ?: existing
+            } + exchange.rounds.filter { incoming -> previous.rounds.none { it.roundId == incoming.roundId } }
+            exchange.copy(
+                state = previous.state.takeIf { previous.rounds.isNotEmpty() && previous.rounds.all { it.reply != null } }
+                    ?: exchange.state,
+                rounds = rounds,
+            )
+        }
     }
 
     private fun messagesOf(entry: FeedDelta, payload: JsonObject): List<LettaMessage> = RuntimeEventServerFrameMapper.map(

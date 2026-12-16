@@ -21,6 +21,15 @@ import kotlin.test.assertTrue
 class SubagentDualViewOpenersTest {
     private val holder = SubagentDualViewHolder()
 
+    @Test
+    fun exchangeOpensTheExactAuthorizedRecipientThreadWithoutRosterLookup() {
+        val open = assertNotNull(host(emptyList()).openExchangeConversation)
+        open("agent-recipient", "conv-exchange")
+        val active = assertNotNull(holder.state.active)
+        assertEquals("agent-recipient", active.agentId.value)
+        assertEquals("conv-exchange", active.conversationId?.value)
+    }
+
     private fun host(entries: List<SubagentEntry>): ChatSurfaceHost =
         ChatSurfaceHost().withSubagentDualView(holder) { entries }
 

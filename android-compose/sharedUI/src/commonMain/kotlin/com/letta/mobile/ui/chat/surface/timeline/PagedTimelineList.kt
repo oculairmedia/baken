@@ -30,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import com.letta.mobile.ui.chat.surface.touchStyle
 import com.letta.mobile.ui.chat.surface.timeline.rows.TimelineRenderProbe
+import com.letta.mobile.ui.chat.exchanges.AgentExchangeRow
+import com.letta.mobile.ui.chat.exchanges.AgentExchangeRowTags
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -211,7 +213,7 @@ private fun rememberPagedListFollow(
     val newestKey = remember(rows.identity) { rows.key(rows.leading) }
     val newestIsUserPrompt = remember(rows.identity) {
         val newest = rows.itemAt(rows.leading)
-        newest is ChatRenderItem.Single && isUserRole(newest.message.role)
+        newest is ChatRenderItem.Single && isUserRole(newest.message.role) && newest.message.voiceCall == null
     }
     val awaitingApproval = remember(rows.identity) {
         rows.itemAt(rows.leading)?.messagesInOrder()?.hasWaitingApproval() == true
@@ -255,6 +257,16 @@ private class PagedRowsScope(
 private fun LazyListScope.pagedRows(scope: PagedRowsScope) {
     val rows = scope.rows
     if (rows.leading > 0) item(key = THINKING_KEY) { ThinkingRow(scope.params.state.messages) }
+    items(
+        count = scope.bindings.contexts.exchangeRows.size,
+        key = { AgentExchangeRowTags.row(scope.bindings.contexts.exchangeRows[it].exchangeId) },
+        contentType = { "agent-exchange" },
+    ) { index ->
+        AgentExchangeRow(
+            exchange = scope.bindings.contexts.exchangeRows[index],
+            onOpenConversation = scope.bindings.contexts.openExchangeConversation,
+        )
+    }
     items(
         count = rows.size - rows.leading,
         key = { rows.key(it + rows.leading) },

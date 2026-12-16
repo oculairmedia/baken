@@ -85,8 +85,22 @@ class FeedTimelineRecompositionTest {
             val ui = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             val coordinator = CanonicalTimelineCoordinator(UiFrameTimelineStore(), noLedger)
             val owner = runBlocking { coordinator.acquire(scope) }
-            val feed = MutableStateFlow<List<ChatRenderItem>?>(listOf(row("a-4", "assistant", "Grow", 6)) + settledRows)
-            val presentation = runBlocking { CanonicalTimelinePresentation.open(coordinator, owner, ui, feed = { feed }) }
+            val feed = MutableStateFlow<List<ChatRenderItem>?>(
+                listOf(row("a-4", "assistant", "Grow", 6)) + settledRows,
+            )
+            val presentation = runBlocking {
+                CanonicalTimelinePresentation.open(
+                    coordinator,
+                    owner,
+                    ui,
+                    feed = {
+                        com.letta.mobile.data.feed.client.FeedPresentation(
+                            feed,
+                            MutableStateFlow(emptyList()),
+                        )
+                    },
+                )
+            }
             RowCompositionCounter().use { counter ->
                 try {
                     show(presentation)

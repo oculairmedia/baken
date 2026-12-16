@@ -43,6 +43,7 @@ fun SubagentDualViewHolder.conversationOpener(entries: () -> List<SubagentEntry>
  */
 fun ChatSurfaceHost.withSubagentDualView(holder: SubagentDualViewHolder, entries: () -> List<SubagentEntry>): ChatSurfaceHost =
     copy(
+        openExchangeConversation = holder.conversationOpener(entries),
         openSubagent = { call, agent, description ->
             if (call.isNotBlank()) {
                 val known = entries()

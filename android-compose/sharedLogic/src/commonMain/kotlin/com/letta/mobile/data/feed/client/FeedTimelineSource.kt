@@ -1,5 +1,6 @@
 package com.letta.mobile.data.feed.client
 
+import com.letta.mobile.data.chat.exchanges.AgentExchangeTimelineProjection
 import com.letta.mobile.data.chat.projection.ChatRenderItem
 import com.letta.mobile.data.feed.wire.ConversationFeedWire
 import com.letta.mobile.data.feed.wire.FeedCursor
@@ -28,8 +29,14 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Builds and starts one conversation's feed rows in the scope it is given; null rows until the first read finished. */
-typealias FeedRowsFactory = (CoroutineScope) -> StateFlow<List<ChatRenderItem>?>
+/** One conversation's feed-backed presentation values, owned by the scope that created them. */
+data class FeedPresentation(
+    val rows: StateFlow<List<ChatRenderItem>?>,
+    val agentExchanges: StateFlow<List<AgentExchangeTimelineProjection>>,
+)
+
+/** Builds and starts one conversation's feed presentation in the scope it is given. */
+typealias FeedRowsFactory = (CoroutineScope) -> FeedPresentation
 
 /** What the feed path did to the list, so the old and the feed path can be compared on a device. */
 data class FeedTimelineMetrics(
@@ -73,6 +80,7 @@ class FeedTimelineSource(
     private val projector = FeedRowProjector(agent, journalConversation)
     private val events = Channel<Event>(EVENT_BUFFER, BufferOverflow.DROP_OLDEST)
     private val mutableRows = MutableStateFlow<List<ChatRenderItem>>(emptyList())
+    private val mutableExchanges = MutableStateFlow<List<AgentExchangeTimelineProjection>>(emptyList())
     private val mutableMetrics = MutableStateFlow(FeedTimelineMetrics())
     private val mutablePresented = MutableStateFlow<List<ChatRenderItem>?>(null)
     private var job: Job? = null
@@ -82,6 +90,9 @@ class FeedTimelineSource(
 
     /** The rows now, newest first, as the chat list takes them. */
     val rows: StateFlow<List<ChatRenderItem>> = mutableRows.asStateFlow()
+
+    /** Origin-scoped exchanges from replay and live feed delivery. */
+    val agentExchanges: StateFlow<List<AgentExchangeTimelineProjection>> = mutableExchanges.asStateFlow()
 
     /** Counters since [start]. */
     val metrics: StateFlow<FeedTimelineMetrics> = mutableMetrics.asStateFlow()
@@ -186,6 +197,8 @@ class FeedTimelineSource(
 
     /** Publishes the rows when they changed, keeping every unchanged row's instance. */
     private fun publish(replaced: Boolean) {
+        val exchanges = projector.exchanges()
+        if (exchanges != mutableExchanges.value) mutableExchanges.value = exchanges
         val previous = mutableRows.value
         val next = projector.items()
         if (next == previous) return
@@ -238,7 +251,11 @@ class FeedTimelineSource(
          * (the presentation then keeps the ledger). Each call of the result starts one source in the scope it is given.
          */
         fun rowsFor(link: FeedLink, agent: AgentId, conversation: ConversationId): FeedRowsFactory? = when {
-            isAvailable(link) -> { scope -> FeedTimelineSource(link, agent, conversation, scope).also { it.start() }.presented }
+            isAvailable(link) -> { scope ->
+                FeedTimelineSource(link, agent, conversation, scope).also { it.start() }.let {
+                    FeedPresentation(it.presented, it.agentExchanges)
+                }
+            }
             else -> null
         }
 

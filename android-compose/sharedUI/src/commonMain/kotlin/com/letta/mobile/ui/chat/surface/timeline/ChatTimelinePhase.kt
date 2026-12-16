@@ -82,4 +82,5 @@ internal fun chatTimelineEmptyPhaseOf(
 }
 
 /** Anything a transcript row or generated surface would draw. */
-private fun ChatUiState.hasRenderableContent(): Boolean = messages.isNotEmpty() || a2uiSurfaces.isNotEmpty()
+private fun ChatUiState.hasRenderableContent(): Boolean =
+    messages.isNotEmpty() || a2uiSurfaces.isNotEmpty() || agentExchanges.isNotEmpty()

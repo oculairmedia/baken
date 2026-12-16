@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.cash.molecule.RecompositionMode.Immediate
 import app.cash.molecule.launchMolecule
+import kotlinx.collections.immutable.toPersistentList
 import com.letta.mobile.data.a2ui.A2uiAction
 import com.letta.mobile.data.attachment.AttachmentLimits
 import com.letta.mobile.data.channel.CurrentConversationTracker
@@ -256,6 +257,7 @@ internal class AdminChatViewModel @Inject constructor(
         val source = chatApprovalController.approvals
         val approvals by androidx.compose.runtime.remember(source) { source.hostApprovals() }.collectAsState(source.currentHostApprovals())
         val binding by activeTurnPresentation.collectAsState()
+        val exchanges by (binding?.agentExchanges ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList())).collectAsState()
         val owner = binding?.activeTurnCoordinator
         val projected = if (owner == null) state else {
             val turn by owner.state.collectAsState()
@@ -268,7 +270,10 @@ internal class AdminChatViewModel @Inject constructor(
         }
         val runs by runRegistry.runs.collectAsState()
         val visibleId = (state.conversationState as? ConversationState.Ready)?.conversationId
-        return projected.copy(runPhase = runs[visibleId]?.phase).withHostApprovals(approvals)
+        return projected.copy(
+            runPhase = runs[visibleId]?.phase,
+            agentExchanges = exchanges.toPersistentList(),
+        ).withHostApprovals(approvals)
     }
 
     private val composerController: ChatComposerController = ChatComposerController(limits = attachmentLimits)

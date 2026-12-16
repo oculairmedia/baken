@@ -35,7 +35,8 @@ internal class GateTarget(
  * whose result goes to the plugin as `tool.result` with `in_reply_to`, after a `tool.progress` ([HOST_LOOKUP_STARTED]) sent the
  * moment its turn starts so the voice says it is looking and waits. One delegation per line: every model call id for a line the
  * host is delegating joins it and is answered once with the host's result (or error), never starting another turn; a repeated
- * joined id is answered no further. A host delegation that fails sends nothing of its own. Without a [judge] every model call
+ * joined id is answered no further. A host delegation refused before it starts sends nothing; one that fails after progress
+ * closes once with a typed host `tool.error` bound to the same user item. Without a [judge] every model call
  * is delegated exactly as before.
  */
 internal class LiveDelegationGate(
@@ -47,6 +48,7 @@ internal class LiveDelegationGate(
     private class Line(val item: String) {
         var model: ToolCallId? = null
         var host: ToolCallId? = null
+        var hostStarted = false
         var hostResult: DelegationResult? = null
 
         /** Model call ids joined to the host's delegation of this line, each answered once with its result. */
@@ -171,7 +173,7 @@ internal class LiveDelegationGate(
      */
     private suspend fun status(id: ToolCallId, phase: DelegationPhase) {
         if (phase == DelegationPhase.CHECKING) {
-            val item = synchronized(lines) { hostLines[id]?.item }
+            val item = synchronized(lines) { hostLines[id]?.also { it.hostStarted = true }?.item }
             if (item != null) {
                 send(BackendEvent(type = BackendEventType.TOOL_PROGRESS, callId = id.value, text = HOST_LOOKUP_STARTED, inReplyTo = item))
             }
@@ -190,6 +192,12 @@ internal class LiveDelegationGate(
                 joined.isNotEmpty() -> joined.map { answer(it, result) }
                 result is DelegationResult.Text -> listOf(
                     BackendEvent(type = BackendEventType.TOOL_RESULT, callId = id.value, text = result.text, inReplyTo = line.item),
+                )
+                line.hostStarted && result is DelegationResult.Failed -> listOf(
+                    BackendEvent(
+                        type = BackendEventType.TOOL_ERROR, callId = id.value,
+                        code = toolError(result.code), inReplyTo = line.item,
+                    ),
                 )
                 else -> emptyList()
             }

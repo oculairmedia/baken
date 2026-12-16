@@ -2,6 +2,7 @@ package com.letta.mobile.ui.chat.session
 
 import com.letta.mobile.data.a2ui.A2uiAction
 import com.letta.mobile.data.attachment.AttachmentLimits
+import com.letta.mobile.data.chat.exchanges.AgentExchangeTimelineProjection
 import com.letta.mobile.data.chat.recompile.ConversationRecompileController
 import com.letta.mobile.data.chat.recompile.RecompileStatus
 import com.letta.mobile.data.chat.runtime.ChatComposerPolicy
@@ -29,6 +30,7 @@ import com.letta.mobile.ui.chat.render.GoalStatusUi
 import com.letta.mobile.ui.chat.render.chatSearchLocalResults
 import com.letta.mobile.ui.chat.render.chatSearchRemoteHits
 import com.letta.mobile.ui.chat.render.mergeChatSearchHits
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -114,6 +116,8 @@ data class TimelineChatSessionOptions(
     val recompile: ConversationRecompileController? = null,
     /** The conversation's live status line; null keeps it hidden. */
     val liveStatus: Flow<RuntimeLiveStatus>? = null,
+    /** Origin-scoped exchanges reduced from the conversation feed. */
+    val agentExchanges: Flow<List<AgentExchangeTimelineProjection>>? = null,
     val attachmentLimits: AttachmentLimits = AttachmentLimits.Default,
     /** Trusted owner for this exact target; null retains the legacy timeline stop lifecycle. */
     val activeTurnCoordinator: ActiveTurnCoordinator? = null,
@@ -185,17 +189,22 @@ class TimelineChatSessionPort(
     ) { cleared, fields -> cleared to fields }
 
     override val uiState: StateFlow<ChatUiState> = combine(
-        presented,
-        pageOverlay,
-        options.sendQueue?.queue ?: flowOf(ConversationSendQueue()),
-        options.activeTurnCoordinator?.state ?: flowOf(null),
-        options.activeTurnCoordinator?.outcome ?: flowOf(null),
-    ) { ui, overlay, queue, turn, outcome ->
+        combine(
+            presented,
+            pageOverlay,
+            options.sendQueue?.queue ?: flowOf(ConversationSendQueue()),
+        ) { ui, overlay, queue -> Triple(ui, overlay, queue) },
+        combine(
+            options.activeTurnCoordinator?.state ?: flowOf(null),
+            options.activeTurnCoordinator?.outcome ?: flowOf(null),
+            options.agentExchanges ?: flowOf(emptyList()),
+        ) { turn, outcome, exchanges -> Triple(turn, outcome, exchanges) },
+    ) { (ui, overlay, queue), (turn, outcome, exchanges) ->
         val projected = when (turn) {
             null -> ui.withRunClearedLocally(overlay.first)
             else -> ui.withActiveTurn(turn, outcome)
         }
-        projected.copy(sendQueue = queue).withPageFields(overlay.second)
+        projected.copy(sendQueue = queue, agentExchanges = exchanges.toPersistentList()).withPageFields(overlay.second)
     }
         .stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), initialUiState())
 

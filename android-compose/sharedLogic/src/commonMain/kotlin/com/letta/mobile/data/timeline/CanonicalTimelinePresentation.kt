@@ -6,11 +6,15 @@ import androidx.paging.map
 import androidx.paging.filter
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.MessageId
+import com.letta.mobile.data.chat.exchanges.AgentExchangeTimelineProjection
 import com.letta.mobile.data.chat.projection.CanvasArtifactReceipts
 import com.letta.mobile.data.chat.projection.ChatRenderItem
 import com.letta.mobile.data.chat.projection.ChatDisplayMode
 import com.letta.mobile.data.chat.projection.TimelineRowAssembly
-import com.letta.mobile.data.chat.projection.buildChatRenderModel
+import com.letta.mobile.data.chat.projection.buildFoldedChatRenderModel
+import com.letta.mobile.data.chat.projection.collapseMonitorEvents
+import com.letta.mobile.data.chat.projection.scopeMessagesToAgent
+import com.letta.mobile.data.chat.projection.voiceCallAcknowledgementIndices
 import com.letta.mobile.data.chat.projection.timelineEventToUiMessage
 import com.letta.mobile.data.chat.projection.parseTimestampEpochMillis
 import com.letta.mobile.data.timeline.handover.HandedOverPrompts
@@ -66,7 +70,12 @@ class CanonicalTimelinePresentation private constructor(
      * presentation draws these and the prompts still being sent, and nothing from the ledger: it pages no history and
      * reconciles nothing (see [CanonicalTimelineCoordinator.reconcileRecentDetailed]).
      */
-    private val feedRows: StateFlow<List<ChatRenderItem>?>? = feed?.invoke(scope)
+    private val feedPresentation = feed?.invoke(scope)
+    private val feedRows: StateFlow<List<ChatRenderItem>?>? = feedPresentation?.rows
+
+    /** Exchanges published by the same scoped feed source as [feedRows]. */
+    val agentExchanges: StateFlow<List<AgentExchangeTimelineProjection>> =
+        feedPresentation?.agentExchanges ?: MutableStateFlow(emptyList())
 
     /** Whether this presentation draws the host feed instead of the ledger. */
     val isFeedBacked: Boolean get() = feedRows != null
@@ -282,13 +291,14 @@ class CanonicalTimelinePresentation private constructor(
         val optimistic = shownPending.filterNot { it.otid in echoedOtids || it.otid in residentState.otids }
             .map { it.toRenderItem(owner.selection.scope.agentId) }
         val activeMessages = projectLiveMessages(publications, events)
-        val active = buildChatRenderModel(
+        // The voice-call acknowledgement rule already ran, once, over each whole turn (projectLiveMessages): running it
+        // again here, on the rows left after resident ones were removed, would judge a turn that lost its tool call as bare.
+        val active = buildFoldedChatRenderModel(
             // A run-less reply settles as its prompt's run (aggregatePreparedRuns); the live render
             // takes the same shape, or the settled row could not take the live row's place and the
             // reply would be drawn twice and then jump at settle (letta-mobile-bglj6.1.12).
-            messages = activeMessages,
+            messages = collapseMonitorEvents(scopeMessagesToAgent(activeMessages, owner.selection.scope.agentId)),
             mode = ChatDisplayMode.Interactive,
-            activeAgentId = owner.selection.scope.agentId,
         // A live run is keyed by its own records, as its settled copy is: never `run-<id>` because the
         // block happens to be the run's only one in this snapshot, a key the settled part of a
         // partly durable run could also compute.
@@ -310,9 +320,11 @@ class CanonicalTimelinePresentation private constructor(
                     receipts[CanvasArtifactReceipts.eventKey(event)].orEmpty(),
                 )?.let { (event.serverId to event.messageType) to it }
             }
-            messages.map { it.second }.withPromptOwnedRunIds().filterIndexed { index, _ ->
-                messages[index].first in activeKeys
-            }
+            // The acknowledgement rule reads the whole turn, the settled journal entry included, before
+            // the overlay keeps only its unsettled rows.
+            val owned = messages.map { it.second }.withPromptOwnedRunIds()
+            val acknowledgements = voiceCallAcknowledgementIndices(owned)
+            owned.filterIndexed { index, _ -> messages[index].first in activeKeys && index !in acknowledgements }
         }
     }
 
@@ -596,8 +608,8 @@ private const val SETTLE_POLLS_PER_QUIET_PERIOD = 5
 /** Longest a changing live list goes unreported to the flight record. */
 private const val LIVE_REPORT_MS = 5_000L
 
-/** A conversation's rows from the host feed, built in the scope given; null until its first read (FeedTimelineSource.rowsFor). */
-typealias TimelineFeedRows = (CoroutineScope) -> StateFlow<List<ChatRenderItem>?>
+/** A conversation's rows and exchanges from the host feed, built in the scope given. */
+typealias TimelineFeedRows = (CoroutineScope) -> com.letta.mobile.data.feed.client.FeedPresentation
 
 /** The feed's history is the feed itself: nothing to page in either direction. */
 private val FEED_HISTORY_COMPLETE = androidx.paging.LoadStates(
