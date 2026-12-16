@@ -42332,6 +42332,124 @@ public final class com/letta/mobile/data/node/info/StoreFormatVersion$Companion 
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class com/letta/mobile/data/node/membership/ConstellationInvite {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-itlHoXQ ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy-ph7yh_U (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/node/membership/ConstellationInvite;
+	public static synthetic fun copy-ph7yh_U$default (Lcom/letta/mobile/data/node/membership/ConstellationInvite;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/node/membership/ConstellationInvite;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAddressText ()Ljava/lang/String;
+	public final fun getConstellation ()Ljava/lang/String;
+	public final fun getNodeId-itlHoXQ ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/membership/ConstellationMember {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-itlHoXQ ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lcom/letta/mobile/data/node/membership/MemberState;
+	public final fun component4 ()Ljava/util/Set;
+	public final fun copy-NGJ_mKM (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;)Lcom/letta/mobile/data/node/membership/ConstellationMember;
+	public static synthetic fun copy-NGJ_mKM$default (Lcom/letta/mobile/data/node/membership/ConstellationMember;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;ILjava/lang/Object;)Lcom/letta/mobile/data/node/membership/ConstellationMember;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCapabilities ()Ljava/util/Set;
+	public final fun getId-itlHoXQ ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getState ()Lcom/letta/mobile/data/node/membership/MemberState;
+	public fun hashCode ()I
+	public final fun isAdmin ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/membership/ConstellationMembersSection {
+	public fun <init> (Lcom/letta/mobile/data/node/membership/ConstellationMembership;Lkotlinx/coroutines/CoroutineScope;)V
+	public final fun getContribution ()Lcom/letta/mobile/data/settings/SettingsContribution;
+	public final fun getModel ()Lkotlinx/coroutines/flow/StateFlow;
+}
+
+public abstract interface class com/letta/mobile/data/node/membership/ConstellationMembership {
+	public abstract fun admit-6xGGm-o (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberRole;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getRoster ()Lkotlinx/coroutines/flow/Flow;
+	public abstract fun invite-IoAF18A (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun readJoiner-Pt6iRDc (Ljava/lang/String;)Ljava/lang/String;
+	public abstract fun revoke-AUNxeQI (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/node/membership/ConstellationRoster {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun canRevoke (Lcom/letta/mobile/data/node/membership/ConstellationMember;)Z
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2-itlHoXQ ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy-ZzAdzGA (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lcom/letta/mobile/data/node/membership/ConstellationRoster;
+	public static synthetic fun copy-ZzAdzGA$default (Lcom/letta/mobile/data/node/membership/ConstellationRoster;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/data/node/membership/ConstellationRoster;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConstellation ()Ljava/lang/String;
+	public final fun getMembers ()Ljava/util/List;
+	public final fun getSelf-itlHoXQ ()Ljava/lang/String;
+	public final fun getSelfIsAdmin ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/membership/CoreConstellationMembership : com/letta/mobile/data/node/membership/ConstellationMembership {
+	public fun <init> (Lcom/letta/mobile/data/node/core/CoreNodeHandle;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/node/core/CoreNodeHandle;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun admit-6xGGm-o (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberRole;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun getRoster ()Lkotlinx/coroutines/flow/Flow;
+	public fun invite-IoAF18A (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun readJoiner-Pt6iRDc (Ljava/lang/String;)Ljava/lang/String;
+	public fun revoke-AUNxeQI (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/node/membership/DesktopMembershipKt {
+	public static final fun memberSections (Lcom/letta/mobile/data/node/core/CoreIdentityProcess;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class com/letta/mobile/data/node/membership/MemberRole : java/lang/Enum {
+	public static final field ALWAYS_ON Lcom/letta/mobile/data/node/membership/MemberRole;
+	public static final field DESKTOP Lcom/letta/mobile/data/node/membership/MemberRole;
+	public static final field PHONE Lcom/letta/mobile/data/node/membership/MemberRole;
+	public static final field READ_ONLY Lcom/letta/mobile/data/node/membership/MemberRole;
+	public final fun getDescription ()Ljava/lang/String;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/node/membership/MemberRole;
+	public static fun values ()[Lcom/letta/mobile/data/node/membership/MemberRole;
+}
+
+public final class com/letta/mobile/data/node/membership/MemberRowKeys {
+	public static final field ADMIT Ljava/lang/String;
+	public static final field INSTANCE Lcom/letta/mobile/data/node/membership/MemberRowKeys;
+	public static final field INVITE Ljava/lang/String;
+	public static final field INVITE_ADDRESS Ljava/lang/String;
+	public static final field INVITE_CONSTELLATION Ljava/lang/String;
+	public static final field INVITE_NODE Ljava/lang/String;
+	public static final field INVITE_QR Ljava/lang/String;
+	public static final field JOINER Ljava/lang/String;
+	public static final field LOADING Ljava/lang/String;
+	public static final field MEMBER Ljava/lang/String;
+	public static final field NAME Ljava/lang/String;
+	public static final field NOT_ADMIN Ljava/lang/String;
+	public static final field REVOKE Ljava/lang/String;
+	public static final field ROLE Ljava/lang/String;
+	public static final field SECTION Ljava/lang/String;
+	public static final field STATUS Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/membership/MemberState : java/lang/Enum {
+	public static final field ACTIVE Lcom/letta/mobile/data/node/membership/MemberState;
+	public static final field REVOKED Lcom/letta/mobile/data/node/membership/MemberState;
+	public static final field ROTATED Lcom/letta/mobile/data/node/membership/MemberState;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/node/membership/MemberState;
+	public static fun values ()[Lcom/letta/mobile/data/node/membership/MemberState;
+}
+
 public final class com/letta/mobile/data/node/placement/AgentPlacement {
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-zqmzO_A ()Ljava/lang/String;
@@ -59887,6 +60005,23 @@ public final class com/letta/mobile/data/settings/SettingsRow$Progress : com/let
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/settings/SettingsRow$Qr : com/letta/mobile/data/settings/SettingsRow {
+	public fun <init> (Ljava/lang/String;ILjava/lang/String;Lkotlin/jvm/functions/Function2;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()I
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Lkotlin/jvm/functions/Function2;
+	public final fun copy (Ljava/lang/String;ILjava/lang/String;Lkotlin/jvm/functions/Function2;)Lcom/letta/mobile/data/settings/SettingsRow$Qr;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/settings/SettingsRow$Qr;Ljava/lang/String;ILjava/lang/String;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lcom/letta/mobile/data/settings/SettingsRow$Qr;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDescription ()Ljava/lang/String;
+	public fun getKey ()Ljava/lang/String;
+	public final fun getSize ()I
+	public fun hashCode ()I
+	public final fun isDark ()Lkotlin/jvm/functions/Function2;
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/settings/SettingsRow$Status : com/letta/mobile/data/settings/SettingsRow {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/settings/SettingsStatus;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/settings/SettingsStatus;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -60779,6 +60914,7 @@ public final class com/letta/mobile/data/shell/layout/ShellViews {
 	public final fun getDOCUMENT-p0dNODo ()Ljava/lang/String;
 	public final fun getHostOwned ()Ljava/util/Set;
 	public final fun getMAILBOX-p0dNODo ()Ljava/lang/String;
+	public final fun getMEMBERS-p0dNODo ()Ljava/lang/String;
 	public final fun getNOTE-p0dNODo ()Ljava/lang/String;
 	public final fun getPAGE-p0dNODo ()Ljava/lang/String;
 	public final fun getSECRET_REQUEST-p0dNODo ()Ljava/lang/String;
@@ -71071,6 +71207,7 @@ public final class com/letta/mobile/data/transport/WsChatBridge {
 	public final fun probeNow ()V
 	public final fun send (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Z)Z
 	public static synthetic fun send$default (Lcom/letta/mobile/data/transport/WsChatBridge;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ZILjava/lang/Object;)Z
+	public final fun steerActiveTurn-iqmQdKE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public abstract interface class com/letta/mobile/data/transport/WsConnectionState {
@@ -71351,6 +71488,34 @@ public final class com/letta/mobile/data/transport/WsTimelineEvent$UsageStatisti
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract interface class com/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome {
+}
+
+public final class com/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Accepted : com/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome {
+	public static final field INSTANCE Lcom/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Accepted;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Rejected : com/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome {
+	public static final field INSTANCE Lcom/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Rejected;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Unknown : com/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Unknown;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Unknown;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/transport/api/ActiveTurnSteeringOutcome$Unknown;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/transport/api/AppServerClientChannel : com/letta/mobile/data/transport/api/CronRpcChannel {
 	public fun <init> (Lcom/letta/mobile/data/transport/appserver/AppServerClient;Lkotlinx/coroutines/CoroutineScope;Ljava/util/Set;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/transport/appserver/AppServerClient;Lkotlinx/coroutines/CoroutineScope;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -71585,6 +71750,7 @@ public abstract interface class com/letta/mobile/data/transport/api/IChannelTran
 	public static synthetic fun sendSubagentList$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;ZJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun sendSubagentTodos (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun sendSubagentTodos$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public fun steerActiveTurn-iqmQdKE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun subscribe (Ljava/lang/String;J)Z
 	public static synthetic fun subscribe$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;JILjava/lang/Object;)Z
 }
@@ -71608,6 +71774,7 @@ public final class com/letta/mobile/data/transport/api/IChannelTransport$Default
 	public static synthetic fun sendCronList$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun sendSubagentList$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;ZJLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun sendSubagentTodos$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;JLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static fun steerActiveTurn-iqmQdKE (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun subscribe$default (Lcom/letta/mobile/data/transport/api/IChannelTransport;Ljava/lang/String;JILjava/lang/Object;)Z
 }
 
@@ -71654,6 +71821,7 @@ public class com/letta/mobile/data/transport/api/NoOpChannelTransport : com/lett
 	public fun sendCronResume (Lcom/letta/mobile/data/transport/api/CronResumeCommand;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun sendSubagentList (ZJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun sendSubagentTodos (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun steerActiveTurn-iqmQdKE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun subscribe (Ljava/lang/String;J)Z
 }
 
@@ -79333,6 +79501,7 @@ public final class com/letta/mobile/data/transport/iroh/IrohChannelTransport : c
 	public fun sendSubagentListForScope (Lcom/letta/mobile/data/repository/api/SubagentParentScope;ZJLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun sendSubagentTodos (Ljava/lang/String;JLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun startNotebook (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun steerActiveTurn-iqmQdKE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun subscribe (Ljava/lang/String;J)Z
 }
 

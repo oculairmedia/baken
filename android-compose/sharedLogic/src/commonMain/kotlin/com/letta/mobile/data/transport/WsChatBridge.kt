@@ -7,6 +7,7 @@ import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.LettaMessage
 import com.letta.mobile.data.model.buildContentParts
 import com.letta.mobile.data.model.toJsonArray
+import com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome
 import com.letta.mobile.data.transport.api.IChannelTransport
 import com.letta.mobile.data.transport.api.LivenessProbingChannelTransport
 import com.letta.mobile.data.transport.api.RedialAwareChannelTransport
@@ -147,6 +148,16 @@ class WsChatBridge(
             startNewConversation = startNewConversation,
         )
     }
+
+    /** Delivers text to an already-owned turn; null means the transport does not support steering. */
+    suspend fun steerActiveTurn(
+        agentId: AgentId,
+        conversationId: ConversationId,
+        text: String,
+        otid: String,
+    ): ActiveTurnSteeringOutcome? = transport.steerActiveTurn(
+        agentId, conversationId, text, otid,
+    )
 
     /**
      * Authoritative transport ownership FOR [conversationId]; UI presence must

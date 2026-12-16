@@ -2,6 +2,7 @@ package com.letta.mobile.data.controller.node.iroh
 
 import com.letta.mobile.data.controller.node.listcache.recordFilesSignature
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.BlockId
 import com.letta.mobile.data.model.MessageId
 import com.letta.mobile.data.model.ConversationId
 import kotlinx.serialization.json.JsonArray
@@ -150,8 +151,18 @@ open class LocalBackendAdminStore(
     /** See [LocalBackendBlockReader.blockCount]. */
     fun blockCountProjected(): Int = blockReader.blockCount()
 
+    /** The same window over the blocks of [agents] only. */
+    internal fun listBlocksProjected(limit: Int?, offset: Int?, agents: Set<String>): JsonArray? =
+        blockReader.listAllBlocks(limit, offset, agents)
+
+    /** How many blocks [agents] hold together. */
+    internal fun blockCountProjected(agents: Set<String>): Int = blockReader.blockCount(agents)
+
     /** See [LocalBackendBlockReader.getBlock]. */
     fun getBlockProjected(blockId: String): JsonObject? = blockReader.getBlock(blockId)
+
+    /** See [LocalBackendBlockReader.ownerOf]. */
+    internal fun blockOwner(block: BlockId): AgentId? = blockReader.ownerOf(block)
 
     /** See [LocalBackendBlockReader.blocksForAgent]. */
     fun blocksForAgentProjected(agentId: String): JsonArray = blockReader.blocksForAgent(agentId)

@@ -100,6 +100,8 @@ struct Shared<S> {
     events: broadcast::Sender<CatalogEvent>,
     clock: Clock,
     links: Mutex<Vec<Arc<dyn core_carrier::LinkControl>>>,
+    // None once stop begins. The repository owns each dialer until its handle is closed.
+    dialers: Mutex<Option<Vec<samod::DialerHandle>>>,
 }
 
 /// One node's catalog: its samod repository, policy and links.
@@ -156,6 +158,7 @@ impl<S: Store + 'static> CatalogNode<S> {
                 events,
                 clock,
                 links: Mutex::new(Vec::new()),
+                dialers: Mutex::new(Some(Vec::new())),
             }),
         }
     }
@@ -225,12 +228,19 @@ impl<S: Store + 'static> CatalogNode<S> {
         carrier: Arc<dyn Carrier>,
         target: NodeAddr,
     ) -> Result<samod::DialerHandle, CatalogError> {
+        let mut active = self
+            .shared
+            .dialers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let dialers = active.as_mut().ok_or(CatalogError::Stopped)?;
         let dialer = CarrierDialer {
             carrier,
             target,
             node: self.clone(),
         };
-        self.shared
+        let handle = self
+            .shared
             .repo
             .dial(
                 samod::BackoffConfig {
@@ -240,7 +250,9 @@ impl<S: Store + 'static> CatalogNode<S> {
                 },
                 Arc::new(dialer),
             )
-            .map_err(|_| CatalogError::Stopped)
+            .map_err(|_| CatalogError::Stopped)?;
+        dialers.push(handle.clone());
+        Ok(handle)
     }
 
     /// Creates a catalog document of `class` with its genesis change, registers it, and returns
@@ -440,6 +452,17 @@ impl<S: Store + 'static> CatalogNode<S> {
 
     /// Closes every open link and stops the repository.
     pub async fn stop(&self) {
+        // A registered CarrierDialer owns a catalog clone. Unregister it before stopping the
+        // repository so its retry loop cannot keep the node store open after shutdown.
+        let dialers = self
+            .shared
+            .dialers
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        for dialer in dialers.into_iter().flatten() {
+            dialer.close();
+        }
         let links: Vec<_> = self
             .shared
             .links
