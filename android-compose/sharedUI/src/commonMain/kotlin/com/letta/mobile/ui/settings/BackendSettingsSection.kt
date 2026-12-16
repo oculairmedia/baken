@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import com.letta.mobile.data.model.BackendConnectionStatus
 import com.letta.mobile.data.model.BackendServerUrlCheck
@@ -74,6 +75,7 @@ data class BackendSettingsForm(
 
 object BackendSettingsTags {
     const val SECTION = "backend"
+    const val CONNECT = "backend-connect"
     const val MODE = "backend-mode"
     const val STATUS = "backend-status"
     const val SERVER_URL = "backend-server-url"
@@ -165,7 +167,12 @@ sealed interface ConnectionTest {
  * The form is hoisted to the page so the sections that only apply to one mode follow the unsaved choice.
  */
 @Composable
-fun BackendSettingsSection(state: BackendFormState, actions: BackendSettingsActions, modifier: Modifier = Modifier) {
+fun BackendSettingsSection(
+    state: BackendFormState,
+    actions: BackendSettingsActions,
+    modifier: Modifier = Modifier,
+    presentation: SettingsConnectionPresentation = SettingsConnectionPresentation.Remote,
+) {
     val form = state.form
     var test by remember(form) { mutableStateOf<ConnectionTest>(ConnectionTest.Idle) }
     val scope = rememberCoroutineScope()
@@ -178,6 +185,17 @@ fun BackendSettingsSection(state: BackendFormState, actions: BackendSettingsActi
         }
     }
     SettingsSection(SettingsHeader(BackendSettingsTags.SECTION, "Backend", showTitle = false), modifier) {
+        Text(
+            if (presentation == SettingsConnectionPresentation.NoActiveNoSaved ||
+                presentation == SettingsConnectionPresentation.NoActiveWithSaved
+            ) {
+                "Connect this device"
+            } else {
+                "This device"
+            },
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testTag(BackendSettingsTags.CONNECT),
+        )
         state.saved?.let { SavedBackendRows(it) }
         ChoiceRow(modeRow(state))
         // Linking a host by its pairing QR is the quickest way in, so it sits under the runtime in either mode.

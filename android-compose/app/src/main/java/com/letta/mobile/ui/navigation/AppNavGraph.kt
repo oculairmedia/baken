@@ -235,7 +235,11 @@ internal fun androidPageHost(shell: WorkspaceShell): ShellPageHost {
         focus = ShellPageFocus(focused, agents.firstOrNull { it.id == focused }?.name),
         pages = ShellHostPages(
             chat = androidChatPage(shell),
-            settings = androidSettingsPage(onBack = { workspace.navigate(ShellDestination.Home) }, destinations = settings),
+            settings = androidSettingsPage(
+                onBack = { workspace.navigate(ShellDestination.Home) },
+                destinations = settings,
+                connection = { connection },
+            ),
             plugins = androidPluginsPage(plugins, onBack = { workspace.navigate(ShellDestination.Settings()) }),
             slots = ChannelsPageSlots.Material,
             fallback = androidWaitingPage(shell, connection),

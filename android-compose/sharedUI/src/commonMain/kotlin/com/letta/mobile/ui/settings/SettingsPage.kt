@@ -32,6 +32,8 @@ data class SettingsPageState(
     val section: ShellSettingsSection? = null,
     /** The host's saved backends, where it keeps more than one; null edits [config] alone. */
     val saved: SavedBackends? = null,
+    /** The real repository state; distinguishes no active backend from a temporary blank editor. */
+    val connectionContext: SettingsConnectionContext = SettingsConnectionContext(config, saved?.configs.orEmpty()),
 )
 
 /**

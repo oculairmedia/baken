@@ -666,6 +666,19 @@ final enum class com.letta.mobile.ui.search/LettaSearchTriggerStyle : kotlin/Enu
     final fun values(): kotlin/Array<com.letta.mobile.ui.search/LettaSearchTriggerStyle> // com.letta.mobile.ui.search/LettaSearchTriggerStyle.values|values#static(){}[0]
 }
 
+final enum class com.letta.mobile.ui.settings/SettingsConnectionPresentation : kotlin/Enum<com.letta.mobile.ui.settings/SettingsConnectionPresentation> { // com.letta.mobile.ui.settings/SettingsConnectionPresentation|null[0]
+    enum entry Local // com.letta.mobile.ui.settings/SettingsConnectionPresentation.Local|null[0]
+    enum entry NoActiveNoSaved // com.letta.mobile.ui.settings/SettingsConnectionPresentation.NoActiveNoSaved|null[0]
+    enum entry NoActiveWithSaved // com.letta.mobile.ui.settings/SettingsConnectionPresentation.NoActiveWithSaved|null[0]
+    enum entry Remote // com.letta.mobile.ui.settings/SettingsConnectionPresentation.Remote|null[0]
+
+    final val entries // com.letta.mobile.ui.settings/SettingsConnectionPresentation.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.ui.settings/SettingsConnectionPresentation> // com.letta.mobile.ui.settings/SettingsConnectionPresentation.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.ui.settings/SettingsConnectionPresentation // com.letta.mobile.ui.settings/SettingsConnectionPresentation.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.ui.settings/SettingsConnectionPresentation> // com.letta.mobile.ui.settings/SettingsConnectionPresentation.values|values#static(){}[0]
+}
+
 final enum class com.letta.mobile.ui.settings/SettingsLayout : kotlin/Enum<com.letta.mobile.ui.settings/SettingsLayout> { // com.letta.mobile.ui.settings/SettingsLayout|null[0]
     enum entry Medium // com.letta.mobile.ui.settings/SettingsLayout.Medium|null[0]
     enum entry Phone // com.letta.mobile.ui.settings/SettingsLayout.Phone|null[0]
@@ -6434,6 +6447,24 @@ final class com.letta.mobile.ui.settings/SavedBackendsState { // com.letta.mobil
         final fun <get-saved>(): com.letta.mobile.ui.settings/SavedBackends // com.letta.mobile.ui.settings/SavedBackendsState.saved.<get-saved>|<get-saved>(){}[0]
 }
 
+final class com.letta.mobile.ui.settings/SettingsConnectionContext { // com.letta.mobile.ui.settings/SettingsConnectionContext|null[0]
+    constructor <init>(com.letta.mobile.data.model/LettaConfig?, kotlin.collections/List<com.letta.mobile.data.model/LettaConfig> = ...) // com.letta.mobile.ui.settings/SettingsConnectionContext.<init>|<init>(com.letta.mobile.data.model.LettaConfig?;kotlin.collections.List<com.letta.mobile.data.model.LettaConfig>){}[0]
+
+    final val activeConfig // com.letta.mobile.ui.settings/SettingsConnectionContext.activeConfig|{}activeConfig[0]
+        final fun <get-activeConfig>(): com.letta.mobile.data.model/LettaConfig? // com.letta.mobile.ui.settings/SettingsConnectionContext.activeConfig.<get-activeConfig>|<get-activeConfig>(){}[0]
+    final val configs // com.letta.mobile.ui.settings/SettingsConnectionContext.configs|{}configs[0]
+        final fun <get-configs>(): kotlin.collections/List<com.letta.mobile.data.model/LettaConfig> // com.letta.mobile.ui.settings/SettingsConnectionContext.configs.<get-configs>|<get-configs>(){}[0]
+    final val presentation // com.letta.mobile.ui.settings/SettingsConnectionContext.presentation|{}presentation[0]
+        final fun <get-presentation>(): com.letta.mobile.ui.settings/SettingsConnectionPresentation // com.letta.mobile.ui.settings/SettingsConnectionContext.presentation.<get-presentation>|<get-presentation>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.model/LettaConfig? // com.letta.mobile.ui.settings/SettingsConnectionContext.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/List<com.letta.mobile.data.model/LettaConfig> // com.letta.mobile.ui.settings/SettingsConnectionContext.component2|component2(){}[0]
+    final fun copy(com.letta.mobile.data.model/LettaConfig? = ..., kotlin.collections/List<com.letta.mobile.data.model/LettaConfig> = ...): com.letta.mobile.ui.settings/SettingsConnectionContext // com.letta.mobile.ui.settings/SettingsConnectionContext.copy|copy(com.letta.mobile.data.model.LettaConfig?;kotlin.collections.List<com.letta.mobile.data.model.LettaConfig>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.ui.settings/SettingsConnectionContext.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.ui.settings/SettingsConnectionContext.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.ui.settings/SettingsConnectionContext.toString|toString(){}[0]
+}
+
 final class com.letta.mobile.ui.settings/SettingsHeader { // com.letta.mobile.ui.settings/SettingsHeader|null[0]
     constructor <init>(kotlin/String, kotlin/String, kotlin/String? = ..., kotlin/Boolean = ...) // com.letta.mobile.ui.settings/SettingsHeader.<init>|<init>(kotlin.String;kotlin.String;kotlin.String?;kotlin.Boolean){}[0]
 
@@ -6495,12 +6526,14 @@ final class com.letta.mobile.ui.settings/SettingsPageServices { // com.letta.mob
 }
 
 final class com.letta.mobile.ui.settings/SettingsPageState { // com.letta.mobile.ui.settings/SettingsPageState|null[0]
-    constructor <init>(com.letta.mobile.data.model/LettaConfig, com.letta.mobile.data.model/BackendConnectionStatus? = ..., com.letta.mobile.data.shell/ShellSettingsSection? = ..., com.letta.mobile.ui.settings/SavedBackends? = ...) // com.letta.mobile.ui.settings/SettingsPageState.<init>|<init>(com.letta.mobile.data.model.LettaConfig;com.letta.mobile.data.model.BackendConnectionStatus?;com.letta.mobile.data.shell.ShellSettingsSection?;com.letta.mobile.ui.settings.SavedBackends?){}[0]
+    constructor <init>(com.letta.mobile.data.model/LettaConfig, com.letta.mobile.data.model/BackendConnectionStatus? = ..., com.letta.mobile.data.shell/ShellSettingsSection? = ..., com.letta.mobile.ui.settings/SavedBackends? = ..., com.letta.mobile.ui.settings/SettingsConnectionContext = ...) // com.letta.mobile.ui.settings/SettingsPageState.<init>|<init>(com.letta.mobile.data.model.LettaConfig;com.letta.mobile.data.model.BackendConnectionStatus?;com.letta.mobile.data.shell.ShellSettingsSection?;com.letta.mobile.ui.settings.SavedBackends?;com.letta.mobile.ui.settings.SettingsConnectionContext){}[0]
 
     final val config // com.letta.mobile.ui.settings/SettingsPageState.config|{}config[0]
         final fun <get-config>(): com.letta.mobile.data.model/LettaConfig // com.letta.mobile.ui.settings/SettingsPageState.config.<get-config>|<get-config>(){}[0]
     final val connection // com.letta.mobile.ui.settings/SettingsPageState.connection|{}connection[0]
         final fun <get-connection>(): com.letta.mobile.data.model/BackendConnectionStatus? // com.letta.mobile.ui.settings/SettingsPageState.connection.<get-connection>|<get-connection>(){}[0]
+    final val connectionContext // com.letta.mobile.ui.settings/SettingsPageState.connectionContext|{}connectionContext[0]
+        final fun <get-connectionContext>(): com.letta.mobile.ui.settings/SettingsConnectionContext // com.letta.mobile.ui.settings/SettingsPageState.connectionContext.<get-connectionContext>|<get-connectionContext>(){}[0]
     final val saved // com.letta.mobile.ui.settings/SettingsPageState.saved|{}saved[0]
         final fun <get-saved>(): com.letta.mobile.ui.settings/SavedBackends? // com.letta.mobile.ui.settings/SettingsPageState.saved.<get-saved>|<get-saved>(){}[0]
     final val section // com.letta.mobile.ui.settings/SettingsPageState.section|{}section[0]
@@ -6510,7 +6543,8 @@ final class com.letta.mobile.ui.settings/SettingsPageState { // com.letta.mobile
     final fun component2(): com.letta.mobile.data.model/BackendConnectionStatus? // com.letta.mobile.ui.settings/SettingsPageState.component2|component2(){}[0]
     final fun component3(): com.letta.mobile.data.shell/ShellSettingsSection? // com.letta.mobile.ui.settings/SettingsPageState.component3|component3(){}[0]
     final fun component4(): com.letta.mobile.ui.settings/SavedBackends? // com.letta.mobile.ui.settings/SettingsPageState.component4|component4(){}[0]
-    final fun copy(com.letta.mobile.data.model/LettaConfig = ..., com.letta.mobile.data.model/BackendConnectionStatus? = ..., com.letta.mobile.data.shell/ShellSettingsSection? = ..., com.letta.mobile.ui.settings/SavedBackends? = ...): com.letta.mobile.ui.settings/SettingsPageState // com.letta.mobile.ui.settings/SettingsPageState.copy|copy(com.letta.mobile.data.model.LettaConfig;com.letta.mobile.data.model.BackendConnectionStatus?;com.letta.mobile.data.shell.ShellSettingsSection?;com.letta.mobile.ui.settings.SavedBackends?){}[0]
+    final fun component5(): com.letta.mobile.ui.settings/SettingsConnectionContext // com.letta.mobile.ui.settings/SettingsPageState.component5|component5(){}[0]
+    final fun copy(com.letta.mobile.data.model/LettaConfig = ..., com.letta.mobile.data.model/BackendConnectionStatus? = ..., com.letta.mobile.data.shell/ShellSettingsSection? = ..., com.letta.mobile.ui.settings/SavedBackends? = ..., com.letta.mobile.ui.settings/SettingsConnectionContext = ...): com.letta.mobile.ui.settings/SettingsPageState // com.letta.mobile.ui.settings/SettingsPageState.copy|copy(com.letta.mobile.data.model.LettaConfig;com.letta.mobile.data.model.BackendConnectionStatus?;com.letta.mobile.data.shell.ShellSettingsSection?;com.letta.mobile.ui.settings.SavedBackends?;com.letta.mobile.ui.settings.SettingsConnectionContext){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.ui.settings/SettingsPageState.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.ui.settings/SettingsPageState.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.ui.settings/SettingsPageState.toString|toString(){}[0]
@@ -11345,6 +11379,8 @@ final object com.letta.mobile.ui.pairing/JoinTags { // com.letta.mobile.ui.pairi
 final object com.letta.mobile.ui.pairing/PairingStrings { // com.letta.mobile.ui.pairing/PairingStrings|null[0]
     final const val ACTIVE_NOW // com.letta.mobile.ui.pairing/PairingStrings.ACTIVE_NOW|{}ACTIVE_NOW[0]
         final fun <get-ACTIVE_NOW>(): kotlin/String // com.letta.mobile.ui.pairing/PairingStrings.ACTIVE_NOW.<get-ACTIVE_NOW>|<get-ACTIVE_NOW>(){}[0]
+    final const val ADD_ANOTHER_DEVICE_TITLE // com.letta.mobile.ui.pairing/PairingStrings.ADD_ANOTHER_DEVICE_TITLE|{}ADD_ANOTHER_DEVICE_TITLE[0]
+        final fun <get-ADD_ANOTHER_DEVICE_TITLE>(): kotlin/String // com.letta.mobile.ui.pairing/PairingStrings.ADD_ANOTHER_DEVICE_TITLE.<get-ADD_ANOTHER_DEVICE_TITLE>|<get-ADD_ANOTHER_DEVICE_TITLE>(){}[0]
     final const val AGENT_SCOPE_NOTE // com.letta.mobile.ui.pairing/PairingStrings.AGENT_SCOPE_NOTE|{}AGENT_SCOPE_NOTE[0]
         final fun <get-AGENT_SCOPE_NOTE>(): kotlin/String // com.letta.mobile.ui.pairing/PairingStrings.AGENT_SCOPE_NOTE.<get-AGENT_SCOPE_NOTE>|<get-AGENT_SCOPE_NOTE>(){}[0]
     final const val ALREADY_PAIRED_BODY // com.letta.mobile.ui.pairing/PairingStrings.ALREADY_PAIRED_BODY|{}ALREADY_PAIRED_BODY[0]
@@ -11521,6 +11557,8 @@ final object com.letta.mobile.ui.pairing/PairingStrings { // com.letta.mobile.ui
 }
 
 final object com.letta.mobile.ui.pairing/PairingTags { // com.letta.mobile.ui.pairing/PairingTags|null[0]
+    final const val ADD_ANOTHER_DEVICE // com.letta.mobile.ui.pairing/PairingTags.ADD_ANOTHER_DEVICE|{}ADD_ANOTHER_DEVICE[0]
+        final fun <get-ADD_ANOTHER_DEVICE>(): kotlin/String // com.letta.mobile.ui.pairing/PairingTags.ADD_ANOTHER_DEVICE.<get-ADD_ANOTHER_DEVICE>|<get-ADD_ANOTHER_DEVICE>(){}[0]
     final const val AGENT_SCOPE_NOTE // com.letta.mobile.ui.pairing/PairingTags.AGENT_SCOPE_NOTE|{}AGENT_SCOPE_NOTE[0]
         final fun <get-AGENT_SCOPE_NOTE>(): kotlin/String // com.letta.mobile.ui.pairing/PairingTags.AGENT_SCOPE_NOTE.<get-AGENT_SCOPE_NOTE>|<get-AGENT_SCOPE_NOTE>(){}[0]
     final const val CAMERA_ALLOW // com.letta.mobile.ui.pairing/PairingTags.CAMERA_ALLOW|{}CAMERA_ALLOW[0]
@@ -11751,6 +11789,8 @@ final object com.letta.mobile.ui.settings/BackendConnectionTags { // com.letta.m
 final object com.letta.mobile.ui.settings/BackendSettingsTags { // com.letta.mobile.ui.settings/BackendSettingsTags|null[0]
     final const val CLEAR_TOKEN // com.letta.mobile.ui.settings/BackendSettingsTags.CLEAR_TOKEN|{}CLEAR_TOKEN[0]
         final fun <get-CLEAR_TOKEN>(): kotlin/String // com.letta.mobile.ui.settings/BackendSettingsTags.CLEAR_TOKEN.<get-CLEAR_TOKEN>|<get-CLEAR_TOKEN>(){}[0]
+    final const val CONNECT // com.letta.mobile.ui.settings/BackendSettingsTags.CONNECT|{}CONNECT[0]
+        final fun <get-CONNECT>(): kotlin/String // com.letta.mobile.ui.settings/BackendSettingsTags.CONNECT.<get-CONNECT>|<get-CONNECT>(){}[0]
     final const val DANGER // com.letta.mobile.ui.settings/BackendSettingsTags.DANGER|{}DANGER[0]
         final fun <get-DANGER>(): kotlin/String // com.letta.mobile.ui.settings/BackendSettingsTags.DANGER.<get-DANGER>|<get-DANGER>(){}[0]
     final const val MODE // com.letta.mobile.ui.settings/BackendSettingsTags.MODE|{}MODE[0]
@@ -14371,6 +14411,7 @@ final val com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_ConnectionTe
 final val com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SavedBackends$stableprop // com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SavedBackends$stableprop|#static{}com_letta_mobile_ui_settings_SavedBackends$stableprop[0]
 final val com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SavedBackendsState$stableprop // com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SavedBackendsState$stableprop|#static{}com_letta_mobile_ui_settings_SavedBackendsState$stableprop[0]
 final val com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SavedBackendsTags$stableprop // com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SavedBackendsTags$stableprop|#static{}com_letta_mobile_ui_settings_SavedBackendsTags$stableprop[0]
+final val com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsConnectionContext$stableprop // com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsConnectionContext$stableprop|#static{}com_letta_mobile_ui_settings_SettingsConnectionContext$stableprop[0]
 final val com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsCopy$stableprop // com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsCopy$stableprop|#static{}com_letta_mobile_ui_settings_SettingsCopy$stableprop[0]
 final val com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsHeader$stableprop // com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsHeader$stableprop|#static{}com_letta_mobile_ui_settings_SettingsHeader$stableprop[0]
 final val com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsLabel$stableprop // com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsLabel$stableprop|#static{}com_letta_mobile_ui_settings_SettingsLabel$stableprop[0]
@@ -15639,7 +15680,7 @@ final fun com.letta.mobile.ui.settings/AccessibilitySettingsSection(androidx.com
 final fun com.letta.mobile.ui.settings/AppearanceSettingsSection(com.letta.mobile.data.settings/AppearanceSettings, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.settings/AppearanceSettingsSection|AppearanceSettingsSection(com.letta.mobile.data.settings.AppearanceSettings;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.settings/BackendConnectionNotice(com.letta.mobile.data.model/BackendConnectionStatus, kotlin/String?, com.letta.mobile.ui.settings/BackendConnectionNoticeActions, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.settings/BackendConnectionNotice|BackendConnectionNotice(com.letta.mobile.data.model.BackendConnectionStatus;kotlin.String?;com.letta.mobile.ui.settings.BackendConnectionNoticeActions;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.settings/BackendConnectionStatusRow(com.letta.mobile.data.model/BackendConnectionStatus, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.settings/BackendConnectionStatusRow|BackendConnectionStatusRow(com.letta.mobile.data.model.BackendConnectionStatus;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
-final fun com.letta.mobile.ui.settings/BackendSettingsSection(com.letta.mobile.ui.settings/BackendFormState, com.letta.mobile.ui.settings/BackendSettingsActions, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.settings/BackendSettingsSection|BackendSettingsSection(com.letta.mobile.ui.settings.BackendFormState;com.letta.mobile.ui.settings.BackendSettingsActions;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun com.letta.mobile.ui.settings/BackendSettingsSection(com.letta.mobile.ui.settings/BackendFormState, com.letta.mobile.ui.settings/BackendSettingsActions, androidx.compose.ui/Modifier?, com.letta.mobile.ui.settings/SettingsConnectionPresentation?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.settings/BackendSettingsSection|BackendSettingsSection(com.letta.mobile.ui.settings.BackendFormState;com.letta.mobile.ui.settings.BackendSettingsActions;androidx.compose.ui.Modifier?;com.letta.mobile.ui.settings.SettingsConnectionPresentation?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.settings/ChatSettingsSection(com.letta.mobile.data.settings/ChatSettings, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.settings/ChatSettingsSection|ChatSettingsSection(com.letta.mobile.data.settings.ChatSettings;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.settings/DangerZoneSection(com.letta.mobile.ui.settings/BackendFormState, com.letta.mobile.ui.settings/BackendSettingsActions, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.settings/DangerZoneSection|DangerZoneSection(com.letta.mobile.ui.settings.BackendFormState;com.letta.mobile.ui.settings.BackendSettingsActions;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun com.letta.mobile.ui.settings/NotificationSettingsSection(com.letta.mobile.data.settings/NotificationSettings, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // com.letta.mobile.ui.settings/NotificationSettingsSection|NotificationSettingsSection(com.letta.mobile.data.settings.NotificationSettings;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
@@ -15664,6 +15705,7 @@ final fun com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_ConnectionTe
 final fun com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SavedBackends$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SavedBackends$stableprop_getter|com_letta_mobile_ui_settings_SavedBackends$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SavedBackendsState$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SavedBackendsState$stableprop_getter|com_letta_mobile_ui_settings_SavedBackendsState$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SavedBackendsTags$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SavedBackendsTags$stableprop_getter|com_letta_mobile_ui_settings_SavedBackendsTags$stableprop_getter(){}[0]
+final fun com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsConnectionContext$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsConnectionContext$stableprop_getter|com_letta_mobile_ui_settings_SettingsConnectionContext$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsCopy$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsCopy$stableprop_getter|com_letta_mobile_ui_settings_SettingsCopy$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsHeader$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsHeader$stableprop_getter|com_letta_mobile_ui_settings_SettingsHeader$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsLabel$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.settings/com_letta_mobile_ui_settings_SettingsLabel$stableprop_getter|com_letta_mobile_ui_settings_SettingsLabel$stableprop_getter(){}[0]

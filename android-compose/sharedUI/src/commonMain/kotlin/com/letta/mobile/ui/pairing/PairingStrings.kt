@@ -196,6 +196,7 @@ object PairingStrings {
 
     // Install-and-pair card (letta-mobile-dpv7m.3).
     const val JOIN_TITLE = "Connect to a host with a pairing link"
+    const val ADD_ANOTHER_DEVICE_TITLE = "Add another device"
     const val INSTALL_TITLE = "Get the ${PairLink.PRODUCT_NAME} app on the phone"
     const val INSTALL_BODY = "Scan with the phone's camera to download the Android app, then scan the pairing code below."
 
@@ -256,6 +257,7 @@ object PairingTags {
     const val REVOKE_ALL_OTHERS = "pairing_revoke_all_others"
     const val REVOKE_ALL_CONFIRM = "pairing_revoke_all_confirm"
     const val AGENT_SCOPE_NOTE = "pairing_agent_scope_note"
+    const val ADD_ANOTHER_DEVICE = "pairing_add_another_device"
 
     fun agentOption(id: String) = "pairing_agent_$id"
 

@@ -24,6 +24,7 @@ import com.letta.mobile.desktop.chat.toSettingsStatus
 import com.letta.mobile.desktop.data.desktopConfigIdFor
 import com.letta.mobile.ui.notify.LocalAttentionPrefs
 import com.letta.mobile.ui.settings.BackendSettingsActions
+import com.letta.mobile.ui.settings.SettingsConnectionContext
 import com.letta.mobile.ui.settings.SettingsPageServices
 import com.letta.mobile.ui.settings.SettingsPageState
 import com.letta.mobile.ui.settings.rememberCoreNodeDiagnostics
@@ -63,7 +64,16 @@ private fun DesktopSettingsPage(
         onOpenProviders = actions.onOpenProviders,
         contributions = desktopContributions(inputs, actions),
     )
-    shellSettingsPage(SettingsPageState(inputs.state.config), services).Content(destination, modifier)
+    shellSettingsPage(
+        SettingsPageState(
+            config = inputs.state.config,
+            connectionContext = SettingsConnectionContext(
+                activeConfig = inputs.state.config,
+                configs = listOf(inputs.state.config),
+            ),
+        ),
+        services,
+    ).Content(destination, modifier)
 }
 
 /** Saves under the desktop's per-address config id, as the desktop store expects. */

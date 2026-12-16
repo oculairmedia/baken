@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import com.letta.mobile.data.pairing.PairInviteSession
 import com.letta.mobile.data.pairing.PairingAdminRepository
 import com.letta.mobile.data.pairing.PairingFlow
@@ -148,5 +149,10 @@ private fun InviteSection(rpc: AdminRpcInvoker, bindings: InstallAndPairBindings
     val scope = rememberCoroutineScope()
     val session = remember(rpc) { PairInviteSession(PairingAdminRepository(rpc), bindings.qrEncoder, scope, bindings.nowMs) }
     LaunchedEffect(session) { session.identifySelf(runCatching { bindings.selfNodeId() }.getOrNull()) }
+    Text(
+        PairingStrings.ADD_ANOTHER_DEVICE_TITLE,
+        style = LettaTextStyles.titleSemibold,
+        modifier = Modifier.testTag(PairingTags.ADD_ANOTHER_DEVICE),
+    )
     PairDeviceSessionPanel(PairDeviceBinding(session, bindings.agents, bindings.nowMs, bindings.onShareLink))
 }

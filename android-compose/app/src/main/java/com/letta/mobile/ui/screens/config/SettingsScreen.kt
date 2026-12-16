@@ -33,6 +33,7 @@ import com.letta.mobile.ui.notify.LocalAttentionPrefs
 import com.letta.mobile.ui.screens.pairing.PairingViewModel
 import com.letta.mobile.ui.settings.BackendSettingsActions
 import com.letta.mobile.ui.settings.SavedBackends
+import com.letta.mobile.ui.settings.SettingsConnectionContext
 import com.letta.mobile.ui.settings.SettingsPageServices
 import com.letta.mobile.ui.settings.SettingsPageState
 import com.letta.mobile.ui.settings.rememberCoreNodeSettings
@@ -41,8 +42,11 @@ import com.letta.mobile.ui.shell.shellSettingsPage
 import com.letta.mobile.util.Telemetry
 
 /** Binds Android's services to the shared Settings page. */
-internal fun androidSettingsPage(onBack: () -> Unit, destinations: SettingsDestinations) =
-    ShellPageContent<ShellDestination.Settings> { destination, modifier ->
+internal fun androidSettingsPage(
+    onBack: () -> Unit,
+    destinations: SettingsDestinations,
+    connection: () -> com.letta.mobile.data.model.BackendConnectionStatus,
+) = ShellPageContent<ShellDestination.Settings> { destination, modifier ->
     val viewModel: ConfigViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val config by viewModel.backendConfig.collectAsStateWithLifecycle()
@@ -83,7 +87,20 @@ internal fun androidSettingsPage(onBack: () -> Unit, destinations: SettingsDesti
         onAdd = { added -> viewModel.addBackend(added, onSaved = { snackbar.dispatch(CONFIG_SAVED) }, onError = snackbar::dispatch) },
         onRemove = viewModel::removeBackend,
     )
-    shellSettingsPage(SettingsPageState(config, saved = saved), services, onBack = onBack).Content(destination, modifier)
+    val activeConfig by viewModel.activeConfig.collectAsStateWithLifecycle()
+    shellSettingsPage(
+        SettingsPageState(
+            config = config,
+            connection = connection(),
+            saved = saved,
+            connectionContext = SettingsConnectionContext(
+                activeConfig = activeConfig,
+                configs = backends,
+            ),
+        ),
+        services,
+        onBack = onBack,
+    ).Content(destination, modifier)
 }
 
 /** Debug builds: puts the on-device runtime's lifecycle log on the clipboard; returns what to tell the user. */
