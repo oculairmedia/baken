@@ -9,6 +9,7 @@ import com.letta.mobile.data.pairing.join.JoinAccess
 import com.letta.mobile.data.pairing.join.JoinFixtures
 import com.letta.mobile.data.pairing.join.JoinFrame
 import com.letta.mobile.data.pairing.join.JoinPolicy
+import com.letta.mobile.data.pairing.join.NearbyJoinWire
 import com.letta.mobile.data.pairing.join.JoinRefusalCode
 import com.letta.mobile.data.pairing.join.JoinRequestCodec
 import com.letta.mobile.data.transport.identity.TransportPeerId
@@ -53,6 +54,10 @@ class NearbyJoinContractTest {
         assertEquals(PendingJoins.MAX_REMEMBERED_NONCES, limits.getValue("maxRememberedNonces").jsonPrimitive.int)
         assertEquals(JoinPolicy.PENDING_TTL_SEC, limits.getValue("pendingTtlSec").jsonPrimitive.long)
         assertEquals(16, limits.getValue("nonceBytes").jsonPrimitive.int)
+        val codecLimits = fixture.getValue("codecLimits").jsonObject
+        assertEquals(NearbyJoinWire.MAX_REQUEST_BYTES, codecLimits.getValue("maxRequestBytes").jsonPrimitive.int)
+        assertEquals(NearbyJoinWire.MAX_ACK_BYTES, codecLimits.getValue("maxAckBytes").jsonPrimitive.int)
+        assertEquals(NearbyJoinWire.MAX_REQUEST_ID_CHARS, codecLimits.getValue("maxRequestIdChars").jsonPrimitive.int)
         val topics = fixture.getValue("events").jsonArray.map { it.jsonObject.getValue("topic").jsonPrimitive.content }
         assertEquals(setOf("pair.join.requests", "pair.join.claim"), topics.toSet())
     }
