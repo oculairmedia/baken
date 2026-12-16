@@ -573,6 +573,21 @@ class VoiceModeEscalationTest {
     }
 
     @Test
+    fun automaticEscalationWithoutACodecReportsUnavailableAndReleasesTheEar() = runTest {
+        val h = EscalationHarness(this, offerCalls = false, listensOnServer = false)
+        h.settle()
+        h.controller.press()
+        h.settle()
+        h.ear.hear(VoiceEarEvent.EndOfTurn(VoiceUtterance(
+            VoiceText("call me"), decision = VoiceDecision.EscalateToCall(), turn = VoiceTurnRef("host-turn"),
+            followUp = com.letta.mobile.data.voice.FollowUp.END,
+        )))
+        h.settle()
+        assertEquals(VoiceModeState.Error(VoiceErrorCode.UNAVAILABLE), h.state)
+        assertFalse(h.ear.listening)
+    }
+
+    @Test
     fun withoutACallFactoryEscalationDoesNothing() = runTest {
         val h = EscalationHarness(this, offerCalls = false)
         h.settle()

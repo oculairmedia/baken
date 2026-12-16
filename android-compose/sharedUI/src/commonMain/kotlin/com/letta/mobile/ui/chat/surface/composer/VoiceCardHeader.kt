@@ -87,10 +87,11 @@ import org.jetbrains.compose.resources.stringResource
  * is [LettaControlTokens.iconButton] tall, End included.
  */
 @Composable
-internal fun VoiceCardHeader(handle: VoiceModeHandle, turn: VoiceCardTurn, oneLine: Boolean) {
+internal fun VoiceCardHeader(handle: VoiceModeHandle, turn: VoiceCardTurn, oneLine: Boolean, inline: Boolean) {
     if (oneLine) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
             VoiceCardSpeakerLine(turn)
+            if (inline && !handle.cardCollapsed) VoicePipelineSwitch(handle)
             RoundControls(handle, turn)
             FoldControl(handle)
             LettaVerticalDivider(Modifier.height(LettaControlTokens.icon))
@@ -206,8 +207,13 @@ private fun ThinkingDots(tint: Color) {
 /** While the reply is spoken, the round stop (interrupt and listen); then the mutes and speed the controller offers. */
 @Composable
 private fun RoundControls(handle: VoiceModeHandle, turn: VoiceCardTurn) {
-    val feed = handle.cardFeed
     if (turn.speaking) InterruptButton(handle)
+    VoiceMuteControls(handle.cardFeed)
+    handle.cardFeed.speed?.let { SpeedControl(it) }
+}
+
+@Composable
+internal fun VoiceMuteControls(feed: VoiceCardFeed) {
     feed.microphoneMute?.let {
         val label = stringResource(Res.string.voice_card_mic_mute)
         MuteToggle(it, VoiceCardMuteLook(VoiceModeTags.CARD_MIC, label, LettaIcons.Mic, LettaIcons.MicOff))
@@ -216,11 +222,10 @@ private fun RoundControls(handle: VoiceModeHandle, turn: VoiceCardTurn) {
         val label = stringResource(Res.string.voice_card_speaker_mute)
         MuteToggle(it, VoiceCardMuteLook(VoiceModeTags.CARD_SPEAKER_MUTE, label, LettaIcons.Volume, LettaIcons.VolumeOff))
     }
-    feed.speed?.let { SpeedControl(it) }
 }
 
 /**
- * One round control: a filled circle [LettaControlTokens.iconButton] across (the platform's minimum
+ * One toolbar control: [LettaControlTokens.iconButtonLg] across (the platform's minimum
  * touch target around it), [glyph] in [tint], announced as a button by [semantics].
  */
 @Composable
@@ -232,12 +237,12 @@ private fun RoundButton(
 ) {
     Surface(
         onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        modifier = modifier.size(LettaControlTokens.iconButton),
+        shape = MaterialTheme.shapes.small,
+        color = Color.Transparent,
+        modifier = modifier.size(LettaControlTokens.iconButtonLg).pointerHoverIcon(PointerIcon.Hand),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            LettaIcon(glyph, contentDescription = null, style = LettaIconStyle(LettaControlTokens.iconSm, tint))
+            LettaIcon(glyph, contentDescription = null, style = LettaIconStyle(LettaControlTokens.icon, tint))
         }
     }
 }
@@ -277,7 +282,7 @@ private fun MuteToggle(switch: VoiceCardSwitch, look: VoiceCardMuteLook) {
 
 /** The speaking speed as a round-ended pill ("1×" and the menu mark), as tall as the round controls, opening the speeds. */
 @Composable
-private fun SpeedControl(speed: VoiceCardSpeed) {
+internal fun SpeedControl(speed: VoiceCardSpeed) {
     val value by speed.value.collectAsState()
     var open by remember { mutableStateOf(false) }
     val label = stringResource(Res.string.voice_card_speed)
@@ -285,11 +290,12 @@ private fun SpeedControl(speed: VoiceCardSpeed) {
     Box {
         Surface(
             onClick = { open = true },
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            shape = MaterialTheme.shapes.small,
+            color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier
-                .height(LettaControlTokens.iconButton)
+                .height(LettaControlTokens.iconButtonLg)
+                .pointerHoverIcon(PointerIcon.Hand)
                 .testTag(VoiceModeTags.CARD_SPEED)
                 .semantics(mergeDescendants = true) {
                     role = Role.Button
@@ -330,7 +336,7 @@ internal fun speedText(speed: Float): String {
 /** Fold the card to its header line, or unfold it back; as tall as the round controls. */
 @Composable
 private fun FoldControl(handle: VoiceModeHandle) {
-    val modifier = Modifier.size(LettaControlTokens.iconButton).testTag(VoiceModeTags.CARD_COLLAPSE)
+    val modifier = Modifier.size(LettaControlTokens.iconButtonLg).testTag(VoiceModeTags.CARD_COLLAPSE)
     if (handle.cardCollapsed) {
         val label = stringResource(Res.string.voice_card_expand)
         LettaUnfoldButton(onClick = { handle.cardCollapsed = false }, contentDescription = label, modifier = modifier)
@@ -347,15 +353,15 @@ private fun FoldControl(handle: VoiceModeHandle) {
  * around it on touch, as the round controls have.
  */
 @Composable
-private fun EndButton(handle: VoiceModeHandle) {
+internal fun EndButton(handle: VoiceModeHandle) {
     val description = stringResource(Res.string.voice_card_end_description)
     Surface(
         onClick = { handle.controller.stop() },
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.error,
-        contentColor = MaterialTheme.colorScheme.onError,
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+        contentColor = MaterialTheme.colorScheme.error,
         modifier = Modifier
-            .height(LettaControlTokens.iconButton)
+            .height(LettaControlTokens.iconButtonLg)
             .pointerHoverIcon(PointerIcon.Hand)
             .testTag(VoiceModeTags.CARD_END)
             .semantics(mergeDescendants = true) {
@@ -368,7 +374,7 @@ private fun EndButton(handle: VoiceModeHandle) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
         ) {
-            LettaIcon(LettaIcons.Close, contentDescription = null, style = LettaIconStyle(LettaControlTokens.iconSm))
+            LettaIcon(LettaIcons.PhoneOff, contentDescription = null, style = LettaIconStyle(LettaControlTokens.icon))
             Text(stringResource(Res.string.voice_card_end), style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }

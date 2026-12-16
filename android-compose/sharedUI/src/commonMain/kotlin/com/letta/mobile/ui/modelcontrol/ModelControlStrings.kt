@@ -86,7 +86,7 @@ object ModelControlStrings {
     const val SIGN_IN_COPY_LINK = "Copy link"
     const val SIGN_IN_CODE_STEP_1 = "Open the sign-in page and approve access."
     const val SIGN_IN_CODE_STEP_2 =
-        "The browser then shows a code, or lands on a page that doesn't load. Copy the code or that page's address and paste it here."
+        "Approve in the browser on this device. Sign-in finishes automatically. If needed, paste the code or return address below."
     const val SIGN_IN_CODE_LABEL = "Code or page address"
     const val SIGN_IN_CONNECT = "Connect"
     const val SIGN_IN_CONNECTING = "Connecting to the host…"

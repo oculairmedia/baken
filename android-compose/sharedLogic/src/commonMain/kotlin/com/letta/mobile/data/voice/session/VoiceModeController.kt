@@ -545,7 +545,7 @@ class VoiceModeController(
          */
         suspend fun escalateNow(seed: LiveVoiceSeed, opened: VoiceChatSession?, intent: DeviceIntent) {
             val factory = engines.liveCalls
-            if (call != null || factory == null) return
+            if (call != null || factory == null) return handleUnavailableCall(seed)
             val running = live
             val setup = store.setup.value
             val route = routing.resolve(setup)
@@ -681,8 +681,14 @@ class VoiceModeController(
             return handle
         }
 
-        /** The chat bar's state for a call phase; the ended phase is settled by [liveEnded] instead. */
-        private fun project(phase: LiveVoicePhase): VoiceModeState? = when (phase) {
+        private suspend fun handleUnavailableCall(seed: LiveVoiceSeed) {
+            if (call == null && seed.turn != null) end(VoiceModeState.Error(VoiceErrorCode.UNAVAILABLE), "live_unavailable")
+        }
+    }
+
+    private companion object {
+        /** A finished call is settled separately by the call owner. */
+        fun project(phase: LiveVoicePhase): VoiceModeState? = when (phase) {
             LiveVoicePhase.CONNECTING -> VoiceModeState.Connecting
             LiveVoicePhase.LISTENING -> VoiceModeState.Listening
             LiveVoicePhase.HEARING -> VoiceModeState.Hearing
@@ -691,9 +697,6 @@ class VoiceModeController(
             LiveVoicePhase.ENDED -> null
         }
 
-    }
-
-    private companion object {
         const val STOP_REQUESTED = "stopRequested"
         const val CONVERSATION_CHANGED = "conversationChanged"
         const val RESTARTED = "restarted"

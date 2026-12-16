@@ -240,6 +240,7 @@ kotlin {
                 // The platform's own speech recogniser (Android, Windows, macOS) behind the
                 // LocalSpeechRecognizer port; Linux has none and reports it unavailable.
                 implementation(libs.nucleus.speech.recognition)
+                implementation(libs.kopus)
             }
         }
 

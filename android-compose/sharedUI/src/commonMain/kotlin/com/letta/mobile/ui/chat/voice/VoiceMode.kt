@@ -28,6 +28,7 @@ import com.letta.mobile.data.voice.session.VoiceModeState
 import com.letta.mobile.data.voice.session.VoicePress
 import com.letta.mobile.data.voice.session.VoiceSetupDraft
 import com.letta.mobile.data.voice.session.VoiceSetupStore
+import com.letta.mobile.data.voice.session.choice.VoicePipeline
 import com.letta.mobile.data.voice.session.migration.VoiceSetupMigration
 import com.letta.mobile.data.voice.audio.port.echoCancelled
 import com.letta.mobile.data.voice.pipeline.wake.HostSpeakerModel
@@ -150,7 +151,7 @@ class VoiceModeHandle internal constructor(
     /** What the voice card reads beyond the state: the reply's spoken pieces and the controls it offers. */
     internal val cardFeed: VoiceCardFeed = controllerVoiceCardFeed(controller),
     internal val liveWords: StateFlow<LiveCallWords?> = controller.liveWords,
-    private val canCall: () -> Boolean = { false },
+    internal val pipelineStore: VoiceSetupStore? = null,
 ) {
     internal val handover: StateFlow<LocalHandoverReason?> = controller.handover
 
@@ -168,8 +169,19 @@ class VoiceModeHandle internal constructor(
      * the Voice settings when setup is missing.
      */
     fun press() {
-        if (!state.value.active && canCall()) return controller.escalate()
         if (controller.press() == VoicePress.OPEN_SETUP) setupOpen = true
+    }
+
+    internal fun switchPipeline(pipeline: VoicePipeline) {
+        val store = pipelineStore ?: return
+        val current = store.setup.value
+        if (current.pipeline == pipeline) return
+        store.setPipelineAndWakeWord(pipeline, current.wakeWord)
+        if (controller.state.value.active) {
+            // The controller serializes teardown before opening the new microphone and speaker.
+            controller.stop()
+            controller.start()
+        }
     }
 }
 

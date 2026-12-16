@@ -8,9 +8,7 @@ import kotlinx.serialization.json.put
 /**
  * Claude Pro/Max sign-in, as letta-code 0.34.8 runs it for
  * `oauth_provider_id: "anthropic"`: authorization code with PKCE. The
- * redirect goes to a loopback address that nothing on a phone listens on,
- * so the user pastes back the code or the address the browser ended on
- * (letta-code's own "paste the redirect URL" path).
+ * redirect must match the registered loopback URI in both requests.
  */
 internal class ClaudeCodeLogin(
     private val provider: ConnectableProvider,
@@ -59,11 +57,13 @@ internal class ClaudeCodeLogin(
         const val CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"
         const val AUTHORIZE_URL = "https://claude.ai/oauth/authorize"
         const val TOKEN_URL = "https://platform.claude.com/v1/oauth/token"
-        const val REDIRECT_URI = "http://localhost:53692/callback"
+        const val REDIRECT_URI = CLAUDE_CALLBACK
         const val SCOPES = "org:create_api_key user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload"
         const val STATE_BYTES = 16
     }
 }
+
+internal const val CLAUDE_CALLBACK = "http://localhost:53692/callback"
 
 /**
  * OpenRouter sign-in: PKCE, and the code buys a user API key. The App
@@ -78,10 +78,12 @@ internal class OpenRouterCodeLogin(
 ) : ProviderOAuthLogin.AuthCode {
     override val kind = ProviderOAuthKind.OPENROUTER
 
-    override fun begin(): AuthCodeGrant {
+    override fun begin(): AuthCodeGrant = begin(CALLBACK_URL)
+
+    internal fun begin(callback: String): AuthCodeGrant {
         val pkce = Pkce.create(random)
         val query = Parameters.build {
-            append("callback_url", CALLBACK_URL)
+            append("callback_url", callback)
             append("code_challenge", pkce.challenge)
             append("code_challenge_method", Pkce.METHOD)
         }.formUrlEncode()

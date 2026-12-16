@@ -28,6 +28,8 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -167,6 +169,7 @@ private enum class Layout(val style: LettaInput, val mode: ChatSurfaceMode, val 
  * tablet and desktop widths. Voice mode's own arrangement around the prompt is VoiceOutlineUiTest's.
  */
 class VoiceModeComposerUiTest {
+    private val startedPipelines = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val drafted = ChatComposerUiState(
         text = "ready",
         canSend = true,
@@ -183,15 +186,17 @@ class VoiceModeComposerUiTest {
             val store = VoiceSetupStore(InMemorySecureSettingsStore(), InMemorySecureSettingsStore())
             if (configured) store.save(VoiceSetupDraft("http://127.0.0.1:8880", consent = true))
             val engines = object : VoiceEngineFactory {
-                override fun create(request: com.letta.mobile.data.voice.session.VoiceEngineRequest) =
-                    VoiceEngineSet(VoiceEngines(ear(), NoResponder, QuietMouth())) {}
+                override fun create(request: com.letta.mobile.data.voice.session.VoiceEngineRequest): VoiceEngineSet {
+                    startedPipelines += request.setup.pipeline.name
+                    return VoiceEngineSet(VoiceEngines(ear(), NoResponder, QuietMouth())) {}
+                }
 
                 override val liveCalls = if (live) com.letta.mobile.data.voice.live.call.LiveVoiceCalls { null } else null
             }
             val runtime = VoiceLoopRuntime(scope, Dispatchers.Default)
             VoiceModeHandle(
                 VoiceModeController(VoiceChatSessions { StillSession() }, store, engines, MicrophoneAccess.Granted, runtime),
-                canCall = { live },
+                pipelineStore = store.takeIf { live },
             )
         }
     }
@@ -380,22 +385,31 @@ class VoiceModeComposerUiTest {
     }
 
     @Test
-    fun theVoiceCardDocksWhileVoiceModeRunsAndItsEndTurnsItOff() = runComposeUiTest {
+    fun voiceLivesInsideTheTouchBarAndTypingDoesNotStopTheCall() = runComposeUiTest {
         var handle: VoiceModeHandle? = null
         showComposer(360.dp, LettaInput.Touch, voice = VoiceOptions(onHandle = { handle = it }))
         onNodeWithTag(VoiceModeTags.CARD).assertDoesNotExist()
 
         onNodeWithTag(VoiceModeTags.BUTTON).performClick()
         waitForState({ handle }, VoiceModeState.Listening)
-        // The card unfolds from fully transparent, and a transparent node is not in the merged tree (it is
-        // in the unmerged one): on a loaded machine the first frame lands before it has any opacity.
         waitUntilExactlyOneExists(hasTestTag(VoiceModeTags.CARD), timeoutMillis = 5_000)
         waitForIdle()
         onNodeWithTag(VoiceModeTags.CARD).assertExists()
         val card = bounds(VoiceModeTags.CARD)
         val bar = bounds(ComposerTestTags.TOUCH_BAR)
-        assertTrue(card.top < bar.top && card.bottom > bar.top, "the card extends from the bar, its bottom tucked under it")
-        assertTrue(card.left > bar.left && card.right < bar.right, "the card is inset from the bar's sides")
+        assertTrue(bar.contains(card), "call controls stay inside the composer")
+        assertTrue(card.bottom - card.top <= 72.dp, "call controls should occupy a single row")
+        onNodeWithTag("voice-type").assertDoesNotExist()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsNotFocused()
+        onNodeWithTag(VoiceModeTags.BUTTON).assertDoesNotExist()
+        onNodeWithTag("voice-input-target").performClick()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
+        onNodeWithTag(VoiceModeTags.CARD_MIC).assertExists()
+        onNodeWithTag(VoiceModeTags.CARD_SPEAKER_MUTE).assertExists()
+        onNodeWithTag("voice-input-target").performClick()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
+        assertEquals(bar, bounds(ComposerTestTags.TOUCH_BAR))
+        assertEquals(listOf("CASCADE"), startedPipelines.toList())
         onNodeWithTag(VoiceModeTags.CARD_END)
             .assertContentDescriptionEquals("End voice conversation")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
@@ -403,6 +417,33 @@ class VoiceModeComposerUiTest {
         waitForState({ handle }, VoiceModeState.Off)
         waitForIdle()
         onNodeWithTag(VoiceModeTags.CARD).assertDoesNotExist()
+    }
+
+    @Test
+    fun touchVoiceFocusPreservesTheDraftThroughKeyboardDismissalAndPipelineChanges() = runComposeUiTest {
+        var handle: VoiceModeHandle? = null
+        showComposer(360.dp, LettaInput.Touch, voice = VoiceOptions(onHandle = { handle = it }, live = true))
+        onNodeWithTag(VoiceModeTags.BUTTON).performClick()
+        waitForState({ handle }, VoiceModeState.Listening)
+        onNodeWithTag("voice-input-target").performClick()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
+        onNodeWithTag(ComposerTestTags.INPUT).assertTextEquals("ready")
+        assertEquals("ready", composer.text)
+
+        // Losing focus is the keyboard-dismissal seam; it must not replace the session-owned draft.
+        composer = composer.copy(text = "keep this draft", canSend = true)
+        waitForIdle()
+        onNodeWithTag("voice-input-target").performClick()
+        onNodeWithTag(ComposerTestTags.INPUT).assertIsFocused()
+        onNodeWithTag(ComposerTestTags.INPUT).assertTextEquals("keep this draft")
+        assertEquals("keep this draft", composer.text)
+
+        onNodeWithTag("voice-options").performClick()
+        onNodeWithTag("voice-pipeline-HOST_TRIAGE").performClick()
+        waitUntil(timeoutMillis = 5_000) { startedPipelines.lastOrNull() == "HOST_TRIAGE" }
+        onNodeWithTag(ComposerTestTags.INPUT).assertTextEquals("keep this draft")
+        assertEquals("keep this draft", composer.text)
+        assertEquals(VoiceModeState.Listening, handle!!.controller.state.value)
     }
 
     /**
@@ -446,12 +487,22 @@ class VoiceModeComposerUiTest {
     }
 
     @Test
-    fun liveCapabilityMakesTheWaveformUseEscalationInsteadOfTheLoop() = runComposeUiTest {
+    fun liveCapabilityDoesNotBypassCascadeAndTheCardSwitchesPipelines() = runComposeUiTest {
         var handle: VoiceModeHandle? = null
         showComposer(360.dp, LettaInput.Touch, voice = VoiceOptions(onHandle = { handle = it }, live = true))
         onNodeWithTag(VoiceModeTags.BUTTON).performClick()
-        // Only escalation refuses a direct route; the configured loop would start listening.
-        waitForState({ handle }, VoiceModeState.Error(com.letta.mobile.data.voice.VoiceErrorCode.UNAVAILABLE))
+        waitForState({ handle }, VoiceModeState.Listening)
+        waitUntilExactlyOneExists(hasTestTag("voice-options"), timeoutMillis = 5_000)
+        onNodeWithTag("voice-pipeline-HOST_TRIAGE").assertDoesNotExist()
+        onNodeWithTag("voice-options").performClick()
+        onNodeWithTag("voice-pipeline-HOST_TRIAGE").performClick()
+        waitUntil(timeoutMillis = 5_000) { startedPipelines.lastOrNull() == "HOST_TRIAGE" }
+        waitForState({ handle }, VoiceModeState.Listening)
+        onNodeWithTag("voice-options").performClick()
+        onNodeWithTag("voice-pipeline-CASCADE").performClick()
+        waitUntil(timeoutMillis = 5_000) { startedPipelines.lastOrNull() == "CASCADE" }
+        waitForState({ handle }, VoiceModeState.Listening)
+        assertEquals(listOf("CASCADE", "HOST_TRIAGE", "CASCADE"), startedPipelines.toList())
     }
 
     @Test

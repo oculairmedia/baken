@@ -156,7 +156,7 @@ internal fun ComposerTextField(
     // The mascot's eyes follow the caret while the field has focus (letta-mobile-te3n1.2).
     val caret = rememberMascotCaret(primary, fieldValue.selection.end)
     val focus = remember(primary, handoff, caret) { FieldFocus(primary, handoff, caret) }
-    val focusRequester = remember { FocusRequester() }
+    val focusRequester = LocalVoiceTypingFocus.current ?: remember { FocusRequester() }
     LaunchedEffect(primary, handoff, focusRequester) {
         if (primary) handoff?.requester = focusRequester
         if (focus.restores()) focusRequester.requestFocus()

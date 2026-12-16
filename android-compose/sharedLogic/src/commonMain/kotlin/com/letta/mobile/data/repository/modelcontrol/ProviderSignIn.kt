@@ -10,6 +10,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal expect suspend fun awaitOAuthReturn(expectedState: String?, onReady: (String) -> Unit): String?
+private const val CALLBACK_TIMEOUT_MS = 300_000L
 
 /**
  * Where a subscription sign-in is. Platform-neutral:
@@ -81,6 +85,7 @@ class ProviderSignInController(
     val state: StateFlow<ProviderSignInState> = _state.asStateFlow()
 
     private var job: Job? = null
+    private var callback: Job? = null
     private var codeLogin: Pair<ProviderOAuthLogin.AuthCode, AuthCodeGrant>? = null
 
     /** True when the app can run [provider]'s sign-in itself. */
@@ -109,7 +114,8 @@ class ProviderSignInController(
         val current = _state.value as? ProviderSignInState.AwaitingCode ?: return
         val (login, grant) = codeLogin ?: return
         if (!current.canSubmit) return
-        _state.value = ProviderSignInState.Connecting(current.provider)
+        if (!_state.compareAndSet(current, ProviderSignInState.Connecting(current.provider))) return
+        callback?.cancel()
         launch(current.provider) {
             val request = try {
                 login.exchange(grant, current.input)
@@ -140,15 +146,48 @@ class ProviderSignInController(
     }
 
     private fun cancelWork() {
+        callback?.cancel()
+        callback = null
         job?.cancel()
         job = null
         codeLogin = null
     }
 
     private fun beginAuthCode(provider: ConnectableProvider, login: ProviderOAuthLogin.AuthCode) {
-        val grant = login.begin()
-        codeLogin = login to grant
-        _state.value = ProviderSignInState.AwaitingCode(provider, grant.authorizeUrl)
+        if (http === defaultProviderOAuthHttp()) {
+            callback = scope.launch { receiveReturn(provider, login) }
+        } else {
+            val grant = login.begin()
+            codeLogin = login to grant
+            _state.value = ProviderSignInState.AwaitingCode(provider, grant.authorizeUrl)
+        }
+    }
+
+    private suspend fun receiveReturn(provider: ConnectableProvider, login: ProviderOAuthLogin.AuthCode) {
+        val fixed = if (login is ClaudeCodeLogin) login.begin() else null
+        val code = withTimeoutOrNull(CALLBACK_TIMEOUT_MS) {
+            awaitOAuthReturn(fixed?.state) { address ->
+                val grant = when (login) {
+                    is ClaudeCodeLogin -> checkNotNull(fixed)
+                    is OpenRouterCodeLogin -> login.begin(address)
+                    else -> error("Missing OAuth redirect contract")
+                }
+                codeLogin = login to grant
+                _state.value = ProviderSignInState.AwaitingCode(provider, grant.authorizeUrl)
+            }
+        }
+        val current = _state.value
+        if (code == null) {
+            _state.compareAndSet(current, ProviderSignInState.Failed(provider, SignInFailure.PROVIDER_ERROR,
+                "The local sign-in window closed. Try again to open a new one."))
+            return
+        }
+        if (current !is ProviderSignInState.AwaitingCode) return
+        val (active, grant) = codeLogin ?: return
+        if (active !== login || current.authorizeUrl != grant.authorizeUrl) return
+        if (_state.compareAndSet(current, ProviderSignInState.Connecting(provider))) {
+            launch(provider) { handOff(provider, active.exchange(grant, code)) }
+        }
     }
 
     private suspend fun runDeviceCode(provider: ConnectableProvider, login: ProviderOAuthLogin.DeviceCode) {
