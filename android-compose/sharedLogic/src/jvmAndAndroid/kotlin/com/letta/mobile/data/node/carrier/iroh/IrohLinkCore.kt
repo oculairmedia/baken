@@ -108,11 +108,18 @@ internal class IrohLinkCore(
     /** Publish a broken permanent writer before another queued write can enter the same stream. */
     internal suspend fun writeTo(mutex: Mutex, permanent: Boolean, write: suspend () -> Unit) {
         mutex.withLock {
-            if (closureState.value != null) throw closed()
-            val failure = runCatchingCancellable(write).exceptionOrNull() ?: return@withLock
-            if (failure !is Exception || failure is IrohFrameCodec.FrameTooLargeException) throw failure
-            if (!peerClosed() && permanent) close(NodeLinkClosure.LOST)
-            throw closed()
+            val thrown: Throwable = if (closureState.value != null) {
+                closed()
+            } else {
+                val failure = runCatchingCancellable(write).exceptionOrNull() ?: return@withLock
+                if (failure !is Exception || failure is IrohFrameCodec.FrameTooLargeException) {
+                    failure
+                } else {
+                    if (!peerClosed() && permanent) close(NodeLinkClosure.LOST)
+                    closed()
+                }
+            }
+            throw thrown
         }
     }
 
@@ -178,25 +185,6 @@ internal class IrohLinkCore(
         }
     }
 
-    private suspend fun readFrames(
-        source: suspend (UInt) -> ByteArray,
-        maxReassembledBytes: () -> Int,
-        onFrame: suspend (String) -> Unit,
-    ) {
-        val decoder = IrohFrameCodec.Decoder(MAX_FRAME_BYTES, maxReassembledBytes)
-        while (true) {
-            val chunk = source(READ_CHUNK_BYTES.toUInt())
-            if (chunk.isEmpty()) break
-            decoder.feed(chunk).forEach { onFrame(it) }
-        }
-        decoder.finish()
-    }
-
-    private fun decode(text: String): NodeFrame? = runCatching { NodeFrame.decode(text) }.getOrElse {
-        Telemetry.event("IrohNodeCarrier", "frame.malformed", "bytes" attr text.length, level = Telemetry.Level.WARN)
-        null
-    }
-
     companion object {
         /** The largest plain Iroh frame, and the largest one `frame_part` piece. */
         const val MAX_FRAME_BYTES: Int = IrohFrameCodec.DEFAULT_MAX_FRAME_BYTES
@@ -208,6 +196,27 @@ internal class IrohLinkCore(
 
         /** The closure for a frame that is not a JSON object. */
         val MALFORMED_FRAME: NodeLinkClosure = NodeLinkClosure(4400L, "malformed_frame")
+
+        /** Decodes the frames [source] yields, in order, until it reports the stream's end. Holds no link state. */
+        private suspend fun readFrames(
+            source: suspend (UInt) -> ByteArray,
+            maxReassembledBytes: () -> Int,
+            onFrame: suspend (String) -> Unit,
+        ) {
+            val decoder = IrohFrameCodec.Decoder(MAX_FRAME_BYTES, maxReassembledBytes)
+            while (true) {
+                val chunk = source(READ_CHUNK_BYTES.toUInt())
+                if (chunk.isEmpty()) break
+                decoder.feed(chunk).forEach { onFrame(it) }
+            }
+            decoder.finish()
+        }
+
+        /** The frame [text] holds, or null (logged) when it is not a JSON object. */
+        private fun decode(text: String): NodeFrame? = runCatching { NodeFrame.decode(text) }.getOrElse {
+            Telemetry.event("IrohNodeCarrier", "frame.malformed", "bytes" attr text.length, level = Telemetry.Level.WARN)
+            null
+        }
     }
 }
 

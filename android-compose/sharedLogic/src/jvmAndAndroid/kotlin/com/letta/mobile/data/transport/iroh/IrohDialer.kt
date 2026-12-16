@@ -47,11 +47,7 @@ internal class IrohDialer(
     private val scope: CoroutineScope,
     private val secretKeyStore: IrohSecretKeyStore = EphemeralIrohSecretKeyStore(),
     private val onConnectionLost: (reason: String, handle: IrohConnectionHandle?) -> Unit,
-    /** The saved default cwd a conversation with no working directory yet starts in. */
-    private val agentDefaults: AgentDefaultsRepository? = null,
-    engineFactory: (CoroutineScope) -> IrohTransportEngine = {
-        IrohTransportEngine(it, externalToolRegistry = null, agentDefaults = agentDefaults)
-    },
+    engineFactory: (CoroutineScope) -> IrohTransportEngine = { IrohTransportEngine(it, externalToolRegistry = null) },
     // Create a fresh handler for each session; its peer policy is independent of App Server auth.
     private val notebookHandlerFactory: ((Endpoint, CoroutineScope) -> IrohNodeProtocolHandler?)? = null,
     private val bindEndpoint: suspend (ByteArray, List<ByteArray>) -> Endpoint = { secretKey, alpns ->
@@ -154,7 +150,7 @@ internal class IrohDialer(
         openConnection: (suspend (alpn: ByteArray) -> Connection)? = null,
         closeResources: suspend (reason: String) -> Unit = {},
     ): IrohConnectionHandle {
-        val client = attachment.clientFor(agentDefaults)
+        val client = attachment.clientFor(transportEngine.agentDefaults)
         val engine = transportEngine.engine(attachment.config.clientVersion)
         val bound = transportEngine.startDial(client) { router ->
             // letta-mobile-by4vm.50: per dial, since event_seq is the dial's.
