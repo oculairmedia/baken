@@ -7,6 +7,7 @@ import com.letta.mobile.data.local.ConversationCursorDao
 import com.letta.mobile.data.local.ConversationDao
 import com.letta.mobile.data.local.LettaDatabase
 import com.letta.mobile.data.local.MemFsDao
+import com.letta.mobile.data.local.PendingLocalAttachmentDao
 import com.letta.mobile.data.local.PendingLocalDao
 import com.letta.mobile.data.local.RoomConversationCursorStore
 import com.letta.mobile.data.local.RoomPendingLocalStore
@@ -75,6 +76,11 @@ object DatabaseModule {
     @Provides
     fun providePendingLocalDao(database: LettaDatabase): PendingLocalDao {
         return database.pendingLocalDao()
+    }
+
+    @Provides
+    fun providePendingLocalAttachmentDao(database: LettaDatabase): PendingLocalAttachmentDao {
+        return database.pendingLocalAttachmentDao()
     }
 
     @Provides

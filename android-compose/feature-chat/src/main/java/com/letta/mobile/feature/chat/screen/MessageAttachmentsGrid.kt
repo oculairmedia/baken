@@ -11,8 +11,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -21,15 +21,20 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.letta.mobile.data.model.UiImageAttachment
 import com.letta.mobile.feature.chat.R
-import com.letta.mobile.ui.image.decodeImageBitmap
 import com.letta.mobile.ui.preview.LettaPreviewFrame
 import kotlinx.collections.immutable.persistentListOf
 
 /**
  * Renders attached images for a chat bubble. Up to 4 images per row in a wrap-
- * style flow; for 1 image we use full-width, 2-up for 2, 3-up for 3+. Each
- * thumbnail delegates base64 decoding to Coil so image work stays off the
- * Compose/UI thread and can be downsampled/cached by the image pipeline.
+ * style flow; for 1 image we use full-width, 2-up for 2, 3-up for 3+.
+ *
+ * letta-mobile-e0m5a: image decode is now bounded by
+ * [rememberTimelineAttachmentBitmap] — base64 → Bitmap happens on
+ * [kotlinx.coroutines.Dispatchers.Default], and the per-cell scope is
+ * cancelled on disposal so a recycled row cannot publish to a sibling.
+ * The previous `remember(attachment.base64)` synchronous decode ran on
+ * the composition thread and starved the frame budget on bubbles with
+ * multi-MiB attachments.
  */
 @Composable
 internal fun MessageAttachmentsGrid(
@@ -107,17 +112,12 @@ private fun AttachmentImage(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
-    // letta-mobile-v4f9: Coil 3.4's BitmapFetcher silently returns null
-    // for `data(ByteArray)`, so AsyncImage paints an empty square. The
-    // base64 payload is already in memory and bounded by the composer's
-    // attachment caps — decode straight to a Bitmap and use Compose's
-    // native Image.
-    val imageBitmap = remember(attachment.base64) {
-        runCatching {
-            val bytes = android.util.Base64.decode(attachment.base64, android.util.Base64.DEFAULT)
-            decodeImageBitmap(bytes)
-        }.getOrNull()
-    }
+    // letta-mobile-e0m5a: off-composition decode via the bounded
+    // pipeline. Cancellation is guaranteed by the per-cell scope; the
+    // state object is identity-bound to (base64, mediaType) and torn
+    // down on disposal, so a recycled row cannot publish to a sibling.
+    val imageBitmapState = rememberTimelineAttachmentBitmap(attachment)
+    val imageBitmap: ImageBitmap? = imageBitmapState.value
 
     val openImageDescription = stringResource(R.string.action_open_image)
     val interactiveModifier = if (onClick != null) {

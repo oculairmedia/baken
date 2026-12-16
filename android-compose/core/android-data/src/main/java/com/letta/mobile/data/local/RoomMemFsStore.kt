@@ -21,6 +21,7 @@ class RoomMemFsStore(
         MemFsCommitId("memfs-commit-${revision.value}")
     },
     private val clock: () -> EpochMillis = { EpochMillis(System.currentTimeMillis()) },
+    private val pageLimit: Int = MemFsDao.DEFAULT_PAGE_LIMIT,
 ) : MemFsStore {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -66,20 +67,30 @@ class RoomMemFsStore(
 
     override fun commits(afterRevision: MemFsRevision): Flow<MemFsCommit> = flow {
         var cursor = afterRevision
-        database.memFsDao().observeMaxRevision().collect { maxRevision ->
+        val dao = database.memFsDao()
+        dao.observeMaxRevision().collect { maxRevision ->
             if (maxRevision == null || maxRevision <= cursor.value) {
                 return@collect
             }
 
-            database.memFsDao()
-                .listCommitsAfter(cursor.value)
-                .forEach { row ->
-                    val commit = row.toCommit()
-                    if (commit.revision > cursor) {
-                        emit(commit)
-                        cursor = commit.revision
-                    }
+            while (cursor.value < maxRevision) {
+                val page = dao.pageCommitsAfter(afterRevision = cursor.value, limit = pageLimit)
+                if (page.isEmpty()) break
+                page.forEach { meta ->
+                    val rowOffset = MemFsRevision(meta.revision)
+                    if (rowOffset <= cursor) return@forEach
+
+                    val commit = MemFsCommit(
+                        id = MemFsCommitId(meta.commitId),
+                        revision = rowOffset,
+                        path = MemFsPath(meta.path),
+                        operation = MemFsOperation.valueOf(meta.operation),
+                        createdAt = EpochMillis(meta.createdAtEpochMs),
+                    )
+                    emit(commit)
+                    cursor = commit.revision
                 }
+            }
         }
     }
 

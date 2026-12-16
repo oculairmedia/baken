@@ -68,6 +68,28 @@ class RoomMemFsStoreTest {
     }
 
     @Test
+    fun `commits drains an existing multi-page backlog without a new write`() = runTest {
+        val store = store()
+        val expected = buildList {
+            repeat(257) { index ->
+                add(
+                    store.write(
+                        MemFsWriteCommand(
+                            path = MemFsPath("/memory/backlog-$index.md"),
+                            content = "value-$index",
+                        ),
+                    ),
+                )
+            }
+        }
+
+        val replayed = store.commits(MemFsRevision(0)).take(expected.size).toList()
+
+        assertEquals(expected, replayed)
+        assertEquals(expected.map { it.revision }, replayed.map { it.revision })
+    }
+
+    @Test
     fun `delete removes file and appends revision`() = runTest {
         val store = store()
         val path = MemFsPath("/memory/core.md")

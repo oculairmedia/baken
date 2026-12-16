@@ -104,7 +104,7 @@ class RoomRuntimeEventOutboxTest {
             }
 
             assertNotNull(failure)
-            assertEquals(emptyList<RuntimeEventEntity>(), database!!.runtimeEventDao().listAfterOffset(0))
+            assertEquals(emptyList<RuntimeEventEntity>(), database!!.runtimeEventDao().pageMetaAfterOffset(0, limit = 256))
         }
 
         assertEquals(RuntimeEventOffset(1), outbox.append(draft("local-3")).offset)
@@ -129,7 +129,7 @@ class RoomRuntimeEventOutboxTest {
         }
 
         assertNotNull(failure)
-        assertEquals(emptyList<RuntimeEventEntity>(), database!!.runtimeEventDao().listAfterOffset(0))
+        assertEquals(emptyList<RuntimeEventEntity>(), database!!.runtimeEventDao().pageMetaAfterOffset(0, limit = 256))
         assertEquals(RuntimeEventOffset(1), outbox.append(draft("local-3")).offset)
     }
 
@@ -161,7 +161,7 @@ class RoomRuntimeEventOutboxTest {
 
         assertEquals(0, outbox.appendAll(emptyList()).size)
         assertEquals(0, factoryCalls)
-        assertEquals(emptyList<RuntimeEventEntity>(), database!!.runtimeEventDao().listAfterOffset(0))
+        assertEquals(emptyList<RuntimeEventEntity>(), database!!.runtimeEventDao().pageMetaAfterOffset(0, limit = 256))
         assertEquals(RuntimeEventOffset(1), outbox.append(draft("local-1")).offset)
     }
 

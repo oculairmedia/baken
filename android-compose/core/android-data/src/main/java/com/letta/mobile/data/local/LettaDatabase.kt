@@ -19,6 +19,7 @@ import com.letta.mobile.data.model.DomainIdConverters
         AgentEntity::class,
         BugReportEntity::class,
         PendingLocalEntity::class,
+        PendingLocalAttachmentEntity::class,
         ConversationEntity::class,
         ConversationRefreshEntity::class,
         ConversationCursorEntity::class,
@@ -31,7 +32,7 @@ import com.letta.mobile.data.model.DomainIdConverters
         NormalizedTimelineSnapshotHeadEntity::class,
         NormalizedTimelineSnapshotRowEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
 )
 @androidx.room.TypeConverters(DomainIdConverters::class)
@@ -39,6 +40,7 @@ abstract class LettaDatabase : RoomDatabase() {
     abstract fun agentDao(): AgentDao
     abstract fun bugReportDao(): BugReportDao
     abstract fun pendingLocalDao(): PendingLocalDao
+    abstract fun pendingLocalAttachmentDao(): PendingLocalAttachmentDao
     abstract fun conversationDao(): ConversationDao
     abstract fun conversationCursorDao(): ConversationCursorDao
     abstract fun runtimeEventDao(): RuntimeEventDao

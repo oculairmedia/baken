@@ -7,7 +7,7 @@ import com.letta.mobile.data.repository.api.AgentLocalCache
 class RoomAgentLocalCache(
     private val dao: AgentDao,
 ) : AgentLocalCache {
-    override suspend fun getAllOnce(): List<Agent> = dao.getAllOnce().map { it.toAgent() }
+    override suspend fun getAllOnce(): List<Agent> = dao.getAllHydratedOnce()
 
     override suspend fun insertAll(agents: List<Agent>) {
         dao.insertAll(agents.map { AgentEntity.fromAgent(it) })

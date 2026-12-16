@@ -2,6 +2,7 @@ package com.letta.mobile.data.repository
 
 import com.letta.mobile.data.local.AgentDao
 import com.letta.mobile.data.local.AgentEntity
+import com.letta.mobile.data.local.AgentMeta
 import com.letta.mobile.data.model.AgentCreateParams
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.AgentRuntimeBinding
@@ -17,6 +18,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -523,7 +525,35 @@ class AgentRepositoryTest {
 
         override fun getAll(): Flow<List<AgentEntity>> = agents
 
+        override fun getAllMeta(): Flow<List<AgentMeta>> = agents.map { list ->
+            list.map { it.id to it }.map { (id, e) ->
+                AgentMeta(
+                    id = id,
+                    name = e.name,
+                    model = e.model,
+                    embedding = e.embedding,
+                    agentType = e.agentType,
+                    enableSleeptime = e.enableSleeptime,
+                    createdAt = e.createdAt,
+                    updatedAt = e.updatedAt,
+                    toolCount = e.toolCount,
+                    blockCount = e.blockCount,
+                )
+            }
+        }
+
         override suspend fun getAllOnce(): List<AgentEntity> = agents.value
+
+        override suspend fun getAllOnceMeta(): List<AgentMeta> = getAllMeta().first()
+
+        override suspend fun descriptionSlice(id: String, start: Int): ByteArray? =
+            agents.value.firstOrNull { it.id == id }?.description?.let { boundedSlice(it, start) }
+
+        override suspend fun tagsSlice(id: String, start: Int): ByteArray? =
+            agents.value.firstOrNull { it.id == id }?.tagsJson?.let { boundedSlice(it, start) }
+
+        override suspend fun metadataSlice(id: String, start: Int): ByteArray? =
+            agents.value.firstOrNull { it.id == id }?.metadataJson?.let { boundedSlice(it, start) }
 
         override suspend fun insertAll(agents: List<AgentEntity>) {
             this.agents.value = agents
@@ -543,6 +573,14 @@ class AgentRepositoryTest {
 
         override suspend fun deleteAll() {
             agents.value = emptyList()
+        }
+
+        private fun boundedSlice(value: String, start: Int): ByteArray {
+            val bytes = value.toByteArray()
+            return bytes.copyOfRange(
+                fromIndex = (start - 1).coerceAtMost(bytes.size),
+                toIndex = (start - 1 + 262_144).coerceAtMost(bytes.size),
+            )
         }
     }
 

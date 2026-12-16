@@ -307,7 +307,7 @@ class LettaDatabaseMigrationTest {
             clock = { EpochMillis(1_000) },
         )
 
-        assertTrue(db.runtimeEventDao().listAfterOffset(0).isEmpty())
+        assertTrue(db.runtimeEventDao().pageMetaAfterOffset(0, limit = 256).isEmpty())
         val event = outbox.append(
             RuntimeEventDraft(
                 backendId = BackendId("backend-1"),
@@ -322,7 +322,7 @@ class LettaDatabaseMigrationTest {
         )
 
         assertEquals(1L, event.offset.value)
-        assertEquals(1, db.runtimeEventDao().listAfterOffset(0).size)
+        assertEquals(1, db.runtimeEventDao().pageMetaAfterOffset(0, limit = 256).size)
     }
 
     @Test
@@ -342,7 +342,7 @@ class LettaDatabaseMigrationTest {
             clock = { EpochMillis(1_000) },
         )
 
-        assertTrue(db.memFsDao().listCommitsAfter(0).isEmpty())
+        assertTrue(db.memFsDao().pageCommitsAfter(0, limit = 256).isEmpty())
         val commit = store.write(
             MemFsWriteCommand(
                 path = MemFsPath("/memory/core.md"),
@@ -352,7 +352,7 @@ class LettaDatabaseMigrationTest {
 
         assertEquals(1L, commit.revision.value)
         assertEquals("name: Ada", store.read(MemFsPath("/memory/core.md"))?.content)
-        assertEquals(1, db.memFsDao().listCommitsAfter(0).size)
+        assertEquals(1, db.memFsDao().pageCommitsAfter(0, limit = 256).size)
     }
 
     @Test
@@ -397,6 +397,44 @@ class LettaDatabaseMigrationTest {
             updatedAt = 2_000L,
         )
         assertEquals(42L, db.conversationCursorDao().getCursor("conversation-1")?.highestSeenSeq)
+    }
+
+    @Test
+    fun `opens current v13 database and adds pending local attachments table`() = runBlocking {
+        val row = PendingLocalEntity(
+            otid = "otid-v13",
+            conversationId = "conversation-v13",
+            content = "legacy pending content",
+            attachmentsJson = "[{\"base64\":\"YWJj\",\"mediaType\":\"image/png\"}]",
+            sentAtEpochMs = 456L,
+        )
+        createLegacyDatabase(version = 13) { db ->
+            createAgentsTable(db)
+            createProjectBugReportsTable(db)
+            createPendingLocalMessagesTable(db)
+            createConversationTables(db)
+            createRuntimeEventsTable(db)
+            createMemFsTables(db)
+            db.execSQL(
+                "CREATE TABLE conversation_cursors (conv_id TEXT NOT NULL, highest_seen_seq INTEGER NOT NULL, " +
+                    "updated_at INTEGER NOT NULL, PRIMARY KEY(conv_id))",
+            )
+            createV13SnapshotTables(db)
+            db.execSQL("ALTER TABLE agents ADD COLUMN metadataJson TEXT")
+            db.execSQL(
+                """
+                INSERT INTO pending_local_messages (
+                    otid, conversationId, content, attachmentsJson, sentAtEpochMs
+                ) VALUES (?, ?, ?, ?, ?)
+                """.trimIndent(),
+                arrayOf<Any?>(row.otid, row.conversationId, row.content, row.attachmentsJson, row.sentAtEpochMs),
+            )
+        }
+
+        val db = openMigratedDatabase()
+
+        assertEquals(listOf(row), db.pendingLocalDao().listForConversation(row.conversationId))
+        assertEquals(emptyList<Any>(), db.pendingLocalAttachmentDao().metadatasFor(row.otid))
     }
 
     private fun createLegacyDatabase(version: Int, createSchema: (SQLiteDatabase) -> Unit) {
@@ -502,6 +540,107 @@ class LettaDatabaseMigrationTest {
                 PRIMARY KEY(agentId)
             )
             """.trimIndent(),
+        )
+    }
+
+    private fun createV13SnapshotTables(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE confirmed_timeline_snapshots (
+                backend_id TEXT NOT NULL,
+                conversation_id TEXT NOT NULL,
+                agent_id TEXT,
+                active_manifest_id TEXT,
+                fallback_manifest_id TEXT,
+                high_water_revision INTEGER NOT NULL,
+                written_at_millis INTEGER NOT NULL,
+                PRIMARY KEY(backend_id, conversation_id)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE confirmed_timeline_snapshot_manifests (
+                manifest_id TEXT NOT NULL,
+                backend_id TEXT NOT NULL,
+                conversation_id TEXT NOT NULL,
+                agent_id TEXT,
+                revision INTEGER NOT NULL,
+                schema_version INTEGER NOT NULL,
+                byte_length INTEGER NOT NULL,
+                chunk_count INTEGER NOT NULL,
+                sha256 TEXT NOT NULL,
+                written_at_millis INTEGER NOT NULL,
+                PRIMARY KEY(manifest_id)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE confirmed_timeline_snapshot_chunks (
+                manifest_id TEXT NOT NULL,
+                chunk_index INTEGER NOT NULL,
+                payload BLOB NOT NULL,
+                PRIMARY KEY(manifest_id, chunk_index),
+                FOREIGN KEY(manifest_id) REFERENCES confirmed_timeline_snapshot_manifests(manifest_id)
+                    ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX index_confirmed_timeline_snapshots_backend_id_written_at_millis " +
+                "ON confirmed_timeline_snapshots (backend_id, written_at_millis)",
+        )
+        db.execSQL(
+            "CREATE INDEX index_confirmed_timeline_snapshot_manifests_backend_id_conversation_id_revision " +
+                "ON confirmed_timeline_snapshot_manifests (backend_id, conversation_id, revision)",
+        )
+        db.execSQL(
+            "CREATE INDEX index_confirmed_timeline_snapshot_manifests_backend_id " +
+                "ON confirmed_timeline_snapshot_manifests (backend_id)",
+        )
+        db.execSQL(
+            "CREATE INDEX index_confirmed_timeline_snapshot_chunks_manifest_id " +
+                "ON confirmed_timeline_snapshot_chunks (manifest_id)",
+        )
+        db.execSQL(
+            """
+            CREATE TABLE normalized_timeline_snapshot_heads (
+                backend_id TEXT NOT NULL,
+                conversation_id TEXT NOT NULL,
+                agent_id TEXT,
+                storage_layout_version INTEGER NOT NULL,
+                revision INTEGER NOT NULL,
+                envelope_schema_version INTEGER NOT NULL,
+                live_cursor TEXT,
+                backfill_cursor TEXT,
+                released_older_count INTEGER NOT NULL,
+                row_count INTEGER NOT NULL,
+                root_digest TEXT NOT NULL,
+                row_digest TEXT NOT NULL,
+                generation INTEGER NOT NULL,
+                written_at_millis INTEGER NOT NULL,
+                PRIMARY KEY(backend_id, conversation_id)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE normalized_timeline_snapshot_rows (
+                backend_id TEXT NOT NULL,
+                conversation_id TEXT NOT NULL,
+                identity_primary INTEGER NOT NULL,
+                identity_secondary INTEGER NOT NULL,
+                event_order INTEGER NOT NULL,
+                payload BLOB NOT NULL,
+                checksum TEXT NOT NULL,
+                PRIMARY KEY(backend_id, conversation_id, identity_primary, identity_secondary)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX index_normalized_timeline_snapshot_rows_backend_id_conversation_id_event_order " +
+                "ON normalized_timeline_snapshot_rows (backend_id, conversation_id, event_order)",
         )
     }
 

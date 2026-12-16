@@ -7,8 +7,7 @@ import com.letta.mobile.data.repository.api.AllConversationsLocalCache
 class RoomAllConversationsLocalCache(
     private val conversationDao: ConversationDao,
 ) : AllConversationsLocalCache {
-    override suspend fun getAllOnce(): List<Conversation> =
-        conversationDao.getAllOnce().map { it.toConversation() }
+    override suspend fun getAllOnce(): List<Conversation> = conversationDao.getAllHydratedOnce()
 
     override suspend fun upsert(conversation: Conversation) {
         conversationDao.upsert(ConversationEntity.fromConversation(conversation))

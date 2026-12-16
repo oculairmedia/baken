@@ -334,6 +334,45 @@ object LettaDatabaseMigrations {
         }
     }
 
+    /**
+     * letta-mobile-e0m5a: externalize image bytes out of `pending_local_messages`
+     * into a dedicated `pending_local_attachments` table. The previous schema
+     * inlined base64 inside `attachmentsJson` — a single conversation with
+     * two or more large attachments silently exceeded the 2 MiB CursorWindow
+     * cap and inflated hydrate costs into an O(n) BLOB fanout.
+     *
+     * New rows must be written through the new atomic path; legacy rows
+     * (with inline `attachmentsJson`) are still readable through the
+     * fallback branch in [RoomPendingLocalStore].
+     */
+    val MIGRATION_13_14 = object : Migration(13, 14) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `pending_local_attachments` (
+                    `otid` TEXT NOT NULL,
+                    `position` INTEGER NOT NULL,
+                    `sha256` TEXT NOT NULL,
+                    `mediaType` TEXT NOT NULL,
+                    `byteLength` INTEGER NOT NULL,
+                    `blob` BLOB NOT NULL,
+                    PRIMARY KEY(`otid`, `position`),
+                    FOREIGN KEY(`otid`) REFERENCES `pending_local_messages`(`otid`)
+                        ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pending_local_attachments_otid` " +
+                    "ON `pending_local_attachments` (`otid`)",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_pending_local_attachments_sha256` " +
+                    "ON `pending_local_attachments` (`sha256`)",
+            )
+        }
+    }
+
     val ALL: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -347,5 +386,6 @@ object LettaDatabaseMigrations {
         MIGRATION_10_11,
         MIGRATION_11_12,
         MIGRATION_12_13,
+        MIGRATION_13_14,
     )
 }
