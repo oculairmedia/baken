@@ -2,6 +2,7 @@ package com.letta.mobile.data.local
 
 import com.letta.mobile.data.timeline.snapshot.TimelineScope
 import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.launch
@@ -42,6 +43,43 @@ class TimelineOwnershipAuthorityTest {
         val fresh = scope.copy(conversationId = "second-conversation", agentId = "other")
         assertNull(authority.ownerAgent(fresh))
         rejected { authority.state(fresh) }
+    }
+
+    @Test fun stableReadOnlyScopeSyncsDirectoryOnlyOnFirstAcquisition() = runBlocking {
+        val syncs = AtomicInteger()
+        val authority = TimelineOwnershipAuthority(temporary.root.toPath()) { syncs.incrementAndGet() }
+
+        authority.acquire(scope, TimelineOwnershipAuthority.Route.Legacy)
+        authority.acquire(scope, TimelineOwnershipAuthority.Route.Legacy)
+        authority.ownerAgent(scope)
+        authority.state(scope)
+
+        assertEquals(1, syncs.get())
+    }
+
+    @Test fun failedInitialDirectorySyncDoesNotMakeScopeUsable() = runBlocking {
+        val syncs = AtomicInteger()
+        val authority = TimelineOwnershipAuthority(temporary.root.toPath()) {
+            if (syncs.incrementAndGet() == 1) error("sync failed")
+        }
+
+        rejected { authority.acquire(scope, TimelineOwnershipAuthority.Route.Legacy) }
+        authority.acquire(scope, TimelineOwnershipAuthority.Route.Legacy)
+
+        assertEquals(2, syncs.get())
+    }
+
+    @Test fun recreatedDirectoryIsSyncedBeforeItCanBeRead() = runBlocking {
+        val syncs = AtomicInteger()
+        val authority = TimelineOwnershipAuthority(temporary.root.toPath()) { syncs.incrementAndGet() }
+        authority.acquire(scope, TimelineOwnershipAuthority.Route.Legacy)
+        val backend = Files.list(temporary.root.toPath()).use { it.findFirst().get() }
+        Files.delete(backend.resolve("ownership.lock"))
+        Files.delete(backend)
+
+        authority.acquire(scope, TimelineOwnershipAuthority.Route.Legacy)
+
+        assertEquals(2, syncs.get())
     }
 
     @Test fun restartFencesOldLeasesAndCanonicalNeverRollsBack() = runBlocking {

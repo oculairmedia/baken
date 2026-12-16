@@ -10,7 +10,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -45,7 +47,11 @@ suspend fun <T> retryTimelineOwnership(block: suspend () -> T): T {
     error("Unreachable ownership retry")
 }
 
-class TimelineOwnershipAuthority(private val directory: Path) {
+class TimelineOwnershipAuthority(
+    private val directory: Path,
+    private val directorySync: (Path) -> Unit = ::syncDirectory,
+) {
+    private val publishedDirectories = ConcurrentHashMap<Path, Any>()
     enum class Phase { Legacy, Migrating, Prepared, Canonical }
     enum class Route { Legacy, Migration, Canonical }
     data class Receipt(val sourceToken: String, val targetGeneration: String, val targetRevision: Long, val certificateId: String = "")
@@ -234,14 +240,30 @@ class TimelineOwnershipAuthority(private val directory: Path) {
     private suspend fun <T> locked(backendId: String, block: suspend () -> T): T = withContext(Dispatchers.IO) {
         val backend = backendDirectory(backendId)
         Files.createDirectories(backend)
-        // Persist newly created directory entries before any state publication.
-        syncDirectory(directory)
         FileChannel.open(backend.resolve("ownership.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
             val lock = try { channel.tryLock() } catch (_: java.nio.channels.OverlappingFileLockException) { null }
             (lock ?: throw TimelineOwnershipBusyException()).use {
+                ensureDirectoryPublication(backend)
                 currentCoroutineContext().ensureActive()
                 block()
             }
+        }
+    }
+
+    /**
+     * The lock serializes creators before an authority can trust a cached publication marker. A
+     * process that loses its marker after restart re-syncs, and identity changes caused by removal
+     * and recreation invalidate the old marker.
+     */
+    private fun ensureDirectoryPublication(backend: Path) {
+        val identity = Files.readAttributes(backend, BasicFileAttributes::class.java).fileKey()
+        if (identity != null && publishedDirectories[backend] == identity) return
+        try {
+            directorySync(directory)
+            if (identity != null) publishedDirectories[backend] = identity else publishedDirectories.remove(backend)
+        } catch (failure: Throwable) {
+            if (identity != null) publishedDirectories.remove(backend, identity) else publishedDirectories.remove(backend)
+            throw failure
         }
     }
 
@@ -311,7 +333,7 @@ class TimelineOwnershipAuthority(private val directory: Path) {
         withContext(NonCancellable) {
             val backend = backendDirectory(state.scope.backendId)
             FileChannel.open(backend.resolve("managed"), StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { it.force(true) }
-            syncDirectory(backend)
+            directorySync(backend)
             val temporary = backend.resolve("next-state")
             FileChannel.open(temporary, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE).use { channel ->
                 val buffer = java.nio.ByteBuffer.wrap(bytes)
@@ -319,11 +341,10 @@ class TimelineOwnershipAuthority(private val directory: Path) {
                 channel.force(true)
             }
             Files.move(temporary, statePath(state.scope), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-            syncDirectory(backend)
+            directorySync(backend)
         }
     }
 
-    private fun syncDirectory(path: Path) { FileChannel.open(path, StandardOpenOption.READ).use { it.force(true) } }
     private fun encode(block: DataOutputStream.() -> Unit): ByteArray = ByteArrayOutputStream().also { output ->
         DataOutputStream(output).use { it.block() }
     }.toByteArray()
@@ -331,3 +352,5 @@ class TimelineOwnershipAuthority(private val directory: Path) {
     private fun hash(bytes: ByteArray) = digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
     private companion object { const val MAX_STATE = 64 * 1024 }
 }
+
+private fun syncDirectory(path: Path) { FileChannel.open(path, StandardOpenOption.READ).use { it.force(true) } }
