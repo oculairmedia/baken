@@ -1,15 +1,24 @@
 package com.letta.mobile.data.pairing.composition
 
-import com.letta.mobile.data.pairing.nearby.NearbyHostDiscovery
-import com.letta.mobile.data.pairing.nearby.NearbyHostDiscoveryPort
+import com.letta.mobile.data.model.IrohServerAddress
 import com.letta.mobile.data.pairing.PairInviteSession
+import com.letta.mobile.data.pairing.PairedHost
 import com.letta.mobile.data.pairing.PairedHostStore
 import com.letta.mobile.data.pairing.PairingAdminRepository
-import com.letta.mobile.data.pairing.join.machine.JoinApproval
+import com.letta.mobile.data.pairing.PairingError
 import com.letta.mobile.data.pairing.PairingFlow
 import com.letta.mobile.data.pairing.PairingRedeemer
 import com.letta.mobile.data.pairing.QrEncoder
+import com.letta.mobile.data.pairing.RedeemOutcome
+import com.letta.mobile.data.pairing.ScannedInvite
+import com.letta.mobile.data.pairing.confirmed.ConfirmedHost
+import com.letta.mobile.data.pairing.confirmed.ConfirmedHostSession
+import com.letta.mobile.data.pairing.join.JoinListener
+import com.letta.mobile.data.pairing.join.machine.JoinApproval
+import com.letta.mobile.data.pairing.nearby.NearbyHostDiscovery
+import com.letta.mobile.data.pairing.nearby.NearbyHostDiscoveryPort
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +52,9 @@ interface PairingPorts {
 
     /** Saves a newly paired host and makes it the active backend. */
     val hostStore: PairedHostStore
+
+    /** One in-memory session shared by this client's pairing cards and settings lifecycle. */
+    val confirmedHosts: ConfirmedHostSession
 
     /** The name the host lists this device under. */
     val deviceName: String
@@ -78,11 +90,61 @@ class PairingComposition(private val ports: PairingPorts) {
 
     /** A fresh scan -> confirm -> pair -> persist flow over this device's identity and host store. */
     fun joinFlow(): PairingFlow = PairingFlow(
-        redeemer = ports.network.redeemer(ports::loadIdentityKey),
+        redeemer = PairingRedeemer(::redeem),
         store = ports.hostStore,
         deviceName = ports.deviceName,
         nowMs = ports::nowMs,
-    )
+    ).also { it.confirmedHosts = ports.confirmedHosts }
+
+    /** Carry only the public id of the key the network actually used, through one save attempt. */
+    private suspend fun redeem(invite: ScannedInvite, deviceName: String): RedeemOutcome {
+        val network = ports.network
+        val checkFailedIdentity = ports.confirmedHosts.identityObserver()
+        var signer: TransportPeerId? = null
+        val redeemer = network.redeemer {
+            val key = ports.loadIdentityKey()
+            val device = TransportPeerId(network.nodeIdOf(key))
+            check(signer == null || signer == device)
+            signer = device
+            key
+        }
+        var verified = false
+        try {
+            val outcome = redeemer.redeem(invite, deviceName)
+            if (outcome !is RedeemOutcome.Paired) return outcome
+            if (!outcome.host.names(invite.nodeId)) return RedeemOutcome.Failed(PairingError.HOST_MISMATCH)
+            val device = signer?.takeIf { it.value.isNotBlank() } ?: return RedeemOutcome.Failed(PairingError.SAVE_FAILED)
+            // Do not mutate a redeemer's own result, which it may reuse.
+            return outcome.copy().also {
+                it.deviceIsCurrent = { attempt -> attempt.owns(device, readNodeId()) }
+                it.receipt = ConfirmedHost(TransportPeerId(outcome.host.nodeId), outcome.host.dialAddress)
+                verified = true
+            }
+        } finally {
+            // An unsuccessful dial can still reveal that this device changed keys.
+            if (!verified) signer?.let(checkFailedIdentity)
+        }
+    }
+
+    private fun PairedHost.names(confirmed: String): Boolean = try {
+        nodeId == confirmed && IrohServerAddress.parse(serverUrl).endpointIdHex == confirmed
+    } catch (_: IllegalArgumentException) {
+        false
+    }
+
+    /**
+     * Bind a QR login to this device's authenticated listener. [stage] prepares the admitted backend
+     * and returns a synchronous operation that must finish saving it before switching the client.
+     * Starting a new login invalidates any earlier pending QR decision in this session.
+     */
+    suspend fun browserListener(
+        listen: suspend () -> JoinListener,
+        stage: suspend (PairedHost) -> (() -> Unit),
+    ): JoinListener {
+        val session = ports.confirmedHosts
+        val login = session.newBrowserLogin()
+        return ConfirmedBrowserListener(listen(), session, login, ::readNodeId, stage)
+    }
 
     /**
      * User-triggered nearby lookup for the pairing UI. Selecting a result cannot
@@ -98,8 +160,13 @@ class PairingComposition(private val ports: PairingPorts) {
         PairInviteSession(PairingAdminRepository(rpc), ports.qrEncoder, scope, ports::nowMs)
 
     /** This device's own NodeId (groups "This device" in the paired list); null when it cannot be derived. */
-    suspend fun selfNodeId(): String? = try {
-        withContext(Dispatchers.Default) { ports.network.nodeIdOf(ports.loadIdentityKey()) }
+    suspend fun selfNodeId(): String? {
+        val checkIdentity = ports.confirmedHosts.identityObserver()
+        return readNodeId().also(checkIdentity)?.value
+    }
+
+    private suspend fun readNodeId(): TransportPeerId? = try {
+        withContext(Dispatchers.Default) { TransportPeerId(ports.network.nodeIdOf(ports.loadIdentityKey())) }
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {

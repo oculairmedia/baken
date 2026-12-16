@@ -583,6 +583,10 @@ Pair-invite parsing, flow state, device access and paired-host storage ports. Sc
 
 Explicit, bounded local discovery for pairing. Results are unauthenticated hints, not credentials or permission to connect.
 
+# Package com.letta.mobile.data.pairing.confirmed
+
+Device-scoped, in-memory host confirmations. Only a completed pairing records an endpoint. Forgetting a host, replacing the signing identity or clearing the session retires its receipts.
+
 # Package com.letta.mobile.data.pairing.composition
 
 The one pairing composition every client shares: the join flow, the invite session and this device's NodeId, built from the services a platform owns. Platforms implement [PairingPorts](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing.composition/-pairing-ports/index.html) and never construct pairing objects themselves; transport choice stays in shared code through [PairingNetwork](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing.composition/-pairing-network/index.html), with [IrohPairingNetwork](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing.composition/-iroh-pairing-network/index.html) on JVM and Android and [RelayPairingNetwork](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing.composition/-relay-pairing-network/index.html) in the browser. Build everything through [PairingComposition](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing.composition/-pairing-composition/index.html).

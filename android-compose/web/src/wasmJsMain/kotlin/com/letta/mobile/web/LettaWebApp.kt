@@ -75,7 +75,7 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
             ProvideAdaptivePointerHost {
                 ProvideFrameMascots(remember { RiveCanvasRenderer() }, rememberMascotRegistry(backend.agents.value)) {
                     ReportCompositionPasses("workspace root", enabled = pagePerfRequested)
-                    BrowserSignInGate(config.serverUrl, hosts, WebSignInBinding, shell.navigator) {
+                    BrowserSignInGate(config.serverUrl, hosts, remember(pairing) { WebSignInBinding(pairing) }, shell.navigator) {
                         LettaShellWorkspace(
                             shell.workspaceState(page, header, rememberCoarseNow().value, layout.workspaceLayout()),
                             host, mailboxRpc = app.gateway.adminRpc,

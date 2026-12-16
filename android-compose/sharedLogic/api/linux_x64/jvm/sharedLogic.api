@@ -44258,6 +44258,7 @@ public final class com/letta/mobile/data/pairing/composition/IrohPairingNetwork 
 
 public final class com/letta/mobile/data/pairing/composition/PairingComposition {
 	public fun <init> (Lcom/letta/mobile/data/pairing/composition/PairingPorts;)V
+	public final fun browserListener (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getAdminRpc ()Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;
 	public final fun getQrEncoder ()Lcom/letta/mobile/data/pairing/QrEncoder;
 	public final fun inviteSession (Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/pairing/PairInviteSession;
@@ -44275,6 +44276,7 @@ public abstract interface class com/letta/mobile/data/pairing/composition/Pairin
 
 public abstract interface class com/letta/mobile/data/pairing/composition/PairingPorts {
 	public abstract fun getAdminRpc ()Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;
+	public abstract fun getConfirmedHosts ()Lcom/letta/mobile/data/pairing/confirmed/ConfirmedHostSession;
 	public abstract fun getDeviceName ()Ljava/lang/String;
 	public abstract fun getHostStore ()Lcom/letta/mobile/data/pairing/PairedHostStore;
 	public fun getNearbyHostDiscovery ()Lcom/letta/mobile/data/pairing/nearby/NearbyHostDiscoveryPort;
@@ -44298,6 +44300,19 @@ public final class com/letta/mobile/data/pairing/composition/RelayPairingNetwork
 }
 
 public final class com/letta/mobile/data/pairing/composition/RelayPairingNetwork$Companion {
+}
+
+public final class com/letta/mobile/data/pairing/confirmed/ConfirmedHost {
+	public final fun getDialAddress ()Ljava/lang/String;
+	public final fun getNodeId-q_ivACk ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/pairing/confirmed/ConfirmedHostSession {
+	public fun <init> ()V
+	public final fun clear ()V
+	public final fun forget-d-y-eOs (Ljava/lang/String;)V
+	public final fun isCurrent-__rHpzM (Ljava/lang/String;Lcom/letta/mobile/data/pairing/confirmed/ConfirmedHost;Lcom/letta/mobile/data/pairing/confirmed/ConfirmedHost;)Z
+	public final fun observe-d-y-eOs (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class com/letta/mobile/data/pairing/join/BrowserIdentityUnavailable : java/lang/IllegalStateException {
@@ -51932,6 +51947,7 @@ public class com/letta/mobile/data/repository/CachedSettingsRepository : com/let
 	public fun getChatBackgroundKey ()Lkotlinx/coroutines/flow/Flow;
 	public fun getChatFontScale ()Lkotlinx/coroutines/flow/Flow;
 	public fun getConfigs ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getConfirmedHosts ()Lcom/letta/mobile/data/pairing/confirmed/ConfirmedHostSession;
 	public fun getDynamicColor ()Lkotlinx/coroutines/flow/Flow;
 	public fun getEnableProjects ()Lkotlinx/coroutines/flow/Flow;
 	public fun getFavoriteAgentId ()Lkotlinx/coroutines/flow/StateFlow;
