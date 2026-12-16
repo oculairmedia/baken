@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -140,11 +141,14 @@ private fun GreetingText(cast: GreetingCast, options: HomeGreetingOptions) {
     val status = greetingStatusLine(cast.statusAgents { registry.greetingMood(AgentId(it)) })
     Column(verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
         // The line opens the page, so it is the page's heading (Home draws no title above it).
-        Text(
-            greetingLine(hour),
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.semantics { heading() }.castGuard(GUARD_LINE).testTag(HomeGreetingTags.LINE),
-        )
+        Row(
+            modifier = Modifier.semantics(mergeDescendants = true) { heading() }.castGuard(GUARD_LINE).testTag(HomeGreetingTags.LINE),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+        ) {
+            PlazaSky(hour)
+            Text(greetingLine(hour), style = MaterialTheme.typography.headlineMedium)
+        }
         Text(
             status,
             style = MaterialTheme.typography.bodyMedium,
