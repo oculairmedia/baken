@@ -11,6 +11,9 @@ import com.letta.mobile.data.controller.reconnect.ReconnectingAppServerClient
 import com.letta.mobile.data.controller.reconnect.ReconnectingClientListener
 import com.letta.mobile.data.controller.reconnect.ReconnectingClientState
 import com.letta.mobile.data.controller.registry.InMemoryRuntimeRegistry
+import com.letta.mobile.data.runtime.host.LocalAppServerHost
+import com.letta.mobile.data.runtime.host.LocalAppServerLease
+import com.letta.mobile.data.teleport.LoopbackSlot
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerEndpoint
 import com.letta.mobile.data.transport.appserver.DefaultAppServerClient
@@ -18,6 +21,7 @@ import com.letta.mobile.data.transport.appserver.DualLaneAppServerClient
 import com.letta.mobile.data.transport.appserver.KtorAppServerWebSocketTransport
 import com.letta.mobile.data.transport.appserver.webSocketBaseUrl
 import io.ktor.client.HttpClient
+import kotlin.time.Duration
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -38,10 +42,28 @@ import kotlinx.coroutines.launch
  * @property client the App Server client admin_rpc and the tools socket use; null when the node
  *   runs without an App Server (Iroh-only stub mode).
  */
-class NodeAppServerConnection(
+class NodeAppServerConnection internal constructor(
     val controller: DefaultAppServerController,
     val client: AppServerClient?,
-)
+    private val owner: LocalAppServerLease?,
+    private val runtimeLane: ReconnectingAppServerClient?,
+) {
+    /** An ordinary relay connection carries no claim on a local process. */
+    constructor(controller: DefaultAppServerController, client: AppServerClient?) : this(controller, client, null, null)
+
+    /**
+     * Bind the runtime socket and child to the exact [lease] that opened this connection.
+     * A queued write must still own both when the writer serializes it.
+     */
+    internal fun teleportSlot(lease: LocalAppServerLease, timeout: Duration): LoopbackSlot? {
+        if (owner !== lease) return null
+        val processId = LocalAppServerHost.activeProcessId(lease) ?: return null
+        val runtime = runtimeLane?.teleportRuntime(timeout) {
+            LocalAppServerHost.activeProcessId(lease) == processId
+        } ?: return null
+        return LoopbackSlot(processId, runtime)
+    }
+}
 
 /**
  * Connects a node to its App Server: two reconnecting lanes (runtime and management) over fresh
@@ -62,7 +84,16 @@ internal class NodeAppServerConnector(
     fun connect(endpoint: AppServerEndpoint?, tools: ExternalToolRegistry): NodeAppServerConnection =
         if (endpoint != null) live(endpoint, tools) else stub()
 
-    private fun live(endpoint: AppServerEndpoint, tools: ExternalToolRegistry): NodeAppServerConnection {
+    fun connectOwned(lease: LocalAppServerLease, tools: ExternalToolRegistry): NodeAppServerConnection {
+        val endpoint = AppServerEndpoint.fromWebSocketUrl(lease.serverUrl, lease.bearerToken)
+        return live(endpoint, tools, lease)
+    }
+
+    private fun live(
+        endpoint: AppServerEndpoint,
+        tools: ExternalToolRegistry,
+        owner: LocalAppServerLease? = null,
+    ): NodeAppServerConnection {
         // Validated before anything is created: a scheme the node cannot dial fails here, not
         // inside two reconnect loops that would retry it forever.
         val baseUrl = endpoint.webSocketBaseUrl()
@@ -100,7 +131,7 @@ internal class NodeAppServerConnector(
         coordinatorRef = ReconnectCoordinator(controller, runtimeRegistry)
         adminClient.start(scope)
         runtimeClient.start(scope)
-        return NodeAppServerConnection(controller, routedClient)
+        return NodeAppServerConnection(controller, routedClient, owner, runtimeClient)
     }
 
     private fun stub(): NodeAppServerConnection {

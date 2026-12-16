@@ -6,6 +6,7 @@ import com.letta.mobile.data.controller.extras.relay.AppToolRelay
 import com.letta.mobile.data.controller.extras.relay.AppToolRelayLink
 import com.letta.mobile.data.feed.wire.ConversationFeedWire
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.model.ConversationId as ModelConversationId
 import com.letta.mobile.data.runtime.TurnInputAcknowledgement
 import com.letta.mobile.data.runtime.isTurnAlreadyActiveMessage
@@ -19,6 +20,7 @@ import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.data.controller.node.link.NodeConnectionWire
 import com.letta.mobile.data.controller.node.link.DetachedNodeWire
 import com.letta.mobile.data.transport.iroh.IrohFrameCodec
+import com.letta.mobile.data.teleport.TeleportRuntimeScope
 import com.letta.mobile.data.teleport.TeleportResponder
 import com.letta.mobile.data.teleport.TeleportWire
 import com.letta.mobile.runtime.BackendId
@@ -101,6 +103,8 @@ class IrohNodeConnection internal constructor(
     private val turnHost: NodeTurnHost = NodeTurnHost.SHARED,
     /** The host's stream-to-stored identity join; null leaves rows unjoined. */
     private val turnIdentity: com.letta.mobile.data.runtime.TurnIdentityLedger? = null,
+    /** A host must supply its own responder before a connection can report teleport support. */
+    private val teleport: TeleportResponder = TeleportResponder(executor = null),
 ) {
     /**
      * A node connection with no transport under it, for driving its handlers directly (tools and tests): nothing
@@ -146,9 +150,6 @@ class IrohNodeConnection internal constructor(
 
     /** A client's `remove_queue_item` / `resume_queue`, forwarded upstream. */
     private val queueControlRelay = IrohQueueControlRelay(controller)
-
-    /** Answers `teleport_*`; no node installs a teleport executor yet, so every answer is the truthful refusal. */
-    private val teleport = TeleportResponder(executor = null)
 
     private suspend fun writeControl(frame: String) {
         if (!controlOpen) return
@@ -692,24 +693,52 @@ class IrohNodeConnection internal constructor(
      * match it, and never with any of the frame's text.
      */
     private suspend fun answerTeleport(type: String, requestId: JsonPrimitive?, frameJson: String): String? {
+        fun rejection(message: String) = buildJsonObject {
+            put("type", "error")
+            requestId?.let { put("request_id", it) }
+            put("message", message)
+        }.toString()
+
         val command = try {
             TeleportWire.decodeCommand(frameJson)
         } catch (_: SerializationException) {
             Telemetry.event("IrohNode", "teleport.malformed", "remoteEndpointId" attr remoteEndpointId, "type" attr type)
-            return buildJsonObject {
-                put("type", "error")
-                requestId?.let { put("request_id", it) }
-                put("message", "invalid $type")
-            }.toString()
+            return rejection("invalid $type")
         }
-        val answer = teleport.answer(command)?.let(TeleportWire::encodeFrame)
-        Telemetry.event(
-            "IrohNode", "teleport.answered",
-            "remoteEndpointId" attr remoteEndpointId,
-            "type" attr type,
-            "answer" attr (answer?.get("type")?.jsonPrimitive?.contentOrNull ?: "none"),
-        )
-        return answer?.toString()
+        val registration = viewerRegistration
+        val authority = currentAdminRpcRequestContext()
+        val required = IrohPeerCapabilities.forProtocolCommand(type)
+        val capable = required != null && IrohPeerCapabilities.isAllowed(authority.grantedCapabilities, required)
+        // The general scope guard can admit both agents. Check the exact owner before even a silent abort.
+        if (!capable || !mayAccessTeleport(command.runtime, authority, registration)) return rejection("forbidden")
+        val result = teleport.answer(command)
+        // An awaited outcome can contain approvals, preferences and terminal consumers.
+        if (result != null && !mayAccessTeleport(command.runtime, authority, registration)) return rejection("forbidden")
+        return result?.let {
+            val answer = TeleportWire.encodeFrame(it)
+            Telemetry.event(
+                "IrohNode", "teleport.answered",
+                "remoteEndpointId" attr remoteEndpointId,
+                "type" attr type,
+                "answer" attr (answer["type"]?.jsonPrimitive?.contentOrNull ?: "none"),
+            )
+            answer.toString()
+        }
+    }
+
+    private suspend fun mayAccessTeleport(
+        runtime: TeleportRuntimeScope,
+        authority: AdminRpcRequestContext,
+        registration: ViewerRegistration?,
+    ): Boolean {
+        if (!IrohPeerCapabilities.isAgentInScope(authority.authorizedAgentIds, runtime.agentId)) return false
+        if (authority.authorizedAgentIds != null && runtime.conversationId != IdFormats.DEFAULT_CONVERSATION_ID) {
+            val owner = adminRpcRouter.currentOwnerOf(ModelConversationId(runtime.conversationId))
+            if (owner != runtime.agentId) return false
+        }
+        val live = registration?.readWhileCurrent(::currentAdminRpcRequestContext)
+            ?: if (registration == null) currentAdminRpcRequestContext() else return false
+        return viewerRegistration === registration && live.authenticated && live == authority
     }
 
     private suspend fun CoroutineScope.handleControlInput(

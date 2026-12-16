@@ -39,6 +39,11 @@ interface LocalAppServerLease : AutoCloseable {
     val bearerToken: String
 }
 
+/** An independently launched child. In-process runtimes cannot supply this proof. */
+internal interface LocalAppServerChild : LocalAppServerProcess {
+    val processId: Long?
+}
+
 /** The server died or stayed silent before it was ready. */
 class LocalAppServerStartException(
     message: String,
@@ -534,10 +539,16 @@ class LocalAppServerHost(
         pendingRestart = null
     }
 
-    private inner class Lease(running: RunningServer) : LocalAppServerLease {
+    private inner class Lease(private val running: RunningServer) : LocalAppServerLease {
         override val serverUrl: String = running.serverUrl
         override val bearerToken: String = running.bearerToken
         private val released = atomic(false)
+
+        fun activeProcessId(): Long? {
+            if (singleLaunch || released.value || server !== running) return null
+            val child = running.process as? LocalAppServerChild ?: return null
+            return child.processId?.takeIf { it > 0 && child.isAlive && !running.stoppedByUs }
+        }
 
         override fun close() {
             if (released.compareAndSet(expect = false, update = true)) release()
@@ -545,6 +556,9 @@ class LocalAppServerHost(
     }
 
     companion object {
+        /** Only the original live lease can prove ownership, even if a later launch reuses its PID. */
+        internal fun activeProcessId(lease: LocalAppServerLease): Long? = (lease as? Lease)?.activeProcessId()
+
         /** The capability-token file inside the backend directory. */
         const val TOKEN_FILE_NAME: String = "ws-token"
         const val DEFAULT_READY_TIMEOUT_MS: Long = 30_000L

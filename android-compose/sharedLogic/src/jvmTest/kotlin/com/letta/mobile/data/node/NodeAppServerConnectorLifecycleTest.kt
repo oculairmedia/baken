@@ -3,6 +3,14 @@ package com.letta.mobile.data.node
 import com.letta.mobile.data.controller.extras.ExternalTool
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
 import com.letta.mobile.data.controller.extras.ToolSource
+import com.letta.mobile.data.runtime.host.LocalAppServerChild
+import com.letta.mobile.data.runtime.host.LocalAppServerHost
+import com.letta.mobile.data.runtime.host.LocalAppServerLaunch
+import com.letta.mobile.data.runtime.host.LocalAppServerLauncher
+import com.letta.mobile.data.runtime.host.LocalAppServerLease
+import com.letta.mobile.data.teleport.TeleportFailed
+import com.letta.mobile.data.teleport.TeleportRuntimeScope
+import com.letta.mobile.data.teleport.TeleportWire
 import com.letta.mobile.data.transport.appserver.AppServerEndpoint
 import io.ktor.client.HttpClient
 import io.ktor.server.application.install
@@ -13,17 +21,26 @@ import io.ktor.server.routing.routing
 import io.ktor.server.websocket.WebSockets as ServerWebSockets
 import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.CloseReason
+import io.ktor.websocket.Frame
 import io.ktor.websocket.close
+import io.ktor.websocket.readText
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
@@ -31,6 +48,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
@@ -158,6 +177,116 @@ class NodeAppServerConnectorLifecycleTest {
     }
 
     @Test
+    fun onlyTheOriginalLeaseCanPinTheRuntimeEvenWhenTheUrlAndTokenMatch() = runBlocking {
+        val port = startTeleportServer()
+        val local = node(nodeScope())
+        val host = supervisedHost(port)
+        val lease = host.acquire()
+        val endpoint = AppServerEndpoint.fromWebSocketUrl(lease.serverUrl, lease.bearerToken)
+        val external = local.connect(endpoint, ExternalToolRegistry.factoryDefault())
+        external.awaitRuntimeEpoch()
+        assertNull(external.teleportSlot(lease, TIMEOUT))
+        val stub = local.connect(appServer = null, tools = ExternalToolRegistry.factoryDefault())
+        assertNull(stub.teleportSlot(lease, TIMEOUT))
+
+        val owned = local.connect(lease, ExternalToolRegistry.factoryDefault())
+        owned.awaitRuntimeEpoch()
+        val pin = assertNotNull(owned.teleportSlot(lease, TIMEOUT))
+        assertEquals(CHILD_PID, pin.processId)
+        assertNull(owned.teleportSlot(host.acquire(), TIMEOUT))
+        val foreign = leaseFor(port)
+        assertEquals(lease.serverUrl, foreign.serverUrl)
+        assertEquals(lease.bearerToken, foreign.bearerToken)
+        assertNull(owned.teleportSlot(foreign, TIMEOUT))
+
+        val unproven = local.connect(foreign, ExternalToolRegistry.factoryDefault())
+        unproven.awaitRuntimeEpoch()
+        assertNull(unproven.teleportSlot(foreign, TIMEOUT))
+    }
+
+    @Test
+    fun thePinUsesTheRuntimeLaneAndCannotFollowItsReconnect() = runBlocking {
+        val lease = supervisedHost(startTeleportServer()).acquire()
+        val scope = nodeScope()
+        val owned = node(scope).connect(lease, ExternalToolRegistry.factoryDefault())
+        val first = owned.awaitRuntimeEpoch()
+        val pin = assertNotNull(owned.teleportSlot(lease, TIMEOUT)).runtime
+        pin.fail(failed)
+
+        // Only the receiving socket closes. An admin reconnect would leave the runtime epoch unchanged.
+        owned.awaitRuntimeEpoch(previous = first)
+        assertFailsWith<IllegalStateException> { pin.fail(failed) }
+        assertNotNull(owned.teleportSlot(lease, TIMEOUT))
+        scope.coroutineContext.job.cancelAndJoin()
+        assertNull(owned.teleportSlot(lease, TIMEOUT))
+    }
+
+    @Test
+    fun releasedLeaseInvalidatesThePinWhileTheChildAndSocketStayLive() = runBlocking {
+        val host = supervisedHost(startTeleportServer())
+        val lease = host.acquire()
+        val remaining = host.acquire()
+        val owned = node(nodeScope()).connect(lease, ExternalToolRegistry.factoryDefault())
+        val epoch = owned.awaitRuntimeEpoch()
+        val pin = assertNotNull(owned.teleportSlot(lease, TIMEOUT))
+        lease.close()
+
+        assertEquals(pin.processId, LocalAppServerHost.activeProcessId(remaining))
+        assertFailsWith<IllegalStateException> { pin.runtime.fail(failed) }
+        assertNull(owned.teleportSlot(lease, TIMEOUT))
+        assertNull(owned.teleportSlot(remaining, TIMEOUT))
+        assertEquals(epoch, owned.awaitRuntimeEpoch())
+    }
+
+    private val failed = TeleportFailed(
+        teleportId = "handoff",
+        runtime = TeleportRuntimeScope("agent", "conversation"),
+        error = "quiesce_timeout",
+    )
+
+    private fun supervisedHost(port: Int) = LocalAppServerHost(
+        launcher = LocalAppServerLauncher { _, _, _ ->
+            object : LocalAppServerChild {
+                private val exit = CompletableDeferred<Int?>()
+                override val processId = CHILD_PID
+                override val isAlive get() = !exit.isCompleted
+                override val stdout = flowOf("Listening on ws://127.0.0.1:$port")
+                override val stderr = emptyFlow<String>()
+                override suspend fun awaitExit() = exit.await()
+
+                override fun kill() {
+                    exit.complete(0)
+                }
+            }
+        },
+        launch = { LocalAppServerLaunch(listOf("fixture"), stateDir.path) },
+        readyz = { true },
+        scope = nodeScope(),
+        newToken = { "fixture-token" },
+    )
+
+    private fun leaseFor(port: Int): LocalAppServerLease = object : LocalAppServerLease {
+        override val serverUrl = "ws://127.0.0.1:$port"
+        override val bearerToken = "fixture-token"
+        override fun close() = Unit
+    }
+
+    private suspend fun NodeAppServerConnection.awaitRuntimeEpoch(previous: Long? = null): Long = withTimeout(TIMEOUT) {
+        requireNotNull(client?.connectionEpoch).filterNotNull().first { it != previous }
+    }
+
+    private fun startTeleportServer(): Int = startServer {
+        for (frame in incoming) {
+            val receivedFailure = frame is Frame.Text &&
+                TeleportWire.json.parseToJsonElement(frame.readText()).jsonObject["type"] == JsonPrimitive("teleport_failed")
+            if (receivedFailure) {
+                close(CloseReason(CloseReason.Codes.GOING_AWAY, "restart"))
+                break
+            }
+        }
+    }
+
+    @Test
     fun anUnsupportedSchemeIsRejectedBeforeAnythingIsCreated() {
         val node = node(nodeScope())
         listOf(
@@ -172,7 +301,7 @@ class NodeAppServerConnectorLifecycleTest {
     }
 
     private fun startServer(handler: suspend io.ktor.server.websocket.DefaultWebSocketServerSession.() -> Unit): Int {
-        val embedded = embeddedServer(ServerCIO, port = 0) {
+        val embedded = embeddedServer(ServerCIO, host = "127.0.0.1", port = 0) {
             install(ServerWebSockets)
             routing { webSocket("/ws") { handler() } }
         }
@@ -184,6 +313,7 @@ class NodeAppServerConnectorLifecycleTest {
     private companion object {
         val TIMEOUT = 10.seconds
         const val REDIALLED_SESSIONS = 3
+        const val CHILD_PID = 42L
 
         /** A port nothing listens on: every dial is refused and the lane backs off. */
         const val UNUSED_PORT = 1

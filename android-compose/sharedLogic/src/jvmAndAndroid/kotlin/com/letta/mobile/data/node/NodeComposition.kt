@@ -124,7 +124,7 @@ class NodeComposition(
 
     /** The controller over the App Server this node supervises, advertising [tools] to its runtimes. */
     fun connect(lease: LocalAppServerLease, tools: ExternalToolRegistry): NodeAppServerConnection =
-        connect(AppServerEndpoint.fromWebSocketUrl(lease.serverUrl, lease.bearerToken), tools)
+        connector.connectOwned(lease, tools)
 
     /** The controller over [appServer]; null runs the node without an App Server (Iroh-only stub mode). */
     fun connect(appServer: AppServerEndpoint?, tools: ExternalToolRegistry): NodeAppServerConnection =

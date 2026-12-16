@@ -74,7 +74,15 @@ fun ownedLocalAppServerHost(
 private class JvmLocalAppServerProcess(
     private val process: Process,
     private val stopTimeoutMs: Long,
-) : LocalAppServerProcess {
+) : LocalAppServerChild {
+    override val processId: Long?
+        get() = try {
+            process.pid()
+        } catch (_: UnsupportedOperationException) {
+            // A JVM without process IDs still serves ordinary requests but cannot prove separate children.
+            null
+        }
+
     override val stdout: Flow<String> = process.inputStream.lines()
     override val stderr: Flow<String> = process.errorStream.lines()
     override val isAlive: Boolean get() = process.isAlive

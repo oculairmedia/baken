@@ -3,8 +3,18 @@ package com.letta.mobile.data.controller.node.iroh
 import com.letta.mobile.data.controller.node.iroh.auth.IrohAuthPolicy
 import com.letta.mobile.data.controller.node.iroh.secrets.controlFrame
 import com.letta.mobile.data.controller.node.iroh.secrets.refusingController
+import com.letta.mobile.data.controller.node.link.DetachedNodeWire
+import com.letta.mobile.data.teleport.TeleportExecutor
+import com.letta.mobile.data.teleport.TeleportFailed
+import com.letta.mobile.data.teleport.TeleportKey
+import com.letta.mobile.data.teleport.TeleportReady
+import com.letta.mobile.data.teleport.TeleportRequest
+import com.letta.mobile.data.teleport.TeleportResponder
+import com.letta.mobile.data.teleport.TeleportRuntimeScope
 import com.letta.mobile.data.teleport.TeleportCase
 import com.letta.mobile.data.teleport.TeleportContract
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -32,12 +42,15 @@ class IrohNodeConnectionTeleportTest {
         agentScope: Set<String>? = null,
         router: AdminRpcRouter = AdminRpcRouter(),
         paired: Boolean = true,
+        executor: TeleportExecutor? = null,
     ): IrohNodeConnection {
         val peers = InMemoryPairedPeerStore()
         if (paired) {
             peers.save(PairedPeer(nodeId = PEER, name = PEER, pairedAtMs = 0L, capabilities = capabilities, agentIds = agentScope))
         }
         return IrohNodeConnection(
+            wire = DetachedNodeWire(PEER),
+            teleport = TeleportResponder(executor),
             controller = refusingController(),
             adminRpcRouter = router,
             authentication = IrohConnectionAuthentication(
@@ -113,6 +126,37 @@ class IrohNodeConnectionTeleportTest {
     }
 
     @Test
+    fun evenWithBothAgentsInScopeTheCurrentOwnerMustMatchBeforeAnyTeleportWork() = runTest {
+        val capabilities = setOf(IrohPeerCapabilities.ADMIN_FULL)
+        val agents = setOf("agent-a1", "agent-other")
+        val stale = ownedBy("agent-a1")
+        val original = connection(capabilities, agents, stale).authenticated()
+        assertEquals(TeleportContract.frame(TeleportCase.PROBE_UNSUPPORTED), original.answer(probe))
+        // A new connection shares the router's positive cache even after the host loses the record.
+        stale.conversationOwner = { null }
+        val unexpected = object : TeleportExecutor {
+            override suspend fun outcomeOf(key: TeleportKey) = throw AssertionError("unauthorized replay")
+            override fun activeConversations(scope: TeleportRuntimeScope) = throw AssertionError("unauthorized read")
+            override suspend fun guaranteesFor(scope: TeleportRuntimeScope) = throw AssertionError("unauthorized probe")
+            override suspend fun teleport(request: TeleportRequest) = throw AssertionError("unauthorized transfer")
+            override suspend fun fail(failed: TeleportFailed) = throw AssertionError("unauthorized abort")
+        }
+        for (router in listOf(ownedBy("agent-other"), stale)) {
+            val unbound = connection(capabilities, agents, router).authenticated()
+            val bound = connection(capabilities, agents, router, executor = unexpected).authenticated()
+            for (frame in listOf(probe, request, failed)) {
+                val denial = buildJsonObject {
+                    put("type", "error")
+                    put("request_id", frame.getValue("request_id"))
+                    put("message", "forbidden")
+                }
+                assertEquals(denial, unbound.answer(frame))
+                assertEquals(denial, bound.answer(frame))
+            }
+        }
+    }
+
+    @Test
     fun aClientsTeleportContinueIsRefusedInsteadOfRelayedAsAnEmptyTurn() = runTest {
         val node = connection(IrohPeerCapabilities.CHAT_ROLE).authenticated()
 
@@ -122,6 +166,56 @@ class IrohNodeConnectionTeleportTest {
         assertEquals("req-cont-1", ack.getValue("request_id").jsonPrimitive.content)
         assertEquals("false", ack.getValue("accepted").jsonPrimitive.content)
         assertEquals(IrohNodeConnection.CLIENT_TELEPORT_CONTINUE_REJECTION, ack.getValue("error").jsonPrimitive.content)
+    }
+
+    @Test
+    fun aRevokedPeerOrChangedOwnerCannotReadAnAwaitedReplay() = runTest {
+        for (changeOwner in listOf(false, true)) {
+            val peers = InMemoryPairedPeerStore()
+            val peer = PairedPeer(
+                nodeId = PEER,
+                name = PEER,
+                pairedAtMs = 0L,
+                capabilities = setOf(IrohPeerCapabilities.ADMIN_FULL),
+                agentIds = setOf("agent-a1"),
+            )
+            peers.save(peer)
+            val router = ownedBy("agent-a1")
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val executor = object : TeleportExecutor {
+                override suspend fun outcomeOf(key: TeleportKey): TeleportReady {
+                    entered.complete(Unit)
+                    release.await()
+                    return TeleportReady(
+                        buildJsonObject { put("private", "sensitive") },
+                        key.teleportId, TeleportRuntimeScope(key.agentId, key.conversationId), true, false,
+                    )
+                }
+                override fun activeConversations(scope: TeleportRuntimeScope) = emptySet<TeleportRuntimeScope>()
+                override suspend fun guaranteesFor(scope: TeleportRuntimeScope) = error("replay only")
+                override suspend fun teleport(request: TeleportRequest) = error("replay only")
+                override suspend fun fail(failed: TeleportFailed) = error("replay only")
+            }
+            val node = IrohNodeConnection(
+                wire = DetachedNodeWire(PEER),
+                controller = refusingController(),
+                adminRpcRouter = router,
+                authentication = IrohConnectionAuthentication(
+                    authPolicy = IrohAuthPolicy.PairedPeersOnly,
+                    pairingService = IrohPairingService(peers),
+                    remoteEndpointId = PEER,
+                ),
+                teleport = TeleportResponder(executor),
+            ).authenticated()
+            val pending = async { node.reply(request) }
+            entered.await()
+            if (changeOwner) router.conversationOwner = { "other" } else peers.remove(PEER)
+            release.complete(Unit)
+            val denied = pending.await()
+            assertEquals("forbidden", denied.getValue("message").jsonPrimitive.content)
+            assertEquals(setOf("type", "request_id", "message"), denied.keys)
+        }
     }
 
     @Test
