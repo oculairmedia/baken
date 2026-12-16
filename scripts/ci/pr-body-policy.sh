@@ -35,4 +35,13 @@ echo "::endgroup::"
 echo "::group::Test weakening"
 python3 scripts/ci/test-weakening-guard.py --diff-base "$BASE_SHA" || status=1
 echo "::endgroup::"
+if (( status == 0 )); then
+  # Match the checked-out merge commit and base, not just the PR head.
+  context="$(git rev-parse HEAD):${BASE_SHA}"
+  body_hash="$(printf '%s' "$PR_BODY" | sha256sum | cut -d ' ' -f 1)"
+  printf 'PR_BODY_POLICY_CONTEXT_V1=%s\n' "$context"
+  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+    printf 'context=%s\nbody_hash=%s\n' "$context" "$body_hash" >> "$GITHUB_OUTPUT"
+  fi
+fi
 exit "$status"

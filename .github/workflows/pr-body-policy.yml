@@ -9,8 +9,8 @@ name: PR body policy
 # Merge gating (no policy is weakened): android.yml runs the same script (scripts/ci/pr-body-policy.sh)
 # as its `pr-body-gate` job on opened/synchronize/reopened, and the required `test` aggregate needs
 # it. A description edit does not re-run android.yml, so on `edited` this workflow gives the verdict
-# in about a minute and then re-runs the android.yml `pr-body-gate` of the same head (whatever its
-# earlier result) together with its dependent `test` aggregate: a body that becomes invalid turns the
+# in about a minute and refreshes the same-head android.yml `pr-body-gate` and its dependent `test`
+# aggregate when needed: a body that becomes invalid turns the
 # required `test` red, and fixing it turns it green, with no push. If the android.yml run is still in
 # progress GitHub cannot re-run a job of it, so the refresh waits for the run to finish first.
 
@@ -36,6 +36,9 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    outputs:
+      context: ${{ steps.policy.outputs.context }}
+      body_hash: ${{ steps.policy.outputs.body_hash }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,6 +46,7 @@ jobs:
           fetch-depth: 0
 
       - name: Run the PR description checks
+        id: policy
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -63,12 +67,16 @@ jobs:
     permissions:
       actions: write
       contents: read
+      pull-requests: read
     steps:
       - name: Re-run pr-body-gate (and the dependent test aggregate) on the same head
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          POLICY_RESULT: ${{ needs.pr-body-policy.result }}
+          POLICY_CONTEXT: ${{ needs.pr-body-policy.outputs.context }}
+          POLICY_BODY_HASH: ${{ needs.pr-body-policy.outputs.body_hash }}
         run: |
           set -euo pipefail
           # HEAD_SHA comes from the `edited` event and can be OLD (CodeRabbit rewrites the body after
@@ -90,17 +98,38 @@ jobs:
           while [[ "$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}" --jq '.status')" != completed ]]; do
             sleep 30
           done
-          job_id="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100" \
-            --jq '[.jobs[] | select(.name | startswith("pr-body-gate"))][0].id // empty')"
+          jobs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100")"
+          job_id="$(jq -r '[.jobs[] | select(.name == "pr-body-gate")][0].id // empty' <<< "$jobs")"
           if [[ -z "$job_id" ]]; then
             echo "android.yml run ${run_id} has no pr-body-gate job; nothing to refresh."
             exit 0
           fi
-          # A push may have landed during the wait above: re-check right before the rerun.
-          live_head="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .head.sha)"
+          # Skipping is safe only if both Android jobs are green and the same diff policy
+          # passed on the current body. Old/missing logs, API errors and any red result
+          # do not qualify. Keep the write token isolated from checked-out PR scripts.
+          same_context=false
+          if [[ "$POLICY_RESULT" == success && "$POLICY_CONTEXT" =~ ^[a-f0-9]{40}:[a-f0-9]{40}$ ]] &&
+            jq -e '([.jobs[] | select(.name == "pr-body-gate" or .name == "test") | .conclusion] == ["success", "success"])' <<< "$jobs" >/dev/null &&
+            gate_log="$(gh api --allow-escape-sequences "repos/${GITHUB_REPOSITORY}/actions/jobs/${job_id}/logs")" &&
+            grep -Eq "^[^[:space:]]+ PR_BODY_POLICY_CONTEXT_V1=${POLICY_CONTEXT}$" <<< "$gate_log"; then
+            same_context=true
+          fi
+
+          # A push/edit may have landed during the wait or the log read. If the body
+          # changed, don't use the fast verdict; the Android job reads the body live.
+          live_pr="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
+          live_head="$(jq -r '.head.sha' <<< "$live_pr")"
           if [[ "$live_head" != "$HEAD_SHA" ]]; then
             echo "Head moved from ${HEAD_SHA} to ${live_head} during the wait; not re-running the old run."
             exit 0
+          fi
+          if [[ "$same_context" == true ]]; then
+            live_body="$(jq -r '.body // ""' <<< "$live_pr")"
+            live_body_hash="$(printf '%s' "$live_body" | sha256sum | cut -d ' ' -f 1)"
+            if [[ "$live_body_hash" == "$POLICY_BODY_HASH" ]]; then
+              echo "The live body passes the same policy and Android's gate and required test are already green."
+              exit 0
+            fi
           fi
           gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/jobs/${job_id}/rerun"
           echo "Re-ran pr-body-gate (job ${job_id}) of android.yml run ${run_id}."
