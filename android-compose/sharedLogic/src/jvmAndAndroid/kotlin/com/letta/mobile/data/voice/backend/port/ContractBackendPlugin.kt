@@ -114,7 +114,16 @@ private class ContractConnection(
             session.cancel()
             throw failure
         }
-        session.send(Frame.Text(WireCodec.encode(open)))
+        // Asked now, after the handshake and immediately before the frame goes out, not when the request was assembled.
+        val sent = when (request.release?.invoke() ?: ContextRelease.ALL) {
+            ContextRelease.ALL -> open
+            ContextRelease.IDENTITY_ONLY -> open.copy(context = null)
+            ContextRelease.NOTHING -> {
+                session.cancel()
+                throw PreambleRejected()
+            }
+        }
+        session.send(Frame.Text(WireCodec.encode(sent)))
         return ContractCall(session, manifest, extensions)
     }
 

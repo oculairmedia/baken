@@ -36,6 +36,7 @@ import com.letta.mobile.data.voice.backend.port.BackendCall
 import com.letta.mobile.data.voice.backend.port.BackendErrors
 import com.letta.mobile.data.voice.backend.port.BackendFailure
 import com.letta.mobile.data.voice.backend.port.ChatHandoff
+import com.letta.mobile.data.voice.backend.port.ContextRelease
 import com.letta.mobile.data.voice.backend.port.ContractPrompt
 import com.letta.mobile.data.voice.backend.port.ContractPrompts
 import com.letta.mobile.data.voice.backend.port.LegacyPreamble
@@ -105,6 +106,11 @@ internal class VoiceLiveRoutes(
         @Volatile var context: LiveContextSlot? = null
         /** The manifest a contract backend's context was sized against; null for the legacy adapter or an unread manifest. */
         @Volatile var manifest: PluginManifest? = null
+        /**
+         * Whether the peer is still authorized for this call, asked live whether or not a context was prepared; null when the
+         * request carried no way to ask again (nothing can be rechecked, as before).
+         */
+        @Volatile var authorized: (() -> Boolean)? = null
         val job = Job()
     }
 
@@ -233,6 +239,8 @@ internal class VoiceLiveRoutes(
         val refresh = context.refreshFromConnection ?: return slot.fail()
         val readsChat = chat && LiveContextRequest(call.id, call.agent, conversation).mayRead(context)
         val request = LiveContextRequest(call.id, call.agent, conversation, readsChat)
+        // Whether the peer may still address the agent on this call: asked when the call opens, prepared context or not.
+        call.authorized = contextReadPermission(call, LiveContextRequest(call.id, call.agent, conversation, chat = false), refresh)
         if (!request.mayRead(context)) return slot.fail()
         val sources = LiveSources(
             rows = { currentAccess -> conversations.contextRows(call.agent, conversation, currentAccess) },
@@ -317,11 +325,14 @@ internal class VoiceLiveRoutes(
     /** Opens the call on the backend through the port; a refusal is told to the device as the host's own code. */
     private suspend fun openBackendCall(call: Call, conversation: ConversationId, context: LiveContext?, stream: FrameSink): BackendCall? {
         val revision = context?.binding?.substringAfterLast(':') ?: NO_REVISION
-        val prompt = if (backend.isLegacyRealtime) null else contractPrompt(context, call.manifest)
-        if (!backend.isLegacyRealtime && prompt == null) {
+        // A contract plugin is told what may go out when its session.open is sent, after its handshake; asked once here too,
+        // so a peer that is no longer authorized costs no handshake.
+        val release = if (backend.isLegacyRealtime) null else contractRelease(call.authorized, context)
+        if (release?.invoke() == ContextRelease.NOTHING) {
             reportContextFailure(stream, call.id, "expired_revoked_or_enqueue_failed")
             return null
         }
+        val prompt = if (backend.isLegacyRealtime) null else contractPrompt(context, call.manifest)
         val request = SessionOpen(
             binding = CallBinding(call.id.value, call.agent.value, conversation.value, revision),
             agent = AgentIdentity(call.agent.value, prompt?.agentName),
@@ -333,6 +344,7 @@ internal class VoiceLiveRoutes(
             // The legacy adapter is told who the voice is by this preamble alone; a contract plugin by persona and context.
             legacyPreamble = context?.takeIf { prompt == null }
                 ?.let { ready -> LegacyPreamble(ready.binding) { outgoing -> ready.enqueue(outgoing) } },
+            release = release,
         )
         val refused: BackendErrorCode = try {
             val opened = withTimeoutOrNull(OPEN_TIMEOUT_MS) { backend.open(request) }
@@ -439,15 +451,27 @@ private fun contractBudget(manifest: PluginManifest): HandoffBudget? {
 }
 
 /**
- * What a contract plugin is told for [context]: the agent's identity, and the chat while it may still be released (authorized
- * and fresh; identity does not go stale), fitted to [manifest]. Without a prepared context, the neutral persona. Null when the
- * call may no longer be told anything (authorization was revoked).
+ * What a contract plugin may be told, asked each time it is invoked: nothing once the peer is no longer [authorized] for the call
+ * (whether or not a context was prepared) or the prepared [context] was revoked; the identity alone once the chat's release
+ * lapsed (identity does not go stale, the legacy preamble's rule); otherwise all of it.
  */
-private fun contractPrompt(context: LiveContext?, manifest: PluginManifest?): ContractPrompt? {
-    val withChat = context?.canRelease() == true
-    if (context != null && !withChat && !context.stillAuthorized()) return null
+private fun contractRelease(authorized: (() -> Boolean)?, context: LiveContext?): () -> ContextRelease = {
+    when {
+        authorized?.invoke() == false -> ContextRelease.NOTHING
+        context == null || context.canRelease() -> ContextRelease.ALL
+        context.stillAuthorized() -> ContextRelease.IDENTITY_ONLY
+        else -> ContextRelease.NOTHING
+    }
+}
+
+/**
+ * What a contract plugin is told for [context]: the agent's identity and the prepared chat, fitted to [manifest]; without a
+ * prepared context, the neutral persona. Whether the chat still goes out is decided when `session.open` is sent
+ * ([contractRelease]).
+ */
+private fun contractPrompt(context: LiveContext?, manifest: PluginManifest?): ContractPrompt {
     val meta = context?.content?.meta
-    val chat = context?.content?.handoff?.takeIf { withChat }?.let(::chatHandoff)
+    val chat = context?.content?.handoff?.let(::chatHandoff)
     return ContractPrompts.assemble(meta?.agentName, meta?.persona, chat, manifest)
 }
 

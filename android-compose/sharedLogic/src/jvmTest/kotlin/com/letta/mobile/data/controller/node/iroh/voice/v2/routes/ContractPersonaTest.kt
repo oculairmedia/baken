@@ -37,12 +37,14 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -69,7 +71,8 @@ import kotlinx.serialization.json.putJsonObject
 class ContractPersonaTest {
     private val frames = CopyOnWriteArrayList<String>()
     private val headers = CopyOnWriteArrayList<String?>()
-    private var server: EmbeddedServer<*, *>? = null
+    /** Every server a test started: a test may start several, and each one is stopped. */
+    private val servers = CopyOnWriteArrayList<EmbeddedServer<*, *>>()
     private val client = HttpClient(CIO) { install(WebSockets) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -77,7 +80,7 @@ class ContractPersonaTest {
     fun stop() {
         scope.cancel()
         client.close()
-        server?.stop(0, 0)
+        servers.forEach { it.stop(0, 0) }
     }
 
     private class Chat(val turns: List<Pair<String, String>>, val readDelayMs: Long = 0) : AppServerClient {
@@ -129,17 +132,27 @@ class ContractPersonaTest {
         }
     }
 
-    /** A contract plugin that answers `hello` with the PersonaPlex manifest ([edit]ed) and records every frame it reads. */
-    private fun contractBackend(edit: (String) -> String = { it }): ActiveVoiceBackend {
+    /**
+     * A contract plugin that answers `hello` with the PersonaPlex manifest ([edit]ed) and records every frame it reads. Before
+     * answering the `hello` of its [connection]th socket (0: the manifest read that sizes the context, 1: the call's own open) it
+     * waits for [hold].
+     */
+    private fun contractBackend(
+        edit: (String) -> String = { it },
+        hold: suspend (connection: Int) -> Unit = {},
+    ): ActiveVoiceBackend {
         val ack = BackendFixtures.load("handshake-personaplex.json").frames.first { it.type == "hello.ack" }.frame!!.toString()
+        val connections = AtomicInteger()
         val embedded = embeddedServer(ServerCIO, port = 0) {
             install(ServerWebSockets)
             routing {
                 webSocket("/voice-backend/v1", protocol = ContractV1.SUBPROTOCOL) {
+                    val connection = connections.getAndIncrement()
                     for (frame in incoming) {
                         val text = (frame as? Frame.Text)?.readText() ?: continue
                         frames += text
                         if (Json.parseToJsonElement(text).jsonObject["type"]?.jsonPrimitive?.content == "hello") {
+                            hold(connection)
                             send(Frame.Text(edit(ack)))
                         }
                     }
@@ -147,7 +160,7 @@ class ContractPersonaTest {
             }
         }
         embedded.start(wait = false)
-        server = embedded
+        servers += embedded
         val port = runBlocking { embedded.engine.resolvedConnectors().first().port }
         return ActiveVoiceBackend(ContractBackendPlugin(BackendName("test"), "ws://127.0.0.1:$port/voice-backend/v1", client))
     }
@@ -164,21 +177,22 @@ class ContractPersonaTest {
             }
         }
         embedded.start(wait = false)
-        server = embedded
+        servers += embedded
         return "ws://127.0.0.1:${runBlocking { embedded.engine.resolvedConnectors().first().port }}/v1/realtime"
     }
 
     private class Outcome(val opened: Boolean, val refusals: List<String>)
 
     /**
-     * Starts a live call as a paired peer with [capabilities] and attaches, as the device's stream does; [revoke] flips after
-     * preparation.
+     * Starts a live call as a paired peer with [capabilities] and attaches, as the device's stream does, after [beforeAttach];
+     * the peer's authorization is withdrawn from the moment [revoked] is set.
      */
     private suspend fun liveCall(
         routes: VoiceLiveRoutes,
         chat: Chat,
         capabilities: Set<String> = setOf(IrohPeerCapabilities.CHAT_READ, IrohPeerCapabilities.CHAT_SEND),
-        revoke: AtomicBoolean? = null,
+        revoked: AtomicBoolean = AtomicBoolean(),
+        beforeAttach: suspend () -> Unit = {},
     ): Outcome {
         val devices = ActiveVoiceDevices().also { it.select("peer", false) }
         val router = AdminRpcRouter()
@@ -195,7 +209,7 @@ class ContractPersonaTest {
             authenticated = true, authenticatedEndpointId = "peer", pairedDevice = true,
             authorizedAgentIds = setOf("agent"), grantedCapabilities = capabilities,
         )
-        context.refreshFromConnection = { context.takeUnless { revoke?.get() == true } }
+        context.refreshFromConnection = { context.takeUnless { revoked.get() } }
         val params = buildJsonObject {
             putJsonObject("target") {
                 put("agent_id", "agent")
@@ -204,15 +218,17 @@ class ContractPersonaTest {
         }
         val response = router.dispatch(AdminRpcInvocation("start", HostVoiceV2Wire.LIVE_START, params, context))
         assertTrue(response.contains("\"success\":true"), response)
-        if (revoke != null) {
-            // Let the preparation finish (it reads the chat twice), then withdraw the peer's authorization before the attach.
-            withTimeout(WAIT_MS) { while (chat.reads.get() < 2) delay(POLL_MS) }
-            delay(SETTLE_MS)
-            revoke.set(true)
-        }
+        beforeAttach()
         val refusals = mutableListOf<String>()
         val call = withTimeout(WAIT_MS) { routes.openCurrent { refusals += it } }
         return Outcome(call != null, refusals).also { call?.close() }
+    }
+
+    /** Lets the preparation finish (it reads the chat twice), then withdraws the peer's authorization before the attach. */
+    private suspend fun revokeAfterPreparation(chat: Chat, revoked: AtomicBoolean) {
+        withTimeout(WAIT_MS) { while (chat.reads.get() < 2) delay(POLL_MS) }
+        delay(SETTLE_MS)
+        revoked.set(true)
     }
 
     private suspend fun sessionOpen(): JsonObject {
@@ -277,13 +293,69 @@ class ContractPersonaTest {
 
     @Test
     fun aRevokedAuthorizationRefusesTheCallAsTheLegacyPathDoes() = runBlocking {
-        val contract = liveCall(VoiceLiveRoutes(contractBackend(), scope), Chat(trip), revoke = AtomicBoolean())
+        val contractChat = Chat(trip)
+        val contractRevoked = AtomicBoolean()
+        val contract = liveCall(VoiceLiveRoutes(contractBackend(), scope), contractChat, revoked = contractRevoked) {
+            revokeAfterPreparation(contractChat, contractRevoked)
+        }
         assertTrue(!contract.opened)
         assertEquals(listOf(liveContextFailureFrame()), contract.refusals)
         assertTrue(frames.none { it.contains("session.open") }, "nothing may reach the plugin: $frames")
-        val legacy = liveCall(VoiceLiveRoutes(legacyUrl(), scope), Chat(trip), revoke = AtomicBoolean())
+        val legacyChat = Chat(trip)
+        val legacyRevoked = AtomicBoolean()
+        val legacy = liveCall(VoiceLiveRoutes(legacyUrl(), scope), legacyChat, revoked = legacyRevoked) {
+            revokeAfterPreparation(legacyChat, legacyRevoked)
+        }
         assertTrue(!legacy.opened)
         assertEquals(contract.refusals, legacy.refusals, "the same code on both paths")
+    }
+
+    @Test
+    fun aChatThatLapsesDuringThePluginHandshakeIsNotSentButTheIdentityIs() = runBlocking {
+        // The call's own handshake outlasts the chat's freshness window: the chat may no longer go out when session.open does.
+        val backend = contractBackend(hold = { connection -> if (connection == 1) delay(CHAT_LAPSE_MS) })
+        val outcome = liveCall(VoiceLiveRoutes(backend, scope), Chat(trip))
+        val open = sessionOpen()
+        assertTrue(outcome.opened, "an authorized peer's call still opens: ${outcome.refusals}")
+        assertNull(open["context"], "no chat once its release lapsed before session.open was sent: ${open["context"]}")
+        assertTrue("Lester" in open.persona(), "the identity still goes out: ${open.persona()}")
+        assertEquals("Lester", open.getValue("agent").jsonObject.getValue("name").jsonPrimitive.content)
+    }
+
+    @Test
+    fun anAuthorizationRevokedDuringThePluginHandshakeRefusesTheCall() = runBlocking {
+        val revoked = AtomicBoolean()
+        val backend = contractBackend(hold = { connection -> if (connection == 1) revoked.set(true) })
+        val outcome = liveCall(VoiceLiveRoutes(backend, scope), Chat(trip), revoked = revoked)
+        assertTrue(!outcome.opened, "a revoked peer's call does not open")
+        assertEquals(listOf(liveContextFailureFrame()), outcome.refusals, "the legacy path's refusal")
+        delay(SETTLE_MS)
+        assertTrue(frames.none(::isSessionOpen), "no session.open may reach the plugin: $frames")
+    }
+
+    @Test
+    fun anAuthorizationRevokedDuringTheManifestReadRefusesTheCallInsteadOfOpeningItNeutral() = runBlocking {
+        val revoked = AtomicBoolean()
+        val reading = CompletableDeferred<Unit>()
+        val revokedNow = CompletableDeferred<Unit>()
+        val backend = contractBackend(
+            hold = { connection ->
+                if (connection == 0) {
+                    reading.complete(Unit)
+                    revokedNow.await()
+                }
+            },
+        )
+        val outcome = liveCall(VoiceLiveRoutes(backend, scope), Chat(trip), revoked = revoked) {
+            // The preparation is waiting on the manifest; the peer loses its authorization before the context is prepared.
+            withTimeout(WAIT_MS) { reading.await() }
+            revoked.set(true)
+            revokedNow.complete(Unit)
+        }
+        assertTrue(!outcome.opened, "a revoked peer's call does not open as a neutral call")
+        assertEquals(listOf(liveContextFailureFrame()), outcome.refusals, "the legacy path's refusal")
+        delay(SETTLE_MS)
+        assertTrue(frames.none(::isSessionOpen), "no session.open may reach the plugin: $frames")
     }
 
     @Test
@@ -292,7 +364,7 @@ class ContractPersonaTest {
         val roomy = sessionOpen()
         frames.clear()
         val small = personaplex.context.maxTokens / 2
-        val halved = contractBackend { it.replace("\"max_tokens\":${personaplex.context.maxTokens}", "\"max_tokens\":$small") }
+        val halved = contractBackend(edit = { it.replace("\"max_tokens\":${personaplex.context.maxTokens}", "\"max_tokens\":$small") })
         liveCall(VoiceLiveRoutes(halved, scope), Chat(trip))
         val tight = sessionOpen()
         assertTrue(tight.turns().isNotEmpty(), "the smaller budget still quotes something")
@@ -320,5 +392,8 @@ class ContractPersonaTest {
         const val WAIT_MS = 10_000L
         const val POLL_MS = 10L
         const val SETTLE_MS = 150L
+
+        /** Longer than the chat's one-second freshness window: what the held handshake costs the chat. */
+        const val CHAT_LAPSE_MS = 1_200L
     }
 }

@@ -46,7 +46,8 @@ internal interface BackendConnection {
     /**
      * Sends `session.open` for [request] and returns the call. Setup failures the plugin reports (`error`, `ended`) arrive
      * in the call's events; this throws [BackendFailure] only when the request cannot be made of this plugin at all
-     * (no common audio format, no persona, a seeded opening it cannot take) and [PreambleRejected] for the legacy preamble.
+     * (no common audio format, no persona, a seeded opening it cannot take) and [PreambleRejected] when the call's context
+     * may no longer go out at all at the moment it would be sent ([SessionOpen.release], the legacy preamble).
      */
     suspend fun open(request: SessionOpen): BackendCall
 
@@ -90,6 +91,12 @@ internal class SessionOpen(
     val budgetedRevision: String? = null,
     /** The silent-context handshake only the legacy adapter reads; every contract plugin ignores it. */
     val legacyPreamble: LegacyPreamble? = null,
+    /**
+     * How much of [agent], [persona] and [context] may go out, asked at the moment a contract plugin's `session.open` is sent
+     * (after its handshake), not when the request was assembled: the chat's release can lapse, and the peer's authorization
+     * be withdrawn, while the plugin answers `hello`. Null: all of it. The legacy adapter asks its [legacyPreamble] instead.
+     */
+    val release: (() -> ContextRelease)? = null,
 ) {
     override fun toString(): String = "SessionOpen(call=${binding.callId}, seeded=${opening != null}, tools=${tools.size})"
 }
@@ -104,8 +111,23 @@ internal class LegacyPreamble(
     val enqueue: (SendChannel<Frame>) -> Boolean,
 )
 
+/** How much of a call's context may go out at the moment it is sent. */
+internal enum class ContextRelease {
+    /** The identity and the chat. */
+    ALL,
+
+    /** The identity alone (contract section 9): the chat's release lapsed, the peer is still authorized. */
+    IDENTITY_ONLY,
+
+    /** Nothing: the peer is no longer authorized for the call, which is refused rather than started without it. */
+    NOTHING,
+}
+
 /** A backend failed or refused; [code] is the contract's typed code, never free text. */
 internal class BackendFailure(val code: BackendErrorCode) : Exception(code.wire)
 
-/** The legacy preamble could not be queued (the context expired or was revoked): the call is refused, not started blind. */
+/**
+ * The call's context could not be sent (the legacy preamble could not be queued, or the peer's authorization was withdrawn
+ * before a contract plugin's `session.open` went out): the call is refused, not started blind.
+ */
 internal class PreambleRejected : Exception("The live context could not be sent.")
