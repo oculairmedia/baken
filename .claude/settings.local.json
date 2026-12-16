@@ -176,7 +176,10 @@
       "Bash(cp /opt/stacks/letta-mobile/android-compose/local.properties /tmp/a2ui-handshake/android-compose/local.properties)",
       "Read(//tmp/a2ui-handshake/android-compose/**)",
       "Bash(perl -i -pe 's/\\\\bhuly-vibe-sync-\\([a-z0-9]{2,}\\)\\\\b/vibesync-$1/g' .beads/interactions.jsonl)",
-      "Bash(export JAVA_HOME=/usr/lib/jvm/jdk-26)"
+      "Bash(export JAVA_HOME=/usr/lib/jvm/jdk-26)",
+      "Bash(timeout 240 agy -p \"Use your file editing tool to append a line containing exactly WROTE-BY-AGY to the file agy-probe.txt in the workspace root. Then reply DONE.\" --model gemini-3.6-flash-high --mode accept-edits)",
+      "Bash(timeout 240 agy -p \"Use your file editing tool to append a line containing exactly WROTE-BY-AGY to /opt/stacks/letta-mobile/agy-probe.txt then reply DONE.\" --model gemini-3.6-flash-high --mode accept-edits --add-dir /opt/stacks/letta-mobile)",
+      "Bash(JAVA_HOME=/usr/lib/jvm/jdk-26 ANDROID_HOME=/opt/android-sdk ./gradlew --no-daemon --no-parallel --max-workers=2 :sharedLogic:jvmTest :designsystem:testDebugUnitTest :core:data:testDebugUnitTest :feature-chat:testDebugUnitTest)"
     ]
   }
 }
