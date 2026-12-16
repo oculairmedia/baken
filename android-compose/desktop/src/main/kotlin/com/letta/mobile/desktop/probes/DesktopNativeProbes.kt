@@ -9,6 +9,7 @@ import com.letta.mobile.core.ffi.peerAddressFromString
 import com.letta.mobile.core.ffi.peerAddressToString
 import com.letta.mobile.data.node.core.CoreSliceLaunch
 import com.letta.mobile.data.smoke.NativeProbeRun
+import com.letta.mobile.data.voice.audio.opus.LiveOpusCodec
 import com.letta.mobile.data.smoke.NativeProbeSet
 import com.letta.mobile.desktop.security.DesktopSecretVaults
 import dev.nucleusframework.core.runtime.Platform
@@ -31,7 +32,8 @@ import kotlinx.coroutines.withContext
  * on Windows, the AWT clipboard flavors the image paste checks. Probes of the app's own window-level
  * bindings (the touch keyboard, the quick query) come in from the caller, so this package depends on
  * neither. The clipboard probe leaves its token on the clipboard, which the smoke reads back with the
- * OS's own tools. [clipboard] is the composition's, the one text fields paste from.
+ * OS's own tools. [clipboard] is the composition's, the one text fields paste from. A live call's
+ * Opus codec is libopus over JNI, extracted from the packaged jar: the probe encodes and decodes one block.
  */
 internal class DesktopNativeProbes(private val clipboard: Clipboard) : NativeProbeSet {
     override fun probes(): Map<String, suspend () -> String> = buildMap {
@@ -39,6 +41,7 @@ internal class DesktopNativeProbes(private val clipboard: Clipboard) : NativePro
         put("secret-vault", suspend { vaultRoundTrip() })
         put("imageio-png", suspend { pngRoundTrip() })
         put("baken-core-identity", ::coreIdentity)
+        put("live-call-opus", suspend { opusRoundTrip() })
         if (Platform.Current == Platform.Windows) put("awt-clipboard-flavors", suspend { awtClipboardFlavors() })
     }
 
@@ -88,6 +91,11 @@ internal class DesktopNativeProbes(private val clipboard: Clipboard) : NativePro
     }
 
     private companion object {
+        const val LIVE_CALL_RATE = 24_000
+        const val LIVE_CALL_BLOCK_MS = 80
+        const val MILLIS_PER_SECOND = 1_000
+        const val TONE_PERIOD = 48
+        const val TONE_STEP = 400
         const val ZERO_SEED_NODE_ID = "3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29"
     }
 
@@ -102,6 +110,22 @@ internal class DesktopNativeProbes(private val clipboard: Clipboard) : NativePro
             return vault::class.simpleName.orEmpty()
         } finally {
             directory.toFile().deleteRecursively()
+        }
+    }
+
+    /** One live-call block through the packaged libopus: encode, then decode the stream it wrote. */
+    private fun opusRoundTrip(): String {
+        val encoder = LiveOpusCodec.newEncoder(LIVE_CALL_RATE, LIVE_CALL_BLOCK_MS)
+        val decoder = LiveOpusCodec.newDecoder(LIVE_CALL_RATE)
+        try {
+            val block = ShortArray(LIVE_CALL_RATE * LIVE_CALL_BLOCK_MS / MILLIS_PER_SECOND) { (it % TONE_PERIOD * TONE_STEP).toShort() }
+            val stream = encoder.encode(block) + encoder.finish()
+            val decoded = decoder.decode(stream).size + decoder.finish().size
+            check(decoded == block.size) { "decoded $decoded of ${block.size} samples" }
+            return "${stream.size} bytes, $decoded samples"
+        } finally {
+            decoder.close()
+            encoder.close()
         }
     }
 
