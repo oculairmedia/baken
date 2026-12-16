@@ -3,48 +3,85 @@ package com.letta.mobile.data.controller.node.iroh
 import com.letta.mobile.data.runtime.ConversationRowsSource
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerCommand
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
- * The turn identity ledger's rows source: `conversationMessagesList`, newest first. Pages of
- * [PAGE_LIMIT] walk back with the `before` cursor, because one oversized App Server frame kills
- * the shared connection (see [ConversationAdminHandlers.MESSAGE_GET_PAGE_LIMIT]).
+ * The turn identity ledger's rows source: `conversationMessagesList`, newest first. Pages walk
+ * back with the `before` cursor.
+ *
+ * The App Server drops (never answers) a reply over its 4 MiB wire budget (letta.js
+ * `WIRE_LIMITS.SCOPE_BYTES`), which a few rows carrying inline screenshots reach. So pages are
+ * small, each waits [pageTimeout] rather than the client's request timeout, an unanswered window
+ * is retried at half its size (an answered one lets the next grow back), and the walk ends within
+ * [budget] with the rows it has: a row too
+ * large to be served alone, and everything older, stays unidentified, which the ledger allows.
+ * The ledger's caller (`message.list`) waits on this walk, so it must never hold it for long.
  */
-internal class AppServerConversationRows(private val client: AppServerClient) : ConversationRowsSource {
+internal class AppServerConversationRows(
+    private val client: AppServerClient,
+    private val pageTimeout: Duration = PAGE_TIMEOUT,
+    private val budget: Duration = WALK_BUDGET,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
+) : ConversationRowsSource {
     override suspend fun newestRows(conversationId: String, limit: Int): List<JsonObject> {
+        val started = timeSource.markNow()
         val collected = ArrayList<JsonObject>()
         var before: String? = null
-        while (collected.size < limit) {
-            val size = minOf(PAGE_LIMIT, limit - collected.size)
+        var pageSize = PAGE_LIMIT
+        var ended = limit <= 0
+        while (!ended && started.elapsedNow() < budget) {
+            val size = minOf(pageSize, limit - collected.size)
             val page = page(conversationId, size, before)
-            // Rows message.list would not serve (synthetic skill envelopes) never open a turn for a client.
-            collected += page.filter { MessageListWireProjection.projectMessage(it, conversationId) != null }
-            before = page.lastOrNull()?.get("id")?.jsonPrimitive?.contentOrNull
-            if (page.size < size || before == null) break
+            if (page == null) {
+                // Unanswered: halve the window, or end at a row too large to serve alone.
+                ended = size == 1
+                pageSize = maxOf(1, size / 2)
+            } else {
+                // Rows message.list would not serve (synthetic skill envelopes) never open a turn for a client.
+                collected += page.filter { MessageListWireProjection.projectMessage(it, conversationId) != null }
+                before = cursorOf(page)
+                ended = isLastPage(page, size) || collected.size >= limit
+                pageSize = minOf(PAGE_LIMIT, size * 2)
+            }
         }
         return collected
     }
 
-    private suspend fun page(conversationId: String, size: Int, before: String?): List<JsonObject> {
-        val response = client.conversationMessagesList(
-            AppServerCommand.ConversationMessagesList(
-                requestId = NativeAdmin.requestId(),
-                conversationId = conversationId,
-                query = NativeAdmin.queryOf("limit" to size.toString(), "order" to "desc", "before" to before),
-            ),
-        )
+    private fun isLastPage(page: List<JsonObject>, size: Int): Boolean = page.size < size || cursorOf(page) == null
+
+    private fun cursorOf(page: List<JsonObject>): String? = page.lastOrNull()?.get("id")?.jsonPrimitive?.contentOrNull
+
+    /** One window, or null when the App Server did not answer in time (an oversized reply is dropped). */
+    private suspend fun page(conversationId: String, size: Int, before: String?): List<JsonObject>? {
+        // Shorter than the client's own request timeout, so an unanswered window ends here.
+        val response = withTimeoutOrNull(pageTimeout) {
+            client.conversationMessagesList(
+                AppServerCommand.ConversationMessagesList(
+                    requestId = NativeAdmin.requestId(),
+                    conversationId = conversationId,
+                    query = NativeAdmin.queryOf("limit" to size.toString(), "order" to "desc", "before" to before),
+                ),
+            )
+        } ?: return null
         if (!response.success) return emptyList()
         return (response.messages as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
     }
 
     private fun JsonArray?.orEmpty(): List<kotlinx.serialization.json.JsonElement> = this?.toList() ?: emptyList()
 
-    private companion object {
-        const val PAGE_LIMIT = 100
+    internal companion object {
+        const val PAGE_LIMIT = 20
+        val PAGE_TIMEOUT = 1_500.milliseconds
+        val WALK_BUDGET = 10.seconds
     }
 }
 
