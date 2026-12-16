@@ -101,7 +101,7 @@ private class GreetingActorHandle(val agent: HomeAgentRef, val scene: GreetingSc
 private fun liveIdentity(agent: AgentId): MascotIdentity? {
     val identity = LocalMascotRegistry.current.identities[agent.value]
     val drawsLive = !LocalReducedMotion.current && LocalMascotHost.current.available
-    return identity.takeIf { drawsLive }
+    return identity.takeIf { drawsLive && LocalPlazaLive.current?.contains(agent.value) != false }
 }
 
 /** Drives the agent's own director with the intent, once the host has its live entry. */

@@ -119,6 +119,21 @@ internal class ChatSendCoordinatorServerQueueTest : ChatSendCoordinatorServerQue
     }
 
     @Test
+    fun recreatedCoordinatorSteersTransportOwnedTurnWithoutLocalTurnState() = runTest(UnconfinedTestDispatcher()) {
+        val timeline = RecordingTimelineWriter()
+        val transport = FakeChannelTransport(mutableListOf(true), activeChatTurn = true)
+        val recreated = coordinator(timeline, RecordingUiSink(), transport, backgroundScope) { CONVERSATION }
+        transport.steeringOutcome = com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome.Accepted
+
+        recreated.send("follow-up").join()
+
+        assertEquals(emptyList<String>(), transport.sentTexts)
+        assertEquals(listOf("follow-up"), transport.steered.map { it.text })
+        assertEquals(listOf("follow-up"), timeline.externalLocals.map { it.content })
+        assertTrue(queue(recreated)?.isEmpty != false)
+    }
+
+    @Test
     fun heldSteeringAcknowledgementDoesNotBlockTerminalOrStopAndKeepsItsIdentity() = runTest(UnconfinedTestDispatcher()) {
         val timeline = RecordingTimelineWriter()
         val transport = FakeChannelTransport(mutableListOf(true), activeChatTurn = true)
@@ -162,6 +177,7 @@ internal class ChatSendCoordinatorServerQueueTest : ChatSendCoordinatorServerQue
         transport.steeringRelease!!.complete(Unit)
         rejected.join()
 
+        transport.activeChatTurn = false
         chat.send("successor").join()
         chat.deliver(startFrame(TurnRun("successor-turn", "successor-run")))
         chat.lifecycle(RuntimeRunStatus.Completed, localContext.copy(turnId = "successor-turn", runId = "successor-run"))

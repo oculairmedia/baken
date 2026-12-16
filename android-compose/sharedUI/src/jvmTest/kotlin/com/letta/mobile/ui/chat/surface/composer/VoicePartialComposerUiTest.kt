@@ -13,7 +13,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.hasTestTag
@@ -127,7 +126,7 @@ class VoicePartialComposerUiTest {
         val barBefore = bounds(bar)
         val slotBefore = bounds(ComposerTestTags.TRAILING_ACTIONS)
         val fieldBefore = bounds(ComposerTestTags.INPUT)
-        onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText("Hearing you"))
+        inCard("Hearing you").assertExists()
 
         words.value = VoiceText("what time")
         waitForIdle()
@@ -140,7 +139,12 @@ class VoicePartialComposerUiTest {
         assertEquals(barBefore, bounds(bar), "the prompt keeps its size $where")
         assertEquals(slotBefore, bounds(ComposerTestTags.TRAILING_ACTIONS), "the trailing controls stay put $where")
         assertEquals(fieldBefore, bounds(ComposerTestTags.INPUT), "the field keeps its size $where")
-        assertTrue(card.top < barBefore.top && card.bottom > barBefore.top, "the card extends from the prompt, tucked under it $where")
+        if (style == LettaInput.Touch) {
+            assertEquals(shortCard, card, "live speech keeps the inline controls fixed $where")
+            assertTrue(card.top >= barBefore.top && card.bottom <= fieldBefore.top, "inline controls above the field $where")
+        } else {
+            assertTrue(card.top < barBefore.top && card.bottom > barBefore.top, "the card tucks under the prompt $where")
+        }
         assertTrue(card.right <= width + 1.dp && card.left >= (-1).dp, "the card stays inside the page $where")
         assertTrue(card.height < shortCard.height * MAX_GROWTH, "long words scroll in the card rather than growing it without end $where")
         inCard(LONG_WORDS).assertExists()

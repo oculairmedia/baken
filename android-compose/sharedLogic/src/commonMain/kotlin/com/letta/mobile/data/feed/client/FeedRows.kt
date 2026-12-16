@@ -162,6 +162,12 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
         return buildChatRenderModel(messages, ChatDisplayMode.Interactive, agent.value).renderItems.map { it.keyedByOwnRecords() }
     }
 
+    /** A stored page arrives oldest first, independently of the running feed reducer. */
+    internal fun archive(messages: List<LettaMessage>): List<ChatRenderItem> {
+        reduction = reduceProductionMutation(empty, TimelineMutation.ReconcileSnapshot(1L, messages)).next
+        return items()
+    }
+
     private fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.contentOrNull
 
     companion object {

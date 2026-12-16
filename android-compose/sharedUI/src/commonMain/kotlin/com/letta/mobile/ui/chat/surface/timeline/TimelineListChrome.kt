@@ -131,9 +131,9 @@ internal fun Modifier.timelineFadingEdges(
             drawContent()
             val guard = sticky?.ridingPromptTopPx?.toFloat() ?: Float.MAX_VALUE
             val grade = ChatTimelineDimens.coveredEdgeGradeLength.toPx()
-            // Under floating chrome the rows clear behind it and are back in just below it.
+            // Shade the exposed space beside floating controls; only a pinned copy masks its row.
             if (chrome > 0.dp) {
-                drawPinnedBand(chrome.toPx(), grade, alphas.top, guard)
+                drawPinnedBand(chrome.toPx(), grade, alphas.top * HEADER_SHADE, guard)
             } else {
                 drawFadeBand(minOf(topLength.toPx(), guard), alphas.top, fromTop = true)
             }
@@ -165,6 +165,8 @@ private fun DrawScope.drawPinnedBand(edgePx: Float, lengthPx: Float, alpha: Floa
         blendMode = BlendMode.DstIn,
     )
 }
+
+internal const val HEADER_SHADE = 0.35f
 
 private fun DrawScope.drawFadeBand(lengthPx: Float, alpha: Float, fromTop: Boolean) {
     val band = lengthPx.coerceAtMost(size.height / 2f)

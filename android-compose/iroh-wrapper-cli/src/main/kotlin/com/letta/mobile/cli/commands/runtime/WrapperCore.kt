@@ -54,7 +54,8 @@ internal class WrapperCoreOptions : OptionGroup() {
         require(receipt == null || peer != null) { "--core-receipt requires --core-peer" }
         val bind = bindAddress
         if (bind == null) {
-            require(!directOnly && membership == null && peer == null) { "Core network options require --core-iroh-bind" }
+            // Direct-only also applies to the JVM endpoint without a Rust core.
+            require((!enabled || !directOnly) && membership == null && peer == null) { "Core network options require --core-iroh-bind" }
             return null
         }
         require(enabled) { "--core-iroh-bind requires --core-node" }

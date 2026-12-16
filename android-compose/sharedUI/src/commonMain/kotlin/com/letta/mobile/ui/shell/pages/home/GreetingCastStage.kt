@@ -57,6 +57,8 @@ import com.letta.mobile.ui.shell.pages.home.cast.castBoundsInRoot
 import com.letta.mobile.ui.shell.pages.home.cast.ClusterCastPhysics
 import com.letta.mobile.ui.shell.pages.home.cast.LocalCastGuards
 import com.letta.mobile.ui.shell.pages.home.cast.MascotCastSim
+import com.letta.mobile.ui.shell.pages.home.cast.PlazaAnchors
+import com.letta.mobile.ui.shell.pages.home.cast.PlazaAnchorStorage
 import com.letta.mobile.ui.shell.tokens.ShellDimens
 import com.letta.mobile.ui.theme.LettaMotionTokens
 import com.letta.mobile.ui.theme.LocalReducedMotion
@@ -78,12 +80,13 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 internal fun GreetingCastStage(scene: GreetingScene, cast: GreetingCast, modifier: Modifier, lines: @Composable () -> Unit) {
-    val stage = remember(scene, cast.agents.isEmpty()) { CastStage() }
+    val anchorStorage = LocalPlazaAnchorStorage.current
+    val stage = remember(scene, cast.agents.isEmpty(), anchorStorage) { CastStage(anchorStorage) }
     val density = LocalDensity.current
     Box(modifier.onGloballyPositioned { stage.place(it.castBoundsInRoot(), density) }) {
         Column {
             lines()
-            if (cast.agents.isNotEmpty()) Spacer(Modifier.height(GreetingStageHeight + ShellDimens.homeCastGap))
+            if (cast.agents.isNotEmpty()) Spacer(Modifier.height(plazaHeight(cast.agents.size) + ShellDimens.homeCastGap))
         }
         if (cast.agents.isNotEmpty()) {
             CastLayer(
@@ -102,9 +105,10 @@ internal fun GreetingCastStage(scene: GreetingScene, cast: GreetingCast, modifie
  * [commands] queue the sim is driven through, so it is only ever touched by one coroutine.
  */
 @Stable
-internal class CastStage {
+internal class CastStage(private val anchorStorage: PlazaAnchorStorage? = null) {
     val frame = mutableStateOf(Rect.Zero)
     val sim = MascotCastSim(ClusterCastPhysics(castTuning()))
+    private val anchors = PlazaAnchors(runCatching { anchorStorage?.load().orEmpty() }.getOrDefault(emptyMap()))
     val motion = CastMotion(CastFrame(Spring.StiffnessMediumLow, LettaMotionTokens.ENTER_MILLIS / MILLIS_PER_SECOND))
     val commands = Channel<CastCommand>(Channel.UNLIMITED)
 
@@ -118,6 +122,8 @@ internal class CastStage {
     fun queue(command: CastCommand) {
         if (commands.trySend(command).isSuccess) enqueued++
     }
+
+    fun anchorPositions(): Map<String, com.letta.mobile.ui.shell.pages.home.cast.PlazaAnchor> = anchors.positions()
 
     fun afterBatch(count: Int, spots: Map<String, Offset>) {
         val nextCompleted = completed + count
@@ -140,6 +146,15 @@ internal class CastStage {
         completed = nextCompleted
     }
 
+    /** Records a completed drag once; moves and frames never touch durable storage. */
+    fun anchor(id: String, at: Offset) {
+        val field = field ?: return
+        val body = bodies.firstOrNull { it.id == id } ?: return
+        anchors.place(id, body, at, field)
+        runCatching { anchorStorage?.save(anchors.positions()) }
+        queue(CastCommand.Update(bodies, field, anchors.positions()))
+    }
+
     fun place(bounds: Rect, density: Density) {
         if (frame.value != bounds) frame.value = bounds
         val current = field ?: return
@@ -147,7 +162,7 @@ internal class CastStage {
         if (current == resized) return
         field = resized
         motion.constrain(bodies, resized)
-        queue(CastCommand.Update(bodies, resized))
+        queue(CastCommand.Update(bodies, resized, anchorPositions()))
     }
 }
 
@@ -155,8 +170,15 @@ internal class CastStage {
 internal sealed interface CastCommand {
     fun applyTo(sim: MascotCastSim)
 
-    class Update(private val bodies: List<CastBody>, private val field: CastField) : CastCommand {
-        override fun applyTo(sim: MascotCastSim) = sim.update(bodies, field)
+    class Update(
+        private val bodies: List<CastBody>,
+        private val field: CastField,
+        private val anchors: Map<String, com.letta.mobile.ui.shell.pages.home.cast.PlazaAnchor> = emptyMap(),
+    ) : CastCommand {
+        override fun applyTo(sim: MascotCastSim) {
+            sim.update(bodies, field)
+            sim.updateAnchors(anchors)
+        }
     }
 
     class Hold(private val id: String, private val at: Offset) : CastCommand {
@@ -208,7 +230,9 @@ private fun CastInputs(actors: CastActors, members: List<LineupMember>) {
     val guards = LocalCastGuards.current
     val density = LocalDensity.current
     val scene = actors.scene
-    val bodies = rememberUpdatedState(remember(members, actors.cast.updatesToday) { members.map { castBody(it, actors.cast) } })
+    // Rank on arrival, not on each tool call, mood change or fleet refresh.
+    val roster = members.mapTo(mutableSetOf()) { it.id }
+    val bodies = rememberUpdatedState(remember(actors.stage, roster) { members.map { castBody(it, actors.cast) } })
     val huddled: State<Boolean> = remember(scene) { derivedStateOf { scene.state.connection.unsettled && !scene.state.reducedMotion } }
     LaunchedEffect(actors.stage, guards, density) {
         snapshotFlow {
@@ -219,7 +243,7 @@ private fun CastInputs(actors: CastActors, members: List<LineupMember>) {
             actors.stage.field = field
             actors.stage.bodies = cast
             actors.stage.motion.constrain(cast, field)
-            actors.stage.queue(CastCommand.Update(cast, field))
+            actors.stage.queue(CastCommand.Update(cast, field, actors.stage.anchorPositions()))
         }
     }
 }
@@ -316,8 +340,8 @@ private fun Modifier.castDrag(slot: CastSlot, tile: State<Float>, stage: CastSta
             hand = slot.position
             holdAt(hand)
         },
-        onDragEnd = { release(slot, stage) },
-        onDragCancel = { release(slot, stage) },
+        onDragEnd = { release(slot, stage, persist = true) },
+        onDragCancel = { release(slot, stage, persist = false) },
     ) { change, drag ->
         change.consume()
         hand += drag / density
@@ -325,7 +349,8 @@ private fun Modifier.castDrag(slot: CastSlot, tile: State<Float>, stage: CastSta
     }
 }
 
-private fun release(slot: CastSlot, stage: CastStage) {
+private fun release(slot: CastSlot, stage: CastStage, persist: Boolean) {
+    if (persist) stage.anchor(slot.id, slot.position)
     stage.motion.release(slot)
     stage.queue(CastCommand.Release(slot.id))
 }

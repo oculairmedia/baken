@@ -218,14 +218,13 @@ internal fun Modifier.stickyCopyHeaderFade(pinned: PinnedPrompt): Modifier = thi
         val line = (pinned.stickLinePx - pinned.copyTopPx).toFloat()
         if (line <= 0f) return@drawWithContent
         val fade = ChatTimelineDimens.stickyPromptExitFadeLength.toPx()
-        // Fully gone above `gone`; just pushed (less than the ramp over the line) its top edge is
-        // only partly faded, so the ramp never steps.
-        val gone = line - fade
-        val topEdge = Color.Black.copy(alpha = (-gone / fade).coerceIn(0f, 1f))
+        // Match the list's shading even when the entire top of the copy is behind the header.
+        val shaded = line - fade * HEADER_SHADE
+        val topEdge = Color.Black.copy(alpha = 1f - (line / fade).coerceAtMost(HEADER_SHADE))
         drawRect(
             brush = Brush.verticalGradient(
                 0f to topEdge,
-                (gone.coerceAtLeast(0f) / line) to topEdge,
+                (shaded.coerceAtLeast(0f) / line) to topEdge,
                 1f to Color.Black,
                 startY = 0f,
                 endY = line,

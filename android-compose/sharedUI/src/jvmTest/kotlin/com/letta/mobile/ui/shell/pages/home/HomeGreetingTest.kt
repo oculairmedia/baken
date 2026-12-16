@@ -45,7 +45,6 @@ import com.letta.mobile.ui.shell.pages.home.cast.CastGuards
 import com.letta.mobile.ui.shell.pages.home.cast.LocalCastGuards
 import com.letta.mobile.ui.shell.tokens.ShellDimens
 import com.letta.mobile.ui.theme.LocalReducedMotion
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -175,7 +174,7 @@ class HomeGreetingTest {
     }
 
     @Test
-    fun aDraggedMascotGoesBackToTheSimWhenLetGo() = runComposeUiTest {
+    fun aDraggedMascotKeepsItsNewHomeWhenLetGo() = runComposeUiTest {
         showGreeting { VIEWPORTS.last() }
         awaitSettled()
         val (agent, before) = drawnMascots().first()
@@ -186,14 +185,13 @@ class HomeGreetingTest {
             up()
         }
         val node = onNodeWithTag(HomeGreetingTags.mascot(AgentId(agent.id)))
-        // The sim settles the release off the main thread; wait for the mascot to land back.
-        waitUntil(timeoutMillis = SETTLE_TIMEOUT_MS) {
-            val now = node.getUnclippedBoundsInRoot()
-            abs(now.left.value - before.left.value) < EDGE && abs(now.top.value - before.top.value) < EDGE
-        }
+        awaitSettled()
         val after = node.getUnclippedBoundsInRoot()
-        assertEquals(before.left.value, after.left.value, EDGE, "back at its spot")
-        assertEquals(before.top.value, after.top.value, EDGE, "back at its spot")
+        assertTrue(after.left.value > before.left.value + EDGE, "drag moved the mascot right")
+        mainClock.advanceTimeBy(1000L)
+        val settled = node.getUnclippedBoundsInRoot()
+        assertEquals(after.left.value, settled.left.value, EDGE, "keeps new x")
+        assertEquals(after.top.value, settled.top.value, EDGE, "keeps new y")
     }
 
     @Test
@@ -351,11 +349,11 @@ class HomeGreetingTest {
     }
 
     @Test
-    fun aBusyAgentStandsBigger() {
+    fun aBusyAgentKeepsItsFootprint() {
         pool.forEach { agent ->
             val idle = LineupTrait.of(LineupMember(agent.id))
             val busy = LineupTrait.of(LineupMember(agent.id, busy = true))
-            assertTrue(busy.size >= idle.size)
+            assertEquals(idle.size, busy.size)
         }
     }
 

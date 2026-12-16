@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonPrimitive
 object TodoWriteToolPresenter : ToolPresenter {
     override val id: String = "todo-write"
 
-    override val matcher: ToolMatcher = ToolMatcher(listOf("TodoWrite", "todo_write", "update_plan", "write_todos"))
+    override val matcher: ToolMatcher = ToolMatcher(listOf("TodoWrite", "todo_write", "UpdatePlan", "update_plan", "write_todos"))
 
     override fun line(call: ToolCallFacts, scope: ToolPresenterScope): ToolStepLine {
         val items = itemsOf(call)

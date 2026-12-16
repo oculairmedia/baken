@@ -133,7 +133,13 @@ private fun VoiceActivity(handle: VoiceModeHandle, state: VoiceModeState, modifi
         if (signal != null) level.collect { history.value = history.value.drop(1) + it.coerceIn(0f, 1f) }
     }
     val wave = modifier.padding(horizontal = LettaDimens.Space.xs).height(24.dp).testTag(VoiceModeTags.CARD_STATUS)
+    val words by handle.partialTranscript.collectAsState()
     Row(wave.semantics { contentDescription = label }, verticalAlignment = Alignment.CenterVertically) {
+        val partial = words?.value?.takeIf { state == VoiceModeState.Hearing && !muted && it.isNotBlank() }
+        if (partial != null) {
+            Text(partial, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+            return@Row
+        }
         Canvas(Modifier.weight(1f).fillMaxHeight()) {
             val values = history.value
             val step = size.width / values.size

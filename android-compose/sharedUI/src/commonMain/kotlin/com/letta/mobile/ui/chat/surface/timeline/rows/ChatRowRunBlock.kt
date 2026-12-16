@@ -94,11 +94,30 @@ internal fun RunBlockRow(
     ) {
         val header = plan.header(callbacks.actions)
         RunHeader(header)
-        // One call site for one message and for many: the run's first message keeps its composition
-        // when the second lands. Drawn through a separate lone-message branch, it was torn down and
-        // composed again (its markdown parsed again) the moment a run went from one step to two.
+        if (plan.activity.plan.isNotEmpty()) {
+            AnimatedVisibility(visible = !plan.collapsed) {
+                Column(Modifier.padding(start = ChatRowSpacing.runStepIndent)) {
+                    plan.activity.plan.forEach { item ->
+                        androidx.compose.material3.Text(
+                            text = runPlanItemLabel(item, plan.activity.isActive),
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+        }
+        // Keep one composition site across lone-message and multi-step runs.
         RunBody(plan.body, header, row, lone = position.takeIf { plan.loneMessage != null })
     }
+}
+
+internal fun runPlanItemLabel(item: com.letta.mobile.data.model.SubagentTodo, active: Boolean): String {
+    val status = when (item.status.trim().lowercase()) {
+        "completed" -> "Completed"
+        "in_progress" -> if (active) "Current" else "Not completed"
+        else -> "Pending"
+    }
+    return "$status: ${item.content}"
 }
 
 /** What the header's floor leaves under its label: the folding line's is taller. */

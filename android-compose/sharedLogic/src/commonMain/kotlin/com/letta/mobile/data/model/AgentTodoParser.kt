@@ -22,7 +22,7 @@ fun parseAgentTodos(toolName: String, arguments: String): List<SubagentTodo>? {
 
 internal fun agentTodoTextKey(toolName: String): String? = when (toolName) {
     "TodoWrite", "todo_write" -> "content"
-    "update_plan" -> "step"
+    "UpdatePlan", "update_plan" -> "step"
     else -> null
 }
 

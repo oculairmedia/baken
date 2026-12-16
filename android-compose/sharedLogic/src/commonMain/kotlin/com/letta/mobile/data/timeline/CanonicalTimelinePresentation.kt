@@ -66,7 +66,7 @@ class CanonicalTimelinePresentation private constructor(
     /**
      * The host feed's rows when this conversation is read through the feed (the host serves and pushes it), null when it is
      * read from the ledger. Null until the first read finished, then the whole list, newest first. A feed-backed
-     * presentation draws these and the prompts still being sent, and nothing from the ledger: it pages no history and
+     * presentation draws these and the prompts still being sent, paging only the host archive before this window. It
      * reconciles nothing (see [CanonicalTimelineCoordinator.reconcileRecentDetailed]).
      */
     private val feedRows: StateFlow<List<ChatRenderItem>?>? = feed?.invoke(scope)
@@ -190,9 +190,12 @@ class CanonicalTimelinePresentation private constructor(
         rows.insertPending(pending, owner.selection.scope)
     }
 
-    /** A feed-backed list keeps no settled pages: loading until the feed's first read, then an empty, complete history. */
+    /** Pin the archive boundary once: live tokens must not restart paging or move the reader. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private fun feedHistory(rows: StateFlow<List<ChatRenderItem>?>): Flow<PagingData<Row>> =
-        rows.filterNotNull().take(1).map { PagingData.empty(FEED_HISTORY_COMPLETE) }
+        rows.filterNotNull().take(1).flatMapLatest { initial ->
+            feedArchive(owner.selection, owner.session.transport, owner.session.engine.budget, initial)
+        }.cachedIn(scope)
 
     /** Retry only this conversation's failed prompt, retaining its original transport identity. */
     suspend fun retry(identity: MessageId): Boolean {
@@ -623,10 +626,3 @@ private const val LIVE_REPORT_MS = 5_000L
 
 /** A conversation's rows from the host feed, built in the scope given; null until its first read (FeedTimelineSource.rowsFor). */
 typealias TimelineFeedRows = (CoroutineScope) -> StateFlow<List<ChatRenderItem>?>
-
-/** The feed's history is the feed itself: nothing to page in either direction. */
-private val FEED_HISTORY_COMPLETE = androidx.paging.LoadStates(
-    androidx.paging.LoadState.NotLoading(endOfPaginationReached = true),
-    androidx.paging.LoadState.NotLoading(endOfPaginationReached = true),
-    androidx.paging.LoadState.NotLoading(endOfPaginationReached = true),
-)

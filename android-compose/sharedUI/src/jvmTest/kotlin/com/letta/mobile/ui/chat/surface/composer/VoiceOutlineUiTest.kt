@@ -34,6 +34,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -310,26 +311,44 @@ class VoiceOutlineUiTest {
     private fun ComposeUiTest.assertFixed(base: Baseline, expected: Map<String, DpRect>, context: String) =
         base.fixed.forEach { tag -> assertEquals(expected.getValue(tag), bounds(tag), "$tag keeps its bounds $context ${base.where}") }
 
-    /**
-     * Every running state keeps the prompt's bounds and docks the voice card above it (the conversation
-     * gives up the card's height, never its top). The card owns voice mode's controls and glow while it
-     * shows: the prompt's voice button and voice outline step aside, the card's header says what voice
-     * mode is doing whether or not text is typed, and its edge glows in the speaker's colour.
-     */
+    private fun ComposeUiTest.assertVoiceLayout(base: Baseline, resting: DpRect, where: String) {
+        val bar = bounds(base.bar)
+        val card = bounds(VoiceModeTags.CARD)
+        if (base.bar == ComposerTestTags.TOUCH_BAR) {
+            assertEquals(resting.bottom, bar.bottom, "the touch bar stays bottom anchored $where")
+            assertEquals(resting.left, bar.left, where)
+            assertEquals(resting.right, bar.right, where)
+            assertTrue(card.left >= bar.left && card.right <= bar.right && card.top >= bar.top, where)
+            assertTrue(card.bottom <= bounds(ComposerTestTags.INPUT).top && card.bottom > card.top, where)
+            assertTrue(bounds(TIMELINE).bottom <= bar.top, where)
+        } else {
+            assertEquals(resting, bar, where)
+            assertTucked(card, bar, where)
+        }
+    }
+
+    private fun ComposeUiTest.assertVoiceStatus(base: Baseline, status: String) {
+        val label = onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true)
+        if (base.bar == ComposerTestTags.TOUCH_BAR) label.assertContentDescriptionEquals(status) else label.assert(hasText(status))
+    }
+
+    /** Touch embeds controls above the field; pointer docks a separate card. */
     private fun ComposeUiTest.runningStatesHold(page: Page, base: Baseline) {
         val roles = mutableMapOf<VoiceModeState, VoiceGlowRole>()
+        var activeBar: DpRect? = null
         for ((shown, status, role) in running) {
             page.text = ""
             page.state.value = shown
             waitForIdle()
-            assertEquals(base.off.getValue(base.bar), bounds(base.bar), "the prompt keeps its bounds while $shown ${base.where}")
+            assertVoiceLayout(base, base.off.getValue(base.bar), "while $shown ${base.where}")
+            if (activeBar == null) activeBar = bounds(base.bar)
+            assertEquals(activeBar, bounds(base.bar), "stable active voice bounds $shown ${base.where}")
             assertEquals(Absent, bounds(VoiceModeTags.BUTTON), "the card holds the voice controls while $shown ${base.where}")
             val card = bounds(VoiceModeTags.CARD)
             assertEquals(base.timeline.top, bounds(TIMELINE).top, "the conversation keeps its top while $shown ${base.where}")
             assertTrue(bounds(TIMELINE).bottom <= card.top, "the card docks below the conversation while $shown ${base.where}")
-            assertTucked(card, base.off.getValue(base.bar), "while $shown ${base.where}")
             onNodeWithTag(VoiceModeTags.STRIP).assertDoesNotExist()
-            onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText(status))
+            assertVoiceStatus(base, status)
             val where = "while $shown ${base.where}"
             assertEquals(role, semantic(VoiceModeTags.CARD, VoiceOutlineRoleKey), "the card's glow $where")
             assertEquals(VoiceGlowRole.Idle, semantic(base.bar, VoiceOutlineRoleKey), "no voice outline on the prompt $where")
@@ -337,9 +356,10 @@ class VoiceOutlineUiTest {
 
             page.text = "typed"
             waitForIdle()
-            onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText(status))
+            assertVoiceStatus(base, status)
             assertEquals(role, semantic(VoiceModeTags.CARD, VoiceOutlineRoleKey), "the card's glow once text is typed $where")
-            assertEquals(base.typedOff.getValue(base.bar), bounds(base.bar), "the prompt keeps its bounds with text $where")
+            assertVoiceLayout(base, base.typedOff.getValue(base.bar), "with text $where")
+            if (base.bar == ComposerTestTags.TOUCH_BAR) assertEquals(activeBar, bounds(base.bar), where)
         }
         val hearing = roles[VoiceModeState.Hearing]
         assertNotEquals(hearing, roles[VoiceModeState.WaitingForReply], "hearing and thinking differ in colour ${base.where}")
@@ -375,11 +395,11 @@ class VoiceOutlineUiTest {
             onNodeWithTag(actionTag, useUnmergedTree = true).assertExists()
             onNodeWithText(action, useUnmergedTree = true).assertExists()
             assertEquals(role, semantic(slot.takeIf { inCard } ?: base.bar, VoiceOutlineRoleKey), "the glow $where")
-            assertEquals(base.off.getValue(base.bar), bounds(base.bar), "the prompt keeps its bounds $where")
             assertEquals(base.timeline.top, bounds(TIMELINE).top, "the conversation keeps its top $where")
             if (inCard) {
-                assertTucked(bounds(slot), base.off.getValue(base.bar), where)
+                assertVoiceLayout(base, base.off.getValue(base.bar), where)
             } else {
+                assertEquals(base.off.getValue(base.bar), bounds(base.bar), "the prompt keeps its bounds $where")
                 assertTrue(bounds(slot).bottom <= base.off.getValue(base.bar).top, "the notice sits above the prompt $where")
             }
         }

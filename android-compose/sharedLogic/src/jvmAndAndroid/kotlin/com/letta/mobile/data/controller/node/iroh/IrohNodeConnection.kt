@@ -8,6 +8,10 @@ import com.letta.mobile.data.feed.wire.ConversationFeedWire
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId as ModelConversationId
 import com.letta.mobile.data.runtime.TurnInputAcknowledgement
+import com.letta.mobile.data.runtime.ActiveTurnInputSubmission
+import com.letta.mobile.data.runtime.toAcknowledgement
+import com.letta.mobile.data.controller.ActiveTurnInputController
+import com.letta.mobile.data.controller.DefaultAppServerController
 import com.letta.mobile.data.runtime.isTurnAlreadyActiveMessage
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
@@ -1095,6 +1099,21 @@ class IrohNodeConnection internal constructor(
                 contentPartsJson = contentParts?.toString(),
             ),
         )
+        // A follow-up from the same authenticated initiator belongs to its held engine turn. It must
+        // not create a journal/fanout or fall through to runTurn, which could target a successor.
+        val heldTurn = if (authenticated.get() && remoteEndpointId.isNotBlank() && contentParts == null) {
+            turnHost.clientTurns[input.conversation()]?.singleOrNull {
+                it.agentId == input.owner() && it.initiatorEndpointId == remoteEndpointId
+            }
+        } else {
+            null
+        }
+        val inputs = (controller as? DefaultAppServerController)?.activeInputs ?: (controller as? ActiveTurnInputController)
+        if (heldTurn != null && inputs != null) {
+            acknowledgeSteeredInput(input, command, inputs)
+            return
+        }
+
         // The turn's durable record: the frames the initiator is sent are journaled, so its redial can be served the tail.
         val journal = turnHost.journal.openTurn(input.owner(), input.conversation(), clientMsgId ?: "turn-${UUID.randomUUID()}")
         val fanout = createTurnFanout(input, push, journal, clientMsgId)
@@ -1106,14 +1125,41 @@ class IrohNodeConnection internal constructor(
         transferAdmission()
         turnHost.run(
             NodeTurn(
+                agentId = input.owner(),
                 conversationId = input.runtime.conversationId,
                 clientMessageId = clientMsgId,
                 fanout = fanout,
+                initiatorEndpointId = remoteEndpointId,
                 journal = journal,
             ) {
                 relayAndSettle(command, turn)
             },
             admitted = true,
+        )
+    }
+
+    private suspend fun acknowledgeSteeredInput(
+        input: AppServerCommand.Input,
+        command: TurnCommand,
+        inputs: ActiveTurnInputController,
+    ) {
+        val result = inputs.submitInputToActiveTurn(command)
+        val ack = when (result) {
+            is ActiveTurnInputSubmission.Accepted -> result.disposition.toAcknowledgement()
+            is ActiveTurnInputSubmission.Unacknowledged -> null
+            is ActiveTurnInputSubmission.NotActive -> TurnInputAcknowledgement.rejected(result.reason)
+            is ActiveTurnInputSubmission.Rejected -> TurnInputAcknowledgement.rejected(result.failure.failureReason)
+        }
+        if (ack != null) input.requestId?.let { writeControl(inputAcceptedFrame(it, input.runtime, ack)) }
+        Telemetry.event(
+            "IrohNode", "input.steered_active_turn",
+            "remoteEndpointId" attr remoteEndpointId,
+            "conversationId" attr input.runtime.conversationId,
+            "outcome" attr when {
+                ack == null -> "unknown"
+                ack.accepted -> "accepted"
+                else -> "rejected"
+            },
         )
     }
 
