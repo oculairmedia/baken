@@ -77,7 +77,7 @@ mod tests {
     use super::*;
     use core_projection::Materialized;
     use core_projection::layout::{NodeLocal::Housekeeping, PathClass, classify};
-    use core_projection::materialize::install;
+    use core_projection::materialize::{disk_manifest, install};
     use std::sync::mpsc;
 
     #[tokio::test]
@@ -114,7 +114,11 @@ mod tests {
             .spawn(move || {
                 started_send.send(()).expect("wait for start");
                 wait_to_install.recv().expect("start install");
+                let agent = staging.join(core_projection::layout::agent_record_path("agent"));
+                std::fs::create_dir_all(agent.parent().expect("agents")).expect("agent directory");
+                std::fs::write(agent, b"{}").expect("staged repo owner");
                 let projection = Materialized {
+                    manifest: disk_manifest(&staging, |_| true).expect("agent manifest"),
                     repos: vec![repo.to_owned()],
                     ..Materialized::default()
                 };

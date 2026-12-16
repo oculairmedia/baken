@@ -22,6 +22,8 @@ use crate::ProjectionError;
 use crate::git::{GitBackend, Head, NodeGitConfig};
 use crate::layout::{self, PathClass, classify};
 
+mod durability;
+
 /// A materialized store, read back from disk.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Materialized {
@@ -48,6 +50,33 @@ pub struct Mismatch {
 }
 
 impl Materialized {
+    /// Check file ownership and repository roots before both verification and live installation.
+    /// A deleted subagent can leave old Git entries behind. They confer no ownership.
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error when the live owner or transcript metadata cannot be checked.
+    pub fn install_conflicts(&self, live: &Path) -> Result<Vec<String>, ProjectionError> {
+        let mut blocked = conflicts(live, self.manifest.iter().map(|entry| entry.path.as_str()))?;
+        let agents: BTreeSet<_> = self
+            .manifest
+            .iter()
+            .filter_map(|entry| layout::agent_of_record(&entry.path))
+            .collect();
+        let mut owners = BTreeSet::new();
+        for repo in &self.repos {
+            let allowed = repo_owner(repo)
+                .is_some_and(|owner| agents.contains(owner) && owners.insert(owner));
+            if !allowed {
+                blocked.push(repo.clone());
+            }
+        }
+        if blocked.is_empty() {
+            durability::check_markers(live, self)?;
+        }
+        Ok(blocked)
+    }
+
     /// Compares with `checkpoint` exactly: every manifest line and every ref.
     ///
     /// # Errors
@@ -179,6 +208,15 @@ impl<G: GitBackend> Materializer<G> {
         materialized.alarms = fold.alarms().to_vec();
         Ok(materialized)
     }
+}
+
+// Only the two layouts emitted by memfs_repo_of are replaceable. A flat and a
+// nested tree for the same agent would overlap during publication.
+fn repo_owner(repo: &str) -> Option<&str> {
+    let owner = layout::repo_agent(repo)?;
+    let mut parts = repo.split('/').skip(2);
+    (repo_allowed(repo) && matches!((parts.next(), parts.next()), (None | Some("memory"), None)))
+        .then_some(owner)
 }
 
 fn repo_allowed(repo: &str) -> bool {
@@ -313,10 +351,10 @@ fn foreign_conversation(
     if let Some(layout::ConversationKey::Default { agent }) = layout::conversation_key(dir) {
         return Ok(!tree.contains(&agent));
     }
-    let record = live
-        .join(layout::CONVERSATIONS_DIR)
-        .join(dir)
-        .join("conversation.json");
+    let record = durability::checked_path(
+        live,
+        &format!("{}/{dir}/conversation.json", layout::CONVERSATIONS_DIR),
+    )?;
     let bytes = match std::fs::read(&record) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
@@ -333,34 +371,39 @@ fn foreign_conversation(
 
 /// Moves a materialized agent from `staging` into the live backend `live`: each replicated file
 /// replaces its live copy and each memfs repository replaces the live one. Node-local files in
-/// `live` (caches, settings, other agents) are left alone.
+/// `live` (caches, settings, other agents) are left alone. Successful return means the file
+/// and destination directory barriers have completed, so the caller can retire its intent.
 ///
 /// # Errors
 ///
 /// [ProjectionError::PathConflict] before any mutation if a path is outside the agent tree,
-/// or an I/O error while checking or moving files.
+/// or an I/O error while checking, moving or synchronizing files and directories.
 pub fn install(
     staging: &Path,
     live: &Path,
     materialized: &Materialized,
 ) -> Result<(), ProjectionError> {
-    let blocked = conflicts(
-        live,
-        materialized
-            .manifest
-            .iter()
-            .map(|entry| entry.path.as_str()),
-    )?;
+    install_with_sync(staging, live, materialized, durability::sync)
+}
+
+fn install_with_sync(
+    staging: &Path,
+    live: &Path,
+    materialized: &Materialized,
+    mut sync: impl FnMut(&Path) -> io::Result<()>,
+) -> Result<(), ProjectionError> {
+    let blocked = materialized.install_conflicts(live)?;
     if !blocked.is_empty() {
         return Err(ProjectionError::PathConflict(blocked));
     }
+    let barrier = durability::Barrier::prepare(staging, live, materialized, &mut sync)?;
     for entry in &materialized.manifest {
         let from = layout::to_native(staging, &entry.path);
         let to = layout::to_native(live, &entry.path);
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent).map_err(|e| ProjectionError::io(parent, &e))?;
         }
-        move_path(&from, &to)?;
+        move_path(&from, &to, &barrier)?;
         if layout::is_transcript(&entry.path) {
             restore_transcript_manifest(&to).map_err(|error| ProjectionError::io(&to, &error))?;
         }
@@ -374,9 +417,9 @@ pub fn install(
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent).map_err(|e| ProjectionError::io(parent, &e))?;
         }
-        move_path(&from, &to)?;
+        move_path(&from, &to, &barrier)?;
     }
-    Ok(())
+    barrier.finish(sync)
 }
 
 /// The pinned runtime treats a nonempty transcript without its format marker as legacy.
@@ -386,7 +429,10 @@ fn restore_transcript_manifest(transcript: &Path) -> std::io::Result<()> {
 
     const MANIFEST: &[u8] = br#"{"schema_version":2,"message_format":"pi-session-entry-jsonl","provider_stack":"pi-ai"}"#;
     let cache = transcript.with_file_name("manifest.json");
-    if cache.try_exists()? || !has_session_header(transcript)? {
+    if durability::marker_exists(&cache)? {
+        return Ok(());
+    }
+    if !has_session_header(transcript)? {
         return Ok(());
     }
     publish_marker(&cache, |file| file.write_all(MANIFEST))
@@ -413,7 +459,7 @@ fn has_session_header(transcript: &Path) -> std::io::Result<bool> {
     )
 }
 
-/// A failed write leaves the repair retryable. A marker created concurrently always wins.
+/// A failed write leaves the repair retryable. A regular marker created concurrently wins.
 fn publish_marker(
     path: &Path,
     write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
@@ -424,16 +470,22 @@ fn publish_marker(
     temporary.as_file().sync_all()?;
     match temporary.persist_noclobber(path) {
         Ok(_) => Ok(()),
-        Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => {
+            if durability::marker_exists(path)? {
+                Ok(())
+            } else {
+                Err(error.error)
+            }
+        }
         Err(error) => Err(error.error),
     }
 }
 
-fn move_path(from: &Path, to: &Path) -> Result<(), ProjectionError> {
-    if std::fs::rename(from, to).is_ok() {
+fn move_path(from: &Path, to: &Path, barrier: &durability::Barrier) -> Result<(), ProjectionError> {
+    if !barrier.requires_copy(from) && std::fs::rename(from, to).is_ok() {
         return Ok(());
     }
-    // Across volumes: copy, then remove the staging copy.
+    // Cross-volume moves and Windows read-only sources use synced adjacent copies.
     copy_path(from, to, std::io::copy)
 }
 
@@ -447,7 +499,7 @@ fn copy_path(
         .map_err(|e| ProjectionError::io(from, &e))?
         .is_dir()
     {
-        for entry in WalkDir::new(from) {
+        for entry in WalkDir::new(from).follow_root_links(false) {
             let entry = entry.map_err(|e| ProjectionError::Io(e.to_string()))?;
             let relative = entry
                 .path()
@@ -532,6 +584,18 @@ mod marker_tests {
         let bytes = std::fs::read(marker).expect("repaired marker");
         let value: serde_json::Value = serde_json::from_slice(&bytes).expect("complete marker");
         assert_eq!(value["message_format"], "pi-session-entry-jsonl");
+    }
+
+    #[test]
+    fn a_concurrent_directory_cannot_win_the_marker_race() {
+        let live = tempfile::tempdir().expect("live");
+        let marker = live.path().join("manifest.json");
+        let result = publish_marker(&marker, |file| {
+            file.write_all(b"repair")?;
+            std::fs::create_dir(&marker)
+        });
+        assert!(result.is_err());
+        assert!(marker.is_dir());
     }
 
     #[test]
