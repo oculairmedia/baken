@@ -1,0 +1,191 @@
+{
+  "version": 1,
+  "feed_entry": {
+    "epoch": 1,
+    "seq": 42,
+    "turn": "turn-origin-a",
+    "kind": "agent_exchange_v1",
+    "payload_ref": "/expected/exchanges/0"
+  },
+  "description": "Host exchange reducer replay: task-scoped destination isolation, completed-round follow-ups, out-of-order replies, stale replies, and duplicate observations.",
+  "observations": [
+    {
+      "id": "send-a-1",
+      "type": "submit",
+      "exchange_id": "ax-task-a-recipient",
+      "round_id": "ar-task-a-1",
+      "origin": {
+        "chat_task_id": "task-a",
+        "sender": { "agent_id": "agent-origin", "conversation_id": "conv-origin" }
+      },
+      "recipient": { "agent_id": "agent-recipient" },
+      "destination": { "conversation_id": "conv-recipient-a", "authorized": true },
+      "message": "Task A: inspect the database schema.",
+      "event": { "sequence": 1, "state": "queued", "evidence": "local_busy_receipt" }
+    },
+    {
+      "id": "send-b-1",
+      "type": "submit",
+      "exchange_id": "ax-task-b-recipient",
+      "round_id": "ar-task-b-1",
+      "origin": {
+        "chat_task_id": "task-b",
+        "sender": { "agent_id": "agent-origin", "conversation_id": "conv-origin" }
+      },
+      "recipient": { "agent_id": "agent-recipient" },
+      "destination": { "conversation_id": "conv-recipient-b", "authorized": true },
+      "message": "Task B: inspect the authentication flow.",
+      "event": { "sequence": 1, "state": "sent", "evidence": "local_child_started" }
+    },
+    {
+      "id": "task-a-received",
+      "type": "transition",
+      "exchange_id": "ax-task-a-recipient",
+      "round_id": "ar-task-a-1",
+      "event": { "sequence": 2, "state": "received", "evidence": "runtime_input_accepted" }
+    },
+    {
+      "id": "reply-a-1",
+      "type": "reply",
+      "exchange_id": "ax-task-a-recipient",
+      "round_id": "ar-task-a-1",
+      "sender": { "agent_id": "agent-recipient", "conversation_id": "conv-recipient-a" },
+      "message": "Schema has migration 001_init.",
+      "event": { "sequence": 3, "state": "replied", "evidence": "feed_journal_public_final" }
+    },
+    {
+      "id": "send-a-2",
+      "type": "follow_up",
+      "exchange_id": "ax-task-a-recipient",
+      "round_id": "ar-task-a-2",
+      "destination": { "conversation_id": "conv-recipient-a", "authorized": true },
+      "message": "Task A follow-up: include every migration name.",
+      "event": { "sequence": 1, "state": "sent", "evidence": "local_child_started" }
+    },
+    {
+      "id": "reply-b-1",
+      "type": "reply",
+      "exchange_id": "ax-task-b-recipient",
+      "round_id": "ar-task-b-1",
+      "sender": { "agent_id": "agent-recipient", "conversation_id": "conv-recipient-b" },
+      "message": "Authentication uses short-lived bearer tokens.",
+      "event": { "sequence": 2, "state": "replied", "evidence": "feed_journal_public_final" }
+    },
+    {
+      "id": "task-a-2-working",
+      "type": "transition",
+      "exchange_id": "ax-task-a-recipient",
+      "round_id": "ar-task-a-2",
+      "event": { "sequence": 2, "state": "working", "evidence": "runtime_turn_started" }
+    },
+    {
+      "id": "stale-reply-a-1",
+      "type": "reply",
+      "exchange_id": "ax-task-a-recipient",
+      "round_id": "ar-task-a-1",
+      "sender": { "agent_id": "agent-recipient", "conversation_id": "conv-recipient-a" },
+      "message": "Late replacement for the first round.",
+      "event": { "sequence": 4, "state": "replied", "evidence": "feed_journal_public_final" },
+      "expected_outcome": "ignored_stale_completed_round"
+    },
+    {
+      "id": "reply-a-2",
+      "type": "reply",
+      "exchange_id": "ax-task-a-recipient",
+      "round_id": "ar-task-a-2",
+      "sender": { "agent_id": "agent-recipient", "conversation_id": "conv-recipient-a" },
+      "message": "Schema has migrations 001_init and 002_indexes.",
+      "event": { "sequence": 3, "state": "replied", "evidence": "feed_journal_public_final" }
+    },
+    {
+      "id": "reply-a-2",
+      "type": "reply",
+      "exchange_id": "ax-task-a-recipient",
+      "round_id": "ar-task-a-2",
+      "sender": { "agent_id": "agent-recipient", "conversation_id": "conv-recipient-a" },
+      "message": "Schema has migrations 001_init and 002_indexes.",
+      "event": { "sequence": 3, "state": "replied", "evidence": "feed_journal_public_final" },
+      "expected_outcome": "ignored_duplicate_observation"
+    }
+  ],
+  "expected": {
+    "exchanges": [
+      {
+        "version": 1,
+        "exchange_id": "ax-task-a-recipient",
+        "origin": {
+          "chat_task_id": "task-a",
+          "sender": { "agent_id": "agent-origin", "conversation_id": "conv-origin" }
+        },
+        "recipient": { "agent_id": "agent-recipient" },
+        "destination": { "conversation_id": "conv-recipient-a", "authorized": true },
+        "state": "replied",
+        "rounds": [
+          {
+            "round_id": "ar-task-a-1",
+            "outgoing": { "message": "Task A: inspect the database schema." },
+            "state": "replied",
+            "events": [
+              { "sequence": 1, "state": "queued", "evidence": "local_busy_receipt" },
+              { "sequence": 2, "state": "received", "evidence": "runtime_input_accepted" },
+              { "sequence": 3, "state": "replied", "evidence": "feed_journal_public_final" }
+            ],
+            "reply": {
+              "message": "Schema has migration 001_init.",
+              "sender": { "agent_id": "agent-recipient", "conversation_id": "conv-recipient-a" }
+            }
+          },
+          {
+            "round_id": "ar-task-a-2",
+            "outgoing": { "message": "Task A follow-up: include every migration name." },
+            "state": "replied",
+            "events": [
+              { "sequence": 1, "state": "sent", "evidence": "local_child_started" },
+              { "sequence": 2, "state": "working", "evidence": "runtime_turn_started" },
+              { "sequence": 3, "state": "replied", "evidence": "feed_journal_public_final" }
+            ],
+            "reply": {
+              "message": "Schema has migrations 001_init and 002_indexes.",
+              "sender": { "agent_id": "agent-recipient", "conversation_id": "conv-recipient-a" }
+            }
+          }
+        ]
+      },
+      {
+        "version": 1,
+        "exchange_id": "ax-task-b-recipient",
+        "origin": {
+          "chat_task_id": "task-b",
+          "sender": { "agent_id": "agent-origin", "conversation_id": "conv-origin" }
+        },
+        "recipient": { "agent_id": "agent-recipient" },
+        "destination": { "conversation_id": "conv-recipient-b", "authorized": true },
+        "state": "replied",
+        "rounds": [
+          {
+            "round_id": "ar-task-b-1",
+            "outgoing": { "message": "Task B: inspect the authentication flow." },
+            "state": "replied",
+            "events": [
+              { "sequence": 1, "state": "sent", "evidence": "local_child_started" },
+              { "sequence": 2, "state": "replied", "evidence": "feed_journal_public_final" }
+            ],
+            "reply": {
+              "message": "Authentication uses short-lived bearer tokens.",
+              "sender": { "agent_id": "agent-recipient", "conversation_id": "conv-recipient-b" }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "assertions": [
+    "task-a and task-b use separate destination conversations despite sharing a recipient",
+    "task-a follow-up happens after ar-task-a-1 replied, reuses conv-recipient-a, and opens ar-task-a-2 under the same exchange",
+    "both public task-a replies remain in round order under one expandable exchange",
+    "reply-b-1 arrives between task-a rounds without changing either task-a correlation",
+    "the stale ar-task-a-1 reply is ignored after that round completed",
+    "the duplicate ar-task-a-2 reply observation adds no event or reply",
+    "fixture contains no reasoning or unrelated transcript history"
+  ]
+}

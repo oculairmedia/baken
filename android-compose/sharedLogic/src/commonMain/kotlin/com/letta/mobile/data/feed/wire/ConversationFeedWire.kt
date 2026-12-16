@@ -62,6 +62,9 @@ object ConversationFeedWire {
     /** A delta carrying one App Server stream delta body, verbatim. */
     const val KIND_STREAM_DELTA: String = "stream_delta"
 
+    /** A frozen agent exchange projected only in its origin conversation. */
+    const val KIND_AGENT_EXCHANGE_V1: String = "agent_exchange_v1"
+
     /**
      * A delta recording that the host stopped observing the turn. Its `terminal_observed` payload field says
      * whether a real terminal went through the feed earlier; `false` is a fact about the host, never a terminal.

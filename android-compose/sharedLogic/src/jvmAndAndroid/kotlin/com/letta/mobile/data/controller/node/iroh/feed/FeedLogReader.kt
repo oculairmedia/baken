@@ -66,6 +66,8 @@ internal object FeedLogReader {
         if (line.supersedes != null && log.tail()?.seq == line.supersedes) log.replaceTail(entry) else log.add(entry)
         entry.persisted = true
         log.headSeq = entry.seq
+        // An exchange can outlive its origin turn. Replaying it must not synthesize a turn close.
+        if (entry.kind == ConversationFeedWire.KIND_AGENT_EXCHANGE_V1) return
         applyKind(log.turns.getOrPut(entry.turn) { FeedTurn() }, entry)
     }
 

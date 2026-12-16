@@ -1,5 +1,8 @@
 package com.letta.mobile.feature.chat.screen
 
+import com.letta.mobile.data.chat.exchanges.AgentExchangeState
+import com.letta.mobile.data.chat.exchanges.AgentExchangeTimelineProjection
+import com.letta.mobile.data.feed.client.FeedPresentation
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.LettaMessage
@@ -22,6 +25,7 @@ import com.letta.mobile.data.timeline.TimelineToolIndexEntry
 import com.letta.mobile.data.timeline.TimelineTransport
 import com.letta.mobile.data.timeline.snapshot.TimelineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -39,6 +43,36 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], manifest = Config.NONE)
 class ChatPagingPresentationAdapterTest {
+    @Test fun canonicalAdapterCarriesExchangeOnlyUpdatesFromItsSingleFeedFactory() = runTest(UnconfinedTestDispatcher()) {
+        val coordinator = CanonicalTimelineCoordinator(EmptyStore(), NoTransport)
+        val owner = coordinator.acquire(TimelineScope("backend", "conversation", "agent"))
+        val rows = MutableStateFlow<List<com.letta.mobile.data.chat.projection.ChatRenderItem>?>(emptyList())
+        val exchanges = MutableStateFlow<List<AgentExchangeTimelineProjection>>(emptyList())
+        var factoryCalls = 0
+        val presentation = createCanonicalChatPagingPresentation(coordinator, owner, backgroundScope, null) {
+            factoryCalls += 1
+            FeedPresentation(rows, exchanges)
+        }
+
+        exchanges.value = listOf(
+            AgentExchangeTimelineProjection(
+                exchangeId = "ax-1",
+                originTaskId = "task-1",
+                sender = AgentId("agent"),
+                recipient = AgentId("recipient"),
+                state = AgentExchangeState.Working,
+                rounds = emptyList(),
+                authorizedConversation = ConversationId("destination"),
+            ),
+        )
+
+        assertEquals(1, factoryCalls)
+        assertEquals(listOf("ax-1"), presentation.agentExchanges.value.map { it.exchangeId })
+        presentation.close()
+        advanceUntilIdle()
+        assertTrue(coordinator.retire(owner))
+    }
+
     @Test fun missingTargetKeepsUsableViewAndCloseDoesNotRetireIngestion() = runTest(UnconfinedTestDispatcher()) {
         val coordinator = CanonicalTimelineCoordinator(EmptyStore(), NoTransport)
         val owner = coordinator.acquire(TimelineScope("backend", "conversation", "agent"))

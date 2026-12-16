@@ -81,6 +81,11 @@ class NodeComposition(
         FeedJournalStore(config.hostStateDirectory.toPath().resolve("conversation-feed"))
     }
 
+    /** Host projection from parent journal evidence to visible agent-exchange feed entries. */
+    private val agentExchanges by lazy {
+        AgentExchangeCoordinator(feedJournal, config.hostStateDirectory.toPath().resolve("conversation-feed"), scope)
+    }
+
     /** The host's one live-voice backend, chosen by configuration (`BAKEN_VOICE_BACKEND`, `BAKEN_VOICE_BACKENDS`, `LETTA_VOICE_LIVE_URL`). */
     private val liveVoice = VoiceBackendConfig.from(System::getenv)
         ?.let(ActiveVoiceBackend::from)
@@ -115,6 +120,7 @@ class NodeComposition(
      * publisher to [endpoint]'s peers, and serves the router on it.
      */
     fun installAdminRpc(endpoint: IrohNodeEndpoint, connection: NodeAppServerConnection, extras: NodeAdminExtras) {
+        agentExchanges
         connection.client?.let(identityRows::bind)
         val publishers = NodePublishers(scope)
         var subagentPublisher: SubagentRegistryPublisher? = null

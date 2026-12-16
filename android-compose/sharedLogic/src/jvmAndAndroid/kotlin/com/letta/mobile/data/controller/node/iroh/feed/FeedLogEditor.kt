@@ -42,6 +42,11 @@ internal class FeedLogEditor(
         if (deltaEndsRun(delta)) log.turns[turn]?.terminalObserved = true
     }
 
+    fun appendExchange(log: FeedLog, turn: JournalTurn, payload: JsonObject) {
+        addEntry(log, EntryDraft(turn, ConversationFeedWire.KIND_AGENT_EXCHANGE_V1, EntryBody.inline(payload)))
+        flushPending(log)
+    }
+
     /**
      * Records that the host stopped observing [turn]. [end] says whether a real terminal went through; a terminal already
      * journaled counts too, and nothing else makes `terminal_observed` true.

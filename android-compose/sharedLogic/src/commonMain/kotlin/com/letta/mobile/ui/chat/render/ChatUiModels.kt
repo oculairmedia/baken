@@ -1,6 +1,7 @@
 package com.letta.mobile.ui.chat.render
 
 import com.letta.mobile.data.a2ui.A2uiSurfaceState
+import com.letta.mobile.data.chat.exchanges.AgentExchangeTimelineProjection
 import com.letta.mobile.data.chat.projection.ChatMessageListChange
 import com.letta.mobile.data.chat.runtime.ChatScreenStatus
 import com.letta.mobile.data.chat.runtime.chatScreenStatusOf
@@ -163,6 +164,11 @@ data class GoalStatusUi(
 data class ChatUiState(
     val conversationState: ConversationState = ConversationState.Loading,
     val messages: ImmutableList<UiMessage> = persistentListOf(),
+    /**
+     * Public inter-agent exchanges scoped to this selected conversation. The host owns assignment
+     * from its live/replay feed; the shared timeline only renders these immutable projections.
+     */
+    val agentExchanges: ImmutableList<AgentExchangeTimelineProjection> = persistentListOf(),
     val messageListChange: ChatMessageListChange = ChatMessageListChange.Full,
     val isLoadingMessages: Boolean = true,
     val isLoadingOlderMessages: Boolean = false,

@@ -8,8 +8,16 @@ import com.letta.mobile.data.runtime.stringField
 import kotlinx.serialization.json.JsonObject
 
 /** The latest visible assistant message from a turn, before the journal can compact or omit its body. */
-internal class SettledJournalReply(val messageId: MessageId, val runId: RunId?, val preview: String) {
-    fun withRunId(runId: RunId) = SettledJournalReply(messageId, runId, preview)
+internal class SettledJournalReply(
+    val messageId: MessageId,
+    val runId: RunId?,
+    val preview: String,
+    val clientMessageId: String? = null,
+    val fullText: String = preview,
+) {
+    fun withRunId(runId: RunId) = SettledJournalReply(messageId, runId, preview, clientMessageId, fullText)
+
+    fun withClientMessageId(clientMessageId: String?) = SettledJournalReply(messageId, runId, preview, clientMessageId, fullText)
 }
 
 /** Folds cumulative assistant snapshots by replacement and never retains other message bodies. */
@@ -25,7 +33,12 @@ internal class JournalReplyPreview(private val fallbackMessageId: MessageId) {
         // The host adds this same identity to stored rows when the turn settles. Its raw stream
         // id and the history row id come from different namespaces.
         val id = (delta.stringField("logical_message_id") ?: delta.stringField("id"))?.let(::MessageId) ?: fallbackMessageId
-        assistant = SettledJournalReply(id, observedRunId ?: runId, WebPushCardBudget.fitPreview(content))
+        assistant = SettledJournalReply(
+            id,
+            observedRunId ?: runId,
+            preview = WebPushCardBudget.fitPreview(content),
+            fullText = content,
+        )
     }
 
     fun settled(): SettledJournalReply? = assistant?.let { reply ->

@@ -31,6 +31,8 @@ import com.letta.mobile.ui.chat.render.ConversationState
 import com.letta.mobile.ui.chat.session.ChatActions
 import com.letta.mobile.ui.chat.session.ChatSurfaceCapabilities
 import com.letta.mobile.ui.chat.surface.ChatSurfaceAppearance
+import com.letta.mobile.ui.chat.exchanges.AgentExchangeRow
+import com.letta.mobile.ui.chat.exchanges.AgentExchangeRowTags
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -180,6 +182,16 @@ private fun LazyListScope.legacyRows(
     listState: LazyListState,
 ) {
     if (edges.thinking) item(key = THINKING_KEY) { ThinkingRow(edges.messages) }
+    items(
+        count = bindings.contexts.exchangeRows.size,
+        key = { AgentExchangeRowTags.row(bindings.contexts.exchangeRows[it].exchangeId) },
+        contentType = { "agent-exchange" },
+    ) { index ->
+        AgentExchangeRow(
+            exchange = bindings.contexts.exchangeRows[index],
+            onOpenConversation = bindings.contexts.openExchangeConversation,
+        )
+    }
     items(count = rows.size, key = { rows[it].key }, contentType = { rows[it].contentType() }) { index ->
         val row = rows[index]
         val motion = timelineRowMotion(fadesIn = !row.isUserPrompt(), moves = timelineRowMoves(moves, live = false, listState))

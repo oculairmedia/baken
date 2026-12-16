@@ -64,7 +64,17 @@ class SharedChatOrbPlacementTest {
         val coordinator = CanonicalTimelineCoordinator(EmptyStore(), mockk<TimelineTransport>())
         val canonical = runBlocking {
             val owner = coordinator.acquire(TimelineScope("backend", "conversation-orb", "agent-orb"))
-            CanonicalTimelinePresentation.open(coordinator, owner, scope, feed = { rows })
+            CanonicalTimelinePresentation.open(
+                coordinator,
+                owner,
+                scope,
+                feed = {
+                    com.letta.mobile.data.feed.client.FeedPresentation(
+                        rows,
+                        MutableStateFlow(emptyList()),
+                    )
+                },
+            )
         }
         val source = object : ActiveSubagentSource by FakeActiveSubagentSource() {
             override val rosterEntriesWithHistory = MutableStateFlow(

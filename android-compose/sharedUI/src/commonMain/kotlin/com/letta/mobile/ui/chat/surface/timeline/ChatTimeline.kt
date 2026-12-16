@@ -74,6 +74,7 @@ internal fun ChatTimeline(
      * loading, welcome and failure states) rests below it.
      */
     topInset: Dp = 0.dp,
+    /** Opens only destinations authorized by the exchange projection, via the host's subagent route. */
 ) {
     var viewer by remember { mutableStateOf<ImageViewerRequest?>(null) }
     val latestState = rememberUpdatedState(state)
@@ -92,7 +93,7 @@ internal fun ChatTimeline(
     val fontScale = pinch.restingScale(TextScale(appearance.fontScale))
     // A host that already scales text (desktop, via density) leaves rows only a pending pinch's delta.
     val rowFontScale = if (appearance.fontScaleAppliedByHost) fontScale / appearance.fontScale else fontScale
-    val contexts = rememberRowContexts(state, capabilities, appearance, rowFontScale)
+    val contexts = rememberRowContexts(state, capabilities, appearance, rowFontScale, host.openExchangeConversation)
     val bindings = remember(contexts, callbacks, pinch) { TimelineRowBindings(contexts, callbacks, pinch) }
     var a2uiHeight by remember { mutableStateOf(0.dp) }
     val bottomReserve = if (state.a2uiSurfaces.isNotEmpty()) a2uiHeight else 0.dp

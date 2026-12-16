@@ -5,6 +5,7 @@ import com.letta.mobile.data.model.MessageId
 import com.letta.mobile.data.model.RunId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SettledJournalReplyTest : FeedJournalTestBase() {
@@ -58,9 +59,77 @@ class SettledJournalReplyTest : FeedJournalTestBase() {
         writer.append(assistant("🙂".repeat(50_000)))
         writer.close(true)
 
-        val preview = received.single().preview
-        assertTrue(preview.endsWith("…"))
-        assertTrue(preview.encodeToByteArray().size <= 512)
+        val reply = received.single()
+        assertTrue(reply.preview.endsWith("…"))
+        assertTrue(reply.preview.encodeToByteArray().size <= 512)
+        assertEquals("🙂".repeat(50_000), reply.fullText)
+    }
+
+    @Test
+    fun serverStartedReplyCarriesItsMatchedClientMessageId() {
+        val journal = start(directory())
+        val received = mutableListOf<SettledJournalReply>()
+        journal.onSettledReply = { _, reply -> received += reply }
+        val writer = journal.openServerStartedTurn(
+            Conv.default.agent,
+            Conv.default.conversation,
+            "turn-1",
+            clientMessageId = "client-42",
+        )
+        writer.append(assistant("A reply"))
+        writer.close(true)
+
+        assertEquals("client-42", received.single().clientMessageId)
+    }
+
+    @Test
+    fun ordinaryReplyHasNoClientMessageId() {
+        val journal = start(directory())
+        val received = mutableListOf<SettledJournalReply>()
+        journal.onSettledReply = { _, reply -> received += reply }
+        val writer = journal.writerFor(Conv.default, TurnName("turn-1"))
+        writer.append(assistant("A reply"))
+        writer.close(true)
+
+        assertNull(received.single().clientMessageId)
+    }
+
+    @Test
+    fun settledReplyListenerCoexistsWithWebPushAndCanUnsubscribe() {
+        val journal = start(directory())
+        val webPush = mutableListOf<String>()
+        val subscribed = mutableListOf<String>()
+        journal.onSettledReply = { _, reply -> webPush += reply.preview }
+        val handle = journal.listeners.addSettledReplyListener { _, reply -> subscribed += reply.preview }
+
+        journal.writerFor(Conv.default, TurnName("turn-1")).also {
+            it.append(assistant("first"))
+            it.close(true)
+        }
+        handle.close()
+        journal.writerFor(Conv.default, TurnName("turn-2")).also {
+            it.append(assistant("second"))
+            it.close(true)
+        }
+
+        assertEquals(listOf("first", "second"), webPush)
+        assertEquals(listOf("first"), subscribed)
+    }
+
+    @Test
+    fun oneFailingSettledReplySubscriberDoesNotDropTheOthers() {
+        val journal = start(directory())
+        val received = mutableListOf<String>()
+        journal.onSettledReply = { _, _ -> error("webpush failed") }
+        journal.listeners.addSettledReplyListener { _, _ -> error("listener failed") }
+        journal.listeners.addSettledReplyListener { _, reply -> received += reply.preview }
+
+        journal.writerFor(Conv.default, TurnName("turn-1")).also {
+            it.append(assistant("delivered"))
+            it.close(true)
+        }
+
+        assertEquals(listOf("delivered"), received)
     }
 
     @Test

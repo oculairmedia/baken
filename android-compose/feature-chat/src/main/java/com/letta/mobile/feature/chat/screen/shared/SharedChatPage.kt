@@ -158,7 +158,7 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
         statuses = SubagentViewStatuses { rosterEntries },
     )
     val host = remember(params.navigation, subagentSheet, agentMessages, modelPicker, dualView) {
-        params.navigation.toSurfaceHost(subagentSheet, modelPicker, dualView).withAgentMessages(agentMessages)
+        params.dualNavigation(dualView).toSurfaceHost(subagentSheet, modelPicker, dualView).withAgentMessages(agentMessages)
     }
     val hasCanvasSlot = canvasSlot != null
     val onIntent = rememberSurfaceIntentHandler(presentationState, hasCanvasSlot, host)
@@ -311,6 +311,7 @@ private fun ChatScreenNavigationCallbacks.toSurfaceHost(
 ): ChatSurfaceHost {
     val openPane = onOpenAgentPane
     return ChatSurfaceHost(
+        openExchangeConversation = onViewSubagentConversation ?: onOpenConversation,
         openCanvas = onOpenCanvas,
         openAgent = openPane?.let { { _: String -> it() } },
         // A dispatch opens its subagent: a Letta run's todo sheet, an external coding agent's status

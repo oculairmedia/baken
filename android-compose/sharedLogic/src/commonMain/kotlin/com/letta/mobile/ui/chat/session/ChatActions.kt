@@ -233,4 +233,6 @@ data class ChatSurfaceHost(
      * place of the host header's agent pill, which that mode does not show; null leaves it out.
      */
     val openAgentSwitcher: (() -> Unit)? = null,
+    /** Opens the exact authorized destination of a public agent exchange. */
+    val openExchangeConversation: ((String, String) -> Unit)? = null,
 )

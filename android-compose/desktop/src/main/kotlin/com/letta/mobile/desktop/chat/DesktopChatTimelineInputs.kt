@@ -1,6 +1,7 @@
 package com.letta.mobile.desktop.chat
 
 import com.letta.mobile.data.attachment.AttachmentLimits
+import com.letta.mobile.data.chat.exchanges.AgentExchangeTimelineProjection
 import com.letta.mobile.data.chat.projection.ChatMessageListChange
 import com.letta.mobile.data.chat.projection.withPendingApprovalDetails
 import com.letta.mobile.data.chat.runtime.ChatStreamingPresence
@@ -37,6 +38,7 @@ internal data class DesktopChatTimelineInputs(
      * in flight, queued offline (bzvro.14), and each parked control request's details (bzvro.11/.12).
      */
     val approvals: TimelineHostApprovals = TimelineHostApprovals(),
+    val agentExchanges: List<AgentExchangeTimelineProjection> = emptyList(),
 )
 
 /**
@@ -71,6 +73,7 @@ internal fun desktopChatUiState(inputs: DesktopChatTimelineInputs, previous: Cha
         isCancelling = surface.selectedConversationId != null &&
             inputs.cancellingConversationId == surface.selectedConversationId,
         sendQueue = inputs.sendQueue,
+        agentExchanges = inputs.agentExchanges.toImmutableList(),
     ).withHostApprovals(inputs.approvals) // desktop's controller owns every answer; the port has none
 }
 

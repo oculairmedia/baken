@@ -2744,6 +2744,8 @@ function memoryLineEndings(state) {
 // starting has not taken the lock yet and is reported `spawned`, though the new message will wait
 // behind it. The lock, not the label, is what keeps one writer on the transcript.
 const TURN_LOCK_MARK = "// lcp-conversation-turn-lock";
+const AGENT_EXCHANGE_MARK = "// lcp-agent-exchange-v1";
+const AGENT_EXCHANGE_CHILD_INPUT_MARK = "// lcp-local-child-input-v1";
 
 const TURN_LOCK_HELPER = `
 ${TURN_LOCK_MARK}: cross-process turn lock per local conversation.
@@ -3174,6 +3176,125 @@ const TURN_LOCK_SITES = [
   },
 ];
 
+// lcp-agent-exchange-v1: make the local SendAgentMessage receipt a safe evidence source for
+// the host exchange ledger. The stock 0.34.70 local branch returns only `spawned` and a
+// conversation id, despite having already resolved the destination. This patch keeps its
+// detached-child delivery untouched and adds no transcript/history data: only the supplied
+// opaque client message id, the caller-provided sender address, and the authorized destination.
+// The mobile host correlates these fields with its originating chat task; Iroh routing remains
+// independent recipient-side transport logic.
+// This runs after conversationTurnLock, whose receipt includes an evidence-only queued
+// sample. Preserve that sample rather than pretending a busy target has started a child.
+const AGENT_EXCHANGE_RECEIPT_TOKEN =
+  `      const lcpBusyTurn = globalThis.__lcpTurnLock.holder(backend3, destination.agentId, destination.conversationId); ${TURN_LOCK_MARK}\n` +
+  "      (deps.spawnLocal ?? spawnDetached)(launcher.command, launcher.args);\n" +
+  "      return {\n" +
+  "        content: JSON.stringify(lcpBusyTurn ? {\n" +
+  '          status: "queued",\n' +
+  "          conversation_id: destination.conversationId,\n" +
+  '          delivery: "after_current_turn",\n' +
+  "          note: \"The recipient had a turn in progress when you sent this. Your message waits and runs as one of the recipient's next turns, in order; don't resend it.\"\n" +
+  "        } : {\n" +
+  '          status: "spawned",\n' +
+  "          conversation_id: destination.conversationId\n" +
+  "        }),\n";
+
+const AGENT_EXCHANGE_RECEIPT_REPLACEMENT =
+  `      const lcpBusyTurn = globalThis.__lcpTurnLock.holder(backend3, destination.agentId, destination.conversationId); ${TURN_LOCK_MARK}\n` +
+  "      (deps.spawnLocal ?? spawnDetached)(launcher.command, launcher.args);\n" +
+  "      return {\n" +
+  "        content: JSON.stringify({\n" +
+  "          status: lcpBusyTurn ? \"queued\" : \"spawned\",\n" +
+  "          ...(lcpBusyTurn ? { delivery: 'after_current_turn', note: \"The recipient had a turn in progress when you sent this. Your message waits and runs as one of the recipient's next turns, in order; don't resend it.\" } : {}),\n" +
+  "          client_message_id: clientMessageId,\n" +
+  "          agent_id: destination.agentId,\n" +
+  "          conversation_id: destination.conversationId,\n" +
+  "          sender_agent_id: sender.agentId,\n" +
+  "          sender_conversation_id: sender.conversationId,\n" +
+  '          evidence: lcpBusyTurn ? "local_busy_receipt" : "local_child_started"\n' +
+  `        }), ${AGENT_EXCHANGE_MARK}\n`;
+
+const AGENT_EXCHANGE_CHILD_ARGS_TOKEN =
+  "function buildLocalSendArgs(destination, message2) {\n" +
+  "  return [\n" +
+  '    "--backend",\n' +
+  '    "local",\n' +
+  '    "-p",\n' +
+  "    ...destination.conversationId === \"default\" && destination.agentId ? [\"--agent\", destination.agentId] : [],\n" +
+  '    "--conv",\n' +
+  "    destination.conversationId,\n" +
+  "    message2\n" +
+  "  ];\n" +
+  "}\n";
+
+const AGENT_EXCHANGE_CHILD_ARGS_REPLACEMENT =
+  "function buildLocalSendArgs(destination, message2, clientMessageId) {\n" +
+  "  if (typeof clientMessageId !== \"string\" || !clientMessageId.trim()) {\n" +
+  '    throw new Error("SendAgentMessage local delivery requires a non-empty client message id");\n' +
+  "  }\n" +
+  "  return [\n" +
+  '    "--backend",\n' +
+  '    "local",\n' +
+  '    "-p",\n' +
+  "    ...destination.conversationId === \"default\" && destination.agentId ? [\"--agent\", destination.agentId] : [],\n" +
+  '    "--conv",\n' +
+  "    destination.conversationId,\n" +
+  '    "--client-message-id",\n' +
+  "    clientMessageId,\n" +
+  "    message2\n" +
+  `  ]; ${AGENT_EXCHANGE_CHILD_INPUT_MARK}\n` +
+  "}\n";
+
+const AGENT_EXCHANGE_CHILD_LOCAL_INPUT_TOKEN =
+  "  let currentInput = [\n" +
+  "    {\n" +
+  '      role: "user",\n' +
+  "      content: contentParts,\n" +
+  "      otid: randomUUID68()\n" +
+  "    }\n" +
+  "  ];\n";
+
+const AGENT_EXCHANGE_CHILD_LOCAL_INPUT_REPLACEMENT =
+  "  const lcpInitialClientMessageId = values4[\"client-message-id\"];\n" +
+  "  if (lcpInitialClientMessageId !== undefined && (typeof lcpInitialClientMessageId !== \"string\" || !lcpInitialClientMessageId.trim())) {\n" +
+  '    throw new Error("--client-message-id must be a non-empty string");\n' +
+  "  }\n" +
+  "  let currentInput = [\n" +
+  "    {\n" +
+  '      role: "user",\n' +
+  "      content: contentParts,\n" +
+  "      otid: lcpInitialClientMessageId ?? randomUUID68(),\n" +
+  "      ...lcpInitialClientMessageId ? { client_message_id: lcpInitialClientMessageId } : {}\n" +
+  `    } ${AGENT_EXCHANGE_CHILD_INPUT_MARK}\n` +
+  "  ];\n";
+
+const AGENT_EXCHANGE_CHILD_LOCAL_GUARD_TOKEN =
+  "  if (values4[\"client-message-id\"] !== undefined && !usesRemoteEnvironment)\n" +
+  '    throw new Error("--client-message-id requires a Cloud input destination");\n';
+
+const AGENT_EXCHANGE_CHILD_LOCAL_GUARD_REPLACEMENT =
+  "  if (values4[\"client-message-id\"] !== undefined && !usesRemoteEnvironment && process.env.LETTA_AGENT_EXCHANGE_LOCAL_SEND !== \"1\")\n" +
+  '    throw new Error("--client-message-id requires a Cloud input destination");\n';
+
+const agentExchangeV1 = exactOncePatch(
+  "lcp-agent-exchange-v1",
+  [
+    { token: AGENT_EXCHANGE_CHILD_ARGS_TOKEN, replacement: AGENT_EXCHANGE_CHILD_ARGS_REPLACEMENT },
+    { token: AGENT_EXCHANGE_RECEIPT_TOKEN, replacement: AGENT_EXCHANGE_RECEIPT_REPLACEMENT },
+    {
+      token: 'buildLocalSendArgs(destination, buildAgentSendReminder(sender, true) + args.message)',
+      replacement: 'buildLocalSendArgs(destination, buildAgentSendReminder(sender, true) + args.message, clientMessageId)',
+    },
+    {
+      token: 'function spawnDetached(command, args) {\n  const child = spawn11(command, args, {\n    cwd: getCurrentWorkingDirectory(),\n    env: getRuntimeExecutionEnv(process.env, getRuntimeContext()?.executionSettings),',
+      replacement: 'function spawnDetached(command, args) {\n  const child = spawn11(command, args, {\n    cwd: getCurrentWorkingDirectory(),\n    env: { ...getRuntimeExecutionEnv(process.env, getRuntimeContext()?.executionSettings), LETTA_AGENT_EXCHANGE_LOCAL_SEND: "1" },',
+    },
+    { token: AGENT_EXCHANGE_CHILD_LOCAL_GUARD_TOKEN, replacement: AGENT_EXCHANGE_CHILD_LOCAL_GUARD_REPLACEMENT },
+    { token: AGENT_EXCHANGE_CHILD_LOCAL_INPUT_TOKEN, replacement: AGENT_EXCHANGE_CHILD_LOCAL_INPUT_REPLACEMENT },
+  ],
+  "local SendAgentMessage children cannot carry a stable private input identity into their destination turns",
+);
+
 function conversationTurnLock(state) {
   if (state.patched.includes(TURN_LOCK_MARK)) return;
   const counts = TURN_LOCK_SITES.map(({ token }) => countOccurrences(state.patched, token));
@@ -3444,6 +3565,7 @@ const PATCH_STEPS = {
   skillDir,
   systemPromptTracking,
   conversationTurnLock,
+  agentExchangeV1,
   liveTokens,
   abortOrphanedRun,
   leanSubagent,

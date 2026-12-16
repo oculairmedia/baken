@@ -1191,6 +1191,19 @@ public final class com/letta/mobile/ui/chat/commands/SlashCommandSessionKt {
 	public static final fun rememberSlashCommandSessionPort (Lcom/letta/mobile/ui/chat/session/ChatSessionPort;Lcom/letta/mobile/data/chat/routing/SlashCommandBinding;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/ui/chat/session/ChatSessionPort;
 }
 
+public final class com/letta/mobile/ui/chat/exchanges/AgentExchangeRowKt {
+	public static final fun AgentExchangeRow (Lcom/letta/mobile/data/chat/exchanges/AgentExchangeTimelineProjection;Lkotlin/jvm/functions/Function2;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/letta/mobile/ui/chat/exchanges/AgentExchangeRowTags {
+	public static final field $stable I
+	public static final field INSTANCE Lcom/letta/mobile/ui/chat/exchanges/AgentExchangeRowTags;
+	public final fun open (Ljava/lang/String;)Ljava/lang/String;
+	public final fun reply (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public final fun round (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public final fun row (Ljava/lang/String;)Ljava/lang/String;
+}
+
 public final class com/letta/mobile/ui/chat/fontscale/ChatFontZoomGesturesKt {
 	public static final fun chatFontZoomGestures (Landroidx/compose/ui/Modifier;Lcom/letta/mobile/ui/canvas/WheelZoomRegions;Landroidx/compose/runtime/MutableFloatState;)Landroidx/compose/ui/Modifier;
 }

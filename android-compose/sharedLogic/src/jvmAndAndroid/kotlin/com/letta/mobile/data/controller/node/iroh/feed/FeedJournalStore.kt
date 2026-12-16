@@ -18,6 +18,7 @@ import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
 import java.io.IOException
 import java.nio.file.Path
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
@@ -69,12 +70,27 @@ class FeedJournalStore internal constructor(
     /** A live settled reply, published outside the journal lock. This callback must not block. */
     @Volatile internal var onSettledReply: ((JournalKey, SettledJournalReply) -> Unit)? = null
 
+    private val streamListeners = CopyOnWriteArrayList<(JournalKey, String, JsonObject) -> Unit>()
+    private val settledReplyListeners = CopyOnWriteArrayList<(JournalKey, SettledJournalReply) -> Unit>()
+
     private val editor = FeedLogEditor(files, retention, FeedEpoch(epoch))
     private val pager = FeedPager(FeedEpoch(epoch))
     private val logs = FeedLogCache(retention.maxLoadedLogs, floors, editor)
+    internal val listeners = FeedJournalListeners(
+        streamListeners = streamListeners,
+        settledReplyListeners = settledReplyListeners,
+        onSettledReply = { onSettledReply },
+    )
 
     override fun openTurn(agent: AgentId, conversation: ConversationId, turn: String): TurnJournalWriter =
-        JournalWriter(JournalKey.of(agent, conversation), journalTurn(turn))
+        JournalWriter(JournalKey.of(agent, conversation), journalTurn(turn), clientMessageId = null)
+
+    internal fun openServerStartedTurn(
+        agent: AgentId,
+        conversation: ConversationId,
+        turn: String,
+        clientMessageId: String?,
+    ): TurnJournalWriter = JournalWriter(JournalKey.of(agent, conversation), journalTurn(turn), clientMessageId)
 
     override fun knowsTurn(agent: AgentId, conversation: ConversationId, turn: String): Boolean = synchronized(lock) {
         existingLog(JournalKey.of(agent, conversation))?.turns?.get(journalTurn(turn))?.opened == true
@@ -115,7 +131,23 @@ class FeedJournalStore internal constructor(
     /** The page of a conversation the journal knows nothing of: a snapshot of nothing at the host's epoch. */
     fun emptyPage(from: FeedCursor?): FeedPage = pager.page(null, from, 1)
 
-    private inner class JournalWriter(private val key: JournalKey, private val turn: JournalTurn) : TurnJournalWriter {
+    internal fun appendExchange(key: JournalKey, turn: String, payload: JsonObject) = guarded("append_exchange") {
+        val before = synchronized(lock) {
+            val log = logFor(key)
+            val head = log.headSeq.value
+            editor.appendExchange(log, journalTurn(turn), payload)
+            logs.touch(log)
+            logs.trim()
+            head
+        }
+        onAppended(key, before)
+    }
+
+    private inner class JournalWriter(
+        private val key: JournalKey,
+        private val turn: JournalTurn,
+        private val clientMessageId: String?,
+    ) : TurnJournalWriter {
         private var opened = false
         private val reply by lazy(LazyThreadSafetyMode.NONE) { JournalReplyPreview(MessageId(turn.value)) }
 
@@ -137,6 +169,7 @@ class FeedJournalStore internal constructor(
                     head
                 }
                 onAppended(key, before)
+                listeners.publishStream(key, turn.value, delta)
             }
         }
 
@@ -166,17 +199,19 @@ class FeedJournalStore internal constructor(
                 head to summary
             }
             onAppended(key, before)
-            settled?.let { onSettledReply?.invoke(key, it) }
+            settled?.let { reply ->
+                listeners.publishSettledReply(key, reply)
+            }
         }
 
         private fun observeReply(delta: JsonObject) {
-            if (onSettledReply != null) reply.observe(delta)
+            if (onSettledReply != null || settledReplyListeners.isNotEmpty()) reply.observe(delta)
         }
 
         private fun settledReply(log: FeedLog, firstClose: Boolean, terminalObserved: Boolean): SettledJournalReply? {
-            if (!firstClose || onSettledReply == null) return null
+            if (!firstClose || (onSettledReply == null && settledReplyListeners.isEmpty())) return null
             val settledTerminal = terminalObserved || log.turns[turn]?.terminalObserved == true
-            return if (settledTerminal) reply.settled() else null
+            return if (settledTerminal) reply.settled()?.withClientMessageId(clientMessageId) else null
         }
 
         /** The log this writer works on; once the turn is open it is pinned in the cache by its running turn, so it is the same instance throughout. */
@@ -206,13 +241,6 @@ class FeedJournalStore internal constructor(
         } catch (expected: IOException) {
             Telemetry.event(TAG, "write.failed", "op" attr what, "class" attr expected::class.simpleName, level = Telemetry.Level.WARN)
         }
-    }
-
-    private fun parseDelta(deltaJson: String): JsonObject? = try {
-        Json.parseToJsonElement(deltaJson) as? JsonObject
-    } catch (expected: IllegalArgumentException) {
-        Telemetry.event(TAG, "append.undecodable", "class" attr expected::class.simpleName, level = Telemetry.Level.WARN)
-        null
     }
 
     /** The log of [key], created when the journal holds none; a created one starts after any seq an earlier generation issued. */
@@ -246,6 +274,55 @@ class FeedJournalStore internal constructor(
         logs.dropFiles(deleted)
         logs.trim()
     }
+}
+
+internal class FeedJournalListeners(
+    private val streamListeners: CopyOnWriteArrayList<(JournalKey, String, JsonObject) -> Unit>,
+    private val settledReplyListeners: CopyOnWriteArrayList<(JournalKey, SettledJournalReply) -> Unit>,
+    private val onSettledReply: () -> ((JournalKey, SettledJournalReply) -> Unit)?,
+) {
+    internal fun addStreamListener(listener: (JournalKey, String, JsonObject) -> Unit): AutoCloseable {
+        streamListeners += listener
+        return AutoCloseable { streamListeners -= listener }
+    }
+
+    internal fun addSettledReplyListener(listener: (JournalKey, SettledJournalReply) -> Unit): AutoCloseable {
+        settledReplyListeners += listener
+        return AutoCloseable { settledReplyListeners -= listener }
+    }
+
+    private fun reportFailure(subscriber: String, error: Throwable) {
+        Telemetry.event(
+            TAG,
+            "settled_reply.subscriber_failed",
+            "subscriber" attr subscriber,
+            "class" attr error::class.simpleName,
+            level = Telemetry.Level.WARN,
+        )
+    }
+
+    fun publishStream(key: JournalKey, turn: String, delta: JsonObject) {
+        streamListeners.forEach { listener ->
+            runCatching { listener(key, turn, delta) }
+                .onFailure { reportFailure("stream_listener", it) }
+        }
+    }
+
+    fun publishSettledReply(key: JournalKey, reply: SettledJournalReply) {
+        runCatching { onSettledReply()?.invoke(key, reply) }
+            .onFailure { reportFailure("webpush", it) }
+        settledReplyListeners.forEach { listener ->
+            runCatching { listener(key, reply) }
+                .onFailure { reportFailure("listener", it) }
+        }
+    }
+}
+
+private fun parseDelta(deltaJson: String): JsonObject? = try {
+    Json.parseToJsonElement(deltaJson) as? JsonObject
+} catch (expected: IllegalArgumentException) {
+    Telemetry.event(TAG, "append.undecodable", "class" attr expected::class.simpleName, level = Telemetry.Level.WARN)
+    null
 }
 
 private const val TAG = "FeedJournal"

@@ -220,9 +220,10 @@ test("lcp-conversation-turn-lock: one counted patch on the deployed bundle, ever
 
   // Drift: one anchor gone skips this patch only, and says so; the other patches are unchanged.
   const drifted = patchLettaCodeSourceResultForTest(bundle.replace(SITES.headlessStart, SITES.headlessStart.replace("setConversationId", "setConversationId2")));
-  // lcp-subagent-model-settings anchors on this patch's headless line, so drifting it skips both.
-  assert.equal(drifted.appliedPatches, patched.appliedPatches - 2, "this patch and the one stacked on it are skipped");
-  assert.equal(drifted.skippedPatches, 2, "a missing anchor is counted as skipped, not silently ignored");
+  // Model settings and exchange receipts both require the turn lock.
+  assert.equal(drifted.appliedPatches, patched.appliedPatches - 3);
+  assert.equal(drifted.skippedPatches, 3);
+  assert.ok(!drifted.source.includes("// lcp-agent-exchange-v1"));
   assert.ok(!drifted.source.includes(MARK), "the turn lock applies all or nothing");
   assert.equal(drifted.source.includes(MARK), false, "nothing is half-applied");
 });
@@ -236,7 +237,7 @@ test("lcp-conversation-turn-lock: the receipt says queued for a busy target and 
     assert.notEqual(from, -1);
     const to = s.patched.indexOf("    const receipt = await (deps.enqueue ?? enqueueConversationMessage)(", from);
     const spawned: string[][] = [];
-    const run = new Function("backend3", "destination", "deps", "resolveSubagentLauncher", "buildLocalSendArgs", "buildAgentSendReminder", "sender", "args",
+    const run = new Function("backend3", "destination", "deps", "resolveSubagentLauncher", "buildLocalSendArgs", "buildAgentSendReminder", "sender", "args", "clientMessageId",
       `${s.patched.slice(from, to)}\n return null;`);
     const receipt = (agentId: string, conversationId: string) => JSON.parse(run(
       { ...s.backend, capabilities: { environmentRouting: false } },
@@ -247,6 +248,7 @@ test("lcp-conversation-turn-lock: the receipt says queued for a busy target and 
       () => "",
       {},
       { message: "hello" },
+      "msg-hello",
     ).content);
     const busy = receipt("agent-a", "default");
     assert.equal(busy.status, "queued", "the sender is told the message waits for the current turn");

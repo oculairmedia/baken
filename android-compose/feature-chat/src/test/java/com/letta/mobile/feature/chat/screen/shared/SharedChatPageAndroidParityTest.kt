@@ -56,7 +56,17 @@ class SharedChatPageAndroidParityTest {
         val coordinator = CanonicalTimelineCoordinator(EmptyStore(), mockk<TimelineTransport>())
         val canonical = runBlocking {
             val owner = coordinator.acquire(TimelineScope("backend", "conversation-parity", "agent-parity"))
-            CanonicalTimelinePresentation.open(coordinator, owner, scope, feed = { rows })
+            CanonicalTimelinePresentation.open(
+                coordinator,
+                owner,
+                scope,
+                feed = {
+                    com.letta.mobile.data.feed.client.FeedPresentation(
+                        rows,
+                        MutableStateFlow(emptyList()),
+                    )
+                },
+            )
         }
         val paging = ChatPagingPresentation(flowOf(PagingData.empty()), canonical.live, {}, canonical = canonical)
         val viewModel = openedChatViewModel(

@@ -18,8 +18,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 
 /**
  * The durable turn journal: restart survival, resumable reads (no gap, no duplicate), epoch resync, retention, the disk
@@ -27,6 +30,46 @@ import kotlinx.serialization.json.jsonPrimitive
  * written out here, not read back through the production helpers that produced them.
  */
 class FeedJournalStoreTest : FeedJournalTestBase() {
+    @Test
+    fun streamListenersReceiveOnlyAdmittedParentPayloadsOutsideTheStoreLock() {
+        val store = start(directory())
+        val received = mutableListOf<Triple<JournalKey, String, JsonObject>>()
+        val listener = store.listeners.addStreamListener { key, turn, payload ->
+            received += Triple(key, turn, payload)
+            store.page(key, null, 100)
+        }
+        val writer = store.writerFor(Conv.default, TurnName("turn-1"))
+        writer.append(Delta("""{"message_type":"assistant_message","content":"visible"}"""))
+        listener.close()
+        writer.append(Delta("""{"message_type":"assistant_message","content":"after close"}"""))
+
+        val (key, turn, payload) = received.single()
+        assertEquals(Conv.default.key, key)
+        assertEquals("turn-1", turn)
+        assertEquals("visible", payload.text("content"))
+    }
+
+    @Test
+    fun appendExchangePersistsAndPushesWithoutCallingStreamListeners() {
+        val dir = directory()
+        val store = start(dir)
+        val streamed = mutableListOf<JsonObject>()
+        store.listeners.addStreamListener { _, _, payload -> streamed += payload }
+        val pushed = mutableListOf<Pair<JournalKey, Long>>()
+        store.onAppended = { key, before -> pushed += key to before }
+        val payload = buildJsonObject { put("version", 1); put("state", "sent") }
+
+        store.appendExchange(Conv.default.key, "turn-1", payload)
+
+        val entry = store.pageOf(Conv.default, null, 100).entries.single()
+        assertEquals(ConversationFeedWire.KIND_AGENT_EXCHANGE_V1, entry.kind)
+        assertEquals(payload, entry.payload)
+        assertTrue(streamed.isEmpty(), "projected exchange rows must not recursively re-enter stream listeners")
+        assertEquals(listOf(Conv.default.key to 0L), pushed)
+        val restarted = start(dir).pageOf(Conv.default, null, 100).entries.single()
+        assertEquals(ConversationFeedWire.KIND_AGENT_EXCHANGE_V1, restarted.kind)
+        assertEquals(payload, restarted.payload)
+    }
     @Test
     fun childTailWithoutSubagentIdNeverEntersTheDurableFeed() {
         val store = start(directory())
