@@ -156,6 +156,7 @@ fn fold_deleted(root: &mut Map<String, Value>, now_ms: i64) {
         conversations.remove(&id);
         deleted.insert(id, Value::from(at));
     }
+    crate::replay::carry(root, &deleted);
     deleted.retain(|_, at| {
         at.as_i64()
             .is_some_and(|at| now_ms - at < TOMBSTONE_KEEP_MS)
@@ -175,6 +176,9 @@ pub fn successor(
     actor: ActorId,
     now_ms: i64,
 ) -> Result<AutoCommit, CatalogError> {
+    if crate::replay::check(old)? != class {
+        return Err(CatalogError::Schema("wrong rollover class".into()));
+    }
     let view = materialize(class, &canonical_view(old), now_ms);
     let mut doc = AutoCommit::new().with_actor(actor);
     write_map(&mut doc, &automerge::ROOT, &view)?;
@@ -188,6 +192,7 @@ pub fn successor(
 ///
 /// An Automerge error.
 pub fn mark_superseded(old: &mut AutoCommit, successor: &DocUrl) -> Result<(), CatalogError> {
+    crate::write::ensure_live(old)?;
     old.put(automerge::ROOT, "supersededBy", successor.to_string())?;
     Ok(())
 }
@@ -221,14 +226,18 @@ pub fn sweep(
     rolled_at: &[automerge::ChangeHash],
     new: &mut AutoCommit,
 ) -> Result<usize, CatalogError> {
+    if crate::replay::check(old)? != class || crate::replay::check(new)? != class {
+        return Err(CatalogError::Schema("wrong sweep class".into()));
+    }
+    crate::write::ensure_live(new)?;
     let old_view = canonical_view(old);
     let before = canonical_view(&old.clone().fork_at(rolled_at)?);
     let new_view = canonical_view(&*new);
-    let tombstones: BTreeSet<String> = new_view
-        .get("deleted")
-        .and_then(Value::as_object)
-        .map(|map| map.keys().cloned().collect())
-        .unwrap_or_default();
+    let tombstones: BTreeSet<String> = ["deleted", crate::replay::KEY]
+        .into_iter()
+        .filter_map(|key| new_view.get(key)?.as_object())
+        .flat_map(|map| map.keys().cloned())
+        .collect();
     let mut copied = 0;
     for key in sweep_keys(class) {
         let Some(old_map) = old_view.get(*key).map(winner).and_then(Value::as_object) else {
@@ -279,6 +288,9 @@ pub fn root_move(header: OpHeader, new_root: DocId, prev_root: DocId) -> Op {
 ///
 /// An Automerge error.
 pub fn repair(class: DocClass, doc: &mut AutoCommit) -> Result<Vec<String>, CatalogError> {
+    if crate::replay::check(doc)? != class {
+        return Err(CatalogError::Schema("wrong repair class".into()));
+    }
     let mut repaired = Vec::new();
     for key in containers(class) {
         if child_map(&*doc, &automerge::ROOT, key).is_some() {

@@ -666,6 +666,9 @@ async fn failover_takes_over_with_findings_and_reports_them() {
     b.node.shutdown().await;
 }
 
+#[path = "move_end_to_end/catalog.rs"]
+mod catalog;
+
 /// Failover and the returning holder: A is partitioned while it writes a turn; B claims by
 /// failover, materializes and holds; on healing, A sees B's epoch, stops (F4) and reports
 /// `fenced`, and B records A's stranded tail as a divergence.
@@ -688,19 +691,7 @@ async fn failover_then_the_returning_holder_is_fenced_and_its_tail_recorded() {
     let b = start_node(2, temp.path(), &network, constellation, &ops).await;
     store.write(&Gitoxide, &a.backend).expect("fixture store");
     a.node.create_agent(&agent).await.expect("create agent");
-    a.node
-        .connect(NodeAddr::new(b.node.id()))
-        .await
-        .expect("connect");
-    b.node
-        .connect(NodeAddr::new(a.node.id()))
-        .await
-        .expect("connect");
-    eventually("B to replicate A's line", || {
-        tip(&b.node, &agent).is_some() && tip(&b.node, &agent) == tip(&a.node, &agent)
-    })
-    .await;
-
+    let (url, stranded) = catalog::initial_owner(&a, &b, &agent).await;
     let (pa, pb) = (
         VerifiedPeer::Node(a.node.id()),
         VerifiedPeer::Node(b.node.id()),
@@ -739,6 +730,7 @@ async fn failover_then_the_returning_holder_is_fenced_and_its_tail_recorded() {
             .is_ok_and(|records| records.iter().any(|r| r.recorded_entry.is_some()))
     })
     .await;
+    catalog::assert_catalog_branch(&b.node, url, &agent, stranded).await;
     assert!(
         a.node.agent(&agent).flush().await.is_err(),
         "A may not write"

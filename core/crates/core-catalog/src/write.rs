@@ -130,6 +130,7 @@ pub fn child_map<D: ReadDoc>(doc: &D, obj: &ObjId, key: &str) -> Option<ObjId> {
 ///
 /// [`CatalogError::Schema`] naming the successor.
 pub fn ensure_live<D: ReadDoc>(doc: &D) -> Result<(), CatalogError> {
+    crate::replay::check(doc)?;
     match doc.get(automerge::ROOT, "supersededBy")? {
         Some((AmValue::Scalar(scalar), _)) if !matches!(scalar.as_ref(), ScalarValue::Null) => {
             Err(CatalogError::Schema(format!(
@@ -498,6 +499,11 @@ pub fn advance_placement<T: Transactable>(
 /// Automerge error.
 pub fn put_node<T: Transactable>(doc: &mut T, node: &NewNode) -> Result<(), CatalogError> {
     ensure_live(doc)?;
+    if let Some(receipts) = child_map(doc, &automerge::ROOT, crate::replay::KEY)
+        && doc.get(&receipts, node.id.as_str())?.is_some()
+    {
+        return Err(CatalogError::Schema("retired divergence".into()));
+    }
     if node.parent_id.is_none() != (node.kind == crate::model::NodeKind::Root) {
         return Err(CatalogError::Schema(format!(
             "node {}: parentId is null exactly for root",
@@ -508,6 +514,45 @@ pub fn put_node<T: Transactable>(doc: &mut T, node: &NewNode) -> Result<(), Cata
     let mut value = to_map(node);
     value.insert("ext".into(), json!({}));
     put_atomic(doc, &conversations, "/conversations", &node.id, &value)?;
+    Ok(())
+}
+
+/// Project signed divergence records into the current holder's document. A
+/// replay must never replace a conversation, including a hidden or deleted one.
+/// Check every concurrent container, not only the map that won the conflict.
+///
+/// # Errors
+///
+/// A stale placement, incompatible document or invalid node, or an Automerge error.
+pub fn insert_divergences<T: Transactable>(
+    doc: &mut T,
+    tree: &str,
+    epoch: Epoch,
+    nodes: &[NewNode],
+) -> Result<(), CatalogError> {
+    ensure_live(doc)?;
+    let root = canonical_view(doc);
+    if root["agentId"].as_str() != Some(tree)
+        || crate::view::verified_placement(&root) != Some(epoch)
+    {
+        return Err(CatalogError::Schema("stale divergence placement".into()));
+    }
+    let mut inserted = std::collections::BTreeSet::new();
+    for node in nodes {
+        if node.kind != crate::model::NodeKind::Divergence {
+            return Err(CatalogError::Schema("expected a divergence".into()));
+        }
+        let exists = ["conversations", "deleted", crate::replay::KEY]
+            .into_iter()
+            .any(|key| {
+                crate::canonical::values_of(&root[key])
+                    .iter()
+                    .any(|map| map.get(node.id.as_str()).is_some())
+            });
+        if !exists && inserted.insert(node.id.as_str()) {
+            put_node(doc, node)?;
+        }
+    }
     Ok(())
 }
 

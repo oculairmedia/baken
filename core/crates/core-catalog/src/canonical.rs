@@ -50,6 +50,10 @@ fn object<D: ReadDoc>(doc: &D, obj: &ObjId, kind: ObjType) -> Value {
     }
 }
 
+pub(crate) fn root_field<D: ReadDoc>(doc: &D, key: &str) -> Value {
+    slot(doc, &automerge::ROOT, Prop::Map(key.to_owned()))
+}
+
 /// Every value at one key or index: one value, or a `$conflict` with the winner first.
 fn slot<D: ReadDoc>(doc: &D, obj: &ObjId, prop: Prop) -> Value {
     let all = doc.get_all(obj, prop).unwrap_or_default();

@@ -708,6 +708,8 @@ impl<S: Store + 'static> Actor<S> {
         };
         if self.holder.is_none() {
             let _ = self.index_feed();
+        } else if record.may_append(&self.me()) {
+            self.inner.retry_catalog(self.log_id);
         }
         // The source's part ends when the target's epoch is canonical.
         if let Some(source) = &self.source
@@ -1034,6 +1036,7 @@ impl<S: Store + 'static> Actor<S> {
             }
             _ => return,
         };
+        let mut published = false;
         for divergence in to_record {
             let Ok(canonical) = self
                 .inner
@@ -1052,7 +1055,11 @@ impl<S: Store + 'static> Actor<S> {
                 .write(|txn| log.record_divergence(txn, &key, &divergence, &projection, ts))
             {
                 self.inner.publish(self.log_id, &[entry]);
+                published = true;
             }
+        }
+        if published {
+            self.inner.copy_placement(self.log_id);
         }
     }
 
