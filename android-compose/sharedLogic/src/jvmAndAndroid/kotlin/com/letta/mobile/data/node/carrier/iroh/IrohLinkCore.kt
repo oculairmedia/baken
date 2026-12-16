@@ -17,6 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
@@ -24,20 +25,21 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * What both ends of an Iroh link share: the QUIC connection, the one closure, the coroutines that read its streams,
  * and what must end when the link ends. The closure is set exactly once, before any lane completes, so a collector
  * that sees its lane complete because the link ended always finds the closure set.
  *
- * A framing violation on a stream ([IrohFrameCodec.ProtocolException], an oversized or malformed frame) ends the
- * whole link as [NodeLinkClosure.LOST] on the shell's end. On the node's end ([violationsEndTheLane]) it fails only
- * the lane it arrived on, with the codec's exception, so the node answers it as it always has: an error envelope on
- * that call lane, or the end of the connection when it was the control lane.
+ * A framing violation ([IrohFrameCodec.ProtocolException]) fails an individual call with the codec's exception.
+ * A violation on the shell's permanent control or push lane loses the link. On the node's end ([violationsEndTheLane])
+ * the node handles a control error itself. Non-object frames still close the whole link as [MALFORMED_FRAME].
  */
 internal class IrohLinkCore(
     private val connection: Connection,
@@ -57,16 +59,22 @@ internal class IrohLinkCore(
 
     /** Watches the connection and ends the link with the closure the transport reports when it goes away. */
     fun watchConnection() {
-        scope.launch {
-            val reason = runCatching { connection.closed() }.getOrNull()
+        val watcher = scope.launch {
+            val reason = runCatchingCancellable { connection.closed() }.getOrNull() ?: return@launch
             end(IrohCloseReasons.closureOf(reason))
+        }
+        // Cancelling the wait leaves the QUIC connection open, even if the watcher never started.
+        watcher.invokeOnCompletion { cause ->
+            if (!peerClosed()) {
+                close(if (cause is CancellationException) NodeLinkClosure.NORMAL else NodeLinkClosure.LOST)
+            }
         }
     }
 
     /** Runs [action] when the link ends (at once if it already has). */
     fun whenEnded(action: () -> Unit) {
         onEnd += action
-        if (closureState.value != null) action()
+        if (closureState.value != null && onEnd.remove(action)) action()
     }
 
     /** Ends the link with [closure] and closes the connection with its code and reason. Idempotent. */
@@ -83,7 +91,7 @@ internal class IrohLinkCore(
     }
 
     private fun finish() {
-        onEnd.forEach { runCatching { it() } }
+        onEnd.forEach { action -> if (onEnd.remove(action)) runCatching { action() } }
         job.cancel()
     }
 
@@ -92,18 +100,25 @@ internal class IrohLinkCore(
         NodeCarrierException(NodeCarrierFailure.Closed(closureState.value ?: NodeLinkClosure.LOST))
 
     /** Writes [frame] on [send] under [mutex]; [frameParts] lets a frame over one Iroh frame go as `frame_part`s. */
-    suspend fun write(send: SendStream, mutex: Mutex, frame: NodeFrame, frameParts: Boolean) {
-        if (closureState.value != null) throw closed()
-        val failure = runCatchingCancellable {
-            mutex.withLock { IrohFrameCodec.write(send, frame.encode(), MAX_FRAME_BYTES, allowFrameParts = frameParts) }
-        }.exceptionOrNull() ?: return
-        // A frame too large is the caller's to handle; any other write failure means the link is gone.
-        throw failure as? IrohFrameCodec.FrameTooLargeException ?: closed()
+    suspend fun write(send: SendStream, mutex: Mutex, frame: NodeFrame, frameParts: Boolean) =
+        writeTo(mutex, permanent = false) {
+            IrohFrameCodec.write(send, frame.encode(), MAX_FRAME_BYTES, allowFrameParts = frameParts)
+        }
+
+    /** Publish a broken permanent writer before another queued write can enter the same stream. */
+    internal suspend fun writeTo(mutex: Mutex, permanent: Boolean, write: suspend () -> Unit) {
+        mutex.withLock {
+            if (closureState.value != null) throw closed()
+            val failure = runCatchingCancellable(write).exceptionOrNull() ?: return@withLock
+            if (failure !is Exception || failure is IrohFrameCodec.FrameTooLargeException) throw failure
+            if (!peerClosed() && permanent) close(NodeLinkClosure.LOST)
+            throw closed()
+        }
     }
 
     /**
-     * Reads frames from [recv] into [sink] until the stream ends or the link does. A read error is the connection
-     * going away (the close watcher reports why) or a framing violation, handled as the class comment says. A frame
+     * Reads frames from [recv] into [sink] until the stream ends or the link does. A reset can end one stream while
+     * the connection stays open. Losing a permanent shell lane ends the link, while a call fails on its own. A frame
      * that is not a JSON object ends the link as [MALFORMED_FRAME]: it may have carried a request id, and a dropped
      * request would leave its caller waiting for ever. A full [sink] suspends the read, so the other end is held by QUIC
      * flow control. [closeAtEnd] closes [sink] when the stream ends, for a call lane (and the node's control lane); the
@@ -118,23 +133,48 @@ internal class IrohLinkCore(
         sink: SendChannel<NodeFrame>,
         maxReassembledBytes: () -> Int,
         closeAtEnd: Boolean,
-    ) {
-        scope.launch {
-            try {
+    ): Job {
+        val reader = scope.launch {
+            val failure = runCatchingCancellable {
                 readFrames(source, maxReassembledBytes) { text ->
                     val frame = decode(text) ?: return@readFrames close(MALFORMED_FRAME)
                     sink.send(frame)
                 }
-                if (!closeAtEnd) close(NodeLinkClosure.LOST)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (violation: IrohFrameCodec.ProtocolException) {
-                if (violationsEndTheLane) sink.close(violation) else close(NodeLinkClosure.LOST)
-            } catch (_: Exception) {
-                // The connection went away; the close watcher sets the closure.
-            } finally {
-                if (closeAtEnd) sink.close()
+            }.exceptionOrNull()
+            when {
+                failure is Exception -> readFailed(sink, closeAtEnd, failure)
+                failure != null -> throw failure
+                !closeAtEnd -> readFailed(sink, closeAtEnd, null)
             }
+        }
+        if (closeAtEnd) closeWithReader(reader, sink)
+        return reader
+    }
+
+    /** Either half of a stream can fail before the close watcher wakes. Preserve the peer's closure. */
+    private fun peerClosed(): Boolean {
+        if (closureState.value != null) return true
+        val reason = runCatching { connection.closeReason() }.getOrNull() ?: return false
+        end(IrohCloseReasons.closureOf(reason))
+        return true
+    }
+
+    private fun readFailed(sink: SendChannel<NodeFrame>, closeAtEnd: Boolean, failure: Exception?) {
+        if (peerClosed()) return
+        if (closeAtEnd || (violationsEndTheLane && failure is IrohFrameCodec.ProtocolException)) {
+            sink.close(failure)
+        } else {
+            close(NodeLinkClosure.LOST)
+        }
+    }
+
+    /** Close on the first of link shutdown and reader completion, including cancellation before the reader starts. */
+    private fun closeWithReader(reader: Job, sink: SendChannel<NodeFrame>) {
+        val closeSink: () -> Unit = { sink.close() }
+        whenEnded(closeSink)
+        reader.invokeOnCompletion {
+            // A long-lived link must not keep a completed call's buffer and stream reachable.
+            if (onEnd.remove(closeSink)) closeSink()
         }
     }
 
@@ -189,10 +229,7 @@ internal class IrohCallLane(
     @Volatile
     private var finished = false
 
-    init {
-        core.whenEnded { received.close() }
-        core.read(stream.recv(), received, maxReassembledBytes, closeAtEnd = true)
-    }
+    val reader: Job = core.read(stream.recv(), received, maxReassembledBytes, closeAtEnd = true)
 
     override val incoming: Flow<NodeFrame> = received.receiveAsFlow()
 
@@ -205,6 +242,26 @@ internal class IrohCallLane(
         if (finished) return
         finished = true
         writeLock.withLock { runCatching { send.finish() } }
+    }
+}
+
+/**
+ * The shell collects one response stream per call. Release its reader even if it is blocked on a full buffer.
+ * Leave the node side alone: it collects the same lane twice, first for the request and then for cancellation.
+ */
+internal suspend fun openShellCall(lane: NodeCallLane, reader: Job, request: NodeFrame): NodeCallLane {
+    var sent = false
+    try {
+        lane.send(request)
+        sent = true
+    } finally {
+        if (!sent) {
+            reader.cancel()
+            withContext(NonCancellable) { runCatchingCancellable { lane.finishSending() } }
+        }
+    }
+    return object : NodeCallLane by lane {
+        override val incoming: Flow<NodeFrame> = lane.incoming.onCompletion { reader.cancel() }
     }
 }
 
