@@ -59,6 +59,10 @@ permissions:
 jobs:
   architecture-graph:
     name: Export architecture graph
+    # Advisory on PRs only while the repo variable ADVISORY_CI_ON_PRS is 'true': paused
+    # to free the hosted-runner pool for the required checks. Main pushes, schedules
+    # and dispatch always run.
+    if: github.event_name != 'pull_request' || vars.ADVISORY_CI_ON_PRS == 'true'
     runs-on: ubuntu-latest
     continue-on-error: true
     defaults:

@@ -33,6 +33,10 @@ env:
 
 jobs:
   changes:
+    # Advisory on PRs only while the repo variable ADVISORY_CI_ON_PRS is 'true': paused
+    # to free the hosted-runner pool for the required checks. Main pushes, schedules
+    # and dispatch always run.
+    if: github.event_name != 'pull_request' || vars.ADVISORY_CI_ON_PRS == 'true'
     runs-on: ubuntu-latest
     outputs:
       probe: ${{ steps.filter.outputs.probe }}
@@ -157,7 +161,10 @@ jobs:
     # android.yml). Green when the path filter skipped the heavy jobs; red when
     # any of them failed or was cancelled.
     needs: [changes, probe-unit, probe-hermetic, probe-red-path]
-    if: always()
+    # Advisory on PRs only while the repo variable ADVISORY_CI_ON_PRS is 'true': paused
+    # to free the hosted-runner pool for the required checks. Main pushes, schedules
+    # and dispatch always run.
+    if: always() && (github.event_name != 'pull_request' || vars.ADVISORY_CI_ON_PRS == 'true')
     runs-on: ubuntu-latest
     steps:
       - name: Evaluate gate
