@@ -76,9 +76,15 @@ open class SubagentRepository(
 
     private val state = MutableStateFlow<List<SubagentEntry>>(emptyList())
     private val inFlightRefresh = atomic<CompletableDeferred<Result<List<SubagentEntry>>>?>(null)
-    // Whether the initial subagent_list has been dispatched. Repeated
-    // subscribe/unsubscribe must not duplicate the initial fetch.
+    // Whether any subagent_list has been requested (or a push arrived). Gates
+    // the reconnect refresh so an unused repository stays quiet.
     private val initialized = atomic(false)
+    // letta-mobile-fxoew.5: the host list is conversation-scoped, so each
+    // distinct parent scope needs its own subagent_list round-trip. A scope is
+    // marked on first request (repeated subscribe/unsubscribe must not
+    // duplicate the fetch) and unmarked if its fetch fails so the next
+    // collection retries.
+    private val fetchedScopes = atomic<Set<SubagentParentScope>>(emptySet())
     // Track when a running entry was first noticed absent from an INCREMENTAL
     // push so absence-bound eviction can fire later.
     //
@@ -125,10 +131,32 @@ open class SubagentRepository(
      * `subagent_list` round-trip.
      */
     override fun activeSubagentsFlow(scope: SubagentParentScope): Flow<List<SubagentEntry>> {
-        if (initialized.compareAndSet(expect = false, update = true)) {
-            repositoryScope.launch { refresh() }
-        }
+        ensureFetched(scope)
         return state.asStateFlow().map { entries -> entries.inParentScope(scope) }
+    }
+
+    /** Triggers one `subagent_list` the first time [scope] is requested; retries after failure. */
+    private fun ensureFetched(scope: SubagentParentScope) {
+        initialized.value = true
+        if (!markFetched(scope)) return
+        repositoryScope.launch {
+            if (refresh().isFailure) unmarkFetched(scope)
+        }
+    }
+
+    private fun markFetched(scope: SubagentParentScope): Boolean {
+        while (true) {
+            val current = fetchedScopes.value
+            if (scope in current) return false
+            if (fetchedScopes.compareAndSet(current, current + scope)) return true
+        }
+    }
+
+    private fun unmarkFetched(scope: SubagentParentScope) {
+        while (true) {
+            val current = fetchedScopes.value
+            if (fetchedScopes.compareAndSet(current, current - scope)) return
+        }
     }
 
     override fun currentActiveSubagents(scope: SubagentParentScope): List<SubagentEntry> =
@@ -190,7 +218,10 @@ open class SubagentRepository(
         val stampedTerminal = terminal
             ?.takeIf { it.status in TERMINAL_STATUSES }
             ?.let { entry -> entry.copy(terminalAtEpochMs = entry.terminalAtEpochMs ?: now) }
-        val completeIncoming = if (stampedTerminal == null) incoming else incoming + stampedTerminal
+        // letta-mobile-fxoew.1: any snapshot that still lists a RUNNING entry
+        // proves it alive, so the stream-timeout watchdog must measure from now.
+        val completeIncoming = (if (stampedTerminal == null) incoming else incoming + stampedTerminal)
+            .map { entry -> if (entry.status == SubagentStatus.RUNNING) entry.copy(lastSeenAtMs = now) else entry }
         val incomingByKey = completeIncoming.associateBy { it.cacheKey() }
         val terminalKey = stampedTerminal?.cacheKey()
 
@@ -306,19 +337,10 @@ open class SubagentRepository(
     private suspend fun observePushEvents() {
         transport.events.collect { frame ->
             if (frame !is ServerFrame.SubagentsUpdated) return@collect
-            // Mark initialized so a later first-subscriber doesn't kick off a
-            // redundant subagent_list (the cache is already warm).
             initialized.value = true
-            val now = clock()
-            // letta-mobile-ve08r AC#4: stamp lastSeenAtMs on every push that
-            // mentions each entry, so the stream-timeout watchdog knows it's alive.
-            val stamped = frame.subagentsActive.map { entry ->
-                if (entry.status == SubagentStatus.RUNNING && entry.lastSeenAtMs == 0L) {
-                    entry.copy(lastSeenAtMs = now)
-                } else entry
-            }
+            // lastSeenAtMs is stamped inside mergeSnapshot for every snapshot kind.
             stateMutex.withLock {
-                state.value = mergeSnapshot(stamped, terminal = frame.subagent, kind = SnapshotKind.INCREMENTAL)
+                state.value = mergeSnapshot(frame.subagentsActive, terminal = frame.subagent, kind = SnapshotKind.INCREMENTAL)
             }
         }
     }

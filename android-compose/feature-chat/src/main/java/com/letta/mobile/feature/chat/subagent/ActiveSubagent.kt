@@ -1,6 +1,7 @@
 package com.letta.mobile.feature.chat.subagent
 
 import androidx.compose.runtime.Immutable
+import com.letta.mobile.data.model.SubagentKind
 
 /**
  * letta-mobile-73o2h.2: clean UI-facing data model for a single
@@ -279,7 +280,7 @@ data class ActiveSubagent(
  * of the active-subagent chrome (bar chips and production rings).
  */
 internal fun ActiveSubagent.isHiddenReflection(): Boolean =
-    subagentType == ActiveSubagent.REFLECTION_SUBAGENT_TYPE
+    SubagentKind.fromWire(subagentType).isBackground
 
 /**
  * Whether the active-subagent bar should reserve layout: self plan and/or any

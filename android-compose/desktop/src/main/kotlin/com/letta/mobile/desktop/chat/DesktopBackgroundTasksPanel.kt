@@ -44,6 +44,7 @@ import com.letta.mobile.ui.components.LettaSidePane
 import com.letta.mobile.data.model.SubagentEntry
 import com.letta.mobile.data.model.SubagentStatus
 import com.letta.mobile.data.model.SubagentTodo
+import com.letta.mobile.data.model.kind
 import com.letta.mobile.data.subagents.projectSubagentTasks
 import java.time.Duration
 import java.time.Instant
@@ -67,7 +68,11 @@ internal fun DesktopBackgroundTasksPanel(
     // The panel stays open while subagents stream status updates, so keep these
     // partitions keyed to their inputs instead of re-filtering per recomposition.
     val projection = remember(subagents, clearedKeys) {
-        projectSubagentTasks(subagents, clearedKeys, SubagentEntry::entryKey)
+        projectSubagentTasks(
+            subagents.filterNot { it.kind.isBackground },
+            clearedKeys,
+            SubagentEntry::entryKey,
+        )
     }
     val running = projection.running
     val finished = projection.finished

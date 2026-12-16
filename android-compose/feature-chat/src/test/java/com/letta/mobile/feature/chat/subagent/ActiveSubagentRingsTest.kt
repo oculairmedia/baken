@@ -114,6 +114,16 @@ class ActiveSubagentRingsTest {
     }
 
     @Test
+    fun `host cased reflection types are hidden`() {
+        listOf("Reflection", "Reflection integration", "reflection").forEach { type ->
+            assertTrue(type, running(id = "r").copy(subagentType = type).isHiddenReflection())
+        }
+        listOf("General-purpose", "Fork", "Recall").forEach { type ->
+            assertFalse(type, running(id = "k").copy(subagentType = type).isHiddenReflection())
+        }
+    }
+
+    @Test
     fun `only RUNNING and FAILED subagents pass the visibility filter`() {
         val all = persistentListOf(
             running(id = "run_1"),
