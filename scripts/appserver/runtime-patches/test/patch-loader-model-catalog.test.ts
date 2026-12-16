@@ -51,7 +51,7 @@ test("lcp-model-catalog adds verified native models and corrects GPT-6 windows",
 test("lcp-model-catalog adds GPT-6.2 Sol and Astra from the Sol template without renaming it", () => {
   const { source } = patchLettaCodeSourceResultForTest(fixture);
   const result = evaluate(source, { [haiku.id]: haiku }, { [sol.id]: sol });
-  for (const [id, name] of [["gpt-6.2-sol", "GPT-6.2 Sol"], ["gpt-6.2-astra", "GPT-6.2 Astra"]]) {
+  for (const [id, name] of [["gpt-6.2-sol", "GPT-6.2 Sol"], ["gpt-6.2-astra", "GPT-6.2 Astra"], ["gpt-6.3-astra", "GPT-6.3 Astra"]]) {
     const entry = result.openai[id];
     assert.equal(entry.id, id);
     assert.equal(entry.name, name);

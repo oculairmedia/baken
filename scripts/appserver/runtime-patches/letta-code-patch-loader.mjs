@@ -170,7 +170,8 @@ const MODEL_CATALOG_PATCHES = [
   // Metadata templates do not rewrite the requested upstream model identity.
   for (const [id, name, contextWindow] of [
     ["gpt-6.2-sol", "GPT-6.2 Sol", 872000],
-    ["gpt-6.2-astra", "GPT-6.2 Astra", 872000]
+    ["gpt-6.2-astra", "GPT-6.2 Astra", 872000],
+    ["gpt-6.3-astra", "GPT-6.3 Astra", 872000]
   ]) {
     if (!OPENAI_MODELS[id] && OPENAI_MODELS["gpt-6.1-sol"]) {
       OPENAI_MODELS[id] = {
