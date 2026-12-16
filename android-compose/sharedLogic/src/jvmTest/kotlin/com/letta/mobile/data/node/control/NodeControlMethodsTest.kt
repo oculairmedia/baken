@@ -102,6 +102,32 @@ class NodeControlMethodsTest {
     }
 
     @Test
+    fun aReplacedCoreCannotSupplyPlacementOrItsServingNodeId() = host.runTest {
+        assertEquals(expected(ADOPT), call(ADOPT)["result"])
+        for (replaceDuringPlacement in listOf(true, false)) {
+            var addresses = 0
+            active = object : CoreNodeHandle by core {
+                override suspend fun placement(agent: AgentId): PlacementStatus? {
+                    val placement = core.placement(agent)
+                    if (replaceDuringPlacement) active = TestCore()
+                    return placement
+                }
+
+                override suspend fun address(): PeerAddress {
+                    addresses++
+                    active = TestCore()
+                    return core.address()
+                }
+            }
+            val reply = call(GET)
+            assertEquals(JsonPrimitive("core_off"), reply["error"])
+            assertEquals(if (replaceDuringPlacement) 0 else 1, addresses)
+        }
+        active = core
+        assertEquals(expected(GET), call(GET)["result"])
+    }
+
+    @Test
     fun disconnectingTheFirstCallerDoesNotCancelTheTransferOrChangeItsEpoch() = host.runTest {
         assertEquals(expected(ADOPT), call(ADOPT)["result"])
         val first = async(start = CoroutineStart.UNDISPATCHED) { call(MOVE) }

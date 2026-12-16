@@ -61,13 +61,8 @@ class PairedPlacementSessionTest {
 
     @Test
     fun aReplacementWithTheSameEndpointAndLabelCannotInheritTheLookup() = withPair { source, target ->
-        val origin = source.capture()
-        val candidate = target.capture()
         target.afterReply = { source.reconnect() }
-        assertNull(origin.verifiedHolder(AGENT, candidate))
-        assertFalse(origin.isCurrent())
-        assertEquals(2, source.dials)
-        assertEquals(1, target.calls)
+        assertReplacementRefused(source, target, replaced = source)
     }
 
     @Test
@@ -95,15 +90,19 @@ class PairedPlacementSessionTest {
 
     @Test
     fun aCandidateReplacedDuringSourceConfirmationCannotInheritTheLookup() = withPair { source, target ->
+        source.afterReply = { if (source.calls == 2) target.reconnect() }
+        assertReplacementRefused(source, target, replaced = target)
+        assertEquals(2, source.calls)
+    }
+
+    private suspend fun assertReplacementRefused(source: Host, target: Host, replaced: Host) {
         val origin = source.capture()
         val candidate = target.capture()
-        source.afterReply = { if (source.calls == 2) target.reconnect() }
-
+        val retired = if (replaced === source) origin else candidate
         assertNull(origin.verifiedHolder(AGENT, candidate))
-        assertFalse(candidate.isCurrent())
-        assertEquals(2, source.calls)
+        assertFalse(retired.isCurrent())
+        assertEquals(2, replaced.dials)
         assertEquals(1, target.calls)
-        assertEquals(2, target.dials)
     }
 
     @Test
