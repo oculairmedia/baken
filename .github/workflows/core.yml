@@ -11,16 +11,22 @@ on:
   pull_request:
   push:
     branches: [main]
+  # GitHub merge queue: `rust-core-pass` is required, so each queue entry must report it.
+  # The `changes` job diffs the group head against github.event.merge_group.base_sha.
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
 
 concurrency:
-  group: core-${{ github.event.pull_request.number || github.ref }}
+  # Each merge queue entry has its own head_ref, so entries never share a group.
+  group: core-${{ github.event.pull_request.number || github.event.merge_group.head_ref || github.ref }}
   # letta-mobile-2frn5: match the repo convention (android.yml): a newer PR
   # head supersedes the stale one's run, but a main run is never cancelled
   # mid-flight — a burst of merges must not drop a pending main verdict.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # A merge_group run is never cancelled either: only the queue drops an entry.
+  cancel-in-progress: ${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -30,7 +36,8 @@ jobs:
   # Cheap job-level replacement for the old trigger-level `paths:` filter: it
   # decides whether this run must exercise the Rust workspace at all. Without
   # it, a required `rust-core-pass` would stay pending forever on PRs that
-  # touch no Rust path. PRs diff against the PR base, main pushes against the
+  # touch no Rust path. PRs diff against the PR base, merge queue entries against
+  # the group parent (merge_group.base_sha), main pushes against the
   # previous main commit; an unresolvable base runs the Rust jobs in full —
   # a required verdict must never rest on a guessed skip.
   changes:
@@ -58,6 +65,11 @@ jobs:
           fi
           if [ "$event" = "pull_request" ]; then
             base="${{ github.event.pull_request.base.sha }}"
+          elif [ "$event" = "merge_group" ]; then
+            # Merge queue: the group's parent commit; HEAD is merge_group.head_sha.
+            base="${{ github.event.merge_group.base_sha }}"
+            git rev-parse --verify -q "${base}^{commit}" >/dev/null 2>&1 \
+              || git fetch --no-tags origin "${base}" 2>/dev/null || true
           else
             # push: the tip main pointed at before this push.
             base="${{ github.event.before }}"
@@ -69,9 +81,10 @@ jobs:
                 || git fetch --no-tags origin "${{ github.base_ref }}"
               base="origin/${{ github.base_ref }}"
             else
-              # Unresolvable previous tip (e.g. the zero SHA of a branch creation): run in full.
+              # Unresolvable previous tip (e.g. the zero SHA of a branch creation) or merge
+              # group parent: run in full.
               printf "rust=true\nhost=true\n" >> "$GITHUB_OUTPUT"
-              echo "Rust core: could not resolve the previous main commit; running the Rust jobs in full." >> "$GITHUB_STEP_SUMMARY"
+              echo "Rust core: could not resolve the base commit (${base:-none}) of this ${event}; running the Rust jobs in full." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
           fi
