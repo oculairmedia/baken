@@ -12,9 +12,9 @@ internal data class LineupMember(val id: String, val busy: Boolean = false, val 
  */
 internal val GreetingStageHeight: Dp = ShellDimens.homeLineupLarge + ShellDimens.homeLineupLift * 2
 
-/** Make room for two staggered rows on busy Homes without stretching a tiny crew. */
+/** Keep recent chats in view even when the whole roster is available. */
 internal fun plazaHeight(count: Int): Dp = GreetingStageHeight +
-    ShellDimens.homeLineupMedium * ((count - 3) / 9f).coerceIn(0f, 1f)
+    ShellDimens.homeLineupLift * (count - 3).coerceIn(0, 3)
 
 /**
  * A member's look in the cast, read from a stable hash of its id so the crew looks the same way every

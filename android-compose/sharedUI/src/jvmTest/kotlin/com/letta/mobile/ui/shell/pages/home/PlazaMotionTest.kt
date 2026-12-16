@@ -23,5 +23,6 @@ class PlazaMotionTest {
         assertEquals(8, state.plazaLiveIds(plazaLiveCount(1200.dp)).size)
         assertTrue(state.copy(reducedMotion = true).plazaLiveIds(8).isEmpty())
         assertTrue(plazaHeight(36) > plazaHeight(3))
+        assertTrue(plazaHeight(36) <= 162.dp)
     }
 }

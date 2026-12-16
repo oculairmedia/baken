@@ -1,5 +1,9 @@
 package com.letta.mobile.ui.shell.pages.home
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import kotlin.math.pow
+
 import androidx.compose.runtime.CompositionLocalProvider
 import com.letta.mobile.ui.shell.pages.home.cast.LocalCastGuards
 import com.letta.mobile.ui.shell.pages.home.cast.CastGuards
@@ -88,7 +92,7 @@ fun HomePage(
     // Entry expresses demand without bypassing the aggregate TTL; pull and Retry still force refresh.
     LaunchedEffect(callbacks.actions) { callbacks.actions.loadIfStale() }
     val documentSurface = remember(options.document) { options.document?.toA2uiSurfaceStateOrNull() }
-    val base = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag(HomePageTags.PAGE)
+    val base = modifier.fillMaxSize().background(plazaBackground(MaterialTheme.colorScheme.background)).testTag(HomePageTags.PAGE)
     if (documentSurface != null) {
         Box(base.verticalScroll(rememberScrollState()).padding(horizontal = LettaDimens.Space.xxl, vertical = LettaDimens.Space.xl)) {
             A2uiSurfaceRenderer(surface = documentSurface, modifier = Modifier.fillMaxWidth(), onAction = callbacks.navigation.onA2uiAction)
@@ -223,6 +227,22 @@ private fun LazyListScope.homeGreetingAndSections(page: HomePageScope) {
     }
     homeSections(page)
 }
+
+/** The theme background as a neutral grey of the same perceived brightness, so the plaza carries no tint. */
+internal fun plazaBackground(base: Color): Color {
+    val grey = base.luminance().toSrgb()
+    return Color(red = grey, green = grey, blue = grey, alpha = base.alpha)
+}
+
+/** Relative luminance is linear light; the sRGB transfer turns it into a grey that reads equally bright. */
+private fun Float.toSrgb(): Float =
+    if (this <= SRGB_LINEAR_CUTOFF) this * SRGB_LINEAR_SLOPE else SRGB_SCALE * this.pow(1f / SRGB_GAMMA) - SRGB_OFFSET
+
+private const val SRGB_LINEAR_CUTOFF = 0.0031308f
+private const val SRGB_LINEAR_SLOPE = 12.92f
+private const val SRGB_SCALE = 1.055f
+private const val SRGB_OFFSET = 0.055f
+private const val SRGB_GAMMA = 2.4f
 
 /**
  * Touch hosts also support an explicit pull. Page entry and reconnection refresh automatically.
