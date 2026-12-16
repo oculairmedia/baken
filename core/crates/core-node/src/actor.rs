@@ -17,7 +17,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use core_log::payload::{Checkpoint, EpochOpen, Payload, Reason, kind};
-use core_log::{AgentLog, Pos, SignedEntry};
+use core_log::{AgentLog, LogError, Pos, SignedEntry};
 use core_membership::Capability;
 use core_membership::policy::Quorum;
 use core_placement::failover::{
@@ -37,7 +37,7 @@ use core_projection::exporter::StreamingExporter;
 use core_projection::lint::SecretScanner;
 use core_projection::{BackendWatcher, Gitoxide, Materialized, diff_lines};
 use core_proto::{AgentId, ConversationId, Epoch};
-use core_store::{BindingKey, EntryHash, FeedRow, LogId, PayloadState, Store};
+use core_store::{BindingKey, EntryHash, FeedRow, LogId, PayloadState, Store, StoreError, Txn};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::host::{AgentRuntime, Quiesce, runtime_env};
@@ -290,12 +290,38 @@ struct Actor<S: Store + 'static> {
     started_ms: u64,
 }
 
+impl<S: Store + 'static> Inner<S> {
+    /// The stored placement can still name a revoked node. Check execution
+    /// authority inside every transaction that signs local agent log entries.
+    fn write_as_executor<T, E>(
+        &self,
+        write: impl FnOnce(&mut dyn Txn) -> Result<T, E>,
+    ) -> Result<T, E>
+    where
+        E: From<StoreError> + From<LogError>,
+    {
+        self.membership.while_current(|view| {
+            self.store.write(|txn| {
+                if !view.has_capability(&self.id, Capability::NODE_EXECUTE) {
+                    return Err(LogError::NotHolder("node.execute required".into()).into());
+                }
+                write(txn)
+            })
+        })
+    }
+}
+
 impl<S: Store + 'static> Actor<S> {
     async fn run(mut self, mut rx: mpsc::UnboundedReceiver<Command>) {
+        let mut membership = self.inner.membership.subscribe();
         let mut tick = tokio::time::interval(self.inner.config.tick);
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
             tokio::select! {
+                // Direct membership inserts publish the watch even without a queued LogChanged.
+                Ok(()) = membership.changed(), if self.holder.is_some() => {
+                    self.fence_if_revoked().await;
+                }
                 command = rx.recv() => match command {
                     None => break,
                     Some(Command::Stop(done)) => {
@@ -326,13 +352,18 @@ impl<S: Store + 'static> Actor<S> {
         record
     }
 
-    // Check after dequeue: a move or grant change may have overtaken a host request.
-    // Internal move checkpoints still run through the actor's own quiesce path.
-    fn admit_host_write(&self) -> Result<(), NodeError> {
+    fn require_execution(&self) -> Result<(), NodeError> {
         let view = self.inner.membership.view();
         if !view.has_capability(&self.me(), Capability::NODE_EXECUTE) {
             return Err(NodeError::Refused("node.execute required".into()));
         }
+        Ok(())
+    }
+
+    // Check after dequeue: a move or grant change may have overtaken a host request.
+    // Internal move checkpoints still run through the actor's own quiesce path.
+    fn admit_host_write(&self) -> Result<(), NodeError> {
+        self.require_execution()?;
         let moving = self.inner.is_moving(self.log_id);
         let active = self
             .inner
@@ -390,6 +421,7 @@ impl<S: Store + 'static> Actor<S> {
     // ----- holding -----
 
     async fn create(&mut self, agent: AgentId) -> Result<Pos, NodeError> {
+        self.require_execution()?;
         if let Some(record) = self.record() {
             return self.create_again(&record).await;
         }
@@ -409,8 +441,7 @@ impl<S: Store + 'static> Actor<S> {
         let ts = self.inner.clock.wall_ms();
         let entry = self
             .inner
-            .store
-            .write(|txn| log.genesis(txn, &key, open, ts))?;
+            .write_as_executor(|txn| log.genesis(txn, &key, open, ts))?;
         self.inner.publish(self.log_id, &[entry]);
         self.agent = Some(agent);
         self.become_holder().await
@@ -495,8 +526,13 @@ impl<S: Store + 'static> Actor<S> {
             })?
             .await
             .map_err(|_| NodeError::Stopped)??;
+        self.require_execution()?;
         self.inner.host.start(&runtime).await?;
         self.holder = Some(holder);
+        if let Err(error) = self.require_execution() {
+            self.fence_holder().await;
+            return Err(error);
+        }
         self.inner.copy_placement(self.log_id);
         self.write_checkpoint()
     }
@@ -518,7 +554,7 @@ impl<S: Store + 'static> Actor<S> {
         let log = AgentLog::new(self.log_id, &judge);
         let key = Arc::clone(&self.inner.key);
         let ts = self.inner.clock.wall_ms();
-        let entries = self.inner.store.write(|txn| {
+        let entries = self.inner.write_as_executor(|txn| {
             // One transaction for the entire scan. Only signed headers outlive each payload.
             payloads
                 .map(|payload| Ok(log.append(txn, &key, &payload?, ts)?))
@@ -541,6 +577,7 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     fn flush(&mut self) -> Result<Pos, NodeError> {
+        self.require_execution()?;
         let Some(holder) = &mut self.holder else {
             return Err(NodeError::Refused("not_holder".into()));
         };
@@ -644,7 +681,7 @@ impl<S: Store + 'static> Actor<S> {
         let log = AgentLog::new(self.log_id, &judge);
         let key = Arc::clone(&self.inner.key);
         let ts = self.inner.clock.wall_ms();
-        let (entry, seq) = self.inner.store.write(|txn| {
+        let (entry, seq) = self.inner.write_as_executor(|txn| {
             let seq = txn.feed_head(&feed.conversation_id)?.map_or(1, |h| h + 1);
             let payload = Payload::FeedAppend {
                 conversation_id: feed.conversation_id.clone(),
@@ -702,7 +739,26 @@ impl<S: Store + 'static> Actor<S> {
 
     // ----- replication events -----
 
+    async fn fence_holder(&mut self) {
+        // A durable seal stays committed even when this node loses execution.
+        if self.source.as_ref().is_some_and(|s| !s.machine.committed()) {
+            self.drive_source(SourceEvent::HigherEpochSeen).await;
+        }
+        if let Some(agent) = self.agent.clone() {
+            let _ = self.inner.host.abort_turn(&agent).await;
+        }
+        self.stop_holding().await;
+    }
+
+    async fn fence_if_revoked(&mut self) {
+        if self.holder.is_some() && self.require_execution().is_err() {
+            self.fence_holder().await;
+        }
+    }
+
     async fn on_log_changed(&mut self) {
+        // Revocation can invalidate the only genesis and leave no record at all.
+        self.fence_if_revoked().await;
         let Some(record) = self.record() else {
             return;
         };
@@ -733,13 +789,7 @@ impl<S: Store + 'static> Actor<S> {
             && !self.source.as_ref().is_some_and(|s| s.machine.committed())
         {
             let held = holder.epoch;
-            if self.source.is_some() {
-                self.drive_source(SourceEvent::HigherEpochSeen).await;
-            }
-            if let Some(agent) = self.agent.clone() {
-                let _ = self.inner.host.abort_turn(&agent).await;
-            }
-            self.stop_holding().await;
+            self.fence_holder().await;
             self.report_fenced(&record, held);
         }
         self.advance_target(&record).await;
@@ -1049,11 +1099,9 @@ impl<S: Store + 'static> Actor<S> {
             let projection = diff_lines(&divergence.inputs, &canonical, &tail, false);
             let key = Arc::clone(&self.inner.key);
             let ts = self.inner.clock.wall_ms();
-            if let Ok(entry) = self
-                .inner
-                .store
-                .write(|txn| log.record_divergence(txn, &key, &divergence, &projection, ts))
-            {
+            if let Ok(entry) = self.inner.write_as_executor(|txn| {
+                log.record_divergence(txn, &key, &divergence, &projection, ts)
+            }) {
                 self.inner.publish(self.log_id, &[entry]);
                 published = true;
             }
@@ -1246,11 +1294,9 @@ impl<S: Store + 'static> Actor<S> {
         let judge = self.inner.judge();
         let log = AgentLog::new(self.log_id, &judge);
         let ts = self.inner.clock.wall_ms();
-        match self
-            .inner
-            .store
-            .write(|txn| log.seal(txn, &self.inner.key, Some(next_epoch), checkpoint, ts))
-        {
+        match self.inner.write_as_executor(|txn| {
+            log.seal(txn, &self.inner.key, Some(next_epoch), checkpoint, ts)
+        }) {
             Ok(entry) => {
                 self.inner
                     .publish(self.log_id, std::slice::from_ref(&entry));
@@ -1576,8 +1622,7 @@ impl<S: Store + 'static> Actor<S> {
         let ts = self.inner.clock.wall_ms();
         match self
             .inner
-            .store
-            .write(|txn| log.claim(txn, &key, &open, seal, ts))
+            .write_as_executor(|txn| log.claim(txn, &key, &open, seal, ts))
         {
             Ok((entry, _)) => {
                 self.inner.publish(self.log_id, &[entry]);
@@ -1749,8 +1794,7 @@ impl<S: Store + 'static> Actor<S> {
         let ts = self.inner.clock.wall_ms();
         let (entry, _) = self
             .inner
-            .store
-            .write(|txn| log.claim(txn, &key, &open, record.tip, ts))?;
+            .write_as_executor(|txn| log.claim(txn, &key, &open, record.tip, ts))?;
         self.inner.publish(self.log_id, &[entry]);
         self.install_canonical().await
     }
@@ -1932,8 +1976,7 @@ impl<S: Store + 'static> Actor<S> {
         let ts = self.inner.clock.wall_ms();
         let Ok((entry, _)) = self
             .inner
-            .store
-            .write(|txn| log.claim(txn, &key, &open, seal, ts))
+            .write_as_executor(|txn| log.claim(txn, &key, &open, seal, ts))
         else {
             return;
         };
