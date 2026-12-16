@@ -1635,12 +1635,17 @@ impl<S: Store + 'static> Actor<S> {
         let reversible = !matches!(target.machine.phase(), TargetPhase::Rematerializing { .. });
         let inner = Arc::clone(&self.inner);
         let log_id = self.log_id;
+        let pre_seal = reversible.then(|| self.subagents.clone());
         let checked = self
             .inner
             .backend_jobs
             .spawn(move || {
                 target_projection::stage_checkpoint(
-                    &inner, log_id, &staging, checkpoint, reversible,
+                    &inner,
+                    log_id,
+                    &staging,
+                    checkpoint,
+                    pre_seal.as_deref(),
                 )
             })?
             .await
@@ -1776,10 +1781,13 @@ impl<S: Store + 'static> Actor<S> {
         let inner = Arc::clone(&self.inner);
         let log_id = self.log_id;
         self.awaiting_install_blob = false;
+        let subagents = self.subagents.clone();
         let installed = self
             .inner
             .backend_jobs
-            .spawn(move || target_projection::install_pending(&inner, log_id, &staging, prepared))?
+            .spawn(move || {
+                target_projection::install_pending(&inner, log_id, &staging, prepared, &subagents)
+            })?
             .await
             .map_err(|_| NodeError::Stopped)??;
         if !installed {

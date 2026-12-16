@@ -10,6 +10,7 @@ use core_projection::{
     GitBackend, Gitoxide, Head, Materialized, Materializer, Mismatch, NodeGitConfig,
     ProjectionError, layout,
 };
+use core_proto::AgentId;
 use core_store::{LogId, Store};
 use sha2::{Digest, Sha256};
 
@@ -29,7 +30,7 @@ pub(super) fn stage_checkpoint<S: Store + 'static>(
     log_id: LogId,
     staging: &Path,
     checkpoint: Pos,
-    reversible: bool,
+    pre_seal: Option<&[AgentId]>,
 ) -> Result<Option<CheckedStage>, NodeError> {
     let line = inner.canonical(log_id, Some(checkpoint.seq))?;
     let Some((pos, Payload::Checkpoint(expected))) = line.last() else {
@@ -58,8 +59,11 @@ pub(super) fn stage_checkpoint<S: Store + 'static>(
     };
     // A sealed move must reach the durable pending-open path. Reporting a new
     // mismatch during rematerialization would keep the target in a rebuild loop.
-    if reversible && refusal.is_none() && mismatch.is_none() {
-        check_deleted(&inner.config.backend_dir, &line, &materialized)?;
+    if let Some(subagents) = pre_seal
+        && refusal.is_none()
+        && mismatch.is_none()
+    {
+        check_deleted(&inner.config.backend_dir, &line, &materialized, subagents)?;
     }
     Ok(Some(CheckedStage {
         materialized,
@@ -75,6 +79,7 @@ pub(super) fn install_pending<S: Store + 'static>(
     log_id: LogId,
     staging: &Path,
     prepared: Option<Materialized>,
+    subagents: &[AgentId],
 ) -> Result<bool, NodeError> {
     let Some(intent) = PendingInstall::read(inner, log_id)? else {
         return Ok(false);
@@ -90,11 +95,11 @@ pub(super) fn install_pending<S: Store + 'static>(
     verify_move(&intent.line, &materialized)?;
     let backend = &inner.config.backend_dir;
     check_destinations(backend, &materialized)?;
-    check_deleted(backend, &intent.line, &materialized)?;
+    check_deleted(backend, &intent.line, &materialized, subagents)?;
     intent.before_install(inner, log_id)?;
     install(staging, backend, &materialized)?;
     verify_files(backend, &materialized)?;
-    check_deleted(backend, &intent.line, &materialized)?;
+    check_deleted(backend, &intent.line, &materialized, subagents)?;
     remove_staging_dir(staging).map_err(|error| ProjectionError::Io(error.to_string()))?;
     intent.finish(inner, log_id)?;
     Ok(true)
@@ -167,6 +172,7 @@ fn check_deleted(
     root: &Path,
     line: &[(Pos, Payload)],
     expected: &Materialized,
+    subagents: &[AgentId],
 ) -> Result<(), ProjectionError> {
     let mut deleted = BTreeSet::new();
     let mut owners = BTreeSet::new();
@@ -184,6 +190,9 @@ fn check_deleted(
     if deleted.is_empty() {
         return Ok(());
     }
+    // A registered subagent can outlive its record in the signed manifest. The next
+    // exporter will still scan it, so use the same explicit scope as become_holder.
+    owners.extend(subagents.iter().map(|agent| agent.as_str().to_owned()));
     for file in &expected.manifest {
         // A later signed put or append restores the path.
         deleted.remove(file.path.as_str());
@@ -331,7 +340,24 @@ fn materialize_line(
 mod tests {
     use super::{ManifestEntry, Materialized, Payload, Pos, check_deleted, layout};
     use core_projection::testing::write_file;
+    use core_proto::AgentId;
     use core_store::EntryHash;
+
+    #[test]
+    fn registered_subagent_without_a_surviving_record_is_still_in_export_scope() {
+        let tmp = tempfile::tempdir().expect("backend");
+        let child = AgentId::new("agent-child");
+        let path = layout::agent_record_path(child.as_str());
+        write_file(tmp.path(), &path, b"old record").expect("retired file");
+        let position = Pos {
+            seq: 1,
+            hash: EntryHash::from_bytes([1; 32]),
+        };
+        let line = [(position, Payload::FileDelete { path })];
+        let no_records = Materialized::default();
+        check_deleted(tmp.path(), &line, &no_records, &[]).expect("unrelated agent");
+        assert!(check_deleted(tmp.path(), &line, &no_records, &[child]).is_err());
+    }
 
     #[test]
     fn explicit_deletes_respect_the_current_owner_and_never_touch_grants() {
@@ -367,9 +393,9 @@ mod tests {
             )
         };
         let line = [removed(&transcript, 1), removed("permissions.json", 2)];
-        check_deleted(root, &line, &expected).expect("foreign and local paths do not block");
+        check_deleted(root, &line, &expected, &[]).expect("foreign and local paths do not block");
         write_file(root, &conversation, br#"{"agentId":"agent-a"}"#).expect("returned ownership");
-        assert!(check_deleted(root, &line, &expected).is_err());
+        assert!(check_deleted(root, &line, &expected, &[]).is_err());
         assert_eq!(
             std::fs::read(root.join("permissions.json")).expect("grant"),
             b"keep"

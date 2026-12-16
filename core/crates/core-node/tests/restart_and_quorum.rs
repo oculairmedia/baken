@@ -658,6 +658,10 @@ async fn replicate_and_seal(
     })
     .await;
     let (a_store, b_store) = (Arc::clone(&a.store), Arc::clone(&b.store));
+    // The in-process carrier owns the protocol registrations. A restarted peer
+    // must not dial a handler left behind by either crashed runtime.
+    cluster.network.stop(&a.node.id());
+    cluster.network.stop(&b.node.id());
     a.node.shutdown().await;
     b.node.shutdown().await;
 
