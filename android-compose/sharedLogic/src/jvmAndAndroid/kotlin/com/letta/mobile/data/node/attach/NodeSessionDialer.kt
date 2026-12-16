@@ -8,6 +8,8 @@ import com.letta.mobile.data.node.carrier.NodeCredential
 import com.letta.mobile.data.node.carrier.NodeOpenRequest
 import com.letta.mobile.data.node.carrier.NodeSession
 import com.letta.mobile.data.transport.ServerFrame
+import com.letta.mobile.data.transport.appserver.AppServerCommand
+import com.letta.mobile.data.transport.appserver.AppServerTransport
 import com.letta.mobile.data.transport.appserver.DefaultAppServerClient
 import com.letta.mobile.data.transport.iroh.DirectAppServerDial
 import com.letta.mobile.data.transport.iroh.DirectAppServerDialer
@@ -18,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Dials a node through [carrier] at [address] and hands the channel transport each authenticated session as one dial,
@@ -47,18 +50,30 @@ class NodeSessionDialer(
     private suspend fun open(config: IrohConnectConfig, sessionScope: CoroutineScope): DirectAppServerDial {
         val session = NodeSession.open(carrier, openRequest(config), sessionScope)
         val transport = NodeSessionAppServerTransport(session, sessionScope)
+        // Read closure synchronously. The transport's mapped connection state can lag a revoke.
+        val peer = session.node.value
+        val closure = session.closure
+        val identity = MutableStateFlow<(() -> String?)?>(null)
+        if (config.token.isBlank()) identity.value = { peer.takeIf { closure.value == null } }
+        val commands = object : AppServerTransport by transport {
+            override suspend fun sendControl(command: AppServerCommand) {
+                if (command is AppServerCommand.Auth) identity.value = null
+                transport.sendControl(command)
+            }
+        }
         return DirectAppServerDial(
-            client = DefaultAppServerClient(transport, parentScope = sessionScope),
+            client = DefaultAppServerClient(commands, parentScope = sessionScope),
             connectionState = transport.connectionState,
             streamFrames = transport.streamFrames,
             hostCapabilities = session.advertisedHostCapabilities,
             adminRpc = transport::adminRpc,
             close = {
+                identity.value = null
                 session.close()
                 sessionScope.cancel()
             },
             adminRpcStream = transport::adminRpcStream,
-        )
+        ).also { it.pairedIdentity = identity }
     }
 
     private fun openRequest(config: IrohConnectConfig) = NodeOpenRequest(

@@ -20,6 +20,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
 import java.util.UUID
@@ -50,6 +51,9 @@ class DirectAppServerDial(
      */
     val adminRpcStream: ((method: String, params: JsonObject) -> Flow<JsonObject>)? = null,
 ) {
+    /** Reads this token-free dial's verified carrier identity until link loss, detach or reauthentication. */
+    internal var pairedIdentity: MutableStateFlow<(() -> String?)?>? = null
+
     /** Preserve missing versus explicitly empty capability lists during RPC negotiation. */
     internal val advertisedHostCapabilities: Set<String>? = hostCapabilities
 
