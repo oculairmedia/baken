@@ -173,6 +173,8 @@ internal fun pagedRowsOf(sources: PagedRowSources, leading: Int, queued: Set<Str
     return PagedRows(leading, assembly, identity = sources.live to snapshot, presented = sources.presented, hidden = hidden)
 }
 
+private const val ARCHIVE_LOOKAHEAD_ROWS = 8
+
 /** The mounted slot owns its hint effect; row rendering always reads its captured presentation. */
 @Composable
 internal fun PagedSlot(
@@ -184,9 +186,11 @@ internal fun PagedSlot(
     val offset = index - rows.leading
     val live = rows.assembly.live.getOrNull(offset)
     val pagingIndex = rows.snapshotPosition(offset - rows.liveCount)
-    if (live == null) {
-        LaunchedEffect(settled, rows.presented, pagingIndex) {
-            settled.hintPagedSnapshot(rows.identity.second, pagingIndex)
+    // Live rows don't touch Paging. Prime its first slot before the reader crosses into history.
+    if (live == null || rows.liveCount - offset in 1..ARCHIVE_LOOKAHEAD_ROWS) {
+        val hint = if (live == null) pagingIndex else 0
+        LaunchedEffect(settled, rows.presented, hint) {
+            settled.hintPagedSnapshot(rows.identity.second, hint)
         }
     }
     val row = if (live == null) rows.settledRowAt(index) else null

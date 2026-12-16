@@ -102,6 +102,13 @@ class ChatTimelineUiTest {
     }
 
     @Test
+    fun pendingHistoryDoesNotFlashWelcomeBeforeConversationSelection() = runComposeUiTest {
+        show(ready.copy(conversationState = ConversationState.NoConversation, isLoadingMessages = true), RecordingChatActions())
+        onNodeWithTag(ChatTimelineTags.SKELETON).assertExists()
+        onNodeWithTag(ChatTimelineTags.WELCOME).assertDoesNotExist()
+    }
+
+    @Test
     fun aFailureOffersRetry() = runComposeUiTest {
         val actions = RecordingChatActions()
         show(ready.copy(conversationState = ConversationState.Error("Backend offline")), actions)

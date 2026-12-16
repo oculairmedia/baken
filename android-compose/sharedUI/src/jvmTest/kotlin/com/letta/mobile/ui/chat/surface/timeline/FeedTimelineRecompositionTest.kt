@@ -15,6 +15,10 @@ import com.letta.mobile.data.model.UiMessage
 import com.letta.mobile.data.timeline.CanonicalTimelineCoordinator
 import com.letta.mobile.data.timeline.CanonicalTimelinePresentation
 import com.letta.mobile.data.timeline.TimelineTransport
+import com.letta.mobile.data.timeline.TimelineContinuation
+import com.letta.mobile.data.timeline.TimelineMessageId
+import com.letta.mobile.data.timeline.TimelineRemotePageRequest
+import com.letta.mobile.data.timeline.TimelineRemotePageResult
 import com.letta.mobile.data.timeline.snapshot.TimelineScope
 import com.letta.mobile.ui.chat.render.ChatUiState
 import com.letta.mobile.ui.chat.render.ConversationState
@@ -29,7 +33,6 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.test.fail
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,7 +45,7 @@ import kotlinx.coroutines.test.setMain
 /**
  * The real shared list over a feed-backed presentation: when the feed publishes a growing reply (the reply's row is a new
  * value, every other row the very instance it was), Compose recomposes that one row and the list is never replaced. The
- * ledger is never asked for anything: its transport fails the test on any call.
+ * only permitted archive read is the page before the oldest live row, never a tail reconcile.
  */
 class FeedTimelineRecompositionTest {
     private val main = ManualMainDispatcher()
@@ -54,10 +57,6 @@ class FeedTimelineRecompositionTest {
     private fun row(id: String, role: String, text: String, minute: Int) = ChatRenderItem.Single(
         UiMessage(id, role, text, timestamp = "2026-10-28T12:%02d:00Z".format(minute)), GroupPosition.None,
     )
-
-    private val noLedger: TimelineTransport = Proxy.newProxyInstance(
-        TimelineTransport::class.java.classLoader, arrayOf(TimelineTransport::class.java),
-    ) { _, method, _ -> fail("a feed-backed list must not touch the ledger transport: ${method.name}") } as TimelineTransport
 
     private val older = listOf(
         row("a-3", "assistant", "Third answer", 5), row("u-3", "user", "Third question", 4),
@@ -83,7 +82,19 @@ class FeedTimelineRecompositionTest {
         runComposeUiTest {
             val scope = TimelineScope("feed-backend", "feed-conversation", "agent")
             val ui = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val coordinator = CanonicalTimelineCoordinator(UiFrameTimelineStore(), noLedger)
+            val reads = java.util.concurrent.atomic.AtomicInteger()
+            val archive = Proxy.newProxyInstance(
+                TimelineTransport::class.java.classLoader, arrayOf(TimelineTransport::class.java),
+            ) { _, method, args ->
+                assertEquals("listConversationMessagePage", method.name)
+                val request = args.first() as TimelineRemotePageRequest
+                assertEquals(scope, request.scope)
+                val oldest = if (settledRows.isEmpty()) "a-4" else "u-1"
+                assertEquals(TimelineContinuation.Before(TimelineMessageId(oldest)), request.continuation)
+                assertEquals(1, reads.incrementAndGet())
+                TimelineRemotePageResult.Page(request.requestId, request.selectionGeneration, emptyList(), null, false, 0)
+            } as TimelineTransport
+            val coordinator = CanonicalTimelineCoordinator(UiFrameTimelineStore(), archive)
             val owner = runBlocking { coordinator.acquire(scope) }
             val feed = MutableStateFlow<List<ChatRenderItem>?>(listOf(row("a-4", "assistant", "Grow", 6)) + settledRows)
             val presentation = runBlocking { CanonicalTimelinePresentation.open(coordinator, owner, ui, feed = { feed }) }
@@ -99,6 +110,7 @@ class FeedTimelineRecompositionTest {
                         perToken += counter.takeDelta()
                     }
                     assertEquals(settledRows.size + 1, presentation.live.value.size, "the list is the feed's rows, no more")
+                    assertEquals(1, reads.get(), "streaming must not restart the archive")
                 } finally {
                     runBlocking { presentation.close() }
                     ui.cancel()
