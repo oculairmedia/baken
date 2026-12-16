@@ -29,6 +29,9 @@ use core_proto::{AgentId, ConversationId, Epoch};
 use core_store::{BlobHash, EntryHash};
 use serde_json::{Value, json};
 
+#[path = "doc_fixtures/deleted_forks.rs"]
+mod deleted_forks;
+
 const AGENT: &str = "agent-a";
 const NOW: i64 = 1_790_000_000_000;
 const DAY: i64 = 24 * 60 * 60 * 1000;
@@ -212,6 +215,58 @@ fn agent_tree() -> AutoCommit {
     write::put_node(&mut d, &divergence).expect("divergence");
     d.commit();
     d
+}
+
+#[test]
+fn replaying_divergence_nodes_preserves_edits_resolution_and_deletion() {
+    use core_catalog::model::{Resolution, ResolutionState};
+
+    let mut doc = genesis_doc(DocClass::Agent, 1);
+    let copy = placement_copy(2, 3, false);
+    let epoch = copy.verify(AGENT).expect("signed placement");
+    write::advance_placement(&mut doc, &copy).expect("placement");
+    let make = |name| {
+        write::divergence_node(
+            &inputs(),
+            &ConversationId::new(name),
+            Some("shared".into()),
+            (5_000, &node(3).to_hex()),
+        )
+    };
+    let branch = make("original");
+    let tombstoned = make("deleted");
+    let branches = [branch.clone(), tombstoned.clone()];
+    write::tombstone(&mut doc, &tombstoned.id, 4_000).expect("older tombstone");
+    write::insert_divergences(&mut doc, AGENT, epoch, &branches).expect("insert");
+    assert!(
+        canonical_view(&doc)["conversations"]
+            .get(tombstoned.id.as_str())
+            .is_none()
+    );
+    write::set_node_field(&mut doc, &branch.id, "title", &json!("My title")).expect("title");
+    write::resolve_divergence(
+        &mut doc,
+        &branch.id,
+        &Resolution {
+            state: ResolutionState::Kept,
+            at_ms: Some(6_000),
+            by: Some(by(2)),
+        },
+    )
+    .expect("keep");
+    doc.commit();
+    let edited = canonical_view(&doc);
+    let heads = doc.get_heads();
+    write::insert_divergences(&mut doc, AGENT, epoch, &branches).expect("replay");
+    assert_eq!(canonical_view(&doc), edited);
+    assert_eq!(doc.get_heads(), heads);
+    let newer = placement_copy(3, 4, false);
+    write::advance_placement(&mut doc, &newer).expect("new holder");
+    assert!(write::insert_divergences(&mut doc, AGENT, epoch, &[make("late")]).is_err());
+    assert_eq!(
+        canonical_view(&doc)["conversations"],
+        edited["conversations"]
+    );
 }
 
 fn merged(mut a: AutoCommit, mut b: AutoCommit) -> AutoCommit {

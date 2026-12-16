@@ -134,6 +134,22 @@ Additive changes bump `v`; unknown keys are kept; unknown enum values read as `u
 known minor is below `v` reads but does not write (`header.writable = false`). A breaking change is a new
 major, made only by rollover; an unknown major is unavailable and never written.
 
+### 3.6 Deleted divergence receipts
+
+A normal agent rollover that folds or retains a deleted UUIDv8 fork ID creates a successor
+with minor `v = 2`. Its root map `deletedForks` records each retired deterministic session-tree ID
+as a canonical lowercase UUIDv8 key with value `true`. This includes a tombstone that arrived
+before the first projection. The map is shared with replicas and grows by union across successive
+rollovers. It contains no timestamps, titles or conversation content. The ordinary `deleted` map
+still expires entries under §7. Replay and the late-change sweep must skip retired IDs even after
+that expiry. A genuinely new fork can still be inserted.
+
+Clients supporting only minor 1 must treat these successors as read-only. A newer minor, a
+conflicting version or a missing or malformed receipt map at minor 2 also prevents writes.
+Minor 1 documents stay at their existing revision on load and on ordinary edits. This extension
+does not rewrite a predecessor, run a migration, or recover deletion evidence already discarded
+by an earlier client. Rollovers without such IDs keep their existing version.
+
 ## 4. Authorization
 
 `may(principal, doc) → none | read | write` (the `DocPolicy` trait) is a pure function of C1's evaluation,

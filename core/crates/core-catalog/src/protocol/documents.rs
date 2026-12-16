@@ -187,6 +187,7 @@ impl<S: Store + 'static> CatalogNode<S> {
         tokio::task::spawn_blocking(move || {
             handle.with_document(|doc| {
                 let mut tx = doc.transaction();
+                crate::write::ensure_live(&tx)?;
                 let out = f(&mut tx)?;
                 tx.commit_with(CommitOptions::default().with_time(now_s));
                 Ok(out)

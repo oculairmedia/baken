@@ -172,6 +172,8 @@ pub(crate) struct Inner<S> {
     /// Logs whose move this node is sourcing with its gate set to `moving` (node-v1 N-14a).
     moving: Mutex<BTreeSet<LogId>>,
     pub(crate) shell_creation: tokio::sync::Mutex<()>,
+    /// Holder logs awaiting a signed divergence payload for the session tree.
+    pub(crate) pending_catalog: Mutex<BTreeSet<LogId>>,
     pub(crate) backend_jobs: BackendJobs,
 }
 
@@ -777,6 +779,7 @@ impl<S: Store + 'static> Node<S> {
             moves: Mutex::new(BTreeMap::new()),
             moving: Mutex::new(BTreeSet::new()),
             shell_creation: tokio::sync::Mutex::new(()),
+            pending_catalog: Mutex::new(BTreeSet::new()),
             backend_jobs: backend_lease.jobs(),
         });
         resume_actors(&runtime, &inner).await?;

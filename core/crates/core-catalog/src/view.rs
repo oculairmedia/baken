@@ -63,7 +63,9 @@ pub struct Header {
     pub writable: bool,
 }
 
-/// The minor version this build knows.
+pub use crate::replay::supports_writes;
+
+/// The common catalog minor. Agent successors may also carry the replay receipt extension.
 pub const KNOWN_MINOR: i64 = 1;
 
 /// A typed view of one document.
@@ -158,7 +160,7 @@ impl Validator {
             constellation_id,
             created_at_ms,
             superseded_by,
-            writable: v <= KNOWN_MINOR,
+            writable: supports_writes(class, root),
         })
     }
 
