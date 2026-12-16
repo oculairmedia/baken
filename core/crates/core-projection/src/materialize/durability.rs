@@ -45,6 +45,45 @@ pub(super) fn marker_exists(marker: &Path) -> io::Result<bool> {
     }
 }
 
+/// Checkout materializes a mode 120000 entry as a link. The whole repository moves into
+/// the live backend, so every staged leaf must be a regular file or a directory.
+pub(super) fn staged_links(
+    staging: &Path,
+    repos: &[String],
+) -> Result<Vec<String>, ProjectionError> {
+    let mut found = Vec::new();
+    for repo in repos {
+        let root = super::layout::to_native(staging, repo);
+        for entry in WalkDir::new(&root).follow_root_links(false) {
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(error) if error.depth() == 0 && root.symlink_metadata().is_err() => break,
+                Err(error) => return Err(ProjectionError::Io(error.to_string())),
+            };
+            let meta = entry
+                .metadata()
+                .map_err(|error| ProjectionError::Io(error.to_string()))?;
+            if linked(&meta) || !(meta.is_dir() || meta.is_file()) {
+                let relative = entry
+                    .path()
+                    .strip_prefix(&root)
+                    .map_err(|error| ProjectionError::Io(error.to_string()))?;
+                found.push(
+                    std::iter::once(repo.clone())
+                        .chain(
+                            relative
+                                .components()
+                                .map(|part| part.as_os_str().to_string_lossy().into_owned()),
+                        )
+                        .collect::<Vec<_>>()
+                        .join("/"),
+                );
+            }
+        }
+    }
+    Ok(found)
+}
+
 fn reject_link(path: &Path) -> Result<(), ProjectionError> {
     match path.symlink_metadata() {
         Ok(meta) if linked(&meta) => Err(ProjectionError::Io("linked install path".into())),
@@ -232,7 +271,7 @@ mod tests {
             fs::create_dir_all(original.parent().expect("repo")).expect("live repo");
             fs::write(&original, b"old").expect("live memory");
             let blocked = projection
-                .install_conflicts(live.path())
+                .install_conflicts(stage.path(), live.path())
                 .expect("preflight");
             assert_eq!(blocked, [repo]);
             let result = install_with_sync(stage.path(), live.path(), &projection, |_| {
@@ -252,7 +291,7 @@ mod tests {
         projection.repos = vec!["memfs/agent-one".into()];
         assert!(
             projection
-                .install_conflicts(live.path())
+                .install_conflicts(stage.path(), live.path())
                 .expect("flat layout")
                 .is_empty()
         );
@@ -284,7 +323,11 @@ mod tests {
         let current = live.path().join(&parent);
         fs::create_dir_all(&current).expect("live transcript");
         create(&current.join("manifest.json"));
-        assert!(projection.install_conflicts(live.path()).is_err());
+        assert!(
+            projection
+                .install_conflicts(stage.path(), live.path())
+                .is_err()
+        );
         assert!(super::super::install(stage.path(), live.path(), &projection).is_err());
         assert!(!current.join("messages.jsonl").exists());
         assert!(!live.path().join("agents").exists());
@@ -389,12 +432,48 @@ mod tests {
         let projection = fixture(stage.path());
         let link = stage.path().join(REPO).join("link");
         std::os::unix::fs::symlink(live.path(), &link).expect("link");
-        let result = install_with_sync(stage.path(), live.path(), &projection, |path| {
-            assert!(!path.starts_with(&link));
-            Ok(())
+        let result = install_with_sync(stage.path(), live.path(), &projection, |_| {
+            panic!("a staged link must be refused before any install operation")
         });
-        assert!(matches!(result, Err(ProjectionError::Io(_))));
+        assert!(
+            matches!(result, Err(ProjectionError::PathConflict(ref paths)) if paths == &[format!("{REPO}/link")])
+        );
         assert_eq!(fs::read_dir(live.path()).expect("unchanged").count(), 0);
+    }
+
+    /// The verification preflight sees a committed link, so the move is refused before the seal.
+    #[cfg(unix)]
+    #[test]
+    fn a_checked_out_link_is_a_conflict_before_verification() {
+        let stage = tempfile::tempdir().expect("stage");
+        let live = tempfile::tempdir().expect("live");
+        let projection = fixture(stage.path());
+        let nested = stage.path().join(REPO).join("notes");
+        fs::create_dir_all(&nested).expect("notes");
+        std::os::unix::fs::symlink("../note", nested.join("alias")).expect("file link");
+        std::os::unix::fs::symlink("absent", stage.path().join(REPO).join("dangling"))
+            .expect("dangling link");
+        let mut blocked = projection
+            .install_conflicts(stage.path(), live.path())
+            .expect("preflight");
+        blocked.sort();
+        assert_eq!(
+            blocked,
+            [format!("{REPO}/dangling"), format!("{REPO}/notes/alias")]
+        );
+    }
+
+    #[test]
+    fn a_staged_repository_of_files_and_directories_has_no_link_conflict() {
+        let stage = tempfile::tempdir().expect("stage");
+        let live = tempfile::tempdir().expect("live");
+        let projection = fixture(stage.path());
+        assert!(
+            projection
+                .install_conflicts(stage.path(), live.path())
+                .expect("preflight")
+                .is_empty()
+        );
     }
 
     #[cfg(unix)]

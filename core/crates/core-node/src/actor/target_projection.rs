@@ -38,7 +38,7 @@ pub(super) fn stage_checkpoint<S: Store + 'static>(
     // A blocked file cannot appear in the folded manifest. Recheck the separate findings
     // carried by the quiesce checkpoint and the target's current ownership before verification.
     let refusal = if expected.h1_violations.is_empty() {
-        let paths = materialized.install_conflicts(&inner.config.backend_dir)?;
+        let paths = materialized.install_conflicts(staging, &inner.config.backend_dir)?;
         (!paths.is_empty()).then_some(PrepareRefusal::PathConflicts(paths))
     } else {
         Some(PrepareRefusal::H1Violations(expected.h1_violations.clone()))

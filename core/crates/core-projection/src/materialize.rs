@@ -50,13 +50,20 @@ pub struct Mismatch {
 }
 
 impl Materialized {
-    /// Check file ownership and repository roots before both verification and live installation.
-    /// A deleted subagent can leave old Git entries behind. They confer no ownership.
+    /// Check file ownership, repository roots and staged repository leaves before both
+    /// verification and live installation. A deleted subagent can leave old Git entries behind.
+    /// They confer no ownership. A link checked out into a staged repository is reported here,
+    /// so the source receives the refusal before it seals.
     ///
     /// # Errors
     ///
-    /// Returns an I/O error when the live owner or transcript metadata cannot be checked.
-    pub fn install_conflicts(&self, live: &Path) -> Result<Vec<String>, ProjectionError> {
+    /// Returns an I/O error when the live owner, the staged repositories or transcript metadata
+    /// cannot be checked.
+    pub fn install_conflicts(
+        &self,
+        staging: &Path,
+        live: &Path,
+    ) -> Result<Vec<String>, ProjectionError> {
         let mut blocked = conflicts(live, self.manifest.iter().map(|entry| entry.path.as_str()))?;
         let agents: BTreeSet<_> = self
             .manifest
@@ -71,6 +78,7 @@ impl Materialized {
                 blocked.push(repo.clone());
             }
         }
+        blocked.extend(durability::staged_links(staging, &self.repos)?);
         if blocked.is_empty() {
             durability::check_markers(live, self)?;
         }
@@ -392,7 +400,7 @@ fn install_with_sync(
     materialized: &Materialized,
     mut sync: impl FnMut(&Path) -> io::Result<()>,
 ) -> Result<(), ProjectionError> {
-    let blocked = materialized.install_conflicts(live)?;
+    let blocked = materialized.install_conflicts(staging, live)?;
     if !blocked.is_empty() {
         return Err(ProjectionError::PathConflict(blocked));
     }
