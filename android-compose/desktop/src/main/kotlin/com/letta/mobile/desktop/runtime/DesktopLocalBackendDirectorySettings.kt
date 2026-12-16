@@ -4,6 +4,7 @@ import com.letta.mobile.data.runtime.LocalBackendDirectoryValidation
 import com.letta.mobile.data.storage.SecureSettingsStore
 import java.io.File
 import com.letta.mobile.data.desktop.lifecycle.DesktopNodeClaim
+import com.letta.mobile.data.desktop.lifecycle.DesktopNodeClaim.BUSY_MESSAGE
 import com.letta.mobile.data.desktop.lifecycle.DesktopNodeLaunch
 
 /**
@@ -47,11 +48,9 @@ internal object DesktopLocalBackendDirectorySettings {
      */
     fun applyStoredOverride(store: SecureSettingsStore) {
         val path = readStoredPath(store)?.let(::File)
-        check(DesktopNodeClaim.acquire(path ?: defaultDirectory())) { BUSY }
+        check(DesktopNodeClaim.acquire(path ?: defaultDirectory())) { BUSY_MESSAGE }
         DesktopLocalBackendDirectoryPreference.override = path
     }
-
-    private const val BUSY = "This folder is in use by another desktop or cannot be locked."
 
     /**
      * A live runtime switch must acquire the destination before changing either preference, and route its later
@@ -61,7 +60,7 @@ internal object DesktopLocalBackendDirectorySettings {
         val trimmed = path.trim()
         val result = LocalBackendDirectoryValidation.validate(trimmed)
         if (result is LocalBackendDirectoryValidation.Result.Valid) {
-            if (!DesktopNodeLaunch.adopt(File(trimmed))) return LocalBackendDirectoryValidation.Result.Invalid(BUSY)
+            if (!DesktopNodeLaunch.adopt(File(trimmed))) return LocalBackendDirectoryValidation.Result.Invalid(BUSY_MESSAGE)
             store.putString(KEY, trimmed)
             DesktopLocalBackendDirectoryPreference.override = File(trimmed)
         }
@@ -70,7 +69,7 @@ internal object DesktopLocalBackendDirectorySettings {
 
     /** Clears the override, reverting to the default `~/.letta-mobile/local-backend`. */
     fun resetToDefault(store: SecureSettingsStore): LocalBackendDirectoryValidation.Result {
-        if (!DesktopNodeLaunch.adopt(defaultDirectory())) return LocalBackendDirectoryValidation.Result.Invalid(BUSY)
+        if (!DesktopNodeLaunch.adopt(defaultDirectory())) return LocalBackendDirectoryValidation.Result.Invalid(BUSY_MESSAGE)
         store.remove(KEY)
         DesktopLocalBackendDirectoryPreference.override = null
         return LocalBackendDirectoryValidation.Result.Valid

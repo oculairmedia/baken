@@ -25259,6 +25259,7 @@ public final class com/letta/mobile/data/desktop/lifecycle/DesktopLoginStatus$Co
 }
 
 public final class com/letta/mobile/data/desktop/lifecycle/DesktopNodeClaim {
+	public static final field BUSY_MESSAGE Ljava/lang/String;
 	public static final field INSTANCE Lcom/letta/mobile/data/desktop/lifecycle/DesktopNodeClaim;
 	public final fun acquire (Ljava/io/File;)Z
 	public final fun directory (Ljava/io/File;)Ljava/nio/file/Path;
