@@ -744,6 +744,10 @@ impl<S: Store + 'static> Actor<S> {
         if self.source.as_ref().is_some_and(|s| !s.machine.committed()) {
             self.drive_source(SourceEvent::HigherEpochSeen).await;
         }
+        self.abort_and_stop().await;
+    }
+
+    async fn abort_and_stop(&mut self) {
         if let Some(agent) = self.agent.clone() {
             let _ = self.inner.host.abort_turn(&agent).await;
         }
@@ -1265,18 +1269,31 @@ impl<S: Store + 'static> Actor<S> {
         else {
             return None;
         };
-        let remaining = deadline.saturating_sub(self.now());
-        if remaining == 0 {
-            return Some(SourceEvent::Tick);
-        }
-        let timeout = Duration::from_millis(remaining);
+        let timeout = Duration::from_millis(deadline.saturating_sub(self.now()));
         let agent = self.agent.as_ref()?;
         let host = &self.inner.host;
-        let idle = tokio::time::timeout(timeout, async {
-            matches!(host.quiesce(agent, timeout).await, Ok(Quiesce::Idle))
+        let me = self.me();
+        let membership = &self.inner.membership;
+        let mut changes = membership.subscribe();
+        let drain = async {
+            !timeout.is_zero()
+                && matches!(host.quiesce(agent, timeout).await, Ok(Quiesce::Idle))
+                && membership
+                    .view()
+                    .has_capability(&me, Capability::NODE_EXECUTE)
                 && host.checkpoint(agent).await.is_ok()
-        })
-        .await;
+        };
+        // The outer actor loop cannot poll its watch here. Check the current view first,
+        // keep the same drain alive across unrelated updates, and drop it before fencing.
+        let result = tokio::select! {
+            biased;
+            _ = changes.wait_for(|view| !view.has_capability(&me, Capability::NODE_EXECUTE)) => None,
+            idle = tokio::time::timeout(timeout, drain) => Some(idle),
+        };
+        let Some(idle) = result.filter(|_| self.require_execution().is_ok()) else {
+            self.abort_and_stop().await;
+            return Some(SourceEvent::HigherEpochSeen);
+        };
         if self.now() >= deadline {
             return Some(SourceEvent::Tick);
         }
@@ -1323,6 +1340,11 @@ impl<S: Store + 'static> Actor<S> {
             SourceAction::StopTurn => {
                 let agent = self.agent.clone()?;
                 let _ = self.inner.host.abort_turn(&agent).await;
+                if self.require_execution().is_err() {
+                    // Revoked while stopping at the deadline. The abort has already run.
+                    self.stop_holding().await;
+                    return Some(SourceEvent::HigherEpochSeen);
+                }
                 // The confirmation that the stopped turn is gone (RH-7c): without it, no checkpoint.
                 match self.inner.host.checkpoint(&agent).await {
                     Ok(()) => Some(SourceEvent::TurnIdle),
@@ -1691,9 +1713,14 @@ impl<S: Store + 'static> Actor<S> {
     // ----- ticks: deadlines, failover, periodic checkpoints -----
 
     async fn tick_moves(&mut self) {
-        if self.source.is_some() {
-            self.drive_source(SourceEvent::Tick).await;
-            if let Some(event) = self.poll_quiesce().await {
+        if let Some(source) = &self.source {
+            // Even an expired drain checks execution before the machine can reopen the gate.
+            let event = if matches!(source.machine.phase(), SourcePhase::Quiescing { .. }) {
+                self.poll_quiesce().await
+            } else {
+                Some(SourceEvent::Tick)
+            };
+            if let Some(event) = event {
                 self.drive_source(event).await;
             }
         }
