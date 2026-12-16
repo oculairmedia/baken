@@ -67,11 +67,15 @@ internal fun NearbyHostsSection(discovery: NearbyHostDiscovery, onSelection: (Ne
 
 private suspend fun NearbyHostDiscovery.browseUntilComplete(): String = try {
     var result = search(SEARCH_MS)
-    while (result is NearbyHostDiscoveryState.Searching) result = next()
+    var sawHost = false
+    while (result is NearbyHostDiscoveryState.Searching) {
+        sawHost = sawHost || result.hosts.isNotEmpty()
+        result = next()
+    }
     when (result) {
         NearbyHostDiscoveryState.Unavailable -> PairingStrings.NEARBY_UNAVAILABLE
         is NearbyHostDiscoveryState.Selected -> PairingStrings.nearbySelected(result.host)
-        else -> "No hosts found. Try again or use a pairing link."
+        else -> if (sawHost) PairingStrings.NEARBY_FINISHED else PairingStrings.NEARBY_NO_HOSTS
     }
 } finally {
     withContext(NonCancellable) { close() }

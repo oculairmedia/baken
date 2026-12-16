@@ -80,7 +80,8 @@ object PairingStrings {
         PairingError.MALFORMED -> "This pairing code is damaged or incomplete. Ask for a new one."
         PairingError.EXPIRED -> "This code expired. Ask for a new one."
         PairingError.HOST_UNREACHABLE -> "Can't reach the host. Check it is online."
-        PairingError.HOST_MISMATCH -> "The pairing link points at a different host than the code. Ask for a new one."
+        PairingError.HOST_MISMATCH ->
+            "The host doesn't match. Check your selected host or ask for a new pairing link."
         PairingError.INVITE_INVALID -> "This code was already used or cancelled. Ask for a new one."
         PairingError.DENIED -> "The host refused this device."
         PairingError.RATE_LIMITED -> "Too many attempts. Wait a minute, then try a new code."
@@ -199,6 +200,8 @@ object PairingStrings {
     const val NEARBY_BODY = "Search your local network for a host. Discovery does not connect or grant access."
     const val NEARBY_SEARCH = "Search nearby"
     const val NEARBY_EMPTY = "Searching nearby hosts…"
+    const val NEARBY_FINISHED = "Search finished. Search again to select a host."
+    const val NEARBY_NO_HOSTS = "No hosts found. Try again or use a pairing link."
     const val NEARBY_UNAVAILABLE = "Nearby search is unavailable."
     const val NEARBY_SEARCH_AGAIN = "Search again"
     fun nearbyHost(host: com.letta.mobile.data.pairing.nearby.NearbyHost) =

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import com.letta.mobile.data.transport.identity.TransportPeerId
+import com.letta.mobile.data.pairing.PairingError
 import com.letta.mobile.data.pairing.nearby.NearbyHost
 import com.letta.mobile.data.pairing.nearby.NearbyHostDiscovery
 import com.letta.mobile.data.pairing.nearby.NearbyHostDiscoveryEvent
@@ -20,6 +21,30 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class NearbyHostsTest {
+    @Test
+    fun mismatchOffersBothRecoveryPaths() {
+        assertEquals(
+            "The host doesn't match. Check your selected host or ask for a new pairing link.",
+            PairingStrings.error(PairingError.HOST_MISMATCH),
+        )
+    }
+
+    @Test
+    fun completedSearchRemembersSeeingAHostWithoutKeepingItSelectable() = runComposeUiTest {
+        val native = ControlledNative()
+        val discovery = NearbyHostDiscovery(native)
+        val host = NearbyHost(TransportPeerId("peer-12345678"), "192.0.2.1:7777")
+        setContent { MaterialTheme { NearbyHostsSection(discovery) } }
+        onNodeWithTag(PairingTags.NEARBY_SEARCH).performClick()
+        waitUntil { native.subscription != null }
+        native.emit(NearbyHostDiscoveryEvent.Discovered(host))
+        onNodeWithTag(PairingTags.nearbyHost(host)).assertExists()
+        native.finish()
+        waitUntil { native.closes == 1 }
+        onNodeWithText("Search finished. Search again to select a host.").assertExists()
+        onNodeWithTag(PairingTags.nearbyHost(host)).assertDoesNotExist()
+    }
+
     @Test
     fun leavingDuringPendingReadClosesOnceAndReturningDoesNotRestart() = runComposeUiTest {
         val native = ControlledNative()

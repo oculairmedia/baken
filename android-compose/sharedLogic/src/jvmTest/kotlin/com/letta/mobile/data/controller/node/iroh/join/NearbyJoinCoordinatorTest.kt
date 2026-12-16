@@ -3,13 +3,18 @@ package com.letta.mobile.data.controller.node.iroh.join
 import com.letta.mobile.data.controller.node.iroh.InMemoryPairedPeerStore
 import com.letta.mobile.data.controller.node.iroh.IrohPairingService
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
+import com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError
+import com.letta.mobile.data.pairing.join.JoinRefusalCode
 import com.letta.mobile.data.pairing.join.InMemoryJoinNetwork
 import com.letta.mobile.data.pairing.join.JoinAccess
+import com.letta.mobile.data.pairing.join.JoinChannel
 import com.letta.mobile.data.pairing.join.JoinFixtures
 import com.letta.mobile.data.pairing.join.JoinFrame
 import com.letta.mobile.data.pairing.join.JoinPolicy
 import com.letta.mobile.data.transport.identity.TransportPeerId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -166,6 +171,80 @@ class NearbyJoinCoordinatorTest {
         assertEquals(null, channel.receive())
         assertEquals(0, world.coordinator.retained)
         assertEquals(0, world.queue.waiting)
+    }
+
+    @Test
+    fun stalledRefusalCannotPreventRequesterCleanup() = runTest {
+        val world = World(this)
+        val listener = world.network.listen(JoinFixtures.browser)
+        val delegate = world.network.dialer(JoinFixtures.host).dial(JoinFixtures.browser)
+        val peer = listener.accept()
+        val blocked = object : JoinChannel by delegate {
+            override suspend fun send(frame: String) {
+                assertEquals(JoinFrame.Refused, JoinFrame.decode(frame))
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        world.coordinator.enqueue(request(), blocked)
+        val cancelled = async { world.coordinator.cancelRequester(request().requestId, JoinFixtures.browser) }
+        runCurrent()
+        assertFalse(cancelled.isCompleted)
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertTrue(cancelled.isCompleted)
+        assertTrue(cancelled.await())
+        assertEquals(null, peer.receive())
+        assertEquals(0, world.coordinator.retained)
+        assertEquals(0, world.queue.waiting)
+    }
+
+    @Test
+    fun claimKeepsOriginalInboundExpiryWhileWelcomeIsBlocked() = runTest {
+        val world = World(this)
+        world.network.listen(JoinFixtures.browser)
+        val delegate = world.network.dialer(JoinFixtures.host).dial(JoinFixtures.browser)
+        val sendEntered = CompletableDeferred<Unit>()
+        val releaseSend = CompletableDeferred<Unit>()
+        val blocked = object : JoinChannel by delegate {
+            override suspend fun send(frame: String) {
+                sendEntered.complete(Unit)
+                releaseSend.await()
+                delegate.send(frame)
+            }
+        }
+        world.coordinator.enqueue(request(), blocked)
+        val claiming = async {
+            assertFailsWith<AdminRpcClientError> { world.coordinator.claim(NearbyRequestId("nearby-1"), claimant) }
+        }
+        sendEntered.await()
+        nowMs += 90_000
+        advanceTimeBy(90_000)
+        runCurrent()
+        assertTrue(claiming.isCompleted)
+        releaseSend.complete(Unit)
+        assertEquals(JoinRefusalCode.EXPIRED, JoinRefusalCode.of(claiming.await().message))
+        assertEquals(0, world.coordinator.retained)
+        assertEquals(0, world.queue.waiting)
+        assertEquals(0, world.pending.waiting)
+    }
+
+    @Test
+    fun lateClaimDoesNotRestartApprovalWindow() = runTest {
+        val world = World(this)
+        val listener = world.network.listen(JoinFixtures.browser)
+        world.enqueue()
+        val channel = listener.accept()
+        advanceTimeBy(89_000)
+        nowMs += 89_000
+        world.coordinator.claim(NearbyRequestId("nearby-1"), claimant)
+        assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
+        runCurrent()
+        nowMs += 1_000
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(0, world.pending.waiting)
+        assertEquals(0, world.coordinator.retained)
+        assertEquals(JoinFrame.Refused, JoinFrame.decode(checkNotNull(channel.receive())))
     }
 
     @Test
