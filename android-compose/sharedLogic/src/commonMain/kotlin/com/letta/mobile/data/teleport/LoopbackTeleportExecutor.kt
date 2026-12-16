@@ -46,7 +46,7 @@ internal class LoopbackTeleportExecutor(
         }
 
         // Once the target can have accepted the input, only a definite refusal permits resumption.
-        fun beforeArm(): Boolean = canContinue.value
+        fun beforeTargetArm(): Boolean = canContinue.value
         fun beginAdmission(): Boolean = canContinue.compareAndSet(expect = true, update = false)
     }
 
@@ -126,12 +126,13 @@ internal class LoopbackTeleportExecutor(
             releaseUnstarted()
             return request.refuse(TeleportResponder.UNSUPPORTED)
         }
+        arm()
         val ready = source.runtime.request(request)
         if (!ready.success) {
             abort(ready)
             return ready
         }
-        if (!attempt.beforeArm()) return resumeSource(request, "teleport_failed")
+        if (!attempt.beforeTargetArm()) return resumeSource(request, "teleport_failed")
         var reason = "continuation_refused"
         val payload = target.runtime.continueOnTarget(request, ready, local) {
             attempt.beginAdmission().also { allowed -> if (!allowed) reason = "teleport_failed" }

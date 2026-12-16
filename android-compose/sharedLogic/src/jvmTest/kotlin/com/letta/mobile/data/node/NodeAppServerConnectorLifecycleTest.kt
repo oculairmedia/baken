@@ -277,9 +277,9 @@ class NodeAppServerConnectorLifecycleTest {
 
     private fun startTeleportServer(): Int = startServer {
         for (frame in incoming) {
-            if (frame !is Frame.Text) continue
-            val command = TeleportWire.json.parseToJsonElement(frame.readText()).jsonObject
-            if (command["type"] == JsonPrimitive("teleport_failed")) {
+            val receivedFailure = frame is Frame.Text &&
+                TeleportWire.json.parseToJsonElement(frame.readText()).jsonObject["type"] == JsonPrimitive("teleport_failed")
+            if (receivedFailure) {
                 close(CloseReason(CloseReason.Codes.GOING_AWAY, "restart"))
                 break
             }

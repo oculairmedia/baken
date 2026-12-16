@@ -693,43 +693,45 @@ class IrohNodeConnection internal constructor(
      * match it, and never with any of the frame's text.
      */
     private suspend fun answerTeleport(type: String, requestId: JsonPrimitive?, frameJson: String): String? {
+        fun rejection(message: String) = buildJsonObject {
+            put("type", "error")
+            requestId?.let { put("request_id", it) }
+            put("message", message)
+        }.toString()
+
         val command = try {
             TeleportWire.decodeCommand(frameJson)
         } catch (_: SerializationException) {
             Telemetry.event("IrohNode", "teleport.malformed", "remoteEndpointId" attr remoteEndpointId, "type" attr type)
-            return buildJsonObject {
-                put("type", "error")
-                requestId?.let { put("request_id", it) }
-                put("message", "invalid $type")
-            }.toString()
+            return rejection("invalid $type")
         }
         val registration = viewerRegistration
         val authority = currentAdminRpcRequestContext()
-        val result = teleport.answer(command) ?: return null
-        // A settled result can include approvals, preferences and terminal consumers. The peer
-        // that asked may no longer own this registration or have access to this conversation.
-        if (!mayReturnTeleport(command.runtime, authority, registration)) {
-            return buildJsonObject {
-                put("type", "error")
-                requestId?.let { put("request_id", it) }
-                put("message", "forbidden")
-            }.toString()
+        val required = IrohPeerCapabilities.forProtocolCommand(type)
+        val capable = required != null && IrohPeerCapabilities.isAllowed(authority.grantedCapabilities, required)
+        // The general scope guard can admit both agents. Check the exact owner before even a silent abort.
+        if (!capable || !mayAccessTeleport(command.runtime, authority, registration)) return rejection("forbidden")
+        val result = teleport.answer(command)
+        // An awaited outcome can contain approvals, preferences and terminal consumers.
+        if (result != null && !mayAccessTeleport(command.runtime, authority, registration)) return rejection("forbidden")
+        return result?.let {
+            val answer = TeleportWire.encodeFrame(it)
+            Telemetry.event(
+                "IrohNode", "teleport.answered",
+                "remoteEndpointId" attr remoteEndpointId,
+                "type" attr type,
+                "answer" attr (answer["type"]?.jsonPrimitive?.contentOrNull ?: "none"),
+            )
+            answer.toString()
         }
-        val answer = TeleportWire.encodeFrame(result)
-        Telemetry.event(
-            "IrohNode", "teleport.answered",
-            "remoteEndpointId" attr remoteEndpointId,
-            "type" attr type,
-            "answer" attr (answer["type"]?.jsonPrimitive?.contentOrNull ?: "none"),
-        )
-        return answer.toString()
     }
 
-    private suspend fun mayReturnTeleport(
+    private suspend fun mayAccessTeleport(
         runtime: TeleportRuntimeScope,
         authority: AdminRpcRequestContext,
         registration: ViewerRegistration?,
     ): Boolean {
+        if (!IrohPeerCapabilities.isAgentInScope(authority.authorizedAgentIds, runtime.agentId)) return false
         if (authority.authorizedAgentIds != null && runtime.conversationId != IdFormats.DEFAULT_CONVERSATION_ID) {
             val owner = adminRpcRouter.currentOwnerOf(ModelConversationId(runtime.conversationId))
             if (owner != runtime.agentId) return false

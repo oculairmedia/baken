@@ -42,12 +42,15 @@ class IrohNodeConnectionTeleportTest {
         agentScope: Set<String>? = null,
         router: AdminRpcRouter = AdminRpcRouter(),
         paired: Boolean = true,
+        executor: TeleportExecutor? = null,
     ): IrohNodeConnection {
         val peers = InMemoryPairedPeerStore()
         if (paired) {
             peers.save(PairedPeer(nodeId = PEER, name = PEER, pairedAtMs = 0L, capabilities = capabilities, agentIds = agentScope))
         }
         return IrohNodeConnection(
+            wire = DetachedNodeWire(PEER),
+            teleport = TeleportResponder(executor),
             controller = refusingController(),
             adminRpcRouter = router,
             authentication = IrohConnectionAuthentication(
@@ -120,6 +123,37 @@ class IrohNodeConnectionTeleportTest {
         }
         val owner = connection(setOf(IrohPeerCapabilities.ADMIN_FULL), scope, router = ownedBy("agent-a1")).authenticated()
         assertEquals(TeleportContract.frame(TeleportCase.PROBE_UNSUPPORTED), owner.answer(probe), "the owner's agent may probe")
+    }
+
+    @Test
+    fun evenWithBothAgentsInScopeTheCurrentOwnerMustMatchBeforeAnyTeleportWork() = runTest {
+        val capabilities = setOf(IrohPeerCapabilities.ADMIN_FULL)
+        val agents = setOf("agent-a1", "agent-other")
+        val stale = ownedBy("agent-a1")
+        val original = connection(capabilities, agents, stale).authenticated()
+        assertEquals(TeleportContract.frame(TeleportCase.PROBE_UNSUPPORTED), original.answer(probe))
+        // A new connection shares the router's positive cache even after the host loses the record.
+        stale.conversationOwner = { null }
+        val unexpected = object : TeleportExecutor {
+            override suspend fun outcomeOf(key: TeleportKey) = throw AssertionError("unauthorized replay")
+            override fun activeConversations(scope: TeleportRuntimeScope) = throw AssertionError("unauthorized read")
+            override suspend fun guaranteesFor(scope: TeleportRuntimeScope) = throw AssertionError("unauthorized probe")
+            override suspend fun teleport(request: TeleportRequest) = throw AssertionError("unauthorized transfer")
+            override suspend fun fail(failed: TeleportFailed) = throw AssertionError("unauthorized abort")
+        }
+        for (router in listOf(ownedBy("agent-other"), stale)) {
+            val unbound = connection(capabilities, agents, router).authenticated()
+            val bound = connection(capabilities, agents, router, executor = unexpected).authenticated()
+            for (frame in listOf(probe, request, failed)) {
+                val denial = buildJsonObject {
+                    put("type", "error")
+                    put("request_id", frame.getValue("request_id"))
+                    put("message", "forbidden")
+                }
+                assertEquals(denial, unbound.answer(frame))
+                assertEquals(denial, bound.answer(frame))
+            }
+        }
     }
 
     @Test

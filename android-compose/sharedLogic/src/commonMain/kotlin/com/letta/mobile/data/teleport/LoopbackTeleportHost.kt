@@ -8,13 +8,19 @@ internal interface LoopbackReservation {
     val source: LoopbackSlot
     val target: LoopbackSlot
 
-    /** Nothing has been sent to either process. Drop the reservation without recording an outcome. */
+    /**
+     * Recheck the writer and persist the pending marker for this reservation before any runtime command.
+     * Return only after commit. A failed or uncertain write must throw and leave recovery to [fence].
+     */
+    suspend fun arm()
+
+    /** Only before attempting [arm], drop the reservation without recording an outcome. */
     suspend fun releaseUnstarted()
 
-    /** Commit H-1 with the admitted payload before making the target the active process. */
+    /** Record H-1 with the admitted payload, select the target, then release this reservation. */
     suspend fun promote(ready: TeleportReady, payload: String)
 
-    /** Persist H-2 before opening the input gate on the source again. */
+    /** Record H-2, confirm the source, then release this reservation and reopen its input gate. */
     suspend fun abort(ready: TeleportReady)
 
     /** Leave admission closed until recovery determines the outcome of an uncertain exchange. */

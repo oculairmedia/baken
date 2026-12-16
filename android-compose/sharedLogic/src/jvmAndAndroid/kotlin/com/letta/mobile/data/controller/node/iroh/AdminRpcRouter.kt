@@ -294,33 +294,30 @@ class AdminRpcRouter(
             val owner = when {
                 context.authorizedConversationIds?.contains(conversation) == true -> return@all true
                 conversation == IdFormats.DEFAULT_CONVERSATION_ID -> namedAgent
-                else -> knownOwners[conversation] ?: lookUpOwner(conversation)
+                else -> recordedOwnerOf(ConversationId(conversation))
             }
             if (owner == null) Telemetry.event("AdminRpc", "authz.conversation_owner_unresolved", "method" attr method)
             owner != null && owner in scope
         }
     }
 
-    /** The owner of [conversation] by the host's records (cached, else [conversationOwner]); null when it cannot say. */
-    internal val recordedOwnerOf: suspend (ConversationId) -> String? = { conversation ->
-        knownOwners[conversation.value] ?: lookUpOwner(conversation.value)
-    }
-
-    /** Revalidate the owner after suspending work, even if an earlier request populated the cache. */
-    internal suspend fun currentOwnerOf(conversation: ConversationId): String? = lookUpOwner(conversation.value)
-
-    /** [conversationOwner] within [OWNER_LOOKUP_TIMEOUT_MS]; a failure or timeout answers null (a denial), a hit is kept. */
-    private val lookUpOwner: suspend (String) -> String? = { conversation ->
+    /** Revalidate the host record even on a cache hit. A timeout or lookup failure denies access. */
+    internal val currentOwnerOf: suspend (ConversationId) -> String? = { conversation ->
         try {
-            withTimeoutOrNull(OWNER_LOOKUP_TIMEOUT_MS.milliseconds) { conversationOwner(ConversationId(conversation)) }?.also { owner ->
+            withTimeoutOrNull(OWNER_LOOKUP_TIMEOUT_MS.milliseconds) { conversationOwner(conversation) }?.also { owner ->
                 if (knownOwners.size >= MAX_KNOWN_OWNERS) knownOwners.clear()
-                knownOwners[conversation] = owner
+                knownOwners[conversation.value] = owner
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             null
         }
+    }
+
+    /** Use a cached owner when available, otherwise consult the same bounded host lookup. */
+    internal val recordedOwnerOf: suspend (ConversationId) -> String? = { conversation ->
+        knownOwners[conversation.value] ?: currentOwnerOf(conversation)
     }
 
     /**

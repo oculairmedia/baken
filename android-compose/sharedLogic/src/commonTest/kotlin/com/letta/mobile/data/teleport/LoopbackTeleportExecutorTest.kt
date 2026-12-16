@@ -48,7 +48,7 @@ class LoopbackTeleportExecutorTest {
         host.to.reply("input_accepted", accepted = true)
         assertEquals(host.ready, duplicate.await())
         assertEquals(host.ready, redial.await())
-        assertEquals(listOf("reserve", "promote"), host.events)
+        assertEquals(listOf("reserve", "arm", "promote"), host.events)
         assertEquals(listOf("teleport_request"), host.from.types)
         assertEquals(listOf("runtime_start", "input"), host.to.types)
         val payload = host.to.sent.last().getValue("payload").jsonObject
@@ -121,7 +121,7 @@ class LoopbackTeleportExecutorTest {
         drainAndArm(host)
         host.to.reply("input_accepted", accepted = true)
         assertEquals(host.ready, moving.await())
-        assertEquals(listOf("reserve", "promote"), host.events)
+        assertEquals(listOf("reserve", "arm", "promote"), host.events)
         assertEquals(host.ready, host.outcomes[host.request.key])
     }
 
@@ -138,13 +138,13 @@ class LoopbackTeleportExecutorTest {
         host.from.emit(ack.copy(accepted = false))
         runCurrent()
         assertFalse(result.isCompleted)
-        assertEquals(listOf("reserve"), host.events)
+        assertEquals(listOf("reserve", "arm"), host.events)
 
         host.from.emit(ack)
         val expected = host.refusal("continuation_refused")
         assertEquals(expected, result.await())
         assertEquals(expected, host.outcomes[host.request.key])
-        assertEquals(listOf("reserve", "abort"), host.events)
+        assertEquals(listOf("reserve", "arm", "abort"), host.events)
         assertEquals(listOf("runtime_start", "input"), host.to.types)
         assertNull(host.committedPayload)
     }
@@ -166,7 +166,7 @@ class LoopbackTeleportExecutorTest {
         assertNotEquals(host.failure.requestId, ack.requestId)
         host.from.emit(ack)
         runCurrent()
-        assertEquals(listOf("reserve", "abort"), host.events)
+        assertEquals(listOf("reserve", "arm", "abort"), host.events)
         assertTrue(host.outcomes.isEmpty())
         assertFalse(failing.isCompleted)
         assertFalse(moving.isCompleted)
@@ -200,7 +200,7 @@ class LoopbackTeleportExecutorTest {
         host.from.emit(resume)
         assertEquals(host.refusal("teleport_failed"), moving.await())
         assertEquals(resume.copy(requestId = requireNotNull(host.failure.requestId)), failed.await())
-        assertEquals(listOf("reserve", "abort"), host.events)
+        assertEquals(listOf("reserve", "arm", "abort"), host.events)
     }
 
     @Test
@@ -219,7 +219,7 @@ class LoopbackTeleportExecutorTest {
         assertFalse("request_id" in host.from.sent.last())
         assertEquals(JsonPrimitive("quiesce_timeout"), host.from.sent.last()["error"])
         assertEquals(expected, host.outcomes[host.request.key])
-        assertEquals(listOf("reserve", "abort"), host.events)
+        assertEquals(listOf("reserve", "arm", "abort"), host.events)
         assertTrue(host.to.sent.isEmpty())
     }
 
@@ -235,7 +235,66 @@ class LoopbackTeleportExecutorTest {
         assertFailsWith<TimeoutCancellationException> { result.await() }
         assertEquals(listOf("runtime_start", "input"), host.to.types)
         assertEquals(listOf("teleport_request"), host.from.types)
-        assertEquals(listOf("reserve", "fence"), host.events)
+        assertEquals(listOf("reserve", "arm", "fence"), host.events)
+        assertTrue(host.outcomes.isEmpty())
+    }
+
+    @Test
+    fun neitherProcessGetsACommandUntilTheReservedMarkerIsDurable() = runTest {
+        val host = LoopbackFixture()
+        val marker = CompletableDeferred<Unit>()
+        host.armPermit = marker
+        val peer = TeleportResponder(LoopbackTeleportExecutor(backgroundScope, host))
+        val client = async { peer.answer(host.request) }
+        runCurrent()
+        assertEquals(listOf("reserve", "arm"), host.events)
+        client.cancelAndJoin()
+        val retry = async { peer.answer(host.request.copy(requestId = "redial")) }
+        runCurrent()
+        assertFalse(retry.isCompleted)
+        assertTrue(host.from.sent.isEmpty() && host.to.sent.isEmpty())
+        assertTrue(host.outcomes.isEmpty())
+
+        marker.complete(Unit)
+        drainAndArm(host)
+        host.to.reply("input_accepted", accepted = true)
+        assertEquals(host.ready, retry.await())
+        assertEquals(listOf("reserve", "arm", "promote"), host.events)
+        assertEquals(host.ready, host.outcomes[host.request.key])
+    }
+
+    @Test
+    fun failedMarkerWriteFencesWithoutSendingOrReleasing() = runTest {
+        val host = LoopbackFixture()
+        val marker = CompletableDeferred<Unit>()
+        host.armPermit = marker
+        val peer = TeleportResponder(LoopbackTeleportExecutor(backgroundScope, host))
+        val waiting = async { assertFailsWith<IllegalStateException> { peer.answer(host.request) } }
+        runCurrent()
+        assertEquals(listOf("reserve", "arm"), host.events)
+        marker.completeExceptionally(IllegalStateException("marker write failed"))
+
+        assertEquals("marker write failed", waiting.await().message)
+        assertEquals(listOf("reserve", "arm", "fence"), host.events)
+        assertTrue(host.from.sent.isEmpty() && host.to.sent.isEmpty())
+        assertTrue(host.outcomes.isEmpty())
+    }
+
+    @Test
+    fun cancelledMarkerAcknowledgementLeavesTheReservationFenced() = runTest {
+        val host = LoopbackFixture()
+        val marker = CompletableDeferred<Unit>()
+        host.armPermit = marker
+        val peer = TeleportResponder(LoopbackTeleportExecutor(backgroundScope, host))
+        val waiting = async { peer.answer(host.request) }
+        runCurrent()
+        assertEquals(listOf("reserve", "arm"), host.events)
+        marker.cancel()
+        waiting.join()
+
+        assertTrue(waiting.isCancelled)
+        assertEquals(listOf("reserve", "arm", "fence"), host.events)
+        assertTrue(host.from.sent.isEmpty() && host.to.sent.isEmpty())
         assertTrue(host.outcomes.isEmpty())
     }
 
@@ -295,6 +354,7 @@ private class LoopbackFixture(
     override val target = to.slot
     val events = mutableListOf<String>()
     var committedPayload: String? = null
+    var armPermit: CompletableDeferred<Unit>? = null
     var abortPermit: CompletableDeferred<Unit>? = null
 
     var sibling: CompletableDeferred<Unit>? = null
@@ -319,7 +379,7 @@ private class LoopbackFixture(
 
     suspend fun finishAcceptedTurn() {
         assertEquals(listOf("teleport_request"), from.types)
-        assertEquals(listOf("reserve"), events)
+        assertEquals(listOf("reserve", "arm"), events)
         assertTrue(to.sent.isEmpty())
         from.emit(acceptedTurns.removeAt(0))
     }
@@ -335,6 +395,13 @@ private class LoopbackFixture(
     }
 
     fun refusal(reason: String) = TeleportReady(JsonObject(emptyMap()), request.teleportId, held, false, false, error = reason)
+
+    override suspend fun arm() {
+        assertEquals(listOf("reserve"), events)
+        assertTrue(from.sent.isEmpty() && to.sent.isEmpty())
+        events += "arm"
+        armPermit?.await()
+    }
 
     override suspend fun releaseUnstarted() {
         events += "release"
