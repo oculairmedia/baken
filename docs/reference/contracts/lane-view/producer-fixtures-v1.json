@@ -1,0 +1,44 @@
+{
+  "status": "sanitized examples; current observations and proposed contract cases are distinguished",
+  "sourceRevision": "c8abd4e",
+  "correlationContract": {"status": "field naming agreed; arrival/replay contract not frozen", "optionalStringKeys": ["bead", "step", "moleculeRun", "appServerRun", "lease"], "unknown": "omit", "runAlias": "forbidden", "retry": "recipient, body, msgId and correlation immutable; later discovered IDs do not alter pending send", "authority": "references only; never authorization or provenance"},
+  "scope": {"backend": "backend-fixture", "peer": "paired-vibesync-peer", "destinationAgent": "agent-pm-fixture"},
+  "currentWake": {
+    "observedShape": true,
+    "request": {"type": "input", "runtime": {"agent_id": "agent-pm-fixture", "conversation_id": "conv-home-fixture"}, "payload": {"kind": "create_message", "messages": [{"role": "user", "content": "[vibesync wake] reason=backstop detail=no wake for 480 min wakeId=wake-fixture-1", "client_message_id": "wake-fixture-1"}]}},
+    "acceptance": {"type": "input_accepted", "accepted": true, "disposition": "queued"},
+    "laterHistoryShape": {"message_type": "user_message", "id": "ui-msg-fixture-1", "otid": "wake-fixture-1"},
+    "applicationDelivery": "later message.list readback verified in the old live test; no rendered arrival assertion",
+    "correlation": null,
+    "warning": "This direct-input producer bypasses A2A lane policy and must be migrated; not a compliant inbox fixture."
+  },
+  "proposedInboxSend": {
+    "implementedByVibesync": false,
+    "request": {"to": "agent-pm-fixture", "body": "[vibesync wake] reason=stall detail=step needs attention", "correlation": {"bead": "project-task-1", "moleculeRun": "mol-fixture-1"}},
+    "lane": "omitted means inbox",
+    "conversation_id": "omitted; receiver resolves inbox",
+    "identity": "sender agent claim must be bound to authenticated peer authority by receiver; paired peer possession alone is not home-owner authority",
+    "outcomes": ["transport receipt only", "application queued/accepted", "persisted inbox message with authoritative message identity", "rendered activity", "agent handled"],
+    "note": "Outcome spellings and durable arrival identity must be frozen with mr49w; these labels are not a new wire schema."
+  },
+  "relationships": {
+    "bead": "project-task-1",
+    "moleculeRoot": "mol-fixture-1",
+    "stepBead": "mol-fixture-1-reviewer",
+    "step": "reviewer",
+    "attempt": 1,
+    "workConversation": "conv-work-fixture",
+    "agentTurnRun": "appserver-run-fixture-1",
+    "lease": null,
+    "wrapperRecordedRun": null,
+    "authority": "bead/root/step in Beads; conversation and agent-turn run in appserver; wrapper run.record and lease.upsert not yet wired",
+    "warning": "molecule root ID and appserver turn run_id are different namespaces; correlation is a claim, not authorization or provenance"
+  },
+  "jointAcceptanceCases": [
+    {"case": "busy-home", "precondition": "real active human turn on tagged home", "send": "real migrated vibesync producer with lane omitted", "assert": ["inbox receives and persists message", "rendered activity changes in existing view", "home timeline and active turn unchanged"]},
+    {"case": "repeat-and-reconnect", "precondition": "same logical send identity and same payload", "assert": ["same inbox message identity", "no second rendered activity item", "history/reload agrees"], "gap": "stable caller-controlled identity across process restart not exposed by current send schema; must resolve before claiming exactly-once"},
+    {"case": "explicit-home", "target": "conv-home-fixture", "expectedDrop": "home_lane_forbidden"},
+    {"case": "explicit-work", "target": "conv-work-fixture", "expectedDrop": "target_is_work_lane"},
+    {"case": "verified-forward", "expected": "unknown provenance unless host-authorized durable source reference verifies; never infer from text, otid, or client ID"}
+  ]
+}

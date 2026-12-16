@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "domain": {
+    "agents": ["agent-main", "agent-other"],
+    "beads": ["bead-1"],
+    "runs": ["run-1"],
+    "documents": ["doc-1"],
+    "anchor": {"agent": "agent-main", "conversation": "conv-home"},
+    "messages": {"conv-home": ["home-msg-1"], "conv-inbox": ["msg-1", "msg-2", "msg-3"], "conv-work": []},
+    "conversations": {
+      "conv-home": {"agent": "agent-main", "purpose": "home", "activity": {"unread": 0, "read_through": "home-msg-1"}, "relationships": {"beads": [], "runs": [], "documents": []}},
+      "conv-inbox": {"agent": "agent-main", "purpose": "inbox", "activity": {"unread": 2, "read_through": "msg-1"}, "relationships": {"beads": [], "runs": [], "documents": []}},
+      "conv-work": {"agent": "agent-main", "purpose": "work", "activity": {"unread": 0, "read_through": null}, "relationships": {"beads": ["bead-1"], "runs": ["run-1"], "documents": ["doc-1"]}}
+    },
+    "routing": [
+      {"agent": "agent-main", "conversation": "conv-inbox", "lane": "home", "decision": "deliver"},
+      {"agent": "agent-main", "conversation": "conv-work", "lane": "inbox", "decision": "target_is_work_lane"}
+    ],
+    "correlation": {"bead": "bead-1", "run": "run-1"},
+    "forward_provenance": "unknown"
+  },
+  "views": {
+    "shell": {"agent": "agent-main", "conversation": "conv-work", "readable": true},
+    "canvas": {"agent": "agent-main", "conversation": "conv-work", "readable": true},
+    "inbox": {"agent": "agent-main", "conversation": "conv-inbox", "readable": true}
+  },
+  "selections": ["shell", "canvas", null, "inbox", "shell"]
+}
