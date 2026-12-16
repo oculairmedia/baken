@@ -49,6 +49,13 @@ internal class IrohWasmBridge private constructor(
         callSendControl(session.js, frame.js).await<JsAny?>()
     }
 
+    fun beginSibling(target: String): IrohWasmBridge? =
+        irohBeginSibling(session.js, target.toJsString())?.let { IrohWasmBridge(IrohSessionHandle(it)) }
+
+    suspend fun awaitSibling() {
+        rejectedAsState("Could not open the selected host") { irohAwaitSibling(session.js).await<JsAny?>() }
+    }
+
     fun pollControl(): IrohWireFrame? = IrohWireFrame.of(callPollControl(session.js))
 
     fun pollStream(): IrohWireFrame? = IrohWireFrame.of(callPollStream(session.js))
@@ -109,41 +116,32 @@ private suspend fun <T> rejectedAsState(what: String, block: suspend () -> T): T
     throw IllegalStateException("$what: ${failure.displayMessage("unknown error")}", failure)
 }
 
-private fun callConnect(ticket: JsString, secret: JsString?): kotlin.js.Promise<JsNumber> =
-    js("window.irohConnect(ticket, secret)")
+private external fun irohBeginSibling(session: JsNumber, target: JsString): JsNumber?
+private external fun irohAwaitSibling(session: JsNumber): kotlin.js.Promise<JsAny?>
+
+private fun callConnect(ticket: JsString, secret: JsString?): kotlin.js.Promise<JsNumber> = js("window.irohConnect(ticket, secret)")
 
 private fun callSendControl(session: JsNumber, payload: JsString): kotlin.js.Promise<JsAny?> =
     js("window.irohSendControl(session, payload)")
 
-private fun callPollControl(session: JsNumber): JsString? =
-    js("window.irohPollControl(session)")
+private fun callPollControl(session: JsNumber): JsString? = js("window.irohPollControl(session)")
 
-private fun callPollStream(session: JsNumber): JsString? =
-    js("window.irohPollStream(session)")
+private fun callPollStream(session: JsNumber): JsString? = js("window.irohPollStream(session)")
 
-private fun callSessionState(session: JsNumber): JsString =
-    js("window.irohSessionState(session)")
+private fun callSessionState(session: JsNumber): JsString = js("window.irohSessionState(session)")
 
-private fun callSessionError(session: JsNumber): JsString? =
-    js("window.irohSessionError(session)")
+private fun callSessionError(session: JsNumber): JsString? = js("window.irohSessionError(session)")
 
-private fun callClose(session: JsNumber): kotlin.js.Promise<JsAny?> =
-    js("window.irohClose(session)")
+private fun callClose(session: JsNumber): kotlin.js.Promise<JsAny?> = js("window.irohClose(session)")
 
-private fun callOpenCanvasRelay(session: JsNumber): kotlin.js.Promise<JsNumber> =
-    js("window.irohOpenCanvasRelay(session)")
+private fun callOpenCanvasRelay(session: JsNumber): kotlin.js.Promise<JsNumber> = js("window.irohOpenCanvasRelay(session)")
 
-private fun callRelaySend(relay: JsNumber, payload: JsString): kotlin.js.Promise<JsAny?> =
-    js("window.irohRelaySend(relay, payload)")
+private fun callRelaySend(relay: JsNumber, payload: JsString): kotlin.js.Promise<JsAny?> = js("window.irohRelaySend(relay, payload)")
 
-private fun callRelayPoll(relay: JsNumber): JsString? =
-    js("window.irohRelayPoll(relay)")
+private fun callRelayPoll(relay: JsNumber): JsString? = js("window.irohRelayPoll(relay)")
 
-private fun callRelayState(relay: JsNumber): JsString =
-    js("window.irohRelayState(relay)")
+private fun callRelayState(relay: JsNumber): JsString = js("window.irohRelayState(relay)")
 
-private fun callRelayError(relay: JsNumber): JsString? =
-    js("window.irohRelayError(relay)")
+private fun callRelayError(relay: JsNumber): JsString? = js("window.irohRelayError(relay)")
 
-private fun callRelayClose(relay: JsNumber): kotlin.js.Promise<JsAny?> =
-    js("window.irohRelayClose(relay)")
+private fun callRelayClose(relay: JsNumber): kotlin.js.Promise<JsAny?> = js("window.irohRelayClose(relay)")
