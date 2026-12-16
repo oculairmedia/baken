@@ -97,7 +97,8 @@ class MemoryGraphViewportState internal constructor(
             (size.width - insets.left - insets.right).coerceAtLeast(1f),
             (size.height - insets.top - insets.bottom).coerceAtLeast(1f),
         )
-        val padding = if (compact) compactFitPaddingPx else fitPaddingPx
+        // A short split pane needs room for the graph itself, not two full label gutters.
+        val padding = minOf(if (compact) compactFitPaddingPx else fitPaddingPx, minOf(open.width, open.height) / 8f)
         return MemoryGraphViewport.fit(bounds, open, padding, limits).panBy(insets.left, insets.top)
     }
 

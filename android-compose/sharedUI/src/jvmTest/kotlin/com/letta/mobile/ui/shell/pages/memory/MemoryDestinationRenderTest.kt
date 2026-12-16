@@ -101,9 +101,15 @@ class MemoryDestinationRenderTest {
         }
     }
 
-    private fun render(name: String, width: Int, view: MemoryWorkspaceView, memory: MemoryPageState) =
-        runDesktopComposeUiTest(width = width, height = HEIGHT) {
-            val touch = width <= BELOW
+    @Test
+    fun shortPointerPaneShowsGraphWithoutSelection() {
+        val memory = graph.pageState(MemoryGraphRenderTest.HUMAN_BLOCK).copy(selection = null)
+        render("memory-535-short.png", 535, MemoryWorkspaceView.Blocks, memory, height = 306)
+    }
+
+    private fun render(name: String, width: Int, view: MemoryWorkspaceView, memory: MemoryPageState, height: Int = HEIGHT) =
+        runDesktopComposeUiTest(width = width, height = height) {
+            val touch = width <= BELOW && height == HEIGHT
             val binding = MemoryWorkspaceBinding(
                 memory = memory,
                 memoryActions = graph.actions(),
@@ -127,7 +133,16 @@ class MemoryDestinationRenderTest {
             mainClock.advanceTimeBy(MemoryGraphRenderTest.BLOOM_SETTLE_MILLIS)
             waitForIdle()
             val out = File("build/memory-destination-render").apply { mkdirs() }.resolve(name)
-            ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", out)
+            val image = onRoot().captureToImage().toAwtImage()
+            ImageIO.write(image, "png", out)
+            if (height == 306) {
+                val colors = image.getRGB(40, 190, 440, 110, null, 0, 440)
+                assertTrue(colors.count { pixel ->
+                    val red = pixel shr 16 and 255
+                    val blue = pixel and 255
+                    kotlin.math.abs(red - blue) > 60
+                } > 30, "Expected colored graph nodes below the filters")
+            }
             assertTrue(out.length() > 0)
         }
 
