@@ -44,15 +44,8 @@ object DesktopNodeClaim {
      */
     @Throws(IOException::class)
     fun directory(backend: File): Path = try {
-        if (backend.path.isBlank()) throw unavailable()
-        val path = backend.toPath()
-        if (!Files.isDirectory(path)) Files.createDirectories(path)
-        val directory = path.toRealPath().resolve(".baken-desktop")
-        try {
-            Files.createDirectory(directory, *permissions(directory, "rwx------"))
-        } catch (_: FileAlreadyExistsException) {
-            // Another process may have created it. Validate it just like an existing directory.
-        }
+        val directory = resolveDirectory(backend)
+        createPrivateDirectory(directory)
         validate(directory)
         directory
     } catch (_: IOException) {
@@ -67,20 +60,40 @@ object DesktopNodeClaim {
 
     private fun unavailable() = IOException("Desktop instance storage is unavailable")
 
-    private fun permissions(path: Path, mode: String): Array<FileAttribute<*>> =
+    private fun resolveDirectory(backend: File): Path {
+        if (backend.path.isBlank()) throw unavailable()
+        val path = backend.toPath()
+        if (!Files.isDirectory(path)) Files.createDirectories(path)
+        return path.toRealPath().resolve(".baken-desktop")
+    }
+
+    private fun createPrivateDirectory(directory: Path) {
+        try {
+            val mode = permissions(directory, "rwx------")
+            if (mode == null) Files.createDirectory(directory) else Files.createDirectory(directory, mode)
+        } catch (_: FileAlreadyExistsException) {
+            // Another process may have created it. Validate it just like an existing directory.
+        }
+    }
+
+    private fun permissions(path: Path, mode: String): FileAttribute<*>? =
         if ("posix" in path.fileSystem.supportedFileAttributeViews()) {
-            arrayOf(PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(mode)))
+            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(mode))
         } else {
-            emptyArray()
+            null
         }
 
     private fun validate(directory: Path) {
         val attrs = Files.readAttributes(directory, BasicFileAttributes::class.java, NOFOLLOW_LINKS)
-        if (!attrs.isDirectory || attrs.isOther || directory.toRealPath() != directory) throw unavailable()
-        if ("posix" in directory.fileSystem.supportedFileAttributeViews()) {
-            val mode = Files.getPosixFilePermissions(directory, NOFOLLOW_LINKS)
-            if (mode != PosixFilePermissions.fromString("rwx------")) throw unavailable()
-        }
+        if (!attrs.isDirectory || attrs.isOther) throw unavailable()
+        if (directory.toRealPath() != directory) throw unavailable()
+        validateDirectoryMode(directory)
+    }
+
+    private fun validateDirectoryMode(directory: Path) {
+        if ("posix" !in directory.fileSystem.supportedFileAttributeViews()) return
+        val mode = Files.getPosixFilePermissions(directory, NOFOLLOW_LINKS)
+        if (mode != PosixFilePermissions.fromString("rwx------")) throw unavailable()
     }
 
     /** Each live file lock keeps its channel open until process exit. */
@@ -119,30 +132,41 @@ object DesktopNodeClaim {
     private fun identity(path: Path): BasicFileAttributes? = try {
         val attrs = Files.readAttributes(path, BasicFileAttributes::class.java, NOFOLLOW_LINKS)
         if (!attrs.isRegularFile || attrs.isOther) throw unavailable()
-        // A hard link from another backend would let closing its descriptor unlock this one.
-        if ("unix" in path.fileSystem.supportedFileAttributeViews() &&
-            Files.getAttribute(path, "unix:nlink", NOFOLLOW_LINKS) != 1
-        ) throw unavailable()
+        validateLinkCount(path)
         attrs
     } catch (_: NoSuchFileException) {
         null
     }
 
+    // A hard link from another backend would let closing its descriptor unlock this one.
+    private fun validateLinkCount(path: Path) {
+        if ("unix" !in path.fileSystem.supportedFileAttributeViews()) return
+        if (Files.getAttribute(path, "unix:nlink", NOFOLLOW_LINKS) != 1) throw unavailable()
+    }
+
     private fun open(path: Path): FileChannel {
         val options = setOf<OpenOption>(CREATE, WRITE, NOFOLLOW_LINKS)
-        val attributes = permissions(path, "rw-------")
+        val mode = permissions(path, "rw-------")
         // Where supported, open each child relative to a directory handle to avoid following
         // a substituted directory link between validation and the final open.
         Files.newDirectoryStream(path.parent.parent).use { root ->
-            if (root is SecureDirectoryStream<Path>) {
-                root.newDirectoryStream(path.parent.fileName, NOFOLLOW_LINKS).use { directory ->
-                    val channel = directory.newByteChannel(path.fileName, options, *attributes)
-                    if (channel is FileChannel) return channel
-                    channel.close()
-                    throw unavailable()
-                }
+            if (root !is SecureDirectoryStream<Path>) {
+                return if (mode == null) FileChannel.open(path, options) else FileChannel.open(path, options, mode)
             }
-            return FileChannel.open(path, options, *attributes)
+            return root.newDirectoryStream(path.parent.fileName, NOFOLLOW_LINKS).use { directory ->
+                directory.openLock(path.fileName, options, mode)
+            }
         }
+    }
+
+    private fun SecureDirectoryStream<Path>.openLock(
+        name: Path,
+        options: Set<OpenOption>,
+        mode: FileAttribute<*>?,
+    ): FileChannel {
+        val channel = if (mode == null) newByteChannel(name, options) else newByteChannel(name, options, mode)
+        if (channel is FileChannel) return channel
+        channel.close()
+        throw unavailable()
     }
 }

@@ -123,20 +123,16 @@ class EmbeddedNodeHost(
     private suspend fun generation(): InProcessNodeCarrier {
         while (true) {
             currentCoroutineContext().ensureActive()
-            val selected = synchronized(lifecycle) {
-                if (closed || !scope.isActive) throw unreachable("the embedded node has stopped")
-                current ?: Generation().also {
-                    current = it
-                    it.trackCompletion()
-                }
-            }
-            if (selected.stopping) {
-                selected.finished.await()
-            } else {
-                selected.job.start()
-                val carrier = selected.ready.await()
-                if (!selected.stopping && selected.job.isActive) return carrier
-            }
+            val carrier = selectGeneration().awaitCarrier()
+            if (carrier != null) return carrier
+        }
+    }
+
+    private fun selectGeneration(): Generation = synchronized(lifecycle) {
+        if (closed || !scope.isActive) throw unreachable("the embedded node has stopped")
+        current ?: Generation().also {
+            current = it
+            it.trackCompletion()
         }
     }
 
@@ -151,6 +147,17 @@ class EmbeddedNodeHost(
                 if (failure is CancellationException || ready.isCompleted) throw failure
                 startupFailure = failure
             }
+        }
+
+        // A stopping generation must release its stores before the caller selects a replacement.
+        suspend fun awaitCarrier(): InProcessNodeCarrier? {
+            if (stopping) {
+                finished.await()
+                return null
+            }
+            job.start()
+            val carrier = ready.await()
+            return if (!stopping && job.isActive) carrier else null
         }
 
         fun trackCompletion() {
