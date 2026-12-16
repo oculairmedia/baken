@@ -1,14 +1,18 @@
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use core_log::Pos;
-use core_log::payload::Payload;
+use core_log::payload::{ManifestEntry, Payload, Reason, RefEntry};
 use core_placement::pipeline::PrepareRefusal;
 use core_projection::materialize::install;
 use core_projection::{
-    Gitoxide, Materialized, Materializer, Mismatch, NodeGitConfig, ProjectionError,
+    GitBackend, Gitoxide, Head, Materialized, Materializer, Mismatch, NodeGitConfig,
+    ProjectionError, layout,
 };
 use core_store::{LogId, Store};
+use sha2::{Digest, Sha256};
 
+use super::install_intent::PendingInstall;
 use crate::backend_lease::BackendJobs;
 use crate::node::{Inner, NodeError};
 
@@ -38,6 +42,7 @@ pub(super) fn stage_checkpoint<S: Store + 'static>(
     // A blocked file cannot appear in the folded manifest. Recheck the separate findings
     // carried by the quiesce checkpoint and the target's current ownership before verification.
     let refusal = if expected.h1_violations.is_empty() {
+        check_destinations(&inner.config.backend_dir, &materialized)?;
         let paths = materialized.install_conflicts(staging, &inner.config.backend_dir)?;
         (!paths.is_empty()).then_some(PrepareRefusal::PathConflicts(paths))
     } else {
@@ -50,25 +55,146 @@ pub(super) fn stage_checkpoint<S: Store + 'static>(
     }))
 }
 
-pub(super) fn install_canonical_stage<S: Store + 'static>(
+/// Reuse a verified move stage while the target is live. A restart or failover always
+/// rebuilds from the complete canonical payloads for the still-pending open.
+pub(super) fn install_pending<S: Store + 'static>(
     inner: &Inner<S>,
     log_id: LogId,
     staging: &Path,
-) -> Result<(), NodeError> {
-    clear_staging(staging)?;
-    let line = inner.canonical(log_id, None)?;
-    let materialized = materialize_line(&line, staging, inner.hooks_dir()?)?;
-    install_stage(staging, &inner.config.backend_dir, &materialized)?;
+    prepared: Option<Materialized>,
+) -> Result<bool, NodeError> {
+    let Some(intent) = PendingInstall::read(inner, log_id)? else {
+        return Ok(false);
+    };
+    // Rebuild Git worktrees from signed data. A local edit could leave HEAD and every ref unchanged.
+    let materialized = if let Some(checked) = prepared.filter(|stage| stage.repos.is_empty()) {
+        verify_files(staging, &checked)?;
+        checked
+    } else {
+        clear_staging(staging)?;
+        materialize_line(&intent.line, staging, inner.hooks_dir()?)?
+    };
+    verify_move(&intent.line, &materialized)?;
+    let backend = &inner.config.backend_dir;
+    check_destinations(backend, &materialized)?;
+    intent.before_install(inner, log_id)?;
+    install(staging, backend, &materialized)?;
+    verify_files(backend, &materialized)?;
+    remove_staging_dir(staging).map_err(|error| ProjectionError::Io(error.to_string()))?;
+    intent.finish(inner, log_id)?;
+    Ok(true)
+}
+
+fn verify_move(line: &[(Pos, Payload)], materialized: &Materialized) -> Result<(), NodeError> {
+    if matches!(line.last(), Some((_, Payload::EpochOpen(open))) if open.reason == Reason::Failover)
+    {
+        // A failover can include new data after the last checkpoint.
+        return Ok(());
+    }
+    let [
+        ..,
+        (_, Payload::EpochSeal(seal)),
+        (_, Payload::EpochOpen(_)),
+    ] = line
+    else {
+        return Err(NodeError::Refused("move seal missing".into()));
+    };
+    let Some((_, Payload::Checkpoint(checkpoint))) =
+        line.iter().find(|(pos, _)| *pos == seal.checkpoint)
+    else {
+        return Err(NodeError::Refused("sealed checkpoint missing".into()));
+    };
+    materialized
+        .verify(checkpoint)
+        .map_err(|_| NodeError::Refused("sealed checkpoint mismatch".into()))
+}
+
+fn reject_link(path: &Path) -> Result<(), ProjectionError> {
+    match path.symlink_metadata() {
+        Ok(metadata) if metadata.is_symlink() => {
+            Err(ProjectionError::Io("linked install path".into()))
+        }
+        Ok(_) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(ProjectionError::Io(error.to_string())),
+    }
+}
+
+fn checked_path(root: &Path, relative: &str) -> Result<PathBuf, ProjectionError> {
+    if !core_log::allowlist::is_well_formed(relative) || relative.contains(':') {
+        return Err(ProjectionError::Io("invalid install path".into()));
+    }
+    let mut path = root.to_owned();
+    reject_link(root)?;
+    for component in relative.split('/') {
+        path.push(component);
+        reject_link(&path)?;
+    }
+    Ok(path)
+}
+
+fn check_destinations(root: &Path, expected: &Materialized) -> Result<(), ProjectionError> {
+    for entry in &expected.manifest {
+        checked_path(root, &entry.path)?;
+        if let Some(dir) = layout::conversation_dir(&entry.path) {
+            checked_path(root, &format!("conversations/{dir}/conversation.json"))?;
+        }
+    }
+    for repo in &expected.repos {
+        checked_path(root, &format!("{repo}/.git"))?;
+    }
     Ok(())
 }
 
-pub(super) fn install_stage(
-    staging: &Path,
-    backend: &Path,
-    materialized: &Materialized,
-) -> Result<(), ProjectionError> {
-    install(staging, backend, materialized)?;
-    let _ = std::fs::remove_dir_all(staging);
+fn matches_file(path: &Path, entry: &ManifestEntry) -> std::io::Result<bool> {
+    let metadata = path.symlink_metadata()?;
+    if !metadata.is_file() || metadata.len() != entry.len {
+        return Ok(false);
+    }
+    let mut file = std::fs::File::open(path)?.take(entry.len.saturating_add(1));
+    let mut digest = Sha256::new();
+    let mut buffer = [0; 8 * 1024];
+    loop {
+        let count = file.read(&mut buffer)?;
+        if count == 0 {
+            let actual: [u8; 32] = digest.finalize().into();
+            return Ok(actual == entry.sha256);
+        }
+        digest.update(&buffer[..count]);
+    }
+}
+
+/// Read back only this installation's paths and repositories. The backend may also
+/// contain unrelated agents and private node-local files.
+fn verify_files(root: &Path, expected: &Materialized) -> Result<(), ProjectionError> {
+    for entry in &expected.manifest {
+        let path = checked_path(root, &entry.path)?;
+        if !matches_file(&path, entry).map_err(|error| ProjectionError::Io(error.to_string()))? {
+            return Err(ProjectionError::Io("installed file mismatch".into()));
+        }
+    }
+    verify_repositories(root, expected)
+}
+
+fn verify_repositories(root: &Path, expected: &Materialized) -> Result<(), ProjectionError> {
+    let mut refs = Vec::new();
+    for repo in &expected.repos {
+        let dir = checked_path(root, repo)?;
+        reject_link(&dir.join(".git"))?;
+        let mut disk = Gitoxide.refs(&dir)?;
+        if let Some(Head::Detached(oid)) = disk.head {
+            disk.refs.push(("HEAD".into(), oid));
+        }
+        refs.extend(disk.refs.into_iter().map(|(name, oid)| RefEntry {
+            repo: repo.clone(),
+            name,
+            oid,
+        }));
+    }
+    refs.sort();
+    if refs != expected.refs {
+        return Err(ProjectionError::Io("installed refs mismatch".into()));
+    }
     Ok(())
 }
 
@@ -88,6 +214,10 @@ pub(super) fn ensure_dir(dir: &Path) -> std::io::Result<()> {
 }
 
 fn clear_staging(staging: &Path) -> Result<(), NodeError> {
+    if let Some(parent) = staging.parent() {
+        reject_link(parent)?;
+    }
+    reject_link(staging)?;
     if staging.exists() {
         std::fs::remove_dir_all(staging).map_err(|error| NodeError::Refused(error.to_string()))?;
     }

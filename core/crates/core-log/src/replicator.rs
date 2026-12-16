@@ -44,6 +44,14 @@ pub struct SessionConfig {
 /// Something the node acts on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SessionEvent {
+    /// A valid hello matched our digest, or the final inventory frame arrived.
+    /// This is an observation for startup probes, never authority to update placement.
+    Inventory {
+        /// The identity advertised in hello, to check against the authenticated connection.
+        peer: NodeId,
+        /// Empty for equal digests and for a peer with an empty store.
+        logs: Vec<AgentHave>,
+    },
     /// New entries were stored: relay them to the node's other sessions.
     Stored {
         /// The log.
@@ -104,6 +112,7 @@ struct Sent {
 #[derive(Debug)]
 pub struct Session {
     config: SessionConfig,
+    sent_digest: Option<[u8; 32]>,
     peer: Option<Hello>,
     peer_have: Vec<AgentHave>,
     control: VecDeque<Message>,
@@ -130,6 +139,7 @@ impl Session {
     pub fn new(config: SessionConfig) -> Self {
         Self {
             config,
+            sent_digest: None,
             peer: None,
             peer_have: Vec::new(),
             control: VecDeque::new(),
@@ -188,13 +198,15 @@ impl Session {
         store: &S,
         now_ms: u64,
     ) -> Result<(), StoreError> {
+        let log_digest = digest(store)?;
+        self.sent_digest = Some(log_digest);
         self.last_sent_ms = now_ms;
         self.control.push_back(Message::Hello(Hello {
             version: VERSION,
             node_id: self.config.node_id,
             constellation_id: self.config.constellation_id,
             member_heads: self.config.member_heads.clone(),
-            log_digest: digest(store)?,
+            log_digest,
             mode: self.config.mode,
             store_format: self.config.store_format,
         }));
@@ -220,7 +232,15 @@ impl Session {
             Message::Have { agents, last } => {
                 self.peer_have.extend(agents);
                 if last {
-                    self.plan_wants(store)?;
+                    let logs = self.plan_wants(store)?;
+                    if let Some(hello) = &self.peer
+                        && hello.version == VERSION
+                    {
+                        events.push(SessionEvent::Inventory {
+                            peer: hello.node_id,
+                            logs,
+                        });
+                    }
                 }
             }
             Message::Want {
@@ -281,42 +301,60 @@ impl Session {
         if ours != hello.member_heads {
             events.push(SessionEvent::MembershipDiffers);
         }
-        let same = hello.log_digest == digest(store)?;
+        // Both peers must decide from the same pair of greetings. A parallel stream
+        // can catch us up after we send ours, while the peer still expects Have.
+        let same = self.sent_digest == Some(hello.log_digest);
+        let send_inventory = !same || digest(store)? != hello.log_digest;
+        if same && hello.version == VERSION {
+            events.push(SessionEvent::Inventory {
+                peer: hello.node_id,
+                logs: Vec::new(),
+            });
+        }
         self.peer = Some(hello);
         if same {
-            // Identical logs: subscribe to the live tail of every log, no catch-up.
+            // Matching greetings establish the subscription even if the local store
+            // has since advanced and we must also advertise a newer inventory.
             for log_id in store.logs()? {
                 if let Some(want) = live_want(store, log_id)? {
                     self.control.push_back(want);
                 }
             }
-        } else {
-            let haves = agent_haves(store)?;
-            if haves.is_empty() {
-                self.control.push_back(Message::Have {
-                    agents: Vec::new(),
-                    last: true,
-                });
-            }
-            let chunks: Vec<&[AgentHave]> = haves.chunks(MAX_HAVE_PER_FRAME).collect();
-            for (index, chunk) in chunks.iter().enumerate() {
-                self.control.push_back(Message::Have {
-                    agents: chunk.to_vec(),
-                    last: index + 1 == chunks.len(),
-                });
-            }
+        }
+        if send_inventory {
+            self.queue_inventory(&agent_haves(store)?);
         }
         Ok(())
+    }
+
+    fn queue_inventory(&mut self, haves: &[AgentHave]) {
+        if haves.is_empty() {
+            self.control.push_back(Message::Have {
+                agents: Vec::new(),
+                last: true,
+            });
+        }
+        let chunks: Vec<&[AgentHave]> = haves.chunks(MAX_HAVE_PER_FRAME).collect();
+        for (index, chunk) in chunks.iter().enumerate() {
+            self.control.push_back(Message::Have {
+                agents: chunk.to_vec(),
+                last: index + 1 == chunks.len(),
+            });
+        }
     }
 
     /// Step 4: wants for everything the peer has that this side lacks; unknown segments first
     /// (fencing information travels first), then gaps in known segments. The last want of each log
     /// subscribes to its live tail.
-    fn plan_wants<S: LogStore + ?Sized>(&mut self, store: &S) -> Result<(), StoreError> {
+    fn plan_wants<S: LogStore + ?Sized>(
+        &mut self,
+        store: &S,
+    ) -> Result<Vec<AgentHave>, StoreError> {
         let mut unknown = Vec::new();
         let mut gaps = Vec::new();
         let mut logs: BTreeSet<LogId> = store.logs()?.into_iter().collect();
-        for have in std::mem::take(&mut self.peer_have) {
+        let inventory = std::mem::take(&mut self.peer_have);
+        for have in &inventory {
             logs.insert(have.log_id);
             let local = store.segments(&have.log_id)?;
             for seg in &have.segments {
@@ -370,6 +408,16 @@ impl Session {
                 payloads: true,
             })
             .collect();
+        Self::subscribe_tails(store, logs, &mut wants)?;
+        self.control.extend(wants);
+        Ok(inventory)
+    }
+
+    fn subscribe_tails<S: LogStore + ?Sized>(
+        store: &S,
+        logs: BTreeSet<LogId>,
+        wants: &mut Vec<Message>,
+    ) -> Result<(), StoreError> {
         for log_id in logs {
             let last = wants
                 .iter_mut()
@@ -384,7 +432,6 @@ impl Session {
                 }
             }
         }
-        self.control.extend(wants);
         Ok(())
     }
 

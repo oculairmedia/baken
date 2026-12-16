@@ -27,7 +27,7 @@ use core_proto::alpn::Alpn;
 use core_proto::closure::Closure;
 use core_proto::crypto::NodeKey;
 use core_proto::frames::{AdminRpcResponse, AuthResponse, ControlFrame, ErrorFrame, Pairing};
-use core_proto::{AgentId, NodeId};
+use core_proto::{AgentId, Epoch, NodeId};
 use core_store::{BindingKey, LogId, PayloadState, Store, StoreError};
 use thiserror::Error;
 use tokio::runtime::Runtime;
@@ -41,6 +41,8 @@ use crate::host::{RuntimeError, RuntimeHost};
 use crate::info::{NodeInfo, node_info, runtime_parity};
 use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply};
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
+
+mod startup;
 
 /// Why a node operation failed.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
@@ -166,11 +168,14 @@ pub(crate) struct Inner<S> {
     peers: Mutex<BTreeMap<NodeId, NodeAddr>>,
     activity: crate::LinkActivity,
     heard: Mutex<BTreeMap<NodeId, u64>>,
+    pub(crate) startup: startup::Startup,
     dial_failures: Mutex<BTreeMap<NodeId, u64>>,
     /// Which log a move with a peer is about (replies carry no log id).
     moves: Mutex<BTreeMap<NodeId, LogId>>,
     /// Logs whose move this node is sourcing with its gate set to `moving` (node-v1 N-14a).
     moving: Mutex<BTreeSet<LogId>>,
+    /// A local claim alone cannot admit turns. Each actor publishes its started epoch here.
+    serving: Mutex<BTreeMap<LogId, Epoch>>,
     pub(crate) shell_creation: tokio::sync::Mutex<()>,
     /// Holder logs awaiting a signed divergence payload for the session tree.
     pub(crate) pending_catalog: Mutex<BTreeSet<LogId>>,
@@ -307,6 +312,15 @@ impl<S: Store + 'static> Inner<S> {
         lock(&self.moving).contains(&log_id)
     }
 
+    pub(crate) fn set_serving(&self, log_id: LogId, epoch: Option<Epoch>) {
+        let mut serving = lock(&self.serving);
+        if let Some(epoch) = epoch {
+            serving.insert(log_id, epoch);
+        } else {
+            serving.remove(&log_id);
+        }
+    }
+
     pub(crate) fn heard(&self, node: NodeId) {
         lock(&self.heard).insert(node, self.clock.mono_ms());
     }
@@ -423,6 +437,7 @@ impl<S: Store + 'static> Inner<S> {
 
     /// Runs one log session with the peer over the stream until it ends.
     async fn run_log_session(self: &Arc<Self>, peer: NodeId, stream: Box<dyn ByteStream>) {
+        let mut opening = self.startup.open(peer);
         self.heard(peer);
         self.sweep_missing(peer);
         let (reader, writer) = tokio::io::split(stream);
@@ -437,6 +452,13 @@ impl<S: Store + 'static> Inner<S> {
             &self.clock,
             self.session_config(),
             move |event| {
+                if let SessionEvent::Inventory {
+                    peer: announced,
+                    logs,
+                } = event
+                {
+                    opening.answer(*announced, logs, observer.clock.mono_ms());
+                }
                 observer.on_blob_event(peer, event);
                 observer.on_session_event(peer, event);
             },
@@ -725,6 +747,7 @@ async fn resume_actors<S: Store + 'static>(
         .spawn(async move {
             let _ = starter.open_catalog_root().await;
             for log_id in logs {
+                starter.startup.watch(log_id, starter.clock.mono_ms());
                 starter.actor(log_id).send(Command::Resume);
             }
         })
@@ -775,9 +798,11 @@ impl<S: Store + 'static> Node<S> {
             peers: Mutex::new(BTreeMap::new()),
             activity: crate::LinkActivity::default(),
             heard: Mutex::new(BTreeMap::new()),
+            startup: startup::Startup::default(),
             dial_failures: Mutex::new(BTreeMap::new()),
             moves: Mutex::new(BTreeMap::new()),
             moving: Mutex::new(BTreeSet::new()),
+            serving: Mutex::new(BTreeMap::new()),
             shell_creation: tokio::sync::Mutex::new(()),
             pending_catalog: Mutex::new(BTreeSet::new()),
             backend_jobs: backend_lease.jobs(),
@@ -1005,7 +1030,9 @@ impl<S: Store + 'static> Node<S> {
             };
             // Sample runtime state only after releasing the store transaction.
             let moving = self.inner.is_moving(log_id);
-            let gate = record.gate(&self.inner.id, moving);
+            // A local claim alone cannot admit turns until its actor has started that epoch.
+            let started = lock(&self.inner.serving).get(&log_id) == Some(&record.epoch);
+            let gate = record.gate(&self.inner.id, moving || !started);
             Ok(Some((record, gate)))
         })
     }
@@ -1046,8 +1073,8 @@ impl<S: Store + 'static> Node<S> {
         })
     }
 
-    /// The input gate of `agent` on this node: `moving` while this node sources a move of it, from
-    /// `prepared` (before the runtime quiesces) until the move ends (node-v1 N-14a).
+    /// The input gate of `agent` on this node. A local holder reports the retryable `moving`
+    /// gate until its probe, install and runtime start finish, and while it sources a move.
     ///
     /// # Errors
     ///
