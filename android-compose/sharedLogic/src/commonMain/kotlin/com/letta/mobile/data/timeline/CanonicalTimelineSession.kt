@@ -451,11 +451,22 @@ internal suspend fun CanonicalTimelineSession.reconcileRecentDetailed(
     selection: TimelineEngineSelection,
     catchUp: Boolean,
 ): TimelineEngineReconcileResult {
+    val capture = com.letta.mobile.util.Telemetry.renderDiagEnabled.get()
+    fun trace(stage: String) {
+        if (capture) com.letta.mobile.util.Telemetry.event("CoreLoopHistory", stage,
+            "conversation" attr selection.scope.conversationId.toString(), "catchUp" attr catchUp)
+    }
+    trace("reconcile.enter")
     val request = engine.beginReconcile(selection)
     try {
-        return when (val response = transport.listConversationMessagePage(request.remote)) {
+        trace("fetch.begin")
+        val response = transport.listConversationMessagePage(request.remote)
+        trace("fetch.end")
+        return when (response) {
             is TimelineRemotePageResult.Page -> engine.reconcilePageDetailed(request, response, catchUp).also {
+                trace("store.return")
                 if (it.outcome == TimelineEnginePageOutcome.Applied) refreshPending(historyPage = response)
+                trace("pending.refreshed")
             }
             is TimelineRemotePageResult.NoProgress -> TimelineEngineReconcileResult(engine.rejectReconcileNoProgress(request, response))
         }
