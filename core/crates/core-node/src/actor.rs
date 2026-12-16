@@ -1331,7 +1331,16 @@ impl<S: Store + 'static> Actor<S> {
         let entry = self
             .inner
             .write_as_executor(|txn| {
-                move_seal::append(txn, &log, &self.inner.key, prepare, checkpoint, ts)
+                move_seal::append(
+                    txn,
+                    &log,
+                    move_seal::SealRequest {
+                        key: &self.inner.key,
+                        prepare,
+                        checkpoint,
+                        ts,
+                    },
+                )
             })
             .ok()?;
         let Some(entry) = entry else {

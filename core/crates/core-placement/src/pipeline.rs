@@ -525,16 +525,18 @@ impl MoveSource {
                     checkpoint,
                 }]
             }
-            (P::Sealing { .. }, SourceEvent::SealWritten(seal)) => {
-                self.phase = P::Committed {
-                    seal: *seal,
-                    resend_at_ms: now_ms.saturating_add(COMMIT_RESEND_MS),
-                };
-                vec![A::SendCommit { seal: *seal }]
-            }
+            (P::Sealing { .. }, SourceEvent::SealWritten(seal)) => self.commit(*seal, now_ms),
             (_, SourceEvent::Tick) => self.tick(now_ms),
             _ => Vec::new(),
         }
+    }
+
+    fn commit(&mut self, seal: Pos, now_ms: u64) -> Vec<SourceAction> {
+        self.phase = SourcePhase::Committed {
+            seal,
+            resend_at_ms: now_ms.saturating_add(COMMIT_RESEND_MS),
+        };
+        vec![SourceAction::SendCommit { seal }]
     }
 
     fn tick(&mut self, now_ms: u64) -> Vec<SourceAction> {
