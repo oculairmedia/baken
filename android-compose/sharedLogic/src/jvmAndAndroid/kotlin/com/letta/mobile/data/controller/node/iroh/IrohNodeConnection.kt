@@ -6,9 +6,14 @@ import com.letta.mobile.data.controller.extras.relay.AppToolRelay
 import com.letta.mobile.data.controller.extras.relay.AppToolRelayLink
 import com.letta.mobile.data.feed.wire.ConversationFeedWire
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.MessageId
 import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.model.ConversationId as ModelConversationId
 import com.letta.mobile.data.runtime.TurnInputAcknowledgement
+import com.letta.mobile.data.runtime.delivery.ActiveTurnInputSubmission
+import com.letta.mobile.data.runtime.toAcknowledgement
+import com.letta.mobile.data.controller.ActiveTurnInputController
+import com.letta.mobile.data.controller.DefaultAppServerController
 import com.letta.mobile.data.runtime.isTurnAlreadyActiveMessage
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
@@ -1070,11 +1075,13 @@ class IrohNodeConnection internal constructor(
     private fun firstUserMessage(input: AppServerCommand.Input): AppServerInputMessage? =
         (input.payload as? AppServerInputPayload.CreateMessage)?.messages?.firstOrNull { it.role == "user" }
 
+    private fun inputDedupe(): ProcessScopedClientMessageDedupe =
+        if (clientMessageDedupe === SHARED_CLIENT_MESSAGE_DEDUPE) turnHost.clientMessageDedupe else clientMessageDedupe
+
     /** A re-sent input is a duplicate in this process (the dedupe set) or in an earlier one (the journal). */
     private fun isResentInput(input: AppServerCommand.Input, message: AppServerInputMessage): Boolean {
         val clientMsgId = message.clientMessageId ?: return false
-        val dedupe = if (clientMessageDedupe === SHARED_CLIENT_MESSAGE_DEDUPE) turnHost.clientMessageDedupe else clientMessageDedupe
-        return !dedupe.markHandled(input.owner(), input.conversation(), clientMsgId) ||
+        return !inputDedupe().markHandled(input.owner(), input.conversation(), clientMsgId) ||
             turnHost.journal.knowsTurn(input.owner(), input.conversation(), clientMsgId)
     }
 
@@ -1124,6 +1131,21 @@ class IrohNodeConnection internal constructor(
                 contentPartsJson = contentParts?.toString(),
             ),
         )
+        // A follow-up from the same authenticated initiator belongs to its held engine turn. It must
+        // not create a journal/fanout or fall through to runTurn, which could target a successor.
+        val heldTurn = if (authenticated.get() && remoteEndpointId.isNotBlank() && contentParts == null) {
+            turnHost.clientTurns[input.conversation()]?.singleOrNull {
+                it.agentId == input.owner() && it.initiatorEndpointId == remoteEndpointId
+            }
+        } else {
+            null
+        }
+        val inputs = (controller as? DefaultAppServerController)?.activeInputs ?: (controller as? ActiveTurnInputController)
+        if (heldTurn != null && inputs != null) {
+            acknowledgeSteeredInput(input, command, heldTurn.clientMessageId?.let(::MessageId), inputs)
+            return
+        }
+
         // The turn's durable record: the frames the initiator is sent are journaled, so its redial can be served the tail.
         val journal = turnHost.journal.openTurn(input.owner(), input.conversation(), clientMsgId ?: "turn-${UUID.randomUUID()}")
         val fanout = createTurnFanout(input, push, journal, clientMsgId)
@@ -1135,14 +1157,51 @@ class IrohNodeConnection internal constructor(
         transferAdmission()
         turnHost.run(
             NodeTurn(
+                agentId = input.owner(),
                 conversationId = input.runtime.conversationId,
                 clientMessageId = clientMsgId,
                 fanout = fanout,
+                initiatorEndpointId = remoteEndpointId,
                 journal = journal,
             ) {
                 relayAndSettle(command, turn)
             },
             admitted = true,
+        )
+    }
+
+    /**
+     * Submits the follow-up only to the engine lease that started [ownerMessage]'s held turn. A
+     * definite refusal leaves nothing delivered, so its client message id is released for a retry;
+     * accepted and unacknowledged inputs keep duplicate suppression.
+     */
+    private suspend fun acknowledgeSteeredInput(
+        input: AppServerCommand.Input,
+        command: TurnCommand,
+        ownerMessage: MessageId?,
+        inputs: ActiveTurnInputController,
+    ) {
+        val result = ownerMessage?.let { inputs.submitInputToActiveTurn(command, it) }
+            ?: ActiveTurnInputSubmission.NotActive("active_turn_owner_unknown")
+        if (result is ActiveTurnInputSubmission.NotActive || result is ActiveTurnInputSubmission.Rejected) {
+            firstUserMessage(input)?.clientMessageId?.let { inputDedupe().forget(input.owner(), input.conversation(), it) }
+        }
+        val ack = when (result) {
+            is ActiveTurnInputSubmission.Accepted -> result.disposition.toAcknowledgement()
+            is ActiveTurnInputSubmission.Unacknowledged -> null
+            is ActiveTurnInputSubmission.NotActive -> TurnInputAcknowledgement.rejected(result.reason)
+            is ActiveTurnInputSubmission.Rejected -> TurnInputAcknowledgement.rejected(result.failure.failureReason)
+        }
+        if (ack != null) input.requestId?.let { writeControl(inputAcceptedFrame(it, input.runtime, ack)) }
+        Telemetry.event(
+            "IrohNode", "input.steered_active_turn",
+            "remoteEndpointId" attr remoteEndpointId,
+            "conversationId" attr input.runtime.conversationId,
+            "outcome" attr when {
+                ack == null -> "unknown"
+                ack.accepted -> "accepted"
+                else -> "rejected"
+            },
         )
     }
 
