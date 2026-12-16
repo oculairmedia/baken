@@ -13,12 +13,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.MaterialTheme
-import com.letta.mobile.ui.theme.customColors
 
 @Composable
 internal fun WebAgentAvatar(index: Int, size: Dp, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.customColors.agentGradientColors
+    val colors = AgentGradientColors
     val colorIndex = index.mod(colors.size / 2) * 2
     Box(
         modifier = modifier
@@ -43,3 +41,16 @@ internal fun WebAgentSphere(size: Dp, modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxSize().background(highlight, CircleShape))
     }
 }
+
+/**
+ * Gradient pairs for agent avatars. Web-only brand art, kept here since the web
+ * theme now uses the sharedUI CustomColors (bfooy.6), which has no such slot.
+ */
+private val AgentGradientColors: List<Color> = listOf(
+    Color(0xFFF0A03C), Color(0xFFE0457B),
+    Color(0xFFE0457B), Color(0xFF8E5CFF),
+    Color(0xFF3FA0F0), Color(0xFF3FE0C0),
+    Color(0xFF7AD08F), Color(0xFF3FA0A0),
+    Color(0xFF8E7CFF), Color(0xFF3F6EF0),
+    Color(0xFF3FC0D0), Color(0xFF3F90A0),
+)

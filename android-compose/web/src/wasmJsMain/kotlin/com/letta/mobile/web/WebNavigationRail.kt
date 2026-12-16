@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +53,7 @@ internal fun WebNavigationRail(
     onAgentSelected: (AgentItemState) -> Unit,
     onToggleSidebar: () -> Unit,
     onOpenWorkspace: () -> Unit,
+    onMemory: () -> Unit,
     onSettings: () -> Unit,
 ) {
     val dividerColor = MaterialTheme.colorScheme.outlineVariant
@@ -125,6 +127,19 @@ internal fun WebNavigationRail(
                     imageVector = Icons.Default.FolderOpen,
                     contentDescription = null,
                     tint = if (workspaceSelected) MaterialTheme.colorScheme.secondary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            RailHoverItem(
+                tooltip = "Memory",
+                accessibleDescription = "Agent memory",
+                selected = destination == WebNavDestination.MEMORY,
+                onClick = onMemory,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Memory,
+                    contentDescription = null,
+                    tint = if (destination == WebNavDestination.MEMORY) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

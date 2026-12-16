@@ -43,6 +43,8 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 
 @Composable
@@ -780,7 +782,7 @@ internal fun JsonElement?.choiceSelection(): Set<String> = when (this) {
 }
 
 private val validationRegexCache = mutableMapOf<String, Regex>()
-private val validationRegexLock = Any()
+private val validationRegexLock = SynchronizedObject()
 
 internal fun String.matchesValidation(pattern: String): Boolean =
     runCatching {

@@ -60,6 +60,8 @@ kotlin {
             resources.srcDir(generatedIrohResources)
             dependencies {
                 implementation(project(":sharedLogic"))
+                // bfooy.6: shared Compose pages (the memory page) and the shared theme tokens.
+                implementation(project(":sharedUI"))
                 implementation(libs.compose.web.runtime)
                 implementation(libs.compose.web.foundation)
                 implementation(libs.compose.web.material3)

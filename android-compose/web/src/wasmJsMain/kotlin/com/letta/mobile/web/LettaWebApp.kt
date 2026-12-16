@@ -31,7 +31,7 @@ import com.letta.mobile.web.data.upsertWebChatEntry
 import com.letta.mobile.web.fs.WebWorkspaceController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-internal enum class WebNavDestination { CHAT, SETTINGS }
+internal enum class WebNavDestination { CHAT, MEMORY, SETTINGS }
 @Composable
 fun LettaWebApp() {
     val scope = rememberCoroutineScope()
@@ -190,6 +190,7 @@ fun LettaWebApp() {
                                     if (workspace.openWorkspaceDirectory()) selectedWorkspace = workspace.workspaceName
                                 }
                             },
+                            onMemory = { destination = WebNavDestination.MEMORY },
                             onSettings = { destination = WebNavDestination.SETTINGS },
                         )
                         if (showSidebar) {
@@ -232,6 +233,11 @@ fun LettaWebApp() {
                                 }
                             },
                             onSettings = { destination = WebNavDestination.SETTINGS },
+                        )
+                        WebNavDestination.MEMORY -> WebMemoryPane(
+                            gateway = gateway,
+                            connectionState = connectionState,
+                            modifier = Modifier.weight(1f),
                         )
                         WebNavDestination.SETTINGS -> WebSettingsPane(
                             modifier = Modifier.weight(1f),

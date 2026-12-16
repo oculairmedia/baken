@@ -8,6 +8,7 @@ import com.letta.mobile.data.model.buildContentParts
 import com.letta.mobile.data.model.toJsonArray
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerProtocol
+import com.letta.mobile.data.transport.appserver.DefaultAppServerClient
 import com.letta.mobile.web.iroh.IrohWasmAppServerTransport
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.js.Js
@@ -95,6 +96,10 @@ class WasmAppServerClientGateway(
             throw error
         }
     }
+
+    /** bfooy.6: the connected session's client, for admin_rpc-backed pages (memory). */
+    internal fun activeClient(): DefaultAppServerClient =
+        activeSession?.client ?: error("Connect to an App Server first")
 
     suspend fun close() {
         val session = activeSession
@@ -186,7 +191,7 @@ class WasmAppServerClientGateway(
         }
     }
 
-    private fun nextRequestId(prefix: String): String {
+    internal fun nextRequestId(prefix: String): String {
         requestSequence += 1
         return webRequestId(requestSessionId, prefix, requestSequence)
     }
