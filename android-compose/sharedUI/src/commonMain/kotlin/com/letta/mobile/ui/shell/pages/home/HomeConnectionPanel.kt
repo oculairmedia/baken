@@ -60,7 +60,7 @@ fun HomeConnectionPanel(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .background(plazaBackground(MaterialTheme.colorScheme.background))
             .padding(horizontal = LettaDimens.Orb.lg, vertical = LettaDimens.Space.xxl)
             .testTag(HomeConnectionPanelTags.PANEL),
         contentAlignment = Alignment.Center,
