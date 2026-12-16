@@ -971,3 +971,10 @@ Internal query-generation tokens for schedule controller work. A captured revisi
 
 Host-confirmed toolset choices and preference selection. ToolsetControl sends one request and waits
 for the runtime's device-status echo; hosts bind their shared channel state and admin RPC.
+
+# Package com.letta.mobile.data.messaging.note
+
+Host-verified own-conversation notes and bounded metadata listing. The common policy owns
+explicit targeting, provenance, replay receipts and rolling rate limits; the wrapper binds
+read-only backend metadata, its App Server client and a monotonic clock. Acceptance observes
+App Server input admission and makes no delivery claim.

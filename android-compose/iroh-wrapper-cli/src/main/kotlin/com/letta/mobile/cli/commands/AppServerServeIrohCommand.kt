@@ -804,7 +804,12 @@ class AppServerServeIrohCommand : CliktCommand(
             // external_tools so the model sees it without operator
             // intervention. The CLI binary is the same `meridian agent-message
             // send` the operator flow already uses; this is purely additive.
-            externalToolRegistry = productionToolRegistry,
+            externalToolRegistry = productionToolRegistry.also {
+                registerConversationNoteTools(
+                    it, routedClient,
+                    effectiveA2aBackendDir(localBackendDir, ownAppServer, System.getProperty("user.home")),
+                )
+            },
             // letta-mobile-by4vm.55: an upstream socket blip no longer fails the turns the App
             // Server keeps running; they wait out the reconnect grace window instead.
             turnsSurviveReconnect = true,

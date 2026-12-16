@@ -43687,6 +43687,15 @@ final class com.letta.mobile.data.meridian/PerConversationRateLimiter : com.lett
     final suspend fun admit(com.letta.mobile.data.controller.extras/ExternalToolCaller, kotlin/String): com.letta.mobile.data.meridian/MeridianAdmission // com.letta.mobile.data.meridian/PerConversationRateLimiter.admit|admit(com.letta.mobile.data.controller.extras.ExternalToolCaller;kotlin.String){}[0]
 }
 
+final class com.letta.mobile.data.messaging.note/ConversationNoteTools { // com.letta.mobile.data.messaging.note/ConversationNoteTools|null[0]
+    constructor <init>(kotlin/Function0<com.letta.mobile.data.transport.appserver/AppServerClient?>, kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/AgentId, kotlin.collections/List<kotlin/Pair<com.letta.mobile.data.model/Conversation, kotlin/Boolean>>>, kotlin.coroutines/SuspendFunction2<com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.model/Conversation?>, kotlin/Function0<kotlin/Long>) // com.letta.mobile.data.messaging.note/ConversationNoteTools.<init>|<init>(kotlin.Function0<com.letta.mobile.data.transport.appserver.AppServerClient?>;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.model.AgentId,kotlin.collections.List<kotlin.Pair<com.letta.mobile.data.model.Conversation,kotlin.Boolean>>>;kotlin.coroutines.SuspendFunction2<com.letta.mobile.data.model.AgentId,com.letta.mobile.data.model.ConversationId,com.letta.mobile.data.model.Conversation?>;kotlin.Function0<kotlin.Long>){}[0]
+
+    final val list // com.letta.mobile.data.messaging.note/ConversationNoteTools.list|{}list[0]
+        final fun <get-list>(): com.letta.mobile.data.controller.extras/HostExternalTool // com.letta.mobile.data.messaging.note/ConversationNoteTools.list.<get-list>|<get-list>(){}[0]
+    final val send // com.letta.mobile.data.messaging.note/ConversationNoteTools.send|{}send[0]
+        final fun <get-send>(): com.letta.mobile.data.controller.extras/HostExternalTool // com.letta.mobile.data.messaging.note/ConversationNoteTools.send.<get-send>|<get-send>(){}[0]
+}
+
 final class com.letta.mobile.data.messaging/AgentMessageProvenance { // com.letta.mobile.data.messaging/AgentMessageProvenance|null[0]
     constructor <init>(com.letta.mobile.data.messaging/AgentMessageDirection, kotlin/String, kotlin/String, kotlin/String? = ..., kotlin/String? = ..., kotlin/String, com.letta.mobile.data.messaging/AgentMessageDeliveryState, kotlin/String? = ..., kotlin/String? = ..., kotlin/String = ..., kotlin/Long? = ..., kotlin/Long? = ...) // com.letta.mobile.data.messaging/AgentMessageProvenance.<init>|<init>(com.letta.mobile.data.messaging.AgentMessageDirection;kotlin.String;kotlin.String;kotlin.String?;kotlin.String?;kotlin.String;com.letta.mobile.data.messaging.AgentMessageDeliveryState;kotlin.String?;kotlin.String?;kotlin.String;kotlin.Long?;kotlin.Long?){}[0]
 

@@ -26521,6 +26521,12 @@ public final class com/letta/mobile/data/messaging/IrohAgentMessageRouter$Snapsh
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class com/letta/mobile/data/messaging/note/ConversationNoteTools {
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function0;)V
+	public final fun getList ()Lcom/letta/mobile/data/controller/extras/HostExternalTool;
+	public final fun getSend ()Lcom/letta/mobile/data/controller/extras/HostExternalTool;
+}
+
 public final class com/letta/mobile/data/model/Agent {
 	public static final field Companion Lcom/letta/mobile/data/model/Agent$Companion;
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/model/ModelSettings;Lcom/letta/mobile/data/model/LlmConfig;Lcom/letta/mobile/data/model/EmbeddingConfig;Ljava/lang/Integer;Lkotlinx/serialization/json/JsonElement;Lkotlinx/collections/immutable/ImmutableList;Lcom/letta/mobile/data/model/AgentMemory;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/model/CompactionSettings;Ljava/lang/String;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/Boolean;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Boolean;Lkotlinx/serialization/json/JsonObject;Lkotlinx/serialization/json/JsonObject;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
