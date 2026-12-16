@@ -467,16 +467,18 @@ fn workspace_and_hooks_bindings_are_local_and_distinct() {
         model_profiles: vec![default_profile()],
     };
     let table = bindings.to_core().expect("valid bindings");
-    assert_eq!(table.len(), 3);
-    assert_eq!(
-        table[&BindingKey::ModelProfile("profile/default".into())],
-        "provider/model"
-    );
-    assert_eq!(
-        table[&BindingKey::WorkspacePath("default".into())],
-        "/workspace"
-    );
-    assert_eq!(table[&BindingKey::HooksDir], "/hooks");
+    let expected = std::collections::BTreeMap::from([
+        (
+            BindingKey::ModelProfile("profile/default".into()),
+            "provider/model".to_owned(),
+        ),
+        (
+            BindingKey::WorkspacePath("default".into()),
+            "/workspace".to_owned(),
+        ),
+        (BindingKey::HooksDir, "/hooks".to_owned()),
+    ]);
+    assert_eq!(table, expected);
     assert!(NodeBindings::default().to_core().expect("clear").is_empty());
 }
 
