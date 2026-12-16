@@ -1,5 +1,7 @@
 package com.letta.mobile.data.pairing.composition
 
+import com.letta.mobile.data.pairing.NearbyHostDiscovery
+import com.letta.mobile.data.pairing.NearbyHostDiscoveryPort
 import com.letta.mobile.data.pairing.PairInviteSession
 import com.letta.mobile.data.pairing.PairedHostStore
 import com.letta.mobile.data.pairing.PairingAdminRepository
@@ -53,6 +55,12 @@ interface PairingPorts {
 
     /** Wall-clock milliseconds (invite expiry, countdowns). */
     fun nowMs(): Long
+
+    /**
+     * Optional native mDNS browse seam. It remains absent until a platform wires
+     * the generated Iroh binding; no fallback may fabricate discovered hosts.
+     */
+    val nearbyHostDiscovery: NearbyHostDiscoveryPort? get() = null
 }
 
 private const val MS_PER_SEC = 1_000L
@@ -75,6 +83,12 @@ class PairingComposition(private val ports: PairingPorts) {
         deviceName = ports.deviceName,
         nowMs = ports::nowMs,
     )
+
+    /**
+     * User-triggered nearby lookup for the pairing UI. Selecting a result cannot
+     * pair it; callers still use [joinFlow] with a scanned or manually pasted invite.
+     */
+    fun nearbyHostDiscovery(): NearbyHostDiscovery = NearbyHostDiscovery(ports.nearbyHostDiscovery)
 
     /** Signing a browser in from this device over [rpc]: the browser's QR is read here and approved on its host. */
     fun joinApproval(rpc: AdminRpcInvoker): JoinApproval = JoinApproval(rpc::invoke) { ports.nowMs() / MS_PER_SEC }

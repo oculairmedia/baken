@@ -6,6 +6,8 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import java.io.File
+import java.security.MessageDigest
 
 plugins {
     id("com.letta.mobile.api-documentation")
@@ -85,6 +87,27 @@ val generateBrandSource = tasks.register<com.letta.mobile.brand.GenerateBrandSou
     outputDirectory = layout.buildDirectory.dir("generated/brand/commonMain/kotlin")
 }
 
+val irohMdnsKotlinFileProperty = "irohMdnsKotlinFile"
+val irohMdnsKotlinSha256 = "822e399d318f80042ad04f4f5283871fce00c5a8e1ce227f05a2f7600542661c"
+val irohMdnsKotlinFile = providers.gradleProperty(irohMdnsKotlinFileProperty).orNull?.let(::File)
+val stageIrohMdnsKotlinFile = irohMdnsKotlinFile?.let { source ->
+    require(source.isAbsolute && source.isFile) { "-PirohMdnsKotlinFile requires an absolute file path" }
+    val expected = irohMdnsKotlinSha256
+    val destination = layout.buildDirectory.dir("generated/irohMdnsKotlin")
+    tasks.register<Sync>("stageIrohMdnsKotlinFile") {
+        from(source)
+        into(destination)
+        rename { "iroh_ffi.kt" }
+        inputs.property("expectedSha256", expected)
+        outputs.upToDateWhen { false }
+        doLast {
+            val staged = destination.get().file("iroh_ffi.kt").asFile
+            val digest = MessageDigest.getInstance("SHA-256").digest(staged.readBytes())
+            require(digest.joinToString("") { "%02x".format(it) } == expected) { "Unexpected mDNS binding SHA-256" }
+        }
+    }
+}
+
 kotlin {
     android {
         namespace = "com.letta.mobile.sharedlogic"
@@ -92,7 +115,19 @@ kotlin {
         withHostTestBuilder {}
     }
 
-    jvm()
+    // The intermediate jvmAndAndroid sources need the binding on their classpath,
+    // not as source in the downstream jvmMain fragment.
+    val mdnsBinding = jvm().let { target ->
+        stageIrohMdnsKotlinFile?.let { stage ->
+            target.compilations.create("mdnsBinding") {
+                defaultSourceSet.kotlin.srcDir(stage)
+                defaultSourceSet.dependencies {
+                    implementation(libs.jna)
+                    implementation(libs.kotlinx.coroutines.core)
+                }
+            }
+        }
+    }
 
     hostNative()
 
@@ -208,12 +243,20 @@ kotlin {
 
         getByName("jvmMain") {
             dependsOn(jvmAndAndroid)
+            if (mdnsBinding != null) {
+                kotlin.srcDir("src/mdnsMain/kotlin")
+            }
             dependencies {
                 // The canvas plugin SPI and its LCP wire DTOs (letta-mobile-s416w.26). Host-only: the
                 // plugin host (data/plugin/wire) runs on jvm, so Android/wasm/native don't ship it
                 // (letta-mobile-cdgpr.1).
                 api(project(":plugin-api"))
-                implementation(libs.iroh)
+                if (mdnsBinding == null) {
+                    implementation(libs.iroh)
+                } else {
+                    implementation(files(mdnsBinding.output.classesDirs))
+                    implementation(libs.jna)
+                }
                 // PNG rendering (QrRenderer.kt) needs ZXing javase — jvmMain only.
                 implementation(libs.zxing.javase)
                 api(libs.ktor.websockets)
@@ -230,6 +273,9 @@ kotlin {
 
         getByName("jvmTest") {
             dependsOn(jvmAndAndroidTest)
+            if (stageIrohMdnsKotlinFile != null) {
+                kotlin.srcDir("src/mdnsTest/kotlin")
+            }
             dependencies {
                 implementation(libs.nucleus.updater.testing)
                 // Runs the pinned speaker model in the voice barge-in tests (Android ships onnxruntime-android).
