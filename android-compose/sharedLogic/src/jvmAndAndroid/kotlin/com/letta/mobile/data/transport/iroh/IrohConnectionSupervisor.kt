@@ -70,6 +70,9 @@ data class IrohConnectionHandle(
     val adminRpcStreamCall: ((method: String, params: kotlinx.serialization.json.JsonObject) ->
         kotlinx.coroutines.flow.Flow<kotlinx.serialization.json.JsonObject>)? = null,
 ) {
+    /** A borrowed local endpoint and the verified remote identity for this exact dial. */
+    internal var pairedEndpoint: Pair<computer.iroh.Endpoint, StateFlow<(() -> String?)?>>? = null
+
     /** The flow the observer ingests: the test override if present, else the live transport's stream. */
     val effectiveObserverStreamFrames: kotlinx.coroutines.flow.Flow<com.letta.mobile.data.transport.appserver.AppServerReceivedFrame>?
         get() = observerStreamFrames ?: transport?.streamFrames
@@ -219,7 +222,23 @@ class IrohConnectionSupervisor(
     // identity lets the dial-completion path below abort the install instead of
     // going Ready on an already-dead connection. Cleared on every dial
     // completion, so it only ever holds losses from the in-flight cycle.
-    private val handlesLostBeforeReady = ArrayList<IrohConnectionHandle>()
+    private val handlesLostBeforeReady = java.util.IdentityHashMap<IrohConnectionHandle, Boolean>()
+
+    /** Apply revocation only to the handle the peer refused, even when the refusal races publication. */
+    internal suspend fun onPeerRefused(handle: IrohConnectionHandle) {
+        val retire = mutex.withLock {
+            if (closed || stopped) return
+            if (handle !== currentHandle) {
+                if (dialJob?.isActive == true) handlesLostBeforeReady[handle] = true
+                return
+            }
+            currentHandle = null
+            recordSessionEndLocked()
+            stopRedialingLocked(IrohAuthFailure("Node authentication refused"))
+            handle
+        }
+        retire.close("auth_failed")
+    }
 
     suspend fun onConnectionLost(reason: String, lostHandle: IrohConnectionHandle? = null) {
         val staleHandle = mutex.withLock {
@@ -237,8 +256,8 @@ class IrohConnectionSupervisor(
             // handle an in-flight dial is about to install (recorded below so
             // the install aborts rather than going Ready on a dead connection).
             if (lostHandle != null && lostHandle !== currentHandle) {
-                if (handlesLostBeforeReady.none { it === lostHandle }) {
-                    handlesLostBeforeReady.add(lostHandle)
+                if (dialJob?.isActive == true && !handlesLostBeforeReady.containsKey(lostHandle)) {
+                    handlesLostBeforeReady[lostHandle] = false
                 }
                 Telemetry.event("IrohSupervisor", "loss.stale_ignored")
                 return@withLock null
@@ -383,7 +402,7 @@ class IrohConnectionSupervisor(
         result: CompletableDeferred<IrohConnectionHandle>,
     ) {
         mutex.withLock {
-            val diedBeforeReady = handlesLostBeforeReady.any { it === handle }
+            val refusedBeforeReady = handlesLostBeforeReady[handle]
             if (isDialSuperseded(config, result)) {
                 // Stale completion: leave handlesLostBeforeReady INTACT. A newer
                 // in-flight dial may have recorded a pre-ready loss for its own
@@ -396,7 +415,15 @@ class IrohConnectionSupervisor(
             // This valid dial is the only in-flight one (dials are serialized), so
             // resetting the record is safe now that the stale check has passed.
             handlesLostBeforeReady.clear()
-            if (diedBeforeReady) {
+            if (refusedBeforeReady == true) {
+                val refusal = IrohAuthFailure("Node authentication refused")
+                clearInFlightDial()
+                stopRedialingLocked(refusal)
+                scope.launch { handle.close("auth_failed") }
+                result.settleFailure(refusal)
+                return@withLock
+            }
+            if (refusedBeforeReady == false) {
                 clearInFlightDial()
                 scope.launch { handle.close("lost_before_ready") }
                 failureCount += 1

@@ -7548,6 +7548,8 @@ abstract interface com.letta.mobile.data.pairing.composition/PairingNetwork { //
 abstract interface com.letta.mobile.data.pairing.composition/PairingPorts { // com.letta.mobile.data.pairing.composition/PairingPorts|null[0]
     abstract val adminRpc // com.letta.mobile.data.pairing.composition/PairingPorts.adminRpc|{}adminRpc[0]
         abstract fun <get-adminRpc>(): com.letta.mobile.data.repository.modelcontrol/AdminRpcInvoker? // com.letta.mobile.data.pairing.composition/PairingPorts.adminRpc.<get-adminRpc>|<get-adminRpc>(){}[0]
+    abstract val confirmedHosts // com.letta.mobile.data.pairing.composition/PairingPorts.confirmedHosts|{}confirmedHosts[0]
+        abstract fun <get-confirmedHosts>(): com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession // com.letta.mobile.data.pairing.composition/PairingPorts.confirmedHosts.<get-confirmedHosts>|<get-confirmedHosts>(){}[0]
     abstract val deviceName // com.letta.mobile.data.pairing.composition/PairingPorts.deviceName|{}deviceName[0]
         abstract fun <get-deviceName>(): kotlin/String // com.letta.mobile.data.pairing.composition/PairingPorts.deviceName.<get-deviceName>|<get-deviceName>(){}[0]
     abstract val hostStore // com.letta.mobile.data.pairing.composition/PairingPorts.hostStore|{}hostStore[0]
@@ -44362,6 +44364,10 @@ final class com.letta.mobile.data.controller.node/RemoteNodeHandle { // com.lett
     final suspend fun sync(com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, kotlin/Boolean = ..., kotlin/Boolean = ...): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SyncResponse // com.letta.mobile.data.controller.node/RemoteNodeHandle.sync|sync(com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;kotlin.Boolean;kotlin.Boolean){}[0]
 }
 
+final class com.letta.mobile.data.controller.reconnect/AppServerAuthenticationException : kotlin/IllegalStateException { // com.letta.mobile.data.controller.reconnect/AppServerAuthenticationException|null[0]
+    constructor <init>(kotlin/String, kotlin/Throwable? = ...) // com.letta.mobile.data.controller.reconnect/AppServerAuthenticationException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+}
+
 final class com.letta.mobile.data.controller.reconnect/AppServerClientGeneration { // com.letta.mobile.data.controller.reconnect/AppServerClientGeneration|null[0]
     constructor <init>(com.letta.mobile.data.transport.appserver/AppServerClient, kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.transport.appserver/AppServerConnectionState>, kotlin/Function1<kotlin/String?, kotlin/Unit>) // com.letta.mobile.data.controller.reconnect/AppServerClientGeneration.<init>|<init>(com.letta.mobile.data.transport.appserver.AppServerClient;kotlinx.coroutines.flow.StateFlow<com.letta.mobile.data.transport.appserver.AppServerConnectionState>;kotlin.Function1<kotlin.String?,kotlin.Unit>){}[0]
 
@@ -59233,6 +59239,7 @@ final class com.letta.mobile.data.pairing.composition/PairingComposition { // co
     final fun joinApproval(com.letta.mobile.data.repository.modelcontrol/AdminRpcInvoker): com.letta.mobile.data.pairing.join.machine/JoinApproval // com.letta.mobile.data.pairing.composition/PairingComposition.joinApproval|joinApproval(com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker){}[0]
     final fun joinFlow(): com.letta.mobile.data.pairing/PairingFlow // com.letta.mobile.data.pairing.composition/PairingComposition.joinFlow|joinFlow(){}[0]
     final fun nowMs(): kotlin/Long // com.letta.mobile.data.pairing.composition/PairingComposition.nowMs|nowMs(){}[0]
+    final suspend fun browserListener(kotlin.coroutines/SuspendFunction0<com.letta.mobile.data.pairing.join/JoinListener>, kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.pairing/PairedHost, kotlin/Function0<kotlin/Unit>>): com.letta.mobile.data.pairing.join/JoinListener // com.letta.mobile.data.pairing.composition/PairingComposition.browserListener|browserListener(kotlin.coroutines.SuspendFunction0<com.letta.mobile.data.pairing.join.JoinListener>;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.pairing.PairedHost,kotlin.Function0<kotlin.Unit>>){}[0]
     final suspend fun selfNodeId(): kotlin/String? // com.letta.mobile.data.pairing.composition/PairingComposition.selfNodeId|selfNodeId(){}[0]
 }
 
@@ -59246,6 +59253,22 @@ final class com.letta.mobile.data.pairing.composition/RelayPairingNetwork : com.
         final const val DEFAULT_TIMEOUT_MS // com.letta.mobile.data.pairing.composition/RelayPairingNetwork.Companion.DEFAULT_TIMEOUT_MS|{}DEFAULT_TIMEOUT_MS[0]
             final fun <get-DEFAULT_TIMEOUT_MS>(): kotlin/Long // com.letta.mobile.data.pairing.composition/RelayPairingNetwork.Companion.DEFAULT_TIMEOUT_MS.<get-DEFAULT_TIMEOUT_MS>|<get-DEFAULT_TIMEOUT_MS>(){}[0]
     }
+}
+
+final class com.letta.mobile.data.pairing.confirmed/ConfirmedHost { // com.letta.mobile.data.pairing.confirmed/ConfirmedHost|null[0]
+    final val dialAddress // com.letta.mobile.data.pairing.confirmed/ConfirmedHost.dialAddress|{}dialAddress[0]
+        final fun <get-dialAddress>(): kotlin/String // com.letta.mobile.data.pairing.confirmed/ConfirmedHost.dialAddress.<get-dialAddress>|<get-dialAddress>(){}[0]
+    final val nodeId // com.letta.mobile.data.pairing.confirmed/ConfirmedHost.nodeId|{}nodeId[0]
+        final fun <get-nodeId>(): com.letta.mobile.data.transport.identity/TransportPeerId // com.letta.mobile.data.pairing.confirmed/ConfirmedHost.nodeId.<get-nodeId>|<get-nodeId>(){}[0]
+}
+
+final class com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession { // com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession|null[0]
+    constructor <init>() // com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession.<init>|<init>(){}[0]
+
+    final fun clear() // com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession.clear|clear(){}[0]
+    final fun forget(com.letta.mobile.data.transport.identity/TransportPeerId) // com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession.forget|forget(com.letta.mobile.data.transport.identity.TransportPeerId){}[0]
+    final fun isCurrent(com.letta.mobile.data.transport.identity/TransportPeerId, com.letta.mobile.data.pairing.confirmed/ConfirmedHost, com.letta.mobile.data.pairing.confirmed/ConfirmedHost): kotlin/Boolean // com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession.isCurrent|isCurrent(com.letta.mobile.data.transport.identity.TransportPeerId;com.letta.mobile.data.pairing.confirmed.ConfirmedHost;com.letta.mobile.data.pairing.confirmed.ConfirmedHost){}[0]
+    final fun observe(com.letta.mobile.data.transport.identity/TransportPeerId): kotlinx.coroutines.flow/Flow<kotlin.collections/Map<com.letta.mobile.data.transport.identity/TransportPeerId, com.letta.mobile.data.pairing.confirmed/ConfirmedHost>> // com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession.observe|observe(com.letta.mobile.data.transport.identity.TransportPeerId){}[0]
 }
 
 final class com.letta.mobile.data.pairing.join.machine/BrowserJoin { // com.letta.mobile.data.pairing.join.machine/BrowserJoin|null[0]
@@ -85060,6 +85083,8 @@ open class com.letta.mobile.data.repository/CachedRunRepository : com.letta.mobi
 open class com.letta.mobile.data.repository/CachedSettingsRepository : com.letta.mobile.data.repository.api/ISettingsRepository { // com.letta.mobile.data.repository/CachedSettingsRepository|null[0]
     constructor <init>(com.letta.mobile.data.storage/SettingsPreferencesStore, com.letta.mobile.data.storage/SecureSettingsStore, com.letta.mobile.data.storage/SettingsPlatformDefaults = ..., com.letta.mobile.data.repository/SettingsBackendCacheClearer = ..., com.letta.mobile.data.shellstate/HostAppearance = ...) // com.letta.mobile.data.repository/CachedSettingsRepository.<init>|<init>(com.letta.mobile.data.storage.SettingsPreferencesStore;com.letta.mobile.data.storage.SecureSettingsStore;com.letta.mobile.data.storage.SettingsPlatformDefaults;com.letta.mobile.data.repository.SettingsBackendCacheClearer;com.letta.mobile.data.shellstate.HostAppearance){}[0]
 
+    final val confirmedHosts // com.letta.mobile.data.repository/CachedSettingsRepository.confirmedHosts|{}confirmedHosts[0]
+        final fun <get-confirmedHosts>(): com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession // com.letta.mobile.data.repository/CachedSettingsRepository.confirmedHosts.<get-confirmedHosts>|<get-confirmedHosts>(){}[0]
     final val objectPins // com.letta.mobile.data.repository/CachedSettingsRepository.objectPins|{}objectPins[0]
         final fun <get-objectPins>(): com.letta.mobile.data.objectverbs.binding/PinBinding // com.letta.mobile.data.repository/CachedSettingsRepository.objectPins.<get-objectPins>|<get-objectPins>(){}[0]
     open val activeConfig // com.letta.mobile.data.repository/CachedSettingsRepository.activeConfig|{}activeConfig[0]

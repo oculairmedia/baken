@@ -24,6 +24,7 @@ import com.letta.mobile.ui.share.LinkShareLauncher
  * ([com.letta.mobile.ui.pairing.composition.installAndPairBindings]).
  */
 internal class DesktopPairingPorts(
+    override val confirmedHosts: com.letta.mobile.data.pairing.confirmed.ConfirmedHostSession,
     private val applyConfig: (LettaConfig) -> Unit,
     override val adminRpc: AdminRpcInvoker?,
 ) : PairingPorts {

@@ -1,29 +1,30 @@
 package com.letta.mobile.desktop.chat
 
-import com.letta.mobile.data.transport.teardown.TransportTeardown
+import com.letta.mobile.data.controller.reconnect.AppServerAuthenticationException
 import com.letta.mobile.data.controller.reconnect.AppServerClientGeneration
-import com.letta.mobile.data.transport.appserver.AppServerConnectionState
-import com.letta.mobile.data.transport.appserver.AppServerEndpoint
-import com.letta.mobile.data.transport.appserver.DefaultAppServerClient
-import com.letta.mobile.data.transport.iroh.IrohAppServerTransport
-import com.letta.mobile.data.transport.iroh.IrohAppServerTransportAdapter
+import com.letta.mobile.data.node.openRemoteNodeSession
+import com.letta.mobile.data.transport.iroh.DirectAppServerDial
+import com.letta.mobile.data.transport.iroh.IrohAuthFailure
 import com.letta.mobile.data.transport.iroh.IrohChannelTransport
+import com.letta.mobile.data.transport.iroh.IrohConnectConfig
+import com.letta.mobile.data.transport.teardown.TransportTeardown
 import computer.iroh.Endpoint
 import computer.iroh.EndpointOptions
 import computer.iroh.RelayMode
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
- * letta-mobile-by4vm.56: where an iroh:// session's generations come from. The desktop gateway hands
+ * Each iroh:// generation is a new node session. The desktop gateway hands
  * [mint] to the shared reconnect owner, so a lost QUIC connection is redialled behind one stable
  * client instead of rebuilding the gateway.
  */
 interface DesktopIrohGenerationSource {
-    /** What the host advertised in the latest successful auth (letta-mobile-by4vm.50); empty before. */
+    /** What the host advertised in the latest successful auth, empty before. */
     val hostCapabilities: Set<String>
 
     /** Dials and authenticates one generation; throws when the dial fails before it is usable. */
@@ -38,59 +39,56 @@ interface DesktopIrohGenerationSource {
  * before the hand-off tears the endpoint and transport down before rethrowing.
  */
 internal class DesktopIrohGenerationMinter(
-    private val serverUrl: String,
-    private val accessToken: String?,
+    serverUrl: String,
+    accessToken: String?,
     private val identity: () -> ByteArray,
     /** The session's client scope: each generation's transport runs in a child job of it. */
     private val scope: CoroutineScope,
 ) : DesktopIrohGenerationSource {
+    private val config = IrohConnectConfig(serverUrl, accessToken.orEmpty(), "letta-desktop", "letta-desktop-iroh")
+
     @Volatile
     override var hostCapabilities: Set<String> = emptySet()
         private set
 
-    @Suppress("NoDetachedCoroutineLifecycle") // Owned: the generation's close cancels its job.
     override suspend fun mint(): AppServerClientGeneration {
         val endpoint = Endpoint.bind(EndpointOptions(relayMode = RelayMode.defaultMode(), secretKey = identity()))
-        val generationJob = Job(scope.coroutineContext.job)
-        val state = MutableStateFlow<AppServerConnectionState>(AppServerConnectionState.Connecting)
-        var resources: TransportTeardown? = null
-        val close: (String?) -> Unit = { reason ->
-            resources?.close() ?: closeEndpoint(endpoint)
-            generationJob.cancel(CancellationException(reason ?: "Iroh generation closed"))
+        return mintSession(listOf({ endpoint.shutdown() }, { endpoint.close() })) { ticket, request, owner ->
+            openRemoteNodeSession(endpoint, ticket, request, owner)
         }
+    }
+
+    /** The session owns its link. The desktop owns the endpoint and releases it after the link. */
+    @Suppress("NoDetachedCoroutineLifecycle") // Each generation is a child of the gateway and closes with it.
+    internal suspend fun mintSession(
+        releaseEndpoint: List<suspend () -> Unit>,
+        open: suspend (String, IrohConnectConfig, CoroutineScope) -> DirectAppServerDial,
+    ): AppServerClientGeneration {
+        val job = Job(scope.coroutineContext[Job])
+        val closed = AtomicBoolean()
+        var session: DirectAppServerDial? = null
+        fun close(reason: String?) {
+            if (!closed.compareAndSet(false, true)) return
+            val detail = reason ?: "Iroh generation closed"
+            val detach: suspend () -> Unit = { session?.close?.invoke(detail) }
+            TransportTeardown(listOf(detach) + releaseEndpoint).close()
+            job.cancel(CancellationException(detail))
+        }
+
+        var handedOff = false
         try {
-            val transport = IrohAppServerTransportAdapter(
-                endpoint = endpoint,
-                onConnectionLost = { reason -> state.value = AppServerConnectionState.Failed(terminal = false, reason = reason) },
-            ).createTransport(
-                endpoint = AppServerEndpoint(scheme = "iroh", address = IrohChannelTransport.normalizeIrohAddress(serverUrl)),
-                scope = CoroutineScope(scope.coroutineContext + generationJob),
-            ) as IrohAppServerTransport
-            resources = TransportTeardown(listOf({ transport.close() }, { endpoint.shutdown() }, { endpoint.close() }))
-            transport.awaitConnectionReady()
-            val client = DefaultAppServerClient(transport, parentScope = CoroutineScope(scope.coroutineContext + generationJob))
-            authenticate(client, state)
-            hostCapabilities = transport.serverCapabilities
-            return AppServerClientGeneration(client, state, close)
-        } catch (error: Throwable) {
-            close(error.message)
-            throw error
+            val ticket = IrohChannelTransport.normalizeIrohAddress(config.baseShimUrl)
+            val dial = open(ticket, config, CoroutineScope(scope.coroutineContext + job))
+            session = dial
+            job.invokeOnCompletion { close(it?.message) }
+            job.ensureActive()
+            currentCoroutineContext().ensureActive()
+            hostCapabilities = dial.hostCapabilities
+            return AppServerClientGeneration(dial.client, dial.connectionState, ::close).also { handedOff = true }
+        } catch (refused: IrohAuthFailure) {
+            throw AppServerAuthenticationException(refused.message ?: "Iroh authentication failed", refused)
+        } finally {
+            if (!handedOff) close("Iroh generation did not open")
         }
-    }
-
-    /** Ready on success; a refusal fails the generation terminally instead of throwing. */
-    private suspend fun authenticate(client: DefaultAppServerClient, state: MutableStateFlow<AppServerConnectionState>) {
-        val next = try {
-            authenticateDesktopIrohAppServer(client = client, accessToken = accessToken)
-            AppServerConnectionState.Ready
-        } catch (refused: DesktopIrohAuthRefusedException) {
-            AppServerConnectionState.Failed(terminal = true, reason = refused.message)
-        }
-        // A connection lost during the handshake stays Failed.
-        state.compareAndSet(AppServerConnectionState.Connecting, next)
-    }
-
-    private fun closeEndpoint(endpoint: Endpoint) {
-        TransportTeardown(listOf({ endpoint.shutdown() }, { endpoint.close() })).close()
     }
 }

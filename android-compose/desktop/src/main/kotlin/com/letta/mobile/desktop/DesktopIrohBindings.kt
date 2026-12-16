@@ -70,8 +70,8 @@ private fun localNodeTransport(sessionScope: CoroutineScope, canvasSessions: Can
 private fun createIrohTransport(config: LettaConfig): IrohChannelTransport =
     IrohChannelTransport(
         activeConfigProvider = { desktopIrohConnectConfig(config) },
-        // d6e8g.9: reuse the persisted, vault-encrypted desktop identity so this
-        // machine keeps one stable NodeId across reconnects (enables pairing).
+        remoteSessions = com.letta.mobile.data.node.remoteNodeSessions,
+        // Reuse the paired desktop identity across reconnects.
         secretKeyStore = { com.letta.mobile.desktop.security.DesktopIrohIdentity.loadOrCreate() },
         notebookStore = DesktopNotebookCanvasStore.notebooks,
         notebookPeers = {

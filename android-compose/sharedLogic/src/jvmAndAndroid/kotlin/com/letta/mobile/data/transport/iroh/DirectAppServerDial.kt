@@ -20,6 +20,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.WebSockets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
 import java.util.UUID
@@ -40,8 +41,7 @@ class DirectAppServerDial(
     val connectionState: StateFlow<AppServerConnectionState>,
     /** The socket's stream deltas, for the passive observer of turns this client did not start. */
     val streamFrames: Flow<AppServerReceivedFrame>,
-    /** What the in-process admin router serves beyond its methods, as an Iroh host advertises it. */
-    val hostCapabilities: Set<String>,
+    hostCapabilities: Set<String>?,
     val adminRpc: suspend (method: String, path: String, body: String?) -> AppServerInboundFrame.AdminRpcResponse,
     /** Ends the socket, then whatever the dial holds for it (the on-device runtime's lease). */
     val close: suspend (reason: String) -> Unit,
@@ -50,7 +50,16 @@ class DirectAppServerDial(
      * dial serves one, as a node session does on a call lane; null when it does not.
      */
     val adminRpcStream: ((method: String, params: JsonObject) -> Flow<JsonObject>)? = null,
-)
+) {
+    /** Reads this token-free dial's verified carrier identity until link loss, detach or reauthentication. */
+    internal var pairedIdentity: MutableStateFlow<(() -> String?)?>? = null
+
+    /** Preserve missing versus explicitly empty capability lists during RPC negotiation. */
+    internal val advertisedHostCapabilities: Set<String>? = hostCapabilities
+
+    /** Features explicitly advertised by the host or served by the in-process admin router. */
+    val hostCapabilities: Set<String> = advertisedHostCapabilities.orEmpty()
+}
 
 /** Where [IrohChannelTransport] gets each direct dial; a fresh one per (re)dial. */
 fun interface DirectAppServerDialer {

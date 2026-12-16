@@ -24710,6 +24710,11 @@ public final class com/letta/mobile/data/controller/node/iroh/voice/VoiceEndpoin
 	public static synthetic fun forHost$default (Lcom/letta/mobile/data/controller/node/iroh/voice/VoiceEndpointRoutes;Ljava/nio/file/Path;Lkotlin/jvm/functions/Function0;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
 }
 
+public final class com/letta/mobile/data/controller/reconnect/AppServerAuthenticationException : java/lang/IllegalStateException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
 public final class com/letta/mobile/data/controller/reconnect/AppServerClientGeneration {
 	public fun <init> (Lcom/letta/mobile/data/transport/appserver/AppServerClient;Lkotlinx/coroutines/flow/StateFlow;Lkotlin/jvm/functions/Function1;)V
 	public final fun getClient ()Lcom/letta/mobile/data/transport/appserver/AppServerClient;
@@ -41299,6 +41304,11 @@ public final class com/letta/mobile/data/node/NodeToolsSocket$Companion {
 	public final fun getNone ()Lcom/letta/mobile/data/node/NodeToolsSocket;
 }
 
+public final class com/letta/mobile/data/node/RemoteNodeSessionKt {
+	public static final fun getRemoteNodeSessions ()Lcom/letta/mobile/data/transport/iroh/RemoteNodeSessionOpener;
+	public static final fun openRemoteNodeSession (Lcomputer/iroh/Endpoint;Ljava/lang/String;Lcom/letta/mobile/data/transport/iroh/IrohConnectConfig;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class com/letta/mobile/data/node/attach/NodeSessionAppServerTransport : com/letta/mobile/data/transport/appserver/AppServerTransport {
 	public fun <init> (Lcom/letta/mobile/data/node/carrier/NodeSession;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/extras/relay/AppToolRelayResponder;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/node/carrier/NodeSession;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/controller/extras/relay/AppToolRelayResponder;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -43800,6 +43810,7 @@ public final class com/letta/mobile/data/pairing/composition/IrohPairingNetwork 
 
 public final class com/letta/mobile/data/pairing/composition/PairingComposition {
 	public fun <init> (Lcom/letta/mobile/data/pairing/composition/PairingPorts;)V
+	public final fun browserListener (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getAdminRpc ()Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;
 	public final fun getQrEncoder ()Lcom/letta/mobile/data/pairing/QrEncoder;
 	public final fun inviteSession (Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/pairing/PairInviteSession;
@@ -43816,6 +43827,7 @@ public abstract interface class com/letta/mobile/data/pairing/composition/Pairin
 
 public abstract interface class com/letta/mobile/data/pairing/composition/PairingPorts {
 	public abstract fun getAdminRpc ()Lcom/letta/mobile/data/repository/modelcontrol/AdminRpcInvoker;
+	public abstract fun getConfirmedHosts ()Lcom/letta/mobile/data/pairing/confirmed/ConfirmedHostSession;
 	public abstract fun getDeviceName ()Ljava/lang/String;
 	public abstract fun getHostStore ()Lcom/letta/mobile/data/pairing/PairedHostStore;
 	public abstract fun getNetwork ()Lcom/letta/mobile/data/pairing/composition/PairingNetwork;
@@ -43834,6 +43846,19 @@ public final class com/letta/mobile/data/pairing/composition/RelayPairingNetwork
 }
 
 public final class com/letta/mobile/data/pairing/composition/RelayPairingNetwork$Companion {
+}
+
+public final class com/letta/mobile/data/pairing/confirmed/ConfirmedHost {
+	public final fun getDialAddress ()Ljava/lang/String;
+	public final fun getNodeId-q_ivACk ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/pairing/confirmed/ConfirmedHostSession {
+	public fun <init> ()V
+	public final fun clear ()V
+	public final fun forget-d-y-eOs (Ljava/lang/String;)V
+	public final fun isCurrent-__rHpzM (Ljava/lang/String;Lcom/letta/mobile/data/pairing/confirmed/ConfirmedHost;Lcom/letta/mobile/data/pairing/confirmed/ConfirmedHost;)Z
+	public final fun observe-d-y-eOs (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class com/letta/mobile/data/pairing/join/BrowserIdentityUnavailable : java/lang/IllegalStateException {
@@ -49792,6 +49817,7 @@ public class com/letta/mobile/data/repository/CachedSettingsRepository : com/let
 	public fun getChatBackgroundKey ()Lkotlinx/coroutines/flow/Flow;
 	public fun getChatFontScale ()Lkotlinx/coroutines/flow/Flow;
 	public fun getConfigs ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getConfirmedHosts ()Lcom/letta/mobile/data/pairing/confirmed/ConfirmedHostSession;
 	public fun getDynamicColor ()Lkotlinx/coroutines/flow/Flow;
 	public fun getEnableProjects ()Lkotlinx/coroutines/flow/Flow;
 	public fun getFavoriteAgentId ()Lkotlinx/coroutines/flow/StateFlow;
@@ -77757,8 +77783,8 @@ public final class com/letta/mobile/data/transport/iroh/IrohChannelTransport : c
 	public static final field Companion Lcom/letta/mobile/data/transport/iroh/IrohChannelTransport$Companion;
 	public static final field IROH_URL_PREFIX Ljava/lang/String;
 	public fun <init> ()V
-	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/data/controller/extras/ExternalToolRegistry;Lcom/letta/mobile/data/runtime/AgentDefaultsRepository;Ljava/nio/file/Path;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;JJJIJJJJLcom/letta/mobile/data/canvas/NotebookLocalStore;Lcom/letta/mobile/data/controller/SyncBudgetPolicy;Lcom/letta/mobile/data/transport/iroh/DirectAppServerDialer;)V
-	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/data/controller/extras/ExternalToolRegistry;Lcom/letta/mobile/data/runtime/AgentDefaultsRepository;Ljava/nio/file/Path;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;JJJIJJJJLcom/letta/mobile/data/canvas/NotebookLocalStore;Lcom/letta/mobile/data/controller/SyncBudgetPolicy;Lcom/letta/mobile/data/transport/iroh/DirectAppServerDialer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/data/controller/extras/ExternalToolRegistry;Lcom/letta/mobile/data/runtime/AgentDefaultsRepository;Ljava/nio/file/Path;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;JJJIJJJJLcom/letta/mobile/data/canvas/NotebookLocalStore;Lcom/letta/mobile/data/controller/SyncBudgetPolicy;Lcom/letta/mobile/data/transport/iroh/DirectAppServerDialer;Lcom/letta/mobile/data/transport/iroh/RemoteNodeSessionOpener;)V
+	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;Lcom/letta/mobile/data/controller/extras/ExternalToolRegistry;Lcom/letta/mobile/data/runtime/AgentDefaultsRepository;Ljava/nio/file/Path;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;JJJIJJJJLcom/letta/mobile/data/canvas/NotebookLocalStore;Lcom/letta/mobile/data/controller/SyncBudgetPolicy;Lcom/letta/mobile/data/transport/iroh/DirectAppServerDialer;Lcom/letta/mobile/data/transport/iroh/RemoteNodeSessionOpener;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun adminRpc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun adminRpcStream (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)Lkotlinx/coroutines/flow/Flow;
 	public fun bye ()Z
@@ -78414,6 +78440,10 @@ public final class com/letta/mobile/data/transport/iroh/NotebookPeerProvisioning
 public final class com/letta/mobile/data/transport/iroh/PairingDialAddress {
 	public static final field INSTANCE Lcom/letta/mobile/data/transport/iroh/PairingDialAddress;
 	public final fun resolve (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/transport/iroh/RemoteNodeSessionOpener {
+	public abstract fun open (Lcomputer/iroh/Endpoint;Ljava/lang/String;Lcom/letta/mobile/data/transport/iroh/IrohConnectConfig;Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/transport/iroh/RuntimeEventServerFrameMapper {

@@ -14,7 +14,6 @@ import computer.iroh.Connection
 import computer.iroh.RecvStream
 import computer.iroh.SendStream
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -34,10 +33,9 @@ import kotlinx.coroutines.sync.withLock
  * and what must end when the link ends. The closure is set exactly once, before any lane completes, so a collector
  * that sees its lane complete because the link ended always finds the closure set.
  *
- * A framing violation on a stream ([IrohFrameCodec.ProtocolException], an oversized or malformed frame) ends the
- * whole link as [NodeLinkClosure.LOST] on the shell's end. On the node's end ([violationsEndTheLane]) it fails only
- * the lane it arrived on, with the codec's exception, so the node answers it as it always has: an error envelope on
- * that call lane, or the end of the connection when it was the control lane.
+ * A framing violation ([IrohFrameCodec.ProtocolException]) fails an individual call with the codec's exception.
+ * A violation on the shell's permanent control or push lane loses the link. On the node's end ([violationsEndTheLane])
+ * the node handles a control error itself. Non-object frames still close the whole link as [MALFORMED_FRAME].
  */
 internal class IrohLinkCore(
     private val connection: Connection,
@@ -66,7 +64,7 @@ internal class IrohLinkCore(
     /** Runs [action] when the link ends (at once if it already has). */
     fun whenEnded(action: () -> Unit) {
         onEnd += action
-        if (closureState.value != null) action()
+        if (closureState.value != null && onEnd.remove(action)) action()
     }
 
     /** Ends the link with [closure] and closes the connection with its code and reason. Idempotent. */
@@ -83,7 +81,7 @@ internal class IrohLinkCore(
     }
 
     private fun finish() {
-        onEnd.forEach { runCatching { it() } }
+        onEnd.forEach { action -> if (onEnd.remove(action)) runCatching { action() } }
         job.cancel()
     }
 
@@ -102,8 +100,8 @@ internal class IrohLinkCore(
     }
 
     /**
-     * Reads frames from [recv] into [sink] until the stream ends or the link does. A read error is the connection
-     * going away (the close watcher reports why) or a framing violation, handled as the class comment says. A frame
+     * Reads frames from [recv] into [sink] until the stream ends or the link does. A reset can end one stream while
+     * the connection stays open. Losing a permanent shell lane ends the link, while a call fails on its own. A frame
      * that is not a JSON object ends the link as [MALFORMED_FRAME]: it may have carried a request id, and a dropped
      * request would leave its caller waiting for ever. A full [sink] suspends the read, so the other end is held by QUIC
      * flow control. [closeAtEnd] closes [sink] when the stream ends, for a call lane (and the node's control lane); the
@@ -119,22 +117,40 @@ internal class IrohLinkCore(
         maxReassembledBytes: () -> Int,
         closeAtEnd: Boolean,
     ) {
-        scope.launch {
-            try {
+        val reader = scope.launch {
+            val failure = runCatchingCancellable {
                 readFrames(source, maxReassembledBytes) { text ->
                     val frame = decode(text) ?: return@readFrames close(MALFORMED_FRAME)
                     sink.send(frame)
                 }
-                if (!closeAtEnd) close(NodeLinkClosure.LOST)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (violation: IrohFrameCodec.ProtocolException) {
-                if (violationsEndTheLane) sink.close(violation) else close(NodeLinkClosure.LOST)
-            } catch (_: Exception) {
-                // The connection went away; the close watcher sets the closure.
-            } finally {
-                if (closeAtEnd) sink.close()
+            }.exceptionOrNull()
+            when {
+                failure is Exception -> readFailed(sink, closeAtEnd, failure)
+                failure != null -> throw failure
+                !closeAtEnd -> readFailed(sink, closeAtEnd, null)
             }
+        }
+        if (closeAtEnd) closeWithReader(reader, sink)
+    }
+
+    /** A stream reader can wake before the close watcher. Preserve the peer's closure in either order. */
+    private fun readFailed(sink: SendChannel<NodeFrame>, closeAtEnd: Boolean, failure: Exception?) {
+        if (closureState.value != null) return
+        val reason = runCatching { connection.closeReason() }.getOrNull()
+        when {
+            reason != null -> end(IrohCloseReasons.closureOf(reason))
+            closeAtEnd || (violationsEndTheLane && failure is IrohFrameCodec.ProtocolException) -> sink.close(failure)
+            else -> close(NodeLinkClosure.LOST)
+        }
+    }
+
+    /** Close on the first of link shutdown and reader completion, including cancellation before the reader starts. */
+    private fun closeWithReader(reader: Job, sink: SendChannel<NodeFrame>) {
+        val closeSink: () -> Unit = { sink.close() }
+        whenEnded(closeSink)
+        reader.invokeOnCompletion {
+            // A long-lived link must not keep a completed call's buffer and stream reachable.
+            if (onEnd.remove(closeSink)) closeSink()
         }
     }
 
@@ -190,7 +206,6 @@ internal class IrohCallLane(
     private var finished = false
 
     init {
-        core.whenEnded { received.close() }
         core.read(stream.recv(), received, maxReassembledBytes, closeAtEnd = true)
     }
 
