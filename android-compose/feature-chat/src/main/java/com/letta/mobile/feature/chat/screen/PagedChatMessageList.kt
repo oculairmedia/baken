@@ -247,10 +247,19 @@ private fun PagedChatMessageListContent(
             items(pages.itemCount, key = pages.itemKey { it.key }) { index ->
                 val row = pages[index]
                 if (row != null) {
-                    presentation.deferredReader(row)?.let { reader -> DeferredWindowControls(row.key, reader) }
+                    val older = if (index + 1 < pages.itemCount) pages.peek(index + 1) else null
+                    val deferredRead = presentation.deferredReader(row)
                     Column {
-                        PagedDateBoundary(row, if (index + 1 < pages.itemCount) pages.peek(index + 1) else null)
-                        ChatMessageListRenderItem(ChatMessageListRenderItemParams(row, live.size + index, context, dimens, shapes))
+                        PagedDateBoundary(row, older)
+                        if (deferredRead != null) {
+                            // The card IS the row. Rendering both put a bubble reading "Preview
+                            // unavailable" directly above the control that previews it.
+                            DeferredWindowControls(row.key, presentation.deferredBytes(row), deferredRead)
+                        } else {
+                            ChatMessageListRenderItem(
+                                ChatMessageListRenderItemParams(row, live.size + index, context, dimens, shapes),
+                            )
+                        }
                     }
                 } else {
                     Spacer(Modifier.height(48.dp))

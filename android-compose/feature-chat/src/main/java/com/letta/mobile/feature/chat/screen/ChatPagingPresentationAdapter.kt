@@ -62,10 +62,16 @@ internal suspend fun createCanonicalChatPagingPresentation(
             val row = synchronized(rows) { rows[item] }
             if (row?.deferred == null) null else {
                 val read: suspend (Long) -> com.letta.mobile.data.timeline.TimelineSemanticWindowResult = { offset ->
-                    canonical.readTextWindow(row, com.letta.mobile.data.timeline.TimelineSemanticField.Content, offset, decodeDispatcher)
+                    canonical.readTextWindow(
+                        row, com.letta.mobile.data.timeline.TimelineSemanticField.Content, offset, decodeDispatcher,
+                        budget = DeferredPageBudget,
+                    )
                 }
                 read
             }
+        },
+        deferredBytes = { item ->
+            synchronized(rows) { rows[item] }?.deferred?.pointer?.encodedBytes
         },
         live = canonical.live,
         missingTarget = MutableStateFlow(canonical.missingTarget),
@@ -82,3 +88,16 @@ internal suspend fun createCanonicalChatPagingPresentation(
         },
     )
 }
+
+/**
+ * One page of a stored body, sized for the card that shows it rather than for the reader that
+ * fetches it.
+ *
+ * The default 16KB window is several screens of text. At 2KB a page still overran the card and
+ * had to scroll, which is the thing pagination is supposed to replace: 1KB lands inside the
+ * tool-output height at normal font scale, so a page turn shows a whole chunk at once.
+ */
+private val DeferredPageBudget = com.letta.mobile.data.timeline.TimelineSemanticBudget(
+    maxInputBytes = 2L * 1024 * 1024,
+    maxOutputBytes = 1024,
+)

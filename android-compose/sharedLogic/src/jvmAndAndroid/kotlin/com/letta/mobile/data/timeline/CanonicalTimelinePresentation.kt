@@ -157,16 +157,22 @@ class CanonicalTimelinePresentation private constructor(
         return owner.session.engine.resolveBodyChunk(owner.selection, reference, offset, maxBytes)
     }
 
+    /**
+     * [budget] is the caller's, because what a page should hold is a display question, not a
+     * storage one: the default 16KB output is several screens of text, which forces scrolling
+     * inside a page and makes the page number meaningless as a position.
+     */
     suspend fun readTextWindow(
         row: Row,
         field: TimelineSemanticField,
         scalarOffset: Long,
         decodeDispatcher: kotlinx.coroutines.CoroutineDispatcher,
+        budget: TimelineSemanticBudget = TimelineSemanticBudget(maxInputBytes = 2L * 1024 * 1024),
     ): TimelineSemanticWindowResult = withContext(decodeDispatcher) {
         check(job.isActive) { "Presentation closed" }
         val result = TimelineSemanticBodyWindow.read(
             reference = requireNotNull(row.deferred), field = field, scalarOffset = scalarOffset,
-            budget = TimelineSemanticBudget(maxInputBytes = 2L * 1024 * 1024),
+            budget = budget,
         ) { offset, size -> readChunk(row, offset, size) }
         check(job.isActive) { "Presentation closed" }
         result

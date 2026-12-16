@@ -1,8 +1,15 @@
 package com.letta.mobile.feature.chat.screen
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -16,8 +23,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.letta.mobile.ui.haptics.HapticEffects
+import com.letta.mobile.ui.theme.chatBubbleSender
 import com.letta.mobile.data.timeline.TimelineSemanticWindowResult
+import com.letta.mobile.ui.icons.LettaIconSizing
 import com.letta.mobile.ui.icons.LettaIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -107,21 +122,86 @@ private class DeferredPageReader(
 }
 
 @Composable
-internal fun DeferredWindowControls(rowKey: String, read: suspend (Long) -> TimelineSemanticWindowResult) {
+internal fun DeferredWindowControls(
+    rowKey: String,
+    encodedBytes: Long?,
+    read: suspend (Long) -> TimelineSemanticWindowResult,
+) {
     val scope = rememberCoroutineScope()
     val reader = remember(rowKey) { DeferredPageReader(scope, read) }
+    val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
+    var expanded by remember(rowKey) { mutableStateOf(false) }
     DisposableEffect(rowKey) { onDispose { reader.cancel() } }
-    Column {
-        reader.text?.let { Text(it) }
+
+    // Shaped like a tool call on purpose: a stored body IS an output you open, and it used to
+    // render as loose text with a bare "View content" button floating over the conversation.
+    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    HapticEffects.segmentTick(haptic, view)
+                    expanded = !expanded
+                    // Opening IS the request: a second tap to fetch was a step with no meaning,
+                    // since nothing else can be done with a closed card.
+                    if (expanded && !reader.started && !reader.busy) reader.first()
+                },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (expanded) LettaIcons.ChevronDown else LettaIcons.ChevronRight,
+                contentDescription = if (expanded) "Collapse stored content" else "Expand stored content",
+                modifier = Modifier.size(LettaIconSizing.Inline),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Stored content",
+                style = MaterialTheme.typography.chatBubbleSender,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            encodedBytes?.let { bytes ->
+                Text(
+                    text = formatStoredSize(bytes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
+        }
+        if (!expanded) return@Column
+
         if (reader.busy) Text("Loading…", style = MaterialTheme.typography.bodySmall)
         reader.failure?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
+        // Pages, not a scroll box. A page is sized to land inside the tool-output height
+        // (DeferredPageBudget), so the whole chunk is on screen at once and moving through the
+        // body is a page turn rather than a scroll inside a row that is itself inside a scroll.
+        reader.text?.let { text ->
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // Swipe the page like a page: left goes forward, right goes back, and the
+                    // arrows below do the same thing for anyone who would rather tap.
+                    .pointerInput(reader) {
+                        detectHorizontalDragGestures { _, drag ->
+                            if (drag < -SwipeSlopPx) reader.forward()
+                            if (drag > SwipeSlopPx) reader.back()
+                        }
+                    },
+            )
+        }
+        // Outside the scroll box, so paging never scrolls out of reach.
         when {
-            // Nothing read yet: one plain action, not a pager over an empty body.
-            !reader.started && !reader.busy -> TextButton(onClick = reader::first) { Text("View content") }
             reader.failure != null && !reader.busy -> TextButton(onClick = reader::retry) { Text("Retry") }
-            else -> DeferredPageBar(reader)
+            reader.started -> DeferredPageBar(reader)
         }
     }
 }
@@ -141,3 +221,16 @@ private fun DeferredPageBar(reader: DeferredPageReader) {
         }
     }
 }
+
+/** Size of the stored body, in the unit a reader can judge at a glance. */
+internal fun formatStoredSize(bytes: Long): String = when {
+    bytes >= 1024L * 1024L -> "${"%.1f".format(bytes / (1024.0 * 1024.0))} MB"
+    bytes >= 1024L -> "${"%.1f".format(bytes / 1024.0)} KB"
+    else -> "$bytes B"
+}
+
+/**
+ * How far a horizontal drag must travel before it counts as a page turn. Small enough to feel
+ * like a swipe, large enough that the vertical scroll of the conversation does not trip it.
+ */
+private const val SwipeSlopPx = 24f

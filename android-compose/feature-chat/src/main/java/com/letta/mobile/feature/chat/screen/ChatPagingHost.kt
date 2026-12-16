@@ -64,6 +64,8 @@ class ChatPagingPresentation(
     val openError: String? = null,
     val retryOpen: () -> Unit = {},
     val deferredReader: (ChatRenderItem) -> (suspend (Long) -> com.letta.mobile.data.timeline.TimelineSemanticWindowResult)? = { null },
+    /** Encoded size of a deferred body, for the card header. Null when the row is not deferred. */
+    val deferredBytes: (ChatRenderItem) -> Long? = { null },
 ) {
     internal var viewport: ChatPagingViewport? = null
     internal var saveViewport: (ChatPagingViewport) -> Unit = {}

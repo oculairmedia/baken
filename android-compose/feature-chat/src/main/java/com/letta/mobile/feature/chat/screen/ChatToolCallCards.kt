@@ -179,7 +179,7 @@ internal fun SubagentNotificationCard(
         ),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
@@ -298,7 +298,7 @@ internal fun SubagentDispatchCard(
         ),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -551,8 +551,10 @@ internal fun ToolCallCard(
         }
     }
 
-    // Dropped the Card's background fill + outline border — chrome enough on its own.
-    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+    // Dropped the Card's background fill + outline border — chrome enough on its own, and no
+    // horizontal inset either: a tool call is a turn in the conversation, so it starts on the
+    // same left edge as the assistant text above and below it rather than stepping in from it.
+    Column(modifier = Modifier.padding(vertical = 8.dp)) {
         // Single-line header — tap to expand/collapse
         Row(
             modifier = Modifier
@@ -711,7 +713,7 @@ internal fun GeneratedImageToolCard(
         ),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(

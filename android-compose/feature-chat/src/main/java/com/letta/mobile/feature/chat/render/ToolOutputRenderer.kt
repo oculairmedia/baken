@@ -88,7 +88,12 @@ internal const val ToolOutputPreviewMaxRenderedChars = 1_200
 // meaningful window of output before the user has to scroll. The collapsed
 // preview (ToolOutputPreviewMaxRenderedChars) is already small and is NOT
 // subject to this cap.
-private val ToolOutputExpandedMaxHeight = 360.dp
+/**
+ * How tall an expanded tool result may get before it scrolls inside its card. Shared with the
+ * deferred-body card ([com.letta.mobile.feature.chat.screen.DeferredWindowControls]) so a stored
+ * body reads like every other tool output rather than growing the timeline to its own length.
+ */
+internal val ToolOutputExpandedMaxHeight = 360.dp
 
 internal data class ToolCardBodyRenderEligibility(
     val expanded: Boolean,
