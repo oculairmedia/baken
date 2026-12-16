@@ -28,7 +28,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import com.letta.mobile.data.home.greeting.GreetingInput
 import com.letta.mobile.data.home.greeting.GreetingRunTally
-import com.letta.mobile.data.home.greeting.GreetingStatusAgent
 import com.letta.mobile.data.home.greeting.GreetingTarget
 import com.letta.mobile.data.home.greeting.greetingLine
 import com.letta.mobile.data.home.greeting.greetingStatusLine
@@ -130,9 +129,7 @@ private fun TypingWatch(scene: GreetingScene, registry: MascotIdentityRegistry) 
 private fun GreetingText(cast: GreetingCast, options: HomeGreetingOptions) {
     val registry = LocalMascotRegistry.current
     val hour = options.hour ?: remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour }
-    val status = greetingStatusLine(
-        cast.agents.map { GreetingStatusAgent(it.name, registry.greetingMood(AgentId(it.id)), cast.updatesToday[it.id] ?: 0) },
-    )
+    val status = greetingStatusLine(cast.statusAgents { registry.greetingMood(AgentId(it)) })
     Column(verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
         // The line opens the page, so it is the page's heading (Home draws no title above it).
         Text(

@@ -7,6 +7,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import com.letta.mobile.data.agenteditor.AgentCreated
+import com.letta.mobile.data.notify.AttentionPrefs
+import com.letta.mobile.data.notify.AttentionPrefsRepository
+import com.letta.mobile.data.pairing.PairingFlow
+import com.letta.mobile.data.pairing.QrEncoder
+import com.letta.mobile.data.settings.NotificationSettings
+import com.letta.mobile.ui.pairing.InstallAndPairBindings
 import com.letta.mobile.data.agenteditor.AgentEditorBackend
 import com.letta.mobile.data.agenteditor.AgentEditorController
 import com.letta.mobile.data.agenteditor.AgentEditorMode
@@ -339,6 +345,26 @@ internal object UiAuditFixtures {
                 testConnection = BackendConnectionTester { _, _ -> SettingsStatus("Connected: letta-code 0.34.8", SettingsTone.Positive) },
             ),
             chat = ChatSettings(openChatsOnCanvas = SettingValue(MutableStateFlow(false)) {}),
+            notifications = NotificationSettings(object : AttentionPrefsRepository {
+                override val prefs = MutableStateFlow(AttentionPrefs())
+                override fun setAgentMuted(agentId: String, muted: Boolean) = error("Read-only audit")
+                override fun setApprovalNotificationsEnabled(enabled: Boolean) = error("Read-only audit")
+            }),
+            pairing = InstallAndPairBindings(
+                joinFlow = {
+                    PairingFlow(
+                        redeemer = { _, _ -> error("Read-only audit") },
+                        store = {},
+                        deviceName = "Audit device",
+                        nowMs = { 0L },
+                    )
+                },
+                qrEncoder = QrEncoder { error("Read-only audit") },
+                rpc = null,
+                agents = emptyList(),
+                onOpenChat = {},
+                nowMs = { 0L },
+            ),
             onOpenProviders = {},
             contributions = contributions,
         ),
