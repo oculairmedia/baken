@@ -1028,6 +1028,7 @@ jobs:
         # it carries the timeout bound, continue-on-error and diagnostics trap.
         run: |
           ./gradlew :appserver-cli:test :appserver-cli:distZip :iroh-wrapper-cli:test :iroh-wrapper-cli:installDist :core:runtime:jvmTest :core:runtime:compileTestKotlinHostNative :core:runtime:compileTestKotlinWasmJs :sharedLogic:compileKotlinHostNative :sharedLogic:compileTestKotlinHostNative :sharedLogic:compileKotlinWasmJs :sharedLogic:compileTestKotlinWasmJs :sharedUI:compileKotlinWasmJs :sharedUI:compileTestKotlinWasmJs apiCheck
+          python3 ../scripts/deploy/verify-steering-wrapper.py iroh-wrapper-cli/build/install/meridian-iroh-wrapper
           node sharedLogic/karma.config.test.cjs
 
       # Moved with apiCheck from test-workload (ci-speedup-pr1): only apiCheck's
@@ -1725,6 +1726,7 @@ jobs:
           BAKEN_CORE_LIBRARY: ${{ steps.wrapper-core.outputs.library }}
         run: |
           ./gradlew :iroh-wrapper-cli:installDist
+          python3 ../scripts/deploy/verify-steering-wrapper.py iroh-wrapper-cli/build/install/meridian-iroh-wrapper
           test -s "$BAKEN_CORE_LIBRARY"
           cmp "$BAKEN_CORE_LIBRARY" iroh-wrapper-cli/build/install/meridian-iroh-wrapper/lib/libbaken_core.so
 
