@@ -1,5 +1,7 @@
 """Desktop packaging regression tests for the native performance harness."""
+import argparse
 import importlib.util
+import json
 import os
 import pathlib
 import sys
@@ -49,6 +51,37 @@ class NativePerfTests(unittest.TestCase):
         measured = native_perf.best_of_normalized(runs)
         self.assertEqual(4, measured["frames.route-walk.cpu_reference_ratio"])
         self.assertEqual(10000, measured["frames.route-walk.cpu_ms"])
+
+    def test_core_identity_alternates_launch_order_and_keeps_samples_by_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            exe = root / "app"
+            exe.touch()
+            (root / "libbaken_core.so").touch()
+            options = argparse.Namespace(evidence=root, platform="linux", runs=2, timeout=1, extra=[])
+            samples = [
+                {"first_frame_ms": 40, "settled_rss_mib": 12},
+                {"first_frame_ms": 35, "settled_rss_mib": 14, "library_load_ms": 5},
+                {"first_frame_ms": 45, "settled_rss_mib": 16, "library_load_ms": 7},
+                {"first_frame_ms": 30, "settled_rss_mib": 10},
+            ]
+            with (
+                patch.object(native_perf, "measure_core_identity_launch", side_effect=samples) as measure,
+                patch.object(native_perf, "check_core_identity_restarts") as restart,
+                patch.object(native_perf, "print_core_identity_summary"),
+                patch("builtins.print") as output,
+            ):
+                self.assertEqual(0, native_perf.report_core_identity_ab(options, exe))
+            self.assertEqual(["off", "identity", "identity", "off"], [call.args[1] for call in measure.call_args_list])
+            self.assertEqual(root / "core-identity-1" / "home", restart.call_args.args[0].home)
+            report = json.loads((root / "core-identity-ab.json").read_text(encoding="utf-8"))
+            self.assertEqual([samples[0], samples[3]], report["samples"]["off"])
+            self.assertEqual(samples[1:3], report["samples"]["identity"])
+            self.assertEqual(5, report["on_minus_off"]["first_frame_ms"])
+            self.assertEqual(6, report["library_load_ms"])
+            for mode, runs in report["samples"].items():
+                for index, sample in enumerate(runs, 1):
+                    output.assert_any_call(f"Core identity {mode} sample {index}: {json.dumps(sample, sort_keys=True)}")
 
     def test_default_launch_clears_opt_in_and_rejects_any_core_store(self):
         with tempfile.TemporaryDirectory() as tmp:

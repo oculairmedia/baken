@@ -111,7 +111,7 @@ class DefaultAppServerController(
      *  behaviour of ending every in-flight turn on disconnect.
      */
     private val turnsSurviveReconnect: Boolean = false,
-) : AppServerController {
+) : AppServerController, ActiveTurnInputController {
     @Suppress("NoDetachedCoroutineLifecycle") // Child of the owner's Job, if any; cancelled in close().
     private val controllerScope =
         CoroutineScope(parentCoroutineContext + SupervisorJob(parentCoroutineContext[Job]))
@@ -598,6 +598,12 @@ class DefaultAppServerController(
 
     override fun runTurn(command: TurnCommand): Flow<RuntimeEventDraft> =
         turnEngine.runTurn(command)
+
+    @Suppress("EXPOSED_FUNCTION_RETURN_TYPE")
+    override suspend fun submitInputToActiveTurn(command: TurnCommand) =
+        turnEngine.captureActiveTurnInputTarget(command)?.let { target ->
+            turnEngine.submitInputToActiveTurn(command, target)
+        } ?: com.letta.mobile.data.runtime.ActiveTurnInputSubmission.NotActive("engine_has_no_active_turn")
 
     override suspend fun submitApproval(
         agentId: AgentId,

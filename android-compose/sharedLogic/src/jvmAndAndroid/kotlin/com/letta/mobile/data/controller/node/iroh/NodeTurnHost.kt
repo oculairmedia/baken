@@ -220,6 +220,15 @@ class NodeTurnHost internal constructor(
     internal fun clientSent(conversation: ConversationId, clientMessageIds: Collection<String>): Boolean =
         clientTurns[conversation]?.any { it.clientMessageId in clientMessageIds } == true
 
+    /** The live turn this authenticated endpoint may steer; never returns another peer's turn. */
+    internal fun activeTurnFor(
+        agentId: AgentId,
+        conversation: ConversationId,
+        initiatorEndpointId: String,
+    ): NodeTurn? = clientTurns[conversation]?.firstOrNull {
+        it.agentId == agentId && it.initiatorEndpointId == initiatorEndpointId
+    }
+
     /** Each conversation's relayed turn whose run is bound and not finished. */
     private val runningTurns = ConcurrentHashMap<String, IrohRelayedTurnProtocol>()
 
@@ -382,5 +391,7 @@ internal class NodeTurn(
     val clientMessageId: String?,
     val fanout: ConversationTurnFanout,
     val journal: TurnJournalWriter,
+    val agentId: AgentId = AgentId(""),
+    val initiatorEndpointId: String = "",
     val body: suspend () -> Unit,
 )

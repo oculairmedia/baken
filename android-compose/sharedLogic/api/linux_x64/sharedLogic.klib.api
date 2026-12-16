@@ -2297,6 +2297,35 @@ final enum class com.letta.mobile.data.node.info/NodeIncompatibilityKind : kotli
     final fun values(): kotlin/Array<com.letta.mobile.data.node.info/NodeIncompatibilityKind> // com.letta.mobile.data.node.info/NodeIncompatibilityKind.values|values#static(){}[0]
 }
 
+final enum class com.letta.mobile.data.node.membership/MemberRole : kotlin/Enum<com.letta.mobile.data.node.membership/MemberRole> { // com.letta.mobile.data.node.membership/MemberRole|null[0]
+    enum entry ALWAYS_ON // com.letta.mobile.data.node.membership/MemberRole.ALWAYS_ON|null[0]
+    enum entry DESKTOP // com.letta.mobile.data.node.membership/MemberRole.DESKTOP|null[0]
+    enum entry PHONE // com.letta.mobile.data.node.membership/MemberRole.PHONE|null[0]
+    enum entry READ_ONLY // com.letta.mobile.data.node.membership/MemberRole.READ_ONLY|null[0]
+
+    final val description // com.letta.mobile.data.node.membership/MemberRole.description|{}description[0]
+        final fun <get-description>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRole.description.<get-description>|<get-description>(){}[0]
+    final val entries // com.letta.mobile.data.node.membership/MemberRole.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.node.membership/MemberRole> // com.letta.mobile.data.node.membership/MemberRole.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val label // com.letta.mobile.data.node.membership/MemberRole.label|{}label[0]
+        final fun <get-label>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRole.label.<get-label>|<get-label>(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.node.membership/MemberRole // com.letta.mobile.data.node.membership/MemberRole.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.node.membership/MemberRole> // com.letta.mobile.data.node.membership/MemberRole.values|values#static(){}[0]
+}
+
+final enum class com.letta.mobile.data.node.membership/MemberState : kotlin/Enum<com.letta.mobile.data.node.membership/MemberState> { // com.letta.mobile.data.node.membership/MemberState|null[0]
+    enum entry ACTIVE // com.letta.mobile.data.node.membership/MemberState.ACTIVE|null[0]
+    enum entry REVOKED // com.letta.mobile.data.node.membership/MemberState.REVOKED|null[0]
+    enum entry ROTATED // com.letta.mobile.data.node.membership/MemberState.ROTATED|null[0]
+
+    final val entries // com.letta.mobile.data.node.membership/MemberState.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.node.membership/MemberState> // com.letta.mobile.data.node.membership/MemberState.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.node.membership/MemberState // com.letta.mobile.data.node.membership/MemberState.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.node.membership/MemberState> // com.letta.mobile.data.node.membership/MemberState.values|values#static(){}[0]
+}
+
 final enum class com.letta.mobile.data.notify/AttentionSuppression : kotlin/Enum<com.letta.mobile.data.notify/AttentionSuppression> { // com.letta.mobile.data.notify/AttentionSuppression|null[0]
     enum entry ApprovalsDisabled // com.letta.mobile.data.notify/AttentionSuppression.ApprovalsDisabled|null[0]
     enum entry Attended // com.letta.mobile.data.notify/AttentionSuppression.Attended|null[0]
@@ -7478,6 +7507,16 @@ abstract interface com.letta.mobile.data.node.info/NodeRuntimeFacts { // com.let
     }
 }
 
+abstract interface com.letta.mobile.data.node.membership/ConstellationMembership { // com.letta.mobile.data.node.membership/ConstellationMembership|null[0]
+    abstract val roster // com.letta.mobile.data.node.membership/ConstellationMembership.roster|{}roster[0]
+        abstract fun <get-roster>(): kotlinx.coroutines.flow/Flow<com.letta.mobile.data.node.membership/ConstellationRoster> // com.letta.mobile.data.node.membership/ConstellationMembership.roster.<get-roster>|<get-roster>(){}[0]
+
+    abstract fun readJoiner(kotlin/String): com.letta.mobile.data.node.core/CoreNodeId? // com.letta.mobile.data.node.membership/ConstellationMembership.readJoiner|readJoiner(kotlin.String){}[0]
+    abstract suspend fun admit(com.letta.mobile.data.node.core/CoreNodeId, kotlin/String?, com.letta.mobile.data.node.membership/MemberRole): kotlin/Result<kotlin/Unit> // com.letta.mobile.data.node.membership/ConstellationMembership.admit|admit(com.letta.mobile.data.node.core.CoreNodeId;kotlin.String?;com.letta.mobile.data.node.membership.MemberRole){}[0]
+    abstract suspend fun invite(): kotlin/Result<com.letta.mobile.data.node.membership/ConstellationInvite> // com.letta.mobile.data.node.membership/ConstellationMembership.invite|invite(){}[0]
+    abstract suspend fun revoke(com.letta.mobile.data.node.core/CoreNodeId): kotlin/Result<kotlin/Unit> // com.letta.mobile.data.node.membership/ConstellationMembership.revoke|revoke(com.letta.mobile.data.node.core.CoreNodeId){}[0]
+}
+
 abstract interface com.letta.mobile.data.notify/AttentionPrefsRepository { // com.letta.mobile.data.notify/AttentionPrefsRepository|null[0]
     abstract val prefs // com.letta.mobile.data.notify/AttentionPrefsRepository.prefs|{}prefs[0]
         abstract fun <get-prefs>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.notify/AttentionPrefs> // com.letta.mobile.data.notify/AttentionPrefsRepository.prefs.<get-prefs>|<get-prefs>(){}[0]
@@ -8751,6 +8790,7 @@ abstract interface com.letta.mobile.data.transport.api/IChannelTransport { // co
     open fun hasActiveChatTurn(kotlin/String): kotlin/Boolean // com.letta.mobile.data.transport.api/IChannelTransport.hasActiveChatTurn|hasActiveChatTurn(kotlin.String){}[0]
     open suspend fun adminRpc(kotlin/String, kotlin/String, kotlin/String?): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.AdminRpcResponse // com.letta.mobile.data.transport.api/IChannelTransport.adminRpc|adminRpc(kotlin.String;kotlin.String;kotlin.String?){}[0]
     open suspend fun openLiveVoiceStream(kotlin/String): com.letta.mobile.data.voice.host.client/LiveVoiceStream? // com.letta.mobile.data.transport.api/IChannelTransport.openLiveVoiceStream|openLiveVoiceStream(kotlin.String){}[0]
+    open suspend fun steerActiveTurn(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, kotlin/String, kotlin/String): com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome? // com.letta.mobile.data.transport.api/IChannelTransport.steerActiveTurn|steerActiveTurn(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;kotlin.String;kotlin.String){}[0]
 }
 
 abstract interface com.letta.mobile.data.transport.api/LivenessProbingChannelTransport { // com.letta.mobile.data.transport.api/LivenessProbingChannelTransport|null[0]
@@ -18654,6 +18694,28 @@ sealed interface com.letta.mobile.data.settings/SettingsRow { // com.letta.mobil
         final fun toString(): kotlin/String // com.letta.mobile.data.settings/SettingsRow.Progress.toString|toString(){}[0]
     }
 
+    final class Qr : com.letta.mobile.data.settings/SettingsRow { // com.letta.mobile.data.settings/SettingsRow.Qr|null[0]
+        constructor <init>(kotlin/String, kotlin/Int, kotlin/String, kotlin/Function2<kotlin/Int, kotlin/Int, kotlin/Boolean>) // com.letta.mobile.data.settings/SettingsRow.Qr.<init>|<init>(kotlin.String;kotlin.Int;kotlin.String;kotlin.Function2<kotlin.Int,kotlin.Int,kotlin.Boolean>){}[0]
+
+        final val description // com.letta.mobile.data.settings/SettingsRow.Qr.description|{}description[0]
+            final fun <get-description>(): kotlin/String // com.letta.mobile.data.settings/SettingsRow.Qr.description.<get-description>|<get-description>(){}[0]
+        final val isDark // com.letta.mobile.data.settings/SettingsRow.Qr.isDark|{}isDark[0]
+            final fun <get-isDark>(): kotlin/Function2<kotlin/Int, kotlin/Int, kotlin/Boolean> // com.letta.mobile.data.settings/SettingsRow.Qr.isDark.<get-isDark>|<get-isDark>(){}[0]
+        final val key // com.letta.mobile.data.settings/SettingsRow.Qr.key|{}key[0]
+            final fun <get-key>(): kotlin/String // com.letta.mobile.data.settings/SettingsRow.Qr.key.<get-key>|<get-key>(){}[0]
+        final val size // com.letta.mobile.data.settings/SettingsRow.Qr.size|{}size[0]
+            final fun <get-size>(): kotlin/Int // com.letta.mobile.data.settings/SettingsRow.Qr.size.<get-size>|<get-size>(){}[0]
+
+        final fun component1(): kotlin/String // com.letta.mobile.data.settings/SettingsRow.Qr.component1|component1(){}[0]
+        final fun component2(): kotlin/Int // com.letta.mobile.data.settings/SettingsRow.Qr.component2|component2(){}[0]
+        final fun component3(): kotlin/String // com.letta.mobile.data.settings/SettingsRow.Qr.component3|component3(){}[0]
+        final fun component4(): kotlin/Function2<kotlin/Int, kotlin/Int, kotlin/Boolean> // com.letta.mobile.data.settings/SettingsRow.Qr.component4|component4(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/Int = ..., kotlin/String = ..., kotlin/Function2<kotlin/Int, kotlin/Int, kotlin/Boolean> = ...): com.letta.mobile.data.settings/SettingsRow.Qr // com.letta.mobile.data.settings/SettingsRow.Qr.copy|copy(kotlin.String;kotlin.Int;kotlin.String;kotlin.Function2<kotlin.Int,kotlin.Int,kotlin.Boolean>){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.settings/SettingsRow.Qr.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.settings/SettingsRow.Qr.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.settings/SettingsRow.Qr.toString|toString(){}[0]
+    }
+
     final class Status : com.letta.mobile.data.settings/SettingsRow { // com.letta.mobile.data.settings/SettingsRow.Status|null[0]
         constructor <init>(kotlin/String, kotlin/String, com.letta.mobile.data.settings/SettingsStatus, kotlin/String? = ...) // com.letta.mobile.data.settings/SettingsRow.Status.<init>|<init>(kotlin.String;kotlin.String;com.letta.mobile.data.settings.SettingsStatus;kotlin.String?){}[0]
 
@@ -21542,6 +21604,33 @@ sealed interface com.letta.mobile.data.tooloutput/ToolOutputBlock { // com.letta
         final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.tooloutput/ToolOutputBlock.Table.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // com.letta.mobile.data.tooloutput/ToolOutputBlock.Table.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // com.letta.mobile.data.tooloutput/ToolOutputBlock.Table.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome { // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome|null[0]
+    final class Unknown : com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome { // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown|null[0]
+        constructor <init>(kotlin/String) // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.<init>|<init>(kotlin.String){}[0]
+
+        final val reason // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.reason|{}reason[0]
+            final fun <get-reason>(): kotlin/String // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.reason.<get-reason>|<get-reason>(){}[0]
+
+        final fun component1(): kotlin/String // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Unknown.toString|toString(){}[0]
+    }
+
+    final object Accepted : com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome { // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Accepted|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Accepted.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Accepted.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Accepted.toString|toString(){}[0]
+    }
+
+    final object Rejected : com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome { // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Rejected|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Rejected.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Rejected.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome.Rejected.toString|toString(){}[0]
     }
 }
 
@@ -58567,6 +58656,80 @@ final class com.letta.mobile.data.node.info/StoreFormatVersion { // com.letta.mo
     }
 }
 
+final class com.letta.mobile.data.node.membership/ConstellationInvite { // com.letta.mobile.data.node.membership/ConstellationInvite|null[0]
+    constructor <init>(com.letta.mobile.data.node.core/CoreNodeId, kotlin/String, kotlin/String) // com.letta.mobile.data.node.membership/ConstellationInvite.<init>|<init>(com.letta.mobile.data.node.core.CoreNodeId;kotlin.String;kotlin.String){}[0]
+
+    final val addressText // com.letta.mobile.data.node.membership/ConstellationInvite.addressText|{}addressText[0]
+        final fun <get-addressText>(): kotlin/String // com.letta.mobile.data.node.membership/ConstellationInvite.addressText.<get-addressText>|<get-addressText>(){}[0]
+    final val constellation // com.letta.mobile.data.node.membership/ConstellationInvite.constellation|{}constellation[0]
+        final fun <get-constellation>(): kotlin/String // com.letta.mobile.data.node.membership/ConstellationInvite.constellation.<get-constellation>|<get-constellation>(){}[0]
+    final val nodeId // com.letta.mobile.data.node.membership/ConstellationInvite.nodeId|{}nodeId[0]
+        final fun <get-nodeId>(): com.letta.mobile.data.node.core/CoreNodeId // com.letta.mobile.data.node.membership/ConstellationInvite.nodeId.<get-nodeId>|<get-nodeId>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.node.core/CoreNodeId // com.letta.mobile.data.node.membership/ConstellationInvite.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.node.membership/ConstellationInvite.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.letta.mobile.data.node.membership/ConstellationInvite.component3|component3(){}[0]
+    final fun copy(com.letta.mobile.data.node.core/CoreNodeId = ..., kotlin/String = ..., kotlin/String = ...): com.letta.mobile.data.node.membership/ConstellationInvite // com.letta.mobile.data.node.membership/ConstellationInvite.copy|copy(com.letta.mobile.data.node.core.CoreNodeId;kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.membership/ConstellationInvite.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.membership/ConstellationInvite.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.node.membership/ConstellationInvite.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.node.membership/ConstellationMember { // com.letta.mobile.data.node.membership/ConstellationMember|null[0]
+    constructor <init>(com.letta.mobile.data.node.core/CoreNodeId, kotlin/String?, com.letta.mobile.data.node.membership/MemberState, kotlin.collections/Set<kotlin/String>) // com.letta.mobile.data.node.membership/ConstellationMember.<init>|<init>(com.letta.mobile.data.node.core.CoreNodeId;kotlin.String?;com.letta.mobile.data.node.membership.MemberState;kotlin.collections.Set<kotlin.String>){}[0]
+
+    final val capabilities // com.letta.mobile.data.node.membership/ConstellationMember.capabilities|{}capabilities[0]
+        final fun <get-capabilities>(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.data.node.membership/ConstellationMember.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
+    final val id // com.letta.mobile.data.node.membership/ConstellationMember.id|{}id[0]
+        final fun <get-id>(): com.letta.mobile.data.node.core/CoreNodeId // com.letta.mobile.data.node.membership/ConstellationMember.id.<get-id>|<get-id>(){}[0]
+    final val isAdmin // com.letta.mobile.data.node.membership/ConstellationMember.isAdmin|{}isAdmin[0]
+        final fun <get-isAdmin>(): kotlin/Boolean // com.letta.mobile.data.node.membership/ConstellationMember.isAdmin.<get-isAdmin>|<get-isAdmin>(){}[0]
+    final val name // com.letta.mobile.data.node.membership/ConstellationMember.name|{}name[0]
+        final fun <get-name>(): kotlin/String? // com.letta.mobile.data.node.membership/ConstellationMember.name.<get-name>|<get-name>(){}[0]
+    final val state // com.letta.mobile.data.node.membership/ConstellationMember.state|{}state[0]
+        final fun <get-state>(): com.letta.mobile.data.node.membership/MemberState // com.letta.mobile.data.node.membership/ConstellationMember.state.<get-state>|<get-state>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.node.core/CoreNodeId // com.letta.mobile.data.node.membership/ConstellationMember.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // com.letta.mobile.data.node.membership/ConstellationMember.component2|component2(){}[0]
+    final fun component3(): com.letta.mobile.data.node.membership/MemberState // com.letta.mobile.data.node.membership/ConstellationMember.component3|component3(){}[0]
+    final fun component4(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.data.node.membership/ConstellationMember.component4|component4(){}[0]
+    final fun copy(com.letta.mobile.data.node.core/CoreNodeId = ..., kotlin/String? = ..., com.letta.mobile.data.node.membership/MemberState = ..., kotlin.collections/Set<kotlin/String> = ...): com.letta.mobile.data.node.membership/ConstellationMember // com.letta.mobile.data.node.membership/ConstellationMember.copy|copy(com.letta.mobile.data.node.core.CoreNodeId;kotlin.String?;com.letta.mobile.data.node.membership.MemberState;kotlin.collections.Set<kotlin.String>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.membership/ConstellationMember.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.membership/ConstellationMember.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.node.membership/ConstellationMember.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.node.membership/ConstellationMembersSection { // com.letta.mobile.data.node.membership/ConstellationMembersSection|null[0]
+    constructor <init>(com.letta.mobile.data.node.membership/ConstellationMembership, kotlinx.coroutines/CoroutineScope) // com.letta.mobile.data.node.membership/ConstellationMembersSection.<init>|<init>(com.letta.mobile.data.node.membership.ConstellationMembership;kotlinx.coroutines.CoroutineScope){}[0]
+
+    final val contribution // com.letta.mobile.data.node.membership/ConstellationMembersSection.contribution|{}contribution[0]
+        final fun <get-contribution>(): com.letta.mobile.data.settings/SettingsContribution // com.letta.mobile.data.node.membership/ConstellationMembersSection.contribution.<get-contribution>|<get-contribution>(){}[0]
+    final val model // com.letta.mobile.data.node.membership/ConstellationMembersSection.model|{}model[0]
+        final fun <get-model>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.settings/SettingsSectionModel> // com.letta.mobile.data.node.membership/ConstellationMembersSection.model.<get-model>|<get-model>(){}[0]
+}
+
+final class com.letta.mobile.data.node.membership/ConstellationRoster { // com.letta.mobile.data.node.membership/ConstellationRoster|null[0]
+    constructor <init>(kotlin/String, com.letta.mobile.data.node.core/CoreNodeId, kotlin.collections/List<com.letta.mobile.data.node.membership/ConstellationMember>) // com.letta.mobile.data.node.membership/ConstellationRoster.<init>|<init>(kotlin.String;com.letta.mobile.data.node.core.CoreNodeId;kotlin.collections.List<com.letta.mobile.data.node.membership.ConstellationMember>){}[0]
+
+    final val constellation // com.letta.mobile.data.node.membership/ConstellationRoster.constellation|{}constellation[0]
+        final fun <get-constellation>(): kotlin/String // com.letta.mobile.data.node.membership/ConstellationRoster.constellation.<get-constellation>|<get-constellation>(){}[0]
+    final val members // com.letta.mobile.data.node.membership/ConstellationRoster.members|{}members[0]
+        final fun <get-members>(): kotlin.collections/List<com.letta.mobile.data.node.membership/ConstellationMember> // com.letta.mobile.data.node.membership/ConstellationRoster.members.<get-members>|<get-members>(){}[0]
+    final val self // com.letta.mobile.data.node.membership/ConstellationRoster.self|{}self[0]
+        final fun <get-self>(): com.letta.mobile.data.node.core/CoreNodeId // com.letta.mobile.data.node.membership/ConstellationRoster.self.<get-self>|<get-self>(){}[0]
+    final val selfIsAdmin // com.letta.mobile.data.node.membership/ConstellationRoster.selfIsAdmin|{}selfIsAdmin[0]
+        final fun <get-selfIsAdmin>(): kotlin/Boolean // com.letta.mobile.data.node.membership/ConstellationRoster.selfIsAdmin.<get-selfIsAdmin>|<get-selfIsAdmin>(){}[0]
+
+    final fun canRevoke(com.letta.mobile.data.node.membership/ConstellationMember): kotlin/Boolean // com.letta.mobile.data.node.membership/ConstellationRoster.canRevoke|canRevoke(com.letta.mobile.data.node.membership.ConstellationMember){}[0]
+    final fun component1(): kotlin/String // com.letta.mobile.data.node.membership/ConstellationRoster.component1|component1(){}[0]
+    final fun component2(): com.letta.mobile.data.node.core/CoreNodeId // com.letta.mobile.data.node.membership/ConstellationRoster.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<com.letta.mobile.data.node.membership/ConstellationMember> // com.letta.mobile.data.node.membership/ConstellationRoster.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., com.letta.mobile.data.node.core/CoreNodeId = ..., kotlin.collections/List<com.letta.mobile.data.node.membership/ConstellationMember> = ...): com.letta.mobile.data.node.membership/ConstellationRoster // com.letta.mobile.data.node.membership/ConstellationRoster.copy|copy(kotlin.String;com.letta.mobile.data.node.core.CoreNodeId;kotlin.collections.List<com.letta.mobile.data.node.membership.ConstellationMember>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.membership/ConstellationRoster.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.membership/ConstellationRoster.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.node.membership/ConstellationRoster.toString|toString(){}[0]
+}
+
 final class com.letta.mobile.data.node.placement/AgentPlacement { // com.letta.mobile.data.node.placement/AgentPlacement|null[0]
     constructor <init>(com.letta.mobile.data.model/AgentId, kotlin/String?, kotlin/Long, kotlin/String, kotlin/String, kotlin/Long?) // com.letta.mobile.data.node.placement/AgentPlacement.<init>|<init>(com.letta.mobile.data.model.AgentId;kotlin.String?;kotlin.Long;kotlin.String;kotlin.String;kotlin.Long?){}[0]
 
@@ -75591,6 +75754,7 @@ final class com.letta.mobile.data.transport/WsChatBridge { // com.letta.mobile.d
     final suspend fun awaitConnected(): com.letta.mobile.data.transport/WsConnectionState.Connected // com.letta.mobile.data.transport/WsChatBridge.awaitConnected|awaitConnected(){}[0]
     final suspend fun connect(kotlin/String, kotlin/String, kotlin/String, kotlin/String) // com.letta.mobile.data.transport/WsChatBridge.connect|connect(kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
     final suspend fun disconnect() // com.letta.mobile.data.transport/WsChatBridge.disconnect|disconnect(){}[0]
+    final suspend fun steerActiveTurn(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, kotlin/String, kotlin/String): com.letta.mobile.data.transport.api/ActiveTurnSteeringOutcome? // com.letta.mobile.data.transport/WsChatBridge.steerActiveTurn|steerActiveTurn(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;kotlin.String;kotlin.String){}[0]
 }
 
 final class com.letta.mobile.data.voice.activation/ActivationKeyClassifier { // com.letta.mobile.data.voice.activation/ActivationKeyClassifier|null[0]
@@ -82820,6 +82984,17 @@ final value class com.letta.mobile.data.node.carrier/NodePeerIdentity { // com.l
     }
 }
 
+final value class com.letta.mobile.data.node.core/CoreNodeId { // com.letta.mobile.data.node.core/CoreNodeId|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.node.core/CoreNodeId.<init>|<init>(kotlin.String){}[0]
+
+    final val hex // com.letta.mobile.data.node.core/CoreNodeId.hex|{}hex[0]
+        final fun <get-hex>(): kotlin/String // com.letta.mobile.data.node.core/CoreNodeId.hex.<get-hex>|<get-hex>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.core/CoreNodeId.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.core/CoreNodeId.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.node.core/CoreNodeId.toString|toString(){}[0]
+}
+
 final value class com.letta.mobile.data.notify/NotificationHost { // com.letta.mobile.data.notify/NotificationHost|null[0]
     constructor <init>(kotlin/String) // com.letta.mobile.data.notify/NotificationHost.<init>|<init>(kotlin.String){}[0]
 
@@ -88611,6 +88786,39 @@ final object com.letta.mobile.data.node.info/RuntimePatchBootLine { // com.letta
     final fun parse(kotlin/String): com.letta.mobile.data.node.info/RuntimePatchSet? // com.letta.mobile.data.node.info/RuntimePatchBootLine.parse|parse(kotlin.String){}[0]
 }
 
+final object com.letta.mobile.data.node.membership/MemberRowKeys { // com.letta.mobile.data.node.membership/MemberRowKeys|null[0]
+    final const val ADMIT // com.letta.mobile.data.node.membership/MemberRowKeys.ADMIT|{}ADMIT[0]
+        final fun <get-ADMIT>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.ADMIT.<get-ADMIT>|<get-ADMIT>(){}[0]
+    final const val INVITE // com.letta.mobile.data.node.membership/MemberRowKeys.INVITE|{}INVITE[0]
+        final fun <get-INVITE>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.INVITE.<get-INVITE>|<get-INVITE>(){}[0]
+    final const val INVITE_ADDRESS // com.letta.mobile.data.node.membership/MemberRowKeys.INVITE_ADDRESS|{}INVITE_ADDRESS[0]
+        final fun <get-INVITE_ADDRESS>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.INVITE_ADDRESS.<get-INVITE_ADDRESS>|<get-INVITE_ADDRESS>(){}[0]
+    final const val INVITE_CONSTELLATION // com.letta.mobile.data.node.membership/MemberRowKeys.INVITE_CONSTELLATION|{}INVITE_CONSTELLATION[0]
+        final fun <get-INVITE_CONSTELLATION>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.INVITE_CONSTELLATION.<get-INVITE_CONSTELLATION>|<get-INVITE_CONSTELLATION>(){}[0]
+    final const val INVITE_NODE // com.letta.mobile.data.node.membership/MemberRowKeys.INVITE_NODE|{}INVITE_NODE[0]
+        final fun <get-INVITE_NODE>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.INVITE_NODE.<get-INVITE_NODE>|<get-INVITE_NODE>(){}[0]
+    final const val INVITE_QR // com.letta.mobile.data.node.membership/MemberRowKeys.INVITE_QR|{}INVITE_QR[0]
+        final fun <get-INVITE_QR>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.INVITE_QR.<get-INVITE_QR>|<get-INVITE_QR>(){}[0]
+    final const val JOINER // com.letta.mobile.data.node.membership/MemberRowKeys.JOINER|{}JOINER[0]
+        final fun <get-JOINER>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.JOINER.<get-JOINER>|<get-JOINER>(){}[0]
+    final const val LOADING // com.letta.mobile.data.node.membership/MemberRowKeys.LOADING|{}LOADING[0]
+        final fun <get-LOADING>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.LOADING.<get-LOADING>|<get-LOADING>(){}[0]
+    final const val MEMBER // com.letta.mobile.data.node.membership/MemberRowKeys.MEMBER|{}MEMBER[0]
+        final fun <get-MEMBER>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.MEMBER.<get-MEMBER>|<get-MEMBER>(){}[0]
+    final const val NAME // com.letta.mobile.data.node.membership/MemberRowKeys.NAME|{}NAME[0]
+        final fun <get-NAME>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.NAME.<get-NAME>|<get-NAME>(){}[0]
+    final const val NOT_ADMIN // com.letta.mobile.data.node.membership/MemberRowKeys.NOT_ADMIN|{}NOT_ADMIN[0]
+        final fun <get-NOT_ADMIN>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.NOT_ADMIN.<get-NOT_ADMIN>|<get-NOT_ADMIN>(){}[0]
+    final const val REVOKE // com.letta.mobile.data.node.membership/MemberRowKeys.REVOKE|{}REVOKE[0]
+        final fun <get-REVOKE>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.REVOKE.<get-REVOKE>|<get-REVOKE>(){}[0]
+    final const val ROLE // com.letta.mobile.data.node.membership/MemberRowKeys.ROLE|{}ROLE[0]
+        final fun <get-ROLE>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.ROLE.<get-ROLE>|<get-ROLE>(){}[0]
+    final const val SECTION // com.letta.mobile.data.node.membership/MemberRowKeys.SECTION|{}SECTION[0]
+        final fun <get-SECTION>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.SECTION.<get-SECTION>|<get-SECTION>(){}[0]
+    final const val STATUS // com.letta.mobile.data.node.membership/MemberRowKeys.STATUS|{}STATUS[0]
+        final fun <get-STATUS>(): kotlin/String // com.letta.mobile.data.node.membership/MemberRowKeys.STATUS.<get-STATUS>|<get-STATUS>(){}[0]
+}
+
 final object com.letta.mobile.data.notify.heartbeat/HeartbeatNotifiables { // com.letta.mobile.data.notify.heartbeat/HeartbeatNotifiables|null[0]
     final fun pick(kotlin.collections/List<com.letta.mobile.data.repository/ConversationInspectorMessage>): com.letta.mobile.data.notify.heartbeat/HeartbeatNotifiable // com.letta.mobile.data.notify.heartbeat/HeartbeatNotifiables.pick|pick(kotlin.collections.List<com.letta.mobile.data.repository.ConversationInspectorMessage>){}[0]
 }
@@ -89776,6 +89984,8 @@ final object com.letta.mobile.data.shell.layout/ShellViews { // com.letta.mobile
         final fun <get-HostOwned>(): kotlin.collections/Set<com.letta.mobile.data.model.view/RuntimeViewId> // com.letta.mobile.data.shell.layout/ShellViews.HostOwned.<get-HostOwned>|<get-HostOwned>(){}[0]
     final val MAILBOX // com.letta.mobile.data.shell.layout/ShellViews.MAILBOX|{}MAILBOX[0]
         final fun <get-MAILBOX>(): com.letta.mobile.data.model.view/RuntimeViewId // com.letta.mobile.data.shell.layout/ShellViews.MAILBOX.<get-MAILBOX>|<get-MAILBOX>(){}[0]
+    final val MEMBERS // com.letta.mobile.data.shell.layout/ShellViews.MEMBERS|{}MEMBERS[0]
+        final fun <get-MEMBERS>(): com.letta.mobile.data.model.view/RuntimeViewId // com.letta.mobile.data.shell.layout/ShellViews.MEMBERS.<get-MEMBERS>|<get-MEMBERS>(){}[0]
     final val NOTE // com.letta.mobile.data.shell.layout/ShellViews.NOTE|{}NOTE[0]
         final fun <get-NOTE>(): com.letta.mobile.data.model.view/RuntimeViewId // com.letta.mobile.data.shell.layout/ShellViews.NOTE.<get-NOTE>|<get-NOTE>(){}[0]
     final val PAGE // com.letta.mobile.data.shell.layout/ShellViews.PAGE|{}PAGE[0]
