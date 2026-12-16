@@ -26,6 +26,11 @@
     "accepted": true,
     "requestId": "6f6b4a2d-0d3e-4f72-9d2f-0b3c73704911"
   },
+  "codecLimits": {
+    "maxRequestBytes": 1024,
+    "maxAckBytes": 256,
+    "maxRequestIdChars": 128
+  },
   "events": [
     {
       "topic": "pair.join.requests",

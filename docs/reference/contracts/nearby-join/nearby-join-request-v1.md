@@ -38,19 +38,23 @@ The host validates all fields before queueing and answers:
 
 The acknowledgement exposes no approver identity, capability, device inventory, or later decision. It does not mean the requester is trusted, paired, or approved.
 
-## 4. Queue, replay, and spam bounds
+## 4. Codec fixture and bounds
+
+This slice freezes the request and acknowledgement JSON shapes only. The common codec accepts exactly the fields in the normative fixture, rejects malformed payloads, unknown access strings, invalid node IDs/nonces, non-canonical display names, invalid lifetimes, and payloads larger than 1,024 request bytes or 256 acknowledgement bytes. It does not decide handshake identity, freshness at a host clock, replay, queue capacity, claims, or authorization; those remain queue and transport responsibilities. The acknowledgement is intentionally limited to `accepted: true` and the caller-provided opaque `requestId`.
+
+## 5. Queue, replay, and spam bounds
 
 At enqueue, fix the deadline to the earlier of the declared expiry and 120 seconds after admission. Reject at or after that deadline, including on claim. Reaping never extends it. Keep nonce replay protection through the freshness window even after cancellation. A duplicate live request ID must not overwrite or reveal the original request, even when the second requester proves a different identity.
 
 The unsolicited queue admits at most 4 requests, one per proven requester. On integration, nearby admissions must occupy at most 4 of the existing 8 pending slots, preserving at least 4 for QR. Separate queues alone do not enforce this combined limit. Allow at most 2 claims per approver and 1,024 remembered nonces. Exhaustion returns `busy`; it never evicts a live request. Rate-limit before allocation. No request creates a paired peer or automatic trust.
 
-## 5. Authenticated approver events
+## 6. Authenticated approver events
 
 `pair.join.requests` exposes queued metadata only to currently paired callers that hold `devices.approve` or `admin.full`, subject to their existing agent scope. It must not leak requests to other peers.
 
 `pair.join.claim` atomically changes an unclaimed, live request to claimed. The host derives the claimant from the authenticated connection and revalidates that it still has `devices.approve` or `admin.full`; fields such as `claimantNodeId` are observational only. Exactly one claimant wins. A second claim receives `claimed` (or the terminal result) and cannot confirm or cancel the winner's request.
 
-## 6. Existing comparison and decision path
+## 7. Existing comparison and decision path
 
 After a successful claim, the host and requester reuse the existing welcome/comparison-code exchange and the existing confirmation/cancellation semantics. The host produces a fresh host nonce for that exchange. Only the claimant may confirm or cancel its claim. Browser/requester mismatch, hangup, cancellation, and timeout end the pending request and do not persist a peer.
 
@@ -58,25 +62,25 @@ At both claim and confirm/cancel time, the host revalidates the caller's current
 
 The resulting grant is the existing requested role intersected with the approver's currently granted capabilities; `admin.full` is always removed. The approver's agent scope is inherited unchanged. If no grant remains, the operation is `not_allowed`. A pre-existing paired requester keeps its existing grant rather than being escalated.
 
-## 7. Cancellation and terminal behavior
+## 8. Cancellation and terminal behavior
 
 The requester may cancel before final approval using its mutually authenticated requester identity. The winning claimant may cancel while authorized. Both actions send the established refusal/cancellation terminal frame where a channel exists, clear the pending entry, and persist no peer. Terminal states are single-winner and idempotently observable by `requestId`; they cannot be revived by replaying a nonce.
 
-## 8. Required implementation checks
+## 9. Required implementation checks
 
 An implementation is not complete until executable tests cover: fixture shape and bounds; identity mismatch in both directions; fresh, expired, future, malformed, and replayed nonces; capacity and requester spam limits; invisible queue events for unauthorized peers; atomic single claim; authorization revalidation at claim and confirm/cancel; inherited scope and never-admin grant; cancellation, mismatch, timeout, and no-auto-trust; and equivalence with the retained QR/manual/relay behavior.
 
 The present characterization test only verifies the fixture against current `PendingJoins` behavior where that behavior already exists. It deliberately leaves the new requester protocol red until production code and listener activation are separately approved.
 
-## 9. Error vocabulary
+## 10. Error vocabulary
 
 `busy`, `expired`, `replayed`, `cancelled`, `claimed`, and `not_allowed` are the protocol-level outcomes. Existing wire errors remain the source for malformed requests, unreachable peers, comparison mismatch, and unavailable routes.
 
-## 10. Compatibility
+## 11. Compatibility
 
 Unknown `meridian/join-request/1` traffic must not be treated as `meridian/join/1`. Existing QR, manual, and relay clients neither send nor require this protocol. Rolling out a listener is a separate compatibility-reviewed change.
 
-## 11. Fixture
+## 12. Fixture
 
 | File | Purpose |
 | --- | --- |
