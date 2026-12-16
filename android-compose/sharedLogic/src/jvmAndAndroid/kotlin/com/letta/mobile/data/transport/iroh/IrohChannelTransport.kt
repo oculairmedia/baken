@@ -256,6 +256,7 @@ class IrohChannelTransport(
         secretKeyStore = secretKeyStore,
         onConnectionLost = { reason, handle -> supervisor.onConnectionLostAsync(reason, handle) },
         engineFactory = { IrohTransportEngine(it, externalToolRegistry, agentDefaults) },
+        agentDefaults = agentDefaults,
         notebookHandlerFactory = notebookHandlerFactory,
         syncBudget = syncBudget,
         remoteSessions = remoteSessions,

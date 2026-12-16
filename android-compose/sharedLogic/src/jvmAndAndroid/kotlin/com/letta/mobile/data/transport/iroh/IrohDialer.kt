@@ -56,6 +56,7 @@ internal class IrohDialer(
     /** When cadence syncs may run on this device; recovery syncs always may. */
     private val syncBudget: SyncBudgetPolicy = SyncBudgetPolicy.Unlimited,
     private val remoteSessions: RemoteNodeSessionOpener? = null,
+    private val agentDefaults: AgentDefaultsRepository? = null,
     private val onSessionDenied: suspend (IrohConnectionHandle) -> Unit = { onConnectionLost("auth_failed", it) },
 ) {
     private val endpointMutex = Mutex()
