@@ -68,14 +68,8 @@ class NotebookNoteSession(val id: NotebookDocumentId, private val backend: Noteb
         val generation = editGeneration
         val before = state.value
         mutableState.value = before.copy(loading = true, error = null)
-        try {
+        runOperation("Notebook read failed", { copy(loading = false) }) {
             acceptLoad(backend.load(id), before, generation, discard)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (expectedFailure: Exception) {
-            mutableState.value = state.value.copy(error = expectedFailure.message ?: "Notebook read failed")
-        } finally {
-            mutableState.value = state.value.copy(loading = false)
         }
         return !state.value.notFound && state.value.error == null
     }
@@ -121,16 +115,26 @@ class NotebookNoteSession(val id: NotebookDocumentId, private val backend: Noteb
 
     private suspend fun writing(action: suspend () -> NotebookNoteSave): Boolean {
         mutableState.value = state.value.copy(saving = true, error = null)
-        try {
+        runOperation("Notebook save failed", { copy(saving = false) }) {
             accept(action())
+        }
+        return !state.value.dirty && !state.value.conflict && state.value.error == null
+    }
+
+    private suspend fun runOperation(
+        fallback: String,
+        finish: NotebookNoteState.() -> NotebookNoteState,
+        action: suspend () -> Unit,
+    ) {
+        try {
+            action()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (expectedFailure: Exception) {
-            mutableState.value = state.value.copy(error = expectedFailure.message ?: "Notebook save failed")
+            mutableState.value = state.value.copy(error = expectedFailure.message ?: fallback)
         } finally {
-            mutableState.value = state.value.copy(saving = false)
+            mutableState.value = state.value.finish()
         }
-        return !state.value.dirty && !state.value.conflict && state.value.error == null
     }
 
     private fun accept(result: NotebookNoteSave) {
