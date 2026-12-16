@@ -6649,7 +6649,7 @@ public abstract interface class com/letta/mobile/ui/pairing/browser/BrowserSignI
 }
 
 public final class com/letta/mobile/ui/pairing/browser/BrowserSignInBindingKt {
-	public static final fun BrowserSignInGate (Ljava/lang/String;Lcom/letta/mobile/data/pairing/PairedHostStore;Lcom/letta/mobile/ui/pairing/browser/BrowserSignInBinding;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+	public static final fun BrowserSignInGate (Ljava/lang/String;Lcom/letta/mobile/data/pairing/PairedHostStore;Lcom/letta/mobile/ui/pairing/browser/BrowserSignInBinding;Lcom/letta/mobile/data/shell/ShellWorkspaceNavigator;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 	public static final fun BrowserSignInPage (Lcom/letta/mobile/data/pairing/PairedHostStore;Lcom/letta/mobile/ui/pairing/browser/BrowserSignInBinding;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)V
 }
 

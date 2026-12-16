@@ -1,0 +1,10 @@
+[gradle-slot] queued: all 2 slots busy at 22:03:46
+[gradle-slot] acquired slot 1 of 2 at 22:05:33 for: bash -lc JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew --no-daemon :sharedUI:jvmTest --tests "com.letta.mobile.ui.pairing.BrowserSignInGateTest" :web:compileKotlinWasmJs detekt --continue -Parchitecture.strict=true; rc=$?; printf "GATE_DONE rc=%s\n" "$rc"; exit "$rc"
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Calculating task graph as no cached configuration is available for tasks: :sharedUI:jvmTest --tests com.letta.mobile.ui.pairing.BrowserSignInGateTest :web:compileKotlinWasmJs detekt
+> Task :build-logic:checkKotlinCompilerVersion
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
