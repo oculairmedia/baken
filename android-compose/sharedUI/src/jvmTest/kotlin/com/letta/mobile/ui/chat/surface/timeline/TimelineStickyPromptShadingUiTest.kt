@@ -47,6 +47,23 @@ import kotlinx.collections.immutable.toPersistentList
  */
 class TimelineStickyPromptShadingUiTest {
     @Test
+    fun floatingHeaderDimsButDoesNotEraseTheTopRight() = runComposeUiTest {
+        setContent {
+            Box(Modifier.background(Color.Black)) {
+                Box(
+                    Modifier.size(160.dp).testTag("header-probe")
+                        .timelineFadingEdges(TimelineFadeAlphas(top = 1f, bottom = 0f), chrome = 48.dp)
+                        .background(Color.White),
+                )
+            }
+        }
+        val pixels = onNodeWithTag("header-probe").captureToImage().toPixelMap()
+        val right = pixels.width - 2
+        assertTrue(pixels[right, 1].red in 0.6f..0.7f)
+        assertTrue(pixels[right, pixels.height - 1].red > 0.99f)
+    }
+
+    @Test
     fun bottomFadeKeepsContentReadableUntilNearEdge() = runComposeUiTest {
         setContent {
             Box(Modifier.background(Color.Black)) {
