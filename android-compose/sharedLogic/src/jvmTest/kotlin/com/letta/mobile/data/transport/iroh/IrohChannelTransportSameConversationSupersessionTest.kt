@@ -1,6 +1,7 @@
 package com.letta.mobile.data.transport.iroh
 
 import com.letta.mobile.data.runtime.AppServerTurnEngine
+import com.letta.mobile.runtime.TurnInput
 import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.data.transport.appserver.AppServerChannel
 import com.letta.mobile.data.transport.appserver.AppServerClient
@@ -11,6 +12,7 @@ import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -31,15 +33,10 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Acceptance test for letta-mobile-53k65.4:
- * Atomic same-conversation supersession and rejection lifecycle in [IrohChannelTransport].
+ * Same-conversation steering lifecycle in [IrohChannelTransport].
  *
- * Sequence under test:
- * 1. First turn starts and streams input on (agent-1, conv-1).
- * 2. Second send arrives for the SAME conversation while the first is in-flight.
- * 3. Atomic registration declines the second send (letta-mobile-1n5py: `send` returns false and
- *    publishes nothing, so the coordinator queues it) without displacing turn #1.
- * 4. Turn #1 ownership, active job reachability, cancellation targeting, and liveness
- *    are preserved until turn #1 settles.
+ * A second user message for the local turn is offered to its already-active engine lease. It must
+ * not create or displace an Iroh turn, and Stop must still target the original server run.
  */
 class IrohChannelTransportSameConversationSupersessionTest {
 
@@ -72,7 +69,78 @@ class IrohChannelTransportSameConversationSupersessionTest {
     }
 
     @Test
-    fun verifySameConversationAtomicRejectionPreservesActiveTurn(): Unit = runBlocking {
+    fun steeringDoesNotRetargetASuccessorTurn(): Unit = runBlocking {
+        val registry = IrohTurnRegistry()
+        val ready = CompletableDeferred<IrohConnectionHandle>()
+        val dispatcher = IrohTurnDispatcher(
+            IrohTurnDispatcherDependencies(
+                scope = clientScope,
+                registry = registry,
+                ready = { ready.await() },
+                emitTurnFrame = { _, _ -> },
+                emitDraft = { _, _ -> emptyList() },
+                emitBoth = {},
+                currentGeneration = { 1L },
+            ),
+        )
+        val first = IrohTurnSubmission(AGENT, CONV_1, TurnInput.UserMessage("otid-1", "first-message"))
+        assertTrue(dispatcher.submit(first))
+        val activeA = assertNotNull(registry.getActiveTurn(IrohConversationId(CONV_1)))
+        val steering = clientScope.async(start = CoroutineStart.UNDISPATCHED) {
+            dispatcher.steerActiveTurn(IrohTurnSubmission(AGENT, CONV_1, TurnInput.UserMessage("otid-2", "second-message")))
+        }
+
+        assertTrue(registry.finish(activeA.token))
+        val activeB = (registry.tryStart(
+            IrohTurnRequest(
+                token = IrohTurnToken(IrohConversationId(CONV_1), 1L, IrohTurnId("turn-b")),
+                runId = IrohRunId("run-b"),
+                agentId = IrohAgentId(AGENT),
+                localMessageId = com.letta.mobile.data.model.MessageId("otid-3"),
+            ),
+        ) as IrohTryStartResult.Started).turn
+        ready.complete(
+            IrohConnectionHandle(
+                config = IrohConnectConfig("iroh://ticket", "", "device", "test"),
+                ticket = "ticket",
+                sessionId = "session-1",
+                close = {},
+            ),
+        )
+        assertEquals(IrohTurnSteeringOutcome.NotActive("active_turn_is_stale"), steering.await())
+
+        assertEquals("otid-3", activeB.logicalRunId, "the delayed steering send cannot replace successor B")
+        assertEquals(activeB, registry.getActiveTurn(IrohConversationId(CONV_1)))
+    }
+
+    @Test
+    fun steeringReturnsHostRejectionWithoutStartingAnotherTurn(): Unit = runBlocking {
+        val client = ScriptedClient()
+        val transport = transportWith(client)
+        val frames = CopyOnWriteArrayList<ServerFrame>()
+        val collector = clientScope.async { transport.events.collect { frames.add(it) } }
+        try {
+            startFirstTurn(transport, client, frames)
+            client.inputAccepted = AppServerInboundFrame.InputAccepted(
+                requestId = "steer-2",
+                runtime = AppServerRuntimeScope(AGENT, CONV_1),
+                accepted = false,
+                error = "host rejected input",
+            )
+
+            assertEquals(
+                IrohTurnSteeringOutcome.Rejected("host rejected input"),
+                transport.steerActiveTurn(AGENT, CONV_1, "second-message", "otid-2", null),
+            )
+            assertEquals(1, transport.activeTurnsCount())
+        } finally {
+            collector.cancel()
+            transport.disconnect()
+        }
+    }
+
+    @Test
+    fun verifySameConversationSteeringPreservesActiveTurn(): Unit = runBlocking {
         val client = ScriptedClient()
         val transport = transportWith(client)
         val frames = CopyOnWriteArrayList<ServerFrame>()
@@ -81,7 +149,7 @@ class IrohChannelTransportSameConversationSupersessionTest {
         try {
             delay(150.milliseconds)
             val firstTurn = startFirstTurn(transport, client, frames)
-            declineSecondTurn(transport, frames)
+            steerSecondMessage(transport, client, frames)
 
             assertFirstTurnOwnershipIsPreserved(transport, firstTurn.id)
             cancelConversation(transport, client, firstTurn.id)
@@ -119,17 +187,23 @@ class IrohChannelTransportSameConversationSupersessionTest {
         return RunningTurn(started.turnId, started.runId, job)
     }
 
-    private suspend fun declineSecondTurn(
+    private suspend fun steerSecondMessage(
         transport: IrohChannelTransport,
+        client: ScriptedClient,
         frames: List<ServerFrame>,
     ) {
         val framesBefore = frames.size
         assertFalse(
-            transport.send(AGENT, CONV_1, "second-message", "otid-2", null, false),
-            "a send into a busy conversation is declined so the caller can queue it",
+            transport.send(AGENT, CONV_1, "queued-message", "otid-queued", null, false),
+            "ordinary busy sends remain declined for the coordinator queue",
         )
-        delay(50.milliseconds)
         assertEquals(framesBefore, frames.size, "a declined send publishes no error or terminal")
+        assertEquals(
+            IrohTurnSteeringOutcome.Unacknowledged("unsupported"),
+            transport.steerActiveTurn(AGENT, CONV_1, "second-message", "otid-2", null),
+        )
+        withTimeout(3.seconds) { client.secondInputEntered.await() }
+        assertEquals(framesBefore, frames.size, "steering emits neither a second turn nor a terminal")
     }
 
     private fun assertFirstTurnOwnershipIsPreserved(transport: IrohChannelTransport, firstTurnId: String) {
@@ -195,7 +269,7 @@ class IrohChannelTransportSameConversationSupersessionTest {
 
         val turnDoneFrames = frames.filterIsInstance<ServerFrame.TurnDone>()
         assertEquals(1, turnDoneFrames.count { it.turnId == firstTurnId }, "turn #1 must receive exactly 1 terminal frame")
-        assertEquals(1, turnDoneFrames.size, "the declined send never produced a turn of its own")
+        assertEquals(1, turnDoneFrames.size, "the steered send never produced a turn of its own")
         assertTrue(frames.none { it is ServerFrame.Error && it.code == "iroh_turn_engine_busy" })
     }
 
@@ -225,9 +299,12 @@ class IrohChannelTransportSameConversationSupersessionTest {
         override val events: Flow<AppServerReceivedFrame> = stream
 
         val firstInputEntered = CompletableDeferred<Unit>()
+        val secondInputEntered = CompletableDeferred<Unit>()
         val releaseFirstInput = CompletableDeferred<Unit>()
+        private val inputCount = java.util.concurrent.atomic.AtomicInteger()
 
         val abortCommands = CopyOnWriteArrayList<AppServerCommand.AbortMessage>()
+        var inputAccepted: AppServerInboundFrame.InputAccepted? = null
 
         override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart): AppServerInboundFrame.RuntimeStartResponse =
             AppServerInboundFrame.RuntimeStartResponse(
@@ -240,9 +317,16 @@ class IrohChannelTransportSameConversationSupersessionTest {
             )
 
         override suspend fun input(command: AppServerCommand.Input) {
-            firstInputEntered.complete(Unit)
-            releaseFirstInput.await()
+            if (inputCount.incrementAndGet() == 1) {
+                firstInputEntered.complete(Unit)
+                releaseFirstInput.await()
+            } else {
+                secondInputEntered.complete(Unit)
+            }
         }
+
+        override suspend fun inputAwaitingAcceptance(command: AppServerCommand.Input): AppServerInboundFrame.InputAccepted =
+            inputAccepted ?: throw UnsupportedOperationException("input acceptance unsupported")
 
         override suspend fun sync(command: AppServerCommand.Sync): AppServerInboundFrame.SyncResponse =
             error("sync unused")

@@ -56,6 +56,32 @@ internal const val INPUT_QUEUED_REASON = "Queued behind an active turn or pendin
 internal const val INPUT_DEQUEUED_REASON = "Queued input started"
 internal const val QUEUED_INPUT_CANCELLED_REASON = "Queued input was cancelled by the App Server"
 
+/** The outcome of offering text to a turn that is already being collected. */
+internal sealed interface ActiveTurnInputSubmission {
+    /** The server accepted the input; this does not claim that the held turn consumed it yet. */
+    data class Accepted(val disposition: InputAcceptance) : ActiveTurnInputSubmission
+
+    /** The server did not acknowledge delivery, so acceptance and consumption are both unknown. */
+    data class Unacknowledged(val reason: String) : ActiveTurnInputSubmission
+
+    /** The input was not sent because this engine no longer owns the requested active turn. */
+    data class NotActive(val reason: String) : ActiveTurnInputSubmission
+
+    /** The server refused the input, or delivery could not be confirmed. */
+    data class Rejected(val failure: InputAcceptance.Failure) : ActiveTurnInputSubmission
+}
+
+/**
+ * The ownership captured before a deferred input reaches the engine. The lease token and
+ * connection generation prevent a delayed submission from being retargeted to a successor turn.
+ */
+internal data class ActiveTurnInputTarget(
+    val key: TurnRuntimeKey,
+    val leaseToken: Long,
+    val connectionGeneration: Long,
+    val runtimeScope: AppServerRuntimeScope,
+)
+
 /**
  * Sends [command] with [requestId] and waits for its `input_accepted`.
  *

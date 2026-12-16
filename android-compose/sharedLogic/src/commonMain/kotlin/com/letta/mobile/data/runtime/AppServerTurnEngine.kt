@@ -680,6 +680,64 @@ class AppServerTurnEngine(
     suspend fun setWorkingDirectory(agentId: String, conversationId: String, cwd: String): Boolean =
         deviceState.changeWorkingDirectory(AppServerRuntimeScope(agentId, conversationId), cwd)
 
+    /** Captures a lease identity before a deferred input crosses the client/runtime boundary. */
+    internal fun captureActiveTurnInputTarget(command: TurnCommand): ActiveTurnInputTarget? {
+        val key = TurnRuntimeKey(command.agentId.value, command.conversationId.value)
+        val slot = leases.peek(key) ?: return null
+        val lease = slot.lease ?: return null
+        val scope = slot.runtimeScope ?: return null
+        if (lease.isEnding || lease.isBehind(connectionGenerationProvider())) return null
+        if (scope.agentId != key.agentId || scope.conversationId != key.conversationId) return null
+        return ActiveTurnInputTarget(key, lease.token, lease.connectionGeneration, scope)
+    }
+
+    /**
+     * Offers follow-up user text to the ownership captured by [captureActiveTurnInputTarget]. This
+     * neither starts a runtime nor touches a lease: `input_accepted` means only that the server
+     * accepted or queued the text; consumption remains observable through the existing frame loop.
+     */
+    internal suspend fun submitInputToActiveTurn(
+        command: TurnCommand,
+        target: ActiveTurnInputTarget,
+    ): ActiveTurnInputSubmission {
+        if (command.input !is TurnInput.UserMessage) {
+            return ActiveTurnInputSubmission.NotActive("only_user_messages_can_follow_an_active_turn")
+        }
+        val key = TurnRuntimeKey(command.agentId.value, command.conversationId.value)
+        if (target.key != key) return ActiveTurnInputSubmission.NotActive("active_turn_scope_mismatch")
+        val slot = leases.peek(key) ?: return ActiveTurnInputSubmission.NotActive("no_active_turn")
+        val lease = slot.lease
+        if (lease == null || lease.token != target.leaseToken ||
+            lease.connectionGeneration != target.connectionGeneration || lease.isEnding ||
+            lease.isBehind(connectionGenerationProvider()) || slot.runtimeScope != target.runtimeScope
+        ) {
+            return ActiveTurnInputSubmission.NotActive("active_turn_is_stale")
+        }
+        // Recheck the captured owner immediately before writing; never retarget a delayed send.
+        val stillOwned = slot.lease
+        if (stillOwned == null || stillOwned.token != target.leaseToken ||
+            stillOwned.connectionGeneration != target.connectionGeneration || stillOwned.isEnding ||
+            stillOwned.isBehind(connectionGenerationProvider()) || slot.runtimeScope != target.runtimeScope
+        ) {
+            return ActiveTurnInputSubmission.NotActive("active_turn_is_stale")
+        }
+        val acceptance = client.sendInputAwaitingAcceptance(
+            command.toInputCommand(target.runtimeScope, externalToolRegistry),
+            requestIdFactory(),
+        )
+        val failure = acceptance.recordAndFailure(command.conversationId)
+        if (failure != null) {
+            return ActiveTurnInputSubmission.Rejected(failure)
+        }
+        return when (acceptance) {
+            InputAcceptance.Started,
+            InputAcceptance.Queued,
+            -> ActiveTurnInputSubmission.Accepted(acceptance)
+            is InputAcceptance.Unacknowledged -> ActiveTurnInputSubmission.Unacknowledged(acceptance.reason)
+            is InputAcceptance.Failure -> error("input failure was handled above")
+        }
+    }
+
     override fun runTurn(command: TurnCommand): Flow<RuntimeEventDraft> = channelFlow {
         val acquiredAtMs = currentTimeMs()
         // letta-mobile-by4vm.7: a provider that throws here fails the turn below, inside the lease.
