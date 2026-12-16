@@ -5,7 +5,7 @@ use core_placement::PlacementRecord;
 use core_placement::pipeline::{Prepare, SourceEvent};
 use core_proto::Epoch;
 use core_proto::crypto::NodeKey;
-use core_store::{PlacementState, Txn};
+use core_store::{PlacementState, StoreError, Txn};
 
 use super::fenced_projection;
 use crate::node::NodeError;
@@ -86,16 +86,30 @@ pub(super) fn completion<J: ClaimJudge>(
     }) else {
         return Ok(SourceEvent::HigherEpochSeen);
     };
-    let opened = matches!(
-        fenced_projection::payload(txn, entry),
-        Ok(Some(Payload::EpochOpen(open)))
-            if open.reason == Reason::Move && open.prior_epoch == Some(prepare.from)
-    );
-    Ok(if opened {
-        SourceEvent::TargetOpened
-    } else {
-        SourceEvent::HigherEpochSeen
-    })
+    classify_open(prepare.from, fenced_projection::payload(txn, entry))
+}
+
+// Only a verified open can establish what happened. A read failure leaves
+// the source committed for the next reconciliation attempt.
+fn classify_open(
+    from: Epoch,
+    payload: Result<Option<Payload>, fenced_projection::Failure>,
+) -> Result<SourceEvent, LogError> {
+    use fenced_projection::Failure;
+
+    match payload {
+        Ok(Some(Payload::EpochOpen(open))) => {
+            if open.reason == Reason::Move && open.prior_epoch == Some(from) {
+                Ok(SourceEvent::TargetOpened)
+            } else {
+                Ok(SourceEvent::HigherEpochSeen)
+            }
+        }
+        Err(Failure::Store(error)) => Err(error.into()),
+        Err(Failure::Log(error)) => Err(error),
+        Err(Failure::Missing(_)) => Err(StoreError::NotFound("move open payload".into()).into()),
+        Err(Failure::Invalid) | Ok(_) => Err(LogError::PayloadMismatch),
+    }
 }
 
 /// Both completion events stop the source. Supersession after a durable seal
@@ -287,6 +301,45 @@ mod tests {
         })?;
         assert_eq!(transfer.record()?.epoch, transfer.prepare.proposed);
         assert!(matches!(transfer.result(seal), Err(NodeError::Refused(_))));
+        Ok(())
+    }
+
+    #[test]
+    fn a_failed_open_read_does_not_complete_the_move_as_superseded() -> Result<(), NodeError> {
+        let transfer = Transfer::new()?;
+        let seal = transfer.seal()?;
+        let from = transfer.prepare.from;
+        let failure = StoreError::Backend("interrupted read".into());
+        assert_eq!(
+            classify_open(
+                from,
+                Err(fenced_projection::Failure::Store(failure.clone()))
+            ),
+            Err(LogError::Store(failure))
+        );
+
+        // A later valid claim ratifies the open even while its payload is unavailable.
+        let claim = open(Reason::Move, Some(from));
+        let (opened, _) = transfer
+            .store
+            .write(|txn| transfer.log.claim(txn, &transfer.target, &claim, seal, 5))?;
+        let next = open(Reason::Failover, Some(transfer.prepare.proposed));
+        let other = NodeKey::from_seed(&[3; 32]);
+        transfer
+            .store
+            .write(|txn| transfer.log.claim(txn, &other, &next, pos(&opened), 6))?;
+        let hash = opened.header().payload_hash;
+        let bytes = transfer.store.write(|txn| {
+            let bytes = txn.blob(&hash)?.expect("signed open payload");
+            assert!(txn.delete_blob(&hash)?);
+            Ok::<_, StoreError>(bytes)
+        })?;
+        assert!(matches!(
+            transfer.result(seal),
+            Err(NodeError::Log(LogError::Store(StoreError::NotFound(_))))
+        ));
+        transfer.store.write(|txn| txn.put_blob(&hash, &bytes))?;
+        assert_eq!(transfer.result(seal)?, transfer.prepare.proposed);
         Ok(())
     }
 
