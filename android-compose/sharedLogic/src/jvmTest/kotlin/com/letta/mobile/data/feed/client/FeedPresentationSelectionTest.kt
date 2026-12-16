@@ -5,6 +5,11 @@ import com.letta.mobile.data.transport.appserver.appServerAdminRpcParams
 import io.ktor.http.encodeURLParameter
 import com.letta.mobile.data.model.AssistantMessage
 import com.letta.mobile.data.timeline.feedArchiveSource
+import com.letta.mobile.data.timeline.feedItems
+import com.letta.mobile.data.timeline.Timeline
+import com.letta.mobile.data.timeline.TimelineMutation
+import com.letta.mobile.data.timeline.TimelineReducerState
+import com.letta.mobile.data.timeline.reduceProductionMutation
 import com.letta.mobile.data.timeline.TimelineContinuation
 import com.letta.mobile.data.timeline.TimelineMessageId
 import com.letta.mobile.data.timeline.TimelinePageBudget
@@ -157,7 +162,10 @@ class FeedPresentationSelectionTest {
         val conversation = Conv.default.conversation
         val opened = ledgerFor(conversation)
         fun message(id: String) = AssistantMessage(id, JsonPrimitive(id))
-        val live = FeedRowProjector(Ids.agent, conversation).archive(listOf(message("live")))
+        val live = reduceProductionMutation(
+            TimelineReducerState(Timeline(conversationId = conversation.value)),
+            TimelineMutation.ReconcileSnapshot(1L, listOf(message("live"))),
+        ).next.feedItems(Ids.agent)
         assertTrue(live.isNotEmpty())
         val source = feedArchiveSource(opened.owner.selection, opened.ledger, TimelinePageBudget(8, 65536), live)
         val next = TimelineContinuation.Before(TimelineMessageId("opaque"))
