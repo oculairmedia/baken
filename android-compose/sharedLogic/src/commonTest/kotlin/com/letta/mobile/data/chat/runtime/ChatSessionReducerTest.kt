@@ -13,6 +13,27 @@ import kotlin.test.assertTrue
 
 class ChatSessionReducerTest {
     @Test
+    fun summaryCarriesLaneTagsAndConversationClass() {
+        val original = Conversation(
+            ConversationId("home"), AgentId("agent"),
+            tags = listOf("lane:home", "project:one"),
+            conversationClass = com.letta.mobile.data.model.ConversationClass.AUTONOMOUS,
+        )
+        val summary = original.toChatConversationSummary()
+        assertEquals(original.tags, summary.tags)
+        assertEquals(original.conversationClass, summary.conversationClass)
+    }
+
+    @Test
+    fun deletingSelectedConversationPrefersHome() {
+        val work = conversation("work").copy(tags = listOf("lane:work"))
+        val home = conversation("home").copy(tags = listOf("lane:home"))
+        val selected = conversation("selected")
+        val state = ChatSessionState(conversations = listOf(selected, work, home), selectedConversationId = selected.id)
+        assertEquals(home.id, ChatSessionReducer.conversationDeleted(state, selected.id).selectedConversationId)
+    }
+
+    @Test
     fun configNeededAndOfflineStatesDoNotFallBackToDemoData() {
         val state = ChatSessionState(
             conversations = listOf(conversation("old")),

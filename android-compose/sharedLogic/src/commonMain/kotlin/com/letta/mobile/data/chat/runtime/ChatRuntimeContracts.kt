@@ -2,6 +2,7 @@ package com.letta.mobile.data.chat.runtime
 
 import androidx.compose.runtime.Immutable
 import com.letta.mobile.data.model.Conversation
+import com.letta.mobile.data.model.ConversationClass
 import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.data.model.UiMessage
 
@@ -28,6 +29,8 @@ data class ChatConversationSummary(
     val unreadCount: Int = 0,
     val agentId: String? = null,
     val archived: Boolean = false,
+    val tags: List<String> = emptyList(),
+    val conversationClass: ConversationClass? = null,
 )
 
 fun ChatConversationSummary.displayTitle(maxLength: Int = 56): String {
@@ -139,6 +142,8 @@ fun Conversation.toChatConversationSummary(
         lastMessagePreview = "Loaded from backend",
         agentId = agentIdValue,
         archived = archived == true,
+        tags = tags,
+        conversationClass = conversationClass,
     )
 }
 

@@ -6,6 +6,7 @@ import com.letta.mobile.data.controller.node.listcache.HeldListCache
 import com.letta.mobile.data.controller.node.listcache.HeldListLimits
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.INBOX_LANE_TAG
 import com.letta.mobile.data.model.resolveConversationReadTarget
 import com.letta.mobile.data.chat.branch.IrohConversationForkRpc
 import com.letta.mobile.data.runtime.TurnIdentityLedger
@@ -35,13 +36,13 @@ object ConversationAdminHandlers {
     }
 
     private suspend fun reuseOrCreateInbox(client: AppServerClient, agent: String, store: LocalBackendAdminStore?): String {
-        laneOwner(client, store, setOf("lane:inbox"), agent to null)?.let { return it }
+        laneOwner(client, store, setOf(INBOX_LANE_TAG), agent to null)?.let { return it }
         val response = client.conversationCreate(AppServerCommand.ConversationCreate(
             requestId = NativeAdmin.requestId(),
             body = kotlinx.serialization.json.buildJsonObject {
                 put("agent_id", JsonPrimitive(agent))
                 put("conversation_class", JsonPrimitive("autonomous"))
-                put("tags", JsonArray(listOf(JsonPrimitive("lane:inbox"))))
+                put("tags", JsonArray(listOf(JsonPrimitive(INBOX_LANE_TAG))))
             },
         ))
         if (!response.success) adminError(response.error ?: "conversation_create_failure")

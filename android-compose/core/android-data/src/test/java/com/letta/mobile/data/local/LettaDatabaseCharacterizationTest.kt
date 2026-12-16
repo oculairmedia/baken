@@ -85,9 +85,15 @@ class LettaDatabaseCharacterizationTest {
             archivedAt = "2026-05-10T10:00:00Z",
             inContextMessageIds = listOf("message,with,commas", "message-2"),
             isolatedBlockIds = listOf("block-1", "block-2"),
+            tags = listOf("lane:home", "project:example"),
+            conversationClass = com.letta.mobile.data.model.ConversationClass.AUTONOMOUS,
         )
 
-        assertEquals(conversation, ConversationEntity.fromConversation(conversation).toConversation())
+        // Legacy cache rows cannot represent tags or conversation class.
+        assertEquals(
+            conversation.copy(tags = emptyList(), conversationClass = null),
+            ConversationEntity.fromConversation(conversation).toConversation(),
+        )
     }
 
     @Test

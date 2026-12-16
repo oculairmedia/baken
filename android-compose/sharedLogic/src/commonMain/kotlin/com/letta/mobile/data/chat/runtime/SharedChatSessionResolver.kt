@@ -2,6 +2,8 @@ package com.letta.mobile.data.chat.runtime
 
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.IdFormats
+import com.letta.mobile.data.model.WORK_LANE_TAG
+import com.letta.mobile.data.model.preferredInteractiveConversation
 import com.letta.mobile.data.repository.api.IAgentRepository
 import com.letta.mobile.data.repository.api.IConversationRepository
 import com.letta.mobile.data.timeline.TimelineCandidateListFreshness
@@ -86,7 +88,11 @@ class SharedChatSessionResolver(
         var refreshed = false
         var candidates = conversationRepository.getCachedConversations(AgentId(agentId))
         var selected = mostRecentConversationIdIn(candidates)
-        if (selected != null) {
+        if (selected == null && candidates.any { WORK_LANE_TAG in it.tags }) {
+            backgroundRefreshScope?.launch {
+                runCatching { conversationRepository.refreshConversationsIfStale(AgentId(agentId), maxAgeMs) }
+            }
+        } else if (selected != null) {
             wasFresh = conversationRepository.hasFreshConversations(AgentId(agentId), maxAgeMs)
             if (!wasFresh) {
                 if (backgroundRefreshScope != null) {
@@ -201,16 +207,17 @@ class SharedChatSessionResolver(
     /**
      * The selection rule, factored out over an already-fetched candidate list so
      * the attribution capture can describe exactly the list the choice was made
-     * from. Behaviour is byte-for-byte the pre-instrumentation rule: skip the
-     * default-shim placeholder, then take the newest by lastMessageAt/createdAt.
+     * from. Skip default-shim placeholders, then apply lane preferences while
+     * retaining the previous lastMessageAt/createdAt ordering within each lane.
      */
     private fun mostRecentConversationIdIn(
         candidates: List<com.letta.mobile.data.model.Conversation>,
-    ): String? = candidates
-        .filterNot { it.id.value.startsWith(DEFAULT_SHIM_CONVERSATION_PREFIX) }
-        .maxByOrNull { it.lastMessageAt ?: it.createdAt ?: "" }
-        ?.id
-        ?.value
+    ): String? = preferredInteractiveConversation(
+        candidates.filterNot { it.id.value.startsWith(DEFAULT_SHIM_CONVERSATION_PREFIX) },
+        tags = { it.tags },
+        autonomous = { it.effectiveClass == com.letta.mobile.data.model.ConversationClass.AUTONOMOUS },
+        newest = { rows -> rows.maxByOrNull { it.lastMessageAt ?: it.createdAt ?: "" } },
+    )?.id?.value
 
     companion object {
         const val DEFAULT_SHIM_CONVERSATION_PREFIX = IdFormats.DEFAULT_CONVERSATION_PREFIX

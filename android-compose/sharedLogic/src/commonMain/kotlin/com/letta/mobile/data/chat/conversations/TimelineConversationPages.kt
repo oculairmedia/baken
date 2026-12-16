@@ -6,6 +6,8 @@ import com.letta.mobile.data.chat.runtime.ChatGateway
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.Conversation
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.ConversationClass
+import com.letta.mobile.data.model.preferredInteractiveConversation
 import com.letta.mobile.data.model.visibleConversationsInLists
 import com.letta.mobile.util.runCatchingCancellable
 import com.letta.mobile.ui.chat.session.ChatActions
@@ -23,28 +25,30 @@ internal fun TimelineConversationsState.unlistedRoute(
     return route.takeIf { record(it) == null }
 }
 
-/** [agent]'s newest active conversation on the server, which joins the list and opens; null when it has none. */
+/** The preferred active chat on the server, which joins the list and opens; null when there is none. */
 internal suspend fun ChatGateway.existingChat(
     agent: AgentId,
     state: MutableStateFlow<TimelineConversationsState>,
     select: (ConversationId) -> Unit,
 ): ConversationId? {
     var after: ConversationId? = null
+    val candidates = mutableListOf<Conversation>()
+    val seen = mutableSetOf<ConversationId>()
     while (true) {
         val request = AgentConversationPage(agent, after = after)
         val page = listAgentConversations(request)
-        val newest = state.keepOwnPage(agent, page)
-        if (newest != null) return newest.id.also(select)
-        // A full page of archives is not proof that the agent has no active chat.
-        after = nextCursor(page, request, after) ?: return null
+        candidates += state.keepOwnPage(agent, page).filter { it.archived != true }
+        after = nextCursor(page, request, after) ?: break
+        check(seen.add(after)) { "Conversation cursor repeated" }
     }
+    return candidates.preferredActiveChat()?.id?.also(select)
 }
 
-/** Lists [agent]'s visible rows of [page]; its newest active one, or null. */
-private fun MutableStateFlow<TimelineConversationsState>.keepOwnPage(agent: AgentId, page: List<Conversation>): Conversation? {
+/** Adds [agent]'s visible rows from [page] to the list. */
+private fun MutableStateFlow<TimelineConversationsState>.keepOwnPage(agent: AgentId, page: List<Conversation>): List<Conversation> {
     val own = page.filter { it.agentId == agent }.visibleConversationsInLists()
     update { it.copy(conversations = it.conversations.keeping(own)) }
-    return own.firstOrNull { it.archived != true }
+    return own
 }
 
 /** The cursor after [page], or null when [page] was the last one. */
@@ -79,11 +83,15 @@ internal fun List<Conversation>.keeping(others: List<Conversation>): List<Conver
 /** [conversation] while the list carries it. */
 internal fun TimelineConversationsState.listed(conversation: ConversationId?): ConversationId? = record(conversation)?.id
 
-/** [agent]'s newest active conversation in the list. */
+/** [agent]'s preferred active conversation in the list. */
 internal fun TimelineConversationsState.activeChatOf(agent: AgentId): ConversationId? = conversations.activeChatOf(agent)
 
 internal fun List<Conversation>.activeChatOf(agent: AgentId): ConversationId? =
-    firstOrNull { it.agentId == agent && it.archived != true }?.id
+    filter { it.agentId == agent && it.archived != true }.preferredActiveChat()?.id
+
+private fun List<Conversation>.preferredActiveChat(): Conversation? = preferredInteractiveConversation(
+    this, { it.tags }, { it.effectiveClass == ConversationClass.AUTONOMOUS },
+) { it.firstOrNull() }
 
 /** A first chat may be made when the host asks for one and the last attempt did not fail. */
 internal fun TimelineConversationsState.mayCreate(wanted: Boolean): Boolean = wanted && error == null

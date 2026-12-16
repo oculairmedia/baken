@@ -85,6 +85,65 @@ class SharedChatSessionResolverTest {
     }
 
     @Test
+    fun homeWinsEvenWhenWorkAndInboxAreNewer() = runTest {
+        val candidates = listOf(
+            conversation("home", "2026-01-01").copy(tags = listOf("lane:home")),
+            conversation("work", "2026-01-03").copy(tags = listOf("lane:work")),
+            conversation("inbox", "2026-01-04").copy(tags = listOf("lane:inbox")),
+        )
+        val repo = FakeConversationRepository(cached = mapOf("agent-1" to candidates), fresh = mapOf("agent-1" to true))
+        assertEquals("home", resolver(conversations = repo).resolveMostRecentConversation("agent-1", 30_000L))
+    }
+
+    @Test
+    fun inboxWinsOverWorkAndWorkAloneIsNeverSelected() = runTest {
+        val work = conversation("work", "2026-01-03").copy(tags = listOf("lane:work"))
+        val inbox = conversation("inbox", "2026-01-01").copy(tags = listOf("lane:inbox"))
+        suspend fun choose(rows: List<Conversation>): String? {
+            val repo = FakeConversationRepository(cached = mapOf("agent-1" to rows), fresh = mapOf("agent-1" to true))
+            return resolver(conversations = repo).resolveMostRecentConversation("agent-1", 30_000L)
+        }
+        assertEquals("inbox", choose(listOf(work, inbox)))
+        assertNull(choose(listOf(work)))
+    }
+
+    @Test
+    fun workOnlyCacheDoesNotBlockOnRefresh() = runTest {
+        val work = conversation("work", "2026-01-03").copy(tags = listOf("lane:work"))
+        val repo = FakeConversationRepository(cached = mapOf("agent-1" to listOf(work)))
+        val resolver = SharedChatSessionResolver(FakeAgentRepository(), repo, backgroundScope)
+        assertNull(resolver.resolveMostRecentConversation("agent-1", 30_000L))
+        assertEquals(0, repo.refreshIfStaleCalls)
+    }
+
+    @Test
+    fun untaggedSelectionMatchesPreviousRuleIncludingTiesAndShim() = runTest {
+        val rows = listOf(
+            conversation("conv-default-agent-1", "2026-12-01"),
+            conversation("first", "2026-01-01", "2026-02-01"),
+            conversation("tie", "2026-02-01"),
+            conversation("older", "2025-01-01"),
+        )
+        val old = rows.filterNot { it.id.value.startsWith(SharedChatSessionResolver.DEFAULT_SHIM_CONVERSATION_PREFIX) }
+            .maxByOrNull { it.lastMessageAt ?: it.createdAt ?: "" }?.id?.value
+        val repo = FakeConversationRepository(cached = mapOf("agent-1" to rows), fresh = mapOf("agent-1" to true))
+        assertEquals(old, resolver(conversations = repo).resolveMostRecentConversation("agent-1", 30_000L))
+    }
+
+    @Test
+    fun interactiveUntaggedWinsOverInboxAndAutonomous() = runTest {
+        val rows = listOf(
+            conversation("interactive", "2026-01-01"),
+            conversation("autonomous", "2026-01-04").copy(
+                conversationClass = com.letta.mobile.data.model.ConversationClass.AUTONOMOUS,
+            ),
+            conversation("inbox", "2026-01-05").copy(tags = listOf("lane:inbox")),
+        )
+        val repo = FakeConversationRepository(cached = mapOf("agent-1" to rows), fresh = mapOf("agent-1" to true))
+        assertEquals("interactive", resolver(conversations = repo).resolveMostRecentConversation("agent-1", 30_000L))
+    }
+
+    @Test
     fun resolveMostRecentConversationSkipsDefaultShimConversations() = runTest {
         val conversations = FakeConversationRepository(
             cached = mapOf(

@@ -3,6 +3,8 @@ package com.letta.mobile.data.chat.runtime
 import com.letta.mobile.data.attachment.AttachmentLimits
 import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.data.model.UiMessage
+import com.letta.mobile.data.model.ConversationClass
+import com.letta.mobile.data.model.preferredInteractiveConversation
 
 object ChatSessionReducer {
     fun beginConversationLoad(
@@ -66,7 +68,7 @@ object ChatSessionReducer {
         liveStatusMessage: String = "Live",
         emptyStatusMessage: String = "No conversations",
     ): ChatSessionState {
-        val selectedId = conversations.firstOrNull()?.id
+        val selectedId = conversations.preferredChat()?.id
         val selectionChanged = selectedId != null && selectedId != state.selectedConversationId
         return state.copy(
             conversations = conversations,
@@ -149,7 +151,7 @@ object ChatSessionReducer {
                 statusMessage = if (remaining.isEmpty()) emptyStatusMessage else state.statusMessage,
             )
         }
-        val nextSelected = remaining.firstOrNull()
+        val nextSelected = remaining.preferredChat()
         return state.copy(
             conversations = remaining,
             messagesByConversationId = messages,
@@ -465,3 +467,7 @@ object ChatSessionReducer {
         ChatConnectionState.NoConversations,
     )
 }
+
+private fun List<ChatConversationSummary>.preferredChat(): ChatConversationSummary? = preferredInteractiveConversation(
+    this, { it.tags }, { it.conversationClass == ConversationClass.AUTONOMOUS },
+) { it.firstOrNull() }

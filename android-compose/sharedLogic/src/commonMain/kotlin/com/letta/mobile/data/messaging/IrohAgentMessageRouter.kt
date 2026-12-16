@@ -2,6 +2,8 @@ package com.letta.mobile.data.messaging
 
 import com.letta.mobile.data.model.Conversation
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.HOME_LANE_TAG
+import com.letta.mobile.data.model.WORK_LANE_TAG
 
 /** Routes inbound messages by conversation lane, after loop-safety checks. */
 class IrohAgentMessageRouter(
@@ -97,8 +99,8 @@ class IrohAgentMessageRouter(
             ?: return RoutingDecision.Dropped("target_conversation_not_found")
         // Lanes v1: an explicit id is not a back door around the lane rules. Work
         // conversations are records, never inbound targets, and home is owner-only.
-        if ("lane:work" in target.conversation.tags) return RoutingDecision.Dropped("target_is_work_lane")
-        if ("lane:home" in target.conversation.tags) return RoutingDecision.Dropped("home_lane_forbidden")
+        if (WORK_LANE_TAG in target.conversation.tags) return RoutingDecision.Dropped("target_is_work_lane")
+        if (HOME_LANE_TAG in target.conversation.tags) return RoutingDecision.Dropped("home_lane_forbidden")
         return if (target.busy) {
             RoutingDecision.Queue(requested.value)
         } else {

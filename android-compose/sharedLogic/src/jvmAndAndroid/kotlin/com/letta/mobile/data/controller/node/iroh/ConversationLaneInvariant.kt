@@ -1,6 +1,8 @@
 package com.letta.mobile.data.controller.node.iroh
 
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.HOME_LANE_TAG
+import com.letta.mobile.data.model.INBOX_LANE_TAG
 import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerCommand
@@ -13,7 +15,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 
-private val uniqueLaneTags = setOf("lane:inbox", "lane:home")
+private val uniqueLaneTags = setOf(INBOX_LANE_TAG, HOME_LANE_TAG)
 private const val LANE_PAGE_SIZE = 500
 
 internal fun laneTags(body: JsonObject): Set<String> {

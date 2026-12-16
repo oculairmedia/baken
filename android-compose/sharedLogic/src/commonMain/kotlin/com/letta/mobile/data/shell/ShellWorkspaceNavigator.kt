@@ -7,6 +7,8 @@ import com.letta.mobile.data.desktopshell.ConversationTabsReducer
 import com.letta.mobile.data.home.conversationRecency
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.ConversationClass
+import com.letta.mobile.data.model.preferredInteractiveConversation
 
 /**
  * What the shell's navigation needs from a host's chat. Read when a verb runs, never captured: the
@@ -164,5 +166,7 @@ class ShellWorkspaceNavigator(
     }
 
     private fun newest(conversations: List<ShellConversationRef>): ConversationId? =
-        conversations.maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
+        preferredInteractiveConversation(
+            conversations, { it.tags }, { it.conversationClass == ConversationClass.AUTONOMOUS },
+        ) { rows -> rows.maxByOrNull { conversationRecency(it.updatedAtLabel) } }?.id
 }

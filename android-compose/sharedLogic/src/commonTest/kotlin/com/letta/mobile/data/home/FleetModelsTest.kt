@@ -52,6 +52,16 @@ class FleetModelsTest {
     )
 
     @Test
+    fun composerTargetPrefersOlderHomeOverNewerWorkAndInbox() {
+        val rows = listOf(
+            Conversation(ConversationId("work"), AgentId("a-1"), lastMessageAt = "2026-07-26T12:00:00Z", tags = listOf("lane:work")),
+            Conversation(ConversationId("inbox"), AgentId("a-1"), lastMessageAt = "2026-07-26T11:00:00Z", tags = listOf("lane:inbox")),
+            Conversation(ConversationId("home"), AgentId("a-1"), lastMessageAt = "2026-07-26T10:00:00Z", tags = listOf("lane:home")),
+        ).mapNotNull { it.toFleetConversation() }
+        assertEquals("home", preferredComposerConversationId(rows, "a-1"))
+    }
+
+    @Test
     fun rosterOnlyAgentsStillGetARow() {
         val result = overview(
             conversations = emptyList(),

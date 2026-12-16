@@ -282,7 +282,10 @@ internal fun TimelineConversationsState.withDraft(conversation: ConversationId, 
     copy(drafts = drafts + (conversation to draft))
 
 /** The shell's view of a conversation: whose it is and its newest activity. */
-private fun Conversation.shellRef() = ShellConversationRef(id, agentId, updatedAtLabel = lastMessageAt ?: updatedAt ?: createdAt.orEmpty())
+private fun Conversation.shellRef() = ShellConversationRef(
+    id, agentId, updatedAtLabel = lastMessageAt ?: updatedAt ?: createdAt.orEmpty(),
+    tags = tags, conversationClass = conversationClass,
+)
 
 /** With no [expected] title, any; else only while the row still shows it. */
 private fun Conversation.showsTitle(expected: ConversationSummary?): Boolean = expected == null || summary.orEmpty() == expected.value

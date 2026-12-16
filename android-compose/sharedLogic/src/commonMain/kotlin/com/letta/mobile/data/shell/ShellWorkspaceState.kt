@@ -10,6 +10,8 @@ import com.letta.mobile.data.home.conversationRecency
 import com.letta.mobile.data.lens.WorkPlayMode
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.ConversationClass
+import com.letta.mobile.data.model.preferredInteractiveConversation
 
 /**
  *  (W3): what the shell shows, in one holder every client binds - the page,
@@ -181,7 +183,10 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
         val own = conversations.filter { it.agent == agent }
         val unverified = partialConversationAuthority?.let { agent !in it } == true
         val lastActive = lastActiveByAgent[agent]?.takeIf { id -> unverified || own.any { it.id == id } }
-        return lastActive ?: own.maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
+        if (lastActive != null && own.none { it.id == lastActive }) return lastActive
+        return preferredInteractiveConversation(
+            own, { it.tags }, { it.conversationClass == ConversationClass.AUTONOMOUS },
+        ) { rows -> rows.firstOrNull { it.id == lastActive } ?: rows.maxByOrNull { conversationRecency(it.updatedAtLabel) } }?.id
     }
 
     /**
@@ -224,6 +229,8 @@ data class ShellConversationRef(
     val agent: AgentId?,
     /** ISO-8601 update time, or a sentinel label ("Queued") for local rows. */
     val updatedAtLabel: String,
+    val tags: List<String> = emptyList(),
+    val conversationClass: ConversationClass? = null,
 )
 
 /** The chat and a board are the same page; the board is a panel of it. */

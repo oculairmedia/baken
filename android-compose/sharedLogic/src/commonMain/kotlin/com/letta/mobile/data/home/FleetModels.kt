@@ -3,6 +3,8 @@ package com.letta.mobile.data.home
 import androidx.compose.runtime.Immutable
 import com.letta.mobile.data.model.Agent
 import com.letta.mobile.data.model.Conversation
+import com.letta.mobile.data.model.ConversationClass
+import com.letta.mobile.data.model.preferredInteractiveConversation
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
@@ -41,6 +43,8 @@ data class FleetConversation(
     val preview: String,
     /** ISO-8601 update time, or a sentinel label ("Queued") for local rows. */
     val updatedAtLabel: String,
+    val tags: List<String> = emptyList(),
+    val conversationClass: ConversationClass? = null,
 )
 
 /** One agent's row in the fleet table. */
@@ -316,12 +320,14 @@ fun conversationRecency(label: String): Instant =
 private const val QUEUED_LABEL = "Queued"
 
 /**
- * Target for the Home chatbox: the focused agent's most recent conversation when there is one,
- * otherwise the fleet's most recent. Null means "nothing to send into yet" and the caller stages
+ * Target for the Home chatbox: the focused agent's preferred conversation when there is one,
+ * otherwise the fleet's preferred conversation. Null means "nothing to send into yet" and the caller stages
  * the text in the composer instead.
  */
 fun preferredComposerConversationId(conversations: List<FleetConversation>, preferredAgentId: String?): String? {
-    fun newest(list: List<FleetConversation>): String? = list.maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
+    fun newest(list: List<FleetConversation>): String? = preferredInteractiveConversation(
+        list, { it.tags }, { it.conversationClass == ConversationClass.AUTONOMOUS },
+    ) { rows -> rows.maxByOrNull { conversationRecency(it.updatedAtLabel) } }?.id
     val focused = preferredAgentId?.let { id -> newest(conversations.filter { it.agentId == id }) }
     return focused ?: newest(conversations)
 }
@@ -340,6 +346,8 @@ fun Conversation.toFleetConversation(): FleetConversation? = if (hidden == true)
         title = summary?.takeIf { it.isNotBlank() } ?: UNTITLED_CONVERSATION,
         preview = "",
         updatedAtLabel = lastMessageAt ?: updatedAt ?: createdAt.orEmpty(),
+        tags = tags,
+        conversationClass = conversationClass,
     )
 }
 

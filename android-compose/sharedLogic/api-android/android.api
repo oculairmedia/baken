@@ -13207,9 +13207,10 @@ public final class com/letta/mobile/data/chat/runtime/ChatConversationStore$Defa
 }
 
 public final class com/letta/mobile/data/chat/runtime/ChatConversationSummary {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Z)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ZLjava/util/List;Lcom/letta/mobile/data/model/ConversationClass;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ZLjava/util/List;Lcom/letta/mobile/data/model/ConversationClass;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Lcom/letta/mobile/data/model/ConversationClass;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
@@ -13217,14 +13218,17 @@ public final class com/letta/mobile/data/chat/runtime/ChatConversationSummary {
 	public final fun component6 ()I
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()Z
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;Z)Lcom/letta/mobile/data/chat/runtime/ChatConversationSummary;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/runtime/ChatConversationSummary;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/chat/runtime/ChatConversationSummary;
+	public final fun component9 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ZLjava/util/List;Lcom/letta/mobile/data/model/ConversationClass;)Lcom/letta/mobile/data/chat/runtime/ChatConversationSummary;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/chat/runtime/ChatConversationSummary;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ZLjava/util/List;Lcom/letta/mobile/data/model/ConversationClass;ILjava/lang/Object;)Lcom/letta/mobile/data/chat/runtime/ChatConversationSummary;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgentId ()Ljava/lang/String;
 	public final fun getAgentName ()Ljava/lang/String;
 	public final fun getArchived ()Z
+	public final fun getConversationClass ()Lcom/letta/mobile/data/model/ConversationClass;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getLastMessagePreview ()Ljava/lang/String;
+	public final fun getTags ()Ljava/util/List;
 	public final fun getTitle ()Ljava/lang/String;
 	public final fun getUnreadCount ()I
 	public final fun getUpdatedAtLabel ()Ljava/lang/String;
@@ -21448,20 +21452,25 @@ public final class com/letta/mobile/data/home/FleetAgentStat {
 }
 
 public final class com/letta/mobile/data/home/FleetConversation {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/letta/mobile/data/model/ConversationClass;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/letta/mobile/data/model/ConversationClass;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component5 ()Ljava/lang/String;
 	public final fun component6 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/home/FleetConversation;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/home/FleetConversation;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/home/FleetConversation;
+	public final fun component7 ()Ljava/util/List;
+	public final fun component8 ()Lcom/letta/mobile/data/model/ConversationClass;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/letta/mobile/data/model/ConversationClass;)Lcom/letta/mobile/data/home/FleetConversation;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/home/FleetConversation;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/letta/mobile/data/model/ConversationClass;ILjava/lang/Object;)Lcom/letta/mobile/data/home/FleetConversation;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgentId ()Ljava/lang/String;
 	public final fun getAgentName ()Ljava/lang/String;
+	public final fun getConversationClass ()Lcom/letta/mobile/data/model/ConversationClass;
 	public final fun getId ()Ljava/lang/String;
 	public final fun getPreview ()Ljava/lang/String;
+	public final fun getTags ()Ljava/util/List;
 	public final fun getTitle ()Ljava/lang/String;
 	public final fun getUpdatedAtLabel ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -47254,15 +47263,20 @@ public final class com/letta/mobile/data/shell/ShellChatPort$DefaultImpls {
 }
 
 public final class com/letta/mobile/data/shell/ShellConversationRef {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/letta/mobile/data/model/ConversationClass;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/letta/mobile/data/model/ConversationClass;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-nFOXY6g ()Ljava/lang/String;
 	public final fun component2-hzr7vF4 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
-	public final fun copy-rZu4Coc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/shell/ShellConversationRef;
-	public static synthetic fun copy-rZu4Coc$default (Lcom/letta/mobile/data/shell/ShellConversationRef;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/shell/ShellConversationRef;
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Lcom/letta/mobile/data/model/ConversationClass;
+	public final fun copy-cRm2NwE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/letta/mobile/data/model/ConversationClass;)Lcom/letta/mobile/data/shell/ShellConversationRef;
+	public static synthetic fun copy-cRm2NwE$default (Lcom/letta/mobile/data/shell/ShellConversationRef;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/letta/mobile/data/model/ConversationClass;ILjava/lang/Object;)Lcom/letta/mobile/data/shell/ShellConversationRef;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgent-hzr7vF4 ()Ljava/lang/String;
+	public final fun getConversationClass ()Lcom/letta/mobile/data/model/ConversationClass;
 	public final fun getId-nFOXY6g ()Ljava/lang/String;
+	public final fun getTags ()Ljava/util/List;
 	public final fun getUpdatedAtLabel ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
