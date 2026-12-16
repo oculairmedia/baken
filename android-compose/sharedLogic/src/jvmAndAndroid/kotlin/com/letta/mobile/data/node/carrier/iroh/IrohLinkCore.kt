@@ -14,6 +14,7 @@ import computer.iroh.Connection
 import computer.iroh.RecvStream
 import computer.iroh.SendStream
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -58,9 +59,15 @@ internal class IrohLinkCore(
 
     /** Watches the connection and ends the link with the closure the transport reports when it goes away. */
     fun watchConnection() {
-        scope.launch {
-            val reason = runCatching { connection.closed() }.getOrNull()
+        val watcher = scope.launch {
+            val reason = runCatchingCancellable { connection.closed() }.getOrNull() ?: return@launch
             end(IrohCloseReasons.closureOf(reason))
+        }
+        // Cancelling the wait leaves the QUIC connection open, even if the watcher never started.
+        watcher.invokeOnCompletion { cause ->
+            if (!peerClosed()) {
+                close(if (cause is CancellationException) NodeLinkClosure.NORMAL else NodeLinkClosure.LOST)
+            }
         }
     }
 

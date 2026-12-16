@@ -11,8 +11,10 @@ import computer.iroh.PathChangeCallback
 import computer.iroh.PathEvent
 import computer.iroh.PathEventCallback
 import computer.iroh.PathSnapshot
+import computer.iroh.WatchHandle
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
@@ -47,12 +49,12 @@ internal fun IrohLinkCore.startKeepAlive(send: suspend (ByteArray) -> Unit) = sc
     }
 }
 
-private fun Connection.observePaths(lifetime: Job) {
+private suspend fun Connection.observePaths(lifetime: Job) {
     val selection = IrohSelectedPathTelemetry()
     val initial = runCatching { paths() }.getOrDefault(emptyList())
     selection.onConnect(initial)
     reportPaths("connect.ok", initial)
-    attachWatcher("paths") {
+    val snapshots = attachWatcher("paths") {
         watchPaths(object : PathChangeCallback {
             override suspend fun onChange(paths: List<PathSnapshot>) {
                 if (!lifetime.isActive) return
@@ -60,7 +62,16 @@ private fun Connection.observePaths(lifetime: Job) {
                 reportPaths("paths.changed", paths)
             }
         })
+    } ?: return
+    // Each handle owns a native watcher. Keep both reachable until the link cancels this job.
+    snapshots.use {
+        if (!lifetime.isActive) return
+        val events = observePathEvents(lifetime) ?: return
+        events.use { awaitCancellation() }
     }
+}
+
+private fun Connection.observePathEvents(lifetime: Job): WatchHandle? =
     attachWatcher("path_events") {
         watchPathEvents(object : PathEventCallback {
             override suspend fun onEvent(event: PathEvent) {
@@ -70,7 +81,6 @@ private fun Connection.observePaths(lifetime: Job) {
             }
         })
     }
-}
 
 private val PATH_EVENT_FIELDS = setOf("event", "pathKind", "missed", "lostPackets", "lostBytes")
 
@@ -88,8 +98,8 @@ private fun reportPaths(name: String, paths: List<PathSnapshot>) {
     )
 }
 
-private inline fun attachWatcher(name: String, install: () -> Unit) {
+private inline fun attachWatcher(name: String, install: () -> WatchHandle): WatchHandle? =
     runCatching(install)
         .onSuccess { Telemetry.event("IrohTransport", "$name.watch.attached") }
         .onFailure { Telemetry.event("IrohTransport", "$name.watch_failed", "class" attr it::class.simpleName) }
-}
+        .getOrNull()
