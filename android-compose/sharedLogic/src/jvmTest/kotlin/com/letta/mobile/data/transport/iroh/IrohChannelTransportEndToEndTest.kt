@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -169,6 +170,7 @@ class IrohChannelTransportEndToEndTest {
         val transport = IrohChannelTransport(
             scope = clientScope,
             onConnect = {},
+            remoteSessions = com.letta.mobile.data.node.remoteNodeSessions,
             forcedIrohUrl = "iroh://$ticket",
         )
 
@@ -180,6 +182,11 @@ class IrohChannelTransportEndToEndTest {
                 deviceId = "harness-device",
                 clientVersion = "harness-1",
             )
+
+            val handle = withTimeout(5.seconds) { checkNotNull(transport.readyHandle.first { it != null }) }
+            assertTrue(handle.transport == null && handle.isConnectionAlive)
+            assertTrue(handle.openConnection != null && handle.adminRpcStreamCall != null)
+            assertTrue(handle.effectiveObserverStreamFrames != null)
 
             val frames = java.util.concurrent.CopyOnWriteArrayList<ServerFrame>()
             val collector = observeFrames(transport, frames)
@@ -206,21 +213,25 @@ class IrohChannelTransportEndToEndTest {
             }
             collector.cancel()
 
-            val assistant = frames.filterIsInstance<ServerFrame.AssistantMessage>()
-            assertTrue(assistant.any { it.content.contains(ASSISTANT_REPLY) },
-                "Expected an AssistantMessage containing '$ASSISTANT_REPLY'. Got: ${frames.map { it::class.simpleName }}")
-            // The UI maps AssistantMessage.content as a BARE message string (WsFrameMapper
-            // wraps it as JsonPrimitive(content)). So content must be the assistant text,
-            // NOT the raw stream_delta JSON envelope — otherwise the chat renders a JSON blob.
-            assertTrue(assistant.any { it.content == ASSISTANT_REPLY },
-                "AssistantMessage.content must be the bare assistant text '$ASSISTANT_REPLY', " +
-                    "not a JSON envelope. Got contents: ${assistant.map { it.content.take(120) }}")
-            assertTrue(frames.any { it is ServerFrame.TurnDone },
-                "Expected a terminal TurnDone frame. Got: ${frames.map { it::class.simpleName }}")
+            assertAssistantReplyAndTerminal(frames)
         } finally {
             runCatching { transport.disconnect() }
             runCatching { server.shutdown() }
         }
+    }
+
+    private fun assertAssistantReplyAndTerminal(frames: List<ServerFrame>) {
+        val assistant = frames.filterIsInstance<ServerFrame.AssistantMessage>()
+        assertTrue(assistant.any { it.content.contains(ASSISTANT_REPLY) },
+            "Expected an AssistantMessage containing '$ASSISTANT_REPLY'. Got: ${frames.map { it::class.simpleName }}")
+        // The UI maps AssistantMessage.content as a BARE message string (WsFrameMapper
+        // wraps it as JsonPrimitive(content)). So content must be the assistant text,
+        // NOT the raw stream_delta JSON envelope — otherwise the chat renders a JSON blob.
+        assertTrue(assistant.any { it.content == ASSISTANT_REPLY },
+            "AssistantMessage.content must be the bare assistant text '$ASSISTANT_REPLY', " +
+                "not a JSON envelope. Got contents: ${assistant.map { it.content.take(120) }}")
+        assertTrue(frames.any { it is ServerFrame.TurnDone },
+            "Expected a terminal TurnDone frame. Got: ${frames.map { it::class.simpleName }}")
     }
 
     @Test

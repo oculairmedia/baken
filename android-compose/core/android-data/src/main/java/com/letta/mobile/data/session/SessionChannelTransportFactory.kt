@@ -15,6 +15,7 @@ import com.letta.mobile.data.transport.api.NoOpChannelTransport
 import com.letta.mobile.data.transport.iroh.IrohChannelTransport
 import com.letta.mobile.data.transport.iroh.IrohConnectConfig
 import com.letta.mobile.data.transport.iroh.NotebookPeerProvisioning
+import com.letta.mobile.data.transport.iroh.RemoteNodeSessionOpener
 import com.letta.mobile.data.transport.appserver.AppServerWebSocketDial
 import com.letta.mobile.data.transport.iroh.DirectAppServerDialer
 import com.letta.mobile.data.transport.iroh.openDirectAppServerDial
@@ -36,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
  */
 @Singleton
 class SessionChannelTransportFactory @Inject constructor(
+    private val remoteSessions: RemoteNodeSessionOpener,
     @ApplicationContext private val appContext: Context,
     private val externalToolRegistry: ExternalToolRegistry? = null,
     /** Shares canvases through the Iroh host; attached to each Iroh transport this makes. */
@@ -66,6 +68,7 @@ class SessionChannelTransportFactory @Inject constructor(
                 reportChoice("iroh")
                 IrohChannelTransport(
                     scope = scope,
+                    remoteSessions = remoteSessions,
                     onConnect = { com.letta.mobile.runtime.iroh.IrohAndroidInit.install(appContext) },
                     // d6e8g.9 / dpv7m.2: a stable device NodeId so reconnects reuse
                     // the identity a host paired; sealed with a Keystore key.

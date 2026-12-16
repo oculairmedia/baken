@@ -149,7 +149,10 @@ internal data class TestDefaultSessionRepositoryGraphFactoryBuilder(
             conversationDao = conversationDao,
             remoteSources = remoteSources(),
         ),
-        channelTransportFactory = SessionChannelTransportFactory(appContext = appContext),
+        channelTransportFactory = SessionChannelTransportFactory(
+            appContext = appContext,
+            remoteSessions = com.letta.mobile.data.node.remoteNodeSessions,
+        ),
         settingsRepository = settingsRepository,
         graphParentScope = graphParentScope,
         cacheClearContext = cacheClearContext,

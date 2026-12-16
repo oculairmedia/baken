@@ -51,7 +51,7 @@ class NodeSessionDialer(
             client = DefaultAppServerClient(transport, parentScope = sessionScope),
             connectionState = transport.connectionState,
             streamFrames = transport.streamFrames,
-            hostCapabilities = session.capabilities.host,
+            hostCapabilities = session.advertisedHostCapabilities,
             adminRpc = transport::adminRpc,
             close = {
                 session.close()
