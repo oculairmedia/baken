@@ -1,5 +1,9 @@
 package com.letta.mobile.feature.chat.screen
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,16 +23,23 @@ internal fun AgentScaffoldMainContent(
     paddingValues: PaddingValues,
 ) {
     val topPadding = paddingValues.calculateTopPadding()
-    Column(modifier = Modifier.fillMaxSize()) {
-        AgentScaffoldProjectInfoSection(state, topPadding)
-        AgentScaffoldChatSection(state, paddingValues, topPadding)
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = topPadding),
+    ) {
+        val maximumTrayHeight = maxHeight / 2
+        Column(Modifier.fillMaxSize()) {
+            AgentScaffoldProjectInfoSection(state, maximumTrayHeight)
+            AgentScaffoldChatSection(state, paddingValues)
+        }
     }
 }
 
 @Composable
 private fun AgentScaffoldProjectInfoSection(
     state: AgentScaffoldRuntimeState,
-    topPadding: androidx.compose.ui.unit.Dp,
+    maximumHeight: androidx.compose.ui.unit.Dp,
 ) {
     val project = state.projectContext ?: return
     val params = state.params
@@ -43,8 +54,10 @@ private fun AgentScaffoldProjectInfoSection(
         onRetryBrief = state.projectBindings::loadProjectBrief,
         onSaveBriefSection = state.projectBindings::saveProjectBriefSection,
         onCreateBugReport = { params.sheetVisibility.onShowBugReportSheetChange(true) },
+        // Keep chat usable while allowing all project details to remain reachable.
         modifier = Modifier
-            .padding(top = topPadding)
+            .heightIn(max = maximumHeight)
+            .verticalScroll(rememberScrollState())
             .testTag(AgentScaffoldTestTags.PROJECT_CONTEXT_CARD),
     )
 }
@@ -53,7 +66,6 @@ private fun AgentScaffoldProjectInfoSection(
 private fun ColumnScope.AgentScaffoldChatSection(
     state: AgentScaffoldRuntimeState,
     paddingValues: PaddingValues,
-    topPadding: androidx.compose.ui.unit.Dp,
 ) {
     val params = state.params
     val dismissIdleSearchOnTimelineTap = params.searchUi.isChatSearchExpanded &&
@@ -73,7 +85,8 @@ private fun ColumnScope.AgentScaffoldChatSection(
             },
         )
         .testTag(AgentScaffoldTestTags.CHAT_SCREEN_CONTENT)
-    val contentTopPadding = if (state.projectContext == null) topPadding else 0.dp
+    // The scaffold inset is consumed by the outer column above.
+    val contentTopPadding = 0.dp
 
     if (state.uiState.isSearchActive) {
         AgentScaffoldSearchResultsPane(
