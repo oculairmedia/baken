@@ -54,6 +54,79 @@ internal class DesktopTimelineBoundedStore(
             }
         }
 
+    data class MigrationProgress(val source: String, val copiedRows: Long, val totalRows: Long)
+
+    /** Resumable row phase only. The shadow head is never a readable production head. */
+    suspend fun migrateRows(scope: TimelineScope, maxRows: Int = 100, maxBodyBytes: Int = 2 * 1024 * 1024): MigrationProgress =
+        withContext(Dispatchers.IO) {
+            require(maxRows in 1..100 && maxBodyBytes in 1..2 * 1024 * 1024)
+            val directory = directory(scope)
+            Files.createDirectories(directory)
+            FileChannel.open(directory.resolve("transaction.lock"), StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE).use { channel ->
+                channel.tryLock().use { lock ->
+                    check(lock != null) { "Another scoped transaction is active" }
+                    check(!Files.exists(directory.resolve("v2/active-v2"))) { "Already activated" }
+                    val source = requireNotNull(DesktopIndexedTimelineFiles(directory).open())
+                    val reader = Reader(directory, source)
+                    try {
+                        val progressCodec = object : DesktopTimelineCheckpointCodec {
+                            override fun encode(value: TimelineDurableCheckpoint): ByteArray =
+                                java.io.ByteArrayOutputStream().also { output ->
+                                    java.io.DataOutputStream(output).use {
+                                        it.writeUTF(source.generation); it.writeLong(source.count); it.writeLong(value.revision)
+                                    }
+                                }.toByteArray()
+                            override fun decode(bytes: ByteArray): TimelineDurableCheckpoint =
+                                java.io.DataInputStream(ByteArrayInputStream(bytes)).use {
+                                    check(it.readUTF() == source.generation && it.readLong() == source.count) {
+                                        "Migration source changed; shadow cannot be activated"
+                                    }
+                                    val copied = it.readLong()
+                                    require(copied in 0..source.count && it.available() == 0)
+                                    TimelineDurableCheckpoint(copied, null, true)
+                                }
+                        }
+                        val target = DesktopPersistentTimelineAccess(directory.resolve("migration-v2"), progressCodec)
+                        var copied = target.checkpoint().revision
+                        val records = linkedMapOf<TimelineMessageId, TimelineStoredRecord?>()
+                        val originalRevisions = linkedMapOf<TimelineMessageId, Long>()
+                        var remaining = maxBodyBytes.toLong()
+                        while (copied < source.count && records.size < maxRows) {
+                            currentCoroutineContext().ensureActive()
+                            val row = source.row(copied)
+                            if (row.bodyBytes > remaining) {
+                                require(records.isNotEmpty()) { "Migration body exceeds batch budget" }
+                                break
+                            }
+                            val metadata = java.io.DataInputStream(ByteArrayInputStream(row.bytes))
+                            val originalRevision = metadata.readLong()
+                            val contentType = metadata.readUTF()
+                            val key = row.key.shared()
+                            originalRevisions[key.identity] = originalRevision
+                            records[key.identity] = TimelineStoredRecord(key, contentType,
+                                reader.body(reader.pointer(row), 0, row.bodyBytes.toInt()))
+                            remaining -= row.bodyBytes
+                            copied++
+                        }
+                        target.commit(records, emptyMap(), TimelineDurableCheckpoint(copied, null, true), originalRevisions)
+                        val verified = DesktopPersistentTimelineAccess(directory.resolve("migration-v2"), progressCodec)
+                        for ((identity, record) in records) {
+                            val expected = requireNotNull(record)
+                            check(verified.locate(identity) == expected.key) { "Migration identity mismatch" }
+                            val actual = verified.metadata(TimelineReadPosition.Around(expected.key), 1).rows.single()
+                            check(actual.key == expected.key && actual.revision == originalRevisions[identity])
+                            check(actual.contentType == expected.contentType)
+                            check(verified.body(actual.body, 0, expected.body.size).contentEquals(expected.body)) {
+                                "Migration body checksum mismatch"
+                            }
+                        }
+                        MigrationProgress(source.generation, copied, source.count)
+                    } finally { reader.active = false }
+                }
+            }
+        }
+
     private fun directory(scope: TimelineScope): Path = root.resolve(digest(
         kotlinx.serialization.json.Json.encodeToString(TimelineScope.serializer(), scope).exactBytes(),
     ))

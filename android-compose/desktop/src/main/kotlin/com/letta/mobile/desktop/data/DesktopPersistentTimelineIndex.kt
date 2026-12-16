@@ -36,6 +36,42 @@ internal class DesktopPersistentTimelineIndex(private val directory: Path) {
         }
     }
 
+    data class Work(var encodedBytes: Long = 0, var durableBytes: Long = 0, var fileSyncs: Long = 0,
+        var discardedPages: Long = 0)
+    val work = Work()
+    private var staged: LinkedHashMap<String, ByteArray>? = null
+    private val stagedPages = mutableSetOf<String>()
+    private var stagedBytes = 0L
+
+    /** Only a bounded transaction may defer IO; standalone index operations remain durable. */
+    fun beginBatch() {
+        check(staged == null)
+        stagedBytes = 0
+        staged = linkedMapOf()
+    }
+
+    fun abandonBatch() { staged = null; stagedPages.clear() }
+
+    private fun flushBatch(roots: Roots) {
+        val pending = staged ?: return
+        val reachable = mutableSetOf<String>()
+        fun visit(ref: String?) {
+            if (ref == null || !reachable.add(ref)) return
+            val bytes = pending[ref] ?: return
+            val buffer = ByteBuffer.wrap(bytes)
+            require(buffer.int == MAGIC && buffer.int == VERSION)
+            buffer.int; buffer.long
+            visit(readRef(buffer)); visit(readRef(buffer))
+        }
+        listOf(roots.order, roots.identity, roots.evidence).forEach(::visit)
+        staged = null
+        for ((ref, bytes) in pending) {
+            if (ref in stagedPages && ref !in reachable) { work.discardedPages++; continue }
+            persist(ref, bytes)
+        }
+        stagedPages.clear()
+    }
+
     private data class Node(
         val entry: Entry, val left: String?, val right: String?, val height: Int, val count: Long,
     )
@@ -154,7 +190,7 @@ internal class DesktopPersistentTimelineIndex(private val directory: Path) {
         buffer.putInt(MAGIC).putInt(VERSION).putInt(height).putLong(count)
         buffer.put(refBytes(left)).put(refBytes(right))
         buffer.putInt(entry.key.size).putInt(entry.value.size).put(entry.key).put(entry.value)
-        return store(buffer.array(), budget)
+        return store(buffer.array(), budget).also { if (staged != null) stagedPages.add(it) }
     }
 
     private fun read(ref: String, budget: Budget): Node {
@@ -192,15 +228,29 @@ internal class DesktopPersistentTimelineIndex(private val directory: Path) {
 
     private fun store(bytes: ByteArray, budget: Budget): String {
         budget.write(bytes.size)
+        work.encodedBytes += bytes.size
+        val ref = hash(bytes)
+        staged?.let {
+            if (ref !in it) {
+                check(bytes.size <= 64L * 1024 * 1024 - stagedBytes) { "Batch memory budget exceeded" }
+                it[ref] = bytes.copyOf()
+                stagedBytes += bytes.size
+            }
+            return ref
+        }
+        persist(ref, bytes)
+        return ref
+    }
+
+    private fun persist(ref: String, bytes: ByteArray) {
         if (!Files.exists(directory)) {
             Files.createDirectories(directory)
             FileChannel.open(directory.parent, StandardOpenOption.READ).use { it.force(true) }
         }
-        val ref = hash(bytes)
         val path = directory.resolve(ref)
         if (Files.exists(path)) {
             require(load(ref, bytes.size).contentEquals(bytes))
-            return ref
+            return
         }
         val pending = directory.resolve("pending-${UUID.randomUUID()}")
         FileChannel.open(pending, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { channel ->
@@ -208,12 +258,14 @@ internal class DesktopPersistentTimelineIndex(private val directory: Path) {
             while (buffer.hasRemaining()) channel.write(buffer)
             channel.force(true)
         }
+        work.fileSyncs++
+        work.durableBytes += bytes.size
         Files.move(pending, path, StandardCopyOption.ATOMIC_MOVE)
-        return ref
     }
 
     private fun load(ref: String, maxBytes: Int): ByteArray {
         require(REF.matches(ref)) { "Invalid immutable reference" }
+        staged?.get(ref)?.let { require(it.size <= maxBytes); return it.copyOf() }
         FileChannel.open(directory.resolve(ref), StandardOpenOption.READ).use { channel ->
             require(channel.size() in 0..maxBytes.toLong()) { "Immutable object exceeds read budget" }
             val buffer = ByteBuffer.allocate(channel.size().toInt())
@@ -226,6 +278,7 @@ internal class DesktopPersistentTimelineIndex(private val directory: Path) {
     fun publish(roots: Roots, checkpoint: ByteArray, budget: Budget, beforePublish: () -> Unit = {}) {
         require(checkpoint.size <= MAX_CHECKPOINT)
         listOfNotNull(roots.order, roots.identity, roots.evidence).forEach { read(it, budget) }
+        flushBatch(roots)
         val previous = activeRef()
         val bytes = ByteArrayOutputStream().also { output ->
             DataOutputStream(output).use { data ->

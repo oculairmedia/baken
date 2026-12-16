@@ -1,5 +1,6 @@
 ﻿package com.letta.mobile.desktop.chat
 
+import com.letta.mobile.data.chat.runtime.toChatConversationSummary
 import com.letta.mobile.data.model.LettaMessage
 import com.letta.mobile.data.model.UserMessage
 import com.letta.mobile.data.timeline.snapshot.InMemoryConfirmedTimelineStore
@@ -17,6 +18,34 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopChatControllerSnapshotTest {
+
+    @Test
+    fun injectedCanonicalSessionUsesSelectionScopeAndReleasesOnClose() = runTest {
+        val root = java.nio.file.Files.createTempDirectory("desktop-session-lifecycle")
+        try {
+            val codec = object : com.letta.mobile.desktop.data.DesktopTimelineCheckpointCodec {
+                override fun encode(value: com.letta.mobile.data.timeline.TimelineDurableCheckpoint) =
+                    com.letta.mobile.data.timeline.TimelineDurableCheckpointCodec.encode(value)
+                override fun decode(bytes: ByteArray) =
+                    com.letta.mobile.data.timeline.TimelineDurableCheckpointCodec.decode(bytes)
+            }
+            val gateway = FakeDesktopChatGateway()
+            val conversation = gateway.listConversations().first().toChatConversationSummary()
+            val loop = RealDesktopTimelineLoop.create(gateway, conversation, this,
+                DesktopTimelinePersistence(store = InMemoryConfirmedTimelineStore(), backendId = "lifecycle",
+                    canonicalStore = com.letta.mobile.desktop.data.DesktopTimelineBoundedStore(root, codec)))
+            val session = kotlin.test.assertNotNull(loop.canonicalSession)
+            val selection = kotlin.test.assertNotNull(loop.canonicalSelection)
+            kotlin.test.assertEquals("lifecycle", selection.scope.backendId)
+            kotlin.test.assertEquals(conversation.agentId, selection.scope.agentId)
+            kotlin.test.assertEquals(selection, session.publication.value.selection)
+            loop.closeAndAwait()
+            kotlin.test.assertNull(session.publication.value.selection)
+            loop.closeAndAwait()
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
 
     @Test
     fun productionLoopPublishesPersistedSnapshotBeforeRemoteHydrationCompletes() = runTest {

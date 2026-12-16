@@ -8,6 +8,13 @@ import com.letta.mobile.data.model.MessageContentPart
 import com.letta.mobile.data.timeline.Timeline
 import com.letta.mobile.data.timeline.TimelineSyncLoop
 import com.letta.mobile.data.timeline.TimelineTransport
+import com.letta.mobile.data.timeline.CanonicalTimelineSession
+import com.letta.mobile.data.timeline.TimelineBoundedStore
+import com.letta.mobile.data.timeline.TimelineEngineOpen
+import com.letta.mobile.data.timeline.TimelineEngineSelection
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import com.letta.mobile.data.timeline.snapshot.ConfirmedTimelineStore
 import com.letta.mobile.data.timeline.snapshot.TimelineScope
 import com.letta.mobile.data.timeline.snapshot.TimelineSnapshotCodec
@@ -55,16 +62,20 @@ private val sharedDesktopConfirmedTimelineStore: ConfirmedTimelineStore by lazy 
 data class DesktopTimelinePersistence(
     val store: ConfirmedTimelineStore = sharedDesktopConfirmedTimelineStore,
     val backendId: String = "desktop-local",
+    // Explicit injection only; production activation waits for the shared projected presenter.
+    val canonicalStore: TimelineBoundedStore? = null,
 )
 
 internal class RealDesktopTimelineLoop private constructor(
     gateway: DesktopChatGateway,
     conversation: DesktopConversationSummary,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     confirmedTimelineStore: ConfirmedTimelineStore,
     backendId: String,
     initialTimeline: Timeline?,
     initialRevision: Long,
+    val canonicalSession: CanonicalTimelineSession?,
+    val canonicalSelection: TimelineEngineSelection?,
 ) : DesktopTimelineLoop {
     private val routing = resolveDesktopTimelineRouting(gateway, conversation)
     private val timelineScope = TimelineScope(
@@ -98,10 +109,17 @@ internal class RealDesktopTimelineLoop private constructor(
 
     override fun close() {
         delegate.close()
+        scope.launch(NonCancellable) { releaseCanonical() }
+    }
+
+    private suspend fun releaseCanonical() {
+        canonicalSelection?.let { canonicalSession?.close(it) }
     }
 
     override suspend fun closeAndAwait() {
-        delegate.closeAndJoin()
+        try { delegate.closeAndJoin() } finally {
+            withContext(NonCancellable) { releaseCanonical() }
+        }
     }
 
     companion object {
@@ -114,10 +132,20 @@ internal class RealDesktopTimelineLoop private constructor(
             val routing = resolveDesktopTimelineRouting(gateway, conversation)
             val timelineScope = TimelineScope(persistence.backendId, routing.loopConversationId.value, conversation.agentId)
             val snapshot = runCatching { persistence.store.readSnapshot(timelineScope) }.getOrNull()
-            return RealDesktopTimelineLoop(
-                gateway, conversation, scope, persistence.store, persistence.backendId,
-                snapshot?.let(TimelineSnapshotCodec::storedEnvelopeToTimeline), snapshot?.revision ?: 0L,
-            )
+            val session = persistence.canonicalStore?.let {
+                CanonicalTimelineSession(it, routing.transport, timelineScope, enabled = true)
+            }
+            val selection = (session?.open() as? TimelineEngineOpen.Opened)?.selection
+            try {
+                return RealDesktopTimelineLoop(
+                    gateway, conversation, scope, persistence.store, persistence.backendId,
+                    snapshot?.let(TimelineSnapshotCodec::storedEnvelopeToTimeline), snapshot?.revision ?: 0L,
+                    session, selection,
+                )
+            } catch (failure: Throwable) {
+                withContext(NonCancellable) { selection?.let { session?.close(it) } }
+                throw failure
+            }
         }
     }
 }

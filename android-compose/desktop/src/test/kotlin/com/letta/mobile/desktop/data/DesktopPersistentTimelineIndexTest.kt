@@ -38,7 +38,10 @@ class DesktopPersistentTimelineIndexTest {
             }
             assertContentEquals(oldValue, index.get(oldRoot, key(id), budget()))
             assertEquals(oracle.size.toLong(), index.count(root, budget()))
-            if (it % 50 == 0) oracle.entries.forEachIndexed { ordinal, entry ->
+            assertNull(index.select(root, oracle.size.toLong(), budget()))
+            val absent = random.nextInt(-220, 220)
+            assertEquals(oracle.headMap(absent).size.toLong(), index.rank(root, key(absent), budget()))
+            if (it % 50 == 0 || it == 199) oracle.entries.forEachIndexed { ordinal, entry ->
                 assertEquals(ordinal.toLong(), index.rank(root, key(entry.key), budget()))
                 val selected = assertNotNull(index.select(root, ordinal.toLong(), budget()))
                 assertContentEquals(key(entry.key), selected.key)
@@ -91,6 +94,27 @@ class DesktopPersistentTimelineIndexTest {
         assertFailsWith<IllegalArgumentException> { index.get(root, key(0), budget()) }
         Files.writeString(directory.resolve("active-v2"), "broken")
         assertFailsWith<IllegalArgumentException> { index.open() }
+    }
+
+    @Test fun boundedBatchDiscardsIntermediatePagesBeforeDurablePublication() {
+        val index = DesktopPersistentTimelineIndex(directory)
+        val batch = budget()
+        index.beginBatch()
+        var root: String? = null
+        repeat(100) { root = index.put(root, key(it), key(it), batch) }
+        assertEquals(0L, index.work.fileSyncs)
+        assertNull(DesktopPersistentTimelineIndex(directory).open())
+        index.publish(DesktopPersistentTimelineIndex.Roots(order = root), byteArrayOf(1), batch)
+        assertEquals(101L, index.work.fileSyncs)
+        assertTrue(index.work.discardedPages > 400)
+        assertTrue(index.work.durableBytes < index.work.encodedBytes / 2)
+        val reopened = DesktopPersistentTimelineIndex(directory)
+        repeat(100) { assertContentEquals(key(it), reopened.get(root, key(it), budget())) }
+        index.beginBatch()
+        index.put(root, key(101), key(101), budget())
+        index.abandonBatch()
+        assertEquals(root, reopened.open()?.roots?.order)
+        assertNull(reopened.get(root, key(101), budget()))
     }
 
     @Test fun ordinaryUpdateAndWindowWorkStayBoundedAsHistoryGrows() {

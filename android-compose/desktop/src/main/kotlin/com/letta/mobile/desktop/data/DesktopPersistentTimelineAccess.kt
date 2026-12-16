@@ -84,9 +84,11 @@ internal class DesktopPersistentTimelineAccess(directory: Path, private val code
     }
 
     suspend fun commit(records: Map<TimelineMessageId, TimelineStoredRecord?>, evidence: Map<String, ByteArray?>,
-        checkpoint: TimelineDurableCheckpoint) {
+        checkpoint: TimelineDurableCheckpoint, originalRevisions: Map<TimelineMessageId, Long> = emptyMap()) {
         val budget = budget()
         var next = roots
+        index.beginBatch()
+        try {
         for ((identity, record) in records) {
             currentCoroutineContext().ensureActive()
             val identityKey = exact(identity.value)
@@ -98,7 +100,7 @@ internal class DesktopPersistentTimelineAccess(directory: Path, private val code
             } else {
                 val key = encodeKey(record.key)
                 val ref = writeBlob(record.body, budget)
-                val metadata = encode { writeLong(checkpoint.revision); writeUTF(record.contentType)
+                val metadata = encode { writeLong(originalRevisions[identity] ?: checkpoint.revision); writeUTF(record.contentType)
                     writeLong(record.body.size.toLong()); writeUTF(ref) }
                 next = next.copy(order = index.put(order, key, metadata, budget),
                     identity = index.put(next.identity, identityKey, key, budget))
@@ -112,6 +114,7 @@ internal class DesktopPersistentTimelineAccess(directory: Path, private val code
         }
         val context = currentCoroutineContext()
         index.publish(next, codec.encode(checkpoint), budget) { context.ensureActive() }
+        } finally { index.abandonBatch() }
     }
 
     private fun writeBlob(bytes: ByteArray, budget: DesktopPersistentTimelineIndex.Budget): String {

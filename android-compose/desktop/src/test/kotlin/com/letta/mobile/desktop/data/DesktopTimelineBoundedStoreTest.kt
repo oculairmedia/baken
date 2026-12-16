@@ -26,6 +26,27 @@ class DesktopTimelineBoundedStoreTest {
     private fun record(order: Long, id: String = "id-$order", bytes: ByteArray = byteArrayOf(1)) =
         TimelineStoredRecord(TimelinePageKey(order, TimelineMessageId(id)), "opaque", bytes)
 
+    @Test fun migrationRowProgressResumesWithoutActivatingAndRejectsStaleSource() = runTest {
+        legacy = true
+        store().transaction(scope) { repeat(5) { put(record(it.toLong())) } }
+        assertEquals(2L, store().migrateRows(scope, maxRows = 2).copiedRows)
+        assertEquals(4L, store().migrateRows(scope, maxRows = 2).copiedRows)
+        store().read(scope) { assertEquals(5, metadata(TimelineReadPosition.Tail, 10).rows.size) }
+        store().transaction(scope) { put(record(6)) }
+        assertFailsWith<IllegalStateException> { store().migrateRows(scope, maxRows = 2) }
+        store().read(scope) { assertEquals(6, metadata(TimelineReadPosition.Tail, 10).rows.size) }
+    }
+
+    @Test fun migrationOversizedBodyDoesNotPublishProgress() = runTest {
+        legacy = true
+        store().transaction(scope) { put(record(1, bytes = ByteArray(20))) }
+        assertFailsWith<IllegalArgumentException> { store().migrateRows(scope, maxBodyBytes = 10) }
+        assertEquals(1L, store().migrateRows(scope, maxBodyBytes = 20).copiedRows)
+        store().read(scope) {
+            assertContentEquals(ByteArray(20), body(metadata(TimelineReadPosition.Tail, 1).rows.single().body, 0, 20))
+        }
+    }
+
     @Test fun transactionRestartExactEvidenceAndScopedPointers() = runTest {
         val bytes = ByteArray(180000) { (it % 251).toByte() }
         store().transaction(scope) {
@@ -279,6 +300,44 @@ class DesktopTimelineBoundedStoreTest {
             backend.transaction(scope) { nextRevision(); repeat(257) { put(record((1000 + it).toLong())) } }
         }
         backend.read(scope) { assertEquals(6L, checkpoint().revision); assertNull(locate(TimelineMessageId("id-999"))) }
+    }
+
+    @Test fun persistent28kRestartAndChangedWriteRemainBounded() = runTest(timeout = kotlin.time.Duration.parse("60m")) {
+        val backend = store()
+        repeat(280) { batch ->
+            backend.transaction(scope) {
+                nextRevision()
+                repeat(100) { put(record((batch * 100 + it).toLong())) }
+            }
+        }
+        val directory = Files.list(root).use { it.findFirst().orElseThrow() }.resolve("v2")
+        val index = DesktopPersistentTimelineIndex(directory)
+        val original = assertNotNull(index.open())
+        val before = Files.list(directory).use { paths -> paths.mapToLong { Files.size(it) }.sum() }
+        store().read(scope) {
+            assertEquals(280L, checkpoint().revision)
+            val tail = metadata(TimelineReadPosition.Tail, 40).rows
+            assertEquals((27960L until 28000L).toList(), tail.map { it.key.order })
+            val retained = tail.last().body
+            store().transaction(scope) {
+                nextRevision()
+                put(record(-1, "id-27999", byteArrayOf(9)))
+                putEvidence("28k", byteArrayOf(42))
+            }
+            assertContentEquals(byteArrayOf(1), body(retained, 0, 1))
+        }
+        val after = Files.list(directory).use { paths -> paths.mapToLong { Files.size(it) }.sum() }
+        assertTrue(after - before < 1024 * 1024, "28k ordinary write bytes=${after - before}")
+        assertTrue(original.roots.order != index.open()?.roots?.order)
+        store().read(scope) {
+            assertEquals(281L, checkpoint().revision)
+            assertEquals(-1L, locate(TimelineMessageId("id-27999"))?.order)
+            assertContentEquals(byteArrayOf(42), evidence("28k", 1))
+            val first = metadata(TimelineReadPosition.After(record(Long.MIN_VALUE).key), 1).rows.single()
+            assertEquals("id-27999", first.key.identity.value)
+            assertContentEquals(byteArrayOf(9), body(first.body, 0, 1))
+            assertEquals(27998L, metadata(TimelineReadPosition.Tail, 1).rows.single().key.order)
+        }
     }
 
     @Test fun emptyBodyAndRevisionExhaustion() = runTest {
