@@ -69,6 +69,7 @@ impl RuntimeHost for FakeHost {
             patches_applied: Some((2, 0)),
             models: vec!["profile/main".into(), "profile/fast".into()],
             patch_ids_sha256: None,
+            patches_from_file: false,
         }
     }
 

@@ -57,6 +57,30 @@
       "runtime_patches": {"source": "unknown", "applied": null, "skipped": null, "patch_ids_sha256": null}
     },
     {
+      "name": "packaged_status_without_running_server",
+      "host": {
+        "letta_code_version": null,
+        "status_file": "lcp-patches applied=46 skipped=0 ids_sha256=abababababababababababababababababababababababababababababababab",
+        "models": []
+      },
+      "runtime_info": {
+        "letta_code_version": null,
+        "patch_ids": null,
+        "patches_applied": 46,
+        "patches_skipped": 0,
+        "patches_from_file": true,
+        "patch_ids_sha256": "abababababababababababababababababababababababababababababababab",
+        "models": []
+      },
+      "parity": "letta-code@unknown+lcp:abababababababababababababababababababababababababababababababab",
+      "runtime_patches": {
+        "source": "status_file",
+        "applied": 46,
+        "skipped": 0,
+        "patch_ids_sha256": "abababababababababababababababababababababababababababababababab"
+      }
+    },
+    {
       "name": "nothing_seen",
       "host": {"letta_code_version": null, "boot_summary": null, "models": []},
       "runtime_info": {

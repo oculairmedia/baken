@@ -40,7 +40,13 @@ object CoreNodeModule {
         @ApplicationContext context: Context,
         @ProcessScope scope: CoroutineScope,
     ): CoreNodeActivation {
-        val spec = CoreNodeSpec(NodeClass.PHONE, BuildConfig.VERSION_NAME, WORKER_THREADS, ProcessPlatformSignals.of(context))
+        val spec = CoreNodeSpec(
+            NodeClass.PHONE,
+            BuildConfig.VERSION_NAME,
+            WORKER_THREADS,
+            ProcessPlatformSignals.of(context),
+            packagedPatches = if (BuildConfig.EMBEDDED_LETTACODE_ASSETS_ENABLED) AndroidCoreNodeDirs.packagedPatches(context) else null,
+        )
         val config = CoreNodeActivationConfig(AndroidCoreNodeDirs.lightNode(context), BakenCoreNative(spec), TAG)
         return CoreNodeActivation(scope, KeystoreIrohIdentityStore.forApp(context), config)
     }

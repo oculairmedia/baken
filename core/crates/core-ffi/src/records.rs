@@ -251,7 +251,7 @@ pub struct StoreFormat {
 /// `runtime_patches`.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct RuntimePatches {
-    /// `boot_line` when read from the patch loader, else `unknown`.
+    /// `boot_line` for server output, `status_file` for a saved summary, or `unknown` without counts.
     pub source: String,
     /// Patches applied, if known.
     pub applied: Option<u32>,
@@ -507,6 +507,9 @@ pub struct RuntimeInfo {
     /// The patch loader's boot-summary digest (`ids_sha256`), for a host that sees it but not the
     /// ids (runtime-host-v1 RH-9).
     pub patch_ids_sha256: Option<String>,
+    /// True when the host read the patch summary from a status file instead of server output.
+    #[uniffi(default = false)]
+    pub patches_from_file: bool,
 }
 
 impl From<RuntimeInfo> for core_node::RuntimeInfo {
@@ -519,6 +522,7 @@ impl From<RuntimeInfo> for core_node::RuntimeInfo {
                 .map(|applied| (applied, info.patches_skipped.unwrap_or(0))),
             models: info.models,
             patch_ids_sha256: info.patch_ids_sha256,
+            patches_from_file: info.patches_from_file,
         }
     }
 }

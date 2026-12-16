@@ -67,7 +67,10 @@ class CoreNodeRuntimeBindingsTest {
 
         val bindings = Bindings(idleAppServer(), File(dir, "letta.js"), backend, environment)
 
-        assertEquals(RuntimeInfo("0.34.70", null, 3u, 1u, listOf("profile/main"), DIGEST), bindings.info.current())
+        assertEquals(
+            RuntimeInfo("0.34.70", null, 3u, 1u, listOf("profile/main"), DIGEST, patchesFromFile = true),
+            bindings.info.current(),
+        )
         val runtime = bindings.create()
         assertEquals(backend, runtime.backendDir())
         val expected = ModelProfileBinding("profile/main", "lmstudio/x-main")
