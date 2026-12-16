@@ -28,7 +28,6 @@ use core_catalog::{Access, CatalogError, CatalogView, DocClass, DocPolicy, DocUr
 use core_log::AgentLog;
 use core_log::payload::{Payload, kind};
 use core_membership::{Capability, OpPayload};
-use core_placement::PlacementRecord;
 use core_proto::{AgentId, Epoch};
 use core_store::{DocId, LogId, PayloadState, Store, StoredEntry, Txn};
 
@@ -219,7 +218,7 @@ impl<S: Store + 'static> Inner<S> {
                 .with_min_delay(Duration::from_millis(200))
                 .with_max_delay(Duration::from_secs(5))
                 .with_max_times(10);
-            let _ = (|| inner.write_placement_copy(log_id))
+            let _ = (|| Box::pin(inner.write_placement_copy(log_id)))
                 .retry(backoff)
                 .sleep(tokio::time::sleep)
                 .await;
