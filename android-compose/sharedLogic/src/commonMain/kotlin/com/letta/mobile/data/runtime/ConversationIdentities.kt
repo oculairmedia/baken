@@ -9,6 +9,9 @@ internal class ConversationIdentities(
     private val store: TurnIdentityStore,
 ) {
     private val mutex = Mutex()
+
+    /** Held for one backfill walk, so concurrent listings share it rather than each walking the App Server. */
+    val backfillLock = Mutex()
     private val mapped = LinkedHashMap<StoredRowRef, RowIdentity>()
     private var loaded = false
     private var backfilled = false
