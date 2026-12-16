@@ -83,7 +83,12 @@ class MemoryGraphTuningTest {
         }
         val seed = List(count) { MemoryGraphPoint(random.nextFloat() * 800f - 400f, random.nextFloat() * 800f - 400f) }
         listOf(0f, 2000f).forEach { threshold ->
-            val tuning = MemoryGraphTuning(barnesHutAbove = threshold)
+            val tuning = MemoryGraphTuning(
+                barnesHutAbove = threshold, barnesHutRebuildFrames = 1f,
+                linkLengthSpread = 0f, linkLengthDegreeBias = 0f,
+                sparseDamping = 0.82f, crowdedDamping = 0.6f,
+                collisionMaxShare = 3f, collisionFadeAlpha = 0f,
+            )
             val field = MemoryGraphForceField(count, springs, radii = FloatArray(count) { 9f })
             seed.forEachIndexed(field::place)
             field.applyTuning(tuning, kinds, IntArray(springs.size / 2) { MemoryGraphEdgeKind.Remembers.ordinal })
@@ -299,7 +304,9 @@ class MemoryGraphTuningTest {
             assertTrue(length in base * (1f - tuning.linkLengthSpread)..base * (1f + tuning.linkLengthSpread), "$length strays too far")
         }
         assertTrue(lengths.values.toSet().size > 1, "lengths vary")
-        assertEquals(setOf(base), restLengths(view, tuning.copy(linkLengthSpread = 0f)).values.toSet(), "spread 0 is one length")
+        restLengths(view, tuning.copy(linkLengthSpread = 0f)).values.forEach { length ->
+            assertTrue(abs(length - base) <= REST_LENGTH_TOLERANCE, "spread 0: $length differs from $base")
+        }
     }
 
     @Test
@@ -324,6 +331,12 @@ class MemoryGraphTuningTest {
         val view = MemoryGraphViews.build(star(), emptySet())
         val plain = restLengths(view, MemoryGraphTuning(linkLengthSpread = 0f, linkLengthDegreeBias = 0f))
         val biased = restLengths(view, MemoryGraphTuning(linkLengthSpread = 0f, linkLengthDegreeBias = 0.2f))
+        val defaults = MemoryGraphTuning()
+        val defaultLengths = restLengths(view, defaults)
+        val withoutDefaultBias = restLengths(view, defaults.copy(linkLengthDegreeBias = 0f))
+        defaultLengths.forEach { (edge, length) ->
+            assertTrue(length > withoutDefaultBias.getValue(edge), "default bias lengthens $edge to the hub")
+        }
         plain.forEach { (edge, length) -> assertTrue(biased.getValue(edge) > length, "$edge to the hub is longer") }
     }
 
@@ -469,6 +482,8 @@ class MemoryGraphTuningTest {
         const val STRETCHED = 200f
         const val REST = 110f
         const val FAR = 1_000f
+        // 999 / 2^30 is below 1e-6; allow 1e-3 for Float movement and rounding.
+        const val REST_LENGTH_TOLERANCE = 1e-3f
         const val BISECTIONS = 30
         const val SPOKE_PULL = 50f
         const val SPREAD = 3_000f

@@ -129,27 +129,22 @@ class MemoryGraphForceField(
             val b = degree[ends.target].coerceAtLeast(1)
             val bias = a.toFloat() / (a + b)
             val spoke = backend != FREE && ends.contains(backend)
-            restLength[spring] = tuning.lengthOf(kind) * lengthVariation(tuning, spring) * degreeLength(tuning, maxOf(a, b))
+            val hubDegree = maxOf(a, b)
+            val degreeLength = if (tuning.linkLengthDegreeBias == 0f || hubDegree <= 1) {
+                1f
+            } else {
+                1f + tuning.linkLengthDegreeBias * min(1f, ln(hubDegree.toFloat()) / ln(HUB_DEGREE))
+            }
+            val seed = springSeeds.getOrNull(spring)
+            val variation = if (seed == null) 1f else {
+                val unit = (seed and UNIT_MASK).toFloat() / UNIT_RANGE
+                1f + tuning.linkLengthSpread * (2f * unit - 1f)
+            }
+            restLength[spring] = tuning.lengthOf(kind) * variation * degreeLength
             stiffness[spring] = if (spoke) tuning.hubSpokeStrength else tuning.stiffnessOf(kind) * lerp(1f, 1f / min(a, b), blend)
             sourceWeight[spring] = if (spoke) 1f else lerp(1f, 2f * (1f - bias), blend)
             targetWeight[spring] = if (spoke) 1f else lerp(1f, 2f * bias, blend)
         }
-    }
-
-    /**
-     * 1 plus this spring's share of [MemoryGraphTuning.linkLengthSpread], drawn from its ends' stable
-     * hash: the same edge always gets the same length, whatever else the graph holds.
-     */
-    private fun lengthVariation(tuning: MemoryGraphTuning, spring: Int): Float {
-        val seed = springSeeds.getOrNull(spring) ?: return 1f
-        val unit = (seed and UNIT_MASK).toFloat() / UNIT_RANGE
-        return 1f + tuning.linkLengthSpread * (2f * unit - 1f)
-    }
-
-    /** 1 plus [MemoryGraphTuning.linkLengthDegreeBias] times how much of a hub the spring's busier end is. */
-    private fun degreeLength(tuning: MemoryGraphTuning, degree: Int): Float {
-        if (tuning.linkLengthDegreeBias == 0f || degree <= 1) return 1f
-        return 1f + tuning.linkLengthDegreeBias * min(1f, ln(degree.toFloat()) / ln(HUB_DEGREE))
     }
 
     /**
@@ -204,14 +199,8 @@ class MemoryGraphForceField(
      */
     fun step(pinned: Int, motion: MemoryGraphMotion, alpha: Float): Float {
         applyForces()
-        applyCluster()
-        return integrate(ForceStep(pinned, anchor, motion, alpha))
-    }
-
-    /** Pulls each owned node toward its owners' centroid ([MemoryGraphTuning.clusterStrength]). */
-    private fun applyCluster() {
-        if (clusterStrength == 0f) return
-        for (i in 0 until size) {
+        // Pull each owned node toward its owners' centroid.
+        if (clusterStrength != 0f) for (i in 0 until size) {
             val from = ownerStart[i]
             val to = ownerStart[i + 1]
             if (from == to) continue
@@ -225,6 +214,7 @@ class MemoryGraphForceField(
             fx[i] += (cx / count - x[i]) * clusterStrength
             fy[i] += (cy / count - y[i]) * clusterStrength
         }
+        return integrate(ForceStep(pinned, anchor, motion, alpha))
     }
 
     /** Stops every node where it is, so a later heat starts from rest instead of old momentum. */

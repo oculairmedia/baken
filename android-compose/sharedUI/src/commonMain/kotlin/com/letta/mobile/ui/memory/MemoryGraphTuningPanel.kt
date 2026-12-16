@@ -234,7 +234,10 @@ internal object MemoryGraphKnobs {
             { it.crowdedCollisionStrength },
             { t, v -> t.copy(crowdedCollisionStrength = v) },
         ),
-        MemoryGraphKnob("Collision push cap (share of overlap)", 0.05f..1f, { it.collisionMaxShare }, { t, v -> t.copy(collisionMaxShare = v) }),
+        MemoryGraphKnob(
+            "Collision push cap (share of overlap)", 0.05f..1f,
+            { it.collisionMaxShare }, { t, v -> t.copy(collisionMaxShare = v) },
+        ),
         MemoryGraphKnob("Collision fades below alpha", 0f..1f, { it.collisionFadeAlpha }, { t, v -> t.copy(collisionFadeAlpha = v) }),
     ) + MemoryGraphNodeKind.entries.map { kind ->
         MemoryGraphKnob(
