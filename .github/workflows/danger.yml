@@ -22,7 +22,10 @@ jobs:
   danger:
     name: Danger Kotlin (advisory)
     # Fork PRs get a read-only token and cannot comment.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Advisory on PRs only while the repo variable ADVISORY_CI_ON_PRS is 'true': paused
+    # to free the hosted-runner pool for the required checks. Main pushes, schedules
+    # and dispatch always run.
+    if: vars.ADVISORY_CI_ON_PRS == 'true' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
