@@ -9,6 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.letta.mobile.data.desktop.lifecycle.DesktopNodeLaunch
+import com.letta.mobile.desktop.activateDesktopWindow
 import com.letta.mobile.desktop.avatar.rive.RiveBridgeNative
 import com.letta.mobile.ui.window.WindowScreenshotCapture
 import com.letta.mobile.ui.window.nativeWindowScreenshotCapture
@@ -46,6 +48,8 @@ internal fun DesktopPhoneWindow(
         onPreviewKeyEvent = { event -> PhoneShortcut.of(event)?.let(state::apply) != null },
     ) {
         LaunchedEffect(Unit) { reportRiveBridge() }
+        // The phone holds the launch's backend claim, so a later launch on that backend brings this window forward.
+        LaunchedEffect(nucleusWindow) { DesktopNodeLaunch.collectRestores { activateDesktopWindow(nucleusWindow) } }
         // The window state's size is the content size on Nucleus, so the phone and its frame fit exactly.
         LaunchedEffect(state.landscape, state.deviceFrame) {
             windowState.requestSize(state.windowSizeFor(state.landscape))

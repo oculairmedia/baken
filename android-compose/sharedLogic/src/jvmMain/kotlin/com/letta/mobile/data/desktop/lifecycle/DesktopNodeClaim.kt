@@ -21,6 +21,9 @@ import java.nio.file.attribute.PosixFilePermissions
 
 /** Process-lifetime desktop ownership of each backend, independent of window and session lifetimes. */
 object DesktopNodeClaim {
+    /** Why a backend folder cannot be claimed: another desktop holds it, or it cannot be locked. */
+    const val BUSY_MESSAGE = "This folder is in use by another desktop or cannot be locked."
+
     // One owner for the entire JVM. Sessions and windows may come and go while the process
     // still owns a backend. A second registry could release a POSIX lock by closing another descriptor.
     private val process = ProcessClaims()
