@@ -70,8 +70,6 @@ internal fun chatTimelineEmptyPhaseOf(
 ): ChatTimelinePhase {
     val conversation = state.conversationState
     return when {
-        conversation is ConversationState.NoConversation && canSendStarterPrompts ->
-            ChatTimelinePhase.Empty(hasConversation = false, showWelcome = true, waiting = false)
         conversation is ConversationState.Loading || state.isLoadingMessages -> ChatTimelinePhase.Loading
         else -> ChatTimelinePhase.Empty(
             hasConversation = conversation !is ConversationState.NoConversation,
