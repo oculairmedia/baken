@@ -1,6 +1,9 @@
 package com.letta.mobile.data.timeline
 
 import androidx.paging.PagingSource
+import com.letta.mobile.data.model.LettaMessage
+import com.letta.mobile.data.model.MessageCreateRequest
+import kotlinx.coroutines.flow.Flow
 import com.letta.mobile.data.timeline.snapshot.TimelineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
@@ -35,25 +38,38 @@ class TimelineLedgerPagingSourceTest {
         var calls = 0
         val transport = object : TimelineTransport {
             override suspend fun streamConversation(conversationId: String) = kotlinx.coroutines.flow.emptyFlow<TimelineStreamFrame>()
-            override suspend fun listConversationMessagePage(request: TimelineRemotePageRequest): TimelineRemotePageResult =
+            override suspend fun sendConversationMessage(conversationId: String, request: MessageCreateRequest): Flow<LettaMessage> =
+                error("Unexpected send")
+            override suspend fun listConversationMessages(conversationId: String, limit: Int?, after: String?, order: String?): List<LettaMessage> =
+                error("Unexpected legacy history load")
+            override suspend fun listAgentMessages(agentId: String, limit: Int?, order: String?, conversationId: String?): List<LettaMessage> =
+                error("Unexpected agent history load")
+            override suspend fun listConversationMessagePage(request: TimelineRemotePageRequest, progress: TimelinePageProgress?): TimelineRemotePageResult =
                 TimelineRemotePageResult.Page(request.requestId, request.selectionGeneration, emptyList(), null, false, 0).also { calls++ }
         }
         val session = CanonicalTimelineSession(store, transport, TimelineScope("b", "c"), enabled = true)
         val selection = assertIs<TimelineEngineOpen.Opened>(session.open()).selection
         val mediator = TimelineHistoryMediator(session, selection)
-        val emptyState = androidx.paging.PagingState<Int, TimelineSettledRecord>(
+        val emptyState = androidx.paging.PagingState<TimelinePageKey, TimelineSettledRecord>(
             pages = emptyList(),
             anchorPosition = 0,
             config = androidx.paging.PagingConfig(64),
             leadingPlaceholderCount = 0,
         )
         val prepend = mediator.load(androidx.paging.LoadType.PREPEND, emptyState)
-        kotlin.test.assertIs<androidx.paging.RemoteMediator.MediatorResult.Success>(prepend)
+        kotlin.test.assertTrue(assertIs<androidx.paging.RemoteMediator.MediatorResult.Success>(prepend).endOfPaginationReached)
+        assertEquals(0, calls)
         store.hasMore = false
         val append = mediator.load(androidx.paging.LoadType.APPEND, emptyState)
-        assertEquals(1, calls)
+        assertEquals(0, calls)
         kotlin.test.assertIs<androidx.paging.RemoteMediator.MediatorResult.Success>(append)
-        kotlin.test.assertTrue((append as androidx.paging.RemoteMediator.MediatorResult.Success).endOfPaginationReached)
+        kotlin.test.assertTrue(append.endOfPaginationReached)
+        store.hasMore = true
+        // The read-only store rejects persistence, but APPEND must reach the transport.
+        assertIs<androidx.paging.RemoteMediator.MediatorResult.Error>(
+            mediator.load(androidx.paging.LoadType.APPEND, emptyState),
+        )
+        assertEquals(1, calls)
     }
 
     @Test fun cancellationEscapesPagingLoad() = runTest {
