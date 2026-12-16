@@ -32,4 +32,18 @@ class LiveContextTest {
         assertNull(prepareLiveContext("call", "agent", "chat") { if (++count == 1) rows else null })
         assertNull(prepareLiveContext("call", "agent", "chat") { delay(2_000); rows })
     }
+
+    @Test fun handshakeConsumesOnlyOnceAndDiscardsLatePreparation() = runTest {
+        val context = assertNotNull(prepareLiveContext("call", "agent", "chat") { rows })
+        val early = LiveContextSlot()
+        early.publish(context)
+        assertEquals(context, early.take())
+        assertNull(early.take())
+        early.publish(context)
+        assertNull(early.take())
+        val late = LiveContextSlot()
+        assertNull(late.take())
+        late.publish(context)
+        assertNull(late.take())
+    }
 }

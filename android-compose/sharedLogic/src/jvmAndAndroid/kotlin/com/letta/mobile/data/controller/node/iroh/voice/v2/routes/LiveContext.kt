@@ -12,6 +12,21 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+/** One handshake opportunity; preparation finishing after it is deliberately discarded. */
+internal class LiveContextSlot {
+    private var closed = false
+    private var prepared: LiveContext? = null
+
+    @Synchronized fun publish(context: LiveContext) {
+        if (!closed) prepared = context
+    }
+
+    @Synchronized fun take(): LiveContext? {
+        closed = true
+        return prepared.also { prepared = null }?.takeIf { it.fresh() }
+    }
+}
+
 internal class LiveContext(
     private val call: String,
     private val agent: String,

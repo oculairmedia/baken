@@ -66,7 +66,7 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
     private class Call(val peer: String, val epoch: Long, val id: VoiceCallId, val seed: String?, val agent: AgentId) {
         val conversation = CompletableDeferred<ConversationId>()
         val attached = AtomicBoolean(false)
-        val context = AtomicReference<LiveContext?>()
+        val context = LiveContextSlot()
         val job = Job()
     }
 
@@ -154,7 +154,7 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
                         }
                         if (context != null) {
                             context.observe("prepared")
-                            call.context.set(context)
+                            call.context.publish(context)
                         }
                     }
                     call.job.invokeOnCompletion { prepare.cancel() }
@@ -205,7 +205,7 @@ internal class VoiceLiveRoutes(private val url: String, private val scope: Corou
         val started = TimeSource.Monotonic.markNow()
         val conversation = call.conversation.await()
         withTimeout(10_000) { connection.acceptBi() }.use { stream ->
-            val context = call.context.getAndSet(null)?.takeIf { it.fresh() }
+            val context = call.context.take()
             val session = withTimeout(10_000) {
                 client.webSocketSession(url) {
                     if (context != null) header("X-Baken-Live-Context", context.binding)
