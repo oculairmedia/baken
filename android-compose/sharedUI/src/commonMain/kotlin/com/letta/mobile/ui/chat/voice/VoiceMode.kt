@@ -28,6 +28,7 @@ import com.letta.mobile.data.voice.session.VoiceModeState
 import com.letta.mobile.data.voice.session.VoicePress
 import com.letta.mobile.data.voice.session.VoiceSetupDraft
 import com.letta.mobile.data.voice.session.VoiceSetupStore
+import com.letta.mobile.data.voice.session.choice.VoicePipeline
 import com.letta.mobile.data.voice.session.migration.VoiceSetupMigration
 import com.letta.mobile.data.voice.audio.port.echoCancelled
 import com.letta.mobile.data.voice.pipeline.wake.HostSpeakerModel
@@ -151,8 +152,12 @@ class VoiceModeHandle internal constructor(
     internal val cardFeed: VoiceCardFeed = controllerVoiceCardFeed(controller),
     internal val liveWords: StateFlow<LiveCallWords?> = controller.liveWords,
     private val canCall: () -> Boolean = { false },
+    internal val pipelineStore: VoiceSetupStore? = null,
 ) {
     internal val handover: StateFlow<LocalHandoverReason?> = controller.handover
+
+    /** When the current call started, so a voice strip that leaves and returns keeps its clock. */
+    internal var callStartedAt: Long? = null
 
     /** Whether the person folded the voice card down to its header line; kept across voice sessions. */
     internal var cardCollapsed: Boolean by mutableStateOf(false)
@@ -168,8 +173,25 @@ class VoiceModeHandle internal constructor(
      * the Voice settings when setup is missing.
      */
     fun press() {
+        // A host that offers live calls takes the one voice control; otherwise the voice loop runs.
         if (!state.value.active && canCall()) return controller.escalate()
         if (controller.press() == VoicePress.OPEN_SETUP) setupOpen = true
+    }
+
+    /** A switch restarts the loop, so it waits until the agent is not mid-reply. */
+    internal val canSwitchPipeline: Boolean
+        get() = state.value.let { it != VoiceModeState.WaitingForReply && it != VoiceModeState.Speaking }
+
+    internal fun switchPipeline(pipeline: VoicePipeline) {
+        val store = pipelineStore ?: return
+        val current = store.setup.value
+        if (current.pipeline == pipeline || !canSwitchPipeline) return
+        store.setPipelineAndWakeWord(pipeline, current.wakeWord)
+        if (controller.state.value.active) {
+            // The controller serializes teardown before opening the new microphone and speaker.
+            controller.stop()
+            controller.start()
+        }
     }
 }
 

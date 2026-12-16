@@ -18,6 +18,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Dp
@@ -127,7 +128,10 @@ class VoicePartialComposerUiTest {
         val barBefore = bounds(bar)
         val slotBefore = bounds(ComposerTestTags.TRAILING_ACTIONS)
         val fieldBefore = bounds(ComposerTestTags.INPUT)
-        onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText("Hearing you"))
+        val touch = style == LettaInput.Touch
+        // The touch strip announces the status on its waveform; the pointer card prints it in its header.
+        val status = onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true)
+        if (touch) status.assert(hasContentDescription("Hearing you")) else status.assert(hasText("Hearing you"))
 
         words.value = VoiceText("what time")
         waitForIdle()
@@ -137,10 +141,16 @@ class VoicePartialComposerUiTest {
         waitForIdle()
 
         val card = bounds(VoiceModeTags.CARD)
-        assertEquals(barBefore, bounds(bar), "the prompt keeps its size $where")
-        assertEquals(slotBefore, bounds(ComposerTestTags.TRAILING_ACTIONS), "the trailing controls stay put $where")
-        assertEquals(fieldBefore, bounds(ComposerTestTags.INPUT), "the field keeps its size $where")
-        assertTrue(card.top < barBefore.top && card.bottom > barBefore.top, "the card extends from the prompt, tucked under it $where")
+        if (touch) {
+            // The touch strip lives inside the bar: the words grow the bar upward, never past the page.
+            assertTrue(bounds(bar).contains(card), "the strip and its words stay inside the prompt $where")
+            assertEquals(barBefore.bottom, bounds(bar).bottom, "the prompt keeps its bottom edge $where")
+        } else {
+            assertEquals(barBefore, bounds(bar), "the prompt keeps its size $where")
+            assertEquals(slotBefore, bounds(ComposerTestTags.TRAILING_ACTIONS), "the trailing controls stay put $where")
+            assertEquals(fieldBefore, bounds(ComposerTestTags.INPUT), "the field keeps its size $where")
+            assertTrue(card.top < barBefore.top && card.bottom > barBefore.top, "the card extends from the prompt, tucked under it $where")
+        }
         assertTrue(card.right <= width + 1.dp && card.left >= (-1).dp, "the card stays inside the page $where")
         assertTrue(card.height < shortCard.height * MAX_GROWTH, "long words scroll in the card rather than growing it without end $where")
         inCard(LONG_WORDS).assertExists()
@@ -149,7 +159,8 @@ class VoicePartialComposerUiTest {
         words.value = null
         waitForIdle()
         inCard(LONG_WORDS).assertDoesNotExist()
-        assertEquals(barBefore, bounds(bar), "the prompt is unchanged once the words clear $where")
+        if (touch) assertEquals(barBefore.bottom, bounds(bar).bottom, "the prompt keeps its bottom once the words clear $where")
+        else assertEquals(barBefore, bounds(bar), "the prompt is unchanged once the words clear $where")
     }
 
     @Test

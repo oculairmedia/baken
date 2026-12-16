@@ -31,6 +31,9 @@
     <string name="voice_card_status_thinking">Thinking…</string>
     <string name="voice_card_status_speaking">Speaking</string>
     <string name="voice_card_status_failed">Not sent</string>
+    <string name="voice_card_status_muted">Muted</string>
+    <string name="voice_card_options">Voice options</string>
+    <string name="voice_action_type_message">Type a message</string>
     <string name="voice_card_you">You</string>
     <string name="voice_card_agent">Agent</string>
     <string name="voice_card_elapsed">%1$s on this turn</string>

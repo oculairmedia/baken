@@ -37,6 +37,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -267,7 +268,7 @@ class VoiceOutlineUiTest {
     }
 
     /** Where the composer's fixed parts and the conversation sit with voice mode off, with and without text. */
-    private class Baseline(val where: String, val bar: String, val fixed: List<String>) {
+    private class Baseline(val where: String, val bar: String, val fixed: List<String>, val touch: Boolean = false) {
         lateinit var off: Map<String, DpRect>
         lateinit var typedOff: Map<String, DpRect>
         lateinit var timeline: DpRect
@@ -278,7 +279,7 @@ class VoiceOutlineUiTest {
         val page = Page()
         showPage(width, style, page)
         waitForIdle()
-        val base = measureBaseline(page, Baseline("at $width ($style)", barTag(style), fixedTags(style)))
+        val base = measureBaseline(page, Baseline("at $width ($style)", barTag(style), fixedTags(style), touch = style == LettaInput.Touch))
         assertEquals(VoiceGlowRole.Idle, semantic(base.bar, VoiceOutlineRoleKey), "no outline while voice mode is off ${base.where}")
         runningStatesHold(page, base)
         clicksGetThrough(page, base)
@@ -299,6 +300,28 @@ class VoiceOutlineUiTest {
         page.text = ""
         waitForIdle()
         return base
+    }
+
+    /**
+     * Where the running call sits: with a pointer the card extends from the prompt, tucked under it;
+     * on touch the call strip lives inside the prompt bar, which keeps its bottom edge and full width.
+     */
+    private fun ComposeUiTest.assertCallGeometry(card: DpRect, base: Baseline, where: String) {
+        val off = base.off.getValue(base.bar)
+        if (!base.touch) {
+            assertEquals(off, bounds(base.bar), "the prompt keeps its bounds $where")
+            return assertTucked(card, off, where)
+        }
+        val bar = bounds(base.bar)
+        assertTrue(bar.contains(card), "the call strip stays inside the prompt $where")
+        assertEquals(off.bottom, bar.bottom, "the prompt keeps its bottom edge $where")
+        assertEquals(off.left to off.right, bar.left to bar.right, "the prompt keeps its width $where")
+    }
+
+    /** The status a running state shows: printed in the pointer card's header, announced on the touch waveform. */
+    private fun ComposeUiTest.assertStatus(status: String, base: Baseline) {
+        val node = onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true)
+        if (base.touch) node.assert(hasContentDescription(status)) else node.assert(hasText(status))
     }
 
     /** [card] extends from [bar]: it starts above it, its bottom tucked under the bar's top, a little narrower. */
@@ -322,14 +345,13 @@ class VoiceOutlineUiTest {
             page.text = ""
             page.state.value = shown
             waitForIdle()
-            assertEquals(base.off.getValue(base.bar), bounds(base.bar), "the prompt keeps its bounds while $shown ${base.where}")
             assertEquals(Absent, bounds(VoiceModeTags.BUTTON), "the card holds the voice controls while $shown ${base.where}")
             val card = bounds(VoiceModeTags.CARD)
             assertEquals(base.timeline.top, bounds(TIMELINE).top, "the conversation keeps its top while $shown ${base.where}")
             assertTrue(bounds(TIMELINE).bottom <= card.top, "the card docks below the conversation while $shown ${base.where}")
-            assertTucked(card, base.off.getValue(base.bar), "while $shown ${base.where}")
+            assertCallGeometry(card, base, "while $shown ${base.where}")
             onNodeWithTag(VoiceModeTags.STRIP).assertDoesNotExist()
-            onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText(status))
+            assertStatus(status, base)
             val where = "while $shown ${base.where}"
             assertEquals(role, semantic(VoiceModeTags.CARD, VoiceOutlineRoleKey), "the card's glow $where")
             assertEquals(VoiceGlowRole.Idle, semantic(base.bar, VoiceOutlineRoleKey), "no voice outline on the prompt $where")
@@ -337,9 +359,11 @@ class VoiceOutlineUiTest {
 
             page.text = "typed"
             waitForIdle()
-            onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText(status))
+            assertStatus(status, base)
             assertEquals(role, semantic(VoiceModeTags.CARD, VoiceOutlineRoleKey), "the card's glow once text is typed $where")
-            assertEquals(base.typedOff.getValue(base.bar), bounds(base.bar), "the prompt keeps its bounds with text $where")
+            if (!base.touch) {
+                assertEquals(base.typedOff.getValue(base.bar), bounds(base.bar), "the prompt keeps its bounds with text $where")
+            }
         }
         val hearing = roles[VoiceModeState.Hearing]
         assertNotEquals(hearing, roles[VoiceModeState.WaitingForReply], "hearing and thinking differ in colour ${base.where}")
@@ -375,10 +399,10 @@ class VoiceOutlineUiTest {
             onNodeWithTag(actionTag, useUnmergedTree = true).assertExists()
             onNodeWithText(action, useUnmergedTree = true).assertExists()
             assertEquals(role, semantic(slot.takeIf { inCard } ?: base.bar, VoiceOutlineRoleKey), "the glow $where")
-            assertEquals(base.off.getValue(base.bar), bounds(base.bar), "the prompt keeps its bounds $where")
+            if (!(base.touch && inCard)) assertEquals(base.off.getValue(base.bar), bounds(base.bar), "the prompt keeps its bounds $where")
             assertEquals(base.timeline.top, bounds(TIMELINE).top, "the conversation keeps its top $where")
             if (inCard) {
-                assertTucked(bounds(slot), base.off.getValue(base.bar), where)
+                assertCallGeometry(bounds(slot), base, where)
             } else {
                 assertTrue(bounds(slot).bottom <= base.off.getValue(base.bar).top, "the notice sits above the prompt $where")
             }
