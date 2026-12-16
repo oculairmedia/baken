@@ -3,6 +3,9 @@ package com.letta.mobile.data.controller.node.iroh
 import com.letta.mobile.data.runtime.ConversationRowsSource
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerCommand
+import com.letta.mobile.data.transport.appserver.AppServerRequestFailedException
+import com.letta.mobile.util.Telemetry
+import com.letta.mobile.util.attr
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -18,7 +21,8 @@ import kotlin.time.TimeSource
  * back with the `before` cursor.
  *
  * The App Server drops (never answers) a reply over its 4 MiB wire budget (letta.js
- * `WIRE_LIMITS.SCOPE_BYTES`), which a few rows carrying inline screenshots reach. So pages are
+ * `WIRE_LIMITS.SCOPE_BYTES`), and closes the whole connection when a reply under it overflows the
+ * connection's outbound queue; a few rows carrying inline screenshots reach both. So pages are
  * small, each waits [pageTimeout] rather than the client's request timeout, an unanswered window
  * is retried at half its size (an answered one lets the next grow back), and the walk ends within
  * [budget] with the rows it has: a row too
@@ -62,15 +66,22 @@ internal class AppServerConversationRows(
     /** One window, or null when the App Server did not answer in time (an oversized reply is dropped). */
     private suspend fun page(conversationId: String, size: Int, before: String?): List<JsonObject>? {
         // Shorter than the client's own request timeout, so an unanswered window ends here.
-        val response = withTimeoutOrNull(pageTimeout) {
-            client.conversationMessagesList(
-                AppServerCommand.ConversationMessagesList(
-                    requestId = NativeAdmin.requestId(),
-                    conversationId = conversationId,
-                    query = NativeAdmin.queryOf("limit" to size.toString(), "order" to "desc", "before" to before),
-                ),
-            )
-        } ?: return null
+        val response = try {
+            withTimeoutOrNull(pageTimeout) {
+                client.conversationMessagesList(
+                    AppServerCommand.ConversationMessagesList(
+                        requestId = NativeAdmin.requestId(),
+                        conversationId = conversationId,
+                        query = NativeAdmin.queryOf("limit" to size.toString(), "order" to "desc", "before" to before),
+                    ),
+                )
+            } ?: return null
+        } catch (failed: AppServerRequestFailedException) {
+            // A reply that overflows the App Server's outbound queue closes the whole connection; another
+            // attempt would close it again, so the walk ends with the newer rows (an empty page ends it).
+            Telemetry.event("TurnIdentity", "rows.walkEnded", "conversationId" attr conversationId, "error" attr failed.toString())
+            return emptyList()
+        }
         if (!response.success) return emptyList()
         return (response.messages as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
     }
@@ -78,7 +89,7 @@ internal class AppServerConversationRows(
     private fun JsonArray?.orEmpty(): List<kotlinx.serialization.json.JsonElement> = this?.toList() ?: emptyList()
 
     internal companion object {
-        const val PAGE_LIMIT = 50
+        const val PAGE_LIMIT = 20
         val PAGE_TIMEOUT = 3.seconds
         val WALK_BUDGET = 15.seconds
     }

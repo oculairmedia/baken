@@ -4,6 +4,7 @@ import com.letta.mobile.data.transport.appserver.AppServerClient
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
+import com.letta.mobile.data.transport.appserver.AppServerRequestFailedException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -27,6 +28,7 @@ class AppServerConversationRowsTest {
     private class History(
         private val oversized: Set<Int> = emptySet(),
         private val oversizedFitsWith: Int = 1,
+        private val disconnectsAt: Int? = null,
     ) : AppServerClient {
         override val events: Flow<AppServerReceivedFrame> = MutableSharedFlow()
         val limits = mutableListOf<Int>()
@@ -43,6 +45,7 @@ class AppServerConversationRowsTest {
             limits += limit
             val ids = (before - 1 downTo maxOf(1, before - limit))
             val overBudget = ids.any { it in oversized } && ids.count() > oversizedFitsWith
+            if (disconnectsAt in ids) throw AppServerRequestFailedException(IllegalStateException("transport disconnected"))
             if (overBudget) awaitCancellation()
             val rows = ids.map { buildJsonObject { put("id", "ui-msg-$it"); put("message_type", "assistant_message"); put("content", "x") } }
             return AppServerInboundFrame.ConversationMessagesListResponse(command.requestId, true, JsonArray(rows))
@@ -57,7 +60,7 @@ class AppServerConversationRowsTest {
 
         assertEquals(230, rows.size)
         assertEquals("ui-msg-250", rows.first().getValue("id").jsonPrimitive.content)
-        assertEquals(listOf(50, 50, 50, 50, 30), client.limits)
+        assertEquals(List(11) { 20 } + 10, client.limits)
     }
 
     @Test
@@ -67,7 +70,7 @@ class AppServerConversationRowsTest {
         val rows = AppServerConversationRows(client).newestRows("c", 1_000)
 
         assertEquals(250, rows.size)
-        assertEquals(6, client.limits.size)
+        assertEquals(13, client.limits.size)
     }
 
     @Test
@@ -77,7 +80,7 @@ class AppServerConversationRowsTest {
         val rows = AppServerConversationRows(client, budget = 1.minutes, timeSource = testScheduler.timeSource).newestRows("c", 60)
 
         assertEquals((250 downTo 191).map { "ui-msg-$it" }, rows.map { it.getValue("id").jsonPrimitive.content })
-        assertEquals(listOf(50, 25, 12), client.limits.take(3))
+        assertEquals(listOf(20, 10), client.limits.take(2))
     }
 
     @Test
@@ -99,6 +102,16 @@ class AppServerConversationRowsTest {
 
         assertEquals(emptyList(), rows)
         assertTrue(testScheduler.currentTime - started <= AppServerConversationRows.WALK_BUDGET.inWholeMilliseconds)
+    }
+
+    @Test
+    fun aDisconnectEndsTheWalkWithTheNewerRows() = runTest {
+        val client = History(disconnectsAt = 225)
+
+        val rows = AppServerConversationRows(client, timeSource = testScheduler.timeSource).newestRows("c", 100)
+
+        assertEquals((250 downTo 231).map { "ui-msg-$it" }, rows.map { it.getValue("id").jsonPrimitive.content })
+        assertEquals(listOf(20, 20), client.limits)
     }
 
     @Test
