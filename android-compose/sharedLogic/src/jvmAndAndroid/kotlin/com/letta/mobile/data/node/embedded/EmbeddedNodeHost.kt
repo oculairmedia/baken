@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,6 +53,7 @@ class EmbeddedNodeSpec(
     val peers: EmbeddedNodePeers = EmbeddedNodePeers.None,
 ) {
     internal var runningCore: () -> CoreNodeHandle? = { null }
+    internal val turns = placement as? EmbeddedTurnBindings ?: EmbeddedTurnBindings(placement)
 }
 
 /**
@@ -147,9 +149,10 @@ class EmbeddedNodeHost(
         val node = NodeComposition(config, spec.ports, generationScope)
         node.runningCore = spec.runningCore
         val peering = if (spec.peers == EmbeddedNodePeers.Paired) EmbeddedNodePeering.forNode(config, spec.ports.log) else null
-        val endpoint = node.endpoint(peering.endpointParts(spec.placement))
+        val endpoint = node.endpoint(peering.endpointParts(spec.turns))
         val tools = spec.tools()
         val connection = lease?.let { node.connect(it, tools) } ?: node.connect(null as AppServerEndpoint?, tools)
+        spec.turns.attach(connection.controller.turnEngine, generationScope.coroutineContext.job)
         val voiceMemoryDir = config.admin.localBackendDir?.let(::File)
         node.installAdminRpc(
             endpoint = endpoint,

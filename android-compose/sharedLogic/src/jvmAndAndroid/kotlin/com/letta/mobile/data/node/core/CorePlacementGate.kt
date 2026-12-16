@@ -16,21 +16,37 @@ import com.letta.mobile.data.node.placement.decidePlacement
  * failure of the core refuses the input as unavailable, so a node never runs a turn its core could not vouch for.
  */
 class CorePlacementGate(private val core: () -> CoreNodeAgentControl?) : AgentPlacementGate {
-    internal var runningNode: () -> CoreNodeHandle? = { null }
+    internal var runningNode: (() -> CoreNodeHandle?)? = null
+    internal var turnRegistry: TurnLedgerRegistry? = null
+
+    /** A networked embedded host must keep the same running writer through the placement read. */
+    internal suspend fun embeddedAdmission(agent: AgentId): InputAdmission {
+        val current = runningNode ?: return admission(agent)
+        val node = current() ?: return InputAdmission.Unavailable
+        if (turnRegistry == null || !node.isRunning || node !== core()) return InputAdmission.Unavailable
+        val answer = readPlacement(node, agent, InputAdmission.Unavailable)
+        return if (current() === node && node.isRunning) answer else InputAdmission.Unavailable
+    }
 
     /** Admits an input for [agent] unless the core's gate for it reads anything but `active`. */
     override suspend fun admission(agent: AgentId): InputAdmission {
         val handle = core() ?: return InputAdmission.Admit
-        return try {
-            val status = handle.placement(agent)
-            decidePlacement(status?.gate, status?.toAgentPlacement())
-        } catch (_: CoreException.NotRunning) {
-            InputAdmission.Admit
-        } catch (_: CoreException) {
-            InputAdmission.Unavailable
-        } catch (_: InternalException) {
-            InputAdmission.Unavailable
-        }
+        return readPlacement(handle, agent, InputAdmission.Admit)
+    }
+
+    private suspend fun readPlacement(
+        handle: CoreNodeAgentControl,
+        agent: AgentId,
+        notRunning: InputAdmission,
+    ): InputAdmission = try {
+        val status = handle.placement(agent)
+        decidePlacement(status?.gate, status?.toAgentPlacement())
+    } catch (_: CoreException.NotRunning) {
+        notRunning
+    } catch (_: CoreException) {
+        InputAdmission.Unavailable
+    } catch (_: InternalException) {
+        InputAdmission.Unavailable
     }
 }
 

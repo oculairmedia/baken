@@ -63,12 +63,15 @@ open class BundledRuntimeNode(
     @Volatile
     var tools: () -> ExternalToolRegistry = { ExternalToolRegistry.factoryDefault() }
 
+    private val turns = EmbeddedTurnBindings(AgentPlacementGate.Open)
+
     /**
      * The gate every turn input passes before it starts a turn (node-protocol-v1 N-4.6a). The host sets it when it runs
      * the Rust core; until then every input is admitted. Read for every input, so a later setting applies at once.
      */
-    @Volatile
-    var placement: AgentPlacementGate = AgentPlacementGate.Open
+    var placement: AgentPlacementGate
+        get() = turns.gate
+        set(value) { turns.gate = value }
 
     /** The node, started by the shell's first dial and restarted with the bundled runtime. */
     private val host: EmbeddedNodeHost by lazy {
@@ -90,7 +93,7 @@ open class BundledRuntimeNode(
         ports = nodePorts(NodeHostBindings.current()),
         tools = { tools() },
         appServer = appServer,
-        placement = AgentPlacementGate { agent -> placement.admission(agent) },
+        placement = turns,
         peers = peers,
     ).also { spec -> spec.runningCore = { (placement as? CorePlacementGate)?.runningNode?.invoke() } }
 
