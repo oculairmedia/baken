@@ -202,6 +202,42 @@ class PendingSendReconnectProjectionTest {
         assertTrue(f.sender.sendQueue.state.value.isEmpty(), "a refused send is not silently queued")
     }
 
+    @Test fun probeStopThenTwoSends() = runTest {
+        val f = Fixture(this)
+        val screen = f.screen(FIRST)
+        val log = mutableListOf<String>()
+        backgroundScope.launch { screen.live.collect { items -> log += "live: " + items.joinToString { i -> (i as? ChatRenderItem.Single)?.message?.let { "${it.clientMessageId ?: it.id}/${if (it.isSendFailed) "FAILED" else if (it.isPending) "pending" else "ok"}" } ?: i.key } } }
+        backgroundScope.launch { f.sender.sendQueue.state.collect { log += "queue: $it" } }
+        runCurrent()
+        f.sender.send("stuck one")
+        runCurrent()
+        log += "--- sent stuck (accepted=${f.channel.accepted}) pending=${f.pending(FIRST)}"
+        f.sender.handleEvent(WsTimelineEvent.TurnStarted("turn-1", "agent", FIRST.value, "run-1"))
+        f.channel.busy = true
+        runCurrent()
+        log += "--- stop"
+        f.channel.busy = false
+        f.sender.handleEvent(WsTimelineEvent.TurnDone("turn-1", "run-1", com.letta.mobile.data.transport.BridgeTurnStatus.Cancelled))
+        runCurrent()
+        log += "--- after cancel pending=${f.pending(FIRST)}"
+        advanceTimeBy(10.seconds); runCurrent()
+        log += "--- after reconciles pending=${f.pending(FIRST)}"
+        f.sender.send("second")
+        runCurrent()
+        log += "--- second sent pending=${f.pending(FIRST)}"
+        f.sender.handleEvent(WsTimelineEvent.TurnStarted("turn-2", "agent", FIRST.value, "run-2"))
+        f.sender.handleEvent(WsTimelineEvent.TurnDone("turn-2", "run-2", com.letta.mobile.data.transport.BridgeTurnStatus.Completed))
+        runCurrent()
+        advanceTimeBy(10.seconds); runCurrent()
+        log += "--- second done pending=${f.pending(FIRST)}"
+        f.sender.send("third")
+        runCurrent()
+        advanceTimeBy(10.seconds); runCurrent()
+        log += "--- third pending=${f.pending(FIRST)}"
+        java.io.File("/tmp/agent-scratch/unsent-flash/probe.txt").apply { parentFile.mkdirs() }.writeText(log.joinToString("\n"))
+        screen.close()
+    }
+
     @Test fun staleFailureAndSentCallbacksCannotChangeActiveRetry() = runTest {
         val f = Fixture(this)
         f.sendQueued("retry me")
