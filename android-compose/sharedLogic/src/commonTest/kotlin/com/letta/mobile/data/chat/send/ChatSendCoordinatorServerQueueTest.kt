@@ -119,6 +119,21 @@ internal class ChatSendCoordinatorServerQueueTest : ChatSendCoordinatorServerQue
     }
 
     @Test
+    fun recreatedCoordinatorWithoutTheCapturedOwnerDoesNotSteerAndSendsOnce() = runTest(UnconfinedTestDispatcher()) {
+        val timeline = RecordingTimelineWriter()
+        val transport = FakeChannelTransport(mutableListOf(true), activeChatTurn = true)
+        val recreated = coordinator(timeline, RecordingUiSink(), transport, backgroundScope) { CONVERSATION }
+        transport.steeringOutcome = com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome.Accepted
+
+        recreated.send("follow-up").join()
+
+        // Without the original message id, the transport's turn cannot be proven to be ours.
+        assertTrue(transport.steered.isEmpty(), "a follow-up must never steer a turn this coordinator did not capture")
+        assertEquals(listOf("follow-up"), transport.sentTexts)
+        assertEquals(listOf("follow-up"), timeline.externalLocals.map { it.content })
+    }
+
+    @Test
     fun heldSteeringAcknowledgementDoesNotBlockTerminalOrStopAndKeepsItsIdentity() = runTest(UnconfinedTestDispatcher()) {
         val timeline = RecordingTimelineWriter()
         val ui = RecordingUiSink()
@@ -129,6 +144,7 @@ internal class ChatSendCoordinatorServerQueueTest : ChatSendCoordinatorServerQue
         transport.steeringOutcome = com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome.Accepted
         transport.steeringStarted = CompletableDeferred()
         transport.steeringRelease = CompletableDeferred()
+        val clearsBeforeFollowUp = composerClears
 
         val followUp = chat.send("follow-up")
         transport.steeringStarted!!.await()
@@ -143,6 +159,7 @@ internal class ChatSendCoordinatorServerQueueTest : ChatSendCoordinatorServerQue
         assertEquals(com.letta.mobile.data.transport.api.TurnStopOutcome.Stopped, chat.cancel()?.await())
         transport.steeringRelease!!.complete(Unit)
         followUp.join()
+        assertEquals(clearsBeforeFollowUp + 1, composerClears, "an accepted follow-up clears the composer once")
         assertEquals(listOf("first", "follow-up"), timeline.externalLocals.map { it.content })
         assertEquals(steeredOtid, timeline.externalLocals.last().otid)
     }
@@ -158,13 +175,16 @@ internal class ChatSendCoordinatorServerQueueTest : ChatSendCoordinatorServerQue
         transport.steeringOutcome = com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome.Rejected
         transport.steeringStarted = CompletableDeferred()
         transport.steeringRelease = CompletableDeferred()
+        val clearsBeforeRejection = composerClears
         val rejected = chat.send("rejected")
         transport.steeringStarted!!.await()
         // The active turn has become stale while its steering acknowledgement was in flight.
         chat.lifecycle(RuntimeRunStatus.Completed, localContext.copy(turnId = "active-turn", runId = "active-run"))
         transport.steeringRelease!!.complete(Unit)
         rejected.join()
+        assertEquals(clearsBeforeRejection, composerClears, "a refused follow-up stays in the composer for a retry")
 
+        transport.activeChatTurn = false
         chat.send("successor").join()
         chat.deliver(startFrame(TurnRun("successor-turn", "successor-run")))
         chat.lifecycle(RuntimeRunStatus.Completed, localContext.copy(turnId = "successor-turn", runId = "successor-run"))
@@ -182,9 +202,11 @@ internal class ChatSendCoordinatorServerQueueTest : ChatSendCoordinatorServerQue
         chat.send("first").join()
         chat.deliver(startFrame(TurnRun("active-turn", "active-run")))
         transport.steeringOutcome = com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome.Unknown("ack lost")
+        val clearsBeforeFollowUp = composerClears
 
         chat.send("unknown").join()
 
+        assertEquals(clearsBeforeFollowUp + 1, composerClears, "a possibly delivered follow-up must not be resubmittable")
         assertEquals(listOf("unknown"), transport.steered.map { it.text })
         assertEquals(listOf("first"), transport.sentTexts)
         assertEquals(listOf("first"), timeline.externalLocals.map { it.content })
