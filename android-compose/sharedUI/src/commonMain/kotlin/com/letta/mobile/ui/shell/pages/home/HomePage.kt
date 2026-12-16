@@ -1,5 +1,7 @@
 package com.letta.mobile.ui.shell.pages.home
 
+import androidx.compose.ui.graphics.Color
+
 import androidx.compose.runtime.CompositionLocalProvider
 import com.letta.mobile.ui.shell.pages.home.cast.LocalCastGuards
 import com.letta.mobile.ui.shell.pages.home.cast.CastGuards
@@ -223,6 +225,8 @@ private fun LazyListScope.homeGreetingAndSections(page: HomePageScope) {
     }
     homeSections(page)
 }
+
+internal fun plazaBackground(base: Color): Color = base.copy(red = base.green, blue = base.green)
 
 /**
  * Touch hosts also support an explicit pull. Page entry and reconnection refresh automatically.

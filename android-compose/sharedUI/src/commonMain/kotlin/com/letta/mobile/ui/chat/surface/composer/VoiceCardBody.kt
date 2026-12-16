@@ -45,7 +45,6 @@ import com.letta.mobile.sharedui.resources.voice_action_setup
 import com.letta.mobile.sharedui.resources.voice_card_status_speaking
 import com.letta.mobile.sharedui.resources.voice_status_hearing
 import com.letta.mobile.sharedui.resources.voice_status_transcribing
-import com.letta.mobile.sharedui.resources.voice_status_listening
 import com.letta.mobile.sharedui.resources.voice_status_thinking
 import com.letta.mobile.ui.chat.voice.VoiceCardTiming
 import com.letta.mobile.ui.chat.voice.VoiceModeHandle
@@ -97,8 +96,11 @@ internal fun VoiceCardBody(handle: VoiceModeHandle, state: VoiceModeState, reply
             FollowingText(spokenAnnotated(heard, 0, ink, dim), follow = heard.length)
         }
         else -> {
-            val waiting = if (state == VoiceModeState.Hearing) Res.string.voice_status_hearing else Res.string.voice_status_listening
-            val heard = words?.value?.takeIf { it.isNotBlank() } ?: return Caption(waiting)
+            val heard = words?.value.orEmpty()
+            if (heard.isBlank()) {
+                if (state == VoiceModeState.Hearing) Caption(Res.string.voice_status_hearing)
+                return
+            }
             FollowingText(spokenAnnotated(heard, heard.length, ink, dim), follow = heard.length)
         }
     }
@@ -129,7 +131,7 @@ private fun SpokenReply(handle: VoiceModeHandle, reply: String?, timing: VoiceCa
 
 /** What went wrong with the last utterance, in the error colour, and Retry or Set up where one helps. */
 @Composable
-private fun FailedTurn(handle: VoiceModeHandle, state: VoiceModeState.TurnFailed) {
+internal fun FailedTurn(handle: VoiceModeHandle, state: VoiceModeState.TurnFailed) {
     Column(verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
         Text(
             text = stringResource(voiceErrorText(state.code)),

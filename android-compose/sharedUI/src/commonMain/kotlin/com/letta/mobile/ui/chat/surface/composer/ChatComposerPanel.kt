@@ -170,18 +170,16 @@ private fun TouchComposerPanel(model: ComposerModel, attachImage: () -> Unit, mo
             ComposerAboveCard(model, parts)
         }
         if (model.mode != ChatSurfaceMode.Docked) TouchCompanionSlot(model)
-        VoiceCardDock(model.uiState) {
-            TouchComposerBar(
-                model = model,
-                onAttachImage = attachImage,
-                modifier = Modifier.measuredAs(parts, PART_CARD),
-                leading = if (model.mode == ChatSurfaceMode.Docked) {
-                    { TouchOpenChatButton(onOpen = { model.onIntent(ChatSurfaceIntent.Expand) }) }
-                } else {
-                    null
-                },
-            )
-        }
+        TouchComposerBar(
+            model = model,
+            onAttachImage = attachImage,
+            modifier = Modifier.measuredAs(parts, PART_CARD),
+            leading = if (model.mode == ChatSurfaceMode.Docked) {
+                { TouchOpenChatButton(onOpen = { model.onIntent(ChatSurfaceIntent.Expand) }) }
+            } else {
+                null
+            },
+        )
     }
 }
 
