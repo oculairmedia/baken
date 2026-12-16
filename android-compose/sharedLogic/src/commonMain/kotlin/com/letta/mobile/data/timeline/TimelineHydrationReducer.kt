@@ -261,28 +261,24 @@ internal fun TimelineEvent.identityKeys(): Set<String> {
     return keys
 }
 
-private fun TimelineEvent.Confirmed.semanticIdentityKeyOrNull(): String? {
-    val stableRunId = runId?.takeIf { it.isNotBlank() } ?: return null
-    return when (messageType) {
-        TimelineMessageType.ASSISTANT,
-        TimelineMessageType.REASONING,
-        TimelineMessageType.TOOL_CALL,
-        TimelineMessageType.ERROR -> "semantic:${messageType.name}:$stableRunId:${content.trim()}"
-        // Hydrated history can expose one logical invocation twice: once as a
-        // tool_call_message and once as an approval_request_message. Their
-        // server ids and rendered content can differ, but the call id is the
-        // canonical invocation identity used by the matching tool return.
-        TimelineMessageType.TOOL_CALL -> toolCalls
-            .map { it.effectiveId }
-            .filter { it.isNotBlank() }
-            .takeIf { it.isNotEmpty() }
-            ?.sorted()
-            ?.joinToString(",")
-            ?.let { "semantic:${messageType.name}:$stableRunId:callIds:$it" }
-            ?: "semantic:${messageType.name}:$stableRunId:${content.trim()}"
-        TimelineMessageType.USER,
-        TimelineMessageType.TOOL_RETURN,
-        TimelineMessageType.SYSTEM,
-        TimelineMessageType.OTHER -> null
-    }
+private fun TimelineEvent.Confirmed.semanticIdentityKeyOrNull(): String? = when (messageType) {
+    // A tool call id identifies one invocation across live and persisted transport frames.
+    // Do not include runId: Iroh can synthesize the live run id before history supplies the
+    // persisted run id, and using it here would leave duplicate cards for the same call.
+    TimelineMessageType.TOOL_CALL -> toolCalls
+        .map { it.effectiveId }
+        .filter { it.isNotBlank() }
+        .takeIf { it.isNotEmpty() }
+        ?.sorted()
+        ?.joinToString(",")
+        ?.let { "semantic:${messageType.name}:callIds:$it" }
+    TimelineMessageType.ASSISTANT,
+    TimelineMessageType.REASONING,
+    TimelineMessageType.ERROR -> runId
+        ?.takeIf { it.isNotBlank() }
+        ?.let { stableRunId -> "semantic:${messageType.name}:$stableRunId:${content.trim()}" }
+    TimelineMessageType.USER,
+    TimelineMessageType.TOOL_RETURN,
+    TimelineMessageType.SYSTEM,
+    TimelineMessageType.OTHER -> null
 }

@@ -659,6 +659,53 @@ class TimelineStreamReducerTest {
     }
 
     @Test
+    fun `hydration reconciles live Agent tool call with persisted return by tool call id`() {
+        val live = reduce(
+            frame = ToolCallMessage(
+                id = "live-agent-call",
+                toolCall = ToolCall(
+                    toolCallId = "call-agent-1",
+                    name = "Agent",
+                    arguments = "{\"prompt\":\"delegate\"}",
+                ),
+                runId = "iroh-live-run",
+            ),
+        ).next
+
+        val hydrated = TimelineHydrationReducer.reduce(
+            conversationId = "conv-test",
+            serverMessagesChronological = listOf(
+                ToolCallMessage(
+                    id = "persisted-agent-call",
+                    toolCall = ToolCall(
+                        toolCallId = "call-agent-1",
+                        name = "Agent",
+                        arguments = "{\"prompt\":\"delegate\"}",
+                    ),
+                    runId = "persisted-run",
+                ),
+                ToolReturnMessage(
+                    id = "persisted-agent-return",
+                    toolCallId = "call-agent-1",
+                    status = "success",
+                    toolReturnRaw = JsonPrimitive("delegated task completed"),
+                    runId = "persisted-run",
+                ),
+            ),
+            timelineBeforeFetch = live,
+            currentTimeline = live,
+            diskRecords = emptyList(),
+        )
+
+        hydrated.timeline.events shouldHaveSize 1
+        val event = hydrated.timeline.events.single() as TimelineEvent.Confirmed
+        event.toolCalls.single().effectiveId shouldBe "call-agent-1"
+        event.toolReturnContentByCallId["call-agent-1"] shouldBe "delegated task completed"
+        event.toolReturnIsErrorByCallId["call-agent-1"] shouldBe false
+        event.approvalDecided shouldBe true
+    }
+
+    @Test
     fun `semantic match dedupes hydrate then ws assistant with different server id`() {
         val hydrated = TimelineHydrationReducer.reduce(
             conversationId = "conv-test",
