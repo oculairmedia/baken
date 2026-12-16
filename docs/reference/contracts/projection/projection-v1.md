@@ -36,7 +36,7 @@ store for one agent, with one entry of every kind the live host store holds and 
 | `approvals.json`, `permissions.json`, `ws-token` | node-local, `grants` (X3: re-authorized on the target, never copied) |
 | `settings.json`, `bindings.json`, `providers/*`, `mods/*` | node-local, `settings` |
 | `runs/*`, `search/*`, `mobile-conversation-cursors/*`, `state.db` (and its `-wal`, `-shm`, `-journal`) | node-local, `runtime` |
-| `.baken-node.lock`, `.shim-server-id`; any segment starting `.trash-`, containing `.bak` or ending `.tmp`; any segment named `.DS_Store`, `Thumbs.db` or `desktop.ini` (operating-system metadata, any case) | node-local, `housekeeping` |
+| `.baken-node.lock`, `.baken-desktop/*`, `.shim-server-id`; any segment starting `.trash-`, containing `.bak` or ending `.tmp`; any segment named `.DS_Store`, `Thumbs.db` or `desktop.ini` (operating-system metadata, any case) | node-local, `housekeeping` |
 | anything else | unclassified |
 
 `<agent>` is the base64url (no padding) of the agent id; a name that starts `agent-` is read as the id itself. What is

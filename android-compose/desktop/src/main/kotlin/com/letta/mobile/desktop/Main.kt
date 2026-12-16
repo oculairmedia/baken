@@ -6,6 +6,9 @@ import com.letta.mobile.ui.components.beam.telemetry.installBeamShaderTelemetry
 import com.letta.mobile.data.canvas.bubble.CanvasBubbleLayout
 import com.letta.mobile.desktop.avatar.rive.DesktopMascotHost
 import com.letta.mobile.desktop.data.DesktopPreferences
+import com.letta.mobile.desktop.data.DesktopFileSecureSettingsStore
+import com.letta.mobile.desktop.runtime.DesktopLocalBackendDirectorySettings
+import com.letta.mobile.data.desktop.lifecycle.DesktopNodeLaunch
 import com.letta.mobile.ui.chat.surface.CanvasBubbleLayoutHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -57,14 +60,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Duration.Companion.seconds
 import com.letta.mobile.ui.theme.tokens.desktop.DesktopWindowTokens
 
-/**
- * How much smaller desktop draws than the shared Android-density UI.
- *
- * 0.8 was chosen against the Home dashboard, the recents list and the composer,
- * the three surfaces where the Android sizing was most obviously wrong on a
- * monitor. Override at runtime with `-Dletta.desktop.density=0.9` to compare
- * without a rebuild; values outside 0.5..1.0 are ignored.
- */
+/** Scale shared UI for desktop. The letta.desktop.density property accepts values from 0.5 to 1.0. */
 private val DESKTOP_DENSITY_SCALE: Float =
     System.getProperty("letta.desktop.density")?.toFloatOrNull()?.takeIf { it in 0.5f..1.0f } ?: 0.8f
 
@@ -84,14 +80,14 @@ private val AOT_TRAINING_SETTLE = 15.seconds
 internal val LocalDesktopCoreIdentity = staticCompositionLocalOf<CoreIdentityProcess?> { null }
 
 fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the process scope; returns once the record is flushed
-    // A native image needs its resources dir, encodings and AWT setup before the prewarm below touches them.
     if (dev.nucleusframework.core.runtime.ExecutableRuntime.isGraalVmNativeImage) {
         keepWindowsAwtHeadful()
         dev.nucleusframework.graalvm.GraalVmInitializer.initialize()
     }
-    // No launcher passes a native image jvmArgs: Linux gets the app id they carry (MPRIS registration) here.
     if (Platform.Current == Platform.Linux && System.getProperty("nucleus.app.id") == null)
         System.setProperty("nucleus.app.id", LINUX_APP_ID)
+    val backend = DesktopLocalBackendDirectorySettings.readEffectiveDirectory(DesktopFileSecureSettingsStore())
+    if (!DesktopNodeLaunch.claim(backend, args)) return@runBlocking
     com.letta.mobile.util.flight.installDesktopTelemetry(DESKTOP_APP_NAME, this).use {
         installBeamShaderTelemetry()
         LinuxAwtScale().run()
@@ -101,28 +97,34 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         // An Iroh host relays an agent's shell_layout calls here; they change the shell on screen.
         com.letta.mobile.data.shell.layout.edit.ShellLayoutRelay.install()
         val platform = DesktopPlatformSignals(NativeDesktopLifecycle.connectivity())
-        withCoreIdentity(
-            DesktopIrohIdentity::loadOrCreate, platform.signals, com.letta.mobile.desktop.core.DesktopCoreRuntime::create,
-        ) { coreIdentity ->
-            com.letta.mobile.desktop.startup.DesktopStartupPrewarm(
-                this, platform.signals, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
-                { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
-                { if (Platform.Current == Platform.Windows) com.letta.mobile.desktop.touch.DesktopWindowsTouchKeyboard },
-                coreIdentity = coreIdentity,
-            ).start()
-            // Start observability before composing, so it captures startup.
-            com.letta.mobile.data.observability.startKotzillaMonitoring()
-            if (com.letta.mobile.desktop.phone.desktopPhoneModeRequested()) {
-                com.letta.mobile.desktop.phone.runDesktopPhoneApplication(args, platform)
-                return@withCoreIdentity
+        try {
+            withCoreIdentity(
+                DesktopIrohIdentity::loadOrCreate, platform.signals, com.letta.mobile.desktop.core.DesktopCoreRuntime::create,
+            ) { coreIdentity ->
+                com.letta.mobile.desktop.startup.DesktopStartupPrewarm(
+                    this, platform.signals, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
+                    { com.letta.mobile.desktop.canvas.DesktopNotebookCanvasStore.documents },
+                    { if (Platform.Current == Platform.Windows) com.letta.mobile.desktop.touch.DesktopWindowsTouchKeyboard },
+                    coreIdentity = coreIdentity,
+                ).start()
+                com.letta.mobile.data.observability.startKotzillaMonitoring()
+                if (com.letta.mobile.desktop.phone.desktopPhoneModeRequested()) {
+                    com.letta.mobile.desktop.phone.runDesktopPhoneApplication(args, platform)
+                    return@withCoreIdentity
+                }
+                if (Platform.Current == Platform.Windows) {
+                    System.setProperty("nucleus.app.aumid", LETTA_WINDOWS_AUMID)
+                    WindowsJumpListManager.setProcessAppId(LETTA_WINDOWS_AUMID)
+                }
+                runDesktopApplication(args, DesktopWindowActivationHandler(), coreIdentity, platform)
             }
-            if (Platform.Current == Platform.Windows) {
-                System.setProperty("nucleus.app.aumid", LETTA_WINDOWS_AUMID)
-                WindowsJumpListManager.setProcessAppId(LETTA_WINDOWS_AUMID)
-            }
-            runDesktopApplication(args, DesktopWindowActivationHandler(), coreIdentity, platform)
+        } finally {
+            com.letta.mobile.desktop.runtime.DesktopBundledRuntimeNode.stopAndJoin()
+            com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer.close()
         }
     }
+    // Nucleus normally exits immediately. Let the node, child process and telemetry finish first.
+    kotlin.system.exitProcess(0)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -135,9 +137,7 @@ private fun runDesktopApplication(
     val deepLinkSequence = AtomicLong()
     val deepLinks = MutableStateFlow<DesktopDeepLinkRequest?>(null)
     val quickQuery = DesktopQuickQueryCoordinator()
-    // Single instance in packaged builds (Nucleus's default); a `:desktop:run` starts beside an
-    // installed copy instead of forwarding to it and exiting.
-    nucleusApplication(args = args) {
+    nucleusApplication(args = args, exitProcessOnExit = false) {
         val nucleusScope = this
         DesktopStallReportingEffect(nucleusScope)
         val initiallyVisible = remember {
@@ -262,6 +262,7 @@ private fun NucleusApplicationScope.PrepareDesktopApplication(
         activation.showUserThatAppIsRunning()
     }
     SingleInstanceRestoreEffect { activation.showUserThatAppIsRunning() }
+    androidx.compose.runtime.LaunchedEffect(activation) { DesktopNodeLaunch.collectRestores(activation::showUserThatAppIsRunning) }
 }
 
 @Composable

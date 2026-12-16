@@ -76,6 +76,8 @@ internal class ServerStartedTurnRelay(
     /** The newest App Server connection generation any frame carried. Collector-only. */
     private var newestGeneration: Long? = null
 
+    private var lastCheckMs = nowMs()
+
     /**
      * Relays [frames] (every runtime-scoped App Server frame) until they end or the collector is cancelled. [ticks]
      * runs the silence check without a frame: each tick closes the turns that are silent, on this same collector.
@@ -91,7 +93,15 @@ internal class ServerStartedTurnRelay(
         }
     }
 
+    /** A timer delayed by sleep may resume before the server can send the next frame. */
     private fun closeSilent() {
+        val now = nowMs()
+        val missed = now - lastCheckMs - SILENCE_CHECK_MS
+        lastCheckMs = now
+        if (missed > SILENCE_CHECK_MS) {
+            // Count one ordinary interval. A frame already received after waking keeps its real timestamp.
+            seenAtMs.replaceAll { _, seen -> if (now - seen >= missed) seen + missed else seen }
+        }
         open.keys.filter(::isSilent).forEach { close(it, terminalObserved = false, why = "silent") }
     }
 
@@ -285,7 +295,7 @@ private fun LoopPhase.waitsLong(): Boolean = when (this) {
 private const val MAX_LOGGED_UNKNOWN_STATUSES = 32
 
 /** How often a silent turn is looked for. */
-private const val SILENCE_CHECK_MS = 30_000L
+internal const val SILENCE_CHECK_MS = 30_000L
 
 /** A server-started turn with no frame for this long lost its `turn_finished`: the engine's turn idle bound. */
 internal const val SERVER_TURN_SILENCE_MS = 300_000L

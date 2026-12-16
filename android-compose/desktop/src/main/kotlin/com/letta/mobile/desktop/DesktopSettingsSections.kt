@@ -67,6 +67,7 @@ internal data class LocalRuntimeSectionState(
     val git: DesktopGitStatus,
     val launch: DesktopRuntimeLaunchState,
     val gitInstall: DesktopGitInstallState = DesktopGitInstallState(),
+    val nodeRunning: Boolean = false,
 )
 
 /** The bundled letta-code runtime: its health with start/stop/restart (F03), Git (G07) and its launch settings (F05). */
@@ -78,6 +79,7 @@ internal fun localRuntimeSection(
     title = "Local runtime",
     rows = buildList {
         val health = state.health
+        add(com.letta.mobile.data.desktop.lifecycle.localNodeStatus(state.nodeRunning, health))
         add(SettingsRow.Info("runtime-health", "Health", if (health.active) "Running" else "Not running", healthTone(health)))
         add(SettingsRow.Note("runtime-health-detail", SettingsStatus(health.describe(), healthTone(health))))
         if (health.recentStderr.isNotEmpty()) add(SettingsRow.Code("runtime-stderr", health.recentStderr.joinToString("\n")))

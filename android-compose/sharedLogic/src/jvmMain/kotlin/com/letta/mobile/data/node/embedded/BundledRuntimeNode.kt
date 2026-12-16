@@ -19,16 +19,22 @@ import com.letta.mobile.data.node.placement.AgentPlacementGate
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
 
 /**
  * A desktop's own node: an [EmbeddedNodeHost] in this process that supervises the bundled letta-code runtime and serves
  * the shell everything an Iroh node serves (host-held shell state, pins, the turn journal and feed, approvals, the
  * subagent registry). The shell reaches it only through its [carrier], as it reaches a node elsewhere over Iroh; the
- * host that owns the node sees only whether it is [running] and can [restart] it. Nothing outside holds the node itself.
+ * host can observe [running], [restart] it or [stopAndJoin] on exit. Nothing outside holds the node itself.
  *
  * Its platform ports come from [NodeHostBindings.current]: on Windows the bundled child's identity is its PID plus
  * creation time. Its host-held state lives in [stateDirectory].
@@ -73,9 +79,36 @@ open class BundledRuntimeNode(
         get() = turns.gate
         set(value) { turns.gate = value }
 
-    /** The node, started by the shell's first dial and restarted with the bundled runtime. */
-    private val host: EmbeddedNodeHost by lazy {
-        EmbeddedNodeHost(spec(), scope).also { node -> Runtime.getRuntime().addShutdownHook(Thread(node::close, "node-shutdown")) }
+    private val hostHolder = lazy { EmbeddedNodeHost(spec(), scope).also(::installExitHook) }
+    private val host by hostHolder
+
+    private fun installExitHook(node: EmbeddedNodeHost) {
+        val lifetime = scope.coroutineContext.job
+        if (!lifetime.isActive) return
+        val hook = Thread({ stopForExit(node) }, "node-shutdown")
+        Runtime.getRuntime().addShutdownHook(hook)
+        lifetime.invokeOnCompletion {
+            try {
+                Runtime.getRuntime().removeShutdownHook(hook)
+            } catch (_: IllegalStateException) {
+                // Shutdown already began and the JVM is running its hooks.
+            }
+        }
+    }
+
+    /** Only the JVM shutdown hook waits here. A window close leaves the process and its node running. */
+    private fun stopForExit(node: EmbeddedNodeHost) {
+        val done = CountDownLatch(1)
+        scope.coroutineContext.job.invokeOnCompletion { done.countDown() }
+        node.close()
+        scope.cancel()
+        try {
+            if (!done.await(STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                TaggedFileLog(logFile).error("Node shutdown did not finish within the exit deadline")
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
     }
 
     /** How the shell reaches the node: dial [EmbeddedNodeHost.ADDRESS] on it, as it dials a node over Iroh. */
@@ -86,6 +119,19 @@ open class BundledRuntimeNode(
 
     /** Ends the running generation after the runtime restarted on a new port and token; attached shells redial. */
     suspend fun restart() = host.restart()
+
+    /**
+     * Permanently stop this node on host Quit, before disposing its App Server. Wait for any startup,
+     * peer shutdown, journal cleanup and lease release, even when the caller is being cancelled.
+     * Repeated calls await the same lifetime. An unused node stays uninitialized.
+     */
+    suspend fun stopAndJoin() {
+        withContext(NonCancellable) {
+            scope.cancel()
+            if (hostHolder.isInitialized()) host.stopAndJoin()
+            scope.coroutineContext.job.join()
+        }
+    }
 
     /** The node's composition: its state in [stateDirectory] and the App Server [appServer] leases. */
     fun spec(): EmbeddedNodeSpec = EmbeddedNodeSpec(
@@ -148,6 +194,7 @@ open class BundledRuntimeNode(
         /** The node's own Iroh identity key, in its state directory. */
         const val NODE_KEY_FILE = "iroh-node.key"
 
+        private const val STOP_TIMEOUT_SECONDS = 5L
         private const val REQUEST_TIMEOUT_MS = 30_000L
         private const val LOOPBACK_ANY_PORT = "127.0.0.1:0"
         private const val ANY_INTERFACE_ANY_PORT = "0.0.0.0:0"

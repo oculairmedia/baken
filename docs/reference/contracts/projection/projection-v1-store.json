@@ -116,6 +116,7 @@
   "classes": {
     ".DS_Store": "node_local:housekeeping",
     ".baken-node.lock": "node_local:housekeeping",
+    ".baken-desktop/writer.lock": "node_local:housekeeping",
     ".shim-server-id": "node_local:housekeeping",
     ".trash-agent-local-deleted/agent.json": "node_local:housekeeping",
     "agents.bak-20261126/YWdlbnQtbG9jYWwtb2xk.json": "node_local:housekeeping",
