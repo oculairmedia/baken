@@ -179,6 +179,10 @@ fn verify_files(root: &Path, expected: &Materialized) -> Result<(), ProjectionEr
             return Err(ProjectionError::Io("installed file mismatch".into()));
         }
     }
+    verify_repositories(root, expected)
+}
+
+fn verify_repositories(root: &Path, expected: &Materialized) -> Result<(), ProjectionError> {
     let mut refs = Vec::new();
     for repo in &expected.repos {
         let dir = checked_path(root, repo)?;

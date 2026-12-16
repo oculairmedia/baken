@@ -508,6 +508,14 @@ impl<S: Store + 'static> Actor<S> {
             })?
             .await
             .map_err(|_| NodeError::Stopped)??;
+        self.activate_holder(holder, &runtime).await
+    }
+
+    async fn activate_holder(
+        &mut self,
+        holder: Holder,
+        runtime: &AgentRuntime,
+    ) -> Result<Pos, NodeError> {
         let epoch = holder.epoch;
         if !self
             .record()
@@ -517,7 +525,7 @@ impl<S: Store + 'static> Actor<S> {
                 "holder superseded during startup".into(),
             ));
         }
-        self.inner.host.start(&runtime).await?;
+        self.inner.host.start(runtime).await?;
         self.holder = Some(holder);
         let checkpoint = self.write_checkpoint();
         if checkpoint.is_ok() {
@@ -738,22 +746,7 @@ impl<S: Store + 'static> Actor<S> {
         if self.holder.is_none() {
             let _ = self.index_feed();
         }
-        // The source's part ends when the target's epoch is canonical.
-        if let Some(source) = &self.source
-            && source.machine.committed()
-            && record.epoch == source.machine.prepare().proposed
-        {
-            self.drive_source(SourceEvent::TargetOpened).await;
-        }
-        // Any epoch above the one the seal named also ends the source's part.
-        if let Some(source) = &self.source
-            && source.machine.committed()
-        {
-            let proposed = source.machine.prepare().proposed;
-            if record.epoch > proposed || record.max_n_seen > proposed.n {
-                self.drive_source(SourceEvent::HigherEpochSeen).await;
-            }
-        }
+        self.advance_source(&record).await;
         // F4: a holder that sees a higher epoch stops at once.
         if let Some(holder) = &self.holder
             && !record.may_append(&self.me())
@@ -787,6 +780,25 @@ impl<S: Store + 'static> Actor<S> {
         let ready = self.pending_fences.ready_in(self.inner.store.as_ref());
         for report in ready {
             self.on_fenced(report.epoch.claimant, report);
+        }
+    }
+
+    async fn advance_source(&mut self, record: &PlacementRecord) {
+        // The source's part ends when the target's epoch is canonical.
+        if let Some(source) = &self.source
+            && source.machine.committed()
+            && record.epoch == source.machine.prepare().proposed
+        {
+            self.drive_source(SourceEvent::TargetOpened).await;
+        }
+        // Any epoch above the one the seal named also ends the source's part.
+        if let Some(source) = &self.source
+            && source.machine.committed()
+        {
+            let proposed = source.machine.prepare().proposed;
+            if record.epoch > proposed || record.max_n_seen > proposed.n {
+                self.drive_source(SourceEvent::HigherEpochSeen).await;
+            }
         }
     }
 
@@ -1052,23 +1064,24 @@ impl<S: Store + 'static> Actor<S> {
             return;
         }
         let view = self.inner.membership.view();
-        if self.holder.is_none()
-            || !view.has_capability(&self.me(), Capability::NODE_EXECUTE)
-            || !view.is_member(&from)
-        {
+        let authorized =
+            view.has_capability(&self.me(), Capability::NODE_EXECUTE) && view.is_member(&from);
+        if self.holder.is_none() || !authorized {
             self.pending_fences.finish(report);
             return;
         }
         let judge = self.inner.judge();
         let log = AgentLog::new(self.log_id, &judge);
-        if let Ok(entries) = self.pending_fences.record(
-            self.inner.store.as_ref(),
-            &log,
-            &self.inner.key,
-            from,
-            report,
-            self.inner.clock.wall_ms(),
-        ) {
+        let context = pending_fences::Recording {
+            log: &log,
+            key: &self.inner.key,
+            sender: from,
+            ts_ms: self.inner.clock.wall_ms(),
+        };
+        if let Ok(entries) = self
+            .pending_fences
+            .record(self.inner.store.as_ref(), &context, report)
+        {
             self.inner.publish(self.log_id, &entries);
         }
     }

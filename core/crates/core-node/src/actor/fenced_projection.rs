@@ -115,6 +115,13 @@ fn covers(old: &DivergencePayload, new: &DivergencePayload, divergence: &Diverge
             .all(|a| divergence.tail.contains(&a.started_at.hash))
 }
 
+fn follows(parent: &StoredEntry, child: &StoredEntry) -> bool {
+    let contiguous =
+        parent.seq.checked_add(1) == Some(child.seq) && parent.entry_hash == child.prev;
+    let boundary = (child.kind == kind::EPOCH_OPEN) == (child.epoch != parent.epoch);
+    parent.log_id == child.log_id && contiguous && boundary
+}
+
 /// R-61 proves the final manifest, but the fork may predate the replacement.
 /// Only an in-prefix checkpoint after the last omitted put can certify this fold.
 fn compaction_proof(prefix: &[StoredEntry]) -> Result<Option<EntryHash>, Failure> {
@@ -133,17 +140,21 @@ fn compaction_proof(prefix: &[StoredEntry]) -> Result<Option<EntryHash>, Failure
         .any(|entry| entry.kind == kind::FILE_PUT);
     let linked = prefix[0].seq == 0
         && prefix[0].kind == kind::EPOCH_OPEN
-        && prefix.windows(2).all(|pair| {
-            let (parent, child) = (&pair[0], &pair[1]);
-            parent.log_id == child.log_id
-                && parent.seq.checked_add(1) == Some(child.seq)
-                && parent.entry_hash == child.prev
-                && (child.kind == kind::EPOCH_OPEN) == (child.epoch != parent.epoch)
-        });
+        && prefix.windows(2).all(|pair| follows(&pair[0], &pair[1]));
     if !retained || !linked || after[checkpoint].is_compactable() {
         return Err(Failure::Invalid);
     }
     Ok(Some(after[checkpoint].entry_hash))
+}
+
+fn verify_checkpoint(value: &Payload, fold: &StateFold) -> Result<(), Failure> {
+    let Payload::Checkpoint(checkpoint) = value else {
+        return Err(Failure::Invalid);
+    };
+    if checkpoint.store_format != core_log::allowlist::STORE_FORMAT || !fold.matches(checkpoint) {
+        return Err(Failure::Invalid);
+    }
+    Ok(())
 }
 
 fn canonical_payloads<S: LogStore + ?Sized>(
@@ -159,12 +170,8 @@ fn canonical_payloads<S: LogStore + ?Sized>(
         };
         // diff_lines tolerates a bad fold. A signed recording must not.
         fold.apply(&value).map_err(|_| Failure::Invalid)?;
-        if proof == Some(entry.entry_hash)
-            && !matches!(&value, Payload::Checkpoint(checkpoint)
-                if checkpoint.store_format == core_log::allowlist::STORE_FORMAT
-                    && fold.matches(checkpoint))
-        {
-            return Err(Failure::Invalid);
+        if proof == Some(entry.entry_hash) {
+            verify_checkpoint(&value, &fold)?;
         }
         canonical.push(value);
     }

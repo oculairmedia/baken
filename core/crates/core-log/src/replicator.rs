@@ -313,22 +313,25 @@ impl Session {
                 }
             }
         } else {
-            let haves = agent_haves(store)?;
-            if haves.is_empty() {
-                self.control.push_back(Message::Have {
-                    agents: Vec::new(),
-                    last: true,
-                });
-            }
-            let chunks: Vec<&[AgentHave]> = haves.chunks(MAX_HAVE_PER_FRAME).collect();
-            for (index, chunk) in chunks.iter().enumerate() {
-                self.control.push_back(Message::Have {
-                    agents: chunk.to_vec(),
-                    last: index + 1 == chunks.len(),
-                });
-            }
+            self.queue_inventory(&agent_haves(store)?);
         }
         Ok(())
+    }
+
+    fn queue_inventory(&mut self, haves: &[AgentHave]) {
+        if haves.is_empty() {
+            self.control.push_back(Message::Have {
+                agents: Vec::new(),
+                last: true,
+            });
+        }
+        let chunks: Vec<&[AgentHave]> = haves.chunks(MAX_HAVE_PER_FRAME).collect();
+        for (index, chunk) in chunks.iter().enumerate() {
+            self.control.push_back(Message::Have {
+                agents: chunk.to_vec(),
+                last: index + 1 == chunks.len(),
+            });
+        }
     }
 
     /// Step 4: wants for everything the peer has that this side lacks; unknown segments first
@@ -396,6 +399,16 @@ impl Session {
                 payloads: true,
             })
             .collect();
+        Self::subscribe_tails(store, logs, &mut wants)?;
+        self.control.extend(wants);
+        Ok(inventory)
+    }
+
+    fn subscribe_tails<S: LogStore + ?Sized>(
+        store: &S,
+        logs: BTreeSet<LogId>,
+        wants: &mut Vec<Message>,
+    ) -> Result<(), StoreError> {
         for log_id in logs {
             let last = wants
                 .iter_mut()
@@ -410,8 +423,7 @@ impl Session {
                 }
             }
         }
-        self.control.extend(wants);
-        Ok(inventory)
+        Ok(())
     }
 
     fn on_want<S: LogStore + ?Sized>(
