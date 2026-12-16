@@ -15,7 +15,7 @@ import computer.iroh.EndpointAddr
 import computer.iroh.EndpointId
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -93,8 +93,18 @@ class IrohJoinDialer(
     private val addressOf: (JoinNodeId) -> EndpointAddr = { byNodeIdAlone(it) },
 ) : JoinDialer {
     override suspend fun dial(browser: JoinNodeId): JoinChannel {
-        val connection = withTimeout(timeout) { connect(addressOf(browser), JOIN_ALPN) }
-        return IrohJoinChannel.dialled(connection)
+        var opening: Connection? = null
+        try {
+            val channel = withTimeoutOrNull(timeout) {
+                val connection = connect(addressOf(browser), JOIN_ALPN)
+                opening = connection
+                IrohJoinChannel.dialled(connection)
+            } ?: error("Join dial timed out")
+            opening = null
+            return channel
+        } finally {
+            opening?.let { connection -> runCatching { connection.close(0, "join dial incomplete".encodeToByteArray()) } }
+        }
     }
 
     companion object {

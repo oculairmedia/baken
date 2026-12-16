@@ -77,7 +77,7 @@ val PairingError.exit: SwarmExit
         PairingError.NOT_A_PAIRING_CODE, PairingError.UNSUPPORTED_VERSION, PairingError.MALFORMED -> SwarmExit.InvalidInvite
         PairingError.EXPIRED -> SwarmExit.InviteExpired
         PairingError.HOST_UNREACHABLE -> SwarmExit.PairHostUnreachable
-        PairingError.HOST_MISMATCH -> SwarmExit.PairHostMismatch
+        PairingError.HOST_MISMATCH, PairingError.SELECTION_MISMATCH -> SwarmExit.PairHostMismatch
         PairingError.INVITE_INVALID, PairingError.DENIED, PairingError.RATE_LIMITED -> SwarmExit.InviteRefused
         PairingError.SAVE_FAILED -> SwarmExit.PairSaveFailed
     }
