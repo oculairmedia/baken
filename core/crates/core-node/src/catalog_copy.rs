@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use backon::{ExponentialBuilder, Retryable as _};
+use backon::{BackoffBuilder as _, ExponentialBuilder};
 use core_catalog::model::{ActorRef, DirEntry, PlacementCopy};
 use core_catalog::registry::{RegistrySources, sync_registry};
 use core_catalog::view::{AgentDirView, ConstellationView, PlacementView};
@@ -35,12 +35,28 @@ use crate::node::{Inner, Node, NodeError};
 
 mod divergence;
 
+const MAX_COPY_DELAY: Duration = Duration::from_secs(5);
+
 #[derive(Clone, Copy)]
 struct Writer {
     root: DocUrl,
     log_id: LogId,
     epoch: Epoch,
     tip: core_store::EntryHash,
+}
+
+// A normal failure exhausts its bounded backoff. If a new append overtook the
+// final snapshot, that newer tip still needs its own reconciliation. The last
+// append may already have happened, so do not wait for another log event.
+fn next_copy_delay(
+    delays: &mut impl Iterator<Item = Duration>,
+    attempted: Option<Writer>,
+    authorized_tip: impl FnOnce(Writer) -> Option<core_store::EntryHash>,
+) -> Option<Duration> {
+    delays.next().or_else(|| {
+        let writer = attempted?;
+        (authorized_tip(writer)? != writer.tip).then_some(MAX_COPY_DELAY)
+    })
 }
 
 /// The claimant of the prior epoch when its pointer is available.
@@ -214,14 +230,26 @@ impl<S: Store + 'static> Inner<S> {
     pub(crate) fn copy_placement(self: &Arc<Self>, log_id: LogId) {
         let inner = Arc::clone(self);
         tokio::spawn(async move {
-            let backoff = ExponentialBuilder::default()
+            let mut delays = ExponentialBuilder::default()
                 .with_min_delay(Duration::from_millis(200))
-                .with_max_delay(Duration::from_secs(5))
-                .with_max_times(10);
-            let _ = (|| Box::pin(inner.write_placement_copy(log_id)))
-                .retry(backoff)
-                .sleep(tokio::time::sleep)
-                .await;
+                .with_max_delay(MAX_COPY_DELAY)
+                .with_max_times(10)
+                .build();
+            loop {
+                let mut attempted = None;
+                if Box::pin(inner.write_placement_copy(log_id, &mut attempted))
+                    .await
+                    .is_ok()
+                {
+                    return;
+                }
+                let Some(delay) = next_copy_delay(&mut delays, attempted, |writer| {
+                    inner.authorized_tip(writer, writer.root).ok()
+                }) else {
+                    return;
+                };
+                tokio::time::sleep(delay).await;
+            }
         });
     }
 
@@ -241,32 +269,45 @@ impl<S: Store + 'static> Inner<S> {
     /// Directory lookup and document sync can both suspend. Recheck authority
     /// inside each document transaction against the same root and holder epoch.
     fn check_writer(&self, writer: Writer, url: DocUrl) -> Result<(), CatalogError> {
+        if self.authorized_tip(writer, url)? != writer.tip {
+            return Err(CatalogError::NotPermitted(url.to_string()));
+        }
+        Ok(())
+    }
+
+    fn authorized_tip(
+        &self,
+        writer: Writer,
+        url: DocUrl,
+    ) -> Result<core_store::EntryHash, CatalogError> {
         // Only indexed reads under the Automerge document lock. The signed
         // canonical line is verified outside that lock before publication.
-        let current = self
+        let tip = self
             .store
-            .read(|txn| -> Result<bool, core_store::StoreError> {
+            .read(|txn| -> Result<_, core_store::StoreError> {
                 let Some(row) = txn.placement(&writer.log_id)? else {
-                    return Ok(false);
+                    return Ok(None);
                 };
-                Ok(row.epoch == writer.epoch
-                    && row.holder() == self.id
-                    && row.state == core_store::PlacementState::Active
-                    && txn.max_n_seen(&writer.log_id)? == Some(writer.epoch.n)
-                    && txn
-                        .segment(&writer.log_id, &writer.epoch)?
-                        .is_some_and(|segment| segment.head_hash == writer.tip))
+                if row.epoch != writer.epoch
+                    || row.holder() != self.id
+                    || row.state != core_store::PlacementState::Active
+                    || txn.max_n_seen(&writer.log_id)? != Some(writer.epoch.n)
+                {
+                    return Ok(None);
+                }
+                Ok(txn
+                    .segment(&writer.log_id, &writer.epoch)?
+                    .map(|s| s.head_hash))
             })?;
         let view = self.membership.view();
-        if !current
-            || view.catalog_root().map(|root| root.0) != Some(*writer.root.doc_id().as_bytes())
+        if view.catalog_root().map(|root| root.0) != Some(*writer.root.doc_id().as_bytes())
             || !view.has_capability(&self.id, Capability::NODE_EXECUTE)
             || !view.has_capability(&self.id, Capability::CATALOG_WRITE)
             || self.catalog.policy().may(&self.id, &url.doc_id()) != Access::Write
         {
             return Err(CatalogError::NotPermitted(url.to_string()));
         }
-        Ok(())
+        tip.ok_or_else(|| CatalogError::NotPermitted(url.to_string()))
     }
 
     /// Check the document actually opened after sync. Do not guess a winner
@@ -286,7 +327,11 @@ impl<S: Store + 'static> Inner<S> {
 
     /// Reconcile the tree even when the placement copy is already current.
     /// Keep placement independent of a missing payload or rejected catalog field.
-    async fn write_placement_copy(self: &Arc<Self>, log_id: LogId) -> Result<(), NodeError> {
+    async fn write_placement_copy(
+        self: &Arc<Self>,
+        log_id: LogId,
+        attempted: &mut Option<Writer>,
+    ) -> Result<(), NodeError> {
         let Some(root) = self.root_url() else {
             return Ok(());
         };
@@ -299,6 +344,7 @@ impl<S: Store + 'static> Inner<S> {
             epoch: record.epoch,
             tip: record.tip.hash,
         };
+        *attempted = Some(writer);
         self.check_writer(writer, root)?;
         let url = self.agent_doc(writer, &record.agent_id).await?;
         let judge = self.judge();
@@ -558,6 +604,40 @@ mod tests {
     use core_log::{EntryHeader, SignedEntry};
     use core_proto::crypto::NodeKey;
     use core_store::{EntryHash, MemoryStore};
+
+    #[test]
+    fn last_append_is_reconciled_after_backoff_but_a_stable_or_retired_writer_stops() {
+        let writer = Writer {
+            root: DocUrl::new(DocId::from_bytes([1; 32])),
+            log_id: LogId::from_bytes([2; 32]),
+            epoch: Epoch::genesis(NodeKey::from_seed(&[3; 32]).node_id()),
+            tip: EntryHash::from_bytes([4; 32]),
+        };
+        let first = Duration::from_millis(200);
+        let mut backoff = [first].into_iter();
+        assert_eq!(
+            next_copy_delay(&mut backoff, Some(writer), |_| panic!("early tip read")),
+            Some(first)
+        );
+        let mut attempted = writer;
+        for next in [5, 6] {
+            let advanced = EntryHash::from_bytes([next; 32]);
+            assert_eq!(
+                next_copy_delay(&mut backoff, Some(attempted), |_| Some(advanced)),
+                Some(MAX_COPY_DELAY)
+            );
+            attempted.tip = advanced;
+        }
+        assert_eq!(
+            next_copy_delay(&mut backoff, Some(attempted), |w| Some(w.tip)),
+            None
+        );
+        assert_eq!(next_copy_delay(&mut backoff, Some(writer), |_| None), None);
+        assert_eq!(
+            next_copy_delay(&mut backoff, None, |_| panic!("unpinned")),
+            None
+        );
+    }
 
     #[test]
     fn catalog_observes_a_recording_attached_before_the_wait_was_armed() {
