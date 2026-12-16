@@ -1,5 +1,7 @@
 package com.letta.mobile.data.transport.api
 
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.process.ProcessId
 
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
@@ -72,6 +74,18 @@ interface IChannelTransport {
         contentParts: JsonArray? = null,
         startNewConversation: Boolean = false,
     ): Boolean
+
+    /**
+     * Delivers plain text to an already-owned active turn without starting or replacing a turn.
+     * Null means this transport does not support steering; callers must decide whether normal
+     * submission is safe before attempting it.
+     */
+    suspend fun steerActiveTurn(
+        agentId: AgentId,
+        conversationId: ConversationId,
+        text: String,
+        otid: String,
+    ): ActiveTurnSteeringOutcome? = null
 
     /**
      * Stops [conversationId]'s active turn, and only that turn. Null when the conversation has no
@@ -160,6 +174,15 @@ interface IChannelTransport {
         toolCallId: String,
         timeoutMs: Long = ChannelTransportDefaults.DEFAULT_CRON_TIMEOUT_MS,
     ): ServerFrame.SubagentTodosResponse
+}
+
+sealed interface ActiveTurnSteeringOutcome {
+    /** The host confirmed the input belongs to the already active turn. */
+    data object Accepted : ActiveTurnSteeringOutcome
+    /** The host definitely did not accept the input; normal queueing remains safe. */
+    data object Rejected : ActiveTurnSteeringOutcome
+    /** Delivery cannot be proven either way; never replay this input automatically. */
+    data class Unknown(val reason: String) : ActiveTurnSteeringOutcome
 }
 
 interface RedialAwareChannelTransport {
