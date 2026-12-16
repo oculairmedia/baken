@@ -67,6 +67,7 @@ test("lcp-model-catalog keeps an upstream GPT-6.2 entry when a future bundle shi
   const result = evaluate(source, { [haiku.id]: haiku }, { [sol.id]: sol, [upstream.id]: upstream });
   assert.equal(result.openai[upstream.id]?.name, "Upstream Sol");
   assert.equal(result.openai[upstream.id]?.contextWindow, 999000);
+  assert.equal(result.openai["gpt-6.2-astra"].id, "gpt-6.2-astra");
 });
 
 test("lcp-model-catalog skips both sites when either anchor drifts or duplicates", () => {
