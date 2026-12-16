@@ -140,6 +140,9 @@ class ContractPersonaTest {
         }
     }
 
+    /** A receipt belongs to one server, including when a test opens two calls in succession. */
+    private class TestBackend(val routes: VoiceLiveRoutes, val received: CompletableDeferred<Unit>)
+
     /**
      * A contract plugin that answers `hello` with the PersonaPlex manifest ([edit]ed) and records every frame it reads. Before
      * answering the `hello` of its [connection]th socket (0: the manifest read that sizes the context, 1: the call's own open) it
@@ -148,7 +151,8 @@ class ContractPersonaTest {
     private fun contractBackend(
         edit: (String) -> String = { it },
         hold: suspend (connection: Int) -> Unit = {},
-    ): ActiveVoiceBackend {
+    ): TestBackend {
+        val received = CompletableDeferred<Unit>()
         val ack = edit(BackendFixtures.load("handshake-personaplex.json").frames.first { it.type == "hello.ack" }.frame!!.toString())
         val connections = AtomicInteger()
         val embedded = embeddedServer(ServerCIO, port = 0) {
@@ -159,9 +163,12 @@ class ContractPersonaTest {
                     for (frame in incoming) {
                         val text = (frame as? Frame.Text)?.readText() ?: continue
                         frames += text
-                        if (Json.parseToJsonElement(text).jsonObject["type"]?.jsonPrimitive?.content == "hello") {
-                            hold(connection)
-                            send(Frame.Text(ack))
+                        when (Json.parseToJsonElement(text).jsonObject["type"]?.jsonPrimitive?.content) {
+                            "hello" -> {
+                                hold(connection)
+                                send(Frame.Text(ack))
+                            }
+                            "session.open" -> received.complete(Unit)
                         }
                     }
                 }
@@ -170,23 +177,30 @@ class ContractPersonaTest {
         embedded.start(wait = false)
         servers += embedded
         val port = runBlocking { embedded.engine.resolvedConnectors().first().port }
-        return ActiveVoiceBackend(ContractBackendPlugin(BackendName("test"), "ws://127.0.0.1:$port/voice-backend/v1", client))
+        val backend = ActiveVoiceBackend(ContractBackendPlugin(BackendName("test"), "ws://127.0.0.1:$port/voice-backend/v1", client))
+        return TestBackend(VoiceLiveRoutes(backend, scope), received)
     }
 
     /** The adapter behind the shim: records the upgrade's context header and every text frame. */
-    private fun legacyUrl(): String {
+    private fun legacyBackend(): TestBackend {
+        val received = CompletableDeferred<Unit>()
         val embedded = embeddedServer(ServerCIO, port = 0) {
             install(ServerWebSockets)
             routing {
                 webSocket("/v1/realtime") {
                     headers += call.request.headers["X-Baken-Live-Context"]
-                    for (frame in incoming) if (frame is Frame.Text) frames += frame.readText()
+                    for (frame in incoming) {
+                        if (frame !is Frame.Text) continue
+                        frames += frame.readText()
+                        received.complete(Unit)
+                    }
                 }
             }
         }
         embedded.start(wait = false)
         servers += embedded
-        return "ws://127.0.0.1:${runBlocking { embedded.engine.resolvedConnectors().first().port }}/v1/realtime"
+        val port = runBlocking { embedded.engine.resolvedConnectors().first().port }
+        return TestBackend(VoiceLiveRoutes("ws://127.0.0.1:$port/v1/realtime", scope), received)
     }
 
     private class Outcome(val opened: Boolean, val refusals: List<String>)
@@ -196,7 +210,7 @@ class ContractPersonaTest {
      * the peer's authorization is withdrawn from the moment [revoked] is set.
      */
     private suspend fun liveCall(
-        routes: VoiceLiveRoutes,
+        backend: TestBackend,
         chat: Chat,
         capabilities: Set<String> = setOf(IrohPeerCapabilities.CHAT_READ, IrohPeerCapabilities.CHAT_SEND),
         revoked: AtomicBoolean = AtomicBoolean(),
@@ -210,7 +224,7 @@ class ContractPersonaTest {
                 VoiceSetupState(setup = StoredVoiceSetup("https://speech.example", grants = HostVoiceGrants(audioForTranscription = true))),
             ),
         )
-        routes.register(
+        backend.routes.register(
             router, devices, AtomicBoolean(), VoiceLiveAppServer(AppServerVoiceConversations(chat, memory = memory)),
             settings = { HostVoiceV2Settings(revision = VoiceSettingsRevision("initial")) }, grants = grants,
         )
@@ -229,8 +243,15 @@ class ContractPersonaTest {
         assertTrue(response.contains("\"success\":true"), response)
         beforeAttach()
         val refusals = mutableListOf<String>()
-        val call = withTimeout(WAIT_MS) { routes.openCurrent { refusals += it } }
-        return Outcome(call != null, refusals).also { call?.close() }
+        val call = withTimeout(WAIT_MS) { backend.routes.openCurrent { refusals += it } }
+            ?: return Outcome(false, refusals)
+        try {
+            // Opening can return with a queued send. Closing now would cancel it before the server reads it.
+            withTimeout(WAIT_MS) { backend.received.await() }
+            return Outcome(true, refusals)
+        } finally {
+            call.close()
+        }
     }
 
     /** Lets the preparation finish (it reads the chat twice), then withdraws the peer's authorization before the attach. */
@@ -240,10 +261,7 @@ class ContractPersonaTest {
         revoked.set(true)
     }
 
-    private suspend fun sessionOpen(): JsonObject {
-        withTimeout(WAIT_MS) { while (frames.none(::isSessionOpen)) delay(POLL_MS) }
-        return Json.parseToJsonElement(frames.first(::isSessionOpen)).jsonObject
-    }
+    private fun sessionOpen(): JsonObject = Json.parseToJsonElement(frames.first(::isSessionOpen)).jsonObject
 
     private fun isSessionOpen(frame: String) =
         Json.parseToJsonElement(frame).jsonObject["type"]?.jsonPrimitive?.content == "session.open"
@@ -265,7 +283,7 @@ class ContractPersonaTest {
 
     @Test
     fun aContractPluginIsToldWhoTheAgentIsAndWhatTheChatWasAbout() = runBlocking {
-        val outcome = liveCall(VoiceLiveRoutes(contractBackend(), scope), Chat(trip))
+        val outcome = liveCall(contractBackend(), Chat(trip))
         val open = sessionOpen()
         assertTrue(outcome.opened, "the call opens on a contract plugin: ${outcome.refusals}")
         assertEquals("Lester", open.getValue("agent").jsonObject.getValue("name").jsonPrimitive.content)
@@ -283,7 +301,7 @@ class ContractPersonaTest {
     @Test
     fun aPeerWithoutChatReadGetsTheIdentityAndNoTranscript() = runBlocking {
         val chat = Chat(trip)
-        val outcome = liveCall(VoiceLiveRoutes(contractBackend(), scope), chat, setOf(IrohPeerCapabilities.CHAT_SEND))
+        val outcome = liveCall(contractBackend(), chat, setOf(IrohPeerCapabilities.CHAT_SEND))
         val open = sessionOpen()
         assertTrue(outcome.opened, "${outcome.refusals}")
         assertEquals(0, chat.reads.get(), "the chat was never read")
@@ -293,7 +311,7 @@ class ContractPersonaTest {
 
     @Test
     fun aPreparationThatTimesOutStillOpensTheCallWithANeutralPersona() = runBlocking {
-        val outcome = liveCall(VoiceLiveRoutes(contractBackend(), scope), Chat(trip, readDelayMs = 5_000))
+        val outcome = liveCall(contractBackend(), Chat(trip, readDelayMs = 5_000))
         val open = sessionOpen()
         assertTrue(outcome.opened, "a late handoff never stops a call: ${outcome.refusals}")
         assertTrue(open.persona().isNotBlank() && "Lester" !in open.persona(), "a neutral persona: ${open.persona()}")
@@ -306,7 +324,7 @@ class ContractPersonaTest {
     fun aRevokedAuthorizationRefusesTheCallAsTheLegacyPathDoes() = runBlocking {
         val contractChat = Chat(trip)
         val contractRevoked = AtomicBoolean()
-        val contract = liveCall(VoiceLiveRoutes(contractBackend(), scope), contractChat, revoked = contractRevoked) {
+        val contract = liveCall(contractBackend(), contractChat, revoked = contractRevoked) {
             revokeAfterPreparation(contractChat, contractRevoked)
         }
         assertTrue(!contract.opened)
@@ -314,7 +332,7 @@ class ContractPersonaTest {
         assertTrue(frames.none { it.contains("session.open") }, "nothing may reach the plugin: $frames")
         val legacyChat = Chat(trip)
         val legacyRevoked = AtomicBoolean()
-        val legacy = liveCall(VoiceLiveRoutes(legacyUrl(), scope), legacyChat, revoked = legacyRevoked) {
+        val legacy = liveCall(legacyBackend(), legacyChat, revoked = legacyRevoked) {
             revokeAfterPreparation(legacyChat, legacyRevoked)
         }
         assertTrue(!legacy.opened)
@@ -325,7 +343,7 @@ class ContractPersonaTest {
     fun aChatThatLapsesDuringThePluginHandshakeIsNotSentButTheIdentityIs() = runBlocking {
         // The call's own handshake outlasts the chat's freshness window: the chat may no longer go out when session.open does.
         val backend = contractBackend(hold = { connection -> if (connection == 1) delay(CHAT_LAPSE_MS) })
-        val outcome = liveCall(VoiceLiveRoutes(backend, scope), Chat(trip))
+        val outcome = liveCall(backend, Chat(trip))
         val open = sessionOpen()
         assertTrue(outcome.opened, "an authorized peer's call still opens: ${outcome.refusals}")
         assertNull(open["context"], "no chat once its release lapsed before session.open was sent: ${open["context"]}")
@@ -337,7 +355,7 @@ class ContractPersonaTest {
     fun anAuthorizationRevokedDuringThePluginHandshakeRefusesTheCall() = runBlocking {
         val revoked = AtomicBoolean()
         val backend = contractBackend(hold = { connection -> if (connection == 1) revoked.set(true) })
-        val outcome = liveCall(VoiceLiveRoutes(backend, scope), Chat(trip), revoked = revoked)
+        val outcome = liveCall(backend, Chat(trip), revoked = revoked)
         assertTrue(!outcome.opened, "a revoked peer's call does not open")
         assertEquals(listOf(liveContextFailureFrame()), outcome.refusals, "the legacy path's refusal")
         delay(SETTLE_MS)
@@ -357,7 +375,7 @@ class ContractPersonaTest {
                 }
             },
         )
-        val outcome = liveCall(VoiceLiveRoutes(backend, scope), Chat(trip), revoked = revoked) {
+        val outcome = liveCall(backend, Chat(trip), revoked = revoked) {
             // The preparation is waiting on the manifest; the peer loses its authorization before the context is prepared.
             withTimeout(WAIT_MS) { reading.await() }
             revoked.set(true)
@@ -392,7 +410,7 @@ class ContractPersonaTest {
 
     @Test
     fun anAmphionLiveSizedCallCarriesTheChatSummaryAndRecentTurns() = runBlocking {
-        val outcome = liveCall(VoiceLiveRoutes(contractBackend(edit = ::amphionSized), scope), Chat(trip))
+        val outcome = liveCall(contractBackend(edit = ::amphionSized), Chat(trip))
         val open = sessionOpen()
         assertTrue(outcome.opened, "${outcome.refusals}")
         assertNotNull(open["context"], "an AmphionLive-sized manifest leaves room for the chat")
@@ -411,7 +429,7 @@ class ContractPersonaTest {
         val split = Chat(trip) { n ->
             if (n % 4 == 0) "ui-msg-3b5e6441-3dfc-440d-9a64-f4b77e5$n:assistant:1" else "ui-msg-6e0c1f2a-9f15-$n"
         }
-        val outcome = liveCall(VoiceLiveRoutes(contractBackend(edit = ::amphionSized), scope), split)
+        val outcome = liveCall(contractBackend(edit = ::amphionSized), split)
         val open = sessionOpen()
         assertTrue(outcome.opened, "${outcome.refusals}")
         assertNotNull(open["context"], "the chat's handoff is not dropped for the App Server's own row ids")
@@ -422,12 +440,12 @@ class ContractPersonaTest {
 
     @Test
     fun aSmallerManifestBudgetShrinksTheContext() = runBlocking {
-        liveCall(VoiceLiveRoutes(contractBackend(), scope), Chat(trip))
+        liveCall(contractBackend(), Chat(trip))
         val roomy = sessionOpen()
         frames.clear()
         val small = personaplex.context.maxTokens / 2
         val halved = contractBackend(edit = { it.replace("\"max_tokens\":${personaplex.context.maxTokens}", "\"max_tokens\":$small") })
-        liveCall(VoiceLiveRoutes(halved, scope), Chat(trip))
+        liveCall(halved, Chat(trip))
         val tight = sessionOpen()
         assertTrue(tight.turns().isNotEmpty(), "the smaller budget still quotes something")
         assertTrue(tight.estimated(personaplex.context.tokenizer) <= small, "within the smaller max_tokens ($small)")
@@ -462,7 +480,7 @@ class ContractPersonaTest {
                 "human" to "The user is Sam, who lives in Porto.",
             ),
         )
-        val outcome = liveCall(VoiceLiveRoutes(contractBackend(edit = ::amphionSized), scope), Chat(trip), memory = memory)
+        val outcome = liveCall(contractBackend(edit = ::amphionSized), Chat(trip), memory = memory)
         val open = sessionOpen()
         assertTrue(outcome.opened, "${outcome.refusals}")
         val persona = open.persona()
@@ -477,7 +495,7 @@ class ContractPersonaTest {
 
     @Test
     fun anAgentNamedWhoIAmBlockIsChosenAndAPersonaLongerThanItsShareIsTrimmedAndTheChatShrinks() = runBlocking {
-        val first = liveCall(VoiceLiveRoutes(contractBackend(edit = ::amphionSized), scope), Chat(longTrip))
+        val first = liveCall(contractBackend(edit = ::amphionSized), Chat(longTrip))
         assertTrue(first.opened, "${first.refusals}")
         val oneLine = sessionOpen()
         frames.clear()
@@ -487,7 +505,7 @@ class ContractPersonaTest {
                 "human" to "---\ndescription: Who I am talking to.\n---\nSam lives in Porto.",
             ),
         )
-        val outcome = liveCall(VoiceLiveRoutes(contractBackend(edit = ::amphionSized), scope), Chat(longTrip), memory = memory)
+        val outcome = liveCall(contractBackend(edit = ::amphionSized), Chat(longTrip), memory = memory)
         assertTrue(outcome.opened, "${outcome.refusals}")
         val open = sessionOpen()
         val persona = open.persona()
@@ -519,7 +537,7 @@ class ContractPersonaTest {
                 "human" to "The user is Sam, who lives in Porto.",
             ),
         )
-        val outcome = liveCall(VoiceLiveRoutes(contractBackend(edit = ::amphionSized), scope), Chat(longTrip), memory = memory)
+        val outcome = liveCall(contractBackend(edit = ::amphionSized), Chat(longTrip), memory = memory)
         assertTrue(outcome.opened, "${outcome.refusals}")
         val open = sessionOpen()
         val identity = "I'm Lester. I plan trips. If asked who I am, I say Lester."
@@ -537,9 +555,8 @@ class ContractPersonaTest {
     @Test
     fun theLegacyAdapterNeverSeesTheIdentityBlock() = runBlocking {
         val memory = memfs(mapOf("identity" to "I'm Lester, the identity block. I plan trips."))
-        val outcome = liveCall(VoiceLiveRoutes(legacyUrl(), scope), Chat(trip), memory = memory)
+        val outcome = liveCall(legacyBackend(), Chat(trip), memory = memory)
         assertTrue(outcome.opened, "${outcome.refusals}")
-        withTimeout(WAIT_MS) { while (frames.isEmpty()) delay(POLL_MS) }
         val preamble = Json.parseToJsonElement(frames.first()).jsonObject
         assertEquals("A dry-witted travel planner.", preamble.getValue("persona").jsonPrimitive.content)
         assertTrue(frames.none { "the identity block" in it }, "the identity block never reaches the legacy adapter: $frames")
@@ -548,7 +565,7 @@ class ContractPersonaTest {
     @Test
     fun withoutAPersonaBlockTheVoiceKeepsTodaysDescriptionLine() = runBlocking {
         val memory = memfs(mapOf("human" to "---\ndescription: Who I am talking to.\n---\nSam.", "notes" to "Trip notes."))
-        liveCall(VoiceLiveRoutes(contractBackend(edit = ::amphionSized), scope), Chat(trip), memory = memory)
+        liveCall(contractBackend(edit = ::amphionSized), Chat(trip), memory = memory)
         assertEquals(
             "You are Lester, speaking with the user by voice. A dry-witted travel planner. ${ContractPrompts.NO_INTRODUCTION}",
             sessionOpen().persona(),
@@ -558,9 +575,8 @@ class ContractPersonaTest {
     @Test
     fun theLegacyAdapterKeepsItsOneLinePersonaWhenTheAgentHasAPersonaBlock() = runBlocking {
         val memory = memfs(mapOf("persona" to "I'm Lester. A long first-person persona that the pinned prompt cannot take."))
-        val outcome = liveCall(VoiceLiveRoutes(legacyUrl(), scope), Chat(trip), memory = memory)
+        val outcome = liveCall(legacyBackend(), Chat(trip), memory = memory)
         assertTrue(outcome.opened, "${outcome.refusals}")
-        withTimeout(WAIT_MS) { while (frames.isEmpty()) delay(POLL_MS) }
         val preamble = Json.parseToJsonElement(frames.first()).jsonObject
         assertEquals("A dry-witted travel planner.", preamble.getValue("persona").jsonPrimitive.content)
         assertTrue(frames.none { "first-person persona" in it }, "the persona block never reaches the legacy adapter: $frames")
@@ -574,9 +590,8 @@ class ContractPersonaTest {
 
     @Test
     fun theLegacyAdapterStillGetsItsIdentityFromThePreambleAlone() = runBlocking {
-        val outcome = liveCall(VoiceLiveRoutes(legacyUrl(), scope), Chat(trip))
+        val outcome = liveCall(legacyBackend(), Chat(trip))
         assertTrue(outcome.opened, "${outcome.refusals}")
-        withTimeout(WAIT_MS) { while (frames.isEmpty()) delay(POLL_MS) }
         assertNotNull(headers.single(), "the binding header is on the upgrade")
         val preamble = Json.parseToJsonElement(frames.first()).jsonObject
         assertEquals("baken.live_context.v1", preamble.getValue("type").jsonPrimitive.content)
