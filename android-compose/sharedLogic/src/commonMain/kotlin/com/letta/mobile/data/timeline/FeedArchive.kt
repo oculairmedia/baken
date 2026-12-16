@@ -52,16 +52,12 @@ internal fun feedArchiveSource(
             TimelineRemoteOrder.NewestFirst, cursor, budget,
         )
         val page = transport.listConversationMessagePage(request)
-        check(page is TimelineRemotePageResult.Page && page.nextContinuation != cursor && page.nextContinuation !in visited) {
+        check(page is TimelineRemotePageResult.Page) { "Archive request did not return a page" }
+        check(page.nextContinuation != cursor && page.nextContinuation !in visited) {
             "Archive cursor did not advance"
         }
         val rows = project(page)
-        // Paging automatically appends through empty pages. Bound that work even when cursors advance.
-        if (rows.isEmpty() && page.nextContinuation != null && ++emptyPages >= MAX_EMPTY_ARCHIVE_PAGES) {
-            emptyPages = 0
-            error("No visible history in consecutive archive pages")
-        }
-        if (rows.isNotEmpty()) emptyPages = 0
+        checkProgress(rows, page.nextContinuation)
         visited.add(cursor)
         page.records.forEach { seen.add(it.identity.value) }
         LoadResult.Page(rows, prevKey = null, nextKey = page.nextContinuation)
@@ -71,6 +67,15 @@ internal fun feedArchiveSource(
         LoadResult.Error(failure)
     } catch (failure: IllegalStateException) {
         LoadResult.Error(failure)
+    }
+
+    // Paging automatically appends through empty pages. Bound that work even when cursors advance.
+    private fun checkProgress(rows: List<Row>, next: TimelineContinuation?) {
+        emptyPages = if (rows.isEmpty() && next != null) emptyPages + 1 else 0
+        if (emptyPages >= MAX_EMPTY_ARCHIVE_PAGES) {
+            emptyPages = 0
+            error("No visible history in consecutive archive pages")
+        }
     }
 
     private fun project(page: TimelineRemotePageResult.Page): List<Row> {
