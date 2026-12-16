@@ -13,7 +13,9 @@ data class TimelineSettledRecord(
     val body: ByteArray,
     val revision: Long,
     val pointer: TimelineBodyPointer? = null,
+    val deferredCorrections: Long = 0,
 ) {
+    val isReady: Boolean get() = !isPreview && deferredCorrections == 0L
     val isPreview: Boolean get() = pointer?.encodedBytes?.let { it > body.size } ?: false
 }
 

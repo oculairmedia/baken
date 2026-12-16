@@ -28,7 +28,8 @@ class TimelineLedgerPagingSource(
             ) return LoadResult.Invalid()
             LoadResult.Page(
                 data = page.metadata.rows.zip(page.bodies) { metadata, body ->
-                    TimelineSettledRecord(metadata.key, metadata.contentType, body, page.metadata.revision, metadata.body)
+                    TimelineSettledRecord(metadata.key, metadata.contentType, body, page.metadata.revision, metadata.body,
+                        page.deferredCorrections[metadata.key.identity] ?: 0L)
                 }.reversed(),
                 prevKey = page.metadata.newer,
                 nextKey = page.metadata.older,

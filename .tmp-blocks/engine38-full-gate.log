@@ -1,0 +1,868 @@
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by net.rubygrapefruit.platform.internal.NativeLibraryLoader in an unnamed module (file:/root/.gradle/wrapper/dists/gradle-9.6.1-bin/4ticwg1pgcbps2hj28r8so764/gradle-9.6.1/lib/native-platform-0.22-milestone-29.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.6.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Reusing configuration cache.
+> Task :sharedLogic:kmpPartiallyResolvedDependenciesChecker
+> Task :sharedLogic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:ids:kmpPartiallyResolvedDependenciesChecker
+> Task :core:ids:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:ids:downloadKotlinNativeDistribution UP-TO-DATE
+> Task :sharedLogic:downloadKotlinNativeDistribution UP-TO-DATE
+> Task :core:ids:exportCrossCompilationMetadataForHostNativeApiElements UP-TO-DATE
+> Task :core:runtime:kmpPartiallyResolvedDependenciesChecker
+> Task :core:runtime:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:runtime:downloadKotlinNativeDistribution UP-TO-DATE
+> Task :core:runtime:exportCrossCompilationMetadataForHostNativeApiElements UP-TO-DATE
+> Task :sharedLogic:hostNativeProcessResources NO-SOURCE
+> Task :core:ids:compileKotlinHostNative UP-TO-DATE
+> Task :core:ids:compileKotlinJvm UP-TO-DATE
+> Task :core:ids:compileJvmMainJava NO-SOURCE
+> Task :core:ids:jvmProcessResources NO-SOURCE
+> Task :core:ids:processJvmMainResources SKIPPED
+> Task :core:ids:jvmMainClasses UP-TO-DATE
+> Task :core:ids:jvmJar UP-TO-DATE
+> Task :core:runtime:compileKotlinJvm UP-TO-DATE
+> Task :core:runtime:compileJvmMainJava NO-SOURCE
+> Task :core:runtime:jvmProcessResources NO-SOURCE
+> Task :core:runtime:processJvmMainResources SKIPPED
+> Task :core:runtime:jvmMainClasses UP-TO-DATE
+> Task :core:runtime:jvmJar UP-TO-DATE
+> Task :core:runtime:compileKotlinHostNative UP-TO-DATE
+> Task :sharedLogic:compileKotlinHostNative UP-TO-DATE
+> Task :sharedLogic:hostNativeMainKlibrary UP-TO-DATE
+> Task :sharedLogic:compileKotlinJvm UP-TO-DATE
+> Task :sharedLogic:compileJvmMainJava NO-SOURCE
+> Task :sharedLogic:jvmProcessResources NO-SOURCE
+> Task :sharedLogic:processJvmMainResources SKIPPED
+> Task :sharedLogic:jvmMainClasses UP-TO-DATE
+> Task :sharedLogic:jvmJar UP-TO-DATE
+> Task :sharedLogic:compileTestKotlinJvm UP-TO-DATE
+> Task :sharedLogic:compileJvmTestJava NO-SOURCE
+> Task :sharedLogic:jvmTestProcessResources UP-TO-DATE
+> Task :sharedLogic:processJvmTestResources SKIPPED
+> Task :sharedLogic:jvmTestClasses UP-TO-DATE
+> Task :sharedLogic:koverFindJar UP-TO-DATE
+> Task :sharedLogic:compileTestKotlinHostNative
+> Task :sharedLogic:jvmTest
+
+> Task :sharedLogic:compileTestKotlinHostNative
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:152:55 Unnecessary non-null assertion (!!) on a non-null receiver of type 'RunActivityProjection'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:191:56 Unnecessary non-null assertion (!!) on a non-null receiver of type 'RunActivityProjection'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:216:56 Unnecessary non-null assertion (!!) on a non-null receiver of type 'RunActivityProjection'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:744:65 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:771:65 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:794:17 'when' is exhaustive so 'else' is redundant here.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:859:17 'when' is exhaustive so 'else' is redundant here.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/SkillToolRenderClassificationTest.kt:124:34 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ChatRenderItem.Single'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:581:47 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:582:32 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:583:32 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:598:44 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:625:43 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:822:69 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AgentMessageProvenance'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ToolTimelineProjectionTest.kt:173:42 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/runtime/SharedChatSessionResolverTest.kt:60:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/runtime/SubagentConversationGroupingTest.kt:75:31 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/AppServerControllerTest.kt:55:46 Unnecessary safe call on a non-null receiver of type 'JsonObject'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/AppServerControllerTest.kt:173:17 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/extras/CustomIrohMessagingToolTest.kt:255:40 Unnecessary non-null assertion (!!) on a non-null receiver of type 'JsonObject'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/extras/ExternalToolRegistrarTest.kt:16:13 Check for instance is always 'true'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:48:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:51:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:78:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:81:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:102:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:105:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:133:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:136:69 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:138:69 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:165:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:168:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:126:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:140:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:143:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:164:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:166:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:170:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:180:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:199:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:202:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:226:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:246:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:248:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:253:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:271:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:273:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:276:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:278:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:287:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:304:50 The corresponding parameter in the supertype 'ReconnectingClientListener' is named 'client'. This may cause problems when calling this function with named arguments.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:334:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:336:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:349:50 The corresponding parameter in the supertype 'ReconnectingClientListener' is named 'client'. This may cause problems when calling this function with named arguments.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:359:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:361:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/registry/RuntimeRegistryCoordinatorTest.kt:87:57 Unnecessary safe call on a non-null receiver of type 'CanonicalRuntime'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:54:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:55:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:99:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:100:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:123:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:124:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:89:20 Check for instance is always 'true'. This will become an error in language version 2.4. See https://youtrack.jetbrains.com/issue/KTLC-365.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:90:20 Check for instance is always 'true'. This will become an error in language version 2.4. See https://youtrack.jetbrains.com/issue/KTLC-365.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:272:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:274:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:278:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/runtime/AppServerTurnEngineConcurrentConversationsTest.kt:490:48 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/CronApiTest.kt:146:59 Unnecessary safe call on a non-null receiver of type 'ContentType'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleLibraryControllerTest.kt:336:40 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleLibraryControllerTest.kt:345:40 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleProjectionTest.kt:45:48 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleProjectionTest.kt:60:59 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleProjectionTest.kt:75:49 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineProcessorTest.kt:47:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineProcessorTest.kt:145:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineProcessorTest.kt:350:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineProcessorTest.kt:398:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineStateTransitionHandlerTest.kt:76:38 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineSyncModelsTest.kt:145:23 Redundant creation of Json format. Creating instances for each usage can be slow.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineSyncModelsTest.kt:152:23 Redundant creation of Json format. Creating instances for each usage can be slow.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineSyncModelsTest.kt:153:28 Redundant creation of Json format. Creating instances for each usage can be slow.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:62:43 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:63:65 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:144:57 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:145:61 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:170:55 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:188:33 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:203:33 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:216:64 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:217:68 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:355:51 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:477:60 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:519:54 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:520:54 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerCommandRetryClassTest.kt:43:37 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:34:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:71:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:77:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:97:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:112:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:128:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:132:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:138:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:158:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:239:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:242:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerTransportAdapterTest.kt:74:30 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerTransportAdapterTest.kt:120:46 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerTransportAdapterTest.kt:121:50 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerTransportAdapterTest.kt:138:49 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/PluggableTransportIntegrationTest.kt:53:39 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/PluggableTransportIntegrationTest.kt:91:28 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/PluggableTransportIntegrationTest.kt:98:27 No cast needed.
+
+> Task :sharedLogic:linkDebugTestHostNative
+> Task :core:ids:compileAndroidMain UP-TO-DATE
+> Task :core:ids:androidPreBuild UP-TO-DATE
+> Task :core:ids:preAndroidMainBuild UP-TO-DATE
+> Task :core:ids:bundleAndroidMainClassesToCompileJar UP-TO-DATE
+> Task :core:runtime:compileAndroidMain UP-TO-DATE
+> Task :core:runtime:androidPreBuild UP-TO-DATE
+> Task :core:runtime:preAndroidMainBuild UP-TO-DATE
+> Task :core:runtime:bundleAndroidMainClassesToCompileJar UP-TO-DATE
+> Task :sharedLogic:compileAndroidMain UP-TO-DATE
+> Task :sharedLogic:androidPreBuild UP-TO-DATE
+> Task :sharedLogic:preAndroidMainBuild UP-TO-DATE
+> Task :sharedLogic:bundleAndroidMainClassesToRuntimeJar UP-TO-DATE
+> Task :sharedLogic:androidJar UP-TO-DATE
+> Task :sharedLogic:bundleAndroidMainClassesToCompileJar UP-TO-DATE
+> Task :sharedLogic:compileAndroidHostTest
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:152:55 Unnecessary non-null assertion (!!) on a non-null receiver of type 'RunActivityProjection'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:191:56 Unnecessary non-null assertion (!!) on a non-null receiver of type 'RunActivityProjection'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:216:56 Unnecessary non-null assertion (!!) on a non-null receiver of type 'RunActivityProjection'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:744:65 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:771:65 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:794:17 'when' is exhaustive so 'else' is redundant here.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:859:17 'when' is exhaustive so 'else' is redundant here.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/SkillToolRenderClassificationTest.kt:124:34 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ChatRenderItem.Single'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:581:47 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:582:32 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:583:32 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:598:44 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:625:43 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:822:69 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AgentMessageProvenance'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ToolTimelineProjectionTest.kt:173:42 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/runtime/SharedChatSessionResolverTest.kt:60:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/runtime/SubagentConversationGroupingTest.kt:75:31 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/AppServerControllerTest.kt:55:46 Unnecessary safe call on a non-null receiver of type 'JsonObject'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/AppServerControllerTest.kt:173:17 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/extras/CustomIrohMessagingToolTest.kt:255:40 Unnecessary non-null assertion (!!) on a non-null receiver of type 'JsonObject'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/extras/ExternalToolRegistrarTest.kt:16:13 Check for instance is always 'true'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:48:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:51:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:78:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:81:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:102:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:105:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:133:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:136:69 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:138:69 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:165:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:168:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:126:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:140:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:143:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:164:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:166:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:170:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:180:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:199:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:202:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:226:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:246:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:248:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:253:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:271:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:273:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:276:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:278:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:287:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:304:50 The corresponding parameter in the supertype 'ReconnectingClientListener' is named 'client'. This may cause problems when calling this function with named arguments.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:334:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:336:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:349:50 The corresponding parameter in the supertype 'ReconnectingClientListener' is named 'client'. This may cause problems when calling this function with named arguments.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:359:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:361:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/registry/RuntimeRegistryCoordinatorTest.kt:87:57 Unnecessary safe call on a non-null receiver of type 'CanonicalRuntime'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:54:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:55:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:99:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:100:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:123:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:124:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:89:20 Check for instance is always 'true'. This will become an error in language version 2.4. See https://youtrack.jetbrains.com/issue/KTLC-365.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:90:20 Check for instance is always 'true'. This will become an error in language version 2.4. See https://youtrack.jetbrains.com/issue/KTLC-365.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:272:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:274:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:278:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/runtime/AppServerTurnEngineConcurrentConversationsTest.kt:490:48 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/CronApiTest.kt:146:59 Unnecessary safe call on a non-null receiver of type 'ContentType'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleLibraryControllerTest.kt:336:40 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleLibraryControllerTest.kt:345:40 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleProjectionTest.kt:45:48 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleProjectionTest.kt:60:59 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleProjectionTest.kt:75:49 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineProcessorTest.kt:47:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineProcessorTest.kt:145:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineProcessorTest.kt:350:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineProcessorTest.kt:398:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineStateTransitionHandlerTest.kt:76:38 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineSyncModelsTest.kt:145:23 Redundant creation of Json format. Creating instances for each usage can be slow.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineSyncModelsTest.kt:152:23 Redundant creation of Json format. Creating instances for each usage can be slow.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineSyncModelsTest.kt:153:28 Redundant creation of Json format. Creating instances for each usage can be slow.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:62:43 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:63:65 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:144:57 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:145:61 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:170:55 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:188:33 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:203:33 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:216:64 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:217:68 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:355:51 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:477:60 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:519:54 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:520:54 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerCommandRetryClassTest.kt:43:37 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:34:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:71:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:77:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:97:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:112:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:128:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:132:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:138:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:158:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:239:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:242:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerTransportAdapterTest.kt:74:30 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerTransportAdapterTest.kt:120:46 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerTransportAdapterTest.kt:121:50 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerTransportAdapterTest.kt:138:49 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/PluggableTransportIntegrationTest.kt:53:39 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/PluggableTransportIntegrationTest.kt:91:28 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/PluggableTransportIntegrationTest.kt:98:27 No cast needed.
+
+> Task :sharedLogic:preAndroidHostTestBuild UP-TO-DATE
+> Task :sharedLogic:processAndroidHostTestJavaRes UP-TO-DATE
+> Task :sharedLogic:processAndroidMainJavaRes UP-TO-DATE
+> Task :core:ids:bundleAndroidMainClassesToRuntimeJar UP-TO-DATE
+> Task :core:ids:processAndroidMainJavaRes UP-TO-DATE
+> Task :core:runtime:bundleAndroidMainClassesToRuntimeJar UP-TO-DATE
+> Task :core:runtime:processAndroidMainJavaRes UP-TO-DATE
+> Task :sharedLogic:testAndroidHostTest
+> Task :sharedLogic:testAndroidHostTest FAILED
+> Task :kotlinWasmKotlinNpmCachesSetup
+> Task :kotlinWasmNodeJsSetup UP-TO-DATE
+> Task :kotlinWasmRestoreYarnLock UP-TO-DATE
+> Task :kotlinWasmYarnSetup UP-TO-DATE
+> Task :core:ids:wasmJsPackageJson UP-TO-DATE
+> Task :core:runtime:wasmJsPackageJson UP-TO-DATE
+> Task :sharedLogic:wasmJsPackageJson UP-TO-DATE
+> Task :sharedLogic:wasmJsTestPackageJson UP-TO-DATE
+> Task :web:wasmJsPackageJson UP-TO-DATE
+> Task :web:wasmJsTestPackageJson UP-TO-DATE
+> Task :core:ids:wasmJsTestPackageJson UP-TO-DATE
+> Task :core:runtime:wasmJsTestPackageJson UP-TO-DATE
+> Task :sharedLogic:wasmJsPublicPackageJson UP-TO-DATE
+> Task :sharedLogic:wasmJsTestPublicPackageJson UP-TO-DATE
+> Task :web:wasmJsPublicPackageJson UP-TO-DATE
+> Task :web:wasmJsTestPublicPackageJson UP-TO-DATE
+> Task :core:ids:wasmJsPublicPackageJson UP-TO-DATE
+> Task :core:ids:wasmJsTestPublicPackageJson UP-TO-DATE
+> Task :core:runtime:wasmJsPublicPackageJson UP-TO-DATE
+> Task :core:runtime:wasmJsTestPublicPackageJson UP-TO-DATE
+> Task :kotlinWasmPackageJsonUmbrella UP-TO-DATE
+> Task :wasmRootPackageJson UP-TO-DATE
+> Task :kotlinWasmNpmInstall UP-TO-DATE
+> Task :kotlinWasmStoreYarnLock UP-TO-DATE
+> Task :kotlinWasmToolingSetup UP-TO-DATE
+> Task :core:ids:compileKotlinWasmJs UP-TO-DATE
+> Task :core:runtime:compileKotlinWasmJs UP-TO-DATE
+> Task :sharedLogic:compileKotlinWasmJs UP-TO-DATE
+> Task :sharedLogic:wasmJsProcessResources NO-SOURCE
+> Task :sharedLogic:wasmJsMainClasses UP-TO-DATE
+> Task :sharedLogic:compileTestKotlinWasmJs
+> Task :sharedLogic:hostNativeTest
+> Task :sharedLogic:kotlinWasmNodeJsSetup UP-TO-DATE
+> Task :sharedLogic:wasmJsTestProcessResources UP-TO-DATE
+> Task :desktop:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :desktop:convertXmlValueResourcesForMain NO-SOURCE
+> Task :desktop:copyNonXmlValueResourcesForMain NO-SOURCE
+> Task :desktop:prepareComposeResourcesTaskForMain NO-SOURCE
+> Task :desktop:generateResourceAccessorsForMain SKIPPED
+> Task :desktop:generateActualResourceCollectorsForMain SKIPPED
+> Task :desktop:generateComposeResClass SKIPPED
+> Task :desktop:generateKotzillaBuildId UP-TO-DATE
+> Task :desktop:generateKotzillaConfig UP-TO-DATE
+> Task :desktop:kotzillaCompilerPluginWiredMarker UP-TO-DATE
+> Task :sharedUI:kmpPartiallyResolvedDependenciesChecker
+> Task :sharedUI:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :sharedUI:convertXmlValueResourcesForCommonMain NO-SOURCE
+> Task :sharedUI:copyNonXmlValueResourcesForCommonMain NO-SOURCE
+> Task :sharedUI:prepareComposeResourcesTaskForCommonMain NO-SOURCE
+> Task :sharedUI:generateResourceAccessorsForCommonMain SKIPPED
+> Task :sharedUI:convertXmlValueResourcesForJvmMain NO-SOURCE
+> Task :sharedUI:copyNonXmlValueResourcesForJvmMain NO-SOURCE
+> Task :sharedUI:prepareComposeResourcesTaskForJvmMain NO-SOURCE
+> Task :sharedUI:generateResourceAccessorsForJvmMain SKIPPED
+> Task :sharedUI:generateActualResourceCollectorsForJvmMain SKIPPED
+> Task :sharedUI:generateComposeResClass SKIPPED
+> Task :sharedUI:generateExpectResourceCollectorsForCommonMain SKIPPED
+> Task :sharedUI:compileKotlinJvm UP-TO-DATE
+> Task :sharedUI:compileJvmMainJava NO-SOURCE
+> Task :sharedUI:assembleJvmMainResources UP-TO-DATE
+> Task :sharedUI:jvmProcessResources UP-TO-DATE
+> Task :sharedUI:processJvmMainResources SKIPPED
+> Task :sharedUI:jvmMainClasses UP-TO-DATE
+> Task :sharedUI:jvmJar UP-TO-DATE
+> Task :avatar:asset-pipeline:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :avatar:catalog:kmpPartiallyResolvedDependenciesChecker
+> Task :avatar:catalog:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :avatar:core:kmpPartiallyResolvedDependenciesChecker
+> Task :avatar:core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :avatar:core:compileKotlinJvm UP-TO-DATE
+> Task :avatar:core:compileJvmMainJava NO-SOURCE
+> Task :avatar:core:jvmProcessResources NO-SOURCE
+> Task :avatar:core:processJvmMainResources SKIPPED
+> Task :avatar:core:jvmMainClasses UP-TO-DATE
+> Task :avatar:core:jvmJar UP-TO-DATE
+> Task :avatar:catalog:compileKotlinJvm UP-TO-DATE
+> Task :avatar:catalog:compileJvmMainJava NO-SOURCE
+> Task :avatar:catalog:jvmProcessResources NO-SOURCE
+> Task :avatar:catalog:processJvmMainResources SKIPPED
+> Task :avatar:catalog:jvmMainClasses UP-TO-DATE
+> Task :avatar:catalog:jvmJar UP-TO-DATE
+> Task :avatar:asset-pipeline:compileKotlin UP-TO-DATE
+> Task :avatar:asset-pipeline:compileJava NO-SOURCE
+> Task :avatar:asset-pipeline:processResources NO-SOURCE
+> Task :avatar:asset-pipeline:classes UP-TO-DATE
+> Task :avatar:asset-pipeline:jar UP-TO-DATE
+> Task :avatar:renderer-web:kmpPartiallyResolvedDependenciesChecker
+> Task :avatar:renderer-web:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :avatar:renderer-web:compileKotlinJvm UP-TO-DATE
+> Task :avatar:renderer-web:compileJvmMainJava NO-SOURCE
+> Task :avatar:renderer-web:jvmProcessResources UP-TO-DATE
+> Task :avatar:renderer-web:processJvmMainResources SKIPPED
+> Task :avatar:renderer-web:jvmMainClasses UP-TO-DATE
+> Task :avatar:renderer-web:jvmJar UP-TO-DATE
+> Task :desktop:compileKotlin UP-TO-DATE
+> Task :desktop:compileJava UP-TO-DATE
+> Task :desktop:assembleMainResources UP-TO-DATE
+> Task :desktop:convertXmlValueResourcesForTest NO-SOURCE
+> Task :desktop:copyNonXmlValueResourcesForTest NO-SOURCE
+> Task :desktop:prepareComposeResourcesTaskForTest NO-SOURCE
+> Task :desktop:assembleTestResources UP-TO-DATE
+
+> Task :desktop:kotzillaBuildReport
+[Kotzilla] API key not found for build report — skipping.
+
+> Task :desktop:generateAppProperties UP-TO-DATE
+> Task :desktop:buildDesktopMermaidNative UP-TO-DATE
+> Task :desktop:stageDesktopMermaidNative UP-TO-DATE
+> Task :desktop:processResources UP-TO-DATE
+> Task :desktop:classes UP-TO-DATE
+> Task :desktop:jar UP-TO-DATE
+> Task :desktop:generateResourceAccessorsForTest SKIPPED
+> Task :desktop:compileTestKotlin UP-TO-DATE
+> Task :desktop:compileTestJava NO-SOURCE
+> Task :desktop:processTestResources UP-TO-DATE
+> Task :desktop:testClasses UP-TO-DATE
+
+> Task :sharedLogic:compileTestKotlinWasmJs
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:152:55 Unnecessary non-null assertion (!!) on a non-null receiver of type 'RunActivityProjection'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:191:56 Unnecessary non-null assertion (!!) on a non-null receiver of type 'RunActivityProjection'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:216:56 Unnecessary non-null assertion (!!) on a non-null receiver of type 'RunActivityProjection'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:744:65 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:771:65 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:794:17 'when' is exhaustive so 'else' is redundant here.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ChatRenderModelBuilderTest.kt:859:17 'when' is exhaustive so 'else' is redundant here.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/SkillToolRenderClassificationTest.kt:124:34 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ChatRenderItem.Single'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:581:47 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:582:32 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:583:32 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:598:44 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:625:43 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/TimelineEventToUiMessageTest.kt:822:69 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AgentMessageProvenance'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/projection/ToolTimelineProjectionTest.kt:173:42 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/runtime/SharedChatSessionResolverTest.kt:60:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/chat/runtime/SubagentConversationGroupingTest.kt:75:31 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/AppServerControllerTest.kt:55:46 Unnecessary safe call on a non-null receiver of type 'JsonObject'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/AppServerControllerTest.kt:173:17 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/extras/CustomIrohMessagingToolTest.kt:255:40 Unnecessary non-null assertion (!!) on a non-null receiver of type 'JsonObject'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/extras/ExternalToolRegistrarTest.kt:16:13 Check for instance is always 'true'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:48:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:51:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:78:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:81:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:102:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:105:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:133:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:136:69 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:138:69 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:165:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/AppServerReconnectSupervisorTest.kt:168:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:126:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:140:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:143:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:164:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:166:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:170:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:180:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:199:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:202:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:226:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:246:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:248:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:253:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:271:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:273:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:276:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:278:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:287:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:304:50 The corresponding parameter in the supertype 'ReconnectingClientListener' is named 'client'. This may cause problems when calling this function with named arguments.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:334:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:336:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:349:50 The corresponding parameter in the supertype 'ReconnectingClientListener' is named 'client'. This may cause problems when calling this function with named arguments.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:359:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/reconnect/ReconnectingAppServerClientTest.kt:361:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/controller/registry/RuntimeRegistryCoordinatorTest.kt:87:57 Unnecessary safe call on a non-null receiver of type 'CanonicalRuntime'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:54:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:55:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:99:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:100:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:123:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/model/SubagentEntrySerializationCommonTest.kt:124:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'SubagentTodoProgressWire'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:89:20 Check for instance is always 'true'. This will become an error in language version 2.4. See https://youtrack.jetbrains.com/issue/KTLC-365.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:90:20 Check for instance is always 'true'. This will become an error in language version 2.4. See https://youtrack.jetbrains.com/issue/KTLC-365.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:272:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:274:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/RosterNameTelemetryTest.kt:278:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/runtime/AppServerTurnEngineConcurrentConversationsTest.kt:490:48 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/CronApiTest.kt:146:59 Unnecessary safe call on a non-null receiver of type 'ContentType'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleLibraryControllerTest.kt:336:40 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleLibraryControllerTest.kt:345:40 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleProjectionTest.kt:45:48 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleProjectionTest.kt:60:59 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/schedules/ScheduleProjectionTest.kt:75:49 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineProcessorTest.kt:47:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineProcessorTest.kt:145:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineProcessorTest.kt:350:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineProcessorTest.kt:398:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineStateTransitionHandlerTest.kt:76:38 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineSyncModelsTest.kt:145:23 Redundant creation of Json format. Creating instances for each usage can be slow.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineSyncModelsTest.kt:152:23 Redundant creation of Json format. Creating instances for each usage can be slow.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/TimelineSyncModelsTest.kt:153:28 Redundant creation of Json format. Creating instances for each usage can be slow.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:62:43 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:63:65 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:144:57 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:145:61 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:170:55 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:188:33 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:203:33 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:216:64 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:217:68 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:355:51 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:477:60 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:519:54 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/timeline/ToolTimelineContractTest.kt:520:54 Unnecessary non-null assertion (!!) on a non-null receiver of type 'List<UiToolCall>'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerCommandRetryClassTest.kt:43:37 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:34:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:71:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:77:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:97:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:112:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:128:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:132:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:138:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:158:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:239:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerRequestRegistryTest.kt:242:9 This declaration needs opt-in. Its usage should be marked with '@kotlinx.coroutines.ExperimentalCoroutinesApi' or '@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)'
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerTransportAdapterTest.kt:74:30 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerTransportAdapterTest.kt:120:46 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerTransportAdapterTest.kt:121:50 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/AppServerTransportAdapterTest.kt:138:49 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/PluggableTransportIntegrationTest.kt:53:39 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/PluggableTransportIntegrationTest.kt:91:28 No cast needed.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/transport/appserver/PluggableTransportIntegrationTest.kt:98:27 No cast needed.
+
+> Task :sharedLogic:wasmJsTestClasses
+> Task :desktop:test
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preRootDebugBuild UP-TO-DATE
+> Task :app:generateRootDebugBuildConfig UP-TO-DATE
+> Task :app:generateRootDebugResValues UP-TO-DATE
+> Task :app:generateRootDebugResources UP-TO-DATE
+> Task :app:prepareLibraryDefinitionsRootDebug UP-TO-DATE
+> Task :app:packageRootDebugResources UP-TO-DATE
+> Task :designsystem:preBuild UP-TO-DATE
+> Task :designsystem:preDebugBuild UP-TO-DATE
+> Task :designsystem:processDebugNavigationResources UP-TO-DATE
+> Task :feature-chat:preBuild UP-TO-DATE
+> Task :feature-chat:preDebugBuild UP-TO-DATE
+> Task :feature-chat:processDebugNavigationResources UP-TO-DATE
+> Task :feature-editagent:preBuild UP-TO-DATE
+> Task :feature-editagent:preDebugBuild UP-TO-DATE
+> Task :feature-editagent:processDebugNavigationResources UP-TO-DATE
+> Task :sharedLogic:generateAndroidMainEmptyResourceFiles UP-TO-DATE
+> Task :sharedUI:androidPreBuild UP-TO-DATE
+> Task :sharedUI:preAndroidMainBuild UP-TO-DATE
+> Task :sharedUI:generateAndroidMainEmptyResourceFiles UP-TO-DATE
+> Task :core:android-data:preBuild UP-TO-DATE
+> Task :core:android-data:preDebugBuild UP-TO-DATE
+> Task :core:android-data:processDebugNavigationResources UP-TO-DATE
+> Task :core:ids:generateAndroidMainEmptyResourceFiles UP-TO-DATE
+> Task :core:runtime:generateAndroidMainEmptyResourceFiles UP-TO-DATE
+> Task :sharedLogic:compileTestDevelopmentExecutableKotlinWasmJs
+> Task :app:processRootDebugNavigationResources UP-TO-DATE
+> Task :app:parseRootDebugLocalResources UP-TO-DATE
+> Task :app:generateRootDebugRFile UP-TO-DATE
+> Task :app:prepareKspRootDebugKotlinOutputDirs UP-TO-DATE
+> Task :designsystem:generateDebugResources UP-TO-DATE
+> Task :designsystem:packageDebugResources UP-TO-DATE
+> Task :designsystem:parseDebugLocalResources UP-TO-DATE
+> Task :designsystem:generateDebugRFile UP-TO-DATE
+> Task :sharedUI:convertXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :sharedUI:copyNonXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :sharedUI:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
+> Task :sharedUI:generateResourceAccessorsForAndroidMain SKIPPED
+> Task :sharedUI:generateActualResourceCollectorsForAndroidMain SKIPPED
+> Task :sharedUI:compileAndroidMain
+> Task :sharedUI:bundleAndroidMainClassesToCompileJar UP-TO-DATE
+> Task :core:android-data:generateDebugResources UP-TO-DATE
+> Task :core:android-data:packageDebugResources UP-TO-DATE
+> Task :core:android-data:parseDebugLocalResources UP-TO-DATE
+> Task :core:android-data:generateDebugRFile UP-TO-DATE
+> Task :core:android-data:generateDebugBuildConfig UP-TO-DATE
+> Task :core:android-data:prepareKspDebugKotlinOutputDirs UP-TO-DATE
+> Task :sharedLogic:wasmJsTestTestDevelopmentExecutableCompileSync
+
+> Task :core:android-data:kspDebugKotlin
+> Task :core:android-data:compileDebugKotlin
+> Task :core:android-data:javaPreCompileDebug UP-TO-DATE
+> Task :core:android-data:compileDebugJavaWithJavac UP-TO-DATE
+> Task :core:android-data:transformDebugClassesWithAsm
+> Task :core:android-data:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :designsystem:compileDebugKotlin
+> Task :designsystem:javaPreCompileDebug UP-TO-DATE
+> Task :designsystem:compileDebugJavaWithJavac NO-SOURCE
+> Task :designsystem:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :feature-chat:generateDebugResources UP-TO-DATE
+> Task :feature-chat:packageDebugResources UP-TO-DATE
+> Task :feature-chat:parseDebugLocalResources UP-TO-DATE
+> Task :feature-chat:generateDebugRFile UP-TO-DATE
+> Task :designsystem:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :feature-chat:prepareKspDebugKotlinOutputDirs
+> Task :sharedLogic:wasmJsBrowserTest
+
+Critical dependency: the request of a dependency is an expression
+
+> Task :feature-chat:kspDebugKotlin
+> Task :sharedLogic:wasmJsTest
+> Task :feature-chat:javaPreCompileDebug FROM-CACHE
+> Task :sharedUI:bundleAndroidMainClassesToRuntimeJar
+> Task :core:android-data:bundleLibRuntimeToJarDebug
+> Task :feature-editagent:generateDebugResources FROM-CACHE
+> Task :feature-editagent:packageDebugResources FROM-CACHE
+> Task :feature-editagent:parseDebugLocalResources FROM-CACHE
+> Task :feature-editagent:generateDebugRFile FROM-CACHE
+> Task :feature-editagent:prepareKspDebugKotlinOutputDirs
+> Task :feature-chat:compileDebugKotlin
+> Task :feature-editagent:kspDebugKotlin
+
+> Task :feature-editagent:compileDebugKotlin
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-editagent/src/main/java/com/letta/mobile/feature/editagent/EditAgentAgentLoader.kt:66:37 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-editagent/src/main/java/com/letta/mobile/feature/editagent/EditAgentConfigSections.kt:502:29 'typealias MenuAnchorType = ExposedDropdownMenuAnchorType' is deprecated. Renamed to ExposedDropdownMenuAnchorType.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-editagent/src/main/java/com/letta/mobile/feature/editagent/EditAgentConfigSections.kt:681:29 'typealias MenuAnchorType = ExposedDropdownMenuAnchorType' is deprecated. Renamed to ExposedDropdownMenuAnchorType.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-editagent/src/main/java/com/letta/mobile/feature/editagent/EditAgentPickerDialogs.kt:213:89 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-editagent/src/main/java/com/letta/mobile/feature/editagent/EditAgentPickerDialogs.kt:215:62 Unnecessary safe call on a non-null receiver of type 'String'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-editagent/src/main/java/com/letta/mobile/feature/editagent/EditAgentScreen.kt:64:21 'fun <reified VM : ViewModel> hiltViewModel(viewModelStoreOwner: ViewModelStoreOwner = ..., key: String? = ...): VM' is deprecated. Moved to package: androidx.hilt.lifecycle.viewmodel.compose.
+
+> Task :feature-chat:compileDebugKotlin
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/coordination/AdminChatA2uiCoordinator.kt:173:22 'fun put(key: String, value: Int): PersistentMap<String, Int>' is deprecated. Use putting() instead. For more details, read the documentation for this function.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/coordination/ChatHydrationTrace.kt:21:27 Non-public primary constructor is exposed via the generated 'copy()' method of the 'data' class.
+
+The generated 'copy()' will change its visibility in future releases.
+
+To suppress the warning do one of the following:
+- Annotate the data class with the '@ConsistentCopyVisibility' annotation.
+- Use the '-Xconsistent-data-class-copy-visibility' compiler flag.
+- Annotate the data class with the '@ExposedCopyVisibility' annotation 
+  (Discouraged, but can be used to keep binary compatibility).
+
+To learn more, see the documentation of the '@ConsistentCopyVisibility' and '@ExposedCopyVisibility' annotations.
+
+This will become an error in language version 2.5. See https://youtrack.jetbrains.com/issue/KT-11914.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/render/ToolOutputRenderer.kt:157:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/AgentScaffold.kt:70:21 'fun <reified VM : ViewModel> hiltViewModel(viewModelStoreOwner: ViewModelStoreOwner = ..., key: String? = ...): VM' is deprecated. Moved to package: androidx.hilt.lifecycle.viewmodel.compose.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/AgentScaffoldBodySections.kt:59:26 'val LocalLifecycleOwner: ProvidableCompositionLocal<LifecycleOwner>' is deprecated. Moved to lifecycle-runtime-compose library in androidx.lifecycle.compose package.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/AgentScaffoldBodyState.kt:72:12 'fun <reified VM : ViewModel> hiltViewModel(viewModelStoreOwner: ViewModelStoreOwner = ..., key: String? = ...): VM' is deprecated. Moved to package: androidx.hilt.lifecycle.viewmodel.compose.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/AgentScaffoldDrawer.kt:324:37 'typealias MenuAnchorType = ExposedDropdownMenuAnchorType' is deprecated. Renamed to ExposedDropdownMenuAnchorType.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/AgentScaffoldPickers.kt:97:46 'fun <reified VM : ViewModel> hiltViewModel(viewModelStoreOwner: ViewModelStoreOwner = ..., key: String? = ...): VM' is deprecated. Moved to package: androidx.hilt.lifecycle.viewmodel.compose.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/AgentScaffoldPickers.kt:105:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/AgentScaffoldPickers.kt:284:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/AgentScaffoldPickers.kt:746:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/ChatComposer.kt:268:59 'fun <reified VM : ViewModel> hiltViewModel(viewModelStoreOwner: ViewModelStoreOwner = ..., key: String? = ...): VM' is deprecated. Moved to package: androidx.hilt.lifecycle.viewmodel.compose.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/ChatComposerAttach.kt:60:79 Unnecessary safe call on a non-null receiver of type 'PlatformFile'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/ChatScreen.kt:34:37 'fun <reified VM : ViewModel> hiltViewModel(viewModelStoreOwner: ViewModelStoreOwner = ..., key: String? = ...): VM' is deprecated. Moved to package: androidx.hilt.lifecycle.viewmodel.compose.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/ChatScreenLayout.kt:561:13 'fun <reified VM : ViewModel> hiltViewModel(viewModelStoreOwner: ViewModelStoreOwner = ..., key: String? = ...): VM' is deprecated. Moved to package: androidx.hilt.lifecycle.viewmodel.compose.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/subagent/SubagentTodoSheet.kt:190:22 'fun rememberModalBottomSheetState(skipPartiallyExpanded: Boolean = ..., confirmValueChange: (SheetValue) -> Boolean = ...): SheetState' is deprecated. Use rememberBottomSheetState with Hidden initial value.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/util/PlatformFileExtensions.kt:11:9 'when' is exhaustive so 'else' is redundant here.
+
+> Task :feature-editagent:javaPreCompileDebug FROM-CACHE
+> Task :feature-editagent:compileDebugJavaWithJavac
+> Task :feature-chat:compileDebugJavaWithJavac
+> Task :feature-editagent:transformDebugClassesWithAsm
+> Task :feature-editagent:bundleLibCompileToJarDebug
+> Task :app:javaPreCompileRootDebug FROM-CACHE
+> Task :feature-editagent:bundleLibRuntimeToJarDebug
+> Task :feature-chat:transformDebugClassesWithAsm
+> Task :feature-chat:bundleLibCompileToJarDebug
+> Task :feature-chat:bundleLibRuntimeToJarDebug
+> Task :designsystem:writeDebugAarMetadata
+> Task :feature-chat:writeDebugAarMetadata
+> Task :feature-editagent:writeDebugAarMetadata
+> Task :sharedLogic:writeAndroidMainAarMetadata
+> Task :sharedUI:writeAndroidMainAarMetadata
+> Task :core:android-data:writeDebugAarMetadata
+> Task :core:ids:writeAndroidMainAarMetadata
+> Task :core:runtime:writeAndroidMainAarMetadata
+> Task :app:checkRootDebugAarMetadata
+> Task :app:mapRootDebugSourceSetPaths
+> Task :app:compileRootDebugNavigationResources FROM-CACHE
+> Task :app:mergeRootDebugResources FROM-CACHE
+> Task :app:createRootDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksRootDebug FROM-CACHE
+> Task :designsystem:extractDeepLinksDebug FROM-CACHE
+> Task :designsystem:processDebugManifest FROM-CACHE
+> Task :feature-chat:extractDeepLinksDebug FROM-CACHE
+> Task :feature-chat:processDebugManifest FROM-CACHE
+> Task :feature-editagent:extractDeepLinksDebug FROM-CACHE
+> Task :feature-editagent:processDebugManifest FROM-CACHE
+> Task :sharedLogic:processAndroidMainManifest
+> Task :sharedUI:processAndroidMainManifest
+> Task :core:android-data:extractDeepLinksDebug FROM-CACHE
+> Task :core:android-data:processDebugManifest FROM-CACHE
+> Task :core:ids:processAndroidMainManifest
+> Task :core:runtime:processAndroidMainManifest
+> Task :app:processRootDebugMainManifest
+> Task :app:rootDebugSentryGenerateIntegrationListTask
+> Task :app:processRootDebugManifest
+> Task :app:processRootDebugManifestForPackage
+> Task :designsystem:mapDebugSourceSetPaths
+> Task :designsystem:compileDebugLibraryResources FROM-CACHE
+> Task :feature-chat:mapDebugSourceSetPaths
+> Task :feature-chat:compileDebugLibraryResources FROM-CACHE
+> Task :feature-editagent:mapDebugSourceSetPaths
+> Task :feature-editagent:compileDebugLibraryResources FROM-CACHE
+> Task :core:android-data:mapDebugSourceSetPaths
+> Task :core:android-data:compileDebugLibraryResources FROM-CACHE
+> Task :app:kspRootDebugKotlin
+> Task :app:processRootDebugResources
+> Task :app:compileRootDebugKotlin
+> Task :app:collectExternalRootDebugDependenciesForSentry FROM-CACHE
+> Task :app:generateRootDebugAssets UP-TO-DATE
+> Task :designsystem:generateDebugAssets UP-TO-DATE
+> Task :designsystem:mergeDebugAssets
+> Task :feature-chat:generateDebugAssets UP-TO-DATE
+> Task :feature-chat:mergeDebugAssets
+> Task :feature-editagent:generateDebugAssets UP-TO-DATE
+> Task :feature-editagent:mergeDebugAssets
+> Task :core:android-data:generateDebugAssets UP-TO-DATE
+> Task :core:android-data:mergeDebugAssets
+> Task :app:mergeRootDebugAssets
+> Task :app:injectSentryDebugMetaPropertiesIntoAssetsRootDebug FROM-CACHE
+> Task :app:preRootDebugUnitTestBuild UP-TO-DATE
+> Task :app:packageRootDebugUnitTestForUnitTest
+> Task :core:testutil:preBuild UP-TO-DATE
+> Task :core:testutil:preDebugBuild UP-TO-DATE
+> Task :core:testutil:extractDeepLinksDebug FROM-CACHE
+> Task :core:testutil:processDebugManifest FROM-CACHE
+> Task :app:mergeRootDebugUnitTestManifest
+> Task :app:processRootDebugUnitTestManifest
+> Task :app:generateRootDebugUnitTestConfig
+> Task :app:koverFindJar
+> Task :app:prepareKspRootDebugUnitTestKotlinOutputDirs
+> Task :core:testutil:generateDebugResources FROM-CACHE
+> Task :core:testutil:packageDebugResources FROM-CACHE
+> Task :core:testutil:processDebugNavigationResources FROM-CACHE
+> Task :core:testutil:parseDebugLocalResources FROM-CACHE
+> Task :core:testutil:generateDebugRFile FROM-CACHE
+> Task :core:testutil:compileDebugKotlin
+> Task :core:testutil:javaPreCompileDebug FROM-CACHE
+> Task :core:testutil:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:testutil:bundleLibCompileToJarDebug
+> Task :app:javaPreCompileRootDebugUnitTest FROM-CACHE
+> Task :core:testutil:bundleLibRuntimeToJarDebug
+> Task :designsystem:processDebugJavaRes
+> Task :feature-chat:processDebugJavaRes
+> Task :feature-editagent:processDebugJavaRes
+> Task :sharedUI:processAndroidMainJavaRes
+> Task :core:android-data:processDebugJavaRes
+> Task :core:testutil:processDebugJavaRes
+
+> Task :app:compileRootDebugKotlin
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/debug/java/com/letta/mobile/runtime/actions/DeviceActionCommandActivity.kt:42:9 'fun overridePendingTransition(p0: Int, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/debug/java/com/letta/mobile/runtime/sensors/DeviceSensorSelfTestActivity.kt:34:9 'fun overridePendingTransition(p0: Int, p1: Int): Unit' is deprecated. Deprecated in Java.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/main/java/com/letta/mobile/runtime/mobileactions/MobileIntentActionTool.kt:228:35 'fun get(p0: String!): Any?' is deprecated. Deprecated in Java.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/main/java/com/letta/mobile/runtime/sensors/AndroidDeviceSensorSnapshotProvider.kt:107:28 Unnecessary safe call on a non-null receiver of type 'Display'.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/main/java/com/letta/mobile/ui/screens/messagebatches/MessageBatchMonitorScreen.kt:507:9 'when' is exhaustive so 'else' is redundant here.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/main/java/com/letta/mobile/ui/screens/projects/ProjectIssuesScreen.kt:523:25 'fun CartesianChartModelProducer.Transaction.columnSeries(block: ColumnCartesianLayerModel.BuilderScope.() -> Unit): Unit' is deprecated. Use `columnModel`.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/main/java/com/letta/mobile/ui/screens/runs/RunMonitorScreen.kt:334:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/main/java/com/letta/mobile/ui/screens/runs/RunMonitorScreen.kt:1212:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/main/java/com/letta/mobile/ui/screens/telemetry/TelemetryScreen.kt:97:44 'val Icons.Filled.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ArrowBack.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/main/java/com/letta/mobile/ui/screens/usage/UsageScreen.kt:403:25 'fun CartesianChartModelProducer.Transaction.columnSeries(block: ColumnCartesianLayerModel.BuilderScope.() -> Unit): Unit' is deprecated. Use `columnModel`.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/main/java/com/letta/mobile/ui/screens/usage/UsageViewModel.kt:118:58 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+
+> Task :app:processRootDebugJavaRes
+> Task :app:compileRootDebugJavaWithJavac
+> Task :app:hiltSyncRootDebug
+> Task :app:hiltAggregateDepsRootDebug FROM-CACHE
+> Task :app:hiltJavaCompileRootDebug
+> Task :app:bundleRootDebugClassesToCompileJar
+> Task :app:transformRootDebugClassesWithAsm
+> Task :app:kspRootDebugUnitTestKotlin
+> Task :app:bundleRootDebugClassesToRuntimeJar
+> Task :app:compileRootDebugUnitTestKotlin
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/test/java/com/letta/mobile/runtime/mobileactions/MobileIntentActionToolTest.kt:32:66 'fun addResolveInfoForIntent(p0: Intent!, p1: ResolveInfo!): Unit' is deprecated. Deprecated in Java.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/test/java/com/letta/mobile/ui/screens/conversations/ConversationCardTest.kt:21:27 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/test/java/com/letta/mobile/ui/screens/dashboard/DashboardViewModelTest.kt:92:43 'suspend fun countConversations(): Int' is deprecated. Use loadedCountEstimate() and render approximate/unknown states explicitly.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/test/java/com/letta/mobile/ui/screens/dashboard/DashboardViewModelTest.kt:161:57 'suspend fun countConversations(): Int' is deprecated. Use loadedCountEstimate() and render approximate/unknown states explicitly.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/test/java/com/letta/mobile/ui/screens/dashboard/DashboardViewModelTest.kt:193:57 'suspend fun countConversations(): Int' is deprecated. Use loadedCountEstimate() and render approximate/unknown states explicitly.
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/src/test/java/com/letta/mobile/ui/screens/dashboard/DashboardViewModelTest.kt:214:57 'suspend fun countConversations(): Int' is deprecated. Use loadedCountEstimate() and render approximate/unknown states explicitly.
+
+> Task :app:compileRootDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:hiltSyncRootDebugUnitTest
+> Task :app:processRootDebugUnitTestJavaRes
+> Task :app:hiltAggregateDepsRootDebugUnitTest FROM-CACHE
+> Task :app:hiltJavaCompileRootDebugUnitTest NO-SOURCE
+> Task :app:transformRootDebugUnitTestClassesWithAsm
+> Task :app:testRootDebugUnitTest
+
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+[WARN] Telemetry/CachedAgentRepository: Failed to load cached agents error=class java.lang.Object cannot be cast to class com.letta.mobile.data.local.AgentDao (java.lang.Object is in module java.base of loader 'bootstrap'; com.letta.mobile.data.local.AgentDao is in unnamed module of loader 'app')
+[WARN] Telemetry/CachedAgentRepository: Failed to load cached agents error=class java.lang.Object cannot be cast to class com.letta.mobile.data.local.AgentDao (java.lang.Object is in module java.base of loader 'bootstrap'; com.letta.mobile.data.local.AgentDao is in unnamed module of loader 'app')
+[WARN] Telemetry/CachedAgentRepository: Failed to load cached agents error=class java.lang.Object cannot be cast to class com.letta.mobile.data.local.AgentDao (java.lang.Object is in module java.base of loader 'bootstrap'; com.letta.mobile.data.local.AgentDao is in unnamed module of loader 'app')
+[WARN] Telemetry/CachedAgentRepository: Failed to load cached agents error=class java.lang.Object cannot be cast to class com.letta.mobile.data.local.AgentDao (java.lang.Object is in module java.base of loader 'bootstrap'; com.letta.mobile.data.local.AgentDao is in unnamed module of loader 'app')
+[WARN] Telemetry/CachedAgentRepository: Failed to load cached agents error=class java.lang.Object cannot be cast to class com.letta.mobile.data.local.AgentDao (java.lang.Object is in module java.base of loader 'bootstrap'; com.letta.mobile.data.local.AgentDao is in unnamed module of loader 'app')
+[WARN] Telemetry/CachedAgentRepository: Failed to load cached agents error=class java.lang.Object cannot be cast to class com.letta.mobile.data.local.AgentDao (java.lang.Object is in module java.base of loader 'bootstrap'; com.letta.mobile.data.local.AgentDao is in unnamed module of loader 'app')
+[WARN] Telemetry/CachedAgentRepository: Failed to load cached agents error=class java.lang.Object cannot be cast to class com.letta.mobile.data.local.AgentDao (java.lang.Object is in module java.base of loader 'bootstrap'; com.letta.mobile.data.local.AgentDao is in unnamed module of loader 'app')
+[WARN] Telemetry/CachedAgentRepository: Failed to load cached agents error=class java.lang.Object cannot be cast to class com.letta.mobile.data.local.AgentDao (java.lang.Object is in module java.base of loader 'bootstrap'; com.letta.mobile.data.local.AgentDao is in unnamed module of loader 'app')
+[WARN] Telemetry/CachedAgentRepository: Failed to load cached agents error=class java.lang.Object cannot be cast to class com.letta.mobile.data.local.AgentDao (java.lang.Object is in module java.base of loader 'bootstrap'; com.letta.mobile.data.local.AgentDao is in unnamed module of loader 'app')
+[WARN] Telemetry/CachedAgentRepository: Failed to load cached agents error=class java.lang.Object cannot be cast to class com.letta.mobile.data.local.AgentDao (java.lang.Object is in module java.base of loader 'bootstrap'; com.letta.mobile.data.local.AgentDao is in unnamed module of loader 'app')
+[WARN] Telemetry/CachedAgentRepository: Failed to load cached agents error=class java.lang.Object cannot be cast to class com.letta.mobile.data.local.AgentDao (java.lang.Object is in module java.base of loader 'bootstrap'; com.letta.mobile.data.local.AgentDao is in unnamed module of loader 'app')
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+
+> Task :app:testRootDebugUnitTest
+
+UsageViewModelTest > loadDataUsesExpectedRepositoryParameters FAILED
+    kotlinx.coroutines.test.UncompletedCoroutinesError at TestBuilders.kt:353
+
+759 tests completed, 1 failed
+
+> Task :app:testRootDebugUnitTest FAILED
+> Task :app:finalizeTestRoborazziRootDebug SKIPPED
+
+[Incubating] Problems report is available at: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/build/reports/problems/problems-report.html
+
+FAILURE: Build completed with 2 failures.
+
+1: Task failed with an exception.
+-----------
+* What went wrong:
+Execution failed for task ':sharedLogic:testAndroidHostTest' (registered by plugin 'com.android.internal.kotlin.multiplatform.library').
+> Test process encountered an unexpected problem.
+   > Unable to connect to the child process 'Gradle Test Executor 3'.
+     It is likely that the child process have crashed - please find the stack trace in the build log.
+     This exception might occur when the build machine is extremely loaded.
+     The connection attempt hit a timeout after 120.0 seconds (last known process state: STARTED, running: true).
+
+* Try:
+> Check common problems https://docs.gradle.org/9.6.1/userguide/java_testing.html#sec:java_testing_troubleshooting.
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+==============================================================================
+
+2: Task failed with an exception.
+-----------
+* What went wrong:
+Execution failed for task ':app:testRootDebugUnitTest'.
+> There were failing tests. See the report at: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-engine-live-recovery/android-compose/app/build/reports/tests/testRootDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+==============================================================================
+
+BUILD FAILED in 1h 38m 58s
+258 actionable tasks: 99 executed, 35 from cache, 124 up-to-date
+Configuration cache entry reused.
+
+GATE_EXIT=1

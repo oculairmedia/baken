@@ -29,6 +29,24 @@ class TimelineExactCanonicalWriterTest {
         assertEquals(null, engine.live.value)
     }
 
+    @Test fun offscreenTerminalReleaseAllowsRolloverWithoutPretendingPresentation() = runTest {
+        val store = Store()
+        val engine = CanonicalTimelineEngine(store, TimelineExactCanonicalWriter(scope, 100_000), enabled = true)
+        val selection = assertIs<TimelineEngineOpen.Opened>(engine.open(scope)).selection
+        val fence = engine.beginLive(selection)
+        assertFalse(engine.releaseTerminalOverlay(fence))
+        engine.ingest(fence, TimelineStreamFrame.Message(message("hello")))
+        engine.ingest(fence, TimelineStreamFrame.Done)
+        assertTrue(engine.releaseTerminalOverlay(fence))
+        assertFalse(engine.acknowledgeSettlement(fence, mapOf(TimelineMessageId("id") to 1L)))
+        assertEquals(1, store.rows.size)
+        val next = engine.beginLive(selection)
+        assertFalse(engine.ingest(fence, TimelineStreamFrame.Message(message("stale"))))
+        assertTrue(engine.ingest(next, TimelineStreamFrame.Message(message("hello world"))))
+        engine.release(selection)
+        assertEquals(null, engine.live.value)
+    }
+
     @Test fun exactWriterPreservesKeyOnDuplicateAndReopen() = runTest {
         val store = Store()
         val writer = TimelineExactCanonicalWriter(scope, 100_000)
@@ -84,7 +102,7 @@ class TimelineExactCanonicalWriterTest {
         assertEquals(1, store.rows.size)
     }
 
-    @Test fun oversizedHistoricalMergeRollsBackWithoutLosingRetry() = runTest {
+    @Test fun oversizedHistoricalMergeDefersDurablyWithoutBlockingCursor() = runTest {
         val store = Store()
         store.transaction(scope) { TimelineExactCanonicalWriter(scope, 100_000).merge(this,
             TimelineRemoteRecord(TimelineMessageId("id"), message("hello"), 0)); nextRevision() }
@@ -94,13 +112,64 @@ class TimelineExactCanonicalWriterTest {
         val request = engine.beginPage(selection)
         val page = TimelineRemotePageResult.Page(request.remote.requestId, selection.generation,
             listOf(TimelineRemoteRecord(TimelineMessageId("id"), message("hello world"), 0)), null, false, 0)
-        repeat(2) {
-            val failure = kotlin.test.assertFailsWith<TimelineMergeUnavailable> { engine.applyPage(request, page) }
-            assertEquals("historical_body_budget", failure.reason)
-            kotlin.test.assertContentEquals(before, store.rows.values.single().body)
-            assertTrue(store.current.hasMore)
-            assertEquals(1L, store.current.revision)
+        assertEquals(TimelineEnginePageOutcome.Applied, engine.applyPage(request, page))
+        kotlin.test.assertContentEquals(before, store.rows.values.single().body)
+        assertFalse(store.current.hasMore)
+        assertEquals(2L, store.current.revision)
+        val identity = TimelineMessageId("id")
+        assertEquals(mapOf(identity to 1L), engine.load(selection, TimelineReadPosition.Tail, 1).deferredCorrections)
+        kotlin.test.assertFailsWith<TimelineMergeUnavailable> { engine.resolveCorrection(selection, identity, 1) }
+        assertEquals(2L, store.current.revision)
+        val reopened = CanonicalTimelineEngine(store, TimelineExactCanonicalWriter(scope, 100_000), enabled = true)
+        val restored = assertIs<TimelineEngineOpen.Opened>(reopened.open(scope)).selection
+        assertTrue(reopened.resolveCorrection(restored, identity, 100_000))
+        assertFalse(reopened.resolveCorrection(restored, identity, 100_000))
+        assertEquals(emptyMap(), reopened.load(restored, TimelineReadPosition.Tail, 1).deferredCorrections)
+        assertTrue(store.rows.values.single().body.decodeToString().contains("hello world"))
+        assertEquals(3L, store.current.revision)
+    }
+
+    @Test fun deferredSettlementRetainsOverlayUntilOrderedRepairsArePresented() = runTest {
+        val store = Store()
+        val identity = TimelineMessageId("id")
+        store.transaction(scope) {
+            TimelineExactCanonicalWriter(scope, 100_000).merge(this,
+                TimelineRemoteRecord(identity, message("hello"), 0))
+            nextRevision()
         }
+        val engine = CanonicalTimelineEngine(store, TimelineExactCanonicalWriter(scope, 1), enabled = true)
+        val selection = assertIs<TimelineEngineOpen.Opened>(engine.open(scope)).selection
+        val fence = engine.beginLive(selection)
+        assertTrue(engine.publishLive(fence, TimelineLiveBlock(
+            listOf(TimelineRemoteRecord(identity, message("hello world"), 0)), true)))
+        assertFalse(engine.acknowledgeSettlement(fence, mapOf(identity to 2L)))
+        assertTrue(engine.resolveCorrection(selection, identity, 100_000))
+        assertFalse(engine.acknowledgeSettlement(fence, mapOf(identity to 2L)))
+        assertTrue(engine.acknowledgeSettlement(fence, mapOf(identity to 3L)))
+    }
+
+    @Test fun deferredQueuePreservesArrivalOrderAndReadsNoHistoricalBodiesDuringIngest() = runTest {
+        val store = Store()
+        val identity = TimelineMessageId("id")
+        store.transaction(scope) {
+            TimelineExactCanonicalWriter(scope, 100_000).merge(this,
+                TimelineRemoteRecord(identity, message("hello"), 0))
+        }
+        val bounded = TimelineExactCanonicalWriter(scope, 1)
+        repeat(64) { index ->
+            store.transaction(scope) { bounded.merge(this,
+                TimelineRemoteRecord(identity, message("hello" + "!".repeat(index + 1)), 0)) }
+        }
+        assertEquals(0, store.bodyReads)
+        assertEquals(64L, store.read(scope) { deferredCorrectionCount(identity) })
+        val repair = TimelineExactCanonicalWriter(scope, 100_000)
+        repeat(64) { index ->
+            store.transaction(scope) { assertTrue(repair.resolveNext(this, identity)) }
+            assertEquals(63L - index, store.read(scope) { deferredCorrectionCount(identity) })
+        }
+        assertEquals(64, store.bodyReads)
+        assertTrue(store.rows.values.single().body.decodeToString().contains("hello" + "!".repeat(64)))
+        assertFalse(store.evidence.keys.any { it.startsWith("correction/id/") && it.substringAfterLast('/').toLongOrNull() != null })
     }
 
     private class Store : TimelineBoundedStore {

@@ -14,8 +14,9 @@ class TimelineMergeUnavailable(val identity: TimelineMessageId, val reason: Stri
 class TimelineExactCanonicalWriter(
     private val scope: TimelineScope,
     private val maxHistoricalBytes: Int,
+    private val maxCorrectionBytes: Int = 2 * 1024 * 1024,
 ) : TimelineCanonicalWriter {
-    init { require(maxHistoricalBytes > 0) }
+    init { require(maxHistoricalBytes > 0); require(maxCorrectionBytes > 0) }
 
     override suspend fun merge(transaction: TimelineStoreTransaction, record: TimelineRemoteRecord): Boolean {
         val incoming = record.message.toTimelineEvent(0.0)
@@ -33,6 +34,16 @@ class TimelineExactCanonicalWriter(
 
     suspend fun mergeEvent(transaction: TimelineStoreTransaction, incoming: TimelineEvent.Confirmed): Boolean {
         val identity = canonicalIdentity(transaction, incoming.serverId, incoming.otid)
+        // Once deferred, preserve arrival order even if a later update would fit the budget.
+        if (transaction.deferredCorrectionCount(identity) > 0) return defer(transaction, identity, incoming)
+        return mergeReadyEvent(transaction, incoming, identity)
+    }
+
+    private suspend fun mergeReadyEvent(
+        transaction: TimelineStoreTransaction,
+        incoming: TimelineEvent.Confirmed,
+        identity: TimelineMessageId,
+    ): Boolean {
         val ownerKey = "terminal/server/${identity.value}"
         val ownerBytes = transaction.evidence(ownerKey, 64 * 1024)
         val owner = ownerBytes?.let {
@@ -44,7 +55,7 @@ class TimelineExactCanonicalWriter(
         val old = transaction.metadata(TimelineReadPosition.Around(key), 1).rows.singleOrNull { it.key == key }
         var historical: TimelineEvent.Confirmed? = null
         if (old != null) {
-            if (old.body.encodedBytes > maxHistoricalBytes) throw TimelineMergeUnavailable(identity, "historical_body_budget")
+            if (old.body.encodedBytes > maxHistoricalBytes) return defer(transaction, identity, incoming)
             val bytes = ByteArray(old.body.encodedBytes.toInt())
             var offset = 0
             while (offset < bytes.size) {
@@ -72,6 +83,42 @@ class TimelineExactCanonicalWriter(
             val evidence = TerminalOwnershipEvidence.checkpoint(scope, canonical)
             transaction.putEvidence(ownerKey, TimelineSnapshotCodec.json.encodeToString(TerminalOwnershipEvidence.serializer(), evidence).encodeToByteArray())
         }
+        return true
+    }
+
+    private suspend fun defer(
+        transaction: TimelineStoreTransaction,
+        identity: TimelineMessageId,
+        incoming: TimelineEvent.Confirmed,
+    ): Boolean {
+        val prefix = "correction/${identity.value}/"
+        val end = transaction.evidence(prefix + "end", 32)?.decodeToString()?.toLong() ?: 0L
+        check(end < Long.MAX_VALUE)
+        val bytes = TimelineSnapshotCodec.json.encodeToString(
+            StoredTimelineEvent.serializer(), incoming.toStoredTimelineEvent(),
+        ).encodeToByteArray()
+        if (bytes.size > maxCorrectionBytes) throw TimelineMergeUnavailable(identity, "incoming_correction_budget")
+        transaction.putEvidence(prefix + end, bytes)
+        transaction.putEvidence(prefix + "end", (end + 1).toString().encodeToByteArray())
+        return true
+    }
+
+    /** Replay one durable correction atomically with a caller-selected decode budget. No skipping. */
+    suspend fun resolveNext(transaction: TimelineStoreTransaction, identity: TimelineMessageId): Boolean {
+        if (transaction.deferredCorrectionCount(identity) == 0L) return false
+        val prefix = "correction/${identity.value}/"
+        val start = transaction.evidence(prefix + "start", 32)?.decodeToString()?.toLong() ?: 0L
+        val key = transaction.locate(identity) ?: throw TimelineMergeUnavailable(identity, "missing_historical_body")
+        val old = transaction.metadata(TimelineReadPosition.Around(key), 1).rows.single { it.key == key }
+        if (old.body.encodedBytes > maxHistoricalBytes) throw TimelineMergeUnavailable(identity, "historical_body_budget")
+        val bytes = transaction.evidence(prefix + start, maxHistoricalBytes)
+            ?: throw TimelineMergeUnavailable(identity, "missing_deferred_correction")
+        val incoming = TimelineSnapshotCodec.json.decodeFromString(
+            StoredTimelineEvent.serializer(), bytes.decodeToString(),
+        ).toConfirmedTimelineEvent()
+        mergeReadyEvent(transaction, incoming, identity)
+        transaction.deleteEvidence(prefix + start)
+        transaction.putEvidence(prefix + "start", (start + 1).toString().encodeToByteArray())
         return true
     }
 

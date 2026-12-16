@@ -77,6 +77,10 @@ class CanonicalTimelineEngine(
         val previous = checkNotNull(liveReduction)
         val next = when (frame) {
             is TimelineStreamFrame.Message -> {
+                val encoded = TimelineSnapshotCodec.json.encodeToString(
+                    com.letta.mobile.data.model.LettaMessage.serializer(), frame.message,
+                ).encodeToByteArray()
+                require(encoded.size.toLong() <= budget.maxDecodedBodyBytes) { "Incoming frame byte budget exceeded" }
                 val output = reduceStreamFrame(TimelineReducerInput(previous.timeline, frame.message,
                     previous.pendingToolReturnsByCallId, agentId = fence.selection.scope.agentId))
                 previous.copy(timeline = output.next, pendingToolReturnsByCallId = output.updatedPendingToolReturnsByCallId)
@@ -85,6 +89,7 @@ class CanonicalTimelineEngine(
             TimelineStreamFrame.Done -> previous
             is TimelineStreamFrame.RawEvent -> error("Raw events must be decoded by the transport before ingest")
         }
+        require(next.pendingToolReturnsByCallId.size <= budget.maxMetadataRows) { "Pending tool return budget exceeded" }
         val events = next.timeline.events.filterIsInstance<TimelineEvent.Confirmed>()
         require(events.size <= budget.maxMetadataRows) { "Live block row budget exceeded" }
         var liveBytes = 0L
@@ -138,6 +143,16 @@ class CanonicalTimelineEngine(
         true
     }
 
+    /** Explicit offscreen handoff: durable rows keep ownership; this is NOT a presentation ack. */
+    suspend fun releaseTerminalOverlay(fence: TimelineLiveFence): Boolean = mutex.withLock {
+        val current = mutableLive.value ?: return@withLock false
+        if (current.fence !== fence || current.settlementRevision == null) return@withLock false
+        mutableLive.value = null
+        liveFence = null
+        liveReduction = null
+        true
+    }
+
     /** Host acknowledges only after every terminal identity is resident at the committed revision. */
     suspend fun acknowledgeSettlement(
         fence: TimelineLiveFence,
@@ -151,6 +166,12 @@ class CanonicalTimelineEngine(
         ) {
             return@withLock false
         }
+        val identities = current.block.records.map { current.settlementIdentities[it.identity] ?: it.identity } +
+            current.block.events.map { current.settlementIdentities[TimelineMessageId(it.serverId)] ?: TimelineMessageId(it.serverId) }
+        val correctionPending = store.read(fence.selection.scope) {
+            identities.any { deferredCorrectionCount(it) > 0 }
+        }
+        if (correctionPending) return@withLock false
         mutableLive.value = null
         liveFence = null
         liveReduction = null
@@ -165,6 +186,7 @@ class CanonicalTimelineEngine(
         val selection = TimelineEngineSelection(scope, TimelineSelectionGeneration(++generation), anchor)
         pending = null
         liveFence = null
+        liveReduction = null
         mutableLive.value = null
         mutablePublication.value = TimelineEnginePublication(selection, checkpoint.revision)
         TimelineEngineOpen.Opened(selection)
@@ -226,12 +248,55 @@ class CanonicalTimelineEngine(
         TimelineEnginePageOutcome.NoProgress
     }
 
+    /** Explicit repair budget; hosts must not claim readiness until the queue is drained. */
+    suspend fun resolveCorrection(
+        selection: TimelineEngineSelection,
+        identity: TimelineMessageId,
+        maxDecodedBytes: Int,
+    ): Boolean = mutex.withLock {
+        check(selection === mutablePublication.value.selection) { "Stale selection" }
+        val revision = store.transaction(selection.scope) {
+            if (!TimelineExactCanonicalWriter(selection.scope, maxDecodedBytes).resolveNext(this, identity)) null
+            else nextRevision()
+        } ?: return@withLock false
+        mutablePublication.value = TimelineEnginePublication(selection, revision)
+        mutableLive.value = mutableLive.value?.let {
+            if (it.settlementRevision != null) it.copy(settlementRevision = revision) else it
+        }
+        true
+    }
+
     suspend fun load(selection: TimelineEngineSelection, position: TimelineReadPosition, maxRows: Int): TimelineBodyPage =
         mutex.withLock {
             check(selection === mutablePublication.value.selection) { "Stale selection" }
             require(maxRows > 0)
             TimelineBoundedReader(store).preview(selection.scope, position, budget.copy(maxMetadataRows = minOf(maxRows, budget.maxMetadataRows)))
         }
+
+    /** Materialize only one selected body within an explicit UI budget; larger bodies remain chunk-readable. */
+    suspend fun materialize(
+        selection: TimelineEngineSelection,
+        identity: TimelineMessageId,
+        maxBytes: Int,
+    ): TimelineSettledRecord = mutex.withLock {
+        check(selection === mutablePublication.value.selection) { "Stale selection" }
+        require(maxBytes > 0 && maxBytes.toLong() <= budget.maxDecodedBodyBytes)
+        store.read(selection.scope) {
+            val key = locate(identity) ?: throw TimelineMergeUnavailable(identity, "missing_historical_body")
+            val row = metadata(TimelineReadPosition.Around(key), 1).rows.single { it.key == key }
+            if (row.body.encodedBytes > maxBytes) throw TimelineMergeUnavailable(identity, "presentation_body_budget")
+            val bytes = ByteArray(row.body.encodedBytes.toInt())
+            var offset = 0
+            while (offset < bytes.size) {
+                val chunk = body(row.body, offset.toLong(), minOf(64 * 1024, bytes.size - offset))
+                check(chunk.isNotEmpty() && chunk.size <= bytes.size - offset)
+                chunk.copyInto(bytes, offset)
+                offset += chunk.size
+            }
+            TimelineSettledRecord(key, row.contentType, bytes, checkpoint().revision, row.body,
+                deferredCorrectionCount(identity))
+        }
+    }
 
     suspend fun readBody(selection: TimelineEngineSelection, pointer: TimelineBodyPointer, offset: Long, maxBytes: Int): ByteArray =
         mutex.withLock {
@@ -245,6 +310,7 @@ class CanonicalTimelineEngine(
         if (selection === mutablePublication.value.selection) {
             pending = null
             liveFence = null
+            liveReduction = null
             mutableLive.value = null
             mutablePublication.value = TimelineEnginePublication()
         }

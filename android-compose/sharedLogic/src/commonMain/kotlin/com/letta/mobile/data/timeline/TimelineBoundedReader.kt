@@ -3,7 +3,28 @@ package com.letta.mobile.data.timeline
 import com.letta.mobile.data.timeline.snapshot.TimelineScope
 
 /** Raw bounded page; decoding and evidence policy remain shared, outside the platform backend. */
-data class TimelineBodyPage(val metadata: TimelineMetadataPage, val bodies: List<ByteArray>)
+data class TimelineBodyPage(
+    val metadata: TimelineMetadataPage,
+    val bodies: List<ByteArray>,
+    /** Nonzero means the displayed canonical body is not yet corrected and cannot settle live UI. */
+    val deferredCorrections: Map<TimelineMessageId, Long> = emptyMap(),
+)
+
+suspend fun TimelineStoreReader.deferredCorrectionCount(identity: TimelineMessageId): Long {
+    val prefix = "correction/${identity.value}/"
+    val end = evidence(prefix + "end", 32)?.decodeToString()?.toLong() ?: 0L
+    val start = evidence(prefix + "start", 32)?.decodeToString()?.toLong() ?: 0L
+    check(start >= 0 && end >= start) { "Invalid deferred correction sequence" }
+    return end - start
+}
+
+private suspend fun TimelineStoreReader.corrections(page: TimelineMetadataPage): Map<TimelineMessageId, Long> =
+    buildMap {
+        for (row in page.rows) {
+            val count = deferredCorrectionCount(row.key.identity)
+            if (count > 0) put(row.key.identity, count)
+        }
+    }
 
 class TimelineBoundedReader(private val store: TimelineBoundedStore) {
     suspend fun preview(
@@ -22,7 +43,7 @@ class TimelineBoundedReader(private val store: TimelineBoundedStore) {
             remaining -= size
             bytes
         }
-        TimelineBodyPage(page, bodies)
+        TimelineBodyPage(page, bodies, corrections(page))
     }
 
     suspend fun load(
@@ -46,6 +67,6 @@ class TimelineBoundedReader(private val store: TimelineBoundedStore) {
             require(bytes.size.toLong() == row.body.encodedBytes) { "Incomplete or oversized body" }
             bytes
         }
-        TimelineBodyPage(page, bodies)
+        TimelineBodyPage(page, bodies, corrections(page))
     }
 }
