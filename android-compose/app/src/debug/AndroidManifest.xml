@@ -33,6 +33,14 @@
             android:enabled="true"
             android:exported="true" />
 
+        <!-- Scripted microphone switch for the on-device voice check: picks a bundled clip by name for the next
+             call. Debug-only; the DUMP permission means only the shell can send to it. -->
+        <receiver
+            android:name="com.letta.mobile.debug.scriptedmic.ScriptedMicrophoneReceiver"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
         <service
             android:name="com.letta.mobile.runtime.sensors.DeviceSensorSelfTestService"
             android:enabled="true"

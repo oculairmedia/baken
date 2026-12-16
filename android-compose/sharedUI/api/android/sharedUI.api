@@ -2113,6 +2113,10 @@ public final class com/letta/mobile/ui/chat/tools/ToolPresentersKt {
 	public static final fun title (Lcom/letta/mobile/data/chat/tools/ToolStepLine;Landroidx/compose/runtime/Composer;I)Ljava/lang/String;
 }
 
+public final class com/letta/mobile/ui/chat/voice/MicrophoneDecoratorLocalKt {
+	public static final fun getLocalMicrophoneDecorator ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
 public abstract interface class com/letta/mobile/ui/chat/voice/VoiceCardFeed {
 	public abstract fun getMicrophoneMute ()Lcom/letta/mobile/ui/chat/voice/VoiceCardSwitch;
 	public abstract fun getSpeakerMute ()Lcom/letta/mobile/ui/chat/voice/VoiceCardSwitch;

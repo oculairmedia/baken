@@ -77956,8 +77956,8 @@ public final class com/letta/mobile/data/voice/audio/android/AndroidFrameSource 
 }
 
 public final class com/letta/mobile/data/voice/audio/android/AndroidVoiceAudio : com/letta/mobile/data/voice/audio/port/VoiceAudio {
-	public fun <init> (Landroid/content/Context;Z)V
-	public synthetic fun <init> (Landroid/content/Context;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Landroid/content/Context;ZLcom/letta/mobile/data/voice/audio/android/MicrophoneDecorator;)V
+	public synthetic fun <init> (Landroid/content/Context;ZLcom/letta/mobile/data/voice/audio/android/MicrophoneDecorator;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun deviceChanges ()Lkotlinx/coroutines/flow/Flow;
 	public fun localRecognizer ()Lcom/letta/mobile/data/voice/local/LocalSpeechRecognizer;
 	public fun microphone (Lcom/letta/mobile/data/voice/audio/AudioFrameFormat;)Lcom/letta/mobile/data/voice/audio/AudioFrameSource;
@@ -77980,6 +77980,10 @@ public final class com/letta/mobile/data/voice/audio/android/CaptureEffects {
 	public final fun getNoiseSuppressor ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/voice/audio/android/MicrophoneDecorator {
+	public abstract fun wrap (Landroid/content/Context;Lcom/letta/mobile/data/voice/audio/AudioFrameSource;)Lcom/letta/mobile/data/voice/audio/AudioFrameSource;
 }
 
 public final class com/letta/mobile/data/voice/audio/device/AudioDeviceId {
