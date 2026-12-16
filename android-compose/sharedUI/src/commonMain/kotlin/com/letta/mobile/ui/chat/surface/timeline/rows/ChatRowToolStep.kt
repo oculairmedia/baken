@@ -1,6 +1,9 @@
 package com.letta.mobile.ui.chat.surface.timeline.rows
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -21,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
@@ -73,6 +77,7 @@ import com.letta.mobile.ui.theme.ChatRowMotion
 import com.letta.mobile.ui.theme.ChatRowSpacing
 import com.letta.mobile.ui.theme.ChatRowType
 import com.letta.mobile.ui.theme.LettaDimens
+import com.letta.mobile.ui.theme.LettaMotionTokens
 import com.letta.mobile.ui.theme.LocalReducedMotion
 import com.letta.mobile.ui.theme.customColors
 import kotlinx.collections.immutable.toImmutableList
@@ -106,7 +111,11 @@ internal fun ToolStep(
     RequestFullResultOnExpand(toolCall, isExpanded, callbacks)
     val running = resolved == ToolTimelineState.Running
     // A running step is where a working mascot looks (te3n1.2).
-    Column(modifier = Modifier.fillMaxWidth().mascotAttention(AttentionKey("tool:$disclosureKey"), AttentionKind.TOOL, enabled = running)) {
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .toolArrival(toolCall.toolCallId ?: disclosureKey, running)
+            .mascotAttention(AttentionKey("tool:$disclosureKey"), AttentionKind.TOOL, enabled = running),
+    ) {
         // A message to another agent, a created subagent and a loaded skill are events of their own: a tool card.
         if (isToolCallCard(toolCall)) {
             // A tool card is a line among the steps, on the step rail like the step lines around it.
@@ -128,6 +137,24 @@ internal fun ToolStep(
         }
     }
 }
+
+/** Animate the live call once, not every output delta. Layer-only motion keeps the reading position stable. */
+@Composable
+private fun Modifier.toolArrival(key: String, running: Boolean): Modifier {
+    val reduced = LocalReducedMotion.current
+    val progress = remember(key) { if (running && !reduced) Animatable(0f) else null } ?: return this
+    if (reduced) return this
+    LaunchedEffect(progress) {
+        progress.animateTo(1f, tween(LettaMotionTokens.ENTER_MILLIS, easing = LinearOutSlowInEasing))
+    }
+    return graphicsLayer {
+        val remaining = 1f - progress.value
+        alpha = 1f - remaining * TOOL_ENTRY_FADE
+        translationY = remaining * LettaDimens.Space.xs.toPx()
+    }
+}
+
+private const val TOOL_ENTRY_FADE = 0.65f
 
 /** Whether a step opens at all: the presenter's cheap answer (a stopped task does not); a failed one always does. */
 @Composable

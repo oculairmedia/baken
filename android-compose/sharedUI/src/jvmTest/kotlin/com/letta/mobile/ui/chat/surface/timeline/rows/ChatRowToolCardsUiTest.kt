@@ -130,7 +130,7 @@ class ChatRowToolCardsUiTest {
         id = "report", role = "assistant", content = "", timestamp = T0,
         subagentNotification = UiSubagentNotification(
             status = "completed",
-            summary = "Render and compare the demo clips",
+            summary = "Agent \"Render and compare the demo clips\" completed",
             result = REPORT_RESULT,
             usage = "tool_uses: 9\nduration_ms: 61000",
             transcriptUri = "/tmp/demo/task_1.log",
@@ -198,12 +198,15 @@ class ChatRowToolCardsUiTest {
         onNodeWithText("9 tools", useUnmergedTree = true).assertExists()
         onNodeWithText("1m 1s", useUnmergedTree = true).assertExists()
         onNodeWithText("View conversation", useUnmergedTree = true).assertExists()
-        listOf("tool_uses", "subagent_id=", "runtime_session_id", "codex_demo", "task_1").forEach { raw ->
+        listOf(
+            "tool_uses", "subagent_id=", "runtime_session_id", "codex_demo", "task_1", "conversation_id=", "subagent_type=",
+        ).forEach { raw ->
             onNodeWithText(raw, substring = true, useUnmergedTree = true).assertDoesNotExist()
         }
         onNodeWithTag(ChatRowTestTags.SUBAGENT_REPORT_DETAIL).performClick()
         waitForIdle()
         onNodeWithText("sess-1", useUnmergedTree = true).assertExists()
+        onNodeWithText("default", useUnmergedTree = true).assertExists()
         onNodeWithText("/tmp/demo/task_1.log", useUnmergedTree = true).assertExists()
     }
 
@@ -260,7 +263,8 @@ class ChatRowToolCardsUiTest {
         const val PHONE = 360
         const val FRAME_HEIGHT = 1600
         val REPORT_RESULT = listOf(
-            "subagent_type=codex subagent_id=sub-1 subagent_status=success agent_id=codex_demo runtime_session_id=sess-1",
+            "subagent_type=codex subagent_id=sub-1 subagent_status=success agent_id=codex_demo " +
+                "runtime_session_id=sess-1 conversation_id=default",
             "",
             "All four clips rendered. **Pick: clip B**, the steadiest lettering.",
         ).joinToString("\n")

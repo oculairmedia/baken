@@ -28,6 +28,7 @@ import com.letta.mobile.sharedui.resources.rows_report_tools
 import com.letta.mobile.sharedui.resources.rows_show_details
 import com.letta.mobile.sharedui.resources.rows_tool_card_detail
 import com.letta.mobile.sharedui.resources.rows_tool_card_fact_agent_id
+import com.letta.mobile.sharedui.resources.rows_tool_card_fact_conversation_id
 import com.letta.mobile.sharedui.resources.rows_tool_card_fact_session_id
 import com.letta.mobile.sharedui.resources.rows_tool_card_fact_status
 import com.letta.mobile.sharedui.resources.rows_tool_card_fact_subagent_id
@@ -74,7 +75,7 @@ internal fun SubagentReportCard(notification: UiSubagentNotification, onOpen: ((
     LettaToolCard(
         header = LettaToolCardHeader(
             label = stringResource(Res.string.rows_report_agent),
-            title = notification.summary ?: stringResource(Res.string.rows_activity_subagent),
+            title = notification.summary?.let(::reportTitle) ?: stringResource(Res.string.rows_activity_subagent),
             tone = reportTone(status),
         ),
         modifier = Modifier.testTag(ChatRowTestTags.SUBAGENT_REPORT_CARD),
@@ -134,6 +135,9 @@ private fun ReportDetails(notification: UiSubagentNotification, meta: Map<String
         (meta[KEY_AGENT_ID] ?: notification.subagentAgentId)
             ?.let { LettaToolCardFact(stringResource(Res.string.rows_tool_card_fact_agent_id), it, monospace = true) },
         meta[KEY_SESSION_ID]?.let { LettaToolCardFact(stringResource(Res.string.rows_tool_card_fact_session_id), it, monospace = true) },
+        meta[KEY_CONVERSATION_ID]?.let {
+            LettaToolCardFact(stringResource(Res.string.rows_tool_card_fact_conversation_id), it, monospace = true)
+        },
         notification.taskId?.let { LettaToolCardFact(stringResource(Res.string.rows_tool_card_fact_task_id), it, monospace = true) },
     )
     val transcript = notification.transcriptUri
@@ -237,7 +241,11 @@ private const val KEY_SUBAGENT_ID = "subagent_id"
 private const val KEY_STATUS = "subagent_status"
 private const val KEY_AGENT_ID = "agent_id"
 private const val KEY_SESSION_ID = "runtime_session_id"
-private val REPORT_HEADER_KEYS = setOf(KEY_TYPE, KEY_SUBAGENT_ID, KEY_STATUS, KEY_AGENT_ID, KEY_SESSION_ID)
+private const val KEY_CONVERSATION_ID = "conversation_id"
+private val REPORT_HEADER_KEYS = setOf(KEY_TYPE, KEY_SUBAGENT_ID, KEY_STATUS, KEY_AGENT_ID, KEY_SESSION_ID, KEY_CONVERSATION_ID)
+private val AGENT_SUMMARY = Regex("""Agent "(.+)" (?:completed|failed|started|running|stopped|cancelled)""")
+
+internal fun reportTitle(summary: String): String = AGENT_SUMMARY.matchEntire(summary)?.groupValues?.get(1) ?: summary
 private const val USAGE_TOOLS = "tool_uses"
 private const val USAGE_DURATION = "duration_ms"
 private const val USAGE_TOKENS = "total_tokens"

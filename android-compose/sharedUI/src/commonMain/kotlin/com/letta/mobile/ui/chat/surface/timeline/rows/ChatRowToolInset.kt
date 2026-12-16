@@ -32,7 +32,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
-import com.letta.mobile.data.chat.tools.ToolArgumentField
 import com.letta.mobile.data.chat.tools.ToolInset
 import com.letta.mobile.data.chat.tools.ToolOutputStream
 import com.letta.mobile.sharedui.resources.Res
@@ -40,6 +39,8 @@ import com.letta.mobile.sharedui.resources.rows_copy_command
 import com.letta.mobile.sharedui.resources.rows_copy_output
 import com.letta.mobile.sharedui.resources.rows_tool_output_truncated
 import com.letta.mobile.sharedui.resources.rows_tool_replaced_whole_block
+import com.letta.mobile.ui.components.LettaToolCardFact
+import com.letta.mobile.ui.components.LettaToolCardFacts
 import com.letta.mobile.ui.shell.pages.workspace.rememberWorkspaceLinkedText
 import com.letta.mobile.ui.theme.ChatRowAlpha
 import com.letta.mobile.ui.theme.ChatRowDimens
@@ -58,7 +59,7 @@ internal fun ToolInsetView(inset: ToolInset, modifier: Modifier = Modifier, live
     when (inset) {
         is ToolInset.Diff -> BoundedScroll(modifier, live) { DiffBlock(inset.unified) }
         is ToolInset.Command -> InsetPanel(modifier, live) { CommandInset(inset) }
-        is ToolInset.Text -> InsetPanel(modifier, live) { OutputText(inset.text, InsetInk.Plain) }
+        is ToolInset.Text -> InsetPanel(modifier, live) { RawToolText(inset.text) }
         is ToolInset.BeforeAfter -> InsetPanel(modifier, live) { BeforeAfterInset(inset) }
         is ToolInset.Rewrite -> InsetPanel(modifier, live) { RewriteInset(inset) }
         is ToolInset.Arguments -> InsetPanel(modifier, live) { ArgumentsInset(inset) }
@@ -151,23 +152,16 @@ private fun RewriteInset(inset: ToolInset.Rewrite) {
 
 @Composable
 private fun ArgumentsInset(inset: ToolInset.Arguments) {
-    inset.fields.forEach { ArgumentLine(it) }
-    inset.result?.let { result -> HoverCopy(result, Res.string.rows_copy_output) { OutputText(result, InsetInk.Plain) } }
+    LettaToolCardFacts(inset.fields.map { LettaToolCardFact(it.key, it.value, monospace = true) })
+    inset.result?.takeIf { it.isNotBlank() }?.let { RawToolText(it) }
 }
 
+/** Raw fallback payloads stay out of the timeline until the reader explicitly opens them. */
 @Composable
-private fun ArgumentLine(field: ToolArgumentField) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val text = remember(field, muted) {
-        buildAnnotatedString {
-            withStyle(SpanStyle(color = muted)) {
-                append(field.key)
-                append(": ")
-            }
-            append(field.value)
-        }
-    }
-    Text(text = text, style = monoStyle(), color = MaterialTheme.colorScheme.onSurface)
+private fun RawToolText(text: String) {
+    var full by remember(text) { mutableStateOf(false) }
+    FullOutputLink { full = true }
+    if (full) FullOutputPane(text) { full = false }
 }
 
 /**

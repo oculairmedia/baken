@@ -280,6 +280,7 @@
     <string name="rows_tool_card_fact_status">Status</string>
     <string name="rows_tool_card_fact_agent_id">Agent id</string>
     <string name="rows_tool_card_fact_session_id">Session id</string>
+    <string name="rows_tool_card_fact_conversation_id">Conversation ID</string>
     <string name="rows_tool_card_fact_task_id">Task id</string>
     <string name="rows_tool_card_fact_transcript">Transcript</string>
     <string name="rows_tool_card_section_report">Report</string>
