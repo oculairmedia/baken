@@ -1,11 +1,14 @@
 package com.letta.mobile.data.transport.iroh
 
 import com.letta.mobile.data.controller.node.iroh.LocalBackendAdminStore
+import com.letta.mobile.data.model.HostId
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -28,6 +31,56 @@ class IrohAgentMessageSenderTest {
         private val present: Set<String>,
     ) : LocalBackendAdminStore(File.createTempFile("bn008-2-fake-backend", "")) {
         override fun agentExists(agentId: String): Boolean = agentId in present
+    }
+
+    @Test
+    fun changedHostDuringEndpointSetupRefusesBeforeDialEvenWithTheSameShortPrefix() = runBlocking {
+        val expected = HostId("ab".repeat(32))
+        val replacement = "ab".repeat(31) + "cd"
+        val store = HostEndpointAddressStore(tmp)
+        store.register(IrohAgentAddress("host", replacement))
+        var dialed = false
+        val sender = IrohAgentMessageSender(
+            endpointProvider = {
+                dialed = true
+                error("unexpected dial")
+            },
+            resolver = IrohAgentAddressResolver(store),
+        )
+        val message = IrohAgentMessage("sender", "recipient", "hi", "m-change", 1L)
+        assertEquals(AgentSendResult.Unaddressable("recipient", "route_changed"), sender.sendTo(message, expected))
+        assertEquals(false, dialed)
+    }
+
+    @Test
+    fun beforeWritingTheBodyBothTheBoundPeerAndCurrentDestinationMustMatch() {
+        val intended = IrohAgentAddress("recipient", "ab".repeat(32))
+        val peer = HostId(intended.nodeIdHex)
+        val other = "ab".repeat(31) + "cd"
+        val store = HostEndpointAddressStore(tmp)
+        val sender = IrohAgentMessageSender({ error("no endpoint") }, IrohAgentAddressResolver(store))
+        store.register(intended)
+        assertEquals("unexpected_peer", sender.routeRefusal(intended, HostId(other))?.reason)
+        assertEquals("unexpected_peer", sender.routeRefusal(intended, HostId(""))?.reason)
+        store.register(intended.copy(directAddrs = listOf("127.0.0.1:9910")))
+        assertNull(sender.routeRefusal(intended, HostId(peer.value.uppercase())))
+        store.register(intended.copy(nodeIdHex = other))
+        assertEquals("route_changed", sender.routeRefusal(intended, peer)?.reason)
+        tmp.writeText("")
+        assertEquals("unknown_host", sender.routeRefusal(intended, peer)?.reason)
+    }
+
+    @Test
+    fun cancellingBeforeDialCannotTurnIntoARetryableFailure(): Unit = runBlocking {
+        val store = HostEndpointAddressStore(tmp)
+        store.register(IrohAgentAddress("host", "ab".repeat(32)))
+        val sender = IrohAgentMessageSender(
+            endpointProvider = { throw kotlinx.coroutines.CancellationException("session closed") },
+            resolver = IrohAgentAddressResolver(store),
+        )
+        assertFailsWith<kotlinx.coroutines.CancellationException> {
+            sender.send(IrohAgentMessage("sender", "recipient", "hi", "m-cancel", 1L))
+        }
     }
 
     @Test
