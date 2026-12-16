@@ -1,8 +1,8 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use core_log::Pos;
 use core_log::payload::{ManifestEntry, Payload, Reason, RefEntry};
+use core_log::{AgentLog, Pos};
 use core_placement::pipeline::PrepareRefusal;
 use core_projection::materialize::{conflicts, install};
 use core_projection::{
@@ -72,23 +72,39 @@ pub(super) fn install_pending<S: Store + 'static>(
     let Some(intent) = PendingInstall::read(inner, log_id)? else {
         return Ok(false);
     };
-    // Rebuild Git worktrees from signed data. A local edit could leave HEAD and every ref unchanged.
-    let materialized = if let Some(checked) = prepared.filter(|stage| stage.repos.is_empty()) {
-        verify_files(staging, &checked)?;
-        checked
-    } else {
-        clear_staging(staging)?;
-        materialize_line(&intent.line, staging, inner.hooks_dir()?)?
-    };
+    let materialized = prepare_install(&intent.line, staging, prepared, || inner.hooks_dir())?;
     verify_move(&intent.line, &materialized)?;
     let backend = &inner.config.backend_dir;
-    check_destinations(backend, &materialized)?;
-    intent.before_install(inner, log_id)?;
-    install(staging, backend, &materialized)?;
-    verify_files(backend, &materialized)?;
-    remove_staging_dir(staging).map_err(|error| ProjectionError::Io(error.to_string()))?;
-    intent.finish(inner, log_id)?;
+    let judge = inner.judge();
+    let log = AgentLog::new(log_id, &judge);
+    intent.finish(inner.store.as_ref(), &log, &inner.id, || {
+        check_destinations(backend, &materialized)?;
+        install(staging, backend, &materialized)?;
+        verify_files(backend, &materialized)?;
+        Ok(())
+    })?;
+    // A busy staging directory must not replay a completed installation.
+    // The next materialization clears any leftover stage before use.
+    let _ = clear_staging(staging);
     Ok(true)
+}
+
+fn prepare_install(
+    line: &[(Pos, Payload)],
+    staging: &Path,
+    prepared: Option<Materialized>,
+    hooks_dir: impl FnOnce() -> Result<PathBuf, NodeError>,
+) -> Result<Materialized, NodeError> {
+    // Rebuild changed files and all Git worktrees from signed data. Local
+    // edits in a worktree can leave HEAD and every ref unchanged.
+    if let Some(checked) = prepared
+        && checked.repos.is_empty()
+        && verify_files(staging, &checked).is_ok()
+    {
+        return Ok(checked);
+    }
+    clear_staging(staging)?;
+    Ok(materialize_line(line, staging, hooks_dir()?)?)
 }
 
 fn verify_move(line: &[(Pos, Payload)], materialized: &Materialized) -> Result<(), NodeError> {
@@ -130,7 +146,7 @@ fn reject_link(path: &Path) -> Result<(), ProjectionError> {
 }
 
 fn checked_path(root: &Path, relative: &str) -> Result<PathBuf, ProjectionError> {
-    if !core_log::allowlist::is_well_formed(relative) || relative.contains(':') {
+    if !core_log::allowlist::is_well_formed(relative) || (cfg!(windows) && relative.contains(':')) {
         return Err(ProjectionError::Io("invalid install path".into()));
     }
     let mut path = root.to_owned();
@@ -238,6 +254,21 @@ fn materialize_line(
     staging: &Path,
     hooks_dir: PathBuf,
 ) -> Result<Materialized, ProjectionError> {
+    // Windows drive prefixes and alternate streams must be rejected before
+    // even the staging write. A colon is an ordinary filename byte on Unix.
+    #[cfg(windows)]
+    for (_, payload) in line {
+        let relative = match payload {
+            Payload::FilePut { path, .. }
+            | Payload::FileAppend { path, .. }
+            | Payload::FileDelete { path } => path,
+            Payload::GitObjects { repo, .. } | Payload::GitRef { repo, .. } => repo,
+            _ => continue,
+        };
+        if relative.contains(':') {
+            return Err(ProjectionError::Io("invalid install path".into()));
+        }
+    }
     Materializer::new(
         Gitoxide,
         NodeGitConfig {
@@ -259,6 +290,59 @@ mod tests {
         Pos {
             seq,
             hash: EntryHash::from_bytes([tag; 32]),
+        }
+    }
+
+    #[test]
+    fn an_intact_stage_is_reused_but_changed_bytes_are_rebuilt_before_install()
+    -> Result<(), NodeError> {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let staging = temp.path().join("stage");
+        let path = layout::agent_record_path("agent-a");
+        let line = [(pos(1, 1), Payload::file_put(&path, b"true".to_vec(), false))];
+        let expected = materialize_line(&line, &staging, temp.path().join("hooks"))?;
+        let stage = prepare_install(&line, &staging, Some(expected.clone()), || {
+            panic!("unnecessary rebuild")
+        })?;
+        assert_eq!(stage, expected);
+        let file = layout::to_native(&staging, &path);
+        std::fs::write(&file, b"null").expect("same length edit");
+        let rebuilt = prepare_install(&line, &staging, Some(stage), || {
+            Ok(temp.path().join("hooks"))
+        })?;
+        assert_eq!(rebuilt, expected);
+        assert_eq!(std::fs::read(file).expect("rebuilt bytes"), b"true");
+        verify_files(&staging, &rebuilt)?;
+        Ok(())
+    }
+
+    #[test]
+    fn attachment_colons_follow_platform_rules_and_traversal_is_always_blocked() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let staging = temp.path().join("stage");
+        let path = "conversations/chat/blobs/notes:2026.txt";
+        assert!(core_log::allowlist::is_replicated(path));
+        assert_eq!(checked_path(&staging, path).is_ok(), !cfg!(windows));
+        let line = [(pos(1, 1), Payload::file_put(path, b"note".to_vec(), false))];
+        let built = materialize_line(&line, &staging, temp.path().join("hooks"));
+        if cfg!(windows) {
+            assert!(built.is_err());
+            assert!(!staging.exists());
+        } else {
+            let files = built.expect("legal attachment name");
+            verify_files(&staging, &files).expect("verified attachment");
+            assert_eq!(
+                std::fs::read(staging.join(path)).expect("attachment"),
+                b"note"
+            );
+        }
+        for invalid in [
+            "../outside",
+            "/absolute",
+            "agents/../file",
+            r"agents\outside",
+        ] {
+            assert!(checked_path(&staging, invalid).is_err());
         }
     }
 

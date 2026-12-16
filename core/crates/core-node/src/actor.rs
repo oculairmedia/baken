@@ -272,6 +272,22 @@ struct Probe {
     retry: Option<StartRetry>,
 }
 
+impl Probe {
+    // Reading the marker may block. Keep the watch and any remaining retry
+    // budget until the read succeeds and the inventory is still current.
+    fn take_for_resume(
+        slot: &mut Option<Self>,
+        marker: Result<bool, NodeError>,
+        current: bool,
+    ) -> Option<(Self, bool)> {
+        let pending = marker.ok()?;
+        if !current {
+            return None;
+        }
+        Some((slot.take()?, pending))
+    }
+}
+
 // The backend has already been installed. Retry only acquiring the runtime, never the install or an input.
 const START_DELAYS_MS: &[u64] = &[1_000, 2_000, 4_000];
 
@@ -2096,8 +2112,8 @@ impl<S: Store + 'static> Actor<S> {
         if !self.inner.startup.current(self.log_id, revision) {
             return;
         }
-        let approved = self.probe.take();
         if retry.is_some_and(|attempt| attempt.epoch != record.epoch) {
+            self.probe = None;
             self.inner.startup.done(self.log_id);
             if record.may_append(&self.me())
                 || matches!(
@@ -2110,17 +2126,21 @@ impl<S: Store + 'static> Actor<S> {
             return;
         }
         if record.may_append(&self.me()) {
-            match install_intent::pending(self.inner.store.as_ref(), self.log_id) {
-                Ok(true) => {
-                    let _ = self.install_pending(None, approved.as_ref()).await;
-                }
-                Ok(false) => {
-                    let delays = retry.map_or(START_DELAYS_MS, |r| r.remaining);
-                    let _ = self.start_installed(delays, approved.as_ref()).await;
-                }
-                Err(_) => {}
+            let marker = install_intent::pending(self.inner.store.as_ref(), self.log_id);
+            let current = self.inner.startup.current(self.log_id, revision);
+            let Some((approved, pending)) =
+                Probe::take_for_resume(&mut self.probe, marker, current)
+            else {
+                return;
+            };
+            if pending {
+                let _ = self.install_pending(None, Some(&approved)).await;
+            } else {
+                let delays = retry.map_or(START_DELAYS_MS, |r| r.remaining);
+                let _ = self.start_installed(delays, Some(&approved)).await;
             }
         } else {
+            let approved = self.probe.take();
             self.open_if_sealed_to_me(&record, approved.as_ref()).await;
         }
         self.end_watch_unless_retrying();
@@ -2168,5 +2188,38 @@ fn claim_epoch(record: &PlacementRecord, me: &core_proto::NodeId) -> Epoch {
     Epoch {
         n: record.max_n_seen.max(sealed_to) + 1,
         claimant: *me,
+    }
+}
+
+#[cfg(test)]
+mod probe_tests {
+    use super::{NodeError, Probe, StartRetry};
+    use core_proto::{Epoch, NodeId};
+    use core_store::StoreError;
+
+    #[test]
+    fn an_unreadable_marker_or_changed_inventory_preserves_the_probe_for_the_next_tick() {
+        let epoch = Epoch::genesis(NodeId::from_bytes([1; 32]));
+        let mut slot = Some(Probe {
+            started_ms: 10,
+            deadline_ms: 20,
+            retry: Some(StartRetry {
+                epoch,
+                due_ms: 30,
+                remaining: &[1000],
+            }),
+        });
+        let error = NodeError::Store(StoreError::Backend("marker unavailable".into()));
+        assert!(Probe::take_for_resume(&mut slot, Err(error), true).is_none());
+        assert!(Probe::take_for_resume(&mut slot, Ok(false), false).is_none());
+        let (approved, pending) =
+            Probe::take_for_resume(&mut slot, Ok(true), true).expect("fresh inventory");
+        assert!(pending);
+        assert!(slot.is_none());
+        assert_eq!((approved.started_ms, approved.deadline_ms), (10, 20));
+        let retry = approved.retry.expect("same retry");
+        assert_eq!(retry.epoch, epoch);
+        assert_eq!(retry.due_ms, 30);
+        assert_eq!(retry.remaining, &[1000]);
     }
 }

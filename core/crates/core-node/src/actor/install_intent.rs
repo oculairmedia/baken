@@ -2,12 +2,11 @@
 //! marker is never evidence for replaying files over an existing runtime's local edits.
 
 use super::fenced_projection::{self, Failure};
-use core_log::{AgentLog, EpochOpen, Payload, Pos, Reason};
+use core_log::{AgentLog, ClaimJudge, EpochOpen, Payload, Pos, Reason};
 use core_placement::PlacementRecord;
 use core_proto::NodeId;
 use core_store::{EntryHash, LogId, Namespace, Store, Txn};
 
-use crate::membership::LiveJudge;
 use crate::node::{Inner, NodeError};
 
 // Only this node's actor writes this namespace. Neither the marker nor any path goes on the wire.
@@ -40,7 +39,7 @@ pub(super) fn pending(store: &impl Store, log_id: LogId) -> Result<bool, NodeErr
 
 /// Until installation completes no local writes may follow the claimed open.
 fn current_open(
-    log: &AgentLog<'_, LiveJudge>,
+    log: &AgentLog<'_, impl ClaimJudge>,
     txn: &dyn Txn,
     me: &NodeId,
 ) -> Result<EntryHash, NodeError> {
@@ -100,7 +99,7 @@ impl PendingInstall {
 
     fn check(
         &self,
-        log: &AgentLog<'_, LiveJudge>,
+        log: &AgentLog<'_, impl ClaimJudge>,
         txn: &dyn Txn,
         me: &NodeId,
     ) -> Result<(), NodeError> {
@@ -110,29 +109,96 @@ impl PendingInstall {
         Ok(())
     }
 
-    pub(super) fn before_install<S: Store + 'static>(
+    /// Hold the store writer from the final authority check through live file
+    /// replacement and read-back. The callback must not access the node store.
+    pub(super) fn finish(
         &self,
-        inner: &Inner<S>,
-        log_id: LogId,
+        store: &impl Store,
+        log: &AgentLog<'_, impl ClaimJudge>,
+        me: &NodeId,
+        install: impl FnOnce() -> Result<(), NodeError>,
     ) -> Result<(), NodeError> {
-        let judge = inner.judge();
-        let log = AgentLog::new(log_id, &judge);
-        inner.store.read(|txn| self.check(&log, txn, &inner.id))
-    }
-
-    pub(super) fn finish<S: Store + 'static>(
-        &self,
-        inner: &Inner<S>,
-        log_id: LogId,
-    ) -> Result<(), NodeError> {
-        let judge = inner.judge();
-        let log = AgentLog::new(log_id, &judge);
-        inner.store.write(|txn| {
-            self.check(&log, txn, &inner.id)?;
-            if !txn.kv_delete(PENDING, log_id.as_bytes())? {
+        store.write(|txn| {
+            self.check(log, txn, me)?;
+            install()?;
+            self.check(log, txn, me)?;
+            if !txn.kv_delete(PENDING, log.log_id().as_bytes())? {
                 return Err(NodeError::Refused("install intent missing".into()));
             }
             Ok(())
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core_log::{SignedEntry, StructuralJudge};
+    use core_proto::{AgentId, Epoch, crypto::NodeKey};
+    use core_store::MemoryStore;
+
+    fn open(prior_epoch: Option<Epoch>) -> EpochOpen {
+        EpochOpen {
+            agent_id: None,
+            reason: Reason::Failover,
+            prior_epoch,
+            votes: vec![],
+            store_format: core_log::allowlist::STORE_FORMAT,
+            runtime_parity: None,
+            prior_head_seen: None,
+            uncertain: vec![],
+        }
+    }
+
+    fn position(entry: &SignedEntry) -> Pos {
+        Pos {
+            seq: entry.header().seq,
+            hash: entry.hash(),
+        }
+    }
+
+    #[test]
+    fn only_the_still_current_claim_can_install_and_clear_the_marker() -> Result<(), NodeError> {
+        let store = MemoryStore::new();
+        let agent = AgentId::new("agent-install");
+        let log = AgentLog::for_agent(&agent, &StructuralJudge);
+        let source = NodeKey::from_seed(&[1; 32]);
+        let target = NodeKey::from_seed(&[2; 32]);
+        let genesis = EpochOpen {
+            agent_id: Some(agent),
+            reason: Reason::Genesis,
+            ..open(None)
+        };
+        let claim = store.write(|txn| {
+            let first = log.genesis(txn, &source, genesis, 1)?;
+            let next = open(Some(first.header().epoch));
+            let (claim, _) = log.claim(txn, &target, &next, position(&first), 2)?;
+            txn.kv_put(PENDING, log.log_id().as_bytes(), claim.hash().as_bytes())?;
+            Ok::<_, NodeError>(claim)
+        })?;
+        let intent = PendingInstall {
+            open: claim.hash(),
+            line: vec![],
+        };
+        let me = target.node_id();
+        let failed = intent.finish(&store, &log, &me, || {
+            Err(NodeError::Refused("failed read-back".into()))
+        });
+        assert!(failed.is_err());
+        assert!(pending(&store, log.log_id())?);
+
+        let current = store.backup();
+        intent.finish(&current, &log, &me, || Ok(()))?;
+        assert!(!pending(&current, log.log_id())?);
+
+        // A signed successor arrived while this node prepared its private stage.
+        let successor = open(Some(claim.header().epoch));
+        store.write(|txn| log.claim(txn, &source, &successor, position(&claim), 3))?;
+        let stale = intent.finish(&store, &log, &me, || {
+            panic!("live backend touched after supersession")
+        });
+        assert!(matches!(stale, Err(NodeError::Refused(_))));
+        assert!(pending(&store, log.log_id())?);
+        Ok(())
     }
 }
