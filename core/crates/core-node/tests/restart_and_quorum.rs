@@ -45,6 +45,7 @@ struct FakeHost {
     refuse_start: AtomicBool,
     refuse_stop: AtomicBool,
     release_refusal: Option<tokio::sync::Notify>,
+    release_success: Option<tokio::sync::Notify>,
     /// Reports no letta-code version and no patch ids: a runtime the host cannot see (I6).
     unknown_runtime: bool,
 }
@@ -89,6 +90,12 @@ impl RuntimeHost for FakeHost {
                 release.notified().await;
             }
             return Err(RuntimeError::Failed("start refused".into()));
+        }
+        if let Some(release) = &self.release_success
+            && !self.started()
+        {
+            self.note("attaching".into());
+            release.notified().await;
         }
         self.note(format!("start {}", spec.agent_id.as_str()));
         Ok(AppServerEndpoint {

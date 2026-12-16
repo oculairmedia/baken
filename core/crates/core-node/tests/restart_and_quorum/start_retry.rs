@@ -4,6 +4,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
+use core_carrier::{Carrier, NodeAddr, StreamLink, VerifiedPeer};
+use core_node::wire::LOG_ALPN;
+use tokio::io::AsyncReadExt as _;
+
 use super::{
     Cbor, Cluster, FakeHost, Gate, SealedMove, connect, crash_after_seal, create_on, eventually,
     fixture, id, layout, pending_install, probe_peer, quorum_of_three, record,
@@ -227,5 +231,93 @@ async fn a_disconnected_voter_no_longer_authorizes_a_retry() {
     .await;
     assert_eq!(a.host.count("start "), 1);
     a.node.shutdown().await;
+    c.node.shutdown().await;
+}
+
+/// Receipt of the opening hello proves the actor's startup watch has an unresolved
+/// inventory. Retaining the stream makes the interruption independent of the retry timer.
+async fn pending_inventory(cluster: &Cluster, receiver: u8) -> StreamLink {
+    let peer = cluster.network.carrier(VerifiedPeer::Node(id(3)));
+    let mut link = peer
+        .dial_stream(&NodeAddr::new(id(receiver)), LOG_ALPN)
+        .await
+        .expect("open peer inventory");
+    tokio::time::timeout(Duration::from_secs(10), link.stream.read_u8())
+        .await
+        .expect("hello deadline")
+        .expect("first hello byte");
+    link
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_successful_attach_without_its_voter_waits_for_new_proof_and_retries_only_startup() {
+    interrupted_attach(false).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_successful_attach_without_its_voter_never_retries_an_uncertain_detach() {
+    interrupted_attach(true).await;
+}
+
+async fn interrupted_attach(uncertain_stop: bool) {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let policy = Cbor::Map(BTreeMap::from([(5, quorum_of_three())]));
+    let cluster = Cluster::new(temp.path(), Some(policy));
+    let SealedMove {
+        agent,
+        source,
+        target,
+        ..
+    } = crash_after_seal(&cluster).await;
+    let host = Arc::new(FakeHost {
+        release_success: Some(tokio::sync::Notify::new()),
+        refuse_stop: AtomicBool::new(uncertain_stop),
+        ..FakeHost::default()
+    });
+    let b = cluster.start_with_host(2, Some(target), host).await;
+    let a = cluster.start(1, Some(source)).await;
+    connect(&a, &b).await;
+    eventually("B's first attach", || b.host.count("attaching") == 1).await;
+    let opened = record(&b, &agent).expect("claimed");
+    assert!(pending_install(&b, &agent).is_none());
+
+    let pending = pending_inventory(&cluster, 2).await;
+    a.node.shutdown().await;
+    b.host
+        .release_success
+        .as_ref()
+        .expect("attach")
+        .notify_one();
+    eventually("withdrawn attachment", || b.host.count("stop ") == 1).await;
+    assert!(b.node.agent(&agent).flush().await.is_err());
+    assert_eq!(b.host.count("start "), 1);
+    assert_eq!(record(&b, &agent), Some(opened.clone()));
+    assert_eq!(b.node.gate(&agent).expect("not serving"), Gate::Moving);
+    let memory = layout::to_native(&b.backend, &fixture().repo).join("x0-codeword.md");
+    std::fs::write(&memory, b"edit after attach").expect("local edit");
+
+    drop(pending);
+    let c = cluster.start(3, Some(Arc::new(b.store.backup()))).await;
+    connect(&c, &b).await;
+    if uncertain_stop {
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        assert_eq!(b.host.count("start "), 1);
+        assert_eq!(b.node.gate(&agent).expect("uncertain"), Gate::Moving);
+        assert!(b.node.agent(&agent).flush().await.is_err());
+    } else {
+        eventually("recovered with a fresh majority", || {
+            b.node.gate(&agent).ok() == Some(Gate::Active)
+        })
+        .await;
+        assert_eq!(b.host.count("start "), 2);
+        b.node.agent(&agent).flush().await.expect("serving");
+    }
+    assert_eq!(b.host.count("stop "), 1);
+    assert_eq!(record(&b, &agent).expect("placement").epoch, opened.epoch);
+    assert_eq!(
+        std::fs::read(&memory).expect("preserved"),
+        b"edit after attach"
+    );
+    b.node.shutdown().await;
     c.node.shutdown().await;
 }

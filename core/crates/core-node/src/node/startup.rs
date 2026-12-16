@@ -169,11 +169,14 @@ impl Opening<'_> {
             return;
         }
         let mut book = lock(&self.startup.0);
-        book.revision = book.revision.wrapping_add(1);
+        // A matching Hello may be followed by Have if the other side learned a
+        // successor during the handshake. Record both bounds but only one live stream.
         if self.pending {
-            // One live count per stream: Drop releases exactly one.
             *book.live.entry(peer).or_default() += 1;
+            release(&mut book.opening, peer);
+            self.pending = false;
         }
+        book.revision = book.revision.wrapping_add(1);
         book.answers.insert(peer, now_ms);
         for have in inventory {
             if let Some(watch) = book.logs.get_mut(&have.log_id) {
@@ -188,12 +191,6 @@ impl Opening<'_> {
                     .and_modify(|t| t.observe(next))
                     .or_insert(next);
             }
-        }
-        // A newer Have on this stream refreshes the evidence without releasing
-        // the opening reservation of a concurrent stream for the same peer.
-        if self.pending {
-            release(&mut book.opening, peer);
-            self.pending = false;
         }
     }
 }
@@ -249,17 +246,19 @@ mod tests {
             segments: vec![],
         };
         stream.answer(peer, std::slice::from_ref(&have), 3);
-        assert!(!peers.finish(log, before));
+        assert!(!peers.current(log, before));
         have.max_n_seen = 2;
         have.hwm = Some(Epoch {
             n: 2,
             claimant: peer,
         });
         stream.answer(peer, &[have], 4);
+        assert_eq!(lock(&peers.0).live.get(&peer), Some(&1));
         assert_eq!(lock(&peers.0).opening.get(&peer), Some(&1));
         drop(stream);
         drop(another);
         let book = lock(&peers.0);
+        assert!(!book.live.contains_key(&peer));
         assert!(!book.opening.contains_key(&peer));
         let target = book.logs[&log].targets[&peer];
         assert_eq!(target.epoch, Some(successor));

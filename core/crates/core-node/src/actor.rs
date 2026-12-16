@@ -510,6 +510,9 @@ impl<S: Store + 'static> Actor<S> {
     /// Takes the holder role over the current canonical line: seeds the exporter with it, starts
     /// the runtime and the watcher, exports anything newer and writes the post-open checkpoint.
     async fn become_holder(&mut self, probe: Option<&Probe>) -> Result<Pos, NodeError> {
+        if self.holder.is_some() {
+            return Err(NodeError::Refused("runtime already attached".into()));
+        }
         let record = self
             .record()
             .filter(|record| record.may_append(&self.me()))
@@ -578,12 +581,7 @@ impl<S: Store + 'static> Actor<S> {
     ) -> Result<Pos, NodeError> {
         let epoch = holder.epoch;
         self.require_execution()?;
-        self.require_start_authority(epoch, probe)?;
-        self.inner.host.start(runtime).await?;
-        if let Err(error) = self.require_start_authority(epoch, probe) {
-            let _ = self.inner.host.stop(&runtime.agent_id).await;
-            return Err(error);
-        }
+        self.attach_runtime(runtime, epoch, probe).await?;
         self.holder = Some(holder);
         if let Err(error) = self.require_execution() {
             self.fence_holder().await;
@@ -599,6 +597,31 @@ impl<S: Store + 'static> Actor<S> {
         checkpoint
     }
 
+    /// Lost startup evidence can be refreshed. A changed writer, revoked grant or
+    /// failed placement read cannot authorize a retry of this attachment.
+    async fn attach_runtime(
+        &mut self,
+        runtime: &AgentRuntime,
+        epoch: Epoch,
+        probe: Option<&Probe>,
+    ) -> Result<(), NodeError> {
+        self.require_start_authority(epoch, probe)?;
+        if probe.is_some_and(|p| !self.still_admitted(p)) {
+            self.retry_start(epoch, probe);
+            return Err(NodeError::Refused("startup evidence changed".into()));
+        }
+        self.inner.host.start(runtime).await?;
+        if let Err(error) = self.require_start_authority(epoch, probe) {
+            let _ = self.inner.host.stop(&runtime.agent_id).await;
+            return Err(error);
+        }
+        if probe.is_some_and(|p| !self.still_admitted(p)) {
+            self.detach_for_retry(&runtime.agent_id, epoch, probe).await;
+            return Err(NodeError::Refused("startup evidence changed".into()));
+        }
+        Ok(())
+    }
+
     fn require_start_authority(
         &self,
         epoch: Epoch,
@@ -608,7 +631,9 @@ impl<S: Store + 'static> Actor<S> {
         let view = self.inner.membership.view();
         if !view.has_capability(&self.me(), Capability::NODE_EXECUTE)
             || !current.is_some_and(|r| r.epoch == epoch && r.may_append(&self.me()))
-            || probe.is_some_and(|p| !self.still_admitted(p, epoch))
+            || probe
+                .and_then(|p| p.retry)
+                .is_some_and(|retry| retry.epoch != epoch)
         {
             return Err(NodeError::Refused(
                 "holder superseded during startup".into(),
@@ -1886,7 +1911,16 @@ impl<S: Store + 'static> Actor<S> {
         // A live move can reach installation without a restart probe. Capture any
         // inventory that arrives during the install, attach or failed detach.
         self.inner.startup.watch(self.log_id, self.now());
-        let result = self.install_and_start(prepared, probe).await;
+        // A live takeover can overtake a parked retry for an earlier epoch.
+        // Keep its inventory bounds, but retire the old retry before any install
+        // or attach. It must never restart the new writer after a failed detach.
+        let superseded = self.probe.take().map(|mut old| {
+            old.retry = None;
+            old
+        });
+        let result = self
+            .install_and_start(prepared, probe.or(superseded.as_ref()))
+            .await;
         self.end_watch_unless_retrying();
         result
     }
@@ -1916,37 +1950,45 @@ impl<S: Store + 'static> Actor<S> {
             self.awaiting_install_blob = true;
             return Err(NodeError::Refused("install awaiting payload".into()));
         }
-        self.start_installed(START_DELAYS_MS, probe).await
+        self.start_installed(probe).await
     }
 
     /// A host failure after the install transaction must not require restarting the whole node.
     /// A failed detach leaves the runtime's ownership uncertain, so never retry it automatically.
-    async fn start_installed(
-        &mut self,
-        delays: &'static [u64],
-        probe: Option<&Probe>,
-    ) -> Result<(), NodeError> {
+    async fn start_installed(&mut self, probe: Option<&Probe>) -> Result<(), NodeError> {
         let record = self
             .record()
             .ok_or_else(|| NodeError::Refused("no placement".into()))?;
         let result = self.become_holder(probe).await.map(|_| ());
         if matches!(result, Err(NodeError::Runtime(_))) {
-            let detached = self.inner.host.stop(&record.agent_id).await;
-            if matches!(
-                detached,
-                Ok(()) | Err(crate::host::RuntimeError::NotRunning)
-            ) && let Some((&delay, remaining)) = delays.split_first()
-                && self.require_start_authority(record.epoch, None).is_ok()
-            {
-                let retry = StartRetry {
-                    epoch: record.epoch,
-                    due_ms: self.now().saturating_add(delay),
-                    remaining,
-                };
-                self.probe_with_retry(Some(retry));
-            }
+            self.detach_for_retry(&record.agent_id, record.epoch, probe)
+                .await;
         }
         result
+    }
+
+    async fn detach_for_retry(&mut self, agent: &AgentId, epoch: Epoch, probe: Option<&Probe>) {
+        if matches!(
+            self.inner.host.stop(agent).await,
+            Ok(()) | Err(crate::host::RuntimeError::NotRunning)
+        ) {
+            self.retry_start(epoch, probe);
+        }
+    }
+
+    fn retry_start(&mut self, epoch: Epoch, probe: Option<&Probe>) {
+        let delays = probe
+            .and_then(|p| p.retry)
+            .map_or(START_DELAYS_MS, |retry| retry.remaining);
+        if let Some((&delay, remaining)) = delays.split_first()
+            && self.require_start_authority(epoch, probe).is_ok()
+        {
+            self.probe_with_retry(Some(StartRetry {
+                epoch,
+                due_ms: self.now().saturating_add(delay),
+                remaining,
+            }));
+        }
     }
 
     // ----- restart: the crash table and the startup probe -----
@@ -2077,10 +2119,7 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     /// A blocked attachment can outlive its voter majority or a peer's new inventory.
-    fn still_admitted(&self, probe: &Probe, epoch: Epoch) -> bool {
-        if probe.retry.is_some_and(|attempt| attempt.epoch != epoch) {
-            return false;
-        }
+    fn still_admitted(&self, probe: &Probe) -> bool {
         self.probe_outcome(probe)
             .is_some_and(|(outcome, revision)| {
                 may_resume(self.inner.membership.view().policy(), outcome)
@@ -2136,8 +2175,7 @@ impl<S: Store + 'static> Actor<S> {
             if pending {
                 let _ = self.install_pending(None, Some(&approved)).await;
             } else {
-                let delays = retry.map_or(START_DELAYS_MS, |r| r.remaining);
-                let _ = self.start_installed(delays, Some(&approved)).await;
+                let _ = self.start_installed(Some(&approved)).await;
             }
         } else {
             let approved = self.probe.take();
