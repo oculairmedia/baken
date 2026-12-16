@@ -3,6 +3,7 @@ package com.letta.mobile.cli.commands.movecheck
 import com.letta.mobile.data.node.core.parsePeerAddress
 import java.io.File
 import java.nio.file.Files
+import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,9 @@ internal class LiveMoveHost(
 ) : MoveHost {
     private val name = "move-check-" + UUID.randomUUID().toString()
     private var created: String? = null
+
+    internal suspend fun receiptPlacement(agent: String): JsonObject =
+        dial.rpc("node.placement.get", buildJsonObject { put("agent_id", agent) })
 
     override suspend fun receipt(): MoveReceipt {
         val data = Json.parseToJsonElement(directory.resolve("receipt.json").readText()).jsonObject
@@ -162,5 +166,98 @@ internal suspend fun observeReplica(directory: File, start: (File) -> Process): 
         }
     } finally {
         Files.deleteIfExists(output)
+    }
+}
+
+
+/**
+ * Stage 2 keeps the controller key on A.  Only read-only evidence commands run on B;
+ * all mutating app-server RPCs still travel directly through [MoveDial].
+ */
+internal class SshMoveHost(
+    private val rpc: LiveMoveHost,
+    private val host: String,
+    private val root: String,
+    private val remoteModelLog: String,
+    private val observer: File,
+    private val scratch: File,
+) : MoveHost by rpc {
+    init {
+        require(HOST.matches(host)) { "Invalid stage 2 SSH host" }
+        require(Regex("/tmp/move-check-[A-Za-z0-9_-]+").matches(root)) { "Invalid stage 2 remote root" }
+        require(remotePath(remoteModelLog) && remoteModelLog.startsWith("$root/")) { "Invalid stage 2 remote model log" }
+        require(observer.isAbsolute && observer.isFile) { "Stage 2 observer must be a local executable file" }
+        require(scratch.isDirectory) { "Stage 2 controller scratch directory is unavailable" }
+    }
+
+    override suspend fun receipt(): MoveReceipt {
+        val parts = read("cat -- \"\$1/receipt.json\"; printf '\\0'; cat -- \"\$1/core.peer\"", root)
+            .split('\u0000', limit = 2)
+        check(parts.size == 2) { "Remote receipt response is malformed" }
+        val data = Json.parseToJsonElement(parts[0]).jsonObject
+        val id = data.text("node_id")
+        check(parsePeerAddress(parts[1]).nodeId == id)
+        val verified = rpc.receiptPlacement("move-check-receipt")
+        check(verified.text("node_id") == id)
+        val active = data.getValue("active").jsonObject.filterValues { grants ->
+            grants.jsonArray.map { it.jsonPrimitive.content }.containsAll(listOf("node.execute", "store"))
+        }
+        return MoveReceipt(id, data.text("constellation"), active.keys, data.text("parity"))
+    }
+
+    override suspend fun snapshot(scratch: Scratch): Replica {
+        val result = observeReplica(this.scratch) { output ->
+            ProcessBuilder("ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
+                "bash", quote(observer.absolutePath), "--snapshot", quote(root), quote(scratch.agent), quote(scratch.conversation))
+                .redirectError(ProcessBuilder.Redirect.INHERIT).redirectOutput(output).start()
+        }
+        return Replica(
+            result.getValue("hashes").jsonArray.map { it.jsonPrimitive.content },
+            result.getValue("epochs").jsonArray.map { it.jsonPrimitive.long },
+            result["checkpoint"]?.jsonPrimitive?.contentOrNull,
+            result["installed"]?.jsonPrimitive?.contentOrNull,
+            result.text("slow_answer").toBooleanStrict(),
+            result["memory"]?.jsonPrimitive?.contentOrNull,
+        )
+    }
+
+    override suspend fun prompts(): List<String> = read("cat -- \"\$1\"", remoteModelLog).lineSequence()
+        .filter(String::isNotBlank).map { Json.parseToJsonElement(it).jsonObject.getValue("messages").toString() }.toList()
+
+    override suspend fun remember(scratch: Scratch, value: String): Nothing =
+        error("Stage 2 memory writes are permitted only on host A")
+
+
+    private suspend fun read(command: String, argument: String): String = withContext(Dispatchers.IO) {
+        val output = Files.createTempFile(scratch.toPath(), ".move-ssh-", ".out")
+        try {
+            val process = ProcessBuilder("ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
+                "bash", "-ec", quote(command), "bash", quote(argument))
+                .redirectError(ProcessBuilder.Redirect.INHERIT).redirectOutput(output.toFile()).start()
+            try {
+                check(runInterruptible { process.waitFor(20, TimeUnit.SECONDS) }) { "Remote observer timed out" }
+                check(process.exitValue() == 0) { "Remote observer failed" }
+                check(Files.size(output) <= MAX_REMOTE_OUTPUT) { "Remote observer output exceeds limit" }
+                Files.readString(output, StandardCharsets.UTF_8)
+            } finally {
+                if (process.isAlive) withContext(NonCancellable) {
+                    process.destroyForcibly()
+                    check(process.waitFor(5, TimeUnit.SECONDS)) { "Remote observer did not exit" }
+                }
+            }
+        } finally {
+            Files.deleteIfExists(output)
+        }
+    }
+
+    private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
+
+    private companion object {
+        fun quote(value: String) = "'" + value.replace("'", "'\\''") + "'"
+        val HOST = Regex("[A-Za-z0-9](?:[A-Za-z0-9.-]{0,252}[A-Za-z0-9])?")
+        const val MAX_REMOTE_OUTPUT = 1_048_576L
+        fun remotePath(path: String) = path.startsWith("/tmp/") &&
+            path.length <= 512 && path.all { it.isLetterOrDigit() || it in "/._-" } &&
+            !path.split('/').any { it == ".." }
     }
 }

@@ -20,6 +20,19 @@ import org.junit.jupiter.api.io.TempDir
 
 class MoveCheckDriverTest {
     @Test
+    fun stageTwoBridgeRejectsShellMetacharactersAndUnsafeRemotePaths(@TempDir directory: File) {
+        val observer = directory.resolve("observer").apply { writeText("#!/bin/sh\n") }
+        val rpc = LiveMoveHost(MoveDial("baken-peer:v1:test@198.51.100.2:443", directory.resolve("key"), "token", false),
+            directory, directory.resolve("model"), observer)
+        assertThrows(IllegalArgumentException::class.java) {
+            SshMoveHost(rpc, "graphiti;id", "/tmp/move-check-b", "/tmp/move-check-b/model.jsonl", observer, directory)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SshMoveHost(rpc, "graphiti", "/tmp/move-check-b/../outside", "/tmp/move-check-b/model.jsonl", observer, directory)
+        }
+    }
+
+    @Test
     fun everyStepCanFailAndStopsTheRun(@TempDir directory: File) = runTest {
         for (step in 1..13) {
             val pair = Pairing(step)
@@ -47,6 +60,55 @@ class MoveCheckDriverTest {
             assertTrue(lines.all { " PASS " in it })
             assertEquals(1, pair.deletions)
         }
+    }
+
+    @Test
+    fun stageTwoBarriersSurroundOnlyTheCommittedOutboundTransfer(@TempDir directory: File) = runTest {
+        val pair = Pairing(fail = 0)
+        val events = mutableListOf<String>()
+        val source = object : MoveHost by pair.a {
+            override suspend fun transfer(scratch: Scratch, target: String): Ownership {
+                events += "transfer"
+                return pair.a.transfer(scratch, target)
+            }
+        }
+        val barrier = object : MoveCheckBarrier {
+            override suspend fun beforeTransfer() { events += "pre" }
+            override suspend fun afterCommit() { events += "post" }
+        }
+
+        assertTrue(MoveCheckDriver(source, pair.b, MoveReport(directory.resolve("record.json")), transferBarrier = barrier).run())
+        assertEquals(listOf("pre", "transfer", "post"), events)
+        assertEquals(13, Json.parseToJsonElement(directory.resolve("record.json").readText()).jsonObject.getValue("steps").jsonArray.size)
+        assertEquals(1, pair.deletions)
+    }
+
+    @Test
+    fun stageTwoBarrierFailureFailsClosedAndStillRecoversCommittedTransfer(@TempDir directory: File) = runTest {
+        val pair = Pairing(fail = 0)
+        var transfers = 0
+        val source = object : MoveHost by pair.a {
+            override suspend fun transfer(scratch: Scratch, target: String): Ownership {
+                transfers++
+                return pair.a.transfer(scratch, target)
+            }
+        }
+        val preFailure = object : MoveCheckBarrier {
+            override suspend fun beforeTransfer(): Nothing = error("barrier unavailable")
+            override suspend fun afterCommit() = Unit
+        }
+        assertFalse(MoveCheckDriver(source, pair.b, MoveReport(directory.resolve("pre.json")), transferBarrier = preFailure).run())
+        assertEquals(0, transfers)
+        assertEquals(1, pair.deletions)
+
+        val committed = Pairing(fail = 0)
+        val postFailure = object : MoveCheckBarrier {
+            override suspend fun beforeTransfer() = Unit
+            override suspend fun afterCommit(): Nothing = error("release timed out")
+        }
+        assertFalse(MoveCheckDriver(committed.a, committed.b, MoveReport(directory.resolve("post.json")), transferBarrier = postFailure).run())
+        assertEquals("b", committed.owner.holder)
+        assertEquals(1, committed.deletions)
     }
 
     @Test

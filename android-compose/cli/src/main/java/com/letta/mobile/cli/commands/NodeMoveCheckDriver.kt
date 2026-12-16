@@ -1,5 +1,7 @@
 package com.letta.mobile.cli.commands.movecheck
 
+import java.io.File
+import java.nio.file.Files
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -50,11 +52,61 @@ internal interface MoveHost {
 
 internal class QuiesceTimeout : Exception()
 
+/**
+ * Optional Stage 2 fault-injection boundary around the A-to-B transfer.
+ * Implementations must return only after the external controller releases the phase.
+ */
+internal interface MoveCheckBarrier {
+    suspend fun beforeTransfer()
+    suspend fun afterCommit()
+
+    data object Disabled : MoveCheckBarrier {
+        override suspend fun beforeTransfer() = Unit
+        override suspend fun afterCommit() = Unit
+    }
+
+    companion object {
+        /**
+         * Enables file barriers only when explicitly requested. The fixed deadline prevents a
+         * missing receiver from turning a physical pass into an unbounded hung process.
+         */
+        fun fromEnvironment(environment: Map<String, String> = System.getenv()): MoveCheckBarrier {
+            if (environment["BAKEN_MOVE_CHECK_STAGE2_BARRIERS"] != "1") return Disabled
+            val directory = requireNotNull(environment["BAKEN_MOVE_CHECK_FAULT_DIR"]) {
+                "BAKEN_MOVE_CHECK_FAULT_DIR is required when Stage 2 barriers are enabled"
+            }
+            return FileMoveCheckBarrier(File(directory))
+        }
+    }
+}
+
+/** File protocol: publish `<phase>.ready`, then wait at most 30 seconds for `<phase>.release`. */
+internal class FileMoveCheckBarrier(private val directory: File) : MoveCheckBarrier {
+    init {
+        require(directory.isDirectory) { "Move-check barrier directory must already exist" }
+    }
+
+    override suspend fun beforeTransfer() = awaitRelease("pre_transfer")
+
+    override suspend fun afterCommit() = awaitRelease("post_commit")
+
+    private suspend fun awaitRelease(phase: String) {
+        val ready = File(directory, "$phase.ready")
+        val release = File(directory, "$phase.release")
+        check(!ready.exists() && !release.exists()) { "Move-check barrier phase was already signalled" }
+        check(Files.createFile(ready.toPath()).toFile() == ready) { "Unable to publish move-check barrier" }
+        withTimeout(30.seconds) {
+            while (!release.isFile) delay(50.milliseconds)
+        }
+    }
+}
+
 /** All claims are derived from independent observations on the two hosts. */
 internal class MoveCheckDriver(
     private val a: MoveHost,
     private val b: MoveHost,
     private val report: MoveReport,
+    private val transferBarrier: MoveCheckBarrier = MoveCheckBarrier.Disabled,
     private val pairedTurn: (suspend (Scratch, String) -> Unit)? = null,
 ) {
     private val fact = token()
@@ -144,8 +196,11 @@ internal class MoveCheckDriver(
     }
 
     private suspend fun moveOut(): JsonObject {
+        transferBarrier.beforeTransfer()
         transferAttempted = true
-        return opened(b, target.id, a.transfer(scratch, target.id))
+        val transferred = a.transfer(scratch, target.id)
+        transferBarrier.afterCommit()
+        return opened(b, target.id, transferred)
     }
 
     /** A transfer can commit even when the reply never reaches the driver. Never guess which store to clean. */
