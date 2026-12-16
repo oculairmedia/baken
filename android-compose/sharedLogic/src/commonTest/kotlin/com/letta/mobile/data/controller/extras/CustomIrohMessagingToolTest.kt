@@ -18,7 +18,7 @@ import kotlin.test.assertFalse
 
 /**
  * letta-mobile-bn008-phase2-custom-tool (1vuec): the agent-visible Iroh
- * messaging tool — the new `agent_message_send` that lets agents message each
+ * messaging tool — the new `agent_mailbox` that lets agents message each
  * other over Iroh, distinct from `matrix_agent_message` which is the
  * agent↔human (Matrix / Messenger) surface.
  *
@@ -32,6 +32,7 @@ class CustomIrohMessagingToolTest {
         val captured = CapturingRunner()
         val tool = toolWithRunner(captured)
         val input = buildJsonObject {
+            put("operation", "send")
             put("to", "target")
             put("body", "hello")
             put("lane", "home")
@@ -49,6 +50,7 @@ class CustomIrohMessagingToolTest {
     fun laneAndCorrelationReachRunner() = runTest {
         val captured = CapturingRunner()
         val input = buildJsonObject {
+            put("operation", "send")
             put("to", "target")
             put("body", "hello")
             put("lane", "home")
@@ -64,6 +66,7 @@ class CustomIrohMessagingToolTest {
     fun rejectsNonStringCorrelationValues() = runTest {
         val runner = CapturingRunner()
         val input = buildJsonObject {
+            put("operation", "send")
             put("to", "target")
             put("body", "hello")
             put("correlation", buildJsonObject { put("bead", 12) })
@@ -95,6 +98,7 @@ class CustomIrohMessagingToolTest {
         """.trimIndent() + "\n"
 
         val input = buildJsonObject {
+            put("operation", "send")
             put("to", "agent-target")
             put("body", multiline)
         }
@@ -208,7 +212,7 @@ class CustomIrohMessagingToolTest {
     @Test
     fun missingToFieldSurfacesStructuredError() = runTest {
         assertValidationError(
-            input = buildJsonObject { put("body", "hi") }, // 'to' missing
+            input = buildJsonObject { put("operation", "send"); put("body", "hi") }, // 'to' missing
             agentId = "src",
             errorFragment = "'to'",
             description = "missing 'to' field",
@@ -218,7 +222,7 @@ class CustomIrohMessagingToolTest {
     @Test
     fun missingBodyFieldSurfacesStructuredError() = runTest {
         assertValidationError(
-            input = buildJsonObject { put("to", "tgt") }, // 'body' missing
+            input = buildJsonObject { put("operation", "send"); put("to", "tgt") }, // 'body' missing
             agentId = "src",
             errorFragment = "'body'",
             description = "missing 'body' field",
@@ -283,7 +287,7 @@ class CustomIrohMessagingToolTest {
     @Test
     fun toolMetadataAdvertised() {
         val tool = toolWithRunner()
-        assertEquals("agent_message_send", tool.name)
+        assertEquals("agent_mailbox", tool.name)
         assertEquals(Capability.AgentMessaging, tool.capability)
         assertTrue(
             tool.description.contains("Iroh"),
@@ -294,12 +298,9 @@ class CustomIrohMessagingToolTest {
             "description should cross-reference matrix_agent_message so the model " +
                 "picks the right tool for each relationship (agent↔agent vs agent�human)",
         )
-        // Schema sanity: both fields are required (the dispatcher enforces
-        // this server-side too, but a schema-only contract is what the
-        // App Server validates the tool list against).
+        // Schema sanity: the operation selects the one mailbox surface.
         val required = tool.inputSchema!!.requiredFields()
-        assertTrue("to" in required, "'to' must be required")
-        assertTrue("body" in required, "'body' must be required")
+        assertTrue("operation" in required, "'operation' must be required")
     }
 
     // === test helpers ===
@@ -313,6 +314,7 @@ class CustomIrohMessagingToolTest {
         to: String = "tgt",
         body: String = "hi",
     ): JsonObject = buildJsonObject {
+        put("operation", "send")
         put("to", to)
         put("body", body)
     }

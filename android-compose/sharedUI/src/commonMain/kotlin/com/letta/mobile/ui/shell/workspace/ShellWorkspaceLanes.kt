@@ -39,6 +39,9 @@ import com.letta.mobile.ui.secrets.SecretRequestModule
 import com.letta.mobile.ui.secrets.SecretRequestMount
 import com.letta.mobile.ui.host.InspectorHost
 import com.letta.mobile.ui.shell.modules.ShellModuleSlot
+import com.letta.mobile.ui.mailbox.LocalMailboxModule
+import com.letta.mobile.ui.mailbox.LocalMailboxModuleActions
+import com.letta.mobile.ui.mailbox.MailboxModule
 import com.letta.mobile.ui.shell.modules.ShellModuleView
 import com.letta.mobile.ui.shell.modules.ShellModules
 import com.letta.mobile.ui.theme.LettaDimens
@@ -172,6 +175,11 @@ private fun LettaShellWorkspaceHost.moduleViews(
     ShellViews.BROWSER to { slot, modifier -> ShellBrowserModule(slot, modifier) },
     ShellViews.NOTE to { slot, modifier -> ShellNoteModule(slot.objectRef?.takeIf { it.isNotBlank() }?.let(::CanvasId), modifier) },
     ShellViews.TASKS to { _, modifier -> ShellTasksModule(openConversation(), modifier) },
+    ShellViews.MAILBOX to { _, modifier ->
+        LocalMailboxModule.current?.let { mailbox ->
+            MailboxModule(mailbox, LocalMailboxModuleActions.current, modifier)
+        } ?: com.letta.mobile.ui.shell.modules.UnavailableModule(modifier)
+    },
     ShellViews.DOCUMENT to { _, modifier -> ShellDocumentModule(modifier) },
     ShellViews.SECRET_REQUEST to { _, modifier -> SecretRequestModule(modifier) },
 )

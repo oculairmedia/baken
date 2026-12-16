@@ -9,6 +9,8 @@ import com.letta.mobile.data.controller.node.iroh.ConversationAdminHandlers
 import com.letta.mobile.data.controller.node.iroh.LocalBackendAdminStore
 import com.letta.mobile.data.messaging.AgentMessageClientId
 import com.letta.mobile.data.messaging.IrohAgentMessageRouter
+import com.letta.mobile.data.mailbox.AgentMailboxStore
+import com.letta.mobile.data.mailbox.FileAgentMailboxStore
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.AgentIdNamespace
 import com.letta.mobile.data.model.Conversation
@@ -63,6 +65,7 @@ class A2aWiring internal constructor(
     val router: IrohAgentMessageRouter,
     val addressStore: HostEndpointAddressStore,
     val identityDir: File,
+    val mailboxStore: AgentMailboxStore,
 )
 
 /**
@@ -82,16 +85,25 @@ data class A2aWiringConfig(
     val addressBook: File,
     /**
      * Refuse an inbound message unless the dialing node is its claimed sender's identity in
-     * [identityDir]; false only logs the mismatch and delivers (a rollout escape hatch).
+     * [identityDir]. Mailbox writes always require this proof; observe mode logs rejected
+     * legacy inline traffic but cannot authorize mailbox storage.
      */
     val enforceSenderAuth: Boolean = true,
     /** Wrapper-owned replay journal, independent of the App Server's read-only backend. */
     val receiptsFile: File = File(addressBook.absoluteFile.parentFile, "a2a-receipts.json"),
+    val mailboxDirectory: File = File(addressBook.absoluteFile.parentFile, "agent-mailbox"),
 )
 
 /** `--a2a-sender-auth` values. */
 internal const val A2A_SENDER_AUTH_ENFORCE = "enforce"
 internal const val A2A_SENDER_AUTH_OBSERVE = "observe"
+
+/** Paths supplied to the Node process through LETTA_MAILBOX_WAKE_SOCKET and _TOKEN_FILE. */
+internal fun mailboxWakeSocket(config: A2aWiringConfig): File =
+    File(config.mailboxDirectory.parentFile, "mailbox-wake/mailbox-wake.sock")
+
+internal fun mailboxWakeToken(config: A2aWiringConfig): File =
+    File(config.mailboxDirectory.parentFile, "mailbox-wake/token")
 
 /**
  * Build the production a2a wiring. The receiver's `onDeliver` lands a body as a
@@ -140,6 +152,18 @@ fun buildA2aWiring(
         else listConversationsForAgent(backendStore, AgentIdNamespace.normalizeToBareId(agentId))
     }
     val router = IrohAgentMessageRouter(ownAgentId = ownAgentId, clock = System::currentTimeMillis)
+    val mailboxStore: AgentMailboxStore = FileAgentMailboxStore(config.mailboxDirectory)
+    // The local Node bridge resolves its own explicit recipient binding and atomically checks
+    // idleness before a fixed native notification is queued. No conversation is selected here.
+    val mailboxWakeCoordinator = scope?.let {
+        MailboxWakeCoordinator(
+            it,
+            UnixMailboxWakePort(
+                socketPath = mailboxWakeSocket(config),
+                tokenFile = mailboxWakeToken(config),
+            ),
+        )
+    }
     lateinit var receiver: IrohAgentMessageReceiver
     val arrivals = if (scope != null && backendStore != null && activityTarget != null) {
         A2aArrivalObserver(scope, backendStore, activityTarget) { receiver.markPersisted(AgentId(it.fromAgentId), MessageId(it.msgId)) }
@@ -153,6 +177,11 @@ fun buildA2aWiring(
             })
         },
         authenticate = { message, peer -> authenticateSender(config, message, peer) },
+        targetExists = { message ->
+            backendStore?.agentExists(AgentIdNamespace.normalizeToBareId(message.toAgentId)) == true
+        },
+        mailboxStore = mailboxStore,
+        onMailboxStored = { stored -> mailboxWakeCoordinator?.onMailboxStored(stored) },
         journalFile = config.receiptsFile,
     )
     return A2aWiring(
@@ -160,6 +189,7 @@ fun buildA2aWiring(
         router = router,
         addressStore = store,
         identityDir = config.identityDir,
+        mailboxStore = mailboxStore,
     )
 }
 
@@ -171,7 +201,7 @@ fun buildA2aWiring(
  */
 internal fun authenticateSender(config: A2aWiringConfig, message: IrohAgentMessage, peer: String): Boolean {
     if (message.isFromIdentityIn(config.identityDir, peer)) return true
-    if (config.enforceSenderAuth) return false
+    if (config.enforceSenderAuth || message.usesMailboxRoute()) return false
     Telemetry.event(
         "A2aHost",
         "a2a.sender_unverified_allowed",
@@ -181,6 +211,8 @@ internal fun authenticateSender(config: A2aWiringConfig, message: IrohAgentMessa
     )
     return true
 }
+
+private fun IrohAgentMessage.usesMailboxRoute(): Boolean = conversationId == null && (lane == null || lane == "mailbox")
 
 /**
  * The single record the wrapper writes on bind (letta-mobile-xmpqm).
@@ -399,6 +431,9 @@ internal suspend fun handleDecision(
                 "conversationId" attr decision.conversationId,
             )
             return inputOnConversation(client, normMessage, decision.conversationId, context.onAccepted)
+        }
+        is IrohAgentMessageRouter.RoutingDecision.MailboxStore -> {
+            return DeliveryOutcome(false, "mailbox_store_not_configured")
         }
         is IrohAgentMessageRouter.RoutingDecision.CreateAndDeliver -> {
             return handleCreateAndDeliver(client, normMessage, context)

@@ -9,6 +9,7 @@ import com.letta.mobile.data.controller.node.iroh.auth.IrohAuthPolicy
 import com.letta.mobile.data.node.info.NodeCapability
 import com.letta.mobile.data.node.info.NodeInfoWire
 import com.letta.mobile.data.node.info.NodeOs
+import com.letta.mobile.data.mailbox.AgentMailboxStore
 import com.letta.mobile.data.transport.iroh.IrohCanvasRelay
 import java.io.File
 
@@ -77,6 +78,7 @@ data class NodeIdentityConfig(
  * @property skillsDir the letta-code skills root `skill.list` enumerates.
  * @property localBackendDir the read-only letta-code backend root for store-tier reads.
  * @property runRecordsFile the run/lease record file; null puts it beside the model exposure file.
+ * @property mailboxStore durable mailbox records; null leaves mailbox routes unregistered.
  */
 data class NodeAdminConfig(
     val vibesyncBaseUrl: String? = null,
@@ -86,6 +88,7 @@ data class NodeAdminConfig(
     val skillsDir: String? = null,
     val localBackendDir: String? = null,
     val runRecordsFile: String? = null,
+    val mailboxStore: AgentMailboxStore? = null,
 )
 
 /**

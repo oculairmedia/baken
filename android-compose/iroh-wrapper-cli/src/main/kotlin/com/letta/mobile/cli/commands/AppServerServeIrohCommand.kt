@@ -342,18 +342,18 @@ class AppServerServeIrohCommand : CliktCommand(
     /**
      * letta-mobile-bn008-phase2-custom-tool (1vuec): path to the `meridian`
      * binary whose `agent-message send` subcommand the wrapper invokes when an
-     * agent calls the `agent_message_send` tool. The wrapper distribution
+     * agent calls the `mailbox` tool. The wrapper distribution
      * itself does not ship the `agent-message` subcommand (deliberately —
      * only `app-server-serve-iroh` is built into `meridian-iroh-wrapper`); the
      * operator deploys the developer `meridian` binary separately and points
      * this option at it. Empty string disables the tool entirely (the
-     * registry drops `agent_message_send` and the agent sees no Iroh surface).
+     * registry drops `mailbox` and the agent sees no Iroh surface).
      */
     private val meridianBinary by option(
         "--meridian-binary",
         envvar = "LETTA_MERIDIAN_BINARY",
         help = "Path to the `meridian` CLI binary whose `agent-message send` subcommand " +
-            "the wrapper invokes when an agent calls `agent_message_send`. Empty disables " +
+            "the wrapper invokes when an agent calls `mailbox`. Empty disables " +
             "the tool. Default: empty (no Iroh agent-to-agent tool advertised). On Windows the " +
             "tool always sends in-process and this option is ignored.",
     ).default("")
@@ -404,12 +404,6 @@ class AppServerServeIrohCommand : CliktCommand(
             },
         ) {
             val authPolicy = resolveAuthPolicy()
-            val node = NodeComposition(
-                config = nodeConfig(),
-                ports = nodePorts(),
-                scope = scope,
-            )
-
             val pairingService = access.pairingService(::println, canvasMountsEnabled = enableCanvasMounts)
 
             println("[iroh-app-server] Starting Iroh endpoint...")
@@ -420,10 +414,16 @@ class AppServerServeIrohCommand : CliktCommand(
             val canvasRelay = startCanvasRelay(scope)
             upgradePairedDevicesForCanvasMounts(CanvasMountOptions(enableCanvasMounts, irohSecretKeyPath), access.pairedPeerStorePath())
                 ?.let { println("[iroh-app-server] Canvas mounts: paired-device capability upgrade $it") }
-            pluginHost = startPluginHost(PluginHostFlags(pluginsMode, pluginsDir), pluginCanvas, productionToolRegistry, scope)
             val backendDir = effectiveA2aBackendDir(localBackendDir, ownAppServer, System.getProperty("user.home"))
             val a2aClient = java.util.concurrent.atomic.AtomicReference<AppServerClient?>()
             val a2a = earlyA2aWiring(a2aClient, scope, backendDir) { irohEndpoint }
+            val registry = buildProductionExternalToolRegistry(a2a?.mailboxStore)
+            pluginHost = startPluginHost(PluginHostFlags(pluginsMode, pluginsDir), pluginCanvas, registry, scope)
+            val node = NodeComposition(
+                config = nodeConfig(mailboxStore = a2a?.mailboxStore),
+                ports = nodePorts(registry),
+                scope = scope,
+            )
 
             val endpoint = node.endpoint(
                 NodeEndpointParts(authPolicy, pairingService, canvasRelay, listOfNotNull(notebookProtocol, a2a?.receiver)),
@@ -442,8 +442,8 @@ class AppServerServeIrohCommand : CliktCommand(
             // Create the controller. With --own-app-server this connects the WS
             // transport to the owned loopback child with its token; otherwise to the
             // external URL (null = Iroh-only/stub mode).
-            val connection = ownedLease?.let { node.connect(it, productionToolRegistry) }
-                ?: node.connect(appServerUrl?.let(AppServerEndpoint::fromWebSocketUrl), productionToolRegistry)
+            val connection = ownedLease?.let { node.connect(it, registry) }
+                ?: node.connect(appServerUrl?.let(AppServerEndpoint::fromWebSocketUrl), registry)
             a2aClient.set(connection.client)
 
             canvasMountRoutes = canvasMounts?.routes(authPolicy, connection.client, endpoint.conversationViewers())
@@ -568,7 +568,7 @@ class AppServerServeIrohCommand : CliktCommand(
     }
 
     /** The node's configuration from this command's options. */
-    private fun nodeConfig() = NodeConfig(
+    private fun nodeConfig(mailboxStore: com.letta.mobile.data.mailbox.AgentMailboxStore? = null) = NodeConfig(
         modelExposureFile = resolvedModelExposureFile(),
         requestTimeoutMs = requestTimeout.toLong(),
         endpoint = NodeEndpointConfig(bindAddr = "0.0.0.0:${irohPort}", secretKeyPath = irohSecretKeyPath),
@@ -580,6 +580,7 @@ class AppServerServeIrohCommand : CliktCommand(
             skillsDir = skillsDir,
             localBackendDir = localBackendDir ?: System.getenv("LETTA_LOCAL_BACKEND_DIR"),
             runRecordsFile = wrapperStores.runRecordsFile,
+            mailboxStore = mailboxStore,
         ),
         identity = NodeIdentityConfig(
             appVersion = AppServerServeIrohCommand::class.java.`package`?.implementationVersion ?: NodeInfoWire.UNKNOWN,
@@ -593,7 +594,7 @@ class AppServerServeIrohCommand : CliktCommand(
      * an owned App Server's boot line reports, or for an external App Server the status file its patch
      * loader writes. An owned App Server leaves the identity unknown here.
      */
-    private fun nodePorts() = hostNodePorts(
+    private fun nodePorts(registry: ExternalToolRegistry) = hostNodePorts(
         bindings = hostBindings,
         identitySource = AppServerProcessSource.PidFile(
             serverUrl = appServerUrl.takeUnless { ownAppServer },
@@ -605,7 +606,7 @@ class AppServerServeIrohCommand : CliktCommand(
         toolsSocket = NodeToolsSocket { scope, client ->
             hostBindings.toolsSocket(
                 meridianTools.config(cliServed = agentToolsPolicy.servesCli()),
-                productionToolRegistry,
+                registry,
                 ::println,
             ).start(scope, client)
         },
@@ -725,15 +726,15 @@ class AppServerServeIrohCommand : CliktCommand(
      * Test seam: `buildProductionExternalToolRegistryForTesting` exposes the
      * same logic without the class-private option fields.
      */
-    private val productionToolRegistry: ExternalToolRegistry by lazy { buildProductionExternalToolRegistry() }
-
     /** The `agent-tools-mode` flag (jna0o.9), read once: the registry's offer and the CLI endpoint follow it. */
     private val agentToolsPolicy: com.letta.mobile.data.meridian.AgentToolsModePolicy by lazy {
         com.letta.mobile.data.meridian.AgentToolsModePolicy.parse(agentToolsMode, agentToolsModeOverrides)
             .getOrElse { throw com.github.ajalt.clikt.core.UsageError(it.message.orEmpty()) }
     }
 
-    private fun buildProductionExternalToolRegistry(): ExternalToolRegistry {
+    private fun buildProductionExternalToolRegistry(
+        mailboxStore: com.letta.mobile.data.mailbox.AgentMailboxStore?,
+    ): ExternalToolRegistry {
         val policy = agentToolsPolicy
         println("[iroh-app-server] Agent tools mode: ${policy.describe()}")
         val messaging = hostBindings.agentMessaging(meridianBinary)
@@ -748,6 +749,7 @@ class AppServerServeIrohCommand : CliktCommand(
                 localBackendDir = localBackendDir,
                 hostTools = hostCanvasTools + com.letta.mobile.data.shell.layout.edit.ShellLayoutRelay.hostTools(appToolRelay),
                 runner = messaging?.runner,
+                mailboxStore = mailboxStore,
             ),
         )
     }
@@ -961,6 +963,7 @@ internal fun buildProductionExternalToolRegistryForTesting(
     localBackendDir: String? = null,
     hostTools: List<com.letta.mobile.data.controller.extras.HostExternalTool> = emptyList(),
     runner: com.letta.mobile.data.controller.extras.IrohCliRunner? = null,
+    mailboxStore: com.letta.mobile.data.mailbox.AgentMailboxStore? = null,
 ): ExternalToolRegistry {
     if (binary.isBlank() && runner == null) {
         return ExternalToolRegistry.hostTools(hostTools)
@@ -971,6 +974,9 @@ internal fun buildProductionExternalToolRegistryForTesting(
         identityDir = identityDir,
         addressStore = addressStore,
         runner = runner,
+        mailbox = mailboxStore?.let {
+            com.letta.mobile.data.node.host.StoreAuthorizedMailboxPort(it)
+        },
     )
     val discovery = localBackendDir?.takeIf { it.isNotBlank() }?.let {
         AgentDiscoveryTool(LocalBackendAgentDiscoverySource(LocalBackendAdminStore(java.io.File(it))))

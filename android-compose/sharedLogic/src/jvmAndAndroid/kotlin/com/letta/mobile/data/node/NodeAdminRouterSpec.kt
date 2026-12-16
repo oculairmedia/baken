@@ -22,6 +22,7 @@ import com.letta.mobile.data.controller.node.iroh.SubagentRegistrySource
 import com.letta.mobile.data.controller.node.iroh.beads.BeadsRouteClient
 import com.letta.mobile.data.controller.node.iroh.beads.BeadsRoutes
 import com.letta.mobile.data.controller.node.iroh.records.FileWrapperRecordStore
+import com.letta.mobile.data.mailbox.AgentMailboxStore
 import com.letta.mobile.data.node.info.NodeFacts
 import com.letta.mobile.data.runtime.TurnIdentityLedger
 import com.letta.mobile.data.subagents.AppServerProcessIdentity
@@ -75,6 +76,7 @@ import java.nio.file.Paths
  * @property serviceCredentialRoutes the non-LLM service credential routes; null registers none.
  * @property feedRoutes `feed.subscribe` over the node's durable turn journal; null registers none.
  * @property nodeFacts what `node.info` reports beyond the App Server; every field unknown by default.
+ * @property mailboxStore durable mailbox records; null leaves mailbox routes unregistered.
  */
 @Suppress("LongParameterList")
 class NodeAdminRouterSpec(
@@ -106,6 +108,7 @@ class NodeAdminRouterSpec(
     val serviceCredentialRoutes: AdminRpcRoutes? = null,
     val feedRoutes: AdminRpcRoutes? = null,
     val nodeFacts: NodeFacts = NodeFacts.UNKNOWN,
+    val mailboxStore: AgentMailboxStore? = null,
 ) {
     /** Assembles the router, starting the catalogs and registry on [eventScope] when there is an App Server. */
     fun build(): AdminRpcRouter {
@@ -128,6 +131,7 @@ class NodeAdminRouterSpec(
                 slashCommands = slashCommands,
                 modelExposureFile = modelExposureFile,
                 wrapperRecords = wrapperRecords(),
+                mailboxStore = mailboxStore,
             ),
             notifications = AdminRpcNotifications(
                 agentChanges = agentChanges,

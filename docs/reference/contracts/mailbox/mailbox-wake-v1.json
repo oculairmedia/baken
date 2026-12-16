@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "fixedNotice": "Unread mailbox messages are available. Use the authorized mailbox tools to inspect them.",
+  "request": {
+    "op": "mailbox_wake_v1",
+    "required": ["op", "token", "agentId", "messageKey"],
+    "forbidden": ["conversationId", "body", "code"]
+  },
+  "fixtures": [
+    {
+      "name": "trusted_binding_queues_fixed_notice",
+      "binding": {"agentId": "recipient", "conversationId": "existing-context"},
+      "request": {"agentId": "recipient", "messageKey": "sender:message-1"},
+      "nativeResult": "queued",
+      "expectedStatus": "queued"
+    },
+    {
+      "name": "caller_cannot_select_context",
+      "binding": {"agentId": "recipient", "conversationId": "existing-context"},
+      "request": {"agentId": "recipient", "messageKey": "sender:message-2", "conversationId": "guessed"},
+      "expectedStatus": "denied"
+    },
+    {
+      "name": "missing_binding_leaves_mail_pending",
+      "bindings": [],
+      "request": {"agentId": "recipient", "messageKey": "sender:message-3"},
+      "expectedStatus": "denied"
+    },
+    {
+      "name": "native_queue_rejection_leaves_mail_pending",
+      "binding": {"agentId": "recipient", "conversationId": "existing-context"},
+      "request": {"agentId": "recipient", "messageKey": "sender:message-4"},
+      "nativeResult": "not_queued",
+      "expectedStatus": "unavailable"
+    }
+  ]
+}

@@ -28,7 +28,7 @@ class AgentDiscoveryTool(
     override val name = "agent_discover"
     override val description =
         "Find Letta agents by name, ID, alias, role, capability, or host. " +
-            "Use the canonical agentId returned by this tool with agent_message_send."
+            "Use the canonical agentId returned by this tool with mailbox."
     override val capability = Capability.AgentMessaging
     override val inputSchema: JsonObject = buildJsonObject {
         put("type", "object")

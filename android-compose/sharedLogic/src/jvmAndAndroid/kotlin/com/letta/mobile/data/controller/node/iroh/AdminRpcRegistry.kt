@@ -83,6 +83,7 @@ object AdminRpcRegistry {
         "run.record", "lease.upsert", "lease.list",
         "approval.submit",
         "monitor.stop",
+        "mailbox.list", "mailbox.read", "mailbox.claim",
         "project.list",
         "project.get",
         "project.beadsRemoteStatus",
@@ -121,11 +122,12 @@ object AdminRpcRegistry {
         registerHostRoutes(router, services)
 
         router.requireNonEmpty()
+        val requiredMethods = canonicalMethods
         val missingMethods = when (val source = services.subagentRegistrySource) {
-            null -> canonicalMethods - subagentMethods
+            null -> requiredMethods - subagentMethods
             is ControllerSubagentRegistrySource -> if (source.registry.supportsDurableDismissal &&
-                source.changeListener != null) canonicalMethods else canonicalMethods - "subagent.dismiss"
-            else -> canonicalMethods - "subagent.dismiss"
+                source.changeListener != null) requiredMethods else requiredMethods - "subagent.dismiss"
+            else -> requiredMethods - "subagent.dismiss"
         } - router.registeredMethods
         check(missingMethods.isEmpty()) {
             "Admin RPC registry missing canonical methods: ${missingMethods.sorted().joinToString(", ")}"
@@ -188,6 +190,8 @@ object AdminRpcRegistry {
         val wrapperRecords = native.wrapperRecords
             ?: com.letta.mobile.data.controller.node.iroh.records.FileWrapperRecordStore()
         registerRunRecordHandlers(router, wrapperRecords)
+        native.mailboxStore?.let { MailboxAdminHandlers.register(router, it) }
+            ?: CapabilityUnavailable.denyFailClosed(router, MailboxAdminHandlers.METHODS, "mailbox host store")
         registerMonitorStop(router, native.nativeClient)
         CronAdminHandlers.register(router, native.nativeClient, wrapperRecords)
         ReflectionAdminHandlers.register(router, native.nativeClient)

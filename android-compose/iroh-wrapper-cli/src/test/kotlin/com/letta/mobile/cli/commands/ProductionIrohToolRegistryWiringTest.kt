@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test
  *      a) When `--meridian-binary` is empty, the registry advertises no
  *         extras (preserving the pre-bead behavior — no regression).
  *      b) When `--meridian-binary` is set, the registry advertises the
- *         `agent_message_send` tool to every agent via the standard
+ *         `agent_mailbox` tool to every agent via the standard
  *         `advertisedToolsCommandGroups` API.
  *  - "No regression: matrix_agent_message behavior unchanged in upstream;
  *    we just stop relying on it for new agents." ✓ (matrix_agent_message
@@ -74,6 +74,9 @@ class ProductionIrohToolRegistryWiringTest {
             identityDir = null,
             addressStore = null,
             runner = messaging.runner,
+            mailboxStore = com.letta.mobile.data.mailbox.FileAgentMailboxStore(
+                kotlin.io.path.createTempDirectory("mailbox").toFile(),
+            ),
         )
 
         assertTrue(registry.listAdvertisedTools().any { it.name == CustomIrohMessagingTool.TOOL_NAME })
@@ -142,6 +145,9 @@ class ProductionIrohToolRegistryWiringTest {
             binary = "/usr/local/bin/meridian",
             identityDir = "/custom/identities",
             addressStore = "/custom/addresses.kv",
+            mailboxStore = com.letta.mobile.data.mailbox.FileAgentMailboxStore(
+                kotlin.io.path.createTempDirectory("mailbox").toFile(),
+            ),
         )
         val advertised = registry.listAdvertisedTools()
         val names = advertised.map { it.name }.toSet()
@@ -205,7 +211,7 @@ class ProductionIrohToolRegistryWiringTest {
         )
         assertTrue(
             CustomIrohMessagingTool.TOOL_NAME in toolNamesA,
-            "agent-A must see agent_message_send",
+            "agent-A must see agent_mailbox",
         )
     }
 

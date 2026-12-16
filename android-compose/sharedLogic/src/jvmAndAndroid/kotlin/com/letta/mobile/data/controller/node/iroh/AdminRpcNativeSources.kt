@@ -35,4 +35,6 @@ class AdminRpcNativeSources(
     val modelExposureFile: String? = null,
     /** Wrapper-owned run/lease persistence; null creates an isolated in-memory store. */
     val wrapperRecords: com.letta.mobile.data.controller.node.iroh.records.WrapperRecordStore? = null,
+    /** Durable host-owned mailbox; null leaves mailbox RPC unavailable. */
+    val mailboxStore: com.letta.mobile.data.mailbox.AgentMailboxStore? = null,
 )

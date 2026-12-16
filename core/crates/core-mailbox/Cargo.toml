@@ -1,0 +1,31 @@
+[package]
+name = "core-mailbox"
+version = "0.1.0"
+description = "Durable agent mailbox records and outbox on core-store."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+core-carrier.workspace = true
+core-membership.workspace = true
+core-placement.workspace = true
+core-proto.workspace = true
+core-store.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "time"] }
+
+[dev-dependencies]
+core-proto.workspace = true
+core-carrier-iroh = { path = "../core-carrier-iroh" }
+core-store-sqlite = { path = "../core-store-sqlite" }
+core-log = { path = "../core-log" }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,49 @@
+package com.letta.mobile.cli.commands
+
+import com.letta.mobile.data.mailbox.MailboxInboundMessage
+import com.letta.mobile.data.mailbox.MailboxMessageKey
+import com.letta.mobile.data.mailbox.MailboxWakePort
+import com.letta.mobile.data.mailbox.MailboxWakeResult
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+class MailboxWakeCoordinatorTest {
+    @Test
+    fun `stored mail invokes one atomic authorized wake`() = runBlocking {
+        val port = RecordingWakePort(MailboxWakeResult.WOKEN)
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)
+        val coordinator = MailboxWakeCoordinator(scope, port)
+
+        coordinator.onMailboxStored(message())
+
+        assertEquals(1, port.wakes)
+        assertEquals(MailboxMessageKey("recipient", "sender", "msg"), port.lastMessage)
+    }
+
+    @Test
+    fun `busy atomic result leaves mail pending`() = runBlocking {
+        val port = RecordingWakePort(MailboxWakeResult.BUSY)
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)
+        val coordinator = MailboxWakeCoordinator(scope, port)
+
+        coordinator.onMailboxStored(message())
+
+        assertEquals(1, port.wakes)
+    }
+
+    private fun message() = MailboxInboundMessage("msg", "sender", "recipient", "body", 1)
+
+    private class RecordingWakePort(
+        private val result: MailboxWakeResult,
+    ) : MailboxWakePort {
+        var wakes = 0
+        var lastMessage: MailboxMessageKey? = null
+
+        override suspend fun wakeAuthorizedExistingContext(message: MailboxMessageKey): MailboxWakeResult {
+            wakes += 1
+            lastMessage = message
+            return result
+        }
+    }
+}

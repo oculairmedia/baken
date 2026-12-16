@@ -10,4 +10,8 @@ data class IrohMessageOptions(
     val correlation: Map<String, String>? = null,
     /** Caller-supplied idempotency ID; reuse it unchanged when retrying the same message. */
     val msgId: String? = null,
+    /** Verified original message ID for a reply. */
+    val replyTo: String? = null,
+    /** Verified existing thread ID for a reply. */
+    val threadId: String? = null,
 )

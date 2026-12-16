@@ -59,7 +59,7 @@ class CustomIrohMessagingToolIntegrationTest {
      * BEAD AC: "Per-agent injection mechanism documented and tested."
      * The registry is constructed with `agentMessaging=true` and the tool is
      * wired with the wrapper's binary path. `advertisedToolsCommandGroups()`
-     * MUST surface `agent_message_send` so every agent's runtime_start
+     * MUST surface `agent_mailbox` so every agent's runtime_start
      * includes it in `external_tools`.
      */
     @Test
@@ -70,12 +70,12 @@ class CustomIrohMessagingToolIntegrationTest {
         val tools = groups.flatMap { it.tools }
         val names = tools.map { it.name }
         assertTrue(
-            "agent_message_send" in names,
-            "agent_message_send must be advertised when capability is enabled, got: $names",
+            "agent_mailbox" in names,
+            "agent_mailbox must be advertised when capability is enabled, got: $names",
         )
         // Description must cross-reference matrix_agent_message so the model
         // picks the right tool for each relationship.
-        val irohTool = tools.single { it.name == "agent_message_send" }
+        val irohTool = tools.single { it.name == "agent_mailbox" }
         assertTrue(
             irohTool.description.contains("matrix_agent_message"),
             "description should cross-reference matrix_agent_message for the agent↔human surface",
@@ -87,7 +87,7 @@ class CustomIrohMessagingToolIntegrationTest {
      * on the target agent's turn via the Iroh path (NOT via Matrix)."
      *
      * Drives the dispatcher the way the App Server would: emit an
-     * `external_tool_call_request` for `agent_message_send`, with the
+     * `external_tool_call_request` for `agent_mailbox`, with the
      * runtime scope's agentId wired in. Asserts the runner is invoked with
      * exactly that agentId as `--from`, the body reaches the runner
      * unchanged, and the dispatcher's response surfaces a structured
@@ -122,6 +122,7 @@ class CustomIrohMessagingToolIntegrationTest {
                 toolName = CustomIrohMessagingTool.TOOL_NAME,
                 runtime = runtimeAgentPm,
                 input = buildJsonObject {
+                    put("operation", "send")
                     put("to", "agent-meridian")
                     put("body", body)
                 },
@@ -197,6 +198,7 @@ class CustomIrohMessagingToolIntegrationTest {
                 toolName = CustomIrohMessagingTool.TOOL_NAME,
                 runtime = runtimeAgentPm,
                 input = buildJsonObject {
+                    put("operation", "send")
                     put("to", "agent-meridian")
                     put("body", "hi")
                 },
@@ -252,7 +254,7 @@ class CustomIrohMessagingToolIntegrationTest {
         )
         val names = registryWithoutIroh.listAdvertisedTools().map { it.name }.toSet()
         assertTrue(
-            "agent_message_send" !in names,
+            "agent_mailbox" !in names,
             "Iroh tool must NOT advertise when agentMessaging capability is off, got: $names",
         )
         assertTrue(
@@ -273,7 +275,7 @@ class CustomIrohMessagingToolIntegrationTest {
         )
         val bothNames = registryWithIroh.listAdvertisedTools().map { it.name }.toSet()
         assertTrue(
-            "agent_message_send" in bothNames,
+            "agent_mailbox" in bothNames,
             "Iroh tool must surface when agentMessaging is on: $bothNames",
         )
         assertTrue(

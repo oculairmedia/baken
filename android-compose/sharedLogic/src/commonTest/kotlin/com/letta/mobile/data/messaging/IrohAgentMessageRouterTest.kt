@@ -20,14 +20,14 @@ class IrohAgentMessageRouterTest {
         assertEquals("home_lane_forbidden", assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(
             router.route("sender", "refused", emptyList(), IrohAgentMessageRouter.InboundAddress(lane = "home")),
         ).reason)
-        assertIs<IrohAgentMessageRouter.RoutingDecision.CreateAndDeliver>(router.route("sender", "accepted", emptyList()))
+        assertIs<IrohAgentMessageRouter.RoutingDecision.MailboxStore>(router.route("sender", "accepted", emptyList()))
     }
 
     @Test
     fun duplicateReasonReflectsEachReservationStateAndSurvivesSnapshotRestore() {
         for (state in IrohAgentMessageRouter.ReservationState.entries) {
             val router = IrohAgentMessageRouter("target")
-            assertIs<IrohAgentMessageRouter.RoutingDecision.CreateAndDeliver>(router.route("sender", "m", emptyList()))
+            assertIs<IrohAgentMessageRouter.RoutingDecision.MailboxStore>(router.route("sender", "m", emptyList()))
             router.settle(AgentId("sender"), MessageId("m"), state)
             val expected = if (state == IrohAgentMessageRouter.ReservationState.PERSISTED) "duplicate_persisted" else "duplicate_msg_id"
             assertEquals(expected, assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(
@@ -46,7 +46,7 @@ class IrohAgentMessageRouterTest {
     @Test
     fun senderAliasesKeepReservationsAndOwnSiblingGuards() {
         val router = IrohAgentMessageRouter("letta_target", setOf("letta_sibling"))
-        assertIs<IrohAgentMessageRouter.RoutingDecision.CreateAndDeliver>(router.route("letta_sender", "stable", emptyList()))
+        assertIs<IrohAgentMessageRouter.RoutingDecision.MailboxStore>(router.route("letta_sender", "stable", emptyList()))
         assertEquals("duplicate_msg_id", assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(
             router.route("sender", "stable", emptyList()),
         ).reason)
@@ -58,36 +58,26 @@ class IrohAgentMessageRouterTest {
     }
 
     @Test
-    fun firstMessageCreatesInboxAndSecondUsesSameInbox() {
+    fun defaultMessageStoresInMailboxWithoutCreatingInbox() {
         val router = IrohAgentMessageRouter("target")
-        val states = mutableListOf(state("home", "lane:home"))
-        val deliveries = mutableMapOf<String, MutableList<String>>()
-        var creations = 0
-        fun send(id: String) {
-            val decision = router.route("sender", id, states)
-            val destination = when (decision) {
-                IrohAgentMessageRouter.RoutingDecision.CreateAndDeliver -> {
-                    creations++
-                    states += state("created-inbox", "lane:inbox")
-                    "created-inbox"
-                }
-                is IrohAgentMessageRouter.RoutingDecision.Deliver -> decision.conversationId
-                else -> error("unexpected $decision")
-            }
-            deliveries.getOrPut(destination) { mutableListOf() }.add(id)
-        }
-        send("first")
-        send("second")
-        assertEquals(1, creations)
-        assertEquals(listOf("first", "second"), deliveries["created-inbox"]?.toList())
-        assertEquals(null, deliveries["home"])
+        assertIs<IrohAgentMessageRouter.RoutingDecision.MailboxStore>(router.route("sender", "first", emptyList()))
     }
 
     @Test
-    fun busyHomeIsUntouchedAndInboxReceives() {
+    fun explicitInboxRetainsLegacyCreationWhileMailboxDoesNotCreateConversations() {
+        val router = IrohAgentMessageRouter("target")
+        val result = router.route("sender", "first", listOf(state("home", "lane:home")),
+            IrohAgentMessageRouter.InboundAddress(lane = "inbox"))
+        assertIs<IrohAgentMessageRouter.RoutingDecision.CreateAndDeliver>(result)
+        val mailbox = router.route("sender", "second", emptyList(), IrohAgentMessageRouter.InboundAddress(lane = "mailbox"))
+        assertIs<IrohAgentMessageRouter.RoutingDecision.MailboxStore>(mailbox)
+    }
+
+    @Test
+    fun busyHomeIsUntouchedAndExplicitInboxReceives() {
         val states = listOf(state("home", "lane:home", busy = true), state("inbox", "lane:inbox"))
         val delivery = assertIs<IrohAgentMessageRouter.RoutingDecision.Deliver>(
-            IrohAgentMessageRouter("target").route("sender", "m", states),
+            IrohAgentMessageRouter("target").route("sender", "m", states, IrohAgentMessageRouter.InboundAddress(lane = "inbox")),
         )
         val received = mutableMapOf(delivery.conversationId to listOf("m"))
         assertEquals(listOf("m"), received["inbox"])
@@ -107,9 +97,19 @@ class IrohAgentMessageRouterTest {
     }
 
     @Test
+    fun defaultRouteStoresEvenWhenInboxLaneExists() {
+        val result = IrohAgentMessageRouter("target").route(
+            "sender", "m", listOf(state("inbox", "lane:inbox")),
+        )
+        assertIs<IrohAgentMessageRouter.RoutingDecision.MailboxStore>(result)
+    }
+
+    @Test
     fun duplicateLaneTagsAreRejectedInsteadOfChoosingByListOrder() {
         val states = listOf(state("newest", "lane:inbox"), state("older", "lane:inbox"))
-        val result = IrohAgentMessageRouter("target").route("sender", "m", states)
+        val result = IrohAgentMessageRouter("target").route(
+            "sender", "m", states, IrohAgentMessageRouter.InboundAddress(lane = "inbox"),
+        )
         assertEquals("duplicate_lane_tags", assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(result).reason)
     }
 
@@ -128,7 +128,7 @@ class IrohAgentMessageRouterTest {
     fun busyInboxQueuesWithoutRerouting() {
         val result = IrohAgentMessageRouter("target").route("sender", "m", listOf(
             state("inbox", "lane:inbox", busy = true), state("home", "lane:home"),
-        ))
+        ), IrohAgentMessageRouter.InboundAddress(lane = "inbox"))
         assertEquals("inbox", assertIs<IrohAgentMessageRouter.RoutingDecision.Queue>(result).conversationId)
     }
 
@@ -182,14 +182,20 @@ class IrohAgentMessageRouterTest {
             "ping_pong_own_or_sibling",
             assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(router.route("sibling", "b", states)).reason,
         )
-        assertIs<IrohAgentMessageRouter.RoutingDecision.Deliver>(router.route("other", "c", states))
+        assertIs<IrohAgentMessageRouter.RoutingDecision.Deliver>(
+            router.route("other", "c", states, IrohAgentMessageRouter.InboundAddress(lane = "inbox")),
+        )
         assertEquals(
             "duplicate_msg_id",
-            assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(router.route("other", "c", states)).reason,
+            assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(
+                router.route("other", "c", states, IrohAgentMessageRouter.InboundAddress(lane = "inbox")),
+            ).reason,
         )
         assertEquals(
             "per_sender_cap_exceeded",
-            assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(router.route("other", "d", states)).reason,
+            assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(
+                router.route("other", "d", states, IrohAgentMessageRouter.InboundAddress(lane = "inbox")),
+            ).reason,
         )
     }
     @Test
@@ -208,8 +214,12 @@ class IrohAgentMessageRouterTest {
     fun dropsDuplicateMsgId_atMostOncePerInbound() {
         val router = IrohAgentMessageRouter("target")
         val states = listOf(state("inbox", "lane:inbox"))
-        assertIs<IrohAgentMessageRouter.RoutingDecision.Deliver>(router.route("sender", "m", states))
-        val result = assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(router.route("sender", "m", states))
+        assertIs<IrohAgentMessageRouter.RoutingDecision.Deliver>(
+            router.route("sender", "m", states, IrohAgentMessageRouter.InboundAddress(lane = "inbox")),
+        )
+        val result = assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(
+            router.route("sender", "m", states, IrohAgentMessageRouter.InboundAddress(lane = "inbox")),
+        )
         assertEquals("duplicate_msg_id", result.reason)
     }
 
@@ -217,9 +227,15 @@ class IrohAgentMessageRouterTest {
     fun perSenderCapDropsAfterLimit() {
         val router = IrohAgentMessageRouter("target", maxPerSender = 2)
         val states = listOf(state("inbox", "lane:inbox"))
-        assertIs<IrohAgentMessageRouter.RoutingDecision.Deliver>(router.route("sender", "1", states))
-        assertIs<IrohAgentMessageRouter.RoutingDecision.Deliver>(router.route("sender", "2", states))
-        val result = assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(router.route("sender", "3", states))
+        assertIs<IrohAgentMessageRouter.RoutingDecision.Deliver>(
+            router.route("sender", "1", states, IrohAgentMessageRouter.InboundAddress(lane = "inbox")),
+        )
+        assertIs<IrohAgentMessageRouter.RoutingDecision.Deliver>(
+            router.route("sender", "2", states, IrohAgentMessageRouter.InboundAddress(lane = "inbox")),
+        )
+        val result = assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(
+            router.route("sender", "3", states, IrohAgentMessageRouter.InboundAddress(lane = "inbox")),
+        )
         assertEquals("per_sender_cap_exceeded", result.reason)
     }
 
@@ -264,21 +280,22 @@ class IrohAgentMessageRouterTest {
     fun untaggedConversationRoutesAsInteractive() {
         val router = IrohAgentMessageRouter("target")
         val states = listOf(state("plain"))
-        assertIs<IrohAgentMessageRouter.RoutingDecision.CreateAndDeliver>(router.route("sender", "1", states))
+        assertIs<IrohAgentMessageRouter.RoutingDecision.MailboxStore>(router.route("sender", "1", states))
         val explicit = router.route("sender", "2", states, IrohAgentMessageRouter.InboundAddress(targetConversationId = "plain"))
         assertEquals("plain", assertIs<IrohAgentMessageRouter.RoutingDecision.Deliver>(explicit).conversationId)
     }
 
     @Test
-    fun createsWhenNoInteractiveConversationExists() {
+    fun defaultRouteStoresWhenNoInboxExistsEvenIfOtherConversationExists() {
         val result = IrohAgentMessageRouter("target").route("sender", "m", listOf(state("home", "lane:home")))
-        assertIs<IrohAgentMessageRouter.RoutingDecision.CreateAndDeliver>(result)
+        assertIs<IrohAgentMessageRouter.RoutingDecision.MailboxStore>(result)
     }
 
     @Test
-    fun queuesWhenChosenInteractiveConversationIsBusy_neverReroutes() {
+    fun explicitInboxQueuesWhenChosenConversationIsBusy_neverReroutes() {
         val result = IrohAgentMessageRouter("target").route(
             "sender", "m", listOf(state("home", "lane:home"), state("inbox", "lane:inbox", busy = true)),
+            IrohAgentMessageRouter.InboundAddress(lane = "inbox"),
         )
         assertEquals("inbox", assertIs<IrohAgentMessageRouter.RoutingDecision.Queue>(result).conversationId)
     }
@@ -290,40 +307,47 @@ class IrohAgentMessageRouterTest {
         val inbox = Conversation(ConversationId("inbox"), AgentId("target"), lastMessageAt = "2020-01-01", tags = listOf("lane:inbox"))
         val result = IrohAgentMessageRouter("target").route("sender", "m", listOf(newer, inbox).map {
             IrohAgentMessageRouter.ConversationState(it, false)
-        })
+        }, IrohAgentMessageRouter.InboundAddress(lane = "inbox"))
         assertEquals("inbox", assertIs<IrohAgentMessageRouter.RoutingDecision.Deliver>(result).conversationId)
     }
 
     @Test
-    fun nullExplicitTargetRoutesToInboxDespiteNewerInteractiveConversation() {
+    fun missingTargetAndLaneStoresDespiteNewerInteractiveConversation() {
         val newer = Conversation(ConversationId("newer"), AgentId("target"), lastMessageAt = "2026-01-01")
         val inbox = Conversation(ConversationId("inbox"), AgentId("target"), lastMessageAt = "2020-01-01", tags = listOf("lane:inbox"))
         val states = listOf(newer, inbox).map { IrohAgentMessageRouter.ConversationState(it, false) }
         val result = IrohAgentMessageRouter("target").route("sender", "m", states, IrohAgentMessageRouter.InboundAddress())
-        assertEquals("inbox", assertIs<IrohAgentMessageRouter.RoutingDecision.Deliver>(result).conversationId)
+        assertIs<IrohAgentMessageRouter.RoutingDecision.MailboxStore>(result)
     }
 
     @Test
-    fun defaultRoutingUsesInboxDespiteNewerInteractiveConversation() {
+    fun explicitInboxRoutingUsesInboxDespiteNewerInteractiveConversation() {
         val newer = Conversation(ConversationId("newer"), AgentId("target"), lastMessageAt = "2026-01-01")
         val inbox = Conversation(ConversationId("inbox"), AgentId("target"), lastMessageAt = "2020-01-01", tags = listOf("lane:inbox"))
-        val result = IrohAgentMessageRouter("target").route("sender", "m", listOf(newer, inbox).map {
-            IrohAgentMessageRouter.ConversationState(it, false)
-        })
+        val result = IrohAgentMessageRouter("target").route(
+            "sender", "m", listOf(newer, inbox).map { IrohAgentMessageRouter.ConversationState(it, false) },
+            IrohAgentMessageRouter.InboundAddress(lane = "inbox"),
+        )
         assertEquals("inbox", assertIs<IrohAgentMessageRouter.RoutingDecision.Deliver>(result).conversationId)
     }
 
     @Test
     fun inboxAlsoTaggedWorkIsDroppedBeforeBusy() {
         val conv = Conversation(ConversationId("bad"), AgentId("target"), tags = listOf("lane:inbox", "lane:work"))
-        val result = IrohAgentMessageRouter("target").route("sender", "m", listOf(IrohAgentMessageRouter.ConversationState(conv, true)))
+        val result = IrohAgentMessageRouter("target").route(
+            "sender", "m", listOf(IrohAgentMessageRouter.ConversationState(conv, true)),
+            IrohAgentMessageRouter.InboundAddress(lane = "inbox"),
+        )
         assertEquals("target_is_work_lane", assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(result).reason)
     }
 
     @Test
     fun inboxAlsoTaggedHomeIsDroppedBeforeBusy() {
         val conv = Conversation(ConversationId("bad"), AgentId("target"), tags = listOf("lane:inbox", "lane:home"))
-        val result = IrohAgentMessageRouter("target").route("sender", "m", listOf(IrohAgentMessageRouter.ConversationState(conv, true)))
+        val result = IrohAgentMessageRouter("target").route(
+            "sender", "m", listOf(IrohAgentMessageRouter.ConversationState(conv, true)),
+            IrohAgentMessageRouter.InboundAddress(lane = "inbox"),
+        )
         assertEquals("home_lane_forbidden", assertIs<IrohAgentMessageRouter.RoutingDecision.Dropped>(result).reason)
     }
 

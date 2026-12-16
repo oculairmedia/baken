@@ -3190,6 +3190,62 @@ function conversationTurnLock(state) {
   state.appliedPatches += 1;
 }
 
+// lcp-mailbox-wake-existing: host-only capability for the mailbox coordinator. It targets only an
+// existing scoped runtime and enqueues a fixed system notification through the native queue. The
+// mailbox body never enters model context. A key is remembered only after QueueRuntime confirms it
+// accepted an item, because addToMessageQueue itself has no acknowledgement.
+const MAILBOX_WAKE_MARK = "// lcp-mailbox-wake-existing";
+const MAILBOX_WAKE_TOKEN = "var init_inbound_dispatch = __esm(() => {\n";
+const MAILBOX_WAKE_REPLACEMENT = `
+${MAILBOX_WAKE_MARK}
+const lcpMailboxWakeKeys = new Map();
+const lcpMailboxWakeReminder = "Unread mailbox messages are available. Use the authorized mailbox tools to inspect them.";
+globalThis.__lettaMailboxWakeExisting = function mailboxWakeExisting(request) {
+  const agentId = typeof request?.agentId === "string" && request.agentId.length > 0 ? request.agentId : null;
+  const conversationId = typeof request?.conversationId === "string" && request.conversationId.length > 0 ? request.conversationId : null;
+  const messageKey = typeof request?.messageKey === "string" && request.messageKey.length > 0 ? request.messageKey : null;
+  if (!agentId || !conversationId || !messageKey || request.authorizedAgentId !== agentId || request.authorizedConversationId !== conversationId) {
+    return { status: "wrong_scope", agentId, conversationId };
+  }
+  const listener = getActiveRuntime();
+  const runtime = listener && !listener.intentionallyClosed ? getConversationRuntime(listener, agentId, conversationId) : null;
+  if (!runtime || runtime.agentId !== agentId || runtime.conversationId !== conversationId || !runtime.queueRuntime) {
+    return { status: "missing", agentId, conversationId };
+  }
+  const scopeKey = runtime.key;
+  const previousKey = lcpMailboxWakeKeys.get(scopeKey);
+  if (previousKey === messageKey) return { status: "duplicate", agentId, conversationId };
+  const beforeIds = new Set(runtime.queueRuntime.items.map((item) => item.id));
+  addToMessageQueue({
+    kind: "task_notification",
+    text: lcpMailboxWakeReminder,
+    content: [{ type: "text", text: lcpMailboxWakeReminder }],
+    agentId,
+    conversationId,
+    clientMessageIds: [messageKey]
+  });
+  const enqueued = runtime.queueRuntime.items.find((item) => !beforeIds.has(item.id) && item.kind === "task_notification" && item.agentId === agentId && item.conversationId === conversationId && item.clientMessageIds?.includes(messageKey));
+  if (!enqueued) return { status: "not_queued", agentId, conversationId };
+  lcpMailboxWakeKeys.set(scopeKey, messageKey);
+  return { status: "queued", agentId, conversationId };
+};
+${MAILBOX_WAKE_TOKEN}`;
+
+function mailboxWakeExisting(state) {
+  if (state.patched.includes(MAILBOX_WAKE_MARK)) return;
+  const count = countOccurrences(state.patched, MAILBOX_WAKE_TOKEN);
+  if (count !== 1) {
+    state.skippedPatches += 1;
+    if (state.warn) process.stderr.write(
+      `[letta-code-patch] WARN: lcp-mailbox-wake-existing anchor matched ${count} (expected 1) in ${state.path} — ` +
+      `mailbox wake capability is unavailable\n`,
+    );
+    return;
+  }
+  state.patched = state.patched.replace(MAILBOX_WAKE_TOKEN, () => MAILBOX_WAKE_REPLACEMENT);
+  state.appliedPatches += 1;
+}
+
 // lcp-live-tokens: a LOCAL subagent reported total_tokens only when it finished (handleResultEvent,
 // on the final result envelope, was the sole writer), so the Background tasks card showed no tokens
 // while it ran. Each usage_statistics stream message carries one model call's tokens (step_count:
@@ -3444,6 +3500,7 @@ const PATCH_STEPS = {
   skillDir,
   systemPromptTracking,
   conversationTurnLock,
+  mailboxWakeExisting,
   liveTokens,
   abortOrphanedRun,
   leanSubagent,
