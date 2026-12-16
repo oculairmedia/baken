@@ -52,17 +52,24 @@ object ScheduleAdminHandlers {
         fun requireClient(): AppServerClient =
             nativeClient ?: adminError("capability_unavailable: schedule operations require the native App Server client")
 
-        router.register("schedule.list") { params ->
+        router.registerScoped("schedule.list") { params, context ->
             val agentId = param(params, AdminParamKey("agent_id"))
             val response = requireClient().cronList(
                 AppServerCommand.CronList(requestId = NativeAdmin.requestId(), agentId = agentId),
             )
             if (!response.success) adminError(response.error ?: "cron_list failed")
-            val all = response.tasks?.filterIsInstance<JsonObject>() ?: emptyList()
-            page(all, after = param(params, AdminParamKey("after")), limit = param(params, AdminParamKey("limit"))?.toIntOrNull())
+            val tasks = response.tasks?.filterIsInstance<JsonObject>().orEmpty()
+            val scope = context.authorizedAgentIds
+            // The cursor and has_next_page must describe the visible rows, even on a one-item page.
+            val visible = if (scope == null) tasks else tasks.filter { it["agent_id"]?.stringOrNull()?.let(scope::contains) == true }
+            page(
+                visible,
+                after = param(params, AdminParamKey("after")),
+                limit = param(params, AdminParamKey("limit"))?.toIntOrNull(),
+            )
         }
 
-        router.register("schedule.get") { params ->
+        router.registerOwned("schedule.get", CronAdminHandlers.taskOwner(nativeClient, "schedule_id")) { params ->
             val scheduleId = params.requireParam(AdminParamKey("schedule_id"))
             val agentId = param(params, AdminParamKey("agent_id"))
             val response = requireClient().cronGet(
@@ -85,7 +92,7 @@ object ScheduleAdminHandlers {
             cronTaskToScheduledMessage(response.task ?: adminError("cron_add returned no task"))
         }
 
-        router.register("schedule.delete") { params ->
+        router.registerOwned("schedule.delete", CronAdminHandlers.taskOwner(nativeClient, "schedule_id")) { params ->
             val scheduleId = params.requireParam(AdminParamKey("schedule_id"))
             val response = requireClient().cronDelete(
                 AppServerCommand.CronDelete(requestId = NativeAdmin.requestId(), taskId = scheduleId),

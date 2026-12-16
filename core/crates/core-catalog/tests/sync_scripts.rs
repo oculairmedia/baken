@@ -80,6 +80,29 @@ where
     panic!("timed out waiting for {what}");
 }
 
+#[tokio::test]
+async fn stopping_a_catalog_releases_the_store_even_with_a_retrying_dialer() {
+    let members = Constellation::new(&[(2, Preset::DesktopNode)], common::fixture_doc_id("dial"));
+    let policy = CatalogPolicy::new(members.view, &[], BTreeMap::new());
+    let store = Arc::new(MemoryStore::new());
+    let released = Arc::downgrade(&store);
+    let catalog = CatalogNode::start(node(1), store, policy, system_clock()).await;
+    let network = InProcessNetwork::new();
+    let carrier = Arc::new(network.carrier(VerifiedPeer::Node(node(1))));
+    let target = NodeAddr::new(node(2));
+    drop(catalog.dial(carrier.clone(), target.clone()).expect("dial"));
+    catalog.stop().await;
+    assert!(matches!(
+        catalog.dial(carrier, target),
+        Err(core_catalog::CatalogError::Stopped)
+    ));
+    drop(catalog);
+    eventually("catalog store release", || async {
+        released.upgrade().is_none()
+    })
+    .await;
+}
+
 impl World {
     fn policy_for(&self, peer_view: Option<&MembershipView>, store: &MemoryStore) -> CatalogPolicy {
         let docs = store.read(|txn| txn.catalog_docs()).expect("registry");

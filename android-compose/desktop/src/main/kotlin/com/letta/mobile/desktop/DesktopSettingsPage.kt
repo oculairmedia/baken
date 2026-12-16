@@ -27,6 +27,7 @@ import com.letta.mobile.ui.settings.BackendSettingsActions
 import com.letta.mobile.ui.settings.SettingsPageServices
 import com.letta.mobile.ui.settings.SettingsPageState
 import com.letta.mobile.ui.settings.rememberCoreNodeDiagnostics
+import com.letta.mobile.ui.shell.workspace.LocalShellMembers
 import com.letta.mobile.ui.settings.rememberHostAppearanceSettings
 import com.letta.mobile.ui.shell.ShellPageContent
 import com.letta.mobile.ui.shell.shellSettingsPage
@@ -88,8 +89,10 @@ private fun desktopContributions(inputs: DesktopSettingsInputs, actions: Desktop
     LiveSystemInfo(actions.nucleus.onRefreshSystemInfo)
     val nucleus = inputs.nucleus
     val about = desktopAboutSections(nucleus, actions.nucleus, inputs.state.featureReadiness)
-    val coreDiagnostics = rememberCoreNodeDiagnostics(LocalDesktopCoreIdentity.current?.diagnostics)
-    return backend + listOf(
+    val core = LocalDesktopCoreIdentity.current
+    val coreDiagnostics = rememberCoreNodeDiagnostics(core?.diagnostics)
+    val members = LocalShellMembers.current?.let { SettingsContribution.of(SettingsGroup.Backend, it) }
+    return backend + listOfNotNull(members) + listOf(
         SettingsContribution(SettingsGroup.Appearance, railSection(inputs.railRecencyDays, actions.onRailRecencyDaysChange)),
         SettingsContribution(SettingsGroup.Appearance, rememberSystemAppearance()),
         SettingsContribution(SettingsGroup.Notifications, desktopNotificationsSection(nucleus, actions.nucleus.onTestNotification)),

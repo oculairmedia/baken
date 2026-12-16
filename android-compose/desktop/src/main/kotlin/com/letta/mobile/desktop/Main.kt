@@ -25,6 +25,7 @@ import com.letta.mobile.data.memory.graph.MemoryGraphTunings
 import com.letta.mobile.data.node.core.CoreIdentityProcess
 import com.letta.mobile.data.node.core.DesktopPlatformSignals
 import com.letta.mobile.data.node.core.withCoreIdentity
+import com.letta.mobile.data.node.membership.memberSections
 import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
 import com.letta.mobile.desktop.security.DesktopIrohIdentity
 import com.letta.mobile.desktop.touch.DesktopTouchKeyboardHost
@@ -36,6 +37,7 @@ import com.letta.mobile.ui.mascot.MascotCursorCapture
 import com.letta.mobile.ui.mascot.MascotIdentityRegistry
 import com.letta.mobile.ui.mascot.MascotTransport
 import com.letta.mobile.ui.memory.LocalMemoryGraphTunings
+import com.letta.mobile.ui.shell.workspace.LocalShellMembers
 import com.letta.mobile.ui.shell.workspace.ShellWorkspaceHeaderState
 import com.letta.mobile.ui.theme.HighContrastPreference
 import com.letta.mobile.ui.theme.LocalHighContrastPreference
@@ -193,11 +195,13 @@ private fun DesktopWindowContent(
     // One mascot per agent, moved between the seats the surfaces declare.
     val mascotTransport = remember { MascotTransport() }
     val graphTunings = remember { MemoryGraphTunings() }
+    val members = remember(coreIdentity) { coreIdentity?.memberSections(DesktopIrohIdentity::loadOrCreate) }
     DesktopApplicationMenu(DESKTOP_APP_NAME) {
         val highContrast = remember { HighContrastPreference(DesktopPreferences.store) }
         CompositionLocalProvider(
             LocalDensity provides rememberDesktopDensity(),
             LocalDesktopCoreIdentity provides coreIdentity,
+            LocalShellMembers provides members?.collectAsState(initial = null)?.value,
             LocalMemoryGraphTunings provides graphTunings,
             LocalWindowExceptionHandlerFactory provides CrashReportingExceptionHandlerFactory,
             LocalMermaidDiagramRenderer provides DesktopMermaidDiagramRenderer,
@@ -264,10 +268,7 @@ private fun NucleusApplicationScope.PrepareDesktopApplication(
 private fun rememberDesktopDensity(): Density {
     val platformDensity = LocalDensity.current
     return remember(platformDensity) {
-        Density(
-            density = platformDensity.density * DESKTOP_DENSITY_SCALE,
-            fontScale = platformDensity.fontScale,
-        )
+        Density(density = platformDensity.density * DESKTOP_DENSITY_SCALE, fontScale = platformDensity.fontScale)
     }
 }
 
