@@ -180,6 +180,23 @@ abstract class AppModule {
 
         @Provides
         @Singleton
+        fun provideCanonicalTimelineTransport(
+            messageApi: MessageApi,
+            local: com.letta.mobile.runtime.local.LettaCodeLocalTimelineTransport,
+            channelTransport: IChannelTransport,
+            settingsRepository: ISettingsRepository,
+        ): com.letta.mobile.data.timeline.TimelineTransport =
+            com.letta.mobile.runtime.local.LocalRoutingTimelineTransport(
+                local,
+                IrohRoutingTimelineTransport(
+                    settingsRepository,
+                    MessageApiTimelineTransport(messageApi),
+                    IrohAdminRpcTimelineTransport(channelTransport, settingsRepository),
+                ),
+            )
+
+        @Provides
+        @Singleton
         fun provideTimelineRepository(
             messageApi: MessageApi,
             pendingLocalStore: PendingLocalStore,

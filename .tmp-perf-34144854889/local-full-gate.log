@@ -1,0 +1,355 @@
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=4
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by net.rubygrapefruit.platform.internal.NativeLibraryLoader in an unnamed module (file:/root/.gradle/wrapper/dists/gradle-9.6.1-bin/4ticwg1pgcbps2hj28r8so764/gradle-9.6.1/lib/native-platform-0.22-milestone-29.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.6.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Calculating task graph as configuration cache cannot be reused because output of the external process 'git' has changed.
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+
+> Configure project :app
+[versioning] versionName=0.17.4-78-g72a8fb065-dirty versionCode=1704
+
+> Configure project :avatar:catalog
+WARNING: The 'commonTest' source directory exists, but android host tests are not enabled. To enable android host tests, add `withHostTest {}` to your android target configuration in the Gradle build file.
+Add android.sync.suppressAgpWarnings=GENERIC to the gradle.properties file to suppress this warning.
+
+> Configure project :avatar:core
+WARNING: The 'commonTest' source directory exists, but android host tests are not enabled. To enable android host tests, add `withHostTest {}` to your android target configuration in the Gradle build file.
+Add android.sync.suppressAgpWarnings=GENERIC to the gradle.properties file to suppress this warning.
+
+> Configure project :avatar:renderer-web
+WARNING: The 'commonTest' source directory exists, but android host tests are not enabled. To enable android host tests, add `withHostTest {}` to your android target configuration in the Gradle build file.
+Add android.sync.suppressAgpWarnings=GENERIC to the gradle.properties file to suppress this warning.
+
+> Task :designsystem:preBuild UP-TO-DATE
+> Task :designsystem:preDebugBuild UP-TO-DATE
+> Task :sharedLogic:kmpPartiallyResolvedDependenciesChecker
+> Task :designsystem:generateDebugResources UP-TO-DATE
+> Task :designsystem:processDebugNavigationResources UP-TO-DATE
+> Task :sharedLogic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:ids:kmpPartiallyResolvedDependenciesChecker
+> Task :core:ids:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :designsystem:packageDebugResources UP-TO-DATE
+> Task :designsystem:parseDebugLocalResources UP-TO-DATE
+> Task :designsystem:generateDebugRFile UP-TO-DATE
+> Task :core:ids:androidPreBuild UP-TO-DATE
+> Task :core:ids:preAndroidMainBuild UP-TO-DATE
+> Task :core:runtime:kmpPartiallyResolvedDependenciesChecker
+> Task :core:runtime:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:runtime:androidPreBuild UP-TO-DATE
+> Task :core:runtime:preAndroidMainBuild UP-TO-DATE
+> Task :sharedLogic:androidPreBuild UP-TO-DATE
+> Task :sharedLogic:preAndroidMainBuild UP-TO-DATE
+> Task :sharedUI:kmpPartiallyResolvedDependenciesChecker
+> Task :sharedUI:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :sharedUI:convertXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :sharedUI:copyNonXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :sharedUI:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
+> Task :sharedUI:generateResourceAccessorsForAndroidMain SKIPPED
+> Task :sharedUI:convertXmlValueResourcesForCommonMain NO-SOURCE
+> Task :sharedUI:copyNonXmlValueResourcesForCommonMain NO-SOURCE
+> Task :sharedUI:prepareComposeResourcesTaskForCommonMain NO-SOURCE
+> Task :sharedUI:generateResourceAccessorsForCommonMain SKIPPED
+> Task :sharedUI:generateActualResourceCollectorsForAndroidMain SKIPPED
+> Task :sharedUI:generateComposeResClass SKIPPED
+> Task :sharedUI:generateExpectResourceCollectorsForCommonMain SKIPPED
+> Task :sharedUI:androidPreBuild UP-TO-DATE
+> Task :sharedUI:preAndroidMainBuild UP-TO-DATE
+> Task :core:android-data:preBuild UP-TO-DATE
+> Task :core:android-data:preDebugBuild UP-TO-DATE
+> Task :core:ids:compileAndroidMain UP-TO-DATE
+> Task :core:android-data:generateDebugResources UP-TO-DATE
+> Task :core:ids:bundleAndroidMainClassesToCompileJar UP-TO-DATE
+> Task :core:android-data:packageDebugResources UP-TO-DATE
+> Task :core:android-data:processDebugNavigationResources UP-TO-DATE
+> Task :core:android-data:parseDebugLocalResources UP-TO-DATE
+> Task :core:android-data:generateDebugRFile UP-TO-DATE
+> Task :core:android-data:generateDebugBuildConfig UP-TO-DATE
+> Task :core:runtime:compileAndroidMain UP-TO-DATE
+> Task :core:runtime:bundleAndroidMainClassesToCompileJar UP-TO-DATE
+> Task :core:android-data:prepareKspDebugKotlinOutputDirs UP-TO-DATE
+> Task :core:android-data:javaPreCompileDebug UP-TO-DATE
+> Task :core:ids:bundleAndroidMainClassesToRuntimeJar UP-TO-DATE
+> Task :core:runtime:bundleAndroidMainClassesToRuntimeJar UP-TO-DATE
+> Task :designsystem:javaPreCompileDebug UP-TO-DATE
+> Task :feature-chat:preBuild UP-TO-DATE
+> Task :feature-chat:preDebugBuild UP-TO-DATE
+> Task :feature-chat:generateDebugResources UP-TO-DATE
+> Task :feature-chat:packageDebugResources UP-TO-DATE
+> Task :feature-chat:processDebugNavigationResources UP-TO-DATE
+> Task :feature-chat:parseDebugLocalResources UP-TO-DATE
+> Task :feature-chat:generateDebugRFile UP-TO-DATE
+> Task :feature-chat:prepareKspDebugKotlinOutputDirs UP-TO-DATE
+> Task :feature-chat:javaPreCompileDebug UP-TO-DATE
+> Task :designsystem:generateDebugAssets UP-TO-DATE
+> Task :designsystem:mergeDebugAssets UP-TO-DATE
+> Task :feature-chat:generateDebugUnitTestAssets UP-TO-DATE
+> Task :feature-chat:generateDebugAssets UP-TO-DATE
+> Task :feature-chat:mergeDebugAssets UP-TO-DATE
+> Task :feature-chat:preDebugUnitTestBuild UP-TO-DATE
+> Task :core:android-data:generateDebugAssets UP-TO-DATE
+> Task :core:android-data:mergeDebugAssets UP-TO-DATE
+> Task :core:testutil:generateDebugAssets UP-TO-DATE
+> Task :core:testutil:preBuild UP-TO-DATE
+> Task :core:testutil:preDebugBuild UP-TO-DATE
+> Task :core:testutil:mergeDebugAssets UP-TO-DATE
+> Task :sharedLogic:compileAndroidMain UP-TO-DATE
+> Task :sharedLogic:bundleAndroidMainClassesToCompileJar UP-TO-DATE
+> Task :sharedUI:compileAndroidMain UP-TO-DATE
+> Task :sharedUI:bundleAndroidMainClassesToCompileJar UP-TO-DATE
+> Task :sharedLogic:bundleAndroidMainClassesToRuntimeJar UP-TO-DATE
+> Task :core:android-data:kspDebugKotlin UP-TO-DATE
+> Task :core:android-data:compileDebugKotlin UP-TO-DATE
+> Task :feature-chat:mergeDebugUnitTestAssets UP-TO-DATE
+> Task :sharedUI:bundleAndroidMainClassesToRuntimeJar UP-TO-DATE
+> Task :designsystem:mapDebugSourceSetPaths UP-TO-DATE
+> Task :core:android-data:compileDebugJavaWithJavac UP-TO-DATE
+> Task :designsystem:compileDebugLibraryResources UP-TO-DATE
+> Task :designsystem:writeDebugAarMetadata UP-TO-DATE
+> Task :feature-chat:writeDebugAarMetadata UP-TO-DATE
+> Task :sharedLogic:writeAndroidMainAarMetadata UP-TO-DATE
+> Task :sharedUI:writeAndroidMainAarMetadata UP-TO-DATE
+> Task :core:android-data:writeDebugAarMetadata UP-TO-DATE
+> Task :core:ids:writeAndroidMainAarMetadata UP-TO-DATE
+> Task :core:runtime:writeAndroidMainAarMetadata UP-TO-DATE
+> Task :core:testutil:writeDebugAarMetadata UP-TO-DATE
+> Task :core:android-data:transformDebugClassesWithAsm UP-TO-DATE
+> Task :core:android-data:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :feature-chat:checkDebugUnitTestAarMetadata UP-TO-DATE
+> Task :designsystem:compileDebugKotlin UP-TO-DATE
+> Task :designsystem:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:android-data:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :designsystem:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :designsystem:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :designsystem:processDebugJavaRes UP-TO-DATE
+> Task :feature-chat:mapDebugSourceSetPaths UP-TO-DATE
+> Task :feature-chat:compileDebugLibraryResources UP-TO-DATE
+> Task :feature-chat:mapDebugUnitTestSourceSetPaths UP-TO-DATE
+> Task :feature-chat:generateDebugUnitTestResources UP-TO-DATE
+> Task :sharedLogic:generateAndroidMainEmptyResourceFiles UP-TO-DATE
+> Task :sharedUI:generateAndroidMainEmptyResourceFiles UP-TO-DATE
+> Task :core:ids:generateAndroidMainEmptyResourceFiles UP-TO-DATE
+> Task :core:runtime:generateAndroidMainEmptyResourceFiles UP-TO-DATE
+> Task :core:testutil:generateDebugResources UP-TO-DATE
+> Task :core:testutil:packageDebugResources UP-TO-DATE
+> Task :feature-chat:mergeDebugUnitTestResources UP-TO-DATE
+> Task :designsystem:extractDeepLinksDebug UP-TO-DATE
+> Task :designsystem:processDebugManifest UP-TO-DATE
+> Task :feature-chat:extractDeepLinksDebug UP-TO-DATE
+> Task :feature-chat:processDebugManifest UP-TO-DATE
+> Task :sharedLogic:processAndroidMainManifest UP-TO-DATE
+> Task :sharedUI:processAndroidMainManifest UP-TO-DATE
+> Task :core:android-data:extractDeepLinksDebug UP-TO-DATE
+> Task :core:android-data:processDebugManifest UP-TO-DATE
+> Task :core:ids:processAndroidMainManifest UP-TO-DATE
+> Task :core:runtime:processAndroidMainManifest UP-TO-DATE
+> Task :core:testutil:extractDeepLinksDebug UP-TO-DATE
+> Task :core:testutil:processDebugManifest UP-TO-DATE
+> Task :feature-chat:mergeDebugUnitTestManifest UP-TO-DATE
+> Task :feature-chat:processDebugUnitTestManifest UP-TO-DATE
+> Task :core:android-data:mapDebugSourceSetPaths UP-TO-DATE
+> Task :core:android-data:compileDebugLibraryResources UP-TO-DATE
+> Task :core:testutil:mapDebugSourceSetPaths UP-TO-DATE
+> Task :core:testutil:processDebugNavigationResources UP-TO-DATE
+> Task :core:testutil:compileDebugLibraryResources UP-TO-DATE
+> Task :core:testutil:parseDebugLocalResources UP-TO-DATE
+> Task :core:testutil:generateDebugRFile UP-TO-DATE
+> Task :feature-chat:processDebugUnitTestResources UP-TO-DATE
+> Task :feature-chat:packageDebugUnitTestForUnitTest UP-TO-DATE
+> Task :feature-chat:generateDebugUnitTestConfig UP-TO-DATE
+> Task :feature-chat:koverFindJar UP-TO-DATE
+> Task :feature-chat:prepareKspDebugUnitTestKotlinOutputDirs UP-TO-DATE
+> Task :core:testutil:compileDebugKotlin UP-TO-DATE
+> Task :core:testutil:javaPreCompileDebug UP-TO-DATE
+> Task :core:testutil:compileDebugJavaWithJavac NO-SOURCE
+> Task :core:testutil:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :feature-chat:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :core:testutil:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :sharedLogic:processAndroidMainJavaRes UP-TO-DATE
+> Task :sharedUI:processAndroidMainJavaRes UP-TO-DATE
+> Task :core:android-data:processDebugJavaRes UP-TO-DATE
+> Task :core:ids:processAndroidMainJavaRes UP-TO-DATE
+> Task :core:runtime:processAndroidMainJavaRes UP-TO-DATE
+> Task :core:testutil:processDebugJavaRes UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preRootDebugBuild UP-TO-DATE
+> Task :app:generateRootDebugBuildConfig
+> Task :app:generateRootDebugResValues UP-TO-DATE
+> Task :app:generateRootDebugResources UP-TO-DATE
+> Task :app:prepareLibraryDefinitionsRootDebug UP-TO-DATE
+> Task :app:packageRootDebugResources UP-TO-DATE
+> Task :feature-editagent:preBuild UP-TO-DATE
+> Task :feature-editagent:preDebugBuild UP-TO-DATE
+> Task :feature-editagent:processDebugNavigationResources UP-TO-DATE
+> Task :app:processRootDebugNavigationResources UP-TO-DATE
+> Task :app:parseRootDebugLocalResources UP-TO-DATE
+> Task :app:generateRootDebugRFile UP-TO-DATE
+> Task :app:prepareKspRootDebugKotlinOutputDirs UP-TO-DATE
+> Task :feature-editagent:generateDebugResources UP-TO-DATE
+> Task :feature-editagent:packageDebugResources UP-TO-DATE
+> Task :feature-editagent:parseDebugLocalResources UP-TO-DATE
+> Task :feature-editagent:generateDebugRFile UP-TO-DATE
+> Task :feature-editagent:prepareKspDebugKotlinOutputDirs UP-TO-DATE
+> Task :feature-editagent:kspDebugKotlin UP-TO-DATE
+> Task :feature-editagent:compileDebugKotlin UP-TO-DATE
+> Task :feature-editagent:javaPreCompileDebug UP-TO-DATE
+> Task :feature-editagent:compileDebugJavaWithJavac UP-TO-DATE
+> Task :feature-editagent:transformDebugClassesWithAsm UP-TO-DATE
+> Task :feature-editagent:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :app:javaPreCompileRootDebug UP-TO-DATE
+> Task :feature-editagent:bundleLibRuntimeToJarDebug UP-TO-DATE
+> Task :feature-editagent:writeDebugAarMetadata UP-TO-DATE
+> Task :app:checkRootDebugAarMetadata UP-TO-DATE
+> Task :app:mapRootDebugSourceSetPaths UP-TO-DATE
+> Task :app:compileRootDebugNavigationResources UP-TO-DATE
+> Task :app:mergeRootDebugResources UP-TO-DATE
+> Task :app:createRootDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksRootDebug UP-TO-DATE
+> Task :feature-editagent:extractDeepLinksDebug UP-TO-DATE
+> Task :feature-editagent:processDebugManifest UP-TO-DATE
+> Task :app:processRootDebugMainManifest
+> Task :app:rootDebugSentryGenerateIntegrationListTask
+> Task :app:processRootDebugManifest
+> Task :app:processRootDebugManifestForPackage
+> Task :feature-editagent:mapDebugSourceSetPaths UP-TO-DATE
+> Task :feature-editagent:compileDebugLibraryResources UP-TO-DATE
+> Task :app:processRootDebugResources
+> Task :app:collectExternalRootDebugDependenciesForSentry UP-TO-DATE
+> Task :app:generateRootDebugAssets UP-TO-DATE
+> Task :feature-editagent:generateDebugAssets UP-TO-DATE
+> Task :feature-editagent:mergeDebugAssets UP-TO-DATE
+> Task :app:mergeRootDebugAssets UP-TO-DATE
+> Task :app:injectSentryDebugMetaPropertiesIntoAssetsRootDebug UP-TO-DATE
+> Task :app:preRootDebugUnitTestBuild UP-TO-DATE
+> Task :app:packageRootDebugUnitTestForUnitTest
+> Task :app:mergeRootDebugUnitTestManifest
+> Task :app:processRootDebugUnitTestManifest UP-TO-DATE
+> Task :app:generateRootDebugUnitTestConfig
+> Task :app:koverFindJar UP-TO-DATE
+> Task :app:prepareKspRootDebugUnitTestKotlinOutputDirs UP-TO-DATE
+> Task :app:javaPreCompileRootDebugUnitTest UP-TO-DATE
+> Task :feature-editagent:processDebugJavaRes UP-TO-DATE
+> Task :feature-chat:kspDebugKotlin
+> Task :feature-chat:compileDebugKotlin
+> Task :feature-chat:processDebugJavaRes UP-TO-DATE
+> Task :feature-chat:compileDebugJavaWithJavac
+> Task :feature-chat:transformDebugClassesWithAsm
+> Task :feature-chat:bundleLibRuntimeToJarDebug
+> Task :feature-chat:bundleLibCompileToJarDebug
+> Task :feature-chat:kspDebugUnitTestKotlin
+
+> Task :feature-chat:compileDebugUnitTestKotlin
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-9-10-android-paging/android-compose/feature-chat/src/test/java/com/letta/mobile/feature/chat/PagedChatContentTest.kt:33:29 'fun createComposeRule(effectContext: CoroutineContext = ...): ComposeContentTestRule' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+
+> Task :feature-chat:processDebugUnitTestJavaRes UP-TO-DATE
+> Task :feature-chat:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :feature-chat:hiltSyncDebugUnitTest
+> Task :feature-chat:hiltAggregateDepsDebugUnitTest UP-TO-DATE
+> Task :feature-chat:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :feature-chat:transformDebugUnitTestClassesWithAsm
+
+> Task :feature-chat:testDebugUnitTest
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=4
+
+> Task :app:kspRootDebugKotlin
+> Task :app:compileRootDebugKotlin
+w: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-9-10-android-paging/android-compose/app/src/debug/java/com/letta/mobile/runtime/sensors/DeviceSensorSelfTestActivity.kt:34:9 'fun overridePendingTransition(p0: Int, p1: Int): Unit' is deprecated. Deprecated in Java.
+
+> Task :feature-chat:testDebugUnitTest
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=4
+
+> Task :app:compileRootDebugJavaWithJavac
+> Task :app:hiltSyncRootDebug
+> Task :app:hiltAggregateDepsRootDebug UP-TO-DATE
+> Task :app:hiltJavaCompileRootDebug
+> Task :app:transformRootDebugClassesWithAsm
+
+> Task :feature-chat:testDebugUnitTest
+
+A2uiRendererTest > dateTimeInputOpensDatePicker FAILED
+    androidx.test.espresso.AppNotIdleException at A2uiRendererTest.kt:1899
+
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+
+> Task :feature-chat:testDebugUnitTest
+
+A2uiToolApprovalRoundTripTest > allToolApprovalAffordancesEmitExpectedUserActions FAILED
+    kotlinx.coroutines.TimeoutCancellationException at CoroutineDebugging.kt:42
+        Caused by: kotlinx.coroutines.TimeoutCancellationException at Timeout.kt:281
+
+A2uiToolApprovalRoundTripTest > subscribeFrameWithMessageTypeOnlyReplaysAndAdvancesCursor FAILED
+    org.gradle.internal.exceptions.DefaultMultiCauseException at SandboxTestRunner.java:67
+        Caused by: kotlinx.coroutines.TimeoutCancellationException at CoroutineDebugging.kt:42
+            Caused by: kotlinx.coroutines.TimeoutCancellationException at Timeout.kt:281
+
+A2uiToolApprovalRoundTripTest > connectSendsHelloResumeForPersistedConversationCursors FAILED
+    kotlinx.coroutines.TimeoutCancellationException at CoroutineDebugging.kt:42
+        Caused by: kotlinx.coroutines.TimeoutCancellationException at Timeout.kt:281
+
+A2uiToolApprovalRoundTripTest > queuedApprovalActionTriggersReconnectAndFlushes FAILED
+    kotlinx.coroutines.TimeoutCancellationException at CoroutineDebugging.kt:42
+        Caused by: kotlinx.coroutines.TimeoutCancellationException at Timeout.kt:281
+
+A2uiToolApprovalRoundTripTest > toolApprovalWithoutSurfaceRunIdQueuesUntilTurnRoutingArrives FAILED
+    org.gradle.internal.exceptions.DefaultMultiCauseException at SandboxTestRunner.java:67
+        Caused by: kotlinx.coroutines.TimeoutCancellationException at CoroutineDebugging.kt:42
+            Caused by: kotlinx.coroutines.TimeoutCancellationException at Timeout.kt:281
+
+A2uiToolApprovalRoundTripTest > toolApprovalWithoutSurfaceRunIdUsesActiveTurnRouting FAILED
+    org.gradle.internal.exceptions.DefaultMultiCauseException at SandboxTestRunner.java:67
+        Caused by: kotlinx.coroutines.TimeoutCancellationException at CoroutineDebugging.kt:42
+            Caused by: kotlinx.coroutines.TimeoutCancellationException at Timeout.kt:281
+
+A2uiToolApprovalRoundTripTest > reconnectResumeSendsSubscribeForPersistedRunCursor FAILED
+    org.gradle.internal.exceptions.DefaultMultiCauseException at SandboxTestRunner.java:67
+        Caused by: kotlinx.coroutines.TimeoutCancellationException at CoroutineDebugging.kt:42
+            Caused by: kotlinx.coroutines.TimeoutCancellationException at Timeout.kt:281
+
+AdminChatParityTest > cache miss resolves agent name into chat header state FAILED
+    kotlinx.coroutines.test.UncompletedCoroutinesError at TestBuilders.kt:353
+
+A2uiToolApprovalRoundTripTest > helloResumeReplayedFramesStayInWireOrderBeforeLiveFrames FAILED
+    kotlinx.coroutines.TimeoutCancellationException at CoroutineDebugging.kt:42
+        Caused by: kotlinx.coroutines.TimeoutCancellationException at Timeout.kt:281
+
+A2uiToolApprovalRoundTripTest > toolApprovalOnceRoundTripsOverAdminShimWebSocket FAILED
+    kotlinx.coroutines.TimeoutCancellationException at CoroutineDebugging.kt:42
+        Caused by: kotlinx.coroutines.TimeoutCancellationException at Timeout.kt:281
+
+A2uiToolApprovalRoundTripTest > toolApprovalRequestIdPropagatesFromA2uiFrameForRestRouting FAILED
+    kotlinx.coroutines.TimeoutCancellationException at CoroutineDebugging.kt:42
+        Caused by: kotlinx.coroutines.TimeoutCancellationException at Timeout.kt:281
+
+A2uiToolApprovalRoundTripTest > connectOmitsHelloResumeForEmptyConversationCursorStore FAILED
+    kotlinx.coroutines.TimeoutCancellationException at CoroutineDebugging.kt:42
+        Caused by: kotlinx.coroutines.TimeoutCancellationException at Timeout.kt:281
+
+AgentScaffoldAgentPickerTest > AgentPickerSheet selects agent and unlatches gate on dismiss FAILED
+    androidx.test.espresso.AppNotIdleException at AgentScaffoldAgentPickerTest.kt:34
+
+A2uiToolApprovalRoundTripTest > scheduleCatalogActionsRoundTripOverAdminShimWebSocket FAILED
+    kotlinx.coroutines.TimeoutCancellationException at CoroutineDebugging.kt:42
+        Caused by: kotlinx.coroutines.TimeoutCancellationException at Timeout.kt:281
+
+AgentScaffoldModelPickerTest > ModelPickerSheet selects model correctly FAILED
+    androidx.test.espresso.AppNotIdleException at AgentScaffoldModelPickerTest.kt:51
+
+A2uiToolApprovalRoundTripTest > channelTransportTracksInFlightAndCancelPerConversation FAILED
+    kotlinx.coroutines.TimeoutCancellationException at CoroutineDebugging.kt:42
+        Caused by: kotlinx.coroutines.TimeoutCancellationException at Timeout.kt:281
+
+GATE_EXIT=143

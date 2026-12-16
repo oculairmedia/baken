@@ -1,0 +1,49 @@
+{
+  "$schema": "./baselines.schema.json",
+  "comment": [
+    "Performance baselines used by the macrobenchmark CI gate.",
+    "The canonical benchmark device is the GitHub Actions API 33 emulator",
+    "(google_apis, pixel_6 profile). Baselines must be seeded from that",
+    "device class via perf/check_baselines.py --rebaseline or the dedicated",
+    "workflow_dispatch path before PR verification can pass.",
+    "Re-baselining is an explicit commit to this file \u2014 see",
+    "docs/performance/perf-gate.md and letta-mobile-o7ob.4.1.",
+    "Scroll/composer frame metrics are intentionally non-gating in startup-only v1;",
+    "track deterministic CI emulator coverage restoration in letta-mobile-4ccv."
+  ],
+  "benchmark_environment": {
+    "canonical_device": "GitHub Actions Android Emulator",
+    "api_level": 33,
+    "target": "google_apis",
+    "profile": "pixel_6",
+    "notes": [
+      "API 33 sidesteps the Android 11 / API 30 profileinstaller handshake bug tracked in letta-mobile-ce2c.",
+      "A physical-device slow-floor tier can be added later without changing this gate's source of truth."
+    ]
+  },
+  "metrics": {
+    "startup.cold.p95_ms": {
+      "baseline": 1512.749,
+      "tolerance_pct": 20,
+      "source": "StartupBenchmark.coldStartupCompilationPartial",
+      "metric": "timeToInitialDisplayMs",
+      "min_samples": 10,
+      "notes": [
+        "Cold startup uses a +20% envelope on the shared GitHub Actions API 33 emulator because repeated healthy PR runs measured bounded cold-start drift up to +17.2% over seed (1512.749 ms -> 1772.844 ms)."
+      ]
+    },
+    "startup.warm.p95_ms": {
+      "baseline": 405.889,
+      "tolerance_pct": 20,
+      "source": "StartupBenchmark.warmStartup",
+      "metric": "timeToInitialDisplayMs",
+      "min_samples": 10,
+      "notes": [
+        "Startup-only CI gate v1. FrameTimingMetric benchmarks stay non-gating until the app exposes a deterministic benchmark launch surface on the canonical emulator (letta-mobile-4ccv).",
+        "Warm startup is gated from at least 10 samples so a missing or undersampled warm-open result fails closed.",
+        "The warm baseline was refreshed to 405.889 ms after consecutive canonical PR runs measured 353.541 ms and 405.889 ms while cold startup remained below baseline, showing that the previous 285.988 ms seed no longer represented the runner.",
+        "The +20% envelope retains the established shared-emulator noise allowance while still blocking repeatable regressions."
+      ]
+    }
+  }
+}
