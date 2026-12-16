@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.shell.workspace
 
+import android.annotation.SuppressLint
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -13,6 +14,7 @@ import androidx.webkit.WebViewFeature
 internal actual fun browserPaneSupported(): Boolean =
     WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
 
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal actual fun BrowserPane(url: String, modifier: Modifier) {
     key(url) {
@@ -22,6 +24,8 @@ internal actual fun BrowserPane(url: String, modifier: Modifier) {
                     WebViewCompat.setProfile(this, "shell-browser")
                     settings.allowFileAccess = false
                     settings.allowContentAccess = false
+                    // Dashboards run scripts in this separate profile, without a native plugin bridge.
+                    settings.javaScriptEnabled = true
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                             !isBrowserUrl(request.url.toString())
