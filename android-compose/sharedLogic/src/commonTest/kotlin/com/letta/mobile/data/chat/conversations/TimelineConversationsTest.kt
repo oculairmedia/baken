@@ -43,6 +43,41 @@ class TimelineConversationsTest {
     private val ivo = AgentId("agent-2")
 
     @Test
+    fun firstAgentRowsAppearBeforeTheLastAgentCompletes() = runTest {
+        var gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val base = IrohHost().chatGateway(backgroundScope)
+        val first = Conversation(ConversationId("first"), nora)
+        val last = Conversation(ConversationId("last"), ivo)
+        val gateway = object : ChatGateway by base {
+            override suspend fun listAgentConversations(page: AgentConversationPage): List<Conversation> {
+                if (page.agent == ivo) gate.await()
+                return listOf(if (page.agent == nora) first else last)
+            }
+        }
+        val owner = TimelineConversations(backgroundScope, gateway, listOf(Agent(nora, "Nora"), Agent(ivo, "Ivo")))
+        assertEquals(false, owner.state.value.loaded)
+        runCurrent()
+        assertEquals(listOf(first), owner.state.value.conversations, "first page must publish before the last agent returns")
+        assertEquals(false, owner.state.value.loaded, "partial lists are not authoritative")
+        owner.openInitial(null, ivo, createIfNone = true)
+        assertEquals(false, owner.state.value.creating)
+        owner.selectConversation(first.id)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(setOf(first, last), owner.state.value.conversations.toSet())
+        assertEquals(first.id, owner.selectedConversation)
+        assertTrue(owner.state.value.loaded)
+        owner.selectConversation(last.id)
+        gate = kotlinx.coroutines.CompletableDeferred()
+        val refresh = launch { owner.refresh() }
+        runCurrent()
+        assertTrue(last in owner.state.value.conversations)
+        assertEquals(last.id, owner.selectedConversation)
+        gate.complete(Unit)
+        refresh.join()
+    }
+
+    @Test
     fun pushedChangesUseTheSharedScopedPolicyAndKeepSelectionAndDraft() = runTest {
         val changes = MutableSharedFlow<Pair<ConversationId, AgentId?>>(extraBufferCapacity = 16)
         val base = IrohHost().chatGateway(backgroundScope)

@@ -39,6 +39,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** What a [TimelineConversations] owner holds: the list, the selection and what is on its way to the chat. */
 data class TimelineConversationsState(
@@ -90,6 +92,8 @@ class TimelineConversations(
         AgentConversationFleetPaging(eagerPagesPerAgent = READ_THROUGH_PAGES),
     )
 
+    // Serialize reads and their publications, not just the fleet's cache writes.
+    private val refreshMutex = Mutex()
     private val mutableState = MutableStateFlow(TimelineConversationsState())
     val state: StateFlow<TimelineConversationsState> = mutableState.asStateFlow()
 
@@ -103,17 +107,19 @@ class TimelineConversations(
         scope.launch { refresh() }
         scope.launch {
             observeConversationInvalidations(gateway.conversationChanges) { dirty ->
-                runCatchingCancellable {
-                    fleet.refreshForInvalidations(dirty, { roster }) { gateway.getConversation(it.value) }.first
-                }.onSuccess { listed ->
-                    mutableState.update { current ->
-                        current.copy(
-                            conversations = listed.keeping(current.conversations.filter { it.id == current.selected }),
-                            loaded = true,
-                            error = null,
-                        )
-                    }
-                }.onFailure { failure -> mutableState.update { it.copy(error = failure.message ?: LIST_FAILED) } }
+                refreshMutex.withLock {
+                    runCatchingCancellable {
+                        fleet.refreshForInvalidations(dirty, { roster }) { gateway.getConversation(it.value) }.first
+                    }.onSuccess { listed ->
+                        mutableState.update { current ->
+                            current.copy(
+                                conversations = listed.keeping(current.conversations.filter { it.id == current.selected }),
+                                loaded = true,
+                                error = null,
+                            )
+                        }
+                    }.onFailure { failure -> mutableState.update { it.copy(error = failure.message ?: LIST_FAILED) } }
+                }
             }
         }
     }
@@ -123,10 +129,18 @@ class TimelineConversations(
      * conversation the list does not carry yet (the open one, made while it loaded) stays. With no
      * roster yet there is nothing to list, and the list stays unloaded.
      */
-    suspend fun refresh() {
+    suspend fun refresh(): Unit = refreshMutex.withLock {
         // With no roster yet the list stays unloaded; a roster emptied after loading lists nothing.
-        if (roster.isEmpty() && !mutableState.value.loaded) return
-        runCatchingCancellable { fleet.refresh(roster) }
+        if (roster.isEmpty() && !mutableState.value.loaded) return@withLock
+        runCatchingCancellable {
+            fleet.refreshProgressively(roster) { partial ->
+                mutableState.update { current ->
+                    // Partial rows are visible, but only a completed roster permits initial chat creation.
+                    val selected = current.conversations.filter { it.id == current.selected }
+                    current.copy(conversations = partial.keeping(selected))
+                }
+            }
+        }
             .onSuccess { listed ->
                 mutableState.update { current ->
                     val selected = current.conversations.filter { it.id == current.selected }

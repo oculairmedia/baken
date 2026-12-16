@@ -63,9 +63,25 @@ class AgentConversationFleet(
     val hasMore: Boolean get() = listed.values.any { it.cursor != null }
 
     /** Reads [agents]' (the visible ones') newest conversations again, dropping every earlier page. */
-    suspend fun refresh(agents: List<Agent>): List<Conversation> = mutex.withLock {
-        val roster = agents.visibleInLists().map { it.id }.distinct()
-        val read = readAll(roster.associateWith { AgentListing() }, paging.eagerPagesPerAgent)
+    suspend fun refresh(agents: List<Agent>): List<Conversation> = refreshProgressively(agents) {}
+
+    /** Reports successful pages without committing an unfinished refresh to the fleet's cache. */
+    internal suspend fun refreshProgressively(
+        agents: List<Agent>,
+        onProgress: (List<Conversation>) -> Unit,
+    ): List<Conversation> = mutex.withLock {
+        val roster = agents.visibleInLists().sortedByDescending {
+            ConversationRecency.epochMillisOrNull(it.lastRunCompletion)
+                ?: ConversationRecency.epochMillisOrNull(it.updatedAt) ?: Long.MIN_VALUE
+        }.map { it.id }.distinct()
+        val progressMutex = Mutex()
+        var partial = listed.filterKeys { it in roster }
+        val read = readAll(roster.associateWith { AgentListing() }, paging.eagerPagesPerAgent) { agent, page ->
+            progressMutex.withLock {
+                partial = partial + (agent to page)
+                onProgress(partial.merged())
+            }
+        }
         if (roster.isNotEmpty() && read.values.all { it.failure != null }) {
             throw read.values.first().failure ?: IllegalStateException(LIST_FAILED)
         }
@@ -143,17 +159,27 @@ class AgentConversationFleet(
         listed.merged()
     }
 
-    private suspend fun readAll(from: Map<AgentId, AgentListing>, pages: Int): Map<AgentId, AgentListing> = coroutineScope {
-        from.map { (agent, listing) -> async { agent to readPages(agent, listing, pages) } }.awaitAll().toMap()
+    private suspend fun readAll(
+        from: Map<AgentId, AgentListing>,
+        pages: Int,
+        onPage: suspend (AgentId, AgentListing) -> Unit = { _, _ -> },
+    ): Map<AgentId, AgentListing> = coroutineScope {
+        from.map { (agent, listing) -> async { agent to readPages(agent, listing, pages, onPage) } }.awaitAll().toMap()
     }
 
     /** Up to [pages] more pages of [agent]'s, from where [start] left off. */
-    private suspend fun readPages(agent: AgentId, start: AgentListing, pages: Int): AgentListing {
+    private suspend fun readPages(
+        agent: AgentId,
+        start: AgentListing,
+        pages: Int,
+        onPage: suspend (AgentId, AgentListing) -> Unit,
+    ): AgentListing {
         var listing = start
         repeat(pages.coerceAtLeast(1)) {
             if (listing.read && listing.cursor == null) return listing
             listing = readPage(agent, listing)
             if (listing.failure != null) return listing
+            onPage(agent, listing)
         }
         return listing
     }

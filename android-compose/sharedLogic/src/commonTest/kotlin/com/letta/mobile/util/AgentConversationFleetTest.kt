@@ -5,6 +5,7 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.Conversation
 import com.letta.mobile.data.model.ConversationId
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -173,6 +174,70 @@ class AgentConversationFleetTest {
         assertTrue(fleet.conversations.isEmpty())
         waiting = false
         assertEquals(listOf("n0"), fleet.refresh(listOf(nora)).map { it.id.value })
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun firstPagePublishesBeforeTheLastAgentAndFinalMergeConverges() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val first = row("n0", nora.id.value, "2026-10-01T00:00:00Z").second
+        val last = row("i0", ivo.id.value, "2026-10-02T00:00:00Z").second
+        val partials = mutableListOf<List<Conversation>>()
+        val fleet = AgentConversationFleet(AgentConversationReader { agent, _, _ ->
+            if (agent == ivo.id) gate.await()
+            listOf(if (agent == nora.id) first else last)
+        })
+        var result: List<Conversation>? = null
+        val refresh = launch { result = fleet.refreshProgressively(listOf(nora, ivo), partials::add) }
+        runCurrent()
+        assertEquals(listOf(listOf(first)), partials)
+        assertEquals(null, result)
+        gate.complete(Unit)
+        refresh.join()
+        assertEquals(listOf(last, first), result)
+        assertEquals(result, fleet.conversations)
+    }
+
+    @Test
+    fun recentAgentsAreReadFirstUsingParsedInstantsWithStableUnknowns() = runTest {
+        val reads = mutableListOf<AgentId>()
+        val fleet = AgentConversationFleet(
+            AgentConversationReader { agent, _, _ -> reads += agent; emptyList() },
+            AgentConversationFleetPaging(parallelism = 1),
+        )
+        val recent = ivo.copy(lastRunCompletion = "2026-10-02T00:00:00Z")
+        val older = nora.copy(updatedAt = "2026-10-02T01:00:00+02:00")
+        val unknown = Agent(AgentId("unknown"), "Unknown", updatedAt = "invalid")
+        fleet.refresh(listOf(unknown, older, recent))
+        assertEquals(listOf(ivo.id, nora.id, unknown.id), reads)
+    }
+
+    @Test
+    fun aLaterPageFailureKeepsOtherAgentsAndAllFailuresStillThrow() = runTest {
+        val first = row("n0", nora.id.value).second
+        val other = row("i0", ivo.id.value).second
+        val partials = mutableListOf<List<Conversation>>()
+        val fleet = AgentConversationFleet(
+            AgentConversationReader { agent, after, _ ->
+                check(after == null) { "later page failed" }
+                listOf(if (agent == nora.id) first else other)
+            },
+            AgentConversationFleetPaging(pageSize = 1, eagerPagesPerAgent = 2),
+        )
+        assertFailsWith<IllegalStateException> {
+            fleet.refreshProgressively(listOf(nora, ivo), partials::add)
+        }
+        assertEquals(setOf(first, other), partials.last().toSet())
+        val mixed = AgentConversationFleet(
+            AgentConversationReader { agent, after, _ ->
+                if (agent == nora.id) {
+                    check(after == null) { "later page failed" }
+                    listOf(first)
+                } else if (after == null) listOf(other) else emptyList()
+            },
+            AgentConversationFleetPaging(pageSize = 1, eagerPagesPerAgent = 2),
+        )
+        assertEquals(listOf(other, first), mixed.refresh(listOf(nora, ivo)))
     }
 
     /** Rows as a host's App Server lists them (worker rows have no agent and match no agent's read). */
