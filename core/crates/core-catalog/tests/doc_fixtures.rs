@@ -29,6 +29,9 @@ use core_proto::{AgentId, ConversationId, Epoch};
 use core_store::{BlobHash, EntryHash};
 use serde_json::{Value, json};
 
+#[path = "doc_fixtures/deleted_forks.rs"]
+mod deleted_forks;
+
 const AGENT: &str = "agent-a";
 const NOW: i64 = 1_790_000_000_000;
 const DAY: i64 = 24 * 60 * 60 * 1000;

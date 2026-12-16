@@ -666,77 +666,8 @@ async fn failover_takes_over_with_findings_and_reports_them() {
     b.node.shutdown().await;
 }
 
-/// Wait for the existing placement copy to bring the agent document onto B.
-async fn listed_agent(node: &Node<MemoryStore>, agent: &AgentId) -> core_catalog::DocUrl {
-    use core_catalog::{CatalogView, DocUrl, ViewContext};
-    let root = node
-        .membership()
-        .view()
-        .catalog_root()
-        .expect("catalog root");
-    let url = DocUrl::new(core_store::DocId::from_bytes(root.0));
-    for _ in 0..300 {
-        if node
-            .catalog_placements()
-            .await
-            .is_ok_and(|all| all.get(agent).is_some_and(|p| p.verified))
-            && let Ok(CatalogView::Constellation(directory)) =
-                node.catalog().view(&url, &ViewContext::default()).await
-            && let Some(doc) = directory
-                .agents
-                .get(agent.as_str())
-                .and_then(|agent| agent.entry.doc_url.as_ref())
-        {
-            return doc.parse().expect("agent document");
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    panic!("timed out waiting for agent catalog");
-}
-
-async fn assert_catalog_branch(
-    node: &Node<MemoryStore>,
-    url: core_catalog::DocUrl,
-    agent: &AgentId,
-    stranded: core_proto::Epoch,
-) {
-    use core_catalog::model::{NodeKind, ResolutionState};
-    use core_catalog::{CatalogView, ViewContext};
-    let parent = format!("default:{}", agent.as_str());
-    let id = core_log::hashes::uuid_text(&core_log::hashes::c2_divergence_node_id(
-        agent.as_str(),
-        &parent,
-        &stranded,
-    ));
-    for _ in 0..300 {
-        if let Ok(CatalogView::Agent(tree)) =
-            node.catalog().view(&url, &ViewContext::default()).await
-            && let Some(branch) = tree.conversations.get(&id)
-        {
-            assert_eq!(branch.kind, NodeKind::Divergence);
-            assert_eq!(branch.agent_id, agent.as_str());
-            assert_eq!(branch.parent_id.as_deref(), Some(parent.as_str()));
-            assert!(
-                branch.orphan,
-                "the original conversation is not in this catalog"
-            );
-            assert_eq!(tree.conversations.len(), 1, "no invented parent");
-            assert_eq!(branch.detail["lastCommonMessageId"], "ui-msg-2");
-            assert_eq!(branch.detail["strandedHolder"], stranded.claimant.to_hex());
-            assert_eq!(branch.detail["detectedBy"], node.id().to_hex());
-            assert_eq!(
-                branch.resolution.as_ref().expect("resolution").state,
-                ResolutionState::Open
-            );
-            let point = branch.fork_point.as_ref().expect("fork point");
-            assert_eq!(point.last_shared_message_id.as_deref(), Some("ui-msg-2"));
-            assert_eq!(point.log_seq, branch.detail["lastCommonLogSeq"].as_i64());
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    panic!("timed out waiting for canonical divergence in agent catalog");
-}
+#[path = "move_end_to_end/catalog.rs"]
+mod catalog;
 
 /// Failover and the returning holder: A is partitioned while it writes a turn; B claims by
 /// failover, materializes and holds; on healing, A sees B's epoch, stops (F4) and reports
@@ -760,26 +691,7 @@ async fn failover_then_the_returning_holder_is_fenced_and_its_tail_recorded() {
     let b = start_node(2, temp.path(), &network, constellation, &ops).await;
     store.write(&Gitoxide, &a.backend).expect("fixture store");
     a.node.create_agent(&agent).await.expect("create agent");
-    a.node
-        .connect(NodeAddr::new(b.node.id()))
-        .await
-        .expect("connect");
-    b.node
-        .connect(NodeAddr::new(a.node.id()))
-        .await
-        .expect("connect");
-    eventually("B to replicate A's line", || {
-        tip(&b.node, &agent).is_some() && tip(&b.node, &agent) == tip(&a.node, &agent)
-    })
-    .await;
-
-    let url = listed_agent(&b.node, &agent).await;
-    let stranded = a
-        .node
-        .placement(&agent)
-        .expect("placement")
-        .expect("holder")
-        .epoch;
+    let (url, stranded) = catalog::initial_owner(&a, &b, &agent).await;
     let (pa, pb) = (
         VerifiedPeer::Node(a.node.id()),
         VerifiedPeer::Node(b.node.id()),
@@ -818,7 +730,7 @@ async fn failover_then_the_returning_holder_is_fenced_and_its_tail_recorded() {
             .is_ok_and(|records| records.iter().any(|r| r.recorded_entry.is_some()))
     })
     .await;
-    assert_catalog_branch(&b.node, url, &agent, stranded).await;
+    catalog::assert_catalog_branch(&b.node, url, &agent, stranded).await;
     assert!(
         a.node.agent(&agent).flush().await.is_err(),
         "A may not write"

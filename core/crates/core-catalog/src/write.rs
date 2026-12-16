@@ -130,6 +130,7 @@ pub fn child_map<D: ReadDoc>(doc: &D, obj: &ObjId, key: &str) -> Option<ObjId> {
 ///
 /// [`CatalogError::Schema`] naming the successor.
 pub fn ensure_live<D: ReadDoc>(doc: &D) -> Result<(), CatalogError> {
+    crate::replay::check(doc)?;
     match doc.get(automerge::ROOT, "supersededBy")? {
         Some((AmValue::Scalar(scalar), _)) if !matches!(scalar.as_ref(), ScalarValue::Null) => {
             Err(CatalogError::Schema(format!(
@@ -498,6 +499,11 @@ pub fn advance_placement<T: Transactable>(
 /// Automerge error.
 pub fn put_node<T: Transactable>(doc: &mut T, node: &NewNode) -> Result<(), CatalogError> {
     ensure_live(doc)?;
+    if let Some(receipts) = child_map(doc, &automerge::ROOT, crate::replay::KEY)
+        && doc.get(&receipts, node.id.as_str())?.is_some()
+    {
+        return Err(CatalogError::Schema("retired divergence".into()));
+    }
     if node.parent_id.is_none() != (node.kind == crate::model::NodeKind::Root) {
         return Err(CatalogError::Schema(format!(
             "node {}: parentId is null exactly for root",
@@ -536,11 +542,13 @@ pub fn insert_divergences<T: Transactable>(
         if node.kind != crate::model::NodeKind::Divergence {
             return Err(CatalogError::Schema("expected a divergence".into()));
         }
-        let exists = ["conversations", "deleted"].into_iter().any(|key| {
-            crate::canonical::values_of(&root[key])
-                .iter()
-                .any(|map| map.get(node.id.as_str()).is_some())
-        });
+        let exists = ["conversations", "deleted", crate::replay::KEY]
+            .into_iter()
+            .any(|key| {
+                crate::canonical::values_of(&root[key])
+                    .iter()
+                    .any(|map| map.get(node.id.as_str()).is_some())
+            });
         if !exists && inserted.insert(node.id.as_str()) {
             put_node(doc, node)?;
         }
