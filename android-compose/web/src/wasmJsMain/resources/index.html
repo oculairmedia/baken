@@ -77,6 +77,7 @@
         const drain = async (session, stream, queue, maxQueuedFrames) => {
             try {
                 for await (const frame of stream) {
+                    if (session.state === 'closed') return;
                     if (queue.length >= maxQueuedFrames) throw new Error('Iroh frame queue overflow');
                     queue.push(frame);
                 }
@@ -86,6 +87,9 @@
                     session.error = String(error);
                     session.state = 'error';
                 }
+            } finally {
+                // Remote link loss can precede Kotlin's next poll.
+                if (session.child) window.irohClose(session.child.id).catch(() => {});
             }
         };
 
@@ -114,52 +118,106 @@
         /** The NodeId a hex secret dials as; irohLoadOrCreateIdentity has initialized the module. */
         window.irohNodeIdOf = (secretHex) => identityNodeId(fromHex(secretHex));
 
+        const sessionRecord = (parent = null) => ({
+            id: nextSessionId++, parent, child: null, native: null,
+            state: 'opening', error: null, control: [], stream: [],
+            drains: [], relays: new Set(), pending: new Set(),
+        });
+
+        const attachSession = (session, native) => {
+            session.native = native;
+            session.state = 'connected';
+            session.drains = [
+                drain(session, native.take_control_events(), session.control, maxQueuedControlFrames),
+                drain(session, native.take_stream_events(), session.stream, maxQueuedStreamFrames),
+            ];
+        };
+
         /** Dials with [secretHex] when given, else this browser's persistent identity. */
         window.irohConnect = async (ticket, secretHex) => {
             await initialize();
             const secret = secretHex ? fromHex(secretHex) : await browserIdentity();
             const native = await IrohAppServerSession.connect(ticket, secret);
-            const id = nextSessionId++;
-            const session = {
-                native,
-                state: 'connected',
-                error: null,
-                control: [],
-                stream: [],
-                drains: [],
-                relays: new Set(),
-            };
-            sessions.set(id, session);
-            session.drains = [
-                drain(session, native.take_control_events(), session.control, maxQueuedControlFrames),
-                drain(session, native.take_stream_events(), session.stream, maxQueuedStreamFrames),
-            ];
-            return id;
+            const session = sessionRecord();
+            // An invite dial or an ephemeral browser identity must never lend its endpoint.
+            session.canLend = !secretHex && !!secret;
+            attachSession(session, native);
+            sessions.set(session.id, session);
+            return session.id;
+        };
+
+        // Return a handle before the asynchronous dial starts so a cancelled Kotlin await can close it.
+        window.irohBeginSibling = (id, target) => {
+            const parent = sessions.get(id);
+            if (!parent?.canLend || parent.state !== 'connected' || parent.child) return null;
+            const child = sessionRecord(parent);
+            parent.child = child;
+            sessions.set(child.id, child);
+            child.opening = (async () => {
+                try {
+                    const native = await parent.native.open_sibling(target);
+                    child.native = native;
+                    if (child.state === 'opening' && parent.state === 'connected') attachSession(child, native);
+                } catch {
+                    if (child.state !== 'closed') child.state = 'error';
+                }
+            })();
+            return child.id;
+        };
+
+        window.irohAwaitSibling = async (id) => {
+            const child = sessions.get(id);
+            if (!child?.parent) throw new Error('Missing Iroh sibling');
+            await child.opening;
+            if (child.state !== 'connected' || child.parent.state !== 'connected') {
+                throw new Error('Could not connect to the selected Iroh host');
+            }
+        };
+
+        // wasm-bindgen retains a borrow until an async method settles. Close may run immediately,
+        // but free must wait for outstanding native borrows.
+        const trackCall = async (session, call) => {
+            session.pending.add(call);
+            try {
+                return await call;
+            } finally {
+                session.pending.delete(call);
+            }
         };
 
         window.irohSendControl = (id, payload) => {
             const session = sessions.get(id);
             if (!session || session.state !== 'connected') throw new Error('Iroh session is not connected');
-            return session.native.send_control(payload);
+            return trackCall(session, session.native.send_control(payload));
         };
         window.irohPollControl = (id) => sessions.get(id)?.control.shift() ?? null;
         window.irohPollStream = (id) => sessions.get(id)?.stream.shift() ?? null;
         window.irohSessionState = (id) => sessions.get(id)?.state ?? 'closed';
         window.irohSessionError = (id) => sessions.get(id)?.error ?? null;
-        window.irohClose = async (id) => {
-            const session = sessions.get(id);
-            if (!session) return;
-            session.state = 'closed';
-            sessions.delete(id);
-            await Promise.allSettled([...session.relays].map((relayId) => window.irohRelayClose(relayId)));
-            try {
-                await session.native.close();
-            } catch (error) {
-                console.warn('Iroh session close deferred until in-flight call settles', error);
-                return;
+
+        const releaseSession = async (session) => {
+            if (session.opening && !session.native) {
+                session.parent.native.cancel_sibling();
+                await session.opening;
             }
-            await Promise.allSettled(session.drains);
-            session.native.free();
+            const children = [...session.relays].map((relayId) => window.irohRelayClose(relayId));
+            if (session.child) children.push(window.irohClose(session.child.id));
+            if (session.native) await session.native.close();
+            await Promise.allSettled([...children, ...session.pending, ...session.drains]);
+            session.native?.free();
+        };
+
+        window.irohClose = (id) => {
+            const session = sessions.get(id);
+            if (!session) return Promise.resolve();
+            if (session.closing) return session.closing;
+            session.state = 'closed';
+            session.control.length = session.stream.length = 0;
+            session.closing = releaseSession(session).finally(() => {
+                if (session.parent?.child === session) session.parent.child = null;
+                sessions.delete(id);
+            });
+            return session.closing;
         };
 
         // letta-mobile-ckmub.17.9: canvas relay streams, dialled from a session's own endpoint
@@ -170,8 +228,13 @@
 
         window.irohOpenCanvasRelay = async (sessionId) => {
             const session = sessions.get(sessionId);
-            if (!session || session.state !== 'connected') throw new Error('Iroh session is not connected');
-            const native = await session.native.open_canvas_relay();
+            if (!session || session.parent || session.state !== 'connected') throw new Error('Iroh session is not connected');
+            const native = await trackCall(session, session.native.open_canvas_relay());
+            if (session.state !== 'connected') {
+                native.close();
+                native.free();
+                throw new Error('Iroh session closed during relay dial');
+            }
             const id = nextRelayId++;
             const relay = { native, sessionId, state: 'connected', error: null, frames: [], drains: [] };
             relays.set(id, relay);
