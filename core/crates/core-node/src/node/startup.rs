@@ -155,7 +155,7 @@ pub(super) struct Opening<'a> {
 
 impl Opening<'_> {
     pub(super) fn answer(&mut self, peer: NodeId, inventory: &[AgentHave], now_ms: u64) {
-        if peer != self.peer || !self.pending {
+        if peer != self.peer || (!self.pending && inventory.is_empty()) {
             return;
         }
         let mut book = lock(&self.startup.0);
@@ -175,8 +175,12 @@ impl Opening<'_> {
                     .or_insert(next);
             }
         }
-        book.release(peer);
-        self.pending = false;
+        // A newer Have on this stream refreshes the evidence without releasing
+        // the opening reservation of a concurrent stream for the same peer.
+        if self.pending {
+            book.release(peer);
+            self.pending = false;
+        }
     }
 }
 
@@ -202,6 +206,49 @@ impl Drop for Opening<'_> {
 #[cfg(test)]
 mod tests {
     use super::{LogId, NodeId, Startup, lock};
+
+    #[test]
+    fn inventory_after_a_matching_hello_invalidates_the_probe_without_counting_another_stream() {
+        use super::{AgentHave, Epoch};
+
+        let peers = Startup::default();
+        let log = LogId::from_bytes([3; 32]);
+        let peer = NodeId::from_bytes([2; 32]);
+        peers.watch(log, 1);
+        let another = peers.open(peer);
+        let mut stream = peers.open(peer);
+        stream.answer(peer, &[], 2);
+        let before = lock(&peers.0).revision;
+        let successor = Epoch {
+            n: 3,
+            claimant: peer,
+        };
+        let mut have = AgentHave {
+            log_id: log,
+            agent_id: None,
+            hwm: Some(successor),
+            max_n_seen: 3,
+            tip: None,
+            complete_seq: None,
+            segments: vec![],
+        };
+        stream.answer(peer, std::slice::from_ref(&have), 3);
+        assert!(!peers.finish(log, before));
+        have.max_n_seen = 2;
+        have.hwm = Some(Epoch {
+            n: 2,
+            claimant: peer,
+        });
+        stream.answer(peer, &[have], 4);
+        assert_eq!(lock(&peers.0).opening.get(&peer), Some(&1));
+        drop(stream);
+        drop(another);
+        let book = lock(&peers.0);
+        assert!(!book.opening.contains_key(&peer));
+        let target = book.logs[&log].targets[&peer];
+        assert_eq!(target.epoch, Some(successor));
+        assert_eq!(target.max_n, 3);
+    }
 
     #[test]
     fn queued_resume_keeps_early_answers_and_rechecks_concurrent_inventory() {

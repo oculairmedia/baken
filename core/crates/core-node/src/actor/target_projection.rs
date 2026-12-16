@@ -91,19 +91,22 @@ fn verify_move(line: &[(Pos, Payload)], materialized: &Materialized) -> Result<(
         // A failover can include new data after the last checkpoint.
         return Ok(());
     }
+    // The checked stage represents exactly the verified prefix. Even a pruned
+    // entry between that checkpoint and the seal would make reuse unsound.
     let [
         ..,
-        (_, Payload::EpochSeal(seal)),
-        (_, Payload::EpochOpen(_)),
+        (verified, Payload::Checkpoint(checkpoint)),
+        (sealed, Payload::EpochSeal(seal)),
+        (opened, Payload::EpochOpen(_)),
     ] = line
-    else {
-        return Err(NodeError::Refused("move seal missing".into()));
-    };
-    let Some((_, Payload::Checkpoint(checkpoint))) =
-        line.iter().find(|(pos, _)| *pos == seal.checkpoint)
     else {
         return Err(NodeError::Refused("sealed checkpoint missing".into()));
     };
+    let contiguous = verified.seq.checked_add(1) == Some(sealed.seq)
+        && sealed.seq.checked_add(1) == Some(opened.seq);
+    if *verified != seal.checkpoint || !contiguous {
+        return Err(NodeError::Refused("stale sealed checkpoint".into()));
+    }
     materialized
         .verify(checkpoint)
         .map_err(|_| NodeError::Refused("sealed checkpoint mismatch".into()))
@@ -236,4 +239,60 @@ fn materialize_line(
         },
     )
     .materialize(line.iter().map(|(_, payload)| payload), staging)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core_log::payload::Checkpoint;
+    use core_log::{EpochOpen, EpochSeal};
+    use core_proto::{Epoch, NodeId};
+    use core_store::EntryHash;
+
+    fn pos(seq: u64, tag: u8) -> Pos {
+        Pos {
+            seq,
+            hash: EntryHash::from_bytes([tag; 32]),
+        }
+    }
+
+    #[test]
+    fn a_matching_manifest_cannot_hide_a_stale_or_nonconsecutive_checkpoint() {
+        let verified = pos(4, 1);
+        let checkpoint = Payload::Checkpoint(Checkpoint {
+            manifest: vec![],
+            refs: vec![],
+            feed_heads: vec![],
+            store_format: 1,
+            runtime_parity: "test".into(),
+            h1_violations: vec![],
+        });
+        let seal = Payload::EpochSeal(EpochSeal {
+            next_epoch: Some(Epoch {
+                n: 2,
+                claimant: NodeId::from_bytes([2; 32]),
+            }),
+            checkpoint: verified,
+        });
+        let open = Payload::EpochOpen(EpochOpen {
+            agent_id: None,
+            reason: Reason::Move,
+            prior_epoch: Some(Epoch::genesis(NodeId::from_bytes([1; 32]))),
+            votes: vec![],
+            store_format: 1,
+            runtime_parity: None,
+            prior_head_seen: None,
+            uncertain: vec![],
+        });
+        let mut line = [(verified, checkpoint), (pos(5, 2), seal), (pos(6, 3), open)];
+        let stage = Materialized::default();
+        assert!(verify_move(&line, &stage).is_ok());
+        line[0].0 = pos(4, 9);
+        assert!(verify_move(&line, &stage).is_err());
+        line[0].0 = verified;
+        // A pruned entry between the checkpoint and seal is omitted from the decoded line.
+        line[1].0 = pos(6, 2);
+        line[2].0 = pos(7, 3);
+        assert!(verify_move(&line, &stage).is_err());
+    }
 }
