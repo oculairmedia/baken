@@ -100,6 +100,7 @@ kotlin {
                 // Runtime-only: @Immutable/@Stable + MutableState for projection
                 // / A2UI data models. No Compose UI toolkit — that is :sharedUI.
                 api("org.jetbrains.compose.runtime:runtime:1.10.0")
+                api(libs.androidx.paging.common)
                 api(libs.ktor.http)
                 api(libs.ktor.io)
                 // Multiplatform HTTP client core for shared repository logic
@@ -117,10 +118,6 @@ kotlin {
         val jvmAndAndroid by creating {
             dependsOn(commonMain.get())
             dependencies {
-                // Paging-common is Android/JVM only. Former :core:domain contracts
-                // (IMessageRepository, IAllConversationsRepository) live in this
-                // source set because they expose PagingData / java.time.Instant.
-                api(libs.androidx.paging.common)
                 // letta-mobile-gw0h1: QR Code encoder for the CLI pair command.
                 // ZXing's `core` jar is pure Java (no Android-only deps).
                 api("com.google.zxing:core:3.5.3")
