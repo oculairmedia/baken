@@ -1,4 +1,6 @@
 //! Session-tree annotations come from canonical signed records, never the local list of forks.
+use std::collections::BTreeMap;
+
 use core_catalog::model::NewNode;
 use core_catalog::write::divergence_node;
 use core_log::hashes::payload_hash;
@@ -16,17 +18,23 @@ pub(super) fn nodes(
     placement: &PlacementRecord,
     line: &[StoredEntry],
 ) -> Result<Vec<NewNode>, NodeError> {
-    let mut nodes = Vec::new();
-    for entry in line
-        .iter()
-        .filter(|e| e.kind == kind::DIVERGENCE && e.payload_state != PayloadState::Missing)
-    {
+    // A child's first projection uses its latest evidence in canonical sequence,
+    // even if the clock moved backwards. Existing catalog rows stay immutable.
+    let mut nodes = BTreeMap::new();
+    for entry in line.iter().filter(|entry| entry.kind == kind::DIVERGENCE) {
         let signed = SignedEntry::from_stored(entry).map_err(core_log::LogError::from)?;
-        if entry.log_id != placement.log_id
-            || entry.payload_state != PayloadState::Stored
-            || signed.to_stored(PayloadState::Stored) != *entry
-        {
+        if entry.log_id != placement.log_id || signed.to_stored(entry.payload_state) != *entry {
             return Err(invalid());
+        }
+        match entry.payload_state {
+            PayloadState::Missing => {
+                // Until the payload arrives it could supersede any earlier
+                // child. Never seal stale fields into an insert-only row.
+                nodes.clear();
+                continue;
+            }
+            PayloadState::Pruned => return Err(invalid()),
+            PayloadState::Stored => {}
         }
         let bytes = txn.blob(&entry.payload_hash)?.ok_or_else(invalid)?;
         if entry.payload_len != bytes.len() as u64 || entry.payload_hash != payload_hash(&bytes) {
@@ -36,13 +44,14 @@ pub(super) fn nodes(
             return Err(invalid());
         };
         let inputs = inputs(placement, line, entry, &data)?;
-        let signer = signed.header().epoch.claimant.to_hex();
+        let claimant = signed.header().epoch.claimant.to_hex();
         let detected = i64::try_from(signed.header().ts_ms).map_err(|_| invalid())?;
         for touch in &data.conversations {
-            nodes.push(branch(&inputs, touch, (detected, &signer))?);
+            let node = branch(&inputs, touch, (detected, &claimant))?;
+            nodes.insert(touch.catalog_node_id, node);
         }
     }
-    Ok(nodes)
+    Ok(nodes.into_values().collect())
 }
 
 fn invalid() -> NodeError {
@@ -104,7 +113,7 @@ fn branch(
         touch.last_common_message_id.clone(),
         detected,
     );
-    node.agent_id = touch.agent_id.as_str().to_owned();
+    touch.agent_id.as_str().clone_into(&mut node.agent_id);
     Ok(node)
 }
 
@@ -113,6 +122,117 @@ mod tests {
     use core_log::{DivergenceInputs, DivergenceProjection, Pos, TouchedConversation};
     use core_proto::{AgentId, ConversationId, Epoch, NodeId};
     use core_store::EntryHash;
+
+    fn transcript_and_feed(
+        key: &core_projection::layout::ConversationKey,
+    ) -> (super::Payload, super::Payload) {
+        let shared = super::Payload::file_put(
+            &format!("conversations/{}/messages.jsonl", key.dir_name()),
+            b"{\"type\":\"message\",\"id\":\"common\"}\n".to_vec(),
+            false,
+        );
+        let tail = super::Payload::FeedAppend {
+            conversation_id: ConversationId::new(key.conversation_id()),
+            feed_seq: 1,
+            turn: "turn-1".into(),
+            entry_kind: "turn_closed".into(),
+            entry: b"{}".to_vec(),
+            replaces_feed_seq: None,
+        };
+        (shared, tail)
+    }
+
+    #[test]
+    fn first_projection_uses_the_latest_signed_correction_in_log_order()
+    -> Result<(), super::NodeError> {
+        use core_log::{AgentLog, EpochOpen, Reason, StructuralJudge};
+        use core_projection::layout::ConversationKey;
+        use core_proto::crypto::NodeKey;
+        use core_store::{MemoryStore, PayloadState, Store};
+
+        let tree = AgentId::new("dispatcher");
+        let log = AgentLog::for_agent(&tree, &StructuralJudge);
+        let source = NodeKey::from_seed(&[1; 32]);
+        let holder = NodeKey::from_seed(&[2; 32]);
+        let open = EpochOpen {
+            agent_id: Some(tree.clone()),
+            reason: Reason::Genesis,
+            prior_epoch: None,
+            votes: vec![],
+            store_format: 1,
+            runtime_parity: None,
+            prior_head_seen: None,
+            uncertain: vec![],
+        };
+        let key = ConversationKey::Default {
+            agent: "subagent".into(),
+        };
+        let parent = ConversationId::new(key.conversation_id());
+        let (shared, tail) = transcript_and_feed(&key);
+        MemoryStore::new().write(|txn| {
+            log.genesis(txn, &source, open.clone(), 1)?;
+            let fork = log.append(txn, &source, &shared, 2)?;
+            log.append(txn, &source, &tail, 3)?;
+            let takeover = EpochOpen {
+                agent_id: None,
+                reason: Reason::Failover,
+                prior_epoch: Some(fork.header().epoch),
+                ..open
+            };
+            let pos = Pos {
+                seq: fork.header().seq,
+                hash: fork.hash(),
+            };
+            let (_, evaluation) = log.claim(txn, &holder, &takeover, pos, 4)?;
+            let divergence = &evaluation.divergences[0];
+            let mut projection = DivergenceProjection {
+                conversations: vec![TouchedConversation {
+                    conversation_id: parent.clone(),
+                    owner: tree,
+                    last_common_message_id: None,
+                }],
+                ..DivergenceProjection::default()
+            };
+            let old = log.record_divergence(txn, &holder, divergence, &projection, 20)?;
+            // A later recording corrects the feed-only projection. Wall time went backwards.
+            projection.conversations[0].owner = AgentId::new("subagent");
+            projection.conversations[0].last_common_message_id = Some("common".into());
+            let latest = log.record_divergence(txn, &holder, divergence, &projection, 10)?;
+            let record = super::PlacementRecord::derive(&log, txn)?.expect("current holder");
+
+            txn.set_payload_state(&latest.hash(), PayloadState::Missing)?;
+            assert!(super::nodes(txn, &record, &log.canonical_line(txn)?)?.is_empty());
+            txn.set_payload_state(&latest.hash(), PayloadState::Stored)?;
+            let mut line = log.canonical_line(txn)?;
+            let nodes = super::nodes(txn, &record, &line)?;
+            let [node] = nodes.as_slice() else {
+                panic!("expected one child")
+            };
+            assert_eq!(
+                node.id,
+                core_log::hashes::uuid_text(&divergence.inputs.catalog_node_id(&parent))
+            );
+            assert_eq!(node.agent_id, "subagent");
+            assert_eq!(node.parent_id.as_deref(), Some(parent.as_str()));
+            assert_eq!(node.created_at_ms, 10);
+            assert_eq!(
+                node.fork_point
+                    .as_ref()
+                    .expect("fork")
+                    .last_shared_message_id
+                    .as_deref(),
+                Some("common")
+            );
+
+            // A newer correction cannot hide a damaged earlier signature.
+            line.iter_mut()
+                .find(|e| e.entry_hash == old.hash())
+                .expect("old record")
+                .signature[0] ^= 1;
+            assert!(super::nodes(txn, &record, &line).is_err());
+            Ok(())
+        })
+    }
 
     #[test]
     fn tree_identity_and_subagent_owner_stay_distinct() {
