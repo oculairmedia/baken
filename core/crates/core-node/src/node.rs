@@ -18,7 +18,9 @@ use core_log::allowlist::STORE_FORMAT;
 use core_log::driver::{Hub, Notice, run_session};
 use core_log::payload::Payload;
 use core_log::{AgentLog, LogError, Mode, Pos, SessionConfig, SessionEvent, SignedEntry};
-use core_membership::{Admission, MembershipView, OpId, PushLimits, SignedOp};
+use core_membership::{
+    Admission, Capability, MemberStatus, MembershipView, OpId, PushLimits, SignedOp,
+};
 use core_placement::{Gate, NodeClass, PlaceMessage, PlacementRecord};
 use core_projection::ProjectionError;
 use core_proto::alpn::Alpn;
@@ -37,7 +39,7 @@ use crate::blob::{BlobHandler, Blobs};
 use crate::clock::NodeClock;
 use crate::host::{RuntimeError, RuntimeHost};
 use crate::info::{NodeInfo, node_info, runtime_parity};
-use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply, Received};
+use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply};
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
 /// Why a node operation failed.
@@ -169,6 +171,7 @@ pub(crate) struct Inner<S> {
     moves: Mutex<BTreeMap<NodeId, LogId>>,
     /// Logs whose move this node is sourcing with its gate set to `moving` (node-v1 N-14a).
     moving: Mutex<BTreeSet<LogId>>,
+    pub(crate) shell_creation: tokio::sync::Mutex<()>,
     pub(crate) backend_jobs: BackendJobs,
 }
 
@@ -340,7 +343,83 @@ impl<S: Store + 'static> Inner<S> {
         }
     }
 
-    /// Runs one `baken/log/1` session with `peer` over `stream` until it ends.
+    fn can_replicate(&self, members: &MembershipView, peer: &NodeId) -> bool {
+        members.has_capability(peer, Capability::NODE_REPLICATE)
+            && members.has_capability(&self.id, Capability::NODE_REPLICATE)
+    }
+
+    /// A stream admitted by the carrier can outlive either party's membership. Check the current
+    /// grant before polling the exchange, then give loss of that grant priority over queued work.
+    pub(crate) async fn while_replicating(
+        &self,
+        peer: NodeId,
+        control: &dyn core_carrier::LinkControl,
+        exchange: impl Future<Output = ()>,
+    ) {
+        let mut view = self.membership.subscribe();
+        tokio::select! {
+            biased;
+            _ = view.wait_for(|members| !self.can_replicate(members, &peer)) => {
+                control.close(Closure::PEER_NOT_ALLOWED.into());
+            }
+            () = exchange => {}
+        }
+    }
+
+    async fn serve_log(self: &Arc<Self>, peer: NodeId, link: StreamLink) {
+        self.while_replicating(
+            peer,
+            link.control.as_ref(),
+            self.run_log_session(peer, link.stream),
+        )
+        .await;
+    }
+
+    /// An explicitly configured peer may have a sibling add that we have not seen yet.
+    /// Probe control admission without sending a frame. Only the pinned peer's refusal
+    /// permits a proof, whether the carrier reports it during the dial or just after.
+    async fn refused_on_control(&self, peer: &NodeAddr) -> bool {
+        match self.carrier.dial(peer, Alpn::AppServer.as_bytes()).await {
+            Err(error) => refused_as_stranger(&error),
+            Ok(probe) => {
+                let closed = tokio::time::timeout(PROBE_CLOSE_TIMEOUT, probe.link.closed()).await;
+                probe.link.close(AppClose::closed());
+                closed.is_ok_and(|reason| reason == LinkClosure::from(Closure::PEER_NOT_ALLOWED))
+            }
+        }
+    }
+
+    /// A freshly added device may hold only genesis. Exchange heads with a known member
+    /// on the membership protocol so we can learn our own add before opening the log.
+    async fn exchange_with(self: &Arc<Self>, peer: &NodeAddr, members: &MembershipView) -> bool {
+        if !self.can_replicate(members, &peer.id) {
+            if members.is_member(&peer.id) {
+                let heads = MemberPush::of_ops(self.membership.heads(), &[]);
+                let _ = wire::send_one(&*self.carrier, peer, MEMBER_ALPN, heads.encode()).await;
+            } else if members.status(&peer.id).is_none()
+                && members.is_member(&self.id)
+                && self.refused_on_control(peer).await
+            {
+                self.push_proof(peer).await;
+            }
+            return false;
+        }
+        match self.carrier.dial_stream(peer, LOG_ALPN).await {
+            Ok(link) => {
+                self.serve_log(peer.id, link).await;
+                true
+            }
+            Err(error) => {
+                self.dial_failed(peer.id);
+                if refused_as_stranger(&error) {
+                    self.push_proof(peer).await;
+                }
+                false
+            }
+        }
+    }
+
+    /// Runs one log session with the peer over the stream until it ends.
     async fn run_log_session(self: &Arc<Self>, peer: NodeId, stream: Box<dyn ByteStream>) {
         self.heard(peer);
         self.sweep_missing(peer);
@@ -369,18 +448,26 @@ impl<S: Store + 'static> Inner<S> {
             SessionEvent::Stored { log_id, .. } | SessionEvent::Evaluated { log_id, .. } => {
                 self.actor(*log_id).send(Command::LogChanged);
             }
-            SessionEvent::MembershipDiffers => self.push_members(peer),
+            SessionEvent::MembershipDiffers => self.push_members(peer, MemberStatus::Active),
             _ => {}
         }
     }
 
-    /// Pushes every membership op to `peer` (anti-entropy).
-    fn push_members(self: &Arc<Self>, peer: NodeId) {
+    /// Capture this update before spawning. A queued member sync cannot turn into a
+    /// revocation notice or outlive either side's authorization during the dial.
+    fn push_members(self: &Arc<Self>, peer: NodeId, expected: MemberStatus) {
         let push = MemberPush::of_ops(self.membership.heads(), &self.membership.ops());
+        let mut view = self.membership.subscribe();
         let inner = Arc::clone(self);
         tokio::spawn(async move {
             let target = inner.addr(peer);
-            let _ = wire::send_one(&*inner.carrier, &target, MEMBER_ALPN, push.encode()).await;
+            tokio::select! {
+                biased;
+                _ = view.wait_for(|members| {
+                    !members.is_member(&inner.id) || members.status(&peer) != Some(expected)
+                }) => {}
+                _ = wire::send_one(&*inner.carrier, &target, MEMBER_ALPN, push.encode()) => {}
+            }
         });
     }
 
@@ -390,7 +477,7 @@ impl<S: Store + 'static> Inner<S> {
         let inner = Arc::clone(self);
         tokio::spawn(async move {
             tokio::time::sleep(MEMBER_RETRY_DELAY).await;
-            inner.push_members(peer);
+            inner.push_members(peer, MemberStatus::Active);
         });
     }
 
@@ -402,26 +489,33 @@ impl<S: Store + 'static> Inner<S> {
         let Some(push) = MemberPush::decode(body) else {
             return;
         };
-        match self.membership.view().admission(&peer) {
+        let previous = self.membership.view();
+        let received = match previous.admission(&peer) {
             Admission::Member => {
-                let received = self.membership.receive(push.ops(), &push.heads);
-                self.answer_push(peer, received);
+                // An immediate revoke must reach the joiner even before its first log dial.
+                self.heard(peer);
+                self.membership.receive(push.ops(), &push.heads)
             }
             Admission::Stranger => {
-                if let Ok(received) = self.membership.receive_proof(peer, &push) {
-                    self.answer_push(peer, received);
+                let Ok(received) = self.membership.receive_proof(peer, &push) else {
+                    return;
+                };
+                if self.membership.view().is_member(&peer) {
+                    self.heard(peer);
                 }
+                received
             }
-            Admission::Refused => {}
+            Admission::Refused => return,
+        };
+        if received.changed {
+            self.publish_membership(&previous, Some(peer));
         }
+        self.answer_push(peer, received.reply);
     }
 
-    fn answer_push(self: &Arc<Self>, peer: NodeId, received: Received) {
-        if received.changed {
-            self.membership_changed();
-        }
-        match received.reply {
-            PushReply::Now => self.push_members(peer),
+    fn answer_push(self: &Arc<Self>, peer: NodeId, reply: PushReply) {
+        match reply {
+            PushReply::Now => self.push_members(peer, MemberStatus::Active),
             PushReply::Later => self.push_members_later(peer),
             PushReply::None => {}
         }
@@ -437,7 +531,19 @@ impl<S: Store + 'static> Inner<S> {
             heads: self.membership.heads(),
             envelopes,
         };
-        let _ = wire::send_one(&*self.carrier, peer, MEMBER_ALPN, push.encode()).await;
+        // A revoke or rotation can land while the admission probe or proof dial is in flight.
+        let mut view = self.membership.subscribe();
+        tokio::select! {
+            biased;
+            _ = view.wait_for(|members| {
+                !members.is_member(&self.id)
+                    || matches!(
+                        members.status(&peer.id),
+                        Some(MemberStatus::Revoked | MemberStatus::Rotated { .. })
+                    )
+            }) => {}
+            _ = wire::send_one(&*self.carrier, peer, MEMBER_ALPN, push.encode()) => {}
+        }
     }
 
     /// Applies a new membership view: the catalog's policy and registry, then every actor.
@@ -456,24 +562,42 @@ impl<S: Store + 'static> Inner<S> {
         }
     }
 
+    /// A fresh insert triggers a flood, regardless of where the ops arrived. The sender
+    /// gets its own heads-based reply, including any delayed retry after a partial write.
+    fn publish_membership(self: &Arc<Self>, previous: &MembershipView, sender: Option<NodeId>) {
+        self.membership_changed();
+        let members = self.membership.view();
+        if !members.is_member(&self.id) {
+            return;
+        }
+        let mut peers: BTreeSet<_> = self.peer_ids().into_iter().collect();
+        peers.remove(&self.id);
+        if let Some(sender) = sender {
+            peers.remove(&sender);
+        }
+        for peer in peers {
+            match members.status(&peer) {
+                Some(MemberStatus::Active) => self.push_members(peer, MemberStatus::Active),
+                Some(MemberStatus::Revoked) if previous.is_member(&peer) => {
+                    self.push_members(peer, MemberStatus::Revoked);
+                }
+                _ => {}
+            }
+        }
+    }
+
     /// Inserts membership ops this node's host hands it (an op it signed, or one it got out of
-    /// band). When any is new, the change takes effect as for a pushed op, and every peer the node
-    /// knows (dialled or heard from) gets the node's ops; a peer that already holds them ignores
-    /// the push. A failed store write is returned after the ops before it take effect, so the host
-    /// can hand the ops again.
+    /// band). New ops go to connected members, including a member receiving its own revocation.
+    /// An unknown peer cannot receive the full log through this path. A failed store write is
+    /// returned after the ops before it take effect, so the host can hand the ops again.
     fn add_membership_ops(self: &Arc<Self>, ops: Vec<SignedOp>) -> Result<bool, NodeError> {
+        let previous = self.membership.view();
         let (fresh, failed) = match self.membership.insert(ops) {
             Ok(fresh) => (fresh, None),
             Err(failed) => (failed.fresh, Some(failed.error)),
         };
         if fresh {
-            self.membership_changed();
-            let mut peers: BTreeSet<NodeId> = lock(&self.peers).keys().copied().collect();
-            peers.extend(lock(&self.heard).keys().copied());
-            peers.remove(&self.id);
-            for peer in peers {
-                self.push_members(peer);
-            }
+            self.publish_membership(&previous, None);
         }
         failed.map_or(Ok(fresh), |error| Err(persist_error(error)))
     }
@@ -537,6 +661,9 @@ fn build_runtime(worker_threads: usize) -> Result<Runtime, NodeError> {
         .build()
         .map_err(|_| NodeError::Stopped)
 }
+
+/// A peer that accepts the empty control probe has no reason to close first.
+const PROBE_CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// How long a node waits before it answers a membership push whose write failed.
 const MEMBER_RETRY_DELAY: Duration = Duration::from_secs(5);
@@ -644,11 +771,12 @@ impl<S: Store + 'static> Node<S> {
             blobs: Blobs::new(),
             actors: Mutex::new(BTreeMap::new()),
             peers: Mutex::new(BTreeMap::new()),
-            activity: crate::LinkActivity::new(),
+            activity: crate::LinkActivity::default(),
             heard: Mutex::new(BTreeMap::new()),
             dial_failures: Mutex::new(BTreeMap::new()),
             moves: Mutex::new(BTreeMap::new()),
             moving: Mutex::new(BTreeSet::new()),
+            shell_creation: tokio::sync::Mutex::new(()),
             backend_jobs: backend_lease.jobs(),
         });
         resume_actors(&runtime, &inner).await?;
@@ -737,6 +865,8 @@ impl<S: Store + 'static> Node<S> {
     }
 
     /// Keeps a `baken/log/1` session (and a catalog sync) with `peer`, redialling with backoff.
+    /// Supply only a host-selected peer. Its authenticated refusal of a control dial can
+    /// trigger a bounded membership proof even before its own add has arrived.
     ///
     /// # Errors
     ///
@@ -756,23 +886,19 @@ impl<S: Store + 'static> Node<S> {
                         .build()
                 };
                 let mut delays = schedule();
-                let mut activity = dialer.activity.subscribe();
                 loop {
-                    match dialer.carrier.dial_stream(&peer, LOG_ALPN).await {
-                        Ok(link) => {
-                            delays = schedule();
-                            dialer.run_log_session(peer.id, link.stream).await;
-                        }
-                        Err(error) => {
-                            dialer.dial_failed(peer.id);
-                            if refused_as_stranger(&error) {
-                                dialer.push_proof(&peer).await;
-                            }
-                        }
+                    let members = dialer.membership.view();
+                    if members.admission(&peer.id) == Admission::Refused
+                        || members.admission(&dialer.id) == Admission::Refused
+                    {
+                        return;
+                    }
+                    if dialer.exchange_with(&peer, &members).await {
+                        delays = schedule();
                     }
                     let delay = delays.next().unwrap_or(Duration::from_secs(30));
                     if dialer.config.class == NodeClass::Phone {
-                        crate::redial::wait(delay, &mut activity).await;
+                        dialer.activity.wait_for_redial(delay).await;
                     } else {
                         tokio::time::sleep(delay).await;
                     }
@@ -804,8 +930,8 @@ impl<S: Store + 'static> Node<S> {
 
     /// Inserts membership ops the host hands the running node (for example an add op an admin
     /// signed against [`Membership::heads`]). Returns whether any was new; a new op re-evaluates
-    /// the view, updates the catalog's policy, wakes every agent actor and is pushed to every peer
-    /// the node knows over `baken/member/1`. Ops that are already held or do not verify change
+    /// the view, updates the catalog's policy, wakes every agent actor and is pushed to connected
+    /// members over `baken/member/1`. Ops that are already held or do not verify change
     /// nothing.
     ///
     /// # Errors
@@ -995,7 +1121,7 @@ struct LogHandler<S> {
 impl<S: Store + 'static> StreamHandler for LogHandler<S> {
     async fn serve(&self, link: StreamLink) {
         if let Some(peer) = link.control.remote().node_id().copied() {
-            self.inner.run_log_session(peer, link.stream).await;
+            self.inner.serve_log(peer, link).await;
         }
     }
 }
@@ -1040,6 +1166,17 @@ struct SessionHandler<S> {
     inner: Arc<Inner<S>>,
 }
 
+fn authenticate_session(accepted: &AcceptedLink, auth: core_proto::frames::Auth) -> AuthResponse {
+    let Some(request_id) = auth.request_id else {
+        accepted.link.on_peer_capabilities(&[]);
+        return AuthResponse::refused(None, core_proto::auth::AuthErrorCode::RequestIdRequired);
+    };
+    accepted
+        .link
+        .on_peer_capabilities(auth.capabilities.as_deref().unwrap_or_default());
+    AuthResponse::accepted(request_id, Vec::new(), Pairing::NotReported)
+}
+
 impl<S: Store + 'static> SessionHandler<S> {
     fn admin(&self, frame: &core_proto::frames::AdminRpc) -> AdminRpcResponse {
         let request_id = frame
@@ -1067,41 +1204,31 @@ impl<S: Store + 'static> SessionHandler<S> {
             None => AdminRpcResponse::failed(request_id, "method is required"),
         }
     }
-}
 
-#[async_trait]
-impl<S: Store + 'static> ProtocolHandler for SessionHandler<S> {
-    async fn serve(&self, mut accepted: AcceptedLink) {
-        let peer = accepted.link.remote();
-        let paired = match peer {
-            VerifiedPeer::LocalShell => true,
-            VerifiedPeer::Node(id) => self.inner.membership.view().is_member(&id),
+    fn close_if_revoked(&self, accepted: &AcceptedLink) -> bool {
+        let VerifiedPeer::Node(id) = accepted.link.remote() else {
+            return false;
         };
+        if self.inner.membership.view().is_member(&id) {
+            return false;
+        }
+        accepted.link.close(Closure::PEER_REVOKED.into());
+        true
+    }
+
+    async fn control(&self, mut accepted: AcceptedLink) {
         let mut authenticated = false;
         while let Some(frame) = accepted.control.recv().await {
+            if self.close_if_revoked(&accepted) {
+                break;
+            }
             let reply = match ControlFrame::parse(frame.as_str()) {
                 Err(error) => ControlFrame::Error(ErrorFrame::parse_failure(error.diagnostic())),
-                Ok(ControlFrame::Auth(auth)) => match auth.request_id {
-                    None => ControlFrame::AuthResponse(AuthResponse::refused(
-                        None,
-                        core_proto::auth::AuthErrorCode::RequestIdRequired,
-                    )),
-                    Some(request_id) if paired => {
-                        authenticated = true;
-                        if let Some(capabilities) = &auth.capabilities {
-                            accepted.link.on_peer_capabilities(capabilities);
-                        }
-                        ControlFrame::AuthResponse(AuthResponse::accepted(
-                            request_id,
-                            Vec::new(),
-                            Pairing::NotReported,
-                        ))
-                    }
-                    Some(request_id) => ControlFrame::AuthResponse(AuthResponse::refused(
-                        Some(request_id),
-                        core_proto::auth::AuthErrorCode::PairingRequired,
-                    )),
-                },
+                Ok(ControlFrame::Auth(auth)) => {
+                    let response = authenticate_session(&accepted, auth);
+                    authenticated = response.success;
+                    ControlFrame::AuthResponse(response)
+                }
                 Ok(other) if !authenticated => ControlFrame::Error(ErrorFrame::unauthorized(
                     other.request_id().map(core_proto::RequestId::new).as_ref(),
                 )),
@@ -1112,14 +1239,34 @@ impl<S: Store + 'static> ProtocolHandler for SessionHandler<S> {
                     ControlFrame::Error(ErrorFrame::unknown_command_type(Some(other.type_name())))
                 }
             };
-            if accepted
-                .link
-                .send_control(Frame::new(reply.to_json()))
-                .await
-                .is_err()
+            if self.close_if_revoked(&accepted)
+                || accepted
+                    .link
+                    .send_control(Frame::new(reply.to_json()))
+                    .await
+                    .is_err()
             {
                 break;
             }
+        }
+    }
+}
+
+#[async_trait]
+impl<S: Store + 'static> ProtocolHandler for SessionHandler<S> {
+    async fn serve(&self, accepted: AcceptedLink) {
+        let VerifiedPeer::Node(id) = accepted.link.remote() else {
+            return self.control(accepted).await;
+        };
+        // A blocked reader or writer must not keep a revoked session alive.
+        let mut members = self.inner.membership.subscribe();
+        let link = Arc::clone(&accepted.link);
+        tokio::select! {
+            biased;
+            _ = members.wait_for(|view| !view.is_member(&id)) => {
+                link.close(Closure::PEER_REVOKED.into());
+            }
+            () = self.control(accepted) => {}
         }
     }
 }

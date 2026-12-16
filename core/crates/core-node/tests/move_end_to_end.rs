@@ -261,6 +261,18 @@ struct TestNode {
     backend: PathBuf,
 }
 
+fn assert_source_kept_ownership(source: &TestNode, target: &TestNode, agent: &AgentId) {
+    assert_eq!(source.node.gate(agent).expect("gate"), Gate::Active);
+    assert_eq!(target.node.gate(agent).expect("gate"), Gate::NotHolder);
+    assert!(
+        !target
+            .host
+            .calls()
+            .iter()
+            .any(|call| call.starts_with("start"))
+    );
+}
+
 async fn start_node(
     n: u8,
     root: &Path,
@@ -369,11 +381,28 @@ fn assert_rebuilt_store(
         a_manifest, b_manifest,
         "replicated files are byte-identical"
     );
+    // The receiver derives its own format marker from the v3 header. No source cache
+    // bytes, including the fixture's legacy message count, may travel with the agent.
+    let marker = expand("conversations/{default_b64}/manifest.json", &store.agent);
+    assert!(never.contains(&marker));
+    let source = std::fs::read(layout::to_native(&a.backend, &marker)).expect("source cache");
+    let rebuilt = std::fs::read(layout::to_native(&b.backend, &marker)).expect("target marker");
+    assert_ne!(source, rebuilt, "the source cache was copied");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&rebuilt).expect("local transcript format"),
+        serde_json::json!({
+            "schema_version": 2,
+            "message_format": "pi-session-entry-jsonl",
+            "provider_stack": "pi-ai",
+        })
+    );
     for path in never {
-        assert!(
-            !layout::to_native(&b.backend, path).exists(),
-            "{path} is node-local and must not reach B"
-        );
+        if path != &marker {
+            assert!(
+                !layout::to_native(&b.backend, path).exists(),
+                "{path} is node-local and must not reach B"
+            );
+        }
     }
     let a_repo = layout::to_native(&a.backend, &store.repo);
     let b_repo = layout::to_native(&b.backend, &store.repo);
@@ -546,9 +575,7 @@ async fn a_finding_in_the_latest_checkpoint_refuses_the_move() {
         matches!(&refused, Err(NodeError::MoveAborted { reason, detail }) if reason == "refused" && detail.iter().any(|path| path == "U:mystery.db")),
         "{refused:?}"
     );
-    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
-    assert_eq!(b.node.gate(&agent).expect("gate"), Gate::NotHolder);
-    assert!(!b.host.calls().iter().any(|c| c.starts_with("start")));
+    assert_source_kept_ownership(&a, &b, &agent);
 
     std::fs::remove_file(&stray).expect("remove stray file");
     handle_a.checkpoint().await.expect("clean checkpoint");
@@ -856,9 +883,7 @@ async fn a_finding_during_quiesce_refuses_the_move_before_the_seal() {
         moved.await.expect("join"),
         Err(NodeError::MoveAborted { reason, detail }) if reason == "refused" && detail.iter().any(|path| path == "U:mystery.db")
     ));
-    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
-    assert_eq!(b.node.gate(&agent).expect("gate"), Gate::NotHolder);
-    assert!(!b.host.calls().iter().any(|call| call.starts_with("start")));
+    assert_source_kept_ownership(&a, &b, &agent);
     a.node.shutdown().await;
     b.node.shutdown().await;
 }

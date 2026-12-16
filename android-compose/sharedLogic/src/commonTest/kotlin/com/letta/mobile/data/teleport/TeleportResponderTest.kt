@@ -23,9 +23,12 @@ class TeleportResponderTest {
      * Teleports [scope] while it holds it, keeps every outcome by key as the ledger does, and stops holding the scope
      * once a teleport of it committed, as a source does after the move.
      */
-    private class LedgerExecutor(private val scope: TeleportRuntimeScope, private val guarantees: TeleportGuarantees) : TeleportExecutor {
+    internal class LedgerExecutor(private val scope: TeleportRuntimeScope, private val guarantees: TeleportGuarantees) : TeleportExecutor {
         val ledger = mutableMapOf<TeleportKey, TeleportReady>()
         val runs = mutableListOf<TeleportKey>()
+        val active = mutableSetOf<TeleportRuntimeScope>()
+
+        override fun activeConversations(scope: TeleportRuntimeScope): Set<TeleportRuntimeScope> = active
 
         override suspend fun outcomeOf(key: TeleportKey) = ledger[key]
 
@@ -45,6 +48,9 @@ class TeleportResponderTest {
     /** Knows one settled teleport and can teleport nothing now: a source after its move committed. */
     private class AfterTheMoveExecutor(private val known: TeleportKey, private val outcome: TeleportReady) : TeleportExecutor {
         override suspend fun outcomeOf(key: TeleportKey) = outcome.takeIf { key == known }
+
+        override fun activeConversations(scope: TeleportRuntimeScope): Set<TeleportRuntimeScope> =
+            error("unexpected busy check for $scope")
 
         override suspend fun guaranteesFor(scope: TeleportRuntimeScope): TeleportGuarantees? = null
 
@@ -88,6 +94,55 @@ class TeleportResponderTest {
         )
         assertEquals(true, (moved as TeleportReady).success)
         assertEquals(listOf(TeleportKey(held.agentId, held.conversationId, "tp-2")), executor.runs)
+    }
+
+    @Test
+    fun aDuplicateThatSettlesDuringPreflightGetsItsReplyEvenIfTheScopeIsNowBusyOrUnavailable() = runTest {
+        val request = TeleportRequest("r1", "tp-1", held, target)
+        for (unavailable in listOf(false, true)) {
+            val ledger = LedgerExecutor(held, all)
+            val raced = object : TeleportExecutor by ledger {
+                override suspend fun guaranteesFor(scope: TeleportRuntimeScope): TeleportGuarantees? {
+                    ledger.teleport(request)
+                    ledger.active += scope.copy(conversationId = "sibling")
+                    return if (unavailable) null else all
+                }
+            }
+            val result = TeleportResponder(raced).answer(request.copy(requestId = "retry"))
+            assertEquals(listOf(request.key), ledger.runs)
+            assertEquals(ledger.ledger.getValue(request.key), result)
+        }
+    }
+
+    @Test
+    fun onlyAnotherBusyConversationOfThisAgentBlocksAFreshRequest() = runTest {
+        val executor = LedgerExecutor(held, all)
+        val responder = TeleportResponder(executor)
+        val sibling = held.copy(conversationId = "conv-other")
+        val request = TeleportRequest("r1", "tp-1", held, target)
+        executor.active.addAll(listOf(held, sibling, elsewhere))
+
+        assertEquals(
+            TeleportProbeResponse("p", held, supported = false, false, false, false),
+            responder.answer(TeleportProbe("p", held)),
+        )
+        assertEquals(
+            TeleportReady(JsonObject(emptyMap()), "tp-1", held, success = false, activeTurn = false, error = TeleportResponder.BUSY),
+            responder.answer(request),
+        )
+        assertEquals(emptyList(), executor.runs)
+        assertNull(executor.outcomeOf(request.key))
+
+        executor.active.remove(sibling)
+        assertEquals(
+            TeleportProbeResponse("p", held, supported = true, true, true, true),
+            responder.answer(TeleportProbe("p", held)),
+        )
+        val moved = responder.answer(request) as TeleportReady
+        assertEquals(true, moved.success)
+        executor.active.add(sibling)
+        assertEquals(moved, responder.answer(request.copy(requestId = "r2")))
+        assertEquals(listOf(request.key), executor.runs)
     }
 
     @Test

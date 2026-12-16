@@ -105,9 +105,9 @@ pub trait PeerLink: LinkControl {
     /// As for [`send_control`](Self::send_control).
     async fn push(&self, frame: Frame) -> Result<(), CarrierError>;
 
-    /// Tells the carrier what the peer advertised in its accepted `auth`. The node calls it once,
-    /// after the peer authenticated; the carrier trusts it. The Iroh carrier splits node-to-peer
-    /// frames into `frame_part`s only after `frame_part` was reported here.
+    /// Replaces the capabilities from the previous `auth`. Refused authentication and an omitted
+    /// list clear the advertisement. The Iroh carrier splits node-to-peer frames only while the
+    /// last accepted advertisement includes `frame_part`.
     fn on_peer_capabilities(&self, capabilities: &[String]);
 }
 

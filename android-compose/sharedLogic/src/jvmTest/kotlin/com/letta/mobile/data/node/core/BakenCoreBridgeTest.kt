@@ -21,28 +21,47 @@ import com.letta.mobile.core.ffi.Transport
 import com.letta.mobile.core.ffi.nodeIdOfSecretKey
 import com.letta.mobile.core.ffi.signAddMemberOp
 import com.letta.mobile.core.ffi.signGenesisOp
+import com.letta.mobile.data.controller.node.FakeAppServerController
 import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
+import com.letta.mobile.data.controller.node.iroh.InMemoryPairedPeerStore
+import com.letta.mobile.data.controller.node.iroh.IrohNodeEndpoint
+import com.letta.mobile.data.controller.node.iroh.IrohNodeIdentity
+import com.letta.mobile.data.controller.node.iroh.IrohPairingService
+import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
+import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
+import com.letta.mobile.data.controller.node.iroh.auth.IrohAuthPolicy
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.serveIrohCarrierLink
+import com.letta.mobile.data.pairing.join.JoinNodeId
+import com.letta.mobile.data.transport.iroh.IrohChannelTransport
+import com.letta.mobile.data.transport.iroh.IrohDialer
+import com.letta.mobile.data.transport.iroh.bindLoopbackEndpoint
+import com.letta.mobile.data.transport.iroh.loopbackHostBinding
 import java.io.File
 import java.nio.file.Files
 import java.util.Base64
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -75,6 +94,94 @@ class BakenCoreBridgeTest {
     }
 
     @Test
+    fun desktopTransportCanReadWhileTheDerivedCoreEndpointIsRunning(): Unit = runBlocking {
+        val keys = FixedIrohSecretKeyStore(ByteArray(KEY_BYTES) { it.toByte() })
+        val clientId = checkNotNull(JoinNodeId.parse(IrohNodeIdentity.nodeIdHexFromSecretBytes(keys.loadOrCreate())))
+        val coreKeys = keys.forCoreEndpoint(networked = true)
+        val expected = CoreNodeId(IrohNodeIdentity.nodeIdHexFromSecretBytes(coreKeys.loadOrCreate()))
+        assertNotEquals(clientId.hex, expected.hex)
+
+        // Exercise the desktop key selection and activation checks with a loopback-only core.
+        val spec = CoreNodeSpec(NodeClass.DESKTOP, "test", 1u, PlatformSignals(emptyFlow(), emptyFlow()))
+        val activation = CoreNodeActivation(scope, coreKeys, CoreNodeActivationConfig(dir, BakenCoreNative(spec), "BridgeTest"))
+        try {
+            activation.start()
+            withTimeout(TIMEOUT_MS) {
+                val core = activation.node.filterNotNull().first()
+                val address = core.address()
+                assertNull(address.relay)
+                assertLoopbackOnly(address.direct)
+                assertEquals(expected, CoreNodeId(address.nodeId))
+                readCoreIdOverIroh(keys, clientId, core, expected)
+            }
+        } finally {
+            withContext(NonCancellable) { activation.shutdown() }
+        }
+    }
+
+    private suspend fun readCoreIdOverIroh(
+        keys: IrohSecretKeyStore,
+        clientId: JoinNodeId,
+        core: CoreNodeHandle,
+        expected: CoreNodeId,
+    ) {
+        val readOnly = setOf(IrohPeerCapabilities.CHAT_READ)
+        val pairing = IrohPairingService(InMemoryPairedPeerStore())
+        pairing.admit(clientId, "desktop", readOnly, agentIds = null)
+        val server = IrohNodeEndpoint(
+            binding = loopbackHostBinding(),
+            scope = scope,
+            authPolicy = IrohAuthPolicy.PairedPeersOnly,
+            appServerLinks = ::serveIrohCarrierLink,
+            pairingService = pairing,
+        )
+        // An answer requires both a live, authenticated Kotlin connection and a live native core.
+        server.adminRpcRouter.registerScoped("health.check") { _, context ->
+            check(context.pairedDevice && context.authenticatedEndpointId == clientId.hex)
+            check(context.grantedCapabilities == readOnly)
+            JsonPrimitive(core.address().nodeId)
+        }
+        val transport = loopbackTransport(keys)
+        try {
+            server.create()
+            val address = server.addr()
+            assertNull(address.relayUrl())
+            assertLoopbackOnly(address.directAddresses())
+            server.start(FakeAppServerController())
+            transport.connect("iroh://${server.ticketString()}", "", "desktop", "test")
+            val response = transport.adminRpc("health.check", "/v1/health", null)
+            assertTrue(response.success)
+            assertEquals(JsonPrimitive(expected.hex), response.result)
+        } finally {
+            withContext(NonCancellable) {
+                try {
+                    transport.close()
+                } finally {
+                    server.shutdown()
+                }
+            }
+        }
+    }
+
+    private fun assertLoopbackOnly(addresses: List<String>) {
+        assertTrue(addresses.isNotEmpty() && addresses.all { it.startsWith("127.0.0.1:") })
+    }
+
+    private fun loopbackTransport(keys: IrohSecretKeyStore): IrohChannelTransport {
+        lateinit var transport: IrohChannelTransport
+        val dialer = IrohDialer(
+            scope = scope,
+            secretKeyStore = keys,
+            onConnectionLost = { reason, handle ->
+                handle?.let { transport.reportConnectionLostForTest(reason, it) }
+            },
+            bindEndpoint = { secret, alpns -> bindLoopbackEndpoint(alpns, secret) },
+        )
+        transport = IrohChannelTransport(scope = scope, secretKeyStore = keys, testDialer = { dialer.dial(it) })
+        return transport
+    }
+
+    @Test
     fun twoNodesConnectAndReadNodeInfoAndMembershipAcrossTheBridge(): Unit = runBlocking {
         val keyA = ByteArray(KEY_BYTES) { 1 }
         val keyB = ByteArray(KEY_BYTES) { 2 }
@@ -83,11 +190,10 @@ class BakenCoreBridgeTest {
             keyA,
             AddMemberRequest(genesis.opId, listOf(genesis.opId), nodeIdOfSecretKey(keyB), MemberPreset.DesktopNode, "node-b", 2uL),
         )
-        val constellation = TestConstellation(genesis.opId, InProcessNetwork())
+        val constellation = TestConstellation(genesis.opId, InProcessNetwork(), listOf(genesis.envelope, add.envelope))
         val signals = MutableSharedFlow<Boolean>(replay = 1)
-        val ops = listOf(genesis.envelope, add.envelope)
-        val a = constellation.node("a", keyA, ops, PlatformSignals(foreground = signals, networkChanges = emptyFlow()))
-        val b = constellation.node("b", keyB, listOf(genesis.envelope))
+        val a = constellation.node("a", keyA, signals = PlatformSignals(foreground = signals, networkChanges = emptyFlow()))
+        val b = constellation.copy(ops = listOf(genesis.envelope)).node("b", keyB)
         try {
             assertFailsWith<CoreException.NotRunning> { a.info() }
             val idA = a.start()
@@ -155,9 +261,9 @@ class BakenCoreBridgeTest {
         val source = NodeBindings(emptyList(), emptyList(), null)
         val target = NodeBindings(profiles, emptyList(), null)
         InProcessNetwork().use { network ->
-            val pair = TestConstellation(genesis.opId, network)
-            pair.node("$name-a", keyA, ops, bindings = source).use { a ->
-                pair.node("$name-b", keyB, ops, bindings = target).use { b ->
+            val pair = TestConstellation(genesis.opId, network, ops)
+            pair.node("$name-a", keyA, bindings = source).use { a ->
+                pair.node("$name-b", keyB, bindings = target).use { b ->
                     return moveAndStop(a, b, agent)
                 }
             }
@@ -207,12 +313,11 @@ class BakenCoreBridgeTest {
     }
 
     /** The constellation the test nodes join, over one in-process network. */
-    private class TestConstellation(val id: String, val network: InProcessNetwork)
+    private data class TestConstellation(val id: String, val network: InProcessNetwork, val ops: List<ByteArray>)
 
     private fun TestConstellation.node(
         name: String,
         key: ByteArray,
-        ops: List<ByteArray>,
         signals: PlatformSignals = PlatformSignals(emptyFlow(), emptyFlow()),
         bindings: NodeBindings? = null,
     ): CoreNodeHandle = UniffiCoreNode.create(

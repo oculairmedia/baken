@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.Text
+import com.letta.mobile.sharedui.resources.Res
+import com.letta.mobile.sharedui.resources.media_loading
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,13 +28,16 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 import com.letta.mobile.ui.theme.LettaDimens
+import com.letta.mobile.ui.theme.LocalReducedMotion
 import com.letta.mobile.ui.theme.tokens.LettaSurfaceSizes
 
 /**
  * A wait, shown as the agent: its live mascot inside an orbiting ring. Anywhere the product has to
  * make the user wait on an agent - a conversation opening, older history paging in, the editor
  * loading - this replaces the anonymous spinner, so the wait reads as the agent getting ready
- * rather than the app stalling. The character is drawn as a still; the ring is what says "loading".
+ * rather than the app stalling. The character is normally a still; [animateMascot] opts the
+ * first-conversation loader into live motion. Reduced motion keeps the character still and hides
+ * the animated orbit.
  *
  * Without an agent, or without a renderer for it, [fallback] draws instead - the plain spinner by
  * default - so a call site never has to branch.
@@ -39,6 +47,7 @@ fun MascotLoading(
     agentId: String?,
     modifier: Modifier = Modifier,
     size: Dp = MascotLoadingSize,
+    animateMascot: Boolean = false,
     fallback: @Composable () -> Unit = { CircularProgressIndicator(modifier = Modifier.size(size)) },
 ) {
     if (agentId == null || !mascotAvailable(agentId)) {
@@ -46,18 +55,20 @@ fun MascotLoading(
         return
     }
     Box(modifier.size(size + MascotLoadingRingInset * 2), contentAlignment = Alignment.Center) {
-        LoadingOrbit(diameter = size + MascotLoadingRingInset * 2)
-        // A still, not a live surface: this sits in list rows that come and go with the paging
-        // state, and every live tile is one more native render of the scene per frame. The ring
-        // carries the motion; the character is the agent, paused mid-pose.
-        MascotAvatar(
+        if (!LocalReducedMotion.current) LoadingOrbit(diameter = size + MascotLoadingRingInset * 2)
+        CompositionLocalProvider(LocalMascotLoading provides animateMascot) {
+            MascotAvatar(
             agentId = agentId,
             size = size,
             cornerRadius = size / 2,
-            live = false,
+            live = animateMascot && !LocalReducedMotion.current,
             modifier = Modifier.padding(MascotLoadingRingInset),
             fallback = fallback,
-        )
+            )
+        }
+        if (LocalReducedMotion.current) {
+            Text(stringResource(Res.string.media_loading), modifier = Modifier.align(Alignment.BottomCenter))
+        }
     }
 }
 

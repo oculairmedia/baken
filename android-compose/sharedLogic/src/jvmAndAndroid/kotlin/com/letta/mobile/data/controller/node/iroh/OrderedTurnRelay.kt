@@ -48,11 +48,20 @@ internal class OrderedTurnRelay(
 
     /**
      * Writes the held terminal once the draft flow has ended. Under cancellation the write is
-     * still attempted (bounded), so a detached turn's parking sees the server's own terminal.
+     * still attempted (bounded). The feed takes its evidence directly from the engine even
+     * when the viewer write fails or an abort was confirmed during lease cleanup.
      */
     suspend fun releaseHeldTerminal() {
-        val terminal = heldTerminal ?: return
+        val terminal = heldTerminal
         heldTerminal = null
+        try {
+            if (terminal != null) writeTerminal(terminal)
+        } finally {
+            protocol.listener.confirmedTerminalDelta(terminal?.payload)?.let(fanout::journalTerminal)
+        }
+    }
+
+    private suspend fun writeTerminal(terminal: RuntimeEventDraft) {
         if (currentCoroutineContext().isActive) {
             relayTerminal(terminal)
             return

@@ -12,6 +12,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,6 +60,56 @@ class IrohLinkCoreReadTest {
         repeat(HOLD_POLLS) {
             delay(POLL)
             assertEquals(read, reads.get(), "and reads no more while the node is not consuming")
+        }
+    }
+
+    @Test
+    fun aConnectionTimeoutEndsPendingReadsAsLost() = assertWatcherLoss { it.complete("timed out") }
+
+    @Test
+    fun aFailedCloseWatcherEndsPendingReadsAsLost() = assertWatcherLoss {
+        it.completeExceptionally(IllegalStateException("native connection unavailable"))
+    }
+
+    // Exercise the native callback boundary. The carrier contract separately requires an actual QUIC outage.
+    private fun assertWatcherLoss(signal: (CompletableDeferred<String>) -> Unit) = runBlocking {
+        val report = CompletableDeferred<String>()
+        val connection = object : Connection(NoHandle) {
+            override suspend fun closed(): String = report.await()
+        }
+        val link = IrohLinkCore(connection, scope)
+        val lane = Channel<NodeFrame>(IrohLinkCore.LANE_BUFFER)
+        val reading = CompletableDeferred<Unit>()
+        val stopped = CompletableDeferred<Unit>()
+        val closureAtLaneEnd = CompletableDeferred<NodeLinkClosure?>()
+        link.whenEnded {
+            closureAtLaneEnd.complete(link.closure.value)
+            lane.close()
+        }
+        link.watchConnection()
+        link.readFrom(
+            source = {
+                reading.complete(Unit)
+                try {
+                    awaitCancellation()
+                } finally {
+                    stopped.complete(Unit)
+                }
+            },
+            sink = lane,
+            maxReassembledBytes = { IrohLinkCore.MAX_FRAME_BYTES },
+            closeAtEnd = false,
+        )
+
+        withTimeout(TIMEOUT) {
+            reading.await()
+            assertEquals(null, link.closure.value)
+            signal(report)
+            assertEquals(NodeLinkClosure.LOST, closureAtLaneEnd.await())
+            assertTrue(lane.receiveCatching().isClosed, "the pending inbound lane completes")
+            stopped.await()
+            link.close(NodeLinkClosure.NORMAL)
+            assertEquals(NodeLinkClosure.LOST, link.closure.value, "later cleanup preserves the loss")
         }
     }
 

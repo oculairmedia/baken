@@ -273,25 +273,34 @@ pub fn conflicts<'a>(
     let mut directories = BTreeMap::new();
     let mut blocked = Vec::new();
     for path in paths {
-        let foreign = if classify(path) != PathClass::Replicated {
-            true
-        } else if let Some(owner) = layout::settings_owner(path) {
-            !tree.contains(&owner)
-        } else if let Some(dir) = layout::conversation_dir(path) {
-            match directories.entry(dir) {
-                std::collections::btree_map::Entry::Occupied(e) => *e.get(),
-                std::collections::btree_map::Entry::Vacant(e) => {
-                    *e.insert(foreign_conversation(live, dir, &tree)?)
-                }
-            }
-        } else {
-            false
-        };
-        if foreign {
+        if conflicts_with_tree(live, path, &tree, &mut directories)? {
             blocked.push(path.to_owned());
         }
     }
     Ok(blocked)
+}
+
+fn conflicts_with_tree<'a>(
+    live: &Path,
+    path: &'a str,
+    tree: &BTreeSet<String>,
+    directories: &mut BTreeMap<&'a str, bool>,
+) -> Result<bool, ProjectionError> {
+    if classify(path) != PathClass::Replicated {
+        return Ok(true);
+    }
+    if let Some(owner) = layout::settings_owner(path) {
+        return Ok(!tree.contains(&owner));
+    }
+    let Some(dir) = layout::conversation_dir(path) else {
+        return Ok(false);
+    };
+    Ok(match directories.entry(dir) {
+        std::collections::btree_map::Entry::Occupied(e) => *e.get(),
+        std::collections::btree_map::Entry::Vacant(e) => {
+            *e.insert(foreign_conversation(live, dir, tree)?)
+        }
+    })
 }
 
 fn foreign_conversation(
@@ -350,6 +359,9 @@ pub fn install(
             std::fs::create_dir_all(parent).map_err(|e| ProjectionError::io(parent, &e))?;
         }
         move_path(&from, &to)?;
+        if layout::is_transcript(&entry.path) {
+            restore_transcript_manifest(&to).map_err(|error| ProjectionError::io(&to, &error))?;
+        }
     }
     for repo in &materialized.repos {
         let from = layout::to_native(staging, repo);
@@ -363,6 +375,56 @@ pub fn install(
         move_path(&from, &to)?;
     }
     Ok(())
+}
+
+/// The pinned runtime treats a nonempty transcript without its format marker as legacy.
+/// Recreate only the known session format, without copying migration history or host paths.
+fn restore_transcript_manifest(transcript: &Path) -> std::io::Result<()> {
+    use std::io::Write as _;
+
+    const MANIFEST: &[u8] = br#"{"schema_version":2,"message_format":"pi-session-entry-jsonl","provider_stack":"pi-ai"}"#;
+    let cache = transcript.with_file_name("manifest.json");
+    if cache.try_exists()? || !has_session_header(transcript)? {
+        return Ok(());
+    }
+    publish_marker(&cache, |file| file.write_all(MANIFEST))
+}
+
+fn has_session_header(transcript: &Path) -> std::io::Result<bool> {
+    use std::io::{BufRead, BufReader, Read};
+
+    const HEADER_LIMIT: u64 = 64 * 1024;
+    let mut header = Vec::new();
+    let file = std::fs::File::open(transcript)?;
+    let size = BufReader::new(file)
+        .take(HEADER_LIMIT)
+        .read_until(b'\n', &mut header)?;
+    if size as u64 >= HEADER_LIMIT {
+        return Ok(false);
+    }
+    Ok(
+        serde_json::from_slice::<serde_json::Value>(&header).is_ok_and(|row| {
+            row["type"].as_str() == Some("session")
+                && row["version"].as_u64() == Some(3)
+                && row["id"].is_string()
+        }),
+    )
+}
+
+/// A failed write leaves the repair retryable. A marker created concurrently always wins.
+fn publish_marker(
+    path: &Path,
+    write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let dir = path.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
+    let mut temporary = tempfile::NamedTempFile::new_in(dir)?;
+    write(temporary.as_file_mut())?;
+    temporary.as_file().sync_all()?;
+    match temporary.persist_noclobber(path) {
+        Ok(_) => Ok(()),
+        Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(error.error),
+    }
 }
 
 fn move_path(from: &Path, to: &Path) -> Result<(), ProjectionError> {
@@ -391,4 +453,42 @@ fn move_path(from: &Path, to: &Path) -> Result<(), ProjectionError> {
         std::fs::remove_file(from).map_err(|e| ProjectionError::io(from, &e))?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod marker_tests {
+    use std::io::Write as _;
+
+    use super::{publish_marker, restore_transcript_manifest};
+
+    #[test]
+    fn a_short_marker_write_does_not_prevent_a_later_repair() {
+        let dir = tempfile::tempdir().expect("directory");
+        let transcript = dir.path().join("messages.jsonl");
+        let marker = dir.path().join("manifest.json");
+        std::fs::write(&transcript, r#"{"type":"session","version":3,"id":"one"}"#)
+            .expect("session");
+        let failed = publish_marker(&marker, |file| {
+            file.write_all(b"{")?;
+            Err(std::io::ErrorKind::Interrupted.into())
+        });
+        assert!(failed.is_err());
+        assert!(!marker.exists());
+        restore_transcript_manifest(&transcript).expect("retry");
+        let bytes = std::fs::read(marker).expect("repaired marker");
+        let value: serde_json::Value = serde_json::from_slice(&bytes).expect("complete marker");
+        assert_eq!(value["message_format"], "pi-session-entry-jsonl");
+    }
+
+    #[test]
+    fn concurrent_local_metadata_wins_even_after_the_repair_is_written() {
+        let dir = tempfile::tempdir().expect("directory");
+        let marker = dir.path().join("manifest.json");
+        publish_marker(&marker, |file| {
+            file.write_all(b"repair")?;
+            std::fs::write(&marker, b"local")
+        })
+        .expect("local marker wins");
+        assert_eq!(std::fs::read(marker).expect("local metadata"), b"local");
+    }
 }

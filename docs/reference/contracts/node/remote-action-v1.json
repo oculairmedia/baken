@@ -1,0 +1,235 @@
+{
+  "case_format": 1,
+  "session": {
+    "caller_node_id": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+    "active_member": true,
+    "writer": true,
+    "allowed_permissions": [
+      "workspace.metadata.read"
+    ]
+  },
+  "probe": {
+    "type": "remote_action_probe",
+    "schema": 1,
+    "request_id": "probe-1",
+    "target_node_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "agent_id": "agent-a",
+    "conversation_id": "conv-a"
+  },
+  "offer": {
+    "type": "remote_action_offer",
+    "schema": 1,
+    "request_id": "probe-1",
+    "target_node_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "agent_id": "agent-a",
+    "conversation_id": "conv-a",
+    "execute": true,
+    "store": true,
+    "client_act": false,
+    "tools": [
+      {
+        "tool_id": "workspace.stat",
+        "route": "execute",
+        "revision": 1,
+        "approval_required": false
+      }
+    ]
+  },
+  "request": {
+    "type": "remote_action_request",
+    "schema": 1,
+    "request_id": "r1",
+    "target_node_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "agent_id": "agent-a",
+    "conversation_id": "conv-a",
+    "action_id": "action-a",
+    "tool_id": "workspace.stat",
+    "route": "execute",
+    "revision": 1,
+    "arguments": {
+      "binding": "project",
+      "entry": "notes.txt"
+    },
+    "permissions": [
+      "workspace.metadata.read"
+    ]
+  },
+  "success": {
+    "type": "remote_action_result",
+    "schema": 1,
+    "request_id": "r1",
+    "target_node_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "action_id": "action-a",
+    "status": "ok",
+    "result": {
+      "kind": "file"
+    }
+  },
+  "denial": {
+    "type": "remote_action_result",
+    "schema": 1,
+    "request_id": "r1",
+    "target_node_id": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+    "action_id": "action-a",
+    "status": "error",
+    "code": "permission_denied"
+  },
+  "cases": [
+    {
+      "name": "first",
+      "context": {},
+      "request_overrides": {},
+      "expected": "ok",
+      "new_invocations": 1
+    },
+    {
+      "name": "unbound",
+      "context": {
+        "binding_available": false
+      },
+      "request_overrides": {},
+      "expected": "unbound",
+      "new_invocations": 0
+    },
+    {
+      "name": "store-only",
+      "context": {
+        "execute": false,
+        "store": true
+      },
+      "request_overrides": {},
+      "expected": "unsupported",
+      "new_invocations": 0
+    },
+    {
+      "name": "client-without-grant",
+      "context": {},
+      "request_overrides": {
+        "route": "client_act"
+      },
+      "expected": "permission_denied",
+      "new_invocations": 0
+    },
+    {
+      "name": "caller-supplied-id",
+      "context": {},
+      "request_overrides": {
+        "caller_node_id": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
+      },
+      "expected": "invalid_request",
+      "new_invocations": 0
+    },
+    {
+      "name": "other-target",
+      "context": {},
+      "request_overrides": {
+        "target_node_id": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
+      },
+      "expected": "permission_denied",
+      "new_invocations": 0
+    },
+    {
+      "name": "missing-permission",
+      "context": {},
+      "request_overrides": {
+        "permissions": []
+      },
+      "expected": "permission_denied",
+      "new_invocations": 0
+    },
+    {
+      "name": "wider-grant",
+      "context": {},
+      "request_overrides": {
+        "permissions": [
+          "workspace.metadata.read",
+          "workspace.write"
+        ]
+      },
+      "expected": "permission_denied",
+      "new_invocations": 0
+    },
+    {
+      "name": "foreign-conversation",
+      "context": {},
+      "request_overrides": {
+        "conversation_id": "conv-z"
+      },
+      "expected": "permission_denied",
+      "new_invocations": 0
+    },
+    {
+      "name": "changed-during-approval",
+      "context": {
+        "revoked_before_dispatch": true,
+        "approval_required": true
+      },
+      "request_overrides": {},
+      "expected": "permission_denied",
+      "new_invocations": 0
+    },
+    {
+      "name": "duplicate",
+      "context": {
+        "record": "success"
+      },
+      "request_overrides": {
+        "request_id": "r2"
+      },
+      "expected": "ok",
+      "new_invocations": 0
+    },
+    {
+      "name": "changed-argument",
+      "context": {
+        "record": "success"
+      },
+      "request_overrides": {
+        "arguments": {
+          "binding": "project",
+          "entry": "other.txt"
+        }
+      },
+      "expected": "action_conflict",
+      "new_invocations": 0
+    },
+    {
+      "name": "concurrent",
+      "context": {
+        "record": "running"
+      },
+      "request_overrides": {},
+      "expected": "in_progress",
+      "new_invocations": 0
+    },
+    {
+      "name": "restart-after-dispatch",
+      "context": {
+        "record": "dispatch_without_receipt"
+      },
+      "request_overrides": {},
+      "expected": "outcome_unknown",
+      "new_invocations": 0
+    },
+    {
+      "name": "replay-after-revocation",
+      "context": {
+        "record": "success",
+        "active_member": false
+      },
+      "request_overrides": {},
+      "expected": "permission_denied",
+      "new_invocations": 0
+    },
+    {
+      "name": "separate-namespace",
+      "context": {
+        "record": "success_for_another_caller",
+        "previous_caller_node_id": "d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3"
+      },
+      "request_overrides": {},
+      "expected": "ok",
+      "new_invocations": 1
+    }
+  ]
+}

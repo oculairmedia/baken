@@ -11,6 +11,7 @@ publish.workspace = true
 core-proto.workspace = true
 core-store.workspace = true
 futures.workspace = true
+serde_json.workspace = true
 sha1dc.workspace = true
 sha2.workspace = true
 bytes.workspace = true
@@ -25,7 +26,6 @@ hex.workspace = true
 core-testkit.workspace = true
 futures = { version = "0.3", features = ["executor"] }
 proptest.workspace = true
-serde_json.workspace = true
 
 [lints]
 workspace = true

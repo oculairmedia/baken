@@ -1,6 +1,13 @@
 {
   "description": "A letta-code 0.34.70 local-backend store for one agent (layout from the X0 spike, the H1 inventory and the live host store on 2026-12-10, scrubbed and synthetic), with one entry of every kind the host store holds. `classes` names the class of each path (projection-v1 A1-1); `unclassified` maps paths no row matches to the finding a scan reports for each (A1-2: a directory no row can match below is reported once). Paths expand {agent}, {agent_b64} (base64url of the agent id), {default_b64} (the default conversation's directory) and {conv:<id>} (a named conversation's directory).",
   "agent": "agent-local-212d08ba-fcef-4800-8a11-e58e415bc934",
+  "ownership_audit": [
+    { "id": "legacy", "record": { "agentId": "local" }, "orphan": false },
+    { "id": "free", "record": { "agent_id": null, "agent_free": true }, "orphan": false },
+    { "id": "unnamed", "record": { "agent_id": null }, "orphan": true },
+    { "id": "deleted", "record": { "agent_id": "missing" }, "orphan": true },
+    { "id": "no-record", "orphan": true }
+  ],
   "files": {
     ".DS_Store": "Bud1 (synthetic Finder metadata)\n",
     ".shim-server-id": "shim-0000\n",
@@ -36,6 +43,7 @@
     "runs/run-00000000-0000-4000-8000-000000000001/run.json": "{\"id\":\"run-00000000-0000-4000-8000-000000000001\",\"status\":\"completed\"}\n",
     "search/index.json": "{\"version\":1,\"terms\":0}\n",
     "settings.json": "{\"agents\":[{\"agentId\":\"agent-local-212d08ba-fcef-4800-8a11-e58e415bc934\",\"baseUrl\":\"local:/root/.letta/lc-local-backend\",\"memfs\":true}],\"deviceId\":\"device-1\"}\n",
+    "ws-token": "synthetic local server capability\n",
     "state.db": "SQLite format 3 (synthetic)\n"
   },
   "memfs": {
@@ -91,6 +99,7 @@
     "conversations/{default_b64}/messages.jsonl.bak-20261125",
     "approvals.json",
     "permissions.json",
+    "ws-token",
     "bindings.json",
     "mods/profile-provider.mjs",
     "runs/run-00000000-0000-4000-8000-000000000001/run.json",
@@ -146,6 +155,7 @@
     "mobile-conversation-cursors/device-1.json": "node_local:runtime",
     "mods/profile-provider.mjs": "node_local:settings",
     "permissions.json": "node_local:grants",
+    "ws-token": "node_local:grants",
     "providers/auth.json": "node_local:settings",
     "reflection-settings/{agent_b64}.json": "replicated",
     "runs/run-00000000-0000-4000-8000-000000000001/run.json": "node_local:runtime",

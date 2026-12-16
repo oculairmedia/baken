@@ -1,5 +1,6 @@
 package com.letta.mobile.data.transport.appserver
 
+import com.letta.mobile.data.runtime.delivery.inputPlacementRefusal
 import com.letta.mobile.data.serialization.LettaJson
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -134,9 +135,18 @@ object AppServerProtocol {
         }
         return AppServerReceivedFrame(
             channel = resolvedChannel,
-            frame = decodeInboundFrame(parsed),
+            frame = parsed.decodeOn(resolvedChannel),
             raw = raw,
         )
+    }
+
+    private fun ParsedInboundFrame.decodeOn(channel: AppServerChannel): AppServerInboundFrame {
+        val frame = decodeInboundFrame(this)
+        if (channel != AppServerChannel.Control) return frame
+        if (frame is AppServerInboundFrame.InputAccepted && !frame.accepted) {
+            frame.placementRefusal = raw.inputPlacementRefusal()
+        }
+        return frame
     }
 
     private fun malformedFrame(

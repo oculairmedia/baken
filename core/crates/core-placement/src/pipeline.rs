@@ -171,6 +171,10 @@ pub fn check_prepare(
     if !parity::same_runtime(&prepare.runtime_parity, &facts.runtime_parity) {
         return Err(PrepareRefusal::RuntimeParity);
     }
+    checked_replica(facts)
+}
+
+fn checked_replica(facts: &TargetFacts) -> Result<Pos, PrepareRefusal> {
     if !facts.missing_profiles.is_empty() {
         return Err(PrepareRefusal::MissingProfiles(
             facts.missing_profiles.clone(),

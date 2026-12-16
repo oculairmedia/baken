@@ -28,6 +28,15 @@ object IrohPeerCapabilities {
 
     /** The gates a session's authentication alone satisfies; [isAllowed] (a capability check) never does. */
     val AUTHENTICATION_GATES: Set<String> = setOf(NOTEBOOK_AUTHENTICATED, PEER_AUTHENTICATED)
+
+    internal const val NODE_PLACEMENT_GET = "node.placement.get"
+    internal const val NODE_TELEPORT_TARGETS = "node.teleport.targets"
+    internal const val NODE_AGENT_ADOPT = "node.agent.adopt"
+    internal const val NODE_AGENT_MOVE = "node.agent.move"
+    private val NODE_CONTROL_METHODS = setOf(
+        NODE_PLACEMENT_GET, NODE_TELEPORT_TARGETS, NODE_AGENT_ADOPT, NODE_AGENT_MOVE,
+    )
+
     private val NOTEBOOK_METHODS = setOf(
         "notebook.reference.resolve", "notebook.note.open", "notebook.note.save", "notebook.note.flush",
         "notebook.shared.list",
@@ -171,7 +180,7 @@ object IrohPeerCapabilities {
      * classified here (and in the ownership matrix).
      */
     fun forAdminMethod(method: String): String = when {
-        method == "node.placement.get" || method == "node.agent.adopt" || method == "node.agent.move" -> ADMIN_FULL
+        method in NODE_CONTROL_METHODS -> ADMIN_FULL
         method in NOTEBOOK_METHODS -> NOTEBOOK_AUTHENTICATED
         method == NodeInfoWire.METHOD -> PEER_AUTHENTICATED
         method == CanvasMountWire.RESOLVE || method == CanvasMountWire.CANDIDATES -> CANVAS_MOUNT_READ

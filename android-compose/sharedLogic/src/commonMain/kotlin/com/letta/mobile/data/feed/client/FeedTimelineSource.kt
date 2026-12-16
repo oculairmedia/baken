@@ -18,13 +18,23 @@ import com.letta.mobile.runtime.RunId
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
 import com.letta.mobile.util.runCatchingCancellable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
@@ -79,7 +89,6 @@ class FeedTimelineSource(
     private val follower = FeedFollower()
     private val projector = FeedRowProjector(agent, journalConversation)
     private val openTurns = FeedOpenTurns(AppServerRuntimeScope(agent.value, journalConversation.value))
-    private val events = Channel<Event>(EVENT_BUFFER, BufferOverflow.DROP_OLDEST)
     private val mutableRows = MutableStateFlow<List<ChatRenderItem>>(emptyList())
     private val mutableMetrics = MutableStateFlow(FeedTimelineMetrics())
     private val mutablePresented = MutableStateFlow<List<ChatRenderItem>?>(null)
@@ -107,9 +116,13 @@ class FeedTimelineSource(
     fun start() {
         if (job?.isActive == true) return
         job = scope.launch {
-            launch { link.connection.collect { if (it != null) events.trySend(Event.Connected) } }
-            launch { link.pushes.mapNotNull(::decodeOrReport).filter(::isOurs).collect { events.trySend(Event.Frame(it)) } }
-            for (event in events) handle(event)
+            val events = Channel<Event>(EVENT_BUFFER, BufferOverflow.DROP_OLDEST)
+            launch {
+                link.connection.distinctUntilChanged().collectLatest { connection ->
+                    if (connection != null) subscribe(events)
+                }
+            }
+            consume(events)
         }
     }
 
@@ -119,14 +132,31 @@ class FeedTimelineSource(
         job = null
     }
 
-    private suspend fun handle(event: Event) {
-        when (event) {
-            Event.Connected -> catchUp(FeedResync.Reconnected.takeIf { follower.cursor != null })
-            is Event.Frame -> follow(event.frame)
+    /** Subscribe before the cursor read so a push racing that reply is buffered on its own connection. */
+    private suspend fun subscribe(events: Channel<Event>): Unit = coroutineScope {
+        val session = this
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            link.pushes.mapNotNull(::decodeOrReport).filter(isOurs).collect { events.trySend(Event(session, it)) }
+        }
+        events.trySend(Event(session))
+        awaitCancellation()
+    }
+
+    /** The first surviving frame also forces catch-up if a burst evicted the connection signal. */
+    private suspend fun consume(events: Channel<Event>) {
+        var caughtUp: CoroutineScope? = null
+        for ((session, frame) in events) {
+            if (session.isActive && session !== caughtUp) {
+                val reason = FeedResync.Reconnected.takeIf { follower.cursor != null }
+                if (catchUp(reason, session)) caughtUp = session
+            }
+            if (session === caughtUp && session.isActive) {
+                frame?.let { follow(it, session) }
+            }
         }
     }
 
-    private suspend fun follow(frame: FeedDeltaFrame) {
+    private suspend fun follow(frame: FeedDeltaFrame, session: CoroutineScope) {
         when (val outcome = follower.onFrame(frame)) {
             is FeedFrameOutcome.Applied -> {
                 bump { it.copy(framesApplied = it.framesApplied + 1) }
@@ -136,24 +166,28 @@ class FeedTimelineSource(
                 follower.cursor?.let(flight::applied)
             }
             FeedFrameOutcome.Stale -> Unit
-            is FeedFrameOutcome.Resync -> catchUp(outcome.reason)
+            is FeedFrameOutcome.Resync -> catchUp(outcome.reason, session)
         }
     }
 
     /** Reads `feed.subscribe` from the cursor until the host has no more, applying each page. */
-    private suspend fun catchUp(reason: FeedResync?) {
+    private suspend fun catchUp(reason: FeedResync?, session: CoroutineScope): Boolean {
         reason?.let { bump { m -> m.copy(resyncs = m.resyncs + 1) } }
         reason?.let(flight::resync)
-        runCatchingCancellable { readUntilCaughtUp() }.onFailure { failure ->
+        val read = runCatchingCancellable { readUntilCaughtUp(session) }.onFailure { failure ->
             Telemetry.event(TAG, "read.failed", "class" attr failure::class.simpleName, level = Telemetry.Level.WARN)
         }
+        if (!session.isActive) return false
         if (mutablePresented.value == null) mutablePresented.value = mutableRows.value
+        return read.getOrNull() == true
     }
 
-    private suspend fun readUntilCaughtUp() {
+    private suspend fun readUntilCaughtUp(session: CoroutineScope): Boolean {
         var more = true
-        while (more) {
-            val page = read() ?: return
+        while (more && session.isActive) {
+            val page = read(session) ?: return false
+            currentCoroutineContext().ensureActive()
+            if (!session.isActive) return false
             val outcome = follower.onPage(page)
             if (outcome.replaced) {
                 projector.reset()
@@ -165,11 +199,22 @@ class FeedTimelineSource(
             more = outcome.hasMore
             flight.page(page)
         }
+        return !more
     }
 
-    private suspend fun read(): FeedPage? {
+    private suspend fun read(session: CoroutineScope): FeedPage? {
         bump { it.copy(pagesRead = it.pagesRead + 1) }
-        val reply = link.call(ConversationFeedWire.SUBSCRIBE, params())
+        val request = params()
+        val reply = try {
+            // Only the network request belongs to this connection. The owner serializes accepted page delivery.
+            session.async {
+                runCatchingCancellable { link.call(ConversationFeedWire.SUBSCRIBE, request) }
+            }.await().getOrThrow()
+        } catch (cancelled: CancellationException) {
+            // A cancelled RPC must not terminate the owner of future connections.
+            currentCoroutineContext().ensureActive()
+            return null
+        }
         val result = reply.result
         if (!reply.success || result == null) {
             Telemetry.event(TAG, "read.refused", "error" attr reply.error, level = Telemetry.Level.WARN)
@@ -240,19 +285,16 @@ class FeedTimelineSource(
             .getOrNull()
 
     /** A frame names its journal; one for another conversation or agent is not this source's (the host pushes by viewer, not by source). */
-    private fun isOurs(frame: FeedDeltaFrame): Boolean =
+    private val isOurs: (FeedDeltaFrame) -> Boolean = { frame ->
         frame.conversation == journalConversation.value && frame.agentId == agentId.value
-
-    private sealed interface Event {
-        data object Connected : Event
-
-        data class Frame(val frame: FeedDeltaFrame) : Event
     }
+
+    private data class Event(val session: CoroutineScope, val frame: FeedDeltaFrame? = null)
 
     companion object {
         /** Whether [link]'s host serves the feed and pushes to it; otherwise the caller keeps the path it had. */
         fun isAvailable(link: FeedLink): Boolean =
-            link.hostCapabilities.let { ConversationFeedWire.CAPABILITY in it && ConversationFeedWire.PUSH_CAPABILITY in it }
+            ConversationFeedWire.supportsLiveFeed(link.hostCapabilities)
 
         /**
          * The rows a presentation draws for [conversation] over [link] when its host serves and pushes the feed, else null

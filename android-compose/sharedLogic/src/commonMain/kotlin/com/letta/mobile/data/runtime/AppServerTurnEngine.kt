@@ -37,6 +37,7 @@ import com.letta.mobile.runtime.TurnInput
 import com.letta.mobile.runtime.RunId
 import com.letta.mobile.util.Telemetry
 import kotlinx.atomicfu.atomic
+import kotlinx.atomicfu.update
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -53,6 +54,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlin.time.Duration.Companion.milliseconds
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
 import kotlinx.serialization.json.JsonElement
@@ -193,6 +195,8 @@ class AppServerTurnEngine(
      */
     internal val leases = TurnLeaseRegistry()
     private val leaseTokenSeq = atomic(0L)
+    // An abort may arrive on a different connection from the turn's initiator.
+    private val relayListeners = atomic<Map<Long, TurnInputAcknowledgementListener>>(emptyMap())
 
     /** Installed before publishing a local engine. A checkpoint can see the lease before admission runs. */
     internal var beforeRuntimeStart: suspend (String) -> Unit = {}
@@ -233,6 +237,7 @@ class AppServerTurnEngine(
         client,
         requestIdFactory,
         approvalSender,
+        connectionGenerationProvider,
         externalToolRegistry,
         noteSentInput = queueHygiene::noteSentInput,
         durable = DurableInputSending(durableDelivery, InputResumption(inboundSource.sessionLink)),
@@ -633,15 +638,18 @@ class AppServerTurnEngine(
         runId: String?,
     ): AppServerInboundFrame.AbortMessageResponse {
         // letta-mobile-qygvv.2: an idle loop status after this reads as Cancelled, not Completed.
-        leases.peek(TurnRuntimeKey(runtime.agentId, runtime.conversationId))?.boundaryGate?.noteAbortRequested()
+        val slot = leases.peek(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
+        val owner = slot?.lease
+        slot?.markAbortRequested()
         queueHygiene.noteAbortRequested(runtime)
-        val response = client.abort(
-            AppServerCommand.AbortMessage(
-                runtime = runtime,
-                requestId = requestIdFactory(),
-                runId = runId,
-            ),
-        )
+        val command = AppServerCommand.AbortMessage(runtime, requestId = requestIdFactory(), runId = runId)
+        val response = client.abort(command)
+        if (owner != null) {
+            val relay = relayListeners.value[owner.token]
+            if (relay != null && owner.stillOwnsAbort(slot, runId, connectionGenerationProvider())) {
+                relay.observeAbort(command, response)
+            }
+        }
         queueHygiene.onAbortResponse(runtime, response)
         // A run-id-less abort ends whatever is active; a named run that was aborted was the active
         // one. Either way no earlier turn on the runtime is still running.
@@ -752,6 +760,10 @@ class AppServerTurnEngine(
         // letta-mobile-qygvv.3: a busy key is admitted only when the server's loop is idle.
         // A busy rejection throws before any lease is held: it is the caller's contract, not an exit.
         busyOwnerReconciler.acquireOrReject(slot, lease)
+        coroutineContext[TurnInputAcknowledgementListener]?.takeIf { it.relaysInput }?.let { relay ->
+            relayListeners.update { it + (leaseToken to relay) }
+            coroutineContext.job.invokeOnCompletion { relayListeners.update { it - leaseToken } }
+        }
         // Re-bind ownerJob after CAS in case a recovery path raced.
         slot.updateLease { cur ->
             if (cur?.token == leaseToken) cur.copy(ownerJob = coroutineContext[Job]) else cur
@@ -1253,6 +1265,7 @@ class AppServerTurnEngine(
         // equivalent to an unreadable frame — it may need terminal settlement —
         // so it must still propagate.
         val drafts = projectOrSkip(received, context, budget) ?: return false
+        relayListeners.value[context.lease.token]?.observeMappedTerminal(received.frame, drafts)
         slot.runIdGate.promoteAtBoundary(boundary, drafts, context.lease.token)
         val frameSeq = received.eventSeqOrNull()
         boundary.withLoopIdleTerminal(drafts, context.command, context.lease.current?.runId)

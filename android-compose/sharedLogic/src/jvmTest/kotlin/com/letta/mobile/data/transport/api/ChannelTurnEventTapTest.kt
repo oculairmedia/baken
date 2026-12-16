@@ -1,5 +1,6 @@
 package com.letta.mobile.data.transport.api
 
+import com.letta.mobile.data.feed.wire.ConversationFeedWire
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.presence.ActiveTurnPhase
@@ -8,13 +9,34 @@ import com.letta.mobile.data.presence.ActiveTurnSession
 import com.letta.mobile.data.presence.ActiveTurnTerminalKind
 import com.letta.mobile.data.runtime.TurnFailureNotices
 import com.letta.mobile.data.session.graph.bindSessionTurns
+import com.letta.mobile.data.transport.ChannelTransportState
 import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.runtime.RunId
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ChannelTurnEventTapTest {
+    @Test
+    fun recoveryNeedsAConnectionAndStopsOnlyWithAWorkingPushPath() = runTest {
+        val channel = object : NoOpChannelTransport() {
+            override val state = MutableStateFlow<ChannelTransportState>(ChannelTransportState.Idle)
+            override var hostCapabilities: Set<String> = emptySet()
+            override var activeTurnEvents: RuntimeTurnEventSource? = null
+        }
+        val recovery = channel.legacyRunRecovery()
+        assertEquals(false, recovery.first())
+        channel.state.value = ChannelTransportState.Connected("host", "session", null)
+        channel.hostCapabilities = setOf(ConversationFeedWire.CAPABILITY, ConversationFeedWire.PUSH_CAPABILITY)
+        assertEquals(true, recovery.first())
+        channel.activeTurnEvents = ChannelTurnEventTap(logicalRun = { RunId(it.turnId) }, abort = { _, _, _ -> false })
+        assertEquals(false, recovery.first())
+        channel.hostCapabilities = setOf(ConversationFeedWire.CAPABILITY)
+        assertEquals(true, recovery.first())
+    }
+
     @Test
     fun terminalDuringGraphHandoffIsFencedBeforeRestoredStart() = runTest {
         val old = ActiveTurnSession(backgroundScope)

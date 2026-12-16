@@ -1199,6 +1199,10 @@ public final class com/letta/mobile/ui/chat/fontscale/ChatFontZoomGesturesKt {
 	public static final fun chatFontZoomGestures (Landroidx/compose/ui/Modifier;Lcom/letta/mobile/ui/canvas/WheelZoomRegions;Landroidx/compose/runtime/MutableFloatState;)Landroidx/compose/ui/Modifier;
 }
 
+public final class com/letta/mobile/ui/chat/presentation/ActiveTurnPresentationKt {
+	public static final fun presentActiveTurn (Lcom/letta/mobile/ui/chat/render/ChatUiState;Lcom/letta/mobile/data/presence/ActiveTurnCoordinator;Landroidx/compose/runtime/Composer;I)Lcom/letta/mobile/ui/chat/render/ChatUiState;
+}
+
 public final class com/letta/mobile/ui/chat/provenance/AgentMessageProvenanceLabelKt {
 	public static final fun AgentMessageProvenanceLabel-FV1VA1c (Lcom/letta/mobile/data/messaging/AgentMessageProvenance;ZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/graphics/Color;Landroidx/compose/runtime/Composer;II)V
 	public static final fun AgentMessageProvenanceMetadata-RPmYEkk (Lcom/letta/mobile/data/messaging/AgentMessageProvenance;JLandroidx/compose/runtime/Composer;I)V
@@ -2057,6 +2061,12 @@ public final class com/letta/mobile/ui/chat/surface/status/RunStatusLineKt {
 
 public final class com/letta/mobile/ui/chat/surface/timeline/ChatTimelineSnapshotKt {
 	public static final fun ChatTimelineSnapshot (Lcom/letta/mobile/ui/chat/render/ChatUiState;Lcom/letta/mobile/ui/chat/session/ChatActions;Landroidx/compose/ui/Modifier;Lcom/letta/mobile/ui/chat/surface/ChatSurfaceAppearance;Landroidx/compose/runtime/Composer;II)V
+}
+
+public final class com/letta/mobile/ui/chat/surface/timeline/OpeningPresentationKt {
+	public static final fun cancelSupersededOpening (Lkotlinx/coroutines/Job;Lkotlinx/coroutines/Job;)V
+	public static final fun releaseOpeningPresentation (Lkotlinx/coroutines/Job;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun retainOpeningPresentation (Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/ui/chat/surface/timeline/PendingToolAnnouncementKt {
@@ -5258,7 +5268,7 @@ public final class com/letta/mobile/ui/mascot/MascotIdentityStoreKt {
 }
 
 public final class com/letta/mobile/ui/mascot/MascotLoadingKt {
-	public static final fun MascotLoading-942rkJo (Ljava/lang/String;Landroidx/compose/ui/Modifier;FLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MascotLoading-TN_CM5M (Ljava/lang/String;Landroidx/compose/ui/Modifier;FZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun getMascotLoadingSize ()F
 }
 

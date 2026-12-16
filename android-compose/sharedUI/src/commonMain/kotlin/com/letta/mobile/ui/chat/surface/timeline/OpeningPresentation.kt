@@ -1,0 +1,18 @@
+package com.letta.mobile.ui.chat.surface.timeline
+
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.withContext
+
+/** Retains visible content during reopening only when the bound conversation identity matches. */
+fun <T> retainOpeningPresentation(current: T?, boundConversation: String?, openingConversation: String): T? =
+    current?.takeIf { boundConversation != null && boundConversation == openingConversation }
+
+/** Releases the previous viewport collector even when the replacement itself is cancelled. */
+suspend fun releaseOpeningPresentation(job: Job?) = withContext(NonCancellable) { job?.cancelAndJoin() }
+
+/** Cancels obsolete opening work without retiring the collector still supplying visible content. */
+fun cancelSupersededOpening(previous: Job?, visible: Job?) {
+    previous?.takeUnless { it === visible }?.cancel()
+}

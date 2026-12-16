@@ -15,11 +15,32 @@ tag="NativeProbe"
 
 [[ -f "$apk" ]] || { echo "error: missing APK: $apk" >&2; exit 2; }
 
+# The emulator can still be showing the keyguard after dismiss-keyguard returns. Never
+# echo window titles. The activity measures its own focus before touching the clipboard.
+emulator_foreground_ready() {
+  adb shell dumpsys window | awk '
+    /mCurrentFocus=Window/ && !/com.android.systemui|Keyguard/ { focused=1 }
+    /mShowingLockscreen=true|mKeyguardShowing=true/ { locked=1 }
+    END { exit !(focused && !locked) }'
+}
+
+prepare_emulator_foreground() {
+  local attempt
+  adb shell input keyevent KEYCODE_WAKEUP
+  adb shell wm dismiss-keyguard
+  for ((attempt=0; attempt<5; attempt++)); do
+    if emulator_foreground_ready; then return; fi
+    sleep 1
+    adb shell wm dismiss-keyguard
+  done
+  # The other probes are independent. Keep the clipboard assertion even if the launcher is not ready.
+  echo "warning: emulator foreground did not settle before probe launch" >&2
+}
+
 adb wait-for-device
 adb install -r -g "$apk" >/dev/null
 if [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]; then
-  adb shell input keyevent KEYCODE_WAKEUP
-  adb shell wm dismiss-keyguard
+  prepare_emulator_foreground
 fi
 adb logcat -c
 trace="$(mktemp)"
@@ -64,7 +85,7 @@ if grep -q '^fail ' <<<"$report"; then
   echo "error: a native probe failed in the minified build" >&2
   exit 1
 fi
-for required in iroh-ready uniffi-callback-structs automerge-create; do
+for required in clipboard-text secret-vault iroh-ready uniffi-callback-structs automerge-create; do
   if ! grep -q "^pass $required " <<<"$report"; then
     echo "error: the report is missing the $required probe" >&2
     exit 1

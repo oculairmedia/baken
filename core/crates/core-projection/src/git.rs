@@ -56,6 +56,17 @@ pub struct NodeGitConfig {
     pub hooks_path: Option<PathBuf>,
 }
 
+/// The repository and boundary of one incremental object traversal.
+#[derive(Clone, Copy)]
+pub struct ObjectWalk<'a> {
+    /// Local repository directory.
+    pub dir: &'a Path,
+    /// Ref tips to visit.
+    pub tips: &'a [Vec<u8>],
+    /// True for objects the replica already has.
+    pub known: &'a dyn Fn(&[u8]) -> bool,
+}
+
 /// Git access for the projection.
 pub trait GitBackend: Send + Sync {
     /// Commit a quiescent memory working tree for a move, returning its new object id or
@@ -97,6 +108,28 @@ pub trait GitBackend: Send + Sync {
         tips: &[Vec<u8>],
         known: &dyn Fn(&[u8]) -> bool,
     ) -> Result<Vec<GitObject>, GitError>;
+
+    /// Visits the same objects, allowing the exporter to release each body after staging.
+    /// Backends can override this to traverse incrementally. Returns true if a body exceeded
+    /// the limit and traversal stopped. The caller must then discard the entire repository.
+    ///
+    /// # Errors
+    ///
+    /// An unreadable object or a failure reported by the visitor.
+    fn visit_objects_since(
+        &self,
+        walk: ObjectWalk<'_>,
+        limit: u64,
+        visit: &mut dyn FnMut(GitObject) -> Result<(), GitError>,
+    ) -> Result<bool, GitError> {
+        for object in self.objects_since(walk.dir, walk.tips, walk.known)? {
+            if object.content.len() as u64 > limit {
+                return Ok(true);
+            }
+            visit(object)?;
+        }
+        Ok(false)
+    }
 
     /// Creates an empty repository at `dir` with the node-local configuration.
     ///

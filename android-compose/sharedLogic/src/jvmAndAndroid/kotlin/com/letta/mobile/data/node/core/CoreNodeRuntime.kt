@@ -37,6 +37,8 @@ class CoreNodeRuntime(
     fun backendDir(): File = appServer.runningLaunch?.backendDir?.let { File(it) } ?: launchBackendDir()
 
     internal fun bindPlacement(gate: CorePlacementGate) {
-        (turns as? TurnLedgerRegistry)?.placement = gate
+        val registry = turns as? TurnLedgerRegistry ?: return
+        gate.turnRegistry = registry
+        registry.placement = gate
     }
 }

@@ -12,7 +12,9 @@ import com.letta.mobile.runtime.ToolApprovalDecisionValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.first
@@ -26,6 +28,9 @@ class ActiveTurnSession(
     private val now: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
     private val readRuns: (suspend (ConversationId, AgentId, RunId?) -> List<Run>)? = null,
 ) : AutoCloseable {
+    /** Bound by the session graph before the first owner is created. Standalone clients retain recovery. */
+    internal var legacyRunRecovery: Flow<Boolean> = flowOf(true)
+
     private var closed = false
     private val lock = kotlinx.atomicfu.locks.SynchronizedObject()
     private val collectorJobs = mutableListOf<Job>()
@@ -70,14 +75,7 @@ class ActiveTurnSession(
                 }
             }
         }
-        if (readRuns != null) {
-            collectorJobs += scope.launch {
-                while (true) {
-                    kotlinx.coroutines.delay(RECONCILE_INTERVAL_MS)
-                    reconcileIfActive(owner)
-                }
-            }
-        }
+        if (readRuns != null) collectorJobs += scope.launch { watchLegacyRun(owner) }
         return owner
     }
 
@@ -222,9 +220,7 @@ class ActiveTurnSession(
         val owner = owner(conversation, agent)
         val captured = owner.state.value
         val identity = captured.identity()
-        val server = kotlinx.atomicfu.locks.synchronized(lock) {
-            identity?.takeUnless { captured.phase == ActiveTurnPhase.Idle }?.let { bindings.serverRuns.value[conversation to it] }
-        }?.let(::RunId)
+        val server = kotlinx.atomicfu.locks.synchronized(lock) { bindings.boundRun(captured, identity) }
         // An active turn is read only by its server run, and the run store behind run.get never holds an
         // App Server run: that turn's own events are its only authority.
         if (server?.isAppServerRunId() ?: (captured.phase != ActiveTurnPhase.Idle)) return
@@ -246,10 +242,6 @@ class ActiveTurnSession(
     fun delete(conversation: ConversationId) = kotlinx.atomicfu.locks.synchronized(lock) {
         deleted.add(conversation)
         owners[conversation]?.let { owner -> owner.delete(); refresh(owner) }
-    }
-
-    private companion object {
-        const val RECONCILE_INTERVAL_MS = 5_000L
     }
 
     override fun close() = kotlinx.atomicfu.locks.synchronized(lock) {
@@ -336,6 +328,11 @@ private class SessionRunBindings {
     private val logicalTurns = mutableMapOf<Pair<ConversationId, String>, ActiveTurnIdentity>()
     val serverRuns = MutableStateFlow<Map<Pair<ConversationId, ActiveTurnIdentity>, String>>(emptyMap())
 
+    fun boundRun(state: ActiveTurnState, identity: ActiveTurnIdentity?): RunId? {
+        if (identity == null || state.phase == ActiveTurnPhase.Idle) return null
+        return serverRuns.value[state.conversationId to identity]?.let(::RunId)
+    }
+
     fun known(conversation: ConversationId, run: String) = logicalTurns[conversation to run]
 
     fun logical(conversation: ConversationId, run: String) =
@@ -346,10 +343,10 @@ private class SessionRunBindings {
         logicalTurns[key]?.let { return it }
         // A reconnect can emit only the server id. It must still be bound, and cannot be
         // ambiguous after a restart. A new logical command never resolves via its server id.
-        if ((server == null || server == run) && key in serverAliases) {
-            return serverAliases[key]?.takeIf { serverRuns.value[conversation to it] == run }
-        }
-        return logical(conversation, run)
+        val mayBeAlias = server == null || server == run
+        if (!mayBeAlias || key !in serverAliases) return logical(conversation, run)
+        val turn = serverAliases[key] ?: return null
+        return turn.takeIf { serverRuns.value[conversation to it] == run }
     }
 
     fun bindServer(conversation: ConversationId, turn: ActiveTurnIdentity, server: String) {

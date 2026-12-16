@@ -1,13 +1,19 @@
 package com.letta.mobile.data.transport.appserver
 
+import com.letta.mobile.data.runtime.delivery.PlacementRetryGuard
+import com.letta.mobile.data.teleport.TeleportRuntime
+import com.letta.mobile.data.teleport.TeleportWriter
+import kotlin.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 
@@ -322,6 +328,26 @@ class DefaultAppServerClient(
         }
     }
 
+    /** Direct control frames include unknown teleport replies, which have no typed runtime scope. */
+    internal fun teleportRuntime(generation: Long, timeout: Duration, current: () -> Boolean): TeleportRuntime? {
+        if (!vouchesForRuntimeScope || !current()) return null
+        val writer = when (transport) {
+            is KtorAppServerWebSocketTransport -> transport.teleportWriter
+            is TeleportWriter -> transport
+            else -> return null
+        }
+        val controls = transport.controlFrames.mapNotNull { received ->
+            val stamp = received.connectionGeneration
+            when {
+                received.channel != AppServerChannel.Control -> null
+                stamp != null && stamp != generation -> null
+                received.frame is AppServerInboundFrame.DecodeFailure -> null
+                else -> received.raw
+            }
+        }
+        return TeleportRuntime(controls, writer, current, AppServerRequestIdFactory("teleport"), timeout)
+    }
+
     /** Fails request waiters before the owner cancels this client's routing scope. */
     fun failPendingRequests(reason: String) {
         registry.failAll(CancellationException(reason))
@@ -382,10 +408,13 @@ class DefaultAppServerClient(
             "input requires request_id to await input_accepted."
         }
         val sent = compactProfile.input(command)
+        val retry = currentCoroutineContext()[PlacementRetryGuard]
         return registry.request(
             requestId = requestId,
             response = { it as? AppServerInboundFrame.InputAccepted },
-            send = { transport.sendControl(sent) },
+            send = {
+                if (retry == null) transport.sendControl(sent) else retry.enqueue { transport.sendControl(sent) }
+            },
         )
     }
 

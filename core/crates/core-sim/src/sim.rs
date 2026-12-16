@@ -594,6 +594,12 @@ impl Sim {
         result
     }
 
+    /// Change the node's lifecycle state without interrupting live sessions or membership.
+    /// Only phones use this signal to back off outgoing log retries.
+    pub fn set_foreground(&self, node: u8, active: bool) {
+        self.world.node(node).activity.set_foreground(active);
+    }
+
     // ----- faults -----
 
     fn topology_changed(&self) {

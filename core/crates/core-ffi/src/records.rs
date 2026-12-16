@@ -60,40 +60,111 @@ pub struct NodeBindings {
     pub hooks_dir: Option<String>,
 }
 
+fn insert_binding(
+    result: &mut BTreeMap<BindingKey, String>,
+    key: BindingKey,
+    value: &str,
+) -> Result<(), CoreError> {
+    key.encode()
+        .map_err(|_| CoreError::invalid("invalid binding name"))?;
+    if value.trim().is_empty() || value.contains(char::is_control) {
+        return Err(CoreError::invalid("invalid binding value"));
+    }
+    if result.insert(key, value.to_owned()).is_some() {
+        return Err(CoreError::invalid("duplicate binding"));
+    }
+    Ok(())
+}
+
+impl ModelProfileBinding {
+    fn is_local_provider(&self) -> bool {
+        self.profile
+            .strip_prefix("profile/")
+            .is_some_and(|id| !id.trim().is_empty())
+            && !self.handle.starts_with("profile/")
+    }
+}
+
 impl NodeBindings {
     pub(crate) fn to_core(&self) -> Result<BTreeMap<BindingKey, String>, CoreError> {
         let mut result = BTreeMap::new();
-        let mut bind = |key: BindingKey, value: &str| {
-            key.encode()
-                .map_err(|_| CoreError::invalid("invalid binding name"))?;
-            if value.trim().is_empty() || value.contains(char::is_control) {
-                return Err(CoreError::invalid("invalid binding value"));
-            }
-            if result.insert(key, value.to_owned()).is_some() {
-                return Err(CoreError::invalid("duplicate binding"));
-            }
-            Ok(())
-        };
         for item in &self.model_profiles {
-            if item
-                .profile
-                .strip_prefix("profile/")
-                .is_none_or(|id| id.trim().is_empty())
-                || item.handle.starts_with("profile/")
-            {
+            if !item.is_local_provider() {
                 return Err(CoreError::invalid(
                     "expected a profile name and a provider handle",
                 ));
             }
-            bind(BindingKey::ModelProfile(item.profile.clone()), &item.handle)?;
+            insert_binding(
+                &mut result,
+                BindingKey::ModelProfile(item.profile.clone()),
+                &item.handle,
+            )?;
         }
         for item in &self.workspace_paths {
-            bind(BindingKey::WorkspacePath(item.id.clone()), &item.path)?;
+            insert_binding(
+                &mut result,
+                BindingKey::WorkspacePath(item.id.clone()),
+                &item.path,
+            )?;
         }
         if let Some(path) = &self.hooks_dir {
-            bind(BindingKey::HooksDir, path)?;
+            insert_binding(&mut result, BindingKey::HooksDir, path)?;
         }
         Ok(result)
+    }
+}
+
+/// The canonical position after flushing or checkpointing a held agent.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct LogPosition {
+    /// Sequence in the agent's log.
+    pub seq: u64,
+    /// Hash of the signed entry, hex.
+    pub hash: String,
+}
+
+/// One conversation feed entry. The actor assigns its sequence and maintains the journal index.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct FeedAppendRequest {
+    /// Conversation whose journal receives this entry.
+    pub conversation_id: String,
+    /// Turn identifier.
+    pub turn: String,
+    /// Feed v1 entry kind.
+    pub kind: String,
+    /// Original JSON bytes.
+    pub entry: Vec<u8>,
+    /// Earlier cumulative snapshot this entry replaces, when present.
+    pub replaces_feed_seq: Option<u64>,
+}
+
+impl FeedAppendRequest {
+    fn is_well_formed(&self) -> bool {
+        let identified = !self.conversation_id.trim().is_empty() && !self.kind.trim().is_empty();
+        identified
+            && matches!(
+                serde_json::from_slice::<serde_json::Value>(&self.entry),
+                Ok(serde_json::Value::Object(_))
+            )
+    }
+}
+
+impl TryFrom<FeedAppendRequest> for core_node::FeedEntry {
+    type Error = CoreError;
+
+    fn try_from(request: FeedAppendRequest) -> Result<Self, Self::Error> {
+        if !request.is_well_formed() {
+            return Err(CoreError::invalid(
+                "expected a conversation, feed kind and JSON object",
+            ));
+        }
+        Ok(Self {
+            conversation_id: core_proto::ConversationId::new(request.conversation_id),
+            turn: request.turn,
+            kind: request.kind,
+            entry: request.entry,
+            replaces_feed_seq: request.replaces_feed_seq,
+        })
     }
 }
 

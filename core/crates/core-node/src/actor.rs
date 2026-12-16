@@ -33,8 +33,9 @@ use core_placement::pipeline::{
 };
 use core_placement::voter::{CastError, ClaimRequest, Tally, VoterView, cast_vote};
 use core_placement::{PlaceMessage, PlacementRecord, SignedVote, SourceRecovery, TargetRecovery};
+use core_projection::exporter::StreamingExporter;
 use core_projection::lint::SecretScanner;
-use core_projection::{BackendWatcher, Gitoxide, Materialized, StoreExporter, diff_lines};
+use core_projection::{BackendWatcher, Gitoxide, Materialized, diff_lines};
 use core_proto::{AgentId, ConversationId, Epoch};
 use core_store::{BindingKey, EntryHash, FeedRow, LogId, PayloadState, Store};
 use tokio::sync::{mpsc, oneshot};
@@ -42,6 +43,7 @@ use tokio::sync::{mpsc, oneshot};
 use crate::host::{AgentRuntime, Quiesce, runtime_env};
 use crate::node::{Inner, NodeError};
 
+mod pending_fences;
 mod target_projection;
 
 /// Checkpoint after this many entries (E4).
@@ -210,13 +212,14 @@ pub(crate) fn spawn<S: Store + 'static>(inner: Arc<Inner<S>>, log_id: LogId) -> 
         probe: None,
         claim: None,
         subagents: Vec::new(),
+        pending_fences: pending_fences::PendingFences::default(),
     };
     tokio::spawn(actor.run(rx));
     AgentHandle { log_id, tx }
 }
 
 struct Holder {
-    exporter: StoreExporter<Gitoxide>,
+    exporter: StreamingExporter<Gitoxide>,
     epoch: Epoch,
     feed_heads: BTreeMap<ConversationId, u64>,
     since_checkpoint: u64,
@@ -283,6 +286,7 @@ struct Actor<S: Store + 'static> {
     probe: Option<Probe>,
     claim: Option<PendingClaim>,
     subagents: Vec<AgentId>,
+    pending_fences: pending_fences::PendingFences,
     started_ms: u64,
 }
 
@@ -322,6 +326,24 @@ impl<S: Store + 'static> Actor<S> {
         record
     }
 
+    // Check after dequeue: a move or grant change may have overtaken a host request.
+    // Internal move checkpoints still run through the actor's own quiesce path.
+    fn admit_host_write(&self) -> Result<(), NodeError> {
+        let view = self.inner.membership.view();
+        if !view.has_capability(&self.me(), Capability::NODE_EXECUTE) {
+            return Err(NodeError::Refused("node.execute required".into()));
+        }
+        let moving = self.inner.is_moving(self.log_id);
+        let active = self
+            .inner
+            .record(self.log_id)?
+            .is_some_and(|record| record.gate(&self.me(), moving) == core_placement::Gate::Active);
+        if self.holder.is_none() || !active {
+            return Err(NodeError::Refused("not_holder".into()));
+        }
+        Ok(())
+    }
+
     async fn handle(&mut self, command: Command) {
         match command {
             Command::Create { agent, reply } => {
@@ -329,17 +351,22 @@ impl<S: Store + 'static> Actor<S> {
                 let _ = reply.send(result);
             }
             Command::Flush(reply) => {
-                let result = self.flush();
+                let result = self.admit_host_write().and_then(|()| self.flush());
                 let _ = reply.send(result);
             }
             Command::Changed => {
                 let _ = self.flush();
             }
             Command::Feed { entry, reply } => {
-                let _ = reply.send(self.append_feed(entry));
+                let result = self
+                    .admit_host_write()
+                    .and_then(|()| self.append_feed(entry));
+                let _ = reply.send(result);
             }
             Command::Checkpoint(reply) => {
-                let result = self.write_checkpoint();
+                let result = self
+                    .admit_host_write()
+                    .and_then(|()| self.write_checkpoint());
                 let _ = reply.send(result);
             }
             Command::Move {
@@ -439,7 +466,7 @@ impl<S: Store + 'static> Actor<S> {
                 let backend = &inner.config.backend_dir;
                 target_projection::ensure_dir(backend)
                     .map_err(|e| NodeError::Refused(e.to_string()))?;
-                let mut exporter = StoreExporter::new(
+                let mut exporter = StreamingExporter::new(
                     backend,
                     Gitoxide,
                     record.agent_id.as_str(),
@@ -475,6 +502,7 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     async fn stop_holding(&mut self) {
+        self.pending_fences = pending_fences::PendingFences::default();
         if self.holder.take().is_some()
             && let Some(agent) = self.agent.clone()
         {
@@ -482,19 +510,19 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
-    fn append(&mut self, payloads: &[Payload]) -> Result<Vec<SignedEntry>, NodeError> {
-        if payloads.is_empty() {
-            return Ok(Vec::new());
-        }
+    fn append(
+        &mut self,
+        payloads: impl Iterator<Item = Result<Payload, core_projection::ProjectionError>>,
+    ) -> Result<Vec<SignedEntry>, NodeError> {
         let judge = self.inner.judge();
         let log = AgentLog::new(self.log_id, &judge);
         let key = Arc::clone(&self.inner.key);
         let ts = self.inner.clock.wall_ms();
         let entries = self.inner.store.write(|txn| {
+            // One transaction for the entire scan. Only signed headers outlive each payload.
             payloads
-                .iter()
-                .map(|payload| log.append(txn, &key, payload, ts))
-                .collect::<Result<Vec<_>, _>>()
+                .map(|payload| Ok(log.append(txn, &key, &payload?, ts)?))
+                .collect::<Result<Vec<_>, NodeError>>()
         })?;
         self.inner.publish(self.log_id, &entries);
         if let Some(holder) = &mut self.holder {
@@ -516,8 +544,14 @@ impl<S: Store + 'static> Actor<S> {
         let Some(holder) = &mut self.holder else {
             return Err(NodeError::Refused("not_holder".into()));
         };
-        let batch = holder.exporter.scan()?;
-        if let Err(error) = self.append(&batch.payloads) {
+        let staged = holder.exporter.scan().map_err(NodeError::from);
+        let result = staged.and_then(|mut batch| {
+            if !batch.is_empty() {
+                self.append(batch.payloads()?)?;
+            }
+            Ok(())
+        });
+        if let Err(error) = result {
             // The exporter counted the batch as exported: rebuild it from the log.
             self.reseed()?;
             return Err(error);
@@ -537,8 +571,13 @@ impl<S: Store + 'static> Actor<S> {
         if let (Some(holder), Some(agent)) = (&mut self.holder, &self.agent) {
             let backend = holder.exporter.root().to_path_buf();
             let scope = holder.exporter.scope().clone();
-            let mut exporter =
-                StoreExporter::new(&backend, Gitoxide, agent.as_str(), SecretScanner::default());
+            let bindings = self.inner.store.bindings().bindings()?;
+            let mut exporter = StreamingExporter::new(
+                &backend,
+                Gitoxide,
+                agent.as_str(),
+                SecretScanner::new(bindings.into_iter().map(|(_, value)| value)),
+            );
             for agent in scope {
                 exporter.add_subagent(&agent);
             }
@@ -585,7 +624,7 @@ impl<S: Store + 'static> Actor<S> {
             .map(|(c, s)| (c.clone(), *s))
             .collect();
         let checkpoint = holder.exporter.checkpoint(heads, &self.inner.parity);
-        let entries = self.append(&[Payload::Checkpoint(checkpoint)])?;
+        let entries = self.append(std::iter::once(Ok(Payload::Checkpoint(checkpoint))))?;
         if let Some(holder) = &mut self.holder {
             holder.since_checkpoint = 0;
             holder.checkpoint_due_ms = None;
@@ -707,6 +746,16 @@ impl<S: Store + 'static> Actor<S> {
         } else {
             self.open_if_sealed_to_me(&record).await;
         }
+        // Replication requests missing segments on reconnect. A place frame can beat its log frames.
+        let store = &self.inner.store;
+        let ready = self.pending_fences.ready(|hash| {
+            store
+                .read(|txn| txn.entry(hash))
+                .is_ok_and(|entry| entry.is_some())
+        });
+        for report in ready {
+            self.on_fenced(report.epoch.claimant, report);
+        }
     }
 
     fn report_fenced(&self, record: &PlacementRecord, held: Epoch) {
@@ -774,31 +823,8 @@ impl<S: Store + 'static> Actor<S> {
             PlaceMessage::VerifyFailed { .. } => {
                 self.drive_source(SourceEvent::VerifyFailed).await;
             }
-            PlaceMessage::Abort { reason } => {
-                if self.source.is_some() {
-                    self.drive_source(SourceEvent::PeerAborted(reason.clone()))
-                        .await;
-                }
-                if self.target.is_some() {
-                    self.drive_target(TargetEvent::PeerAborted(reason)).await;
-                }
-            }
-            PlaceMessage::Commit { seal } => {
-                if let (Some(target), Ok(entry)) =
-                    (&mut self.target, SignedEntry::from_bytes(&seal))
-                {
-                    target.commit = Some(Pos {
-                        seq: entry.header().seq,
-                        hash: entry.hash(),
-                    });
-                }
-                if let Some(record) = self.record() {
-                    self.advance_target(&record).await;
-                    if self.target.is_none() && self.probe.is_none() {
-                        self.open_if_sealed_to_me(&record).await;
-                    }
-                }
-            }
+            PlaceMessage::Abort { reason } => self.on_move_abort(reason).await,
+            PlaceMessage::Commit { seal } => self.on_move_commit(&seal).await,
             PlaceMessage::Fenced(report) => self.on_fenced(from, report),
             PlaceMessage::ClaimRequest {
                 log_id,
@@ -819,6 +845,32 @@ impl<S: Store + 'static> Actor<S> {
             PlaceMessage::ClaimVote { vote } => self.on_vote(vote).await,
             // A refusal only means fewer votes; the claim retries on its schedule.
             PlaceMessage::ClaimRefused { .. } => {}
+        }
+    }
+
+    async fn on_move_abort(&mut self, reason: String) {
+        if self.source.is_some() {
+            self.drive_source(SourceEvent::PeerAborted(reason.clone()))
+                .await;
+        }
+        if self.target.is_some() {
+            self.drive_target(TargetEvent::PeerAborted(reason)).await;
+        }
+    }
+
+    async fn on_move_commit(&mut self, seal: &[u8]) {
+        if let (Some(target), Ok(entry)) = (&mut self.target, SignedEntry::from_bytes(seal)) {
+            target.commit = Some(Pos {
+                seq: entry.header().seq,
+                hash: entry.hash(),
+            });
+        }
+        let Some(record) = self.record() else {
+            return;
+        };
+        self.advance_target(&record).await;
+        if self.target.is_none() && self.probe.is_none() {
+            self.open_if_sealed_to_me(&record).await;
         }
     }
 
@@ -973,8 +1025,14 @@ impl<S: Store + 'static> Actor<S> {
             let analysis = log.analyze(txn)?;
             Ok::<_, NodeError>(assess(&report, &from, &analysis, txn)?)
         });
-        let Ok(FencedAssessment::Divergent { to_record, .. }) = assessed else {
-            return;
+        let to_record = match assessed {
+            Ok(FencedAssessment::Divergent { to_record, .. }) => to_record,
+            Ok(FencedAssessment::NeedEntries { .. }) => {
+                // assess verified the authenticated sender is the epoch claimant.
+                self.pending_fences.defer(report);
+                return;
+            }
+            _ => return,
         };
         for divergence in to_record {
             let Ok(canonical) = self
@@ -1177,6 +1235,27 @@ impl<S: Store + 'static> Actor<S> {
         matches!(idle, Ok(true)).then_some(SourceEvent::TurnIdle)
     }
 
+    fn write_move_seal(&self, next_epoch: Epoch, checkpoint: Pos) -> SourceEvent {
+        let judge = self.inner.judge();
+        let log = AgentLog::new(self.log_id, &judge);
+        let ts = self.inner.clock.wall_ms();
+        match self
+            .inner
+            .store
+            .write(|txn| log.seal(txn, &self.inner.key, Some(next_epoch), checkpoint, ts))
+        {
+            Ok(entry) => {
+                self.inner
+                    .publish(self.log_id, std::slice::from_ref(&entry));
+                SourceEvent::SealWritten(Pos {
+                    seq: entry.header().seq,
+                    hash: entry.hash(),
+                })
+            }
+            Err(error) => SourceEvent::PeerAborted(error.to_string()),
+        }
+    }
+
     async fn perform_source(&mut self, action: SourceAction) -> Option<SourceEvent> {
         let target = self.source.as_ref()?.target;
         match action {
@@ -1211,27 +1290,7 @@ impl<S: Store + 'static> Actor<S> {
             SourceAction::WriteSeal {
                 next_epoch,
                 checkpoint,
-            } => {
-                let judge = self.inner.judge();
-                let log = AgentLog::new(self.log_id, &judge);
-                let key = Arc::clone(&self.inner.key);
-                let ts = self.inner.clock.wall_ms();
-                let sealed = self
-                    .inner
-                    .store
-                    .write(|txn| log.seal(txn, &key, Some(next_epoch), checkpoint, ts));
-                match sealed {
-                    Ok(entry) => {
-                        self.inner
-                            .publish(self.log_id, std::slice::from_ref(&entry));
-                        Some(SourceEvent::SealWritten(Pos {
-                            seq: entry.header().seq,
-                            hash: entry.hash(),
-                        }))
-                    }
-                    Err(error) => Some(SourceEvent::PeerAborted(error.to_string())),
-                }
-            }
+            } => Some(self.write_move_seal(next_epoch, checkpoint)),
             SourceAction::SendCommit { seal } => {
                 let stored = self.inner.store.read(|txn| txn.entry(&seal.hash)).ok()??;
                 let entry = SignedEntry::from_stored(&stored).ok()?;
@@ -1586,7 +1645,7 @@ impl<S: Store + 'static> Actor<S> {
 
     // ----- ticks: deadlines, failover, periodic checkpoints -----
 
-    async fn on_tick(&mut self) {
+    async fn tick_moves(&mut self) {
         if self.source.is_some() {
             self.drive_source(SourceEvent::Tick).await;
             if let Some(event) = self.poll_quiesce().await {
@@ -1596,6 +1655,10 @@ impl<S: Store + 'static> Actor<S> {
         if self.target.is_some() {
             self.drive_target(TargetEvent::Tick).await;
         }
+    }
+
+    async fn on_tick(&mut self) {
+        self.tick_moves().await;
         if let Some(holder) = &self.holder
             && holder.checkpoint_due_ms.is_some_and(|t| t <= self.now())
         {

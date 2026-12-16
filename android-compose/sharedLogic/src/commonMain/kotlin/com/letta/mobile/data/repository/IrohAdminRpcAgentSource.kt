@@ -1,5 +1,6 @@
 package com.letta.mobile.data.repository
 
+import com.letta.mobile.data.repository.iroh.AgentListSession
 import com.letta.mobile.data.repository.iroh.IrohAdminRpcAgentDirectory
 import com.letta.mobile.data.model.Agent
 import com.letta.mobile.data.model.AgentId
@@ -143,6 +144,13 @@ class IrohAdminRpcAgentSource(
      *.
      */
     override suspend fun listAgents(): List<Agent> {
+        val config = settingsRepository.activeConfig.value
+        val session = AgentListSession(channelTransport)
+        fun checkSession() {
+            session.checkCurrent()
+            check(settingsRepository.activeConfig.value == config) { "Backend changed while reading the agent roster" }
+        }
+
         val merged = mutableListOf<Agent>()
         val seenIds = HashSet<String>()
         var offset = 0
@@ -154,29 +162,8 @@ class IrohAdminRpcAgentSource(
         var iterations = 0
         while (iterations < MAX_AGENT_LIST_PAGES) {
             iterations++
-            val params = buildJsonObject {
-                put("limit", AGENT_LIST_PAGE_SIZE.toString())
-                put("offset", offset.toString())
-            }
-            val response = channelTransport.adminRpc(
-                method = "agent.list",
-                path = "/v1/agents?limit=$AGENT_LIST_PAGE_SIZE&offset=$offset",
-                body = params.toString(),
-            )
-            if (!response.success) error(response.error ?: "Iroh admin_rpc agent.list failed")
-            val result = response.result
-            if (result == null) {
-                // letta-mobile-z5lqt: telemetry only — the break is unchanged.
-                RosterNameTelemetry.sweepStopped(
-                    stop = RosterNameTelemetry.SweepStop.NO_RESULT,
-                    offset = offset,
-                    pageSize = 0,
-                    mergedSize = merged.size,
-                    source = TELEMETRY_SOURCE,
-                )
-                break
-            }
-            val page = json.decodeFromJsonElement(ListSerializer(Agent.serializer()), result)
+            val page = fetchAgentPage(offset, merged.size)
+            checkSession()
             if (page.isEmpty()) {
                 RosterNameTelemetry.sweepStopped(
                     stop = RosterNameTelemetry.SweepStop.EMPTY_PAGE,
@@ -225,8 +212,35 @@ class IrohAdminRpcAgentSource(
             }
         }
         reportRosterCompleteness(merged.size)
+        checkSession()
         // letta-mobile-fxoew.6: subagent agents never reach a roster list.
         return merged.visibleInLists()
+    }
+
+    private suspend fun fetchAgentPage(offset: Int, mergedSize: Int): List<Agent> {
+        val params = buildJsonObject {
+            put("limit", AGENT_LIST_PAGE_SIZE.toString())
+            put("offset", offset.toString())
+        }
+        val response = channelTransport.adminRpc(
+            method = "agent.list",
+            path = "/v1/agents?limit=$AGENT_LIST_PAGE_SIZE&offset=$offset",
+            body = params.toString(),
+        )
+        if (!response.success) error(response.error ?: "Iroh admin_rpc agent.list failed")
+        val result = response.result
+        if (result == null) {
+            RosterNameTelemetry.sweepStopped(
+                stop = RosterNameTelemetry.SweepStop.NO_RESULT,
+                offset = offset,
+                pageSize = 0,
+                mergedSize = mergedSize,
+                source = TELEMETRY_SOURCE,
+            )
+            // An absent page cannot authorize replacing the cache with a partial or empty roster.
+            error("Iroh admin_rpc agent.list returned no result")
+        }
+        return json.decodeFromJsonElement(ListSerializer(Agent.serializer()), result)
     }
 
     /**

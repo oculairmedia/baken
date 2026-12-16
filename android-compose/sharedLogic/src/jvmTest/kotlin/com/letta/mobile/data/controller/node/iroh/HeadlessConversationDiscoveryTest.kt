@@ -35,7 +35,8 @@ class HeadlessConversationDiscoveryTest {
         val root = createTempDirectory("headless-conversation").toFile()
         try {
             LocalBackendFixtureStore.writeAgent(root, "agent-1", "Agent")
-            File(root, "conversations").mkdirs()
+            val directory = File(root, "conversations").apply { mkdirs() }
+            val initialMtime = directory.lastModified()
             val server = ScanOnceClient(root)
             val router = AdminRpcRouter()
             ConversationAdminHandlers.register(router, NativeReadTiers(
@@ -44,7 +45,10 @@ class HeadlessConversationDiscoveryTest {
             ))
             assertEquals(emptyList(), ids(dispatch(router, mapOf("agent_id" to "agent-1"))))
             writeConversation(root, "local-conv-anonymous", "agent-1")
-            // Allow the bounded discovery interval to elapse after the initial request.
+            // The directory and child can be created in the same filesystem tick. This case
+            // exercises the changed-directory scan, before the periodic full recheck is due.
+            check(directory.setLastModified(initialMtime + 10_000L))
+            assertTrue(directory.lastModified() > initialMtime)
             Thread.sleep(6_000)
             assertEquals(listOf("local-conv-anonymous"), ids(dispatch(router, mapOf("agent_id" to "agent-1"))))
             assertEquals(listOf("local-conv-anonymous"), ids(dispatch(router, mapOf("visible_only" to true))))

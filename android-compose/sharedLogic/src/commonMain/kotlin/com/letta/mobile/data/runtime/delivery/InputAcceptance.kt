@@ -23,7 +23,7 @@ internal sealed interface InputAcceptance {
     }
 
     /** `accepted=false`: the input will never run. */
-    data class Rejected(val error: String) : Failure {
+    data class Rejected(val error: String, val placement: InputPlacementRefusal? = null) : Failure {
         override val failureReason: String get() = error
         override val kind: String get() = "rejected"
     }

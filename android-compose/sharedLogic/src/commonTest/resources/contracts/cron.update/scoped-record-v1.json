@@ -1,0 +1,294 @@
+{
+  "method": "cron.update",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/CronAdminHandlers.kt",
+  "cases": [
+    {
+      "name": "scoped-owner",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_get",
+              "task_id": "task-mine"
+            },
+            "response": {
+              "type": "cron_get_response",
+              "success": true,
+              "found": true,
+              "task": {
+                "id": "task-mine",
+                "agent_id": "agent-mine",
+                "prompt": "Check in",
+                "recurring": true,
+                "cron": "0 8 * * *"
+              }
+            }
+          },
+          {
+            "command": {
+              "type": "cron_update",
+              "task_id": "task-mine",
+              "name": "Morning check",
+              "recurring": true,
+              "cron": "15 8 * * *"
+            },
+            "response": {
+              "type": "cron_update_response",
+              "success": true,
+              "task": {
+                "id": "task-mine",
+                "agent_id": "agent-mine",
+                "prompt": "Check in",
+                "recurring": true,
+                "cron": "15 8 * * *",
+                "name": "Morning check"
+              }
+            }
+          }
+        ]
+      },
+      "params": {
+        "task_id": "task-mine",
+        "name": "Morning check",
+        "recurring": true,
+        "cron": "15 8 * * *"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "task": {
+            "id": "task-mine",
+            "agent_id": "agent-mine",
+            "prompt": "Check in",
+            "recurring": true,
+            "cron": "15 8 * * *",
+            "name": "Morning check"
+          }
+        }
+      }
+    },
+    {
+      "name": "foreign-owner-with-in-scope-hint",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_get",
+              "task_id": "task-other"
+            },
+            "response": {
+              "type": "cron_get_response",
+              "success": true,
+              "found": true,
+              "task": {
+                "id": "task-other",
+                "agent_id": "agent-other",
+                "prompt": "Review",
+                "recurring": true,
+                "cron": "0 9 * * *"
+              }
+            }
+          }
+        ]
+      },
+      "params": {
+        "task_id": "task-other",
+        "name": "Morning check",
+        "recurring": true,
+        "cron": "15 8 * * *",
+        "agent_id": "agent-mine"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "forbidden: agent not in this device's scope"
+      }
+    },
+    {
+      "name": "missing-record",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_get",
+              "task_id": "task-missing"
+            },
+            "response": {
+              "type": "cron_get_response",
+              "success": true,
+              "found": false
+            }
+          }
+        ]
+      },
+      "params": {
+        "task_id": "task-missing",
+        "name": "Morning check",
+        "recurring": true,
+        "cron": "15 8 * * *"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "forbidden: agent not in this device's scope"
+      }
+    },
+    {
+      "name": "record-without-owner",
+      "context": {
+        "authenticated": true,
+        "authorized_agent_ids": [
+          "agent-mine"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_get",
+              "task_id": "task-unassigned"
+            },
+            "response": {
+              "type": "cron_get_response",
+              "success": true,
+              "found": true,
+              "task": {
+                "id": "task-unassigned",
+                "prompt": "Unassigned"
+              }
+            }
+          }
+        ]
+      },
+      "params": {
+        "task_id": "task-unassigned",
+        "name": "Morning check",
+        "recurring": true,
+        "cron": "15 8 * * *"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "forbidden: agent not in this device's scope"
+      }
+    },
+    {
+      "name": "unscoped-no-ownership-read",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_update",
+              "task_id": "task-other",
+              "name": "Morning check",
+              "recurring": true,
+              "cron": "15 8 * * *"
+            },
+            "response": {
+              "type": "cron_update_response",
+              "success": true,
+              "task": {
+                "id": "task-other",
+                "agent_id": "agent-other",
+                "prompt": "Review",
+                "recurring": true,
+                "cron": "15 8 * * *",
+                "name": "Morning check"
+              }
+            }
+          }
+        ]
+      },
+      "params": {
+        "task_id": "task-other",
+        "name": "Morning check",
+        "recurring": true,
+        "cron": "15 8 * * *"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": true,
+        "result": {
+          "task": {
+            "id": "task-other",
+            "agent_id": "agent-other",
+            "prompt": "Review",
+            "recurring": true,
+            "cron": "15 8 * * *",
+            "name": "Morning check"
+          }
+        }
+      }
+    },
+    {
+      "name": "unscoped-native-refusal",
+      "context": {
+        "authenticated": true
+      },
+      "host_state": {
+        "controller_state": "connected",
+        "cron_calls": [
+          {
+            "command": {
+              "type": "cron_update",
+              "task_id": "task-missing",
+              "name": "Morning check",
+              "recurring": true,
+              "cron": "15 8 * * *"
+            },
+            "response": {
+              "type": "cron_update_response",
+              "success": false,
+              "error": "Task not found"
+            }
+          }
+        ]
+      },
+      "params": {
+        "task_id": "task-missing",
+        "name": "Morning check",
+        "recurring": true,
+        "cron": "15 8 * * *"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "Task not found"
+      }
+    }
+  ]
+}

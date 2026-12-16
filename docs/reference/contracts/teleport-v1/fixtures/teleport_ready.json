@@ -6,6 +6,23 @@
   "direction": "node_to_client",
   "cases": [
     {
+      "name": "baken-busy-sibling",
+      "answers": "teleport_request/to-node",
+      "note": "T-7. A different conversation of the same agent has an in-flight turn.",
+      "frame": {
+        "type": "teleport_ready",
+        "client_preferences": {},
+        "teleport_id": "tp-7f3c9a",
+        "runtime": {
+          "agent_id": "agent-a1",
+          "conversation_id": "conv-c1"
+        },
+        "success": false,
+        "active_turn": false,
+        "error": "Another conversation of this agent has a turn in progress"
+      }
+    },
+    {
       "name": "baken-refused-unsupported",
       "answers": "teleport_request/to-node",
       "note": "T-1: the refusal of a node whose probe for this scope says unsupported.",

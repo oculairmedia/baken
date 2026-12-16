@@ -10,7 +10,7 @@ interface RuntimeTurnEventSource {
     /** Register one observer of the host's turn records; the returned disposer removes only that registration. */
     fun observeHostTurns(observer: (HostTurnRecord) -> Unit): () -> Unit
 
-    /** Hand every observer the host's record of one conversation's turns, as its journal reader last read them. */
+    /** Deliver the host's turn records from the live feed or the running-turn replay on viewer attach. */
     fun reportHostTurns(records: List<HostTurnRecord>)
 
     /** Captured, non-null server identity only; true requires authoritative acceptance. */

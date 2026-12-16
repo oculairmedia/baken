@@ -7525,6 +7525,21 @@ abstract interface com.letta.mobile.data.notify/AttentionPrefsRepository { // co
     abstract fun setApprovalNotificationsEnabled(kotlin/Boolean) // com.letta.mobile.data.notify/AttentionPrefsRepository.setApprovalNotificationsEnabled|setApprovalNotificationsEnabled(kotlin.Boolean){}[0]
 }
 
+abstract interface com.letta.mobile.data.objectverbs.binding/AgentPinSource { // com.letta.mobile.data.objectverbs.binding/AgentPinSource|null[0]
+    abstract val agents // com.letta.mobile.data.objectverbs.binding/AgentPinSource.agents|{}agents[0]
+        abstract fun <get-agents>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<com.letta.mobile.data.objectverbs/ObjectRef>?> // com.letta.mobile.data.objectverbs.binding/AgentPinSource.agents.<get-agents>|<get-agents>(){}[0]
+    abstract val local // com.letta.mobile.data.objectverbs.binding/AgentPinSource.local|{}local[0]
+        abstract fun <get-local>(): kotlinx.coroutines.flow/StateFlow<kotlin/Boolean> // com.letta.mobile.data.objectverbs.binding/AgentPinSource.local.<get-local>|<get-local>(){}[0]
+    abstract val namespace // com.letta.mobile.data.objectverbs.binding/AgentPinSource.namespace|{}namespace[0]
+        abstract fun <get-namespace>(): kotlin/String // com.letta.mobile.data.objectverbs.binding/AgentPinSource.namespace.<get-namespace>|<get-namespace>(){}[0]
+
+    abstract fun followHost() // com.letta.mobile.data.objectverbs.binding/AgentPinSource.followHost|followHost(){}[0]
+    abstract fun useLocal(kotlin.collections/List<com.letta.mobile.data.objectverbs/ObjectRef>) // com.letta.mobile.data.objectverbs.binding/AgentPinSource.useLocal|useLocal(kotlin.collections.List<com.letta.mobile.data.objectverbs.ObjectRef>){}[0]
+    abstract suspend fun reorder(kotlin.collections/List<com.letta.mobile.data.objectverbs/ObjectRef>): kotlin/Boolean // com.letta.mobile.data.objectverbs.binding/AgentPinSource.reorder|reorder(kotlin.collections.List<com.letta.mobile.data.objectverbs.ObjectRef>){}[0]
+    abstract suspend fun run() // com.letta.mobile.data.objectverbs.binding/AgentPinSource.run|run(){}[0]
+    abstract suspend fun setPinned(com.letta.mobile.data.objectverbs/ObjectRef, kotlin/Boolean): kotlin/Boolean // com.letta.mobile.data.objectverbs.binding/AgentPinSource.setPinned|setPinned(com.letta.mobile.data.objectverbs.ObjectRef;kotlin.Boolean){}[0]
+}
+
 abstract interface com.letta.mobile.data.pairing.composition/PairingNetwork { // com.letta.mobile.data.pairing.composition/PairingNetwork|null[0]
     abstract fun nodeIdOf(kotlin/ByteArray): kotlin/String // com.letta.mobile.data.pairing.composition/PairingNetwork.nodeIdOf|nodeIdOf(kotlin.ByteArray){}[0]
     abstract fun redeemer(kotlin.coroutines/SuspendFunction0<kotlin/ByteArray>): com.letta.mobile.data.pairing/PairingRedeemer // com.letta.mobile.data.pairing.composition/PairingNetwork.redeemer|redeemer(kotlin.coroutines.SuspendFunction0<kotlin.ByteArray>){}[0]
@@ -42149,6 +42164,23 @@ final class com.letta.mobile.data.chat.voicecall/VoiceCallRecord { // com.letta.
     final fun toString(): kotlin/String // com.letta.mobile.data.chat.voicecall/VoiceCallRecord.toString|toString(){}[0]
 }
 
+final class com.letta.mobile.data.clientstore/AgentPinSession : com.letta.mobile.data.objectverbs.binding/AgentPinSource { // com.letta.mobile.data.clientstore/AgentPinSession|null[0]
+    constructor <init>(com.letta.mobile.runtime/BackendId, com.letta.mobile.data.storage/SecureSettingsStore, com.letta.mobile.data.pins.shared/SharedAgentPins) // com.letta.mobile.data.clientstore/AgentPinSession.<init>|<init>(com.letta.mobile.runtime.BackendId;com.letta.mobile.data.storage.SecureSettingsStore;com.letta.mobile.data.pins.shared.SharedAgentPins){}[0]
+
+    final val agents // com.letta.mobile.data.clientstore/AgentPinSession.agents|{}agents[0]
+        final fun <get-agents>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<com.letta.mobile.data.objectverbs/ObjectRef>?> // com.letta.mobile.data.clientstore/AgentPinSession.agents.<get-agents>|<get-agents>(){}[0]
+    final val local // com.letta.mobile.data.clientstore/AgentPinSession.local|{}local[0]
+        final fun <get-local>(): kotlinx.coroutines.flow/StateFlow<kotlin/Boolean> // com.letta.mobile.data.clientstore/AgentPinSession.local.<get-local>|<get-local>(){}[0]
+    final val namespace // com.letta.mobile.data.clientstore/AgentPinSession.namespace|{}namespace[0]
+        final fun <get-namespace>(): kotlin/String // com.letta.mobile.data.clientstore/AgentPinSession.namespace.<get-namespace>|<get-namespace>(){}[0]
+
+    final fun followHost() // com.letta.mobile.data.clientstore/AgentPinSession.followHost|followHost(){}[0]
+    final fun useLocal(kotlin.collections/List<com.letta.mobile.data.objectverbs/ObjectRef>) // com.letta.mobile.data.clientstore/AgentPinSession.useLocal|useLocal(kotlin.collections.List<com.letta.mobile.data.objectverbs.ObjectRef>){}[0]
+    final suspend fun reorder(kotlin.collections/List<com.letta.mobile.data.objectverbs/ObjectRef>): kotlin/Boolean // com.letta.mobile.data.clientstore/AgentPinSession.reorder|reorder(kotlin.collections.List<com.letta.mobile.data.objectverbs.ObjectRef>){}[0]
+    final suspend fun run() // com.letta.mobile.data.clientstore/AgentPinSession.run|run(){}[0]
+    final suspend fun setPinned(com.letta.mobile.data.objectverbs/ObjectRef, kotlin/Boolean): kotlin/Boolean // com.letta.mobile.data.clientstore/AgentPinSession.setPinned|setPinned(com.letta.mobile.data.objectverbs.ObjectRef;kotlin.Boolean){}[0]
+}
+
 final class com.letta.mobile.data.clientstore/BackgroundPushPreferences { // com.letta.mobile.data.clientstore/BackgroundPushPreferences|null[0]
     constructor <init>(com.letta.mobile.data.storage/SecureSettingsStore) // com.letta.mobile.data.clientstore/BackgroundPushPreferences.<init>|<init>(com.letta.mobile.data.storage.SecureSettingsStore){}[0]
 
@@ -58818,6 +58850,8 @@ final class com.letta.mobile.data.objectverbs.binding/DevicePinSettingsStore : c
 final class com.letta.mobile.data.objectverbs.binding/PinBinding { // com.letta.mobile.data.objectverbs.binding/PinBinding|null[0]
     constructor <init>(com.letta.mobile.data.pins/DevicePinStore, kotlinx.coroutines.flow/StateFlow<kotlin/String?>) // com.letta.mobile.data.objectverbs.binding/PinBinding.<init>|<init>(com.letta.mobile.data.pins.DevicePinStore;kotlinx.coroutines.flow.StateFlow<kotlin.String?>){}[0]
 
+    final val agentSession // com.letta.mobile.data.objectverbs.binding/PinBinding.agentSession|{}agentSession[0]
+        final fun <get-agentSession>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.objectverbs.binding/AgentPinSource?> // com.letta.mobile.data.objectverbs.binding/PinBinding.agentSession.<get-agentSession>|<get-agentSession>(){}[0]
     final val references // com.letta.mobile.data.objectverbs.binding/PinBinding.references|{}references[0]
         final fun <get-references>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<com.letta.mobile.data.objectverbs/ObjectRef>> // com.letta.mobile.data.objectverbs.binding/PinBinding.references.<get-references>|<get-references>(){}[0]
     final val registry // com.letta.mobile.data.objectverbs.binding/PinBinding.registry|{}registry[0]
@@ -58831,6 +58865,7 @@ final class com.letta.mobile.data.objectverbs.binding/PinBinding { // com.letta.
     final fun reorder(kotlin.collections/List<com.letta.mobile.data.objectverbs/ObjectRef>) // com.letta.mobile.data.objectverbs.binding/PinBinding.reorder|reorder(kotlin.collections.List<com.letta.mobile.data.objectverbs.ObjectRef>){}[0]
     final fun scoped(com.letta.mobile.data.objectverbs/ObjectRef): com.letta.mobile.data.pins/ScopedObjectRef? // com.letta.mobile.data.objectverbs.binding/PinBinding.scoped|scoped(com.letta.mobile.data.objectverbs.ObjectRef){}[0]
     final fun setPinned(com.letta.mobile.data.objectverbs/ObjectRef, kotlin/Boolean): com.letta.mobile.data.objectverbs/VerbOutcome // com.letta.mobile.data.objectverbs.binding/PinBinding.setPinned|setPinned(com.letta.mobile.data.objectverbs.ObjectRef;kotlin.Boolean){}[0]
+    final suspend fun followAgents(com.letta.mobile.data.objectverbs.binding/AgentPinSource) // com.letta.mobile.data.objectverbs.binding/PinBinding.followAgents|followAgents(com.letta.mobile.data.objectverbs.binding.AgentPinSource){}[0]
 }
 
 final class com.letta.mobile.data.objectverbs.registry/CoreVerbProvider { // com.letta.mobile.data.objectverbs.registry/CoreVerbProvider|null[0]

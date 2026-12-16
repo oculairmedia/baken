@@ -16,7 +16,7 @@ use gix::prelude::Write as _;
 use gix::refs::Target;
 use gix::refs::transaction::{Change, LogChange, PreviousValue, RefEdit, RefLog};
 
-use crate::git::{GitBackend, GitError, Head, NodeGitConfig, RepoRefs};
+use crate::git::{GitBackend, GitError, Head, NodeGitConfig, ObjectWalk, RepoRefs};
 
 /// The gix implementation of [`GitBackend`].
 #[derive(Clone, Copy, Debug, Default)]
@@ -140,6 +140,36 @@ fn memory_file_kind(
     Ok(EntryKind::Blob)
 }
 
+fn enqueue_children(
+    object: gix::Object<'_>,
+    queue: &mut VecDeque<ObjectId>,
+) -> Result<(), GitError> {
+    match object.kind {
+        Kind::Commit => {
+            let commit = object.into_commit();
+            queue.push_back(commit.tree_id().map_err(op)?.detach());
+            queue.extend(commit.parent_ids().map(gix::Id::detach));
+        }
+        Kind::Tree => {
+            let tree = object.into_tree();
+            for entry in tree.iter() {
+                let entry = entry.map_err(op)?;
+                // Gitlinks (submodules) name commits of other repositories.
+                if !entry.mode().is_commit() {
+                    queue.push_back(entry.oid().to_owned());
+                }
+            }
+        }
+        Kind::Tag => {
+            let tag = object.into_tag();
+            queue.push_back(tag.target_id().map_err(op)?.detach());
+        }
+        Kind::Blob => {}
+    }
+
+    Ok(())
+}
+
 impl GitBackend for Gitoxide {
     fn commit_memory(
         &self,
@@ -217,49 +247,46 @@ impl GitBackend for Gitoxide {
         tips: &[Vec<u8>],
         known: &dyn Fn(&[u8]) -> bool,
     ) -> Result<Vec<GitObject>, GitError> {
+        let mut out = Vec::new();
+        self.visit_objects_since(ObjectWalk { dir, tips, known }, u64::MAX, &mut |object| {
+            out.push(object);
+            Ok(())
+        })?;
+        Ok(out)
+    }
+
+    fn visit_objects_since(
+        &self,
+        walk: ObjectWalk<'_>,
+        limit: u64,
+        visit: &mut dyn FnMut(GitObject) -> Result<(), GitError>,
+    ) -> Result<bool, GitError> {
+        let ObjectWalk { dir, tips, known } = walk;
         let repo = open(dir)?;
         let mut seen: BTreeSet<ObjectId> = BTreeSet::new();
         let mut queue: VecDeque<ObjectId> = VecDeque::new();
         for tip in tips {
             queue.push_back(oid(tip)?);
         }
-        let mut out = Vec::new();
         while let Some(id) = queue.pop_front() {
             if !seen.insert(id) || known(id.as_bytes()) {
                 continue;
             }
+            // Refuse a giant blob from its header before allocating the uncompressed body.
+            if limit != u64::MAX && repo.find_header(id).map_err(op)?.size() > limit {
+                return Ok(true);
+            }
             let object = repo.find_object(id).map_err(op)?;
             let kind = object.kind;
             let data = object.data.clone();
-            match kind {
-                Kind::Commit => {
-                    let commit = object.into_commit();
-                    queue.push_back(commit.tree_id().map_err(op)?.detach());
-                    queue.extend(commit.parent_ids().map(gix::Id::detach));
-                }
-                Kind::Tree => {
-                    let tree = object.into_tree();
-                    for entry in tree.iter() {
-                        let entry = entry.map_err(op)?;
-                        // Gitlinks (submodules) name commits of other repositories.
-                        if !entry.mode().is_commit() {
-                            queue.push_back(entry.oid().to_owned());
-                        }
-                    }
-                }
-                Kind::Tag => {
-                    let tag = object.into_tag();
-                    queue.push_back(tag.target_id().map_err(op)?.detach());
-                }
-                Kind::Blob => {}
-            }
-            out.push(GitObject {
+            enqueue_children(object, &mut queue)?;
+            visit(GitObject {
                 oid: id.as_bytes().to_vec(),
                 kind: kind_code(kind),
                 content: data,
-            });
+            })?;
         }
-        Ok(out)
+        Ok(false)
     }
 
     fn init(&self, dir: &Path, config: &NodeGitConfig) -> Result<(), GitError> {

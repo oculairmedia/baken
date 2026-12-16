@@ -10,7 +10,8 @@
 //!
 //! It prints the number of agents, findings per kind (`I2`, `I5`, `E6`, `E8`, `U`), every `U:`
 //! and `E8:` finding, and the largest `file_put`/`file_append` content. With `--all` it prints
-//! every finding per agent. It exits 1 when any path is unclassified (I-H4) or a payload carries
+//! every finding per agent. It reports orphan directories once per backend (O).
+//! It exits 1 for orphans, unclassified paths (I-H4) or a payload carries
 //! more than a part (I-H3), and 0 otherwise.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,9 +19,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use core_log::payload::Payload;
+use core_projection::exporter::StreamingExporter;
+use core_projection::exporter::orphan_findings;
 use core_projection::layout::{AGENTS_DIR, agent_of_record};
 use core_projection::lint::SecretScanner;
-use core_projection::{Gitoxide, PART_BYTES, StoreExporter};
+use core_projection::{Gitoxide, PART_BYTES, ProjectionError};
 
 /// What the report adds up over every agent.
 #[derive(Default)]
@@ -34,16 +37,19 @@ struct Report {
 }
 
 impl Report {
-    /// Adds one agent's export: its payload sizes and its findings.
-    fn add(&mut self, payloads: &[Payload], findings: &[String]) {
-        self.payloads += payloads.len();
-        self.largest = payloads
-            .iter()
-            .map(content_len)
-            .fold(self.largest, usize::max);
+    fn scan(&mut self, exporter: &mut StreamingExporter<Gitoxide>) -> Result<(), ProjectionError> {
+        let mut batch = exporter.scan()?;
+        for item in batch.payloads()? {
+            self.largest = self.largest.max(content_len(&item?));
+            self.payloads += 1;
+        }
+        Ok(())
+    }
+
+    fn add_findings(&mut self, findings: &[String]) {
         for finding in findings {
             let kind = finding.split(':').next().unwrap_or_default().to_owned();
-            if kind == "U" || kind == "E8" {
+            if matches!(kind.as_str(), "U" | "E8" | "O") {
                 self.shared.insert(finding.clone());
             }
             *self.kinds.entry(kind).or_default() += 1;
@@ -66,8 +72,11 @@ impl Report {
 
     /// I-H4 and I-H3 hold, and every agent could be scanned.
     fn passes(&self) -> bool {
-        let unclassified = self.shared.iter().any(|f| f.starts_with("U:"));
-        !unclassified && self.largest <= PART_BYTES && self.failed == 0
+        let incomplete = self
+            .shared
+            .iter()
+            .any(|f| f.starts_with("U:") || f.starts_with("O:"));
+        !incomplete && self.largest <= PART_BYTES && self.failed == 0
     }
 }
 
@@ -83,6 +92,13 @@ fn main() -> ExitCode {
         agents: agents.len(),
         ..Report::default()
     };
+    match orphan_findings(&root) {
+        Ok(findings) => report.add_findings(&findings),
+        Err(error) => {
+            eprintln!("conversation audit failed: {error}");
+            report.failed += 1;
+        }
+    }
     for agent in &agents {
         report_agent(&root, agent, all, &mut report);
     }
@@ -96,17 +112,14 @@ fn main() -> ExitCode {
 
 /// Exports `agent` and adds it to `report`; with `all`, prints its findings.
 fn report_agent(root: &Path, agent: &str, all: bool, report: &mut Report) {
-    let mut exporter = StoreExporter::new(root, Gitoxide, agent, SecretScanner::default());
-    let batch = match exporter.scan() {
-        Ok(batch) => batch,
-        Err(error) => {
-            eprintln!("{agent}: scan failed: {error}");
-            report.failed += 1;
-            return;
-        }
-    };
+    let mut exporter = StreamingExporter::new(root, Gitoxide, agent, SecretScanner::default());
+    if let Err(error) = report.scan(&mut exporter) {
+        eprintln!("{agent}: scan failed: {error}");
+        report.failed += 1;
+        return;
+    }
     let findings = exporter.findings();
-    report.add(&batch.payloads, &findings);
+    report.add_findings(&findings);
     if all && !findings.is_empty() {
         println!("{agent}:\n  {}", findings.join("\n  "));
     }

@@ -1,5 +1,6 @@
 package com.letta.mobile.data.node.core
 
+import com.letta.mobile.core.ffi.CoreNode
 import com.letta.mobile.core.ffi.GenesisRequest
 import com.letta.mobile.core.ffi.NodeBindings
 import com.letta.mobile.core.ffi.NodeClass
@@ -11,6 +12,7 @@ import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
 import java.io.File
 import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 /**
  * The calls [CoreNodeActivation] makes into the Rust core. [BakenCoreNative] binds them to the
@@ -50,6 +52,8 @@ class BakenCoreNative internal constructor(
     private val spec: CoreNodeSpec,
     private val bindAddress: String,
     private val locateLibrary: (() -> File?)?,
+    private val relays: List<String> = emptyList(),
+    private val bootstrap: File? = null,
 ) : CoreNodeNative {
     /** All normal and diagnostic callers are loopback-only. */
     constructor(spec: CoreNodeSpec, locateLibrary: (() -> File?)? = null) : this(spec, LOOPBACK_BIND, locateLibrary)
@@ -63,11 +67,11 @@ class BakenCoreNative internal constructor(
 
     override fun nodeIdOf(secret: ByteArray): String = nodeIdOfSecretKey(secret)
 
-    override fun create(directory: File, secret: ByteArray, scope: CoroutineScope): CoreNodeHandle {
-        val genesis = CoreGenesisFile(directory).loadOrCreate {
-            val root = ByteArray(CATALOG_ROOT_BYTES).also(SecureRandom()::nextBytes)
-            signGenesisOp(secret, GenesisRequest(null, null, root, 0uL))
-        }
+    override fun create(directory: File, secret: ByteArray, scope: CoroutineScope): CoreNodeHandle =
+        create(directory, secret, scope, Transport.Iroh(bindAddress, relays))
+
+    internal fun create(directory: File, secret: ByteArray, scope: CoroutineScope, transport: Transport): CoreNodeHandle {
+        val (constellationId, envelopes) = membership(directory, secret)
         val backend = spec.runtime?.backendDir() ?: directory.resolve("backend")
         check(backend.isDirectory || backend.mkdirs()) { "cannot create core node backend" }
         val options = NodeOptions(
@@ -76,21 +80,42 @@ class BakenCoreNative internal constructor(
             `class` = spec.nodeClass,
             appVersion = spec.appVersion,
             workerThreads = spec.workerThreads,
-            constellation = genesis.opId,
-            membershipOps = listOf(genesis.envelope),
+            constellation = constellationId,
+            membershipOps = envelopes,
             tickMs = TICK_MS,
             watchDebounceMs = WATCH_DEBOUNCE_MS,
             bindings = spec.bindings ?: spec.runtime?.localBindings?.invoke(),
         )
-        return UniffiCoreNode.create(
-            options,
-            Transport.Iroh(bindAddress, emptyList()),
-            spec.runtime?.host ?: NoRuntimeHost(),
-            CorePlatformHooks(FixedIrohSecretKeyStore(secret), spec.signals, scope),
+        val keys = FixedIrohSecretKeyStore(secret)
+        val hooks = CorePlatformHooks(keys, spec.signals, scope)
+        return UniffiCoreNode(
+            CoreNode(options, transport, spec.runtime?.host ?: NoRuntimeHost(), hooks),
+            Dispatchers.IO,
+            bootstrap?.let { CoreMembershipBootstrap(options, keys) },
         )
     }
 
+    private fun membership(directory: File, secret: ByteArray): Pair<String, List<ByteArray>> {
+        if (bootstrap != null) {
+            require(bootstrap.isFile && bootstrap.length() in 1..MAX_BOOTSTRAP_BYTES)
+            val lines = bootstrap.readLines()
+            require(lines.size in 2..MAX_BOOTSTRAP_LINES && lines.first().length == ID_HEX_LENGTH)
+            val genesisId = lines.first().hexToByteArray().toHexString()
+            val signed = lines.drop(1).map { it.hexToByteArray() }
+            require(signed.all { it.isNotEmpty() })
+            return genesisId to signed
+        }
+        val genesis = CoreGenesisFile(directory).loadOrCreate {
+            val root = ByteArray(CATALOG_ROOT_BYTES).also(SecureRandom()::nextBytes)
+            signGenesisOp(secret, GenesisRequest(null, null, root, 0uL))
+        }
+        return genesis.opId to listOf(genesis.envelope)
+    }
+
     private companion object {
+        const val MAX_BOOTSTRAP_BYTES = 1024L * 1024
+        const val MAX_BOOTSTRAP_LINES = 1025
+        const val ID_HEX_LENGTH = 64
         const val LIBRARY_OVERRIDE = "uniffi.component.baken_core.libraryOverride"
         const val LOOPBACK_BIND = "127.0.0.1:0"
         const val CATALOG_ROOT_BYTES = 16

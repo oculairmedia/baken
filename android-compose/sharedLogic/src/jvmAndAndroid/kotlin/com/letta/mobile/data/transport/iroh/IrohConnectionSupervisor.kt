@@ -126,6 +126,9 @@ internal fun Throwable.endsRedialing(): Boolean =
 /** The default wait for a ready connection: a dial plus its handshake. */
 val DEFAULT_READY_TIMEOUT: kotlin.time.Duration = 30_000L.milliseconds
 
+/** One outage, including backoff and failed retries. The configuration is only used to reject a different session. */
+private class PendingReconnect(val config: IrohConnectConfig, val startedAt: TimeMark)
+
 class IrohConnectionSupervisor(
     private val scope: CoroutineScope,
     private val configProvider: () -> IrohConnectConfig?,
@@ -154,6 +157,7 @@ class IrohConnectionSupervisor(
     private var failureCount = 0
     /** When the current handle went Ready; null while no session is up. */
     private var readyAt: TimeMark? = null
+    private var reconnect: PendingReconnect? = null
     /**
      * Sessions in a row that closed within [BackoffPolicy.stableSessionMs] of going Ready. A host that
      * accepts the dial and then closes it (an auth rate limit, a crash loop) must see the redials slow
@@ -187,6 +191,7 @@ class IrohConnectionSupervisor(
     suspend fun refreshConfig() {
         val staleHandle = mutex.withLock {
             val desired = configProvider()
+            if (reconnect?.config != desired) reconnect = null
             val active = currentConfig ?: dialConfig
             if (desired != null && active != null && active != desired) {
                 stopped = false
@@ -235,21 +240,17 @@ class IrohConnectionSupervisor(
                 if (handlesLostBeforeReady.none { it === lostHandle }) {
                     handlesLostBeforeReady.add(lostHandle)
                 }
-                Telemetry.event(
-                    "IrohSupervisor", "loss.stale_ignored",
-                    "reason" attr reason,
-                    "lostSession" attr lostHandle.sessionId,
-                    "currentSession" attr (currentHandle?.sessionId ?: ""),
-                )
+                Telemetry.event("IrohSupervisor", "loss.stale_ignored")
                 return@withLock null
             }
             val existing = currentHandle
+            if (existing != null) reconnect = PendingReconnect(existing.config, timeSource.markNow())
             currentHandle = null
             currentConfig = null
             recordSessionEndLocked()
             cancelDialLocked(reason)
-            transitionTo(IrohConnectionState.Degraded(reason), reason)
-            scheduleRedialLocked(reason)
+            transitionTo(IrohConnectionState.Degraded(reason), "connection_lost")
+            scheduleRedialLocked()
             existing
         }
         staleHandle?.close(reason)
@@ -269,7 +270,7 @@ class IrohConnectionSupervisor(
             val existing = currentHandle
             currentHandle = null
             currentConfig = null
-            transitionTo(IrohConnectionState.Disconnected, reason)
+            transitionTo(IrohConnectionState.Disconnected, "disconnect")
             existing
         }
         handle?.close(reason)
@@ -286,7 +287,7 @@ class IrohConnectionSupervisor(
             val existing = currentHandle
             currentHandle = null
             currentConfig = null
-            transitionTo(IrohConnectionState.Closed, reason)
+            transitionTo(IrohConnectionState.Closed, "closed")
             existing
         }
         handle?.close(reason)
@@ -320,6 +321,7 @@ class IrohConnectionSupervisor(
     private fun startDialLocked(config: IrohConnectConfig): CompletableDeferred<IrohConnectionHandle> {
         redialJob?.cancel()
         redialJob = null
+        if (reconnect?.config != config) reconnect = null
         currentConfig = config
         dialConfig = config
         val result = dialResult?.takeIf { !it.isCompleted } ?: CompletableDeferred()
@@ -348,8 +350,12 @@ class IrohConnectionSupervisor(
         return result
     }
 
-    private fun isDialSuperseded(config: IrohConnectConfig): Boolean =
-        closed || stopped || dialConfig != config || currentConfig != config
+    // A cancelled dial can finish after another dial for the same configuration has started.
+    private fun isDialSuperseded(config: IrohConnectConfig, result: CompletableDeferred<IrohConnectionHandle>): Boolean {
+        if (closed || stopped) return true
+        if (dialResult !== result || dialJob?.isCancelled == true) return true
+        return dialConfig != config || currentConfig != config
+    }
 
     private fun clearInFlightDial() {
         dialResult = null
@@ -378,7 +384,7 @@ class IrohConnectionSupervisor(
     ) {
         mutex.withLock {
             val diedBeforeReady = handlesLostBeforeReady.any { it === handle }
-            if (isDialSuperseded(config)) {
+            if (isDialSuperseded(config, result)) {
                 // Stale completion: leave handlesLostBeforeReady INTACT. A newer
                 // in-flight dial may have recorded a pre-ready loss for its own
                 // handle; a blanket clear() here would erase it and let that dead
@@ -395,7 +401,7 @@ class IrohConnectionSupervisor(
                 scope.launch { handle.close("lost_before_ready") }
                 failureCount += 1
                 transitionTo(IrohConnectionState.Degraded("dialed handle lost before ready"), "dial_lost_before_ready")
-                if (!closed) scheduleRedialLocked("dialed handle lost before ready")
+                if (!closed) scheduleRedialLocked()
                 result.settleFailure(IllegalStateException("Iroh dialed handle lost before ready"))
                 return@withLock
             }
@@ -405,10 +411,22 @@ class IrohConnectionSupervisor(
             // session that the host closes right away is no better than a failed dial.
             failureCount = 0
             readyAt = timeSource.markNow()
+            val outage = reconnect?.startedAt?.elapsedNow()
+            reconnect = null
             clearInFlightDial()
             transitionTo(IrohConnectionState.Ready(handle), "ready")
+            outage?.let { reportRecovery(handle, it) }
             result.settleSuccess(handle)
         }
+    }
+
+    private fun reportRecovery(handle: IrohConnectionHandle, elapsed: kotlin.time.Duration) {
+        val carrier = if (handle.openConnection != null) "iroh" else "direct"
+        Telemetry.event(
+            "IrohSupervisor", "reconnect.ready",
+            "carrier" attr carrier,
+            durationMs = elapsed.inWholeMilliseconds,
+        )
     }
 
     /** Record a dial failure: auth failures are terminal, everything else degrades + schedules a redial. Runs under the mutex. */
@@ -418,7 +436,7 @@ class IrohConnectionSupervisor(
         result: CompletableDeferred<IrohConnectionHandle>,
     ) {
         mutex.withLock {
-            if (dialConfig != config) {
+            if (isDialSuperseded(config, result)) {
                 // Stale failure: don't clear — a newer in-flight dial's pre-ready
                 // loss record must survive (same hazard as installDialedHandle).
                 result.settleFailure(CancellationException("stale Iroh dial failure ignored"))
@@ -432,7 +450,7 @@ class IrohConnectionSupervisor(
             } else {
                 failureCount += 1
                 transitionTo(IrohConnectionState.Degraded(error.message ?: error.toString()), "dial_failed")
-                if (!closed) scheduleRedialLocked(error.message ?: error.toString())
+                if (!closed) scheduleRedialLocked()
             }
             result.settleFailure(error)
         }
@@ -441,6 +459,7 @@ class IrohConnectionSupervisor(
     /** Runs under the mutex. An auth failure or a terminal failure: no redial until the config changes. */
     private fun stopRedialingLocked(error: Throwable) {
         stopped = true
+        reconnect = null
         redialJob?.cancel()
         redialJob = null
         val next = if (error is IrohAuthFailure) {
@@ -463,11 +482,12 @@ class IrohConnectionSupervisor(
     }
 
     private fun resetSessionStreakLocked() {
+        reconnect = null
         readyAt = null
         shortSessionStreak = 0
     }
 
-    private fun scheduleRedialLocked(reason: String) {
+    private fun scheduleRedialLocked() {
         if (redialJob?.isActive == true || closed || stopped) return
         // The first session lost right after connect redials at the base delay like any loss (a turn in
         // flight across the redial waits on it); only consecutive short sessions climb the backoff.
@@ -478,10 +498,9 @@ class IrohConnectionSupervisor(
             Telemetry.event(
                 "IrohSupervisor",
                 "redial.scheduled",
-                "reason" attr reason,
-                "delayMs" attr delayMs.toString(),
-                "attempt" attr attempt.toString(),
-                "shortSessions" attr shortSessionStreak.toString(),
+                "delayMs" attr delayMs,
+                "attempt" attr attempt,
+                "shortSessions" attr shortSessionStreak,
             )
             delay(delayMs.milliseconds)
             val config = configProvider() ?: return@launch

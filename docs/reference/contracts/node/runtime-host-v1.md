@@ -34,7 +34,8 @@ of `RuntimeHost`. Amends node-v1 N-14, N-19 and N-21. Fixture: `runtime-host-v1.
   `retry_after_ms` 2000 only for `moving`. Refused input is not queued and not sent to the App Server.
 - RH-3a Input that belongs to a turn already running (an approval answer, a tool result, a stop) is not new input and is
   always delivered.
-- RH-3b A turn the App Server started itself for an agent whose gate is not `active` is aborted when first seen and
+- RH-3b **Deferred until scheduled work follows placement.** The current gate covers local and relayed user inputs.
+  The following server-originated turn check is pending. A turn the App Server started itself for an agent whose gate is not `active` is aborted when first seen and
   recorded as `refused_server_turn`.
 - RH-4 The gate is read per input; it is never cached across inputs.
 

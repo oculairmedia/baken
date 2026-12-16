@@ -32,6 +32,7 @@ internal enum class TeleportCase(val fixture: TeleportFixture, val caseName: Str
     PROBE_MINIMAL(TeleportFixture.PROBE, "minimal"),
     PROBE_UNSUPPORTED(TeleportFixture.PROBE_RESPONSE, "baken-unsupported"),
     REQUEST_TO_NODE(TeleportFixture.REQUEST, "to-node"),
+    READY_BUSY(TeleportFixture.READY, "baken-busy-sibling"),
     READY_REFUSED(TeleportFixture.READY, "baken-refused-unsupported"),
     READY_ACTIVE_TURN(TeleportFixture.READY, "active-turn-with-continuation"),
     FAILED_WITH_REQUEST_ID(TeleportFixture.FAILED, "with-request-id"),

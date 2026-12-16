@@ -39,7 +39,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.util.UUID
 import com.letta.mobile.util.Telemetry
-import com.letta.mobile.util.TelemetryValue
 
 import kotlin.time.Duration.Companion.milliseconds
 /**
@@ -144,7 +143,6 @@ class IrohAppServerTransport(
         Telemetry.event(
             "IrohTransport",
             "crash.caught",
-            "error" attr (throwable.message ?: throwable.toString()),
             "class" attr throwable::class.simpleName,
         )
     }
@@ -174,7 +172,7 @@ class IrohAppServerTransport(
         Telemetry.event(
             "IrohTransport",
             "connection.closed",
-            attrs = (IrohDiagnostics.closeAttributes(activeConnection) + ("reason" attr closeReason)).toTypedArray(),
+            attrs = irohCloseAttributes(closeReason).toTypedArray(),
         )
         onConnectionLost("connection_closed: $closeReason")
     }
@@ -385,9 +383,6 @@ class IrohAppServerTransport(
             onConnectionLost("connect_failed: ${t.message ?: t.toString()}")
             Telemetry.event(
                 "IrohTransport", "connect.failed",
-                "remoteEndpointId" attr IrohDiagnostics.endpointIdHex(remoteAddr.id().toBytes()),
-                "closeReason" attr "",
-                "error" attr (t.message ?: t.toString()),
                 "class" attr t::class.simpleName,
             )
             connectionReady.completeExceptionally(t)
@@ -452,7 +447,6 @@ class IrohAppServerTransport(
             Telemetry.event(
                 "IrohTransport", "frame.reader_error",
                 "channel" attr channel.name,
-                "error" attr (error.message ?: error.toString()),
                 "class" attr error::class.simpleName,
             )
             throw error
@@ -474,8 +468,7 @@ class IrohAppServerTransport(
         Telemetry.event(
             "IrohTransport",
             "frame.protocol_error",
-            attrs = arrayOf("channel" attr channel.name) + closed.toTypedArray() +
-                arrayOf("error" attr (error.message ?: error.toString())),
+            attrs = arrayOf("channel" attr channel.name, "class" attr error::class.simpleName) + closed.toTypedArray(),
         )
     }
 
@@ -491,7 +484,6 @@ class IrohAppServerTransport(
     }
 
     private fun attachPathWatchers() {
-        val attrs = IrohDiagnostics.connectionAttributes(connection)
         // letta-mobile-34xoj: wrap watch calls in runCatching with retry telemetry
         // to diagnose "no Tokio runtime" failures after reconnect
         runCatching {
@@ -501,17 +493,7 @@ class IrohAppServerTransport(
                     selectedPathTelemetry.onPathsChanged(paths)
                     Telemetry.event(
                         "IrohTransport", "paths.changed",
-                        "remoteEndpointId" attr (
-                            (attrs.firstOrNull { it.first == "remoteEndpointId" }?.second ?: TelemetryValue.Text(""))
-                        ),
-                        "selectedPathKind" attr summary.selectedKind,
-                        "selectedPathId" attr summary.selectedPathId,
-                        "pathCount" attr summary.pathCount,
-                        "relayPathCount" attr summary.relayPathCount,
-                        "directPathCount" attr summary.directPathCount,
-                        "rttMs" attr summary.selectedRttMs,
-                        "lostPackets" attr summary.lostPackets,
-                        "lostBytes" attr summary.lostBytes,
+                        attrs = summary.pathTelemetryAttributes().toTypedArray(),
                     )
                 }
             })
@@ -519,7 +501,6 @@ class IrohAppServerTransport(
         }.onFailure { error ->
             Telemetry.event(
                 "IrohTransport", "paths.watch_failed",
-                "error" attr (error.message ?: error.toString()),
                 "class" attr error::class.simpleName,
             )
         }
@@ -529,11 +510,7 @@ class IrohAppServerTransport(
                     Telemetry.event(
                         "IrohTransport",
                         "path.event",
-                        attrs = arrayOf(
-                            "remoteEndpointId" attr (
-                                attrs.firstOrNull { it.first == "remoteEndpointId" }?.second ?: TelemetryValue.Text("")
-                            ),
-                        ) + IrohDiagnostics.pathEventAttributes(event).toTypedArray(),
+                        attrs = IrohDiagnostics.pathEventAttributes(event).toTypedArray(),
                     )
                 }
             })
@@ -541,7 +518,6 @@ class IrohAppServerTransport(
         }.onFailure { error ->
             Telemetry.event(
                 "IrohTransport", "path_events.watch_failed",
-                "error" attr (error.message ?: error.toString()),
                 "class" attr error::class.simpleName,
             )
         }

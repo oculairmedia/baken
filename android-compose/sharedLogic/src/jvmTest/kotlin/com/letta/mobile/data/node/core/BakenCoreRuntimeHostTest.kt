@@ -7,16 +7,24 @@ import com.letta.mobile.core.ffi.GenesisRequest
 import com.letta.mobile.core.ffi.HostException
 import com.letta.mobile.core.ffi.InProcessNetwork
 import com.letta.mobile.core.ffi.MemberPreset
+import com.letta.mobile.core.ffi.MemberStatus
 import com.letta.mobile.core.ffi.NodeClass
 import com.letta.mobile.core.ffi.NodeOptions
+import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.RuntimeInfo
 import com.letta.mobile.core.ffi.Transport
 import com.letta.mobile.core.ffi.nodeIdOfSecretKey
 import com.letta.mobile.core.ffi.signAddMemberOp
 import com.letta.mobile.core.ffi.signGenesisOp
 import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
+import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStores
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.node.carrier.NodeCarrierWire
+import com.letta.mobile.data.node.carrier.NodeFrame
+import com.letta.mobile.data.node.carrier.NodePeerAcceptor
+import com.letta.mobile.data.node.carrier.NodePeerLink
+import com.letta.mobile.data.node.carrier.iroh.IrohLoopbackNode
 import com.letta.mobile.data.node.core.runtime.CoreRuntimeInfo
 import com.letta.mobile.data.node.info.RuntimePatchBootLine
 import com.letta.mobile.data.node.info.RuntimePatchSet
@@ -32,6 +40,10 @@ import com.letta.mobile.data.runtime.host.LocalAppServerLaunch
 import com.letta.mobile.data.runtime.host.LocalAppServerLauncher
 import com.letta.mobile.data.runtime.host.LocalAppServerProcess
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
+import com.letta.mobile.data.transport.iroh.IrohChannelTransport
+import com.letta.mobile.data.transport.iroh.IrohDialer
+import com.letta.mobile.data.transport.iroh.LOOPBACK_ANY_PORT
+import com.letta.mobile.data.transport.iroh.bindLoopbackEndpoint
 import com.letta.mobile.runtime.BackendId
 import com.letta.mobile.runtime.ConversationId as RuntimeConversationId
 import com.letta.mobile.runtime.RuntimeEventPayload
@@ -47,26 +59,33 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.io.TempDir
 
@@ -95,6 +114,36 @@ class BakenCoreRuntimeHostTest {
         val root = directory.toFile()
         withTimeout(5.seconds) {
             while (root.listFiles().orEmpty().any { !it.deleteRecursively() }) delay(50.milliseconds)
+        }
+    }
+
+    @Test
+    fun kotlinChannelKeepsItsOwnIdentityWhileTheCoreReplicatesOverIroh(): Unit = runBlocking {
+        withTimeout(45.seconds) {
+            val keys = FixedIrohSecretKeyStore(IrohSecretKeyStores.generateKeyBytes())
+            val shellId = nodeIdOfSecretKey(keys.loadOrCreate())
+            val host = IrohLoopbackNode.start(NodePeerAcceptor { it.serveHealth(shellId) }, scope)
+            try {
+                val address = host.address().value
+                requireLoopback(address.substringAfter('@').split(','))
+                val channel = loopbackChannel(scope, keys)
+                try {
+                    channel.connect("iroh://$address", "", "loopback", "test")
+                    val session = checkNotNull(channel.readyHandle.first())
+                    channel.checkHealth(shellId)
+                    // Use the production network identity split while restricting every bind to loopback.
+                    val coreKey = keys.forCoreEndpoint(networked = true).loadOrCreate()
+                    assertNotEquals(shellId, nodeIdOfSecretKey(coreKey))
+                    replicateOnLoopback(directory, coreKey) {
+                        channel.checkHealth(shellId)
+                        assertSame(session, channel.readyHandle.first())
+                    }
+                } finally {
+                    withContext(NonCancellable) { channel.close() }
+                }
+            } finally {
+                withContext(NonCancellable) { host.stop() }
+            }
         }
     }
 
@@ -136,8 +185,9 @@ class BakenCoreRuntimeHostTest {
         )
         val network = InProcessNetwork()
         val genesis = signGenesisOp(KEY, GenesisRequest("desktop", null, ByteArray(CATALOG_ROOT_BYTES), 1uL))
-        val node = coreNode(runtime, "first", KEY, genesis.opId, listOf(genesis.envelope), network)
-        val second = coreNode(runtime, "second", OTHER_KEY, genesis.opId, listOf(genesis.envelope), network)
+        val group = RuntimeGroup(genesis.opId, listOf(genesis.envelope), network)
+        val node = group.coreNode(runtime, "first", KEY)
+        val second = group.coreNode(runtime, "second", OTHER_KEY)
         try {
             node.start()
 
@@ -171,8 +221,9 @@ class BakenCoreRuntimeHostTest {
         val request = AddMemberRequest(id, listOf(id), nodeIdOfSecretKey(OTHER_KEY), MemberPreset.DesktopNode, "peer", 2uL)
         val ops = listOf(genesis.envelope, signAddMemberOp(KEY, request).envelope)
         InProcessNetwork().use { network ->
-            coreNode(source, "source", KEY, id, ops, network).use { a ->
-                coreNode(target, "target", OTHER_KEY, id, ops, network).use { b ->
+            val group = RuntimeGroup(id, ops, network)
+            group.coreNode(source, "source", KEY).use { a ->
+                group.coreNode(target, "target", OTHER_KEY).use { b ->
                     try {
                         source.bindPlacement(CorePlacementGate { a })
                         withTimeout(45.seconds) { checkMove(a, b, turns) }
@@ -241,13 +292,12 @@ class BakenCoreRuntimeHostTest {
         override suspend fun abort(agent: AgentId, conversation: ConversationId) = false
     }
 
-    private fun coreNode(
+    private class RuntimeGroup(val id: String, val membership: List<ByteArray>, val network: InProcessNetwork)
+
+    private fun RuntimeGroup.coreNode(
         runtime: CoreNodeRuntime,
         name: String,
         key: ByteArray,
-        constellation: String,
-        membership: List<ByteArray>,
-        network: InProcessNetwork,
     ): CoreNodeHandle = UniffiCoreNode.create(
         NodeOptions(
             backendDir = runtime.backendDir().path,
@@ -255,7 +305,7 @@ class BakenCoreRuntimeHostTest {
             `class` = NodeClass.DESKTOP,
             appVersion = "1.0.0",
             workerThreads = 2u,
-            constellation = constellation,
+            constellation = id,
             membershipOps = membership,
             tickMs = 200uL,
             watchDebounceMs = 50uL,
@@ -297,4 +347,115 @@ class BakenCoreRuntimeHostTest {
         const val DIGEST = "95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5"
         const val BOOT_SUMMARY = "[letta-code-patch] lcp-patches applied=2 skipped=0 ids_sha256=$DIGEST"
     }
+}
+
+/** Only the binder changes. The real dialer still owns authentication, the QUIC streams and endpoint shutdown. */
+private fun loopbackChannel(scope: CoroutineScope, keys: FixedIrohSecretKeyStore): IrohChannelTransport {
+    lateinit var channel: IrohChannelTransport
+    val dialer = IrohDialer(
+        scope = scope,
+        secretKeyStore = keys,
+        onConnectionLost = { reason, handle -> handle?.let { channel.reportConnectionLostForTest(reason, it) } },
+        bindEndpoint = { key, alpns -> bindLoopbackEndpoint(alpns, key) },
+    )
+    channel = IrohChannelTransport(scope = scope, testDialer = { dialer.dial(it) })
+    return channel
+}
+
+/** Answer only the expected QUIC peer and echo the identity the handshake proved on each call lane. */
+private suspend fun NodePeerLink.serveHealth(expectedPeer: String) {
+    check(peer.value == expectedPeer)
+    val auth = control.first()
+    check(auth.type == NodeCarrierWire.AUTH)
+    sendControl(NodeFrame(buildJsonObject {
+        put(NodeCarrierWire.TYPE, NodeCarrierWire.AUTH_RESPONSE)
+        put(NodeCarrierWire.REQUEST_ID, checkNotNull(auth.requestId))
+        put(NodeCarrierWire.SUCCESS, true)
+    }))
+    calls.collect { lane ->
+        val frame = lane.incoming.first()
+        check(frame.type == NodeCarrierWire.ADMIN_RPC && frame.json[NodeCarrierWire.METHOD] == JsonPrimitive("health.check"))
+        lane.send(NodeFrame(buildJsonObject {
+            put(NodeCarrierWire.TYPE, NodeCarrierWire.ADMIN_RPC_RESPONSE)
+            put(NodeCarrierWire.REQUEST_ID, checkNotNull(frame.requestId))
+            put(NodeCarrierWire.SUCCESS, true)
+            put(NodeCarrierWire.RESULT, peer.value)
+        }))
+        lane.finishSending()
+    }
+}
+
+private suspend fun IrohChannelTransport.checkHealth(expectedPeer: String) {
+    val health = adminRpc("health.check", "/v1/health", null)
+    assertTrue(health.success)
+    assertEquals(JsonPrimitive(expectedPeer), health.result)
+}
+
+/** The second core learns its own signed admission over the first core's direct socket. */
+private suspend fun CoroutineScope.replicateOnLoopback(directory: Path, coreKey: ByteArray, checkChannel: suspend () -> Unit) {
+    val other = IrohSecretKeyStores.generateKeyBytes()
+    val genesis = signGenesisOp(coreKey, GenesisRequest("desktop", null, ByteArray(16), 1uL))
+    val id = genesis.opId
+    val join = AddMemberRequest(id, listOf(id), nodeIdOfSecretKey(other), MemberPreset.DesktopNode, "peer", 2uL)
+    val ops = listOf(genesis.envelope, signAddMemberOp(coreKey, join).envelope)
+    loopbackCore(directory.resolve("desktop"), coreKey, id, ops).use { desktop ->
+        loopbackCore(directory.resolve("peer"), other, id, listOf(genesis.envelope)).use { peer ->
+            try {
+                val local = desktop.startOnLoopback(coreKey)
+                val remote = peer.startOnLoopback(other)
+                assertEquals(listOf(local.nodeId), peer.membership().members.map { it.nodeId })
+                peer.connect(local)
+                val joined = peer.membershipViews().first { view ->
+                    view.members.any { it.nodeId == remote.nodeId && it.status == MemberStatus.ACTIVE }
+                }
+                assertEquals(id, joined.constellation)
+                assertTrue(desktop.isRunning && peer.isRunning)
+                checkChannel()
+            } finally {
+                withContext(NonCancellable) {
+                    try {
+                        peer.stop()
+                    } finally {
+                        desktop.stop()
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun CoroutineScope.loopbackCore(
+    root: Path,
+    key: ByteArray,
+    constellation: String,
+    ops: List<ByteArray>,
+): CoreNodeHandle = UniffiCoreNode.create(
+    NodeOptions(
+        backendDir = root.resolve("backend").toString(),
+        dataDir = root.resolve("data").toString(),
+        `class` = NodeClass.DESKTOP,
+        appVersion = "1.0.0",
+        workerThreads = 2u,
+        constellation = constellation,
+        membershipOps = ops,
+        tickMs = 200uL,
+        watchDebounceMs = 50uL,
+    ),
+    Transport.Iroh(LOOPBACK_ANY_PORT, listOf("none")),
+    NoRuntimeHost(),
+    CorePlatformHooks(FixedIrohSecretKeyStore(key), PlatformSignals(emptyFlow(), emptyFlow()), this),
+)
+
+private suspend fun CoreNodeHandle.startOnLoopback(key: ByteArray): PeerAddress {
+    val identity = start()
+    assertEquals(nodeIdOfSecretKey(key), identity)
+    return address().also {
+        assertEquals(identity, it.nodeId)
+        assertEquals(null, it.relay)
+        requireLoopback(it.direct)
+    }
+}
+
+private fun requireLoopback(addresses: List<String>) {
+    assertTrue(addresses.isNotEmpty() && addresses.all { it.startsWith("127.0.0.1:") })
 }

@@ -1,12 +1,15 @@
 package com.letta.mobile.probes
 
+import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Bundle
+import android.os.PowerManager
 import android.util.Base64
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -16,14 +19,14 @@ import com.letta.mobile.data.smoke.NativeProbeSet
 import com.letta.mobile.data.transport.iroh.readiness.IrohReadinessProbe
 import java.io.File
 import java.util.UUID
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Runs the native probes inside the minified benchmark build, which R8 shrinks with the release rules,
@@ -36,15 +39,12 @@ import kotlinx.coroutines.withContext
  * the release rules strip Log.v/d/i.
  */
 class NativeProbeActivity : ComponentActivity() {
-    private val focused = MutableStateFlow(false)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.decorView.keepScreenOn = true
         Log.w(TAG, "begin")
         lifecycleScope.launch {
-            val platform = AndroidPlatformProbes(applicationContext) {
-                withTimeout(30.seconds) { focused.first { it } }
-            }
+            val platform = AndroidPlatformProbes(applicationContext, ::awaitClipboardFocus)
             NativeProbeRun.runAll(listOf(platform, BindingProbes), mapOf("iroh-ready" to suspend { irohReady() })) { line ->
                 ensureActive()
                 Log.w(TAG, line)
@@ -53,9 +53,22 @@ class NativeProbeActivity : ComponentActivity() {
         }
     }
 
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        focused.value = hasFocus
+    // am start -W can return while the emulator is still unlocking. Read the actual window state
+    // on Main so an early or missed focus callback cannot leave the probe waiting on stale state.
+    private suspend fun awaitClipboardFocus() {
+        val ready = withTimeoutOrNull(CLIPBOARD_TIMEOUT) {
+            while (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || !hasWindowFocus()) {
+                delay(FOCUS_POLL)
+            }
+            true
+        }
+        check(ready == true) {
+            val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked
+            val interactive = getSystemService(PowerManager::class.java)?.isInteractive
+            "clipboard focus timed out after ${CLIPBOARD_TIMEOUT.inWholeMilliseconds} ms " +
+                "lifecycle=${lifecycle.currentState} attached=${window.decorView.isAttachedToWindow} " +
+                "focused=${hasWindowFocus()} locked=$locked interactive=$interactive"
+        }
     }
 
     /** Binds a relay-free endpoint and waits for its first native-to-Kotlin callback. */
@@ -73,6 +86,8 @@ class NativeProbeActivity : ComponentActivity() {
 
     private companion object {
         const val TAG = "NativeProbe"
+        val CLIPBOARD_TIMEOUT = 30.seconds
+        val FOCUS_POLL = 100.milliseconds
     }
 }
 
@@ -94,12 +109,10 @@ private class AndroidPlatformProbes(
 
     private suspend fun clipboardRoundTrip(): String = withContext(Dispatchers.Main) {
         awaitClipboardFocus()
-        val before = readText()
         val token = "letta-native-probe-${UUID.randomUUID()}"
         clipboard.setPrimaryClip(ClipData.newPlainText("native-probe", token))
-        val after = readText()
-        check(after == token) { "wrote $token, read back ${NativeProbeRun.digest(after)}" }
-        "read ${NativeProbeRun.digest(before)} wrote $token"
+        check(readText() == token) { "clipboard text did not round-trip" }
+        "text round-trip verified"
     }
 
     private fun readText(): String? =

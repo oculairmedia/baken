@@ -1,5 +1,7 @@
 package com.letta.mobile.data.transport.iroh
 
+import com.letta.mobile.util.Telemetry
+import com.letta.mobile.util.TelemetryRecorder
 import com.letta.mobile.util.attr
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,6 +31,60 @@ class IrohDiagnosticsTest {
         assertEquals(1, summary.directPathCount)
         assertEquals(12L, summary.selectedRttMs)
         assertEquals(5L, summary.lostPackets)
+    }
+
+    @Test
+    fun selectionChangesKeepTheIdentityLocalAndEmitOnlyTheKindAndTrigger() {
+        val recorder = TelemetryRecorder()
+        val telemetry = IrohSelectedPathTelemetry()
+        val direct = path("private-direct", false, false, true, 12, 3)
+        val relay = path("private-relay", true, true, false, 80, 2)
+        val renamed = path("private-other", true, true, false, 80, 2)
+        val moved = computer.iroh.PathSnapshot(
+            renamed.id, true, "relay://private-host", false, true, renamed.rttMs, renamed.stats,
+        )
+        Telemetry.installRecorder(recorder).use {
+            telemetry.onConnect(listOf(direct, relay))
+            telemetry.onPathsChanged(listOf(relay))
+            telemetry.onPathsChanged(listOf(renamed))
+            telemetry.onPathsChanged(listOf(moved))
+            telemetry.onPathsChanged(listOf(direct))
+            telemetry.onPathsChanged(emptyList())
+            telemetry.onPathsChanged(emptyList())
+            telemetry.onConnect(emptyList())
+        }
+        val events = recorder.snapshot().asReversed().filter { it.tag == "IrohSupervisor" && it.name == "path.selected" }
+        assertEquals(
+            listOf("relay", "relay", "relay", "direct", "unknown", "unknown"),
+            events.map { it.attrs.getValue("pathKind").toString() },
+        )
+        for ((index, event) in events.withIndex()) {
+            assertEquals(setOf("trigger", "pathKind"), event.attrs.keys)
+            val trigger = if (index == 0 || index == events.lastIndex) "connect" else "path_change"
+            assertEquals(trigger, event.attrs.getValue("trigger").toString())
+        }
+    }
+
+    @Test
+    fun connectionAndPathUpdatesShareAnIdentifierFreeFieldList() {
+        val summary = IrohDiagnostics.summarizePaths(listOf(path("private-id", true, false, true, 15, 3)))
+        val attributes = summary.pathTelemetryAttributes().toMap()
+        assertEquals(
+            setOf("rttMs", "selectedPathKind", "pathCount", "relayPathCount", "directPathCount", "lostPackets", "lostBytes"),
+            attributes.keys,
+        )
+        assertEquals("direct", attributes.getValue("selectedPathKind").toString())
+        assertEquals("15", attributes.getValue("rttMs").toString())
+        val unexpected = summary.copy(selectedKind = "relay://private-host")
+        assertEquals("unknown", unexpected.pathTelemetryAttributes().toMap().getValue("selectedPathKind").toString())
+    }
+
+    @Test
+    fun recordedCloseReasonsOnlyUseFixedCategories() {
+        assertEquals(listOf("closeReason" attr "timeout"), irohCloseAttributes("timed out"))
+        assertEquals(listOf("closeReason" attr "closed"), irohCloseAttributes("normal shutdown"))
+        assertEquals(listOf("closeReason" attr "reset"), irohCloseAttributes("connection reset by peer"))
+        assertEquals(listOf("closeReason" attr "unknown"), irohCloseAttributes("private-host:443 timed out"))
     }
 
     @Test

@@ -7,7 +7,7 @@ use std::path::Path;
 
 use core_log::fold::StateFold;
 use core_log::payload::Payload;
-use core_projection::exporter::ExportBatch;
+use core_projection::exporter::{ExportBatch, orphan_findings};
 use core_projection::layout::{self, ConversationKey, PathClass, classify};
 use core_projection::lint::SecretScanner;
 use core_projection::testing::{CommitSpec, FixtureStore, commit, expand, write_file};
@@ -95,6 +95,23 @@ fn every_fixture_path_has_a_class() {
         let path = expand(path, &store.agent);
         assert_eq!(classify(&path), PathClass::Unclassified, "{path}");
     }
+}
+
+#[test]
+fn local_server_token_stays_out_of_the_log_and_does_not_hide_unknown_files() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    let mut exporter = exporter(root, "agent-local-test");
+    for token in [b"fixture-1", b"fixture-2"] {
+        write_file(root, "ws-token", token).expect("rotate local capability");
+        assert!(exporter.scan().expect("scan").payloads.is_empty());
+        let checkpoint = exporter.checkpoint(Vec::new(), "p");
+        assert!(checkpoint.manifest.is_empty());
+        assert!(checkpoint.h1_violations.is_empty());
+    }
+    write_file(root, "ws-token.copy", b"unknown").expect("write neighbour");
+    assert!(exporter.scan().expect("rescan").payloads.is_empty());
+    assert_eq!(exporter.findings(), ["U:ws-token.copy"]);
 }
 
 #[test]
@@ -441,6 +458,9 @@ fn an_object_over_the_part_size_blocks_its_repository() {
     let agent = "agent-a";
     let repo = format!("memfs/{agent}/memory");
     let mut files = std::collections::BTreeMap::new();
+    // Force one object batch to be staged before the last blob exceeds the limit.
+    files.insert("a.md".to_owned(), "a".repeat(PART_BYTES / 2 + 1));
+    files.insert("b.md".to_owned(), "b".repeat(PART_BYTES / 2 + 1));
     files.insert("big.md".to_owned(), "z".repeat(PART_BYTES + 1));
     commit(
         &Gitoxide,
@@ -463,4 +483,106 @@ fn an_object_over_the_part_size_blocks_its_repository() {
         "a blocked repository exports none of its changes"
     );
     assert_eq!(exporter.findings(), vec![format!("E8:{repo}:too_large")]);
+}
+
+#[test]
+fn orphan_audit_is_backend_wide_and_never_assigns_a_conversation() {
+    let (value, _) = fixture();
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    let mut expected = Vec::new();
+    for case in value["ownership_audit"].as_array().expect("cases") {
+        let id = case["id"].as_str().expect("id").to_owned();
+        let dir = ConversationKey::Conversation { id }.dir_name();
+        let prefix = format!("conversations/{dir}");
+        write_file(root, &format!("{prefix}/messages.jsonl"), b"{}\n").expect("transcript");
+        if let Some(record) = case.get("record") {
+            write_file(
+                root,
+                &format!("{prefix}/conversation.json"),
+                record.to_string().as_bytes(),
+            )
+            .expect("record");
+        }
+        if case["orphan"].as_bool().expect("orphan flag") {
+            expected.push(format!("O:{prefix}/"));
+        }
+    }
+    expected.sort();
+    // No agents at all: even the legacy owner is dangling.
+    assert_eq!(
+        orphan_findings(root).expect("audit").len(),
+        expected.len() + 1
+    );
+    write_file(
+        root,
+        &layout::agent_record_path("local"),
+        br#"{"id":"local"}"#,
+    )
+    .expect("agent");
+    assert_eq!(orphan_findings(root).expect("audit"), expected);
+    let mut other = exporter(root, "unrelated");
+    assert!(other.scan().expect("scan").payloads.is_empty());
+    assert!(other.findings().is_empty());
+}
+
+#[test]
+fn a_rescan_does_not_keep_the_previous_owner_of_a_named_conversation() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let root = temp.path();
+    let dir = ConversationKey::Conversation { id: "named".into() }.dir_name();
+    let path = format!("conversations/{dir}/conversation.json");
+    write_file(root, &path, br#"{"agent_id":"old"}"#).expect("original");
+    let mut old = exporter(root, "old");
+    assert!(!old.scan().expect("first").payloads.is_empty());
+    write_file(root, &path, br#"{"agent_id":"new"}"#).expect("rebind");
+    let batch = old.scan().expect("second");
+    assert!(
+        batch
+            .payloads
+            .iter()
+            .any(|p| matches!(p, Payload::FileDelete { path: removed } if removed == &path))
+    );
+    assert!(
+        !batch
+            .payloads
+            .iter()
+            .any(|p| matches!(p, Payload::FilePut { .. } | Payload::FileAppend { .. }))
+    );
+}
+
+#[test]
+fn a_late_secret_straddling_parts_discards_the_entire_file_and_can_be_retried() {
+    let temp = tempfile::tempdir().expect("backend");
+    let root = temp.path();
+    let path = transcript_of("agent-a");
+    let mut body = b"Authorization:".to_vec();
+    body.resize(PART_BYTES - 1, b' ');
+    body.extend_from_slice(b"\nBearer abcdefgh\n");
+    write_file(root, &path, &body).expect("transcript");
+    let mut holder = exporter(root, "agent-a");
+    let batch = holder.scan().expect("blocked scan");
+    assert!(batch.is_empty());
+    assert_eq!(batch.blocked[0].rule, "secret_pattern");
+    assert!(holder.checkpoint(vec![], "x").manifest.is_empty());
+    write_file(root, &path, b"safe\n").expect("repair");
+    let retry = holder.scan().expect("retry");
+    assert_eq!(
+        retry.payloads,
+        vec![Payload::file_put(&path, b"safe\n".to_vec(), false)]
+    );
+    assert!(holder.findings().is_empty());
+}
+
+#[test]
+fn orphan_audit_ignores_non_directories_and_unknown_keys() {
+    let temp = tempfile::tempdir().expect("backend");
+    let conversations = temp.path().join("conversations");
+    std::fs::create_dir_all(conversations.join("!invalid!")).expect("unknown key");
+    let default = ConversationKey::Default {
+        agent: "orphan".into(),
+    }
+    .dir_name();
+    std::fs::write(conversations.join(default), b"not a directory").expect("plain file");
+    assert!(orphan_findings(temp.path()).expect("audit").is_empty());
 }

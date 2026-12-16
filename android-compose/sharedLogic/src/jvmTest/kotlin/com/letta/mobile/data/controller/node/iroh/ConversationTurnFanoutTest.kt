@@ -173,6 +173,10 @@ class ConversationTurnFanoutTest {
                 put("message_type", "tool_return_message"); put("tool_call_id", "tc-1")
                 put("tool_return", "ok"); put("status", "success")
             }),
+            raw(buildJsonObject {
+                put("message_type", "stop_reason")
+                put("stop_reason", "end_turn")
+            }),
             RuntimeEventPayload.RunLifecycleChanged(
                 status = RuntimeRunStatus.Completed, reason = "end_turn",
             ),
@@ -578,6 +582,33 @@ class ConversationTurnFanoutTest {
         assertEquals(5, parked.size, "parking must be initiator-scoped, once per delta")
         // The tracked terminal is the stop_reason delta.
         assertTrue(parked.last().contains("stop_reason"))
+    }
+
+    @Test
+    fun localCollectorFailureStillReachesTheViewerButIsNotParked() = runTest {
+        val parked = mutableListOf<String>()
+        val sink = CapturingSink()
+        val fanout = fanoutFor(null, viewer("initiator", sink), parked)
+        fanout.emitErrorTerminal("collector stopped")
+        assertTrue("collector stopped" in sink.frames().single())
+        assertTrue(fanout.anyTerminalWritten)
+        assertFalse(fanout.serverTerminalObserved)
+        assertTrue(parked.isEmpty())
+    }
+
+    @Test
+    fun recoverableNoticesAndApprovalPausesDoNotSettleTheFeed() {
+        listOf("error_message", "loop_error").forEach { kind ->
+            assertFalse(deltaEndsRun(buildJsonObject {
+                put("message_type", kind)
+                put("is_terminal", false)
+            }))
+            assertTrue(deltaEndsRun(buildJsonObject { put("message_type", kind) }))
+        }
+        assertFalse(deltaEndsRun(buildJsonObject {
+            put("message_type", "stop_reason")
+            put("reason", "requires_approval")
+        }))
     }
 
     @Test

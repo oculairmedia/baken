@@ -248,6 +248,14 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [beads.stats v1](reference/contracts/beads.stats/beads-v1.md)
 
+### reference/contracts/block.get
+
+- [\`block.get\` v1](reference/contracts/block.get/scoped-record-v1.md)
+
+### reference/contracts/block.list
+
+- [\`block.list\` v1](reference/contracts/block.list/scoped-list-v1.md)
+
 ### reference/contracts/canvas.mount.binding.bind
 
 - [canvas.mount.binding.bind: Canvas Mount v1](reference/contracts/canvas.mount.binding.bind/canvas-mount-v1.md)
@@ -280,6 +288,18 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [conversation.list: Visible Recents v1](reference/contracts/conversation.list/visible-recents-v1.md)
 
+### reference/contracts/cron.delete
+
+- [\`cron.delete\` v1](reference/contracts/cron.delete/scoped-record-v1.md)
+
+### reference/contracts/cron.get
+
+- [\`cron.get\` v1](reference/contracts/cron.get/scoped-record-v1.md)
+
+### reference/contracts/cron.list
+
+- [\`cron.list\` v1](reference/contracts/cron.list/scoped-list-v1.md)
+
 ### reference/contracts/cron.pause
 
 - [\`cron.pause\` v1](reference/contracts/cron.pause/control-v1.md)
@@ -287,6 +307,14 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### reference/contracts/cron.resume
 
 - [\`cron.resume\` v1](reference/contracts/cron.resume/control-v1.md)
+
+### reference/contracts/cron.trigger
+
+- [\`cron.trigger\` v1](reference/contracts/cron.trigger/scoped-record-v1.md)
+
+### reference/contracts/cron.update
+
+- [\`cron.update\` v1](reference/contracts/cron.update/scoped-record-v1.md)
 
 ### reference/contracts/embedded-node-peering
 
@@ -353,6 +381,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [Move check v1 and node control methods v1](reference/contracts/node/move-check-v1.md)
 - [Node v1: the composition root \(core-node\)](reference/contracts/node/node-v1.md)
+- [Remote actions v1](reference/contracts/node/remote-action-v1.md)
 - [Runtime host v1: a real App Server under the core \(amends node-v1 section 6\)](reference/contracts/node/runtime-host-v1.md)
 
 ### reference/contracts/node-carrier
@@ -379,6 +408,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### reference/contracts/node.placement.get
 
 - [node.placement.get v1](reference/contracts/node.placement.get/control-v1.md)
+
+### reference/contracts/node.teleport.targets
+
+- [node.teleport.targets v1](reference/contracts/node.teleport.targets/targets-v1.md)
 
 ### reference/contracts/pair.invite.create
 
@@ -423,6 +456,18 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### reference/contracts/run.record
 
 - [Wrapper run records and leases v1](reference/contracts/run.record/wrapper-records-v1.md)
+
+### reference/contracts/schedule.delete
+
+- [\`schedule.delete\` v1](reference/contracts/schedule.delete/scoped-record-v1.md)
+
+### reference/contracts/schedule.get
+
+- [\`schedule.get\` v1](reference/contracts/schedule.get/scoped-record-v1.md)
+
+### reference/contracts/schedule.list
+
+- [\`schedule.list\` v1](reference/contracts/schedule.list/scoped-list-v1.md)
 
 ### reference/contracts/secret.request
 

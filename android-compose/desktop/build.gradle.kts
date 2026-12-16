@@ -31,10 +31,11 @@ val desktopNodeVersion = "24.22.1"
 // THE letta-code pin (letta-mobile-by4vm.110 D1), shared with the embedded runtime and the wire
 // contract. desktop/runtime/{package.json,package-lock.json,runtime-manifest.json} mirror it
 // (LettaCodeVersionPinsTest).
-val desktopLettaCodeVersion: String = Properties().apply {
+val desktopRuntimePins = Properties().apply {
     val pinFile = rootProject.layout.projectDirectory.file("letta-code-runtime/letta-code-runtime.properties")
     load(providers.fileContents(pinFile).asText.get().reader())
-}.getProperty("lettaCodeVersion")
+}
+val desktopLettaCodeVersion: String = desktopRuntimePins.getProperty("lettaCodeVersion")
 val isWindowsHost = System.getProperty("os.name").startsWith("Windows", ignoreCase = true)
 val isLinuxHost = System.getProperty("os.name").startsWith("Linux", ignoreCase = true)
 val isDesktopRuntimeHost = isWindowsHost || isLinuxHost
@@ -943,6 +944,8 @@ val prepareDesktopLettaCodeRuntime = tasks.register<Exec>("prepareDesktopLettaCo
     inputs.file(desktopStageRuntimeScript)
     inputs.file(desktopNodeExtractDir.map { it.file(if (isWindowsHost) "node.exe" else "bin/node") })
     inputs.dir(desktopRuntimeInstallDir)
+    val patches = rootProject.layout.projectDirectory.dir("../scripts/appserver/runtime-patches")
+    inputs.files(patches.file("prepare-desktop.mjs"), patches.file("letta-code-patch-loader.mjs"))
     outputs.dir(desktopBundledRuntimeDir)
     inputs.file(desktopLinuxRuntimeScript)
     if (isWindowsHost) {
@@ -1009,6 +1012,7 @@ tasks.register<JavaExec>("verifyDesktopRuntimePatches") {
         desktopBundledRuntimeDir.get().asFile.parentFile.absolutePath,
         layout.buildDirectory.dir("compose/binaries/main/app").get().asFile.absolutePath,
         desktopLettaCodeVersion,
+        desktopRuntimePins.getProperty("lcpPatchesApplied"),
     )
 }
 

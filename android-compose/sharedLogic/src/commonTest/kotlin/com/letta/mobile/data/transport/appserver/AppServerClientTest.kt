@@ -1,17 +1,30 @@
 package com.letta.mobile.data.transport.appserver
 
 import app.cash.turbine.test
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.CompactAgentProfile
+import com.letta.mobile.data.runtime.AppServerTurnEngine
+import com.letta.mobile.data.runtime.TurnInputAcknowledgement
+import com.letta.mobile.data.runtime.TurnInputAcknowledgementListener
+import com.letta.mobile.runtime.BackendId
+import com.letta.mobile.runtime.ConversationId
+import com.letta.mobile.runtime.RuntimeId
+import com.letta.mobile.runtime.TurnCommand
+import com.letta.mobile.runtime.TurnInput
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.add
@@ -332,6 +345,119 @@ class AppServerClientTest {
     }
 }
 
+/** Both orderings pass through the actual request registry, including its asynchronous sender. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class AppServerPlacementAdmissionTest {
+    private val runtime = AppServerRuntimeScope("agent-1", "conv-1")
+    private val transport = FakeAppServerTransport()
+    private val acknowledgements = mutableListOf<TurnInputAcknowledgement>()
+    private lateinit var engine: AppServerTurnEngine
+    private var attempts = 0
+
+    @Test
+    fun abortAfterTheRetryCheckButBeforeTheRegistrySenderPreventsEnqueue() = runTest {
+        startRefusedTurn {
+            // The retry already passed its outer guard. Schedule abort one task ahead of the registry's async send.
+            launch { engine.abort(runtime, runId = null) }
+        }
+        advanceTimeBy(RETRY_DELAY_MS)
+        runCurrent()
+
+        assertEquals(2, attempts, "the second request reached the client")
+        val sent = transport.sentControlCommands
+        assertEquals(2, sent.size, "only the original input and abort reached the wire")
+        assertIs<AppServerCommand.Input>(sent.first())
+        assertIs<AppServerCommand.AbortMessage>(sent.last())
+        assertEquals("placement_unavailable", acknowledgements.single().error)
+    }
+
+    @Test
+    fun abortWaitsForTheRetryEnqueueButNotForItsAcknowledgement() = runTest {
+        startRefusedTurn()
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        transport.beforeEnqueue = { command ->
+            if (command is AppServerCommand.Input) {
+                entered.complete(Unit)
+                release.await()
+            }
+        }
+        advanceTimeBy(RETRY_DELAY_MS)
+        runCurrent()
+        assertTrue(entered.isCompleted, "the retry entered sendControl")
+        val abort = async { engine.abort(runtime, runId = null) }
+        runCurrent()
+        assertEquals(1, transport.sentControlCommands.size, "abort cannot pass a suspended enqueue")
+
+        release.complete(Unit)
+        runCurrent()
+        assertTrue(abort.isCompleted, "abort must proceed while the retry acknowledgement is withheld")
+        assertTrue(abort.await().success)
+        assertTrue(acknowledgements.isEmpty())
+        val sent = transport.sentControlCommands
+        assertEquals(3, sent.size)
+        val first = assertIs<AppServerCommand.Input>(sent[0])
+        val retry = assertIs<AppServerCommand.Input>(sent[1])
+        assertTrue(first.requestId != retry.requestId)
+        assertEquals(first.copy(requestId = retry.requestId), retry)
+        assertIs<AppServerCommand.AbortMessage>(sent[2])
+
+        transport.emitControl(
+            AppServerInboundFrame.InputAccepted(requireNotNull(retry.requestId), runtime, accepted = false, error = "stopped"),
+        )
+        runCurrent()
+        assertEquals("stopped", acknowledgements.single().error)
+    }
+
+    private fun TestScope.startRefusedTurn(beforeRetry: () -> Unit = {}) {
+        val real = DefaultAppServerClient(transport, parentScope = backgroundScope)
+        val observing = object : AppServerClient by real {
+            override suspend fun inputAwaitingAcceptance(command: AppServerCommand.Input): AppServerInboundFrame.InputAccepted {
+                if (++attempts == 2) beforeRetry()
+                return real.inputAwaitingAcceptance(command)
+            }
+        }
+        var request = 0
+        engine = AppServerTurnEngine(
+            client = observing,
+            requestIdFactory = { "request-${++request}" },
+            runtimeScopeResolver = { runtime },
+            nowMs = { testScheduler.currentTime },
+        )
+        transport.onControlCommand = { command ->
+            if (command is AppServerCommand.AbortMessage) {
+                transport.emitControl(
+                    AppServerInboundFrame.AbortMessageResponse(
+                        requireNotNull(command.requestId), runtime, aborted = false, success = true,
+                    ),
+                )
+            }
+        }
+        val prompt = TurnCommand(
+            backendId = BackendId("app-server"),
+            runtimeId = RuntimeId("test-runtime"),
+            agentId = AgentId(runtime.agentId),
+            conversationId = ConversationId(runtime.conversationId),
+            input = TurnInput.UserMessage(localMessageId = "local-1", text = "hello"),
+        )
+        launch(TurnInputAcknowledgementListener { acknowledgements.add(it) }) { engine.runTurn(prompt).collect() }
+        runCurrent()
+        val input = assertIs<AppServerCommand.Input>(transport.sentControlCommands.single())
+        val refusal = """
+            {"type":"input_accepted","request_id":"${input.requestId}",
+            "runtime":{"agent_id":"agent-1","conversation_id":"conv-1"},
+            "accepted":false,"error":"placement_unavailable","retry_after_ms":$RETRY_DELAY_MS}
+        """.trimIndent()
+        transport.emitControl(AppServerProtocol.decodeFrame(refusal, AppServerChannel.Control).frame)
+        runCurrent()
+        assertTrue(acknowledgements.isEmpty())
+    }
+
+    private companion object {
+        const val RETRY_DELAY_MS = 2_000L
+    }
+}
+
 private class FakeAppServerTransport(initiallyConnected: Boolean = true) : AppServerTransport {
     override val controlFrames = MutableSharedFlow<AppServerReceivedFrame>(extraBufferCapacity = 16)
     override val streamFrames = MutableSharedFlow<AppServerReceivedFrame>(extraBufferCapacity = 16)
@@ -340,9 +466,11 @@ private class FakeAppServerTransport(initiallyConnected: Boolean = true) : AppSe
     val connectedState = kotlinx.coroutines.flow.MutableStateFlow(initiallyConnected)
     override val isConnected = connectedState
     val sentControlCommands = mutableListOf<AppServerCommand>()
+    var beforeEnqueue: suspend (AppServerCommand) -> Unit = {}
     var onControlCommand: suspend (AppServerCommand) -> Unit = {}
 
     override suspend fun sendControl(command: AppServerCommand) {
+        beforeEnqueue(command)
         sentControlCommands += command
         onControlCommand(command)
     }

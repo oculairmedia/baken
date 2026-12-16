@@ -9,8 +9,10 @@ import com.letta.mobile.data.transport.appserver.AppServerStopReason
 import com.letta.mobile.data.transport.appserver.AppServerTurnBoundary
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+
+/** A missing or malformed close flag cannot establish that the host observed a terminal. */
+internal fun JsonObject?.terminalObserved(): Boolean = this?.get("terminal_observed") == JsonPrimitive(true)
 
 /** One turn's state for the session: [turn] is the journal's turn id, [run] the server run an abort names. */
 internal data class FeedTurnReport(val turn: String, val run: String, val state: HostTurnState)
@@ -86,8 +88,6 @@ internal class FeedOpenTurns(private val scope: AppServerRuntimeScope) {
         ended[turn] = state.endedAs(payload.terminalObserved())
     }
 
-    private fun JsonObject?.terminalObserved(): Boolean = (this?.get(TERMINAL_OBSERVED) as? JsonPrimitive)?.booleanOrNull ?: true
-
     private class RunningTurn {
         var run: String? = null
             private set
@@ -116,7 +116,6 @@ internal class FeedOpenTurns(private val scope: AppServerRuntimeScope) {
     }
 
     private companion object {
-        const val TERMINAL_OBSERVED = "terminal_observed"
         const val RUN_ID = "run_id"
         const val MESSAGE_TYPE = "message_type"
         const val STOP_REASON = "stop_reason"

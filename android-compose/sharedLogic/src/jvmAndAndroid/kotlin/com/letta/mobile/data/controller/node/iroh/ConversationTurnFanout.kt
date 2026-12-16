@@ -253,6 +253,10 @@ internal class ConversationTurnFanout(
     /** Whether a terminal frame has already been broadcast for this turn. */
     val anyTerminalWritten: Boolean get() = terminalWritten
 
+    /** Only an admitted server terminal or confirmed abort can settle the durable feed. */
+    var serverTerminalObserved: Boolean = false
+        private set
+
     /** True when this payload is a failure/cancel lifecycle (needs dangling flush first). */
     fun isFailureOrCancelLifecycle(payload: RuntimeEventPayload): Boolean =
         payload is RuntimeEventPayload.RunLifecycleChanged &&
@@ -297,7 +301,7 @@ internal class ConversationTurnFanout(
     private suspend fun emitLifecycleTerminal(payload: RuntimeEventPayload.RunLifecycleChanged, runId: RunId?): Boolean {
         val shape = relayedTerminalShape(payload) ?: return false
         val alreadyCompleted = shape == RelayedTerminalShape.Completion && terminalDeltaRelayed
-        if (!alreadyCompleted) relayedTerminalDelta(payload, runId)?.let { broadcastDeltaBody(it) }
+        if (!alreadyCompleted) relayedTerminalDelta(payload, runId)?.let { broadcastDeltaBody(it, journal = false) }
         terminalWritten = true
         return true
     }
@@ -307,7 +311,16 @@ internal class ConversationTurnFanout(
      * (its terminal `error_message`, the `stop_reason` after it), shaped like any relayed delta.
      */
     suspend fun relayServerDelta(raw: JsonObject) {
-        emitRawFrameBody(raw.toString())
+        // The tap sees the entire conversation, including earlier runs. Only the engine
+        // admits a terminal to this lease, and the ordered relay journals that evidence.
+        emitRawFrameBody(raw.toString(), fromTap = true)
+    }
+
+    /** Preserve the actual server answer when the engine consumed it instead of emitting a raw delta. */
+    fun journalTerminal(delta: JsonObject) {
+        if (serverTerminalObserved || !deltaEndsRun(delta)) return
+        trackInitiatorFrame(synthesizedIdentity.stampDelta(delta).toString())
+        serverTerminalObserved = true
     }
 
     /**
@@ -344,7 +357,7 @@ internal class ConversationTurnFanout(
      * synthesized paths), so the initiator's per-connection monotonic event_seq
      * semantics match what the synthesized `writeStreamDelta` produced.
      */
-    private suspend fun emitRawFrameBody(body: String): Boolean {
+    private suspend fun emitRawFrameBody(body: String, fromTap: Boolean = false): Boolean {
         val candidate = innerDeltaOf(body)
         if (candidate != null && !admitsParentStreamDelta(candidate, runtime)) return false
         if (candidate != null && frameKeyOf(body)?.let { claimFrame(it, candidate.runOrNull()) } == false) return false
@@ -357,8 +370,12 @@ internal class ConversationTurnFanout(
         }
         toolProjection.noteRelayed(delta)
         (delta["run_id"] as? JsonPrimitive)?.contentOrNull?.let(relayedRuns::add)
-        broadcastToolDeltaIfNew(delta)
-        return deltaIsTerminal(delta)
+        if (fromTap && deltaEndsRun(delta)) {
+            broadcastDeltaBody(delta, journal = false)
+        } else {
+            broadcastToolDeltaIfNew(delta)
+        }
+        return deltaEndsRun(delta)
     }
 
     private suspend fun broadcastToolDeltaIfNew(delta: JsonObject) {
@@ -407,7 +424,7 @@ internal class ConversationTurnFanout(
         broadcastDeltaBody(buildJsonObject {
             put("message_type", "error_message")
             put("message", message)
-        })
+        }, journal = false)
         terminalWritten = true
     }
 
@@ -527,13 +544,17 @@ internal class ConversationTurnFanout(
      * failing observer never breaks the loop or the turn. Initiator-only parking
      * is recorded ONCE here (not per-viewer).
      */
-    private suspend fun broadcastDeltaBody(unstamped: JsonObject) {
+    private suspend fun broadcastDeltaBody(unstamped: JsonObject, journal: Boolean = true) {
         val delta = synthesizedIdentity.stampDelta(unstamped)
-        if (deltaEndsRun(delta)) terminalDeltaRelayed = true
+        val terminal = deltaEndsRun(delta)
+        if (terminal) terminalDeltaRelayed = true
         // Initiator-only redial parking (q71yi): record the untagged-equivalent
         // delta JSON once, matching the pre-fanout writeStreamDelta which tracked
         // the delta it was handed. Never runs per-observer.
-        trackInitiatorFrame(delta.toString())
+        if (journal) {
+            trackInitiatorFrame(delta.toString())
+            if (terminal) serverTerminalObserved = true
+        }
         broadcastDeltaBodyNoPark(delta)
     }
 

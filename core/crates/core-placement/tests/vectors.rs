@@ -119,6 +119,14 @@ fn messages() -> Vec<(&'static str, PlaceMessage)> {
                 detail: vec!["a".into(), "b".into()],
             },
         ),
+    ];
+    messages.extend(verification_messages());
+    messages.extend(claim_messages(e1, e2));
+    messages
+}
+
+fn verification_messages() -> Vec<(&'static str, PlaceMessage)> {
+    vec![
         (
             "verified",
             PlaceMessage::Verified {
@@ -151,9 +159,7 @@ fn messages() -> Vec<(&'static str, PlaceMessage)> {
                 reason: "quiesce_timeout".into(),
             },
         ),
-    ];
-    messages.extend(claim_messages(e1, e2));
-    messages
+    ]
 }
 
 fn claim_messages(e1: Epoch, e2: Epoch) -> Vec<(&'static str, PlaceMessage)> {

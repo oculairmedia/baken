@@ -1,8 +1,12 @@
 package com.letta.mobile.data.runtime
 
+import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.runtime.delivery.DELIVERY_GATE_CLOSED_REASON
 import com.letta.mobile.data.runtime.delivery.INPUT_DELIVERY_GATE_MS
 import com.letta.mobile.data.runtime.delivery.InputAcceptance
+import com.letta.mobile.data.runtime.delivery.InputPlacementRefusal
+import com.letta.mobile.data.runtime.delivery.PlacementRetryDenied
+import com.letta.mobile.data.runtime.delivery.PlacementRetryGuard
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
 import com.letta.mobile.data.transport.appserver.AppServerApprovalResponseDecision
@@ -32,7 +36,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.time.Duration.Companion.milliseconds
@@ -71,12 +78,24 @@ internal suspend fun AppServerClient.sendInputAwaitingAcceptance(
     command: AppServerCommand.Input,
     requestId: String,
     deliveryGateMs: Long? = null,
+    placementRetry: Boolean = false,
 ): InputAcceptance = try {
-    awaitAckWithin(command.copy(requestId = requestId), deliveryGateMs)?.toInputAcceptance()
-        ?: InputAcceptance.Unacknowledged(DELIVERY_GATE_CLOSED_REASON)
+    val ack = awaitAckWithin(command.copy(requestId = requestId), deliveryGateMs)
+    when {
+        ack == null -> InputAcceptance.Unacknowledged(DELIVERY_GATE_CLOSED_REASON)
+        command.payload !is AppServerInputPayload.CreateMessage -> ack.toInputAcceptance()
+        ack.requestId == requestId && ack.runtime == command.runtime -> ack.toInputAcceptance(ack.placementRefusal)
+        placementRetry -> InputAcceptance.Unconfirmed
+        else -> ack.toInputAcceptance()
+    }
 } catch (unsupported: UnsupportedOperationException) {
-    input(command)
-    InputAcceptance.Unacknowledged("unsupported")
+    // A retry has already used its one send attempt. Never fall back to a third, unacknowledged write.
+    if (placementRetry) {
+        InputAcceptance.Unconfirmed
+    } else {
+        input(command)
+        InputAcceptance.Unacknowledged("unsupported")
+    }
 } catch (timeout: AppServerRequestTimeoutException) {
     // The send already happened; only the ack is missing (e.g. a pre-0.32
     // server that ignores request_id). Do not fail a turn that may be running.
@@ -96,8 +115,10 @@ private suspend fun AppServerClient.awaitAckWithin(
     return withTimeoutOrNull(gateMs.milliseconds) { inputAwaitingAcceptance(command) }
 }
 
-internal fun AppServerInboundFrame.InputAccepted.toInputAcceptance(): InputAcceptance = when {
-    !accepted -> InputAcceptance.Rejected(error?.takeIf { it.isNotBlank() } ?: INPUT_REJECTED_FALLBACK_ERROR)
+internal fun AppServerInboundFrame.InputAccepted.toInputAcceptance(
+    placement: InputPlacementRefusal? = null,
+): InputAcceptance = when {
+    !accepted -> InputAcceptance.Rejected(error?.takeIf { it.isNotBlank() } ?: INPUT_REJECTED_FALLBACK_ERROR, placement)
     queued -> InputAcceptance.Queued
     // "started", or an absent/unknown disposition on an accepted input: treat as
     // running so the watchdog keeps guarding it.
@@ -197,6 +218,9 @@ internal class QueuedInputTracker(val clientMessageId: String?) {
     val acknowledgement = InputAcknowledgementLatch()
 
     val isQueued: Boolean get() = state.value == QUEUED
+
+    /** A dequeue or a terminal that already passed the acknowledgement gate rules out another send. */
+    val awaitingAcceptance: Boolean get() = state.value == PENDING && !acknowledgement.isOpen
 
     fun isWatchdogPaused(isConnectionSuperseded: Boolean): Boolean =
         isQueued && !isConnectionSuperseded
@@ -331,6 +355,7 @@ internal class TurnInputSender(
     private val client: AppServerClient,
     private val requestIdFactory: () -> String,
     private val approvalSender: ApprovalResponseSender,
+    private val connectionGeneration: () -> Long,
     private val externalToolRegistry: ExternalToolRegistry? = null,
     /** Records a user input before it is sent, so its queue item is recognised. */
     private val noteSentInput: (TurnRuntimeKey, String?, TurnCommand) -> Unit = { _, _, _ -> },
@@ -400,8 +425,41 @@ internal class TurnInputSender(
     private fun InputAcceptance.Failure.asUserMessageFailure(): InputAcceptance.Failure =
         (this as? InputAcceptance.Rejected)?.let { InputAcceptance.NotEnqueued(it.error) } ?: this
 
-    private suspend fun sendGated(input: AppServerCommand.Input): InputAcceptance =
-        client.sendInputAwaitingAcceptance(input, requestIdFactory(), deliveryGateMs)
+    /**
+     * Retry only a prompt the host explicitly declined before admission. A holder in a placement record is
+     * a core key, so the retry can only use the authenticated client that refused this exact input.
+     */
+    private suspend fun LeaseRef.retryPlacement(
+        input: AppServerCommand.Input,
+        originalRequest: String,
+        first: InputAcceptance.Rejected,
+        stillPending: () -> Boolean,
+    ): InputAcceptance {
+        val next = awaitPlacementRetryId(first, originalRequest, stillPending) ?: return first
+        if (!stillPending()) return first
+        val retry = try {
+            withContext(PlacementRetryGuard(slot.retryEnqueue, stillPending)) {
+                client.sendInputAwaitingAcceptance(input, next, deliveryGateMs, placementRetry = true)
+            }
+        } catch (_: PlacementRetryDenied) {
+            first
+        }
+        // This host already acknowledged the original request, even if it advertised no version.
+        return if (retry is InputAcceptance.Unacknowledged && stillPending()) InputAcceptance.Unconfirmed else retry
+    }
+
+    private suspend fun LeaseRef.awaitPlacementRetryId(
+        refusal: InputAcceptance.Rejected,
+        originalRequest: String,
+        stillPending: () -> Boolean,
+    ): String? {
+        val wait = refusal.placement?.retryAfterMs ?: return null
+        if (currentCoroutineContext()[TurnInputAcknowledgementListener]?.relaysInput == true) return null
+        if (!stillPending()) return null
+        queuedInput.acknowledgement.deferPlacement(wait)
+        currentCoroutineContext().ensureActive()
+        return requestIdFactory().takeUnless { it.isBlank() || it == originalRequest }
+    }
 
     /**
      * When the link drops before `input_accepted` and the host keeps input
@@ -415,7 +473,15 @@ internal class TurnInputSender(
         lease: LeaseRef,
     ): InputAcceptance {
         val epoch = durable.resumption.epoch()
-        val first = sendGated(input)
+        val generation = connectionGeneration()
+        val request = requestIdFactory()
+        val first = client.sendInputAwaitingAcceptance(input, request, deliveryGateMs)
+        if (first is InputAcceptance.Rejected) {
+            return lease.retryPlacement(input, request, first) {
+                connectionGeneration() == generation && durable.resumption.stillLinked(epoch) &&
+                    lease.canRetryPlacement(input, generation)
+            }
+        }
         if (first !is InputAcceptance.ConnectionLost || !fields.isResumable) return first
         if (!durable.resumption.awaitRestoredAfter(epoch)) return first
         Telemetry.event(
@@ -423,8 +489,35 @@ internal class TurnInputSender(
             "key" attr lease.key.toString(),
             "clientMessageId" attr (lease.queuedInput.clientMessageId ?: "<none>"),
         )
-        return sendGated(input)
+        return client.sendInputAwaitingAcceptance(input, requestIdFactory(), deliveryGateMs)
     }
+}
+
+/** Bind a delayed send to the original prompt, lease token, runtime and connection. */
+private fun LeaseRef.canRetryPlacement(input: AppServerCommand.Input, generation: Long): Boolean {
+    val held = current ?: return false
+    if (!matchesPlacementPrompt(held, input, generation)) return false
+    if (!queuedInput.awaitingAcceptance || !held.awaitingFirstRun()) return false
+    return held.isLiveSender() && slot.boundaryGate.phase == BoundaryPhase.AwaitingEvidence
+}
+
+private fun LeaseRef.matchesPlacementPrompt(held: TurnLease, input: AppServerCommand.Input, generation: Long): Boolean {
+    val id = queuedInput.clientMessageId?.takeIf(String::isNotBlank) ?: return false
+    val payload = input.payload as? AppServerInputPayload.CreateMessage ?: return false
+    if (!held.matchesPlacementScope(input.runtime) || slot.runtimeScope != input.runtime) return false
+    return payload.messages.singleOrNull()?.clientMessageId == id && held.connectionGeneration == generation
+}
+
+private fun TurnLease.matchesPlacementScope(scope: AppServerRuntimeScope): Boolean {
+    if (agentId != scope.agentId || conversationId != scope.conversationId) return false
+    return conversationId != IdFormats.DEFAULT_CONVERSATION_ID
+}
+
+private fun TurnLease.awaitingFirstRun(): Boolean = runId == null && lastTerminal == null
+
+private fun TurnLease.isLiveSender(): Boolean {
+    if (phase != TurnLeasePhase.Streaming || ownerJob?.isActive != true) return false
+    return releaseReason == null
 }
 
 internal fun TurnCommand.toInputCommand(

@@ -1,9 +1,11 @@
 package com.letta.mobile.data.node.core.runtime
 
+import com.letta.mobile.core.ffi.MemberStatus
 import com.letta.mobile.core.ffi.NodeClass
 import com.letta.mobile.data.controller.DefaultAppServerController
 import com.letta.mobile.data.controller.node.iroh.FileIrohSecretKeyStore
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.NodeComposition
 import com.letta.mobile.data.node.core.BakenCoreNative
 import com.letta.mobile.data.node.core.CoreNodeActivation
 import com.letta.mobile.data.node.core.CoreNodeActivationConfig
@@ -12,21 +14,31 @@ import com.letta.mobile.data.node.core.CorePlacementGate
 import com.letta.mobile.data.node.core.EngineTurnLedger
 import com.letta.mobile.data.node.core.PlatformSignals
 import com.letta.mobile.data.node.core.TurnLedgerRegistry
+import com.letta.mobile.data.node.core.UniffiCoreNode
+import com.letta.mobile.data.node.core.forCoreEndpoint
+import com.letta.mobile.data.node.core.parsePeerAddress
+import com.letta.mobile.data.node.core.toShareText
 import com.letta.mobile.data.node.placement.AgentPlacementGate
 import com.letta.mobile.data.node.placement.InputAdmission
 import com.letta.mobile.data.node.placement.refusalFields
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardOpenOption.CREATE_NEW
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /**
- * One opted-in, always-on host with its own persistent key and a loopback core. Both the peer
+ * One opted-in, always-on host with a persistent key and a loopback core by default. Both the peer
  * endpoint and its controller use [placement]. The host starts serving only after [start] returns.
  */
 class AlwaysOnCore internal constructor(
     private val activation: CoreNodeActivation,
     private val turns: TurnLedgerRegistry,
+    private val network: HeadlessCoreNetwork? = null,
 ) {
     /** Bind the owned App Server and its turn registry to the packaged native library. */
     constructor(
@@ -35,20 +47,31 @@ class AlwaysOnCore internal constructor(
         directory: File,
         library: File,
         signals: PlatformSignals,
-    ) : this(
-        CoreNodeActivation(
-            scope,
-            FileIrohSecretKeyStore(directory.resolve("iroh-core.key").path),
-            CoreNodeActivationConfig(
-                directory,
-                BakenCoreNative(
-                    CoreNodeSpec(NodeClass.ALWAYS_ON, "headless", 1u, signals, bindings.create()),
-                ) { library.takeIf(File::isFile) },
-                "BakenAlwaysOnCore",
-            ),
-        ),
+    ) : this(scope, bindings, HostLaunch(directory, library, signals, null))
+
+    /** With [network], keep the Kotlin endpoint online under its original key and derive a separate core key. */
+    constructor(
+        scope: CoroutineScope,
+        bindings: CoreNodeRuntimeBindings,
+        directory: File,
+        library: File,
+        signals: PlatformSignals,
+        network: HeadlessCoreNetwork?,
+    ) : this(scope, bindings, HostLaunch(directory, library, signals, network))
+
+    private constructor(scope: CoroutineScope, bindings: CoreNodeRuntimeBindings, launch: HostLaunch) : this(
+        launch.activation(scope, bindings),
         requireNotNull(bindings.turns as? TurnLedgerRegistry) { "Host requires a live turn registry" },
+        launch.network,
     )
+
+    /** Only an explicitly networked host exposes placement controls to authenticated administrators. */
+    fun installControls(composition: NodeComposition) {
+        if (network != null) composition.runningCore = { activation.node.value }
+    }
+
+    /** The verified, live core address for operators. Loopback diagnostics publish nothing. */
+    suspend fun peerText(): String? = if (network == null) null else checkNotNull(activation.node.value).address().toShareText()
 
     private var ledger: AutoCloseable? = null
     private val gate = CorePlacementGate { activation.node.value }
@@ -58,6 +81,42 @@ class AlwaysOnCore internal constructor(
         val node = activation.node.value
         val decision = gate.admission(agent)
         if (node != null && node === activation.node.value && node.isRunning) decision else InputAdmission.Unavailable
+    }
+
+    /**
+     * Maintain a direct session with an active co-member. A local operator can request a new
+     * receipt with the live identity, effective grants and the core's actual move parity string.
+     */
+    suspend fun connectMember(peerText: String, receipt: File?) {
+        val config = checkNotNull(network)
+        val node = checkNotNull(activation.node.value)
+        val self = node.address().nodeId
+        val peer = parsePeerAddress(peerText)
+        require(peer.nodeId != self)
+        if (config.directOnly && peer.relay != null) {
+            require(peer.direct.isNotEmpty()) { "Direct-only mode needs an address for this relay peer" }
+            peer.relay = null
+        }
+        val view = node.membership()
+        val active = view.members.filter { it.status == MemberStatus.ACTIVE }
+        require(active.any { it.nodeId == peer.nodeId }) { "Core peer is not an active member" }
+        node.connect(peer)
+        if (receipt != null) {
+            val parity = (node as UniffiCoreNode).runtimeParity()
+            val status = buildJsonObject {
+                put("node_id", self)
+                put("constellation", view.constellation)
+                put("parity", parity)
+                put("active", buildJsonObject {
+                    active.forEach { member ->
+                        putJsonArray(member.nodeId) {
+                            member.capabilities.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) }
+                        }
+                    }
+                })
+            }
+            Files.writeString(receipt.toPath(), status.toString(), CREATE_NEW)
+        }
     }
 
     /** Attach the exact engine serving peer requests before starting the core. */
@@ -85,4 +144,30 @@ class AlwaysOnCore internal constructor(
     private companion object {
         const val START_TIMEOUT_MS = 30_000L
     }
+}
+
+/** Files, signals and optional network settings for one owned host. */
+private class HostLaunch(
+    private val directory: File,
+    private val library: File,
+    private val signals: PlatformSignals,
+    val network: HeadlessCoreNetwork?,
+) {
+    fun activation(scope: CoroutineScope, bindings: CoreNodeRuntimeBindings) =
+        CoreNodeActivation(
+            scope,
+            network?.let { FileIrohSecretKeyStore(it.endpointKey.path).forCoreEndpoint(true) }
+                ?: FileIrohSecretKeyStore(directory.resolve("iroh-core.key").path),
+            CoreNodeActivationConfig(
+                directory,
+                BakenCoreNative(
+                    CoreNodeSpec(NodeClass.ALWAYS_ON, "headless", 1u, signals, bindings.create()),
+                    bindAddress = network?.bind ?: "127.0.0.1:0",
+                    locateLibrary = { library.takeIf(File::isFile) },
+                    relays = if (network?.directOnly == true) listOf("none") else emptyList(),
+                    bootstrap = network?.membership,
+                ),
+                "BakenAlwaysOnCore",
+            ),
+        )
 }

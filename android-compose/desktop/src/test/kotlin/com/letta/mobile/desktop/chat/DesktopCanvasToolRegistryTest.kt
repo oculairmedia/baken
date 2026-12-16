@@ -3,12 +3,53 @@ package com.letta.mobile.desktop.chat
 import com.letta.mobile.data.canvas.CanvasSessionRegistry
 import com.letta.mobile.data.canvas.CanvasToolContract
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutTool
+import com.letta.mobile.data.controller.extras.CustomIrohMessagingTool
+import com.letta.mobile.data.controller.extras.ExternalToolResult
+import com.letta.mobile.data.controller.extras.IrohCliPaths
+import com.letta.mobile.data.controller.extras.IrohCliRunner
+import com.letta.mobile.data.controller.extras.IrohCliSendResult
+import com.letta.mobile.data.node.host.AgentMessagingBinding
 import kotlin.test.Test
+import kotlin.test.assertIs
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** One owner for canvas_* on a runtime: the Iroh host there, the desktop against a direct App Server (letta-mobile-aknkw.4). */
 class DesktopCanvasToolRegistryTest {
+    @Test
+    fun embeddedNodeNeverSendsAsAnUnverifiedAgent() = runTest {
+        val calls = mutableListOf<List<String>>()
+        val runner = object : IrohCliRunner {
+            override suspend fun send(
+                binary: String,
+                fromAgentId: String,
+                toAgentId: String,
+                body: String,
+                paths: IrohCliPaths,
+            ): IrohCliSendResult {
+                calls += listOf(binary, fromAgentId, toAgentId, body)
+                return IrohCliSendResult.Delivered("msg-test")
+            }
+        }
+        val sessions = CanvasSessionRegistry()
+        val binding = AgentMessagingBinding("", runner)
+        val local = desktopEmbeddedTools(sessions, binding)
+        val tool = CustomIrohMessagingTool.TOOL_NAME
+        val input = buildJsonObject {
+            put("operation", "send")
+            put("to", "agent-target")
+            put("body", "hello")
+        }
+        assertIs<ExternalToolResult.Error>(local.invoke(tool, input))
+        assertIs<ExternalToolResult.Error>(local.invoke(tool, input, agentId = "agent-source"))
+        assertTrue(calls.isEmpty())
+        assertTrue(desktopCanvasToolRegistry(true, sessions, messaging = binding).listAdvertisedTools().isEmpty())
+        assertEquals(ownTools, desktopEmbeddedTools(sessions, null).listAdvertisedTools().map { it.name }.toSet())
+    }
+
     /** Every tool the desktop itself answers against a direct App Server: canvas_* and the shell layout tool. */
     private val ownTools = CanvasToolContract.all.map { it.name }.toSet() + ShellLayoutTool.NAME
 
