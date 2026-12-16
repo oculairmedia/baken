@@ -12,12 +12,7 @@ import com.letta.mobile.data.controller.node.iroh.LateBoundConversationRows
 import com.letta.mobile.data.controller.node.iroh.PendingApprovalsPublisher
 import com.letta.mobile.data.controller.node.iroh.PermissionModePublisher
 import com.letta.mobile.data.controller.node.iroh.SubagentRegistryPublisher
-import com.letta.mobile.data.controller.node.iroh.IrohPairingService
 import com.letta.mobile.data.controller.node.iroh.feed.FeedJournalStore
-import com.letta.mobile.data.controller.node.iroh.join.HostJoinProtocol
-import com.letta.mobile.data.controller.node.iroh.join.IrohJoinDialer
-import com.letta.mobile.data.controller.node.iroh.join.JoinAdminHandlers
-import com.letta.mobile.data.controller.node.iroh.join.PendingJoins
 import com.letta.mobile.data.controller.node.iroh.feed.FeedPusher
 import com.letta.mobile.data.controller.node.iroh.feed.FeedRoutes
 import com.letta.mobile.data.controller.node.iroh.pins.AgentPinsPublisher
@@ -26,14 +21,11 @@ import com.letta.mobile.data.controller.node.iroh.servicecredentials.ServiceCred
 import com.letta.mobile.data.controller.node.iroh.shellstate.ShellStatePublisher
 import com.letta.mobile.data.controller.node.iroh.shellstate.ShellStateRoutes
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceEndpointRoutes
-import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.VoiceV2Routes
-import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.VoiceLiveRoutes
 import com.letta.mobile.data.node.carrier.InProcessNodeCarrier
 import com.letta.mobile.data.node.carrier.NodeAddress
 import com.letta.mobile.data.node.carrier.NodePeerAcceptor
 import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.data.node.info.NodeFacts
-import com.letta.mobile.data.pairing.join.JoinNodeId
 import com.letta.mobile.data.runtime.TurnIdentityLedger
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
 import com.letta.mobile.data.transport.appserver.AppServerEndpoint
@@ -78,11 +70,6 @@ class NodeComposition(
         FeedJournalStore(config.hostStateDirectory.toPath().resolve("conversation-feed"))
     }
 
-    private val liveVoice = System.getenv("LETTA_VOICE_LIVE_URL")?.takeIf { url ->
-        val uri = runCatching { java.net.URI(url) }.getOrNull()
-        uri?.scheme == "wss" && uri.host != null || uri?.scheme == "ws" && uri.host in setOf("localhost", "127.0.0.1", "[::1]")
-    }?.let { VoiceLiveRoutes(it, scope) }
-
     private val connector = NodeAppServerConnector(ports, config.requestTimeoutMs, scope)
 
     /** The node's Iroh endpoint with every protocol handler in [parts]; the host creates (binds) it. */
@@ -93,8 +80,7 @@ class NodeComposition(
         appServerLinks = ::serveIrohCarrierLink,
         pairingService = parts.pairingService,
         canvasRelay = parts.canvasRelay,
-        // A node that pairs devices may also sign browsers in, which needs the join ALPN to dial them.
-        protocolHandlers = parts.protocolHandlers + listOfNotNull(HostJoinProtocol.takeIf { parts.pairingService != null }, liveVoice),
+        protocolHandlers = parts.protocolHandlers,
         turnIdentity = turnIdentity,
         turnJournal = feedJournal,
     )
@@ -119,13 +105,6 @@ class NodeComposition(
             SubagentRegistryPublisher(scope, source).also { subagentPublisher = it }
         }.build()
         extras.hostRoutes.forEach { it.register(router) }
-        // Voice v2 (settings, wake catalog, active device) beside the v1 voice state; its device registry hears the
-        // endpoint's connections end and pushes each standing change to its peer.
-        VoiceV2Routes.forHost(
-            config.hostStateDirectory.toPath(), scope, endpoint::pushToPeer,
-            endpoint::addConnectionClosedListener, connection.client, liveVoice,
-        ).register(router)
-        extras.pairingService?.let { pairing -> JoinAdminHandlers.register(router, browserJoins(endpoint, pairing)) }
         connection.client?.let(endpoint::attachToolsetStatuses)
         endpoint.attachPermissionModePublisher(publishers.permissionModes)
         endpoint.adminRpcRouter.copyHandlersFrom(router)
@@ -143,28 +122,10 @@ class NodeComposition(
         ports.log.info("local_backend_store: " + (config.admin.localBackendDir ?: "UNSET (block.list/agent.context fail closed)"))
     }
 
-    /** Browser sign-ins approved from a paired device, dialled from [endpoint]'s own identity. */
-    private fun browserJoins(endpoint: IrohNodeEndpoint, pairing: IrohPairingService) = PendingJoins(
-        dialer = IrohJoinDialer(endpoint::connect),
-        pairing = pairing,
-        hostId = { checkNotNull(JoinNodeId.parse(endpoint.nodeIdHex())) { "host endpoint has no node id" } },
-        scope = scope,
-    )
-
     /** Starts the host's tools socket over [connection]'s client, then accepts peers on [endpoint]. */
     suspend fun start(endpoint: IrohNodeEndpoint, connection: NodeAppServerConnection) {
         ports.toolsSocket.start(scope, connection.client)
         endpoint.start(connection.controller)
-    }
-
-    /**
-     * Starts a node only this process reaches: the host's tools socket and [endpoint]'s turn host over [connection],
-     * without binding or accepting on Iroh. The shell in this process then attaches through [inProcessCarrier]; the
-     * node serves it the same router, turns and feed an Iroh peer gets.
-     */
-    suspend fun startLocal(endpoint: IrohNodeEndpoint, connection: NodeAppServerConnection) {
-        ports.toolsSocket.start(scope, connection.client)
-        endpoint.startTurnHost(connection.controller)
     }
 
     /**

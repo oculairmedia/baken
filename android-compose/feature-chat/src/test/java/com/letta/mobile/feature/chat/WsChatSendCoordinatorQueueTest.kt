@@ -91,7 +91,7 @@ class WsChatSendCoordinatorQueueTest {
         rig.coordinator.send("two").join()
 
         rig.activeConversation = "conv-a"
-        assertTrue(rig.coordinator.cancel() != null)
+        assertTrue(rig.coordinator.cancel())
         advanceUntilIdle()
 
         verify(exactly = 1) { rig.bridge.cancel("conv-a") }
@@ -104,12 +104,12 @@ class WsChatSendCoordinatorQueueTest {
     fun `a rejected stop leaves the queue running into the next turn`() = runTest {
         val rig = QueueRig(
             this,
-            BridgeScript(sendResults = listOf(false, true), cancelResult = null),
+            BridgeScript(sendResults = listOf(false, true), cancelResult = false),
             activeConversation = "conv-a",
         )
         rig.coordinator.send("one").join()
 
-        assertEquals(null, rig.coordinator.cancel())
+        assertEquals(false, rig.coordinator.cancel())
         advanceUntilIdle()
         assertEquals(false, rig.queueOf("conv-a")?.paused)
 
@@ -141,8 +141,7 @@ class WsChatSendCoordinatorQueueTest {
     /** How the fake bridge answers: send acceptance in order, and whether a Stop is accepted. */
     private data class BridgeScript(
         val sendResults: List<Boolean>,
-        val cancelResult: com.letta.mobile.data.transport.api.TurnStopOutcome? =
-            com.letta.mobile.data.transport.api.TurnStopOutcome.Stopped,
+        val cancelResult: Boolean = true,
     )
 
     /** One coordinator over a scripted bridge whose turn stays live until [finishTurn]. */
@@ -215,7 +214,7 @@ class WsChatSendCoordinatorQueueTest {
             every { isConnected() } returns true
             coEvery { awaitConnected() } returns WsConnectionState.Connected(a2uiEnabled = false, catalog = null)
             every { send(any(), any(), any(), any(), any(), any()) } returnsMany script.sendResults
-            every { cancel(any()) } answers { script.cancelResult?.let { kotlinx.coroutines.CompletableDeferred(it) } }
+            every { cancel(any()) } returns script.cancelResult
             every { hasActiveChatTurn(any()) } answers { busy() }
         }
 

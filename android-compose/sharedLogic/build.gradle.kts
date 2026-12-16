@@ -18,9 +18,6 @@ plugins {
     id("org.jetbrains.kotlinx.kover")
     // The `brand` extension: the product name from branding/brand.properties.
     id("com.letta.mobile.brand")
-    // Consumer keep rules for the native bindings (Iroh, the Rust core, Automerge, JNA) from
-    // build-logic's NativeBindingSurface: native-bindings.pro.
-    id("com.letta.mobile.native-bindings")
     // Kotzilla plugin intentionally NOT applied here. The plugin generates
     // code into commonMain that pulls in JVM/Android-only SDK classes
     // (`io.kotzilla.sdk.*`), which breaks Kotlin/Native (hostNative) test
@@ -28,7 +25,7 @@ plugins {
     // plugin per-platform instead:
     //   - :app (Android) — gated by -Pkotzilla=true, applies kotzilla.json
     //     from this module's source set
-    //   - :desktop (JVM) — gated by -Pkotzilla=true, uses the same kotzilla.json
+    //   - :desktop (JVM) — applied unconditionally, uses the same kotzilla.json
     // The shared `KotzillaKmpMonitoring` wrapper lives in this module's
     // jvmMain (JVM-only reflection) and is callable from both.
 }
@@ -47,25 +44,11 @@ detekt {
     parallel = true
 }
 
-// The Rust core's combined library (core-ffi, ffi-release profile). When it is built, the tests that
-// cross the bridge find it through JNA; everywhere else (CI's Kotlin jobs) they skip themselves.
-val bakenCoreLibraryDir: File? = (providers.gradleProperty("bakenCoreLibraryDir").orNull?.let(::file)
-    ?: rootDir.resolve("../core/target/ffi-release"))
-    .takeIf { dir -> listOf("baken_core.dll", "libbaken_core.so", "libbaken_core.dylib").any { dir.resolve(it).isFile } }
-
 // Forward the opt-in flag for live Iroh suites that need the public relay or address lookup.
 // The loopback suites bind with relays disabled and run by default; a suite that must reach
 // the internet is skipped (via JUnit Assume) unless this is "true".
 tasks.withType<Test>().configureEach {
-    // Kotest (jvm + android host tests) runs on the JUnit Platform. The kotlin.test tests run on
-    // the Jupiter engine (kotlin-test-junit5 is inferred) and the few JUnit 4 tests on the Vintage
-    // engine, side by side with the Kotest specs. See testing/contract/ContractSpec.kt.
-    useJUnitPlatform()
     System.getProperty("runIrohLiveE2E")?.let { systemProperty("runIrohLiveE2E", it) }
-    bakenCoreLibraryDir?.let { dir ->
-        systemProperty("bakenCore.libraryDir", dir.absolutePath)
-        systemProperty("jna.library.path", dir.absolutePath)
-    }
     // A planted host secret (letta-mobile-cdgpr.10): PluginTrustTest asserts a plugin process
     // never inherits it. Fake value; nothing reads it but that test.
     environment("LETTA_TOKEN", "letta-trust-test-planted-host-token")
@@ -131,7 +114,6 @@ kotlin {
                 // duplicated per platform (letta-mobile-mqzkc).
                 api(libs.ktor.client.core)
                 api(libs.ktor.client.websockets)
-                api(libs.okio)
                 // letta-mobile-o4ygk.4: the canonical timeline presentation pages its settled rows
                 // in commonMain so :sharedUI can render it on wasm. paging-common is KMP (android,
                 // jvm, wasmJs, linux/mingw/macos-arm64 native).
@@ -144,13 +126,7 @@ kotlin {
         // Compose UI moved to :sharedUI in Phase 3b.
         val jvmAndAndroid by creating {
             dependsOn(commonMain.get())
-            // The Rust core's UniFFI bindings, generated from the core-ffi library and committed
-            // (docs/reference/contracts/ffi/ffi-v1.md). They compile against JNA here; at run time
-            // JNA comes with the Iroh artifacts below (the jar on the JVM, the AAR with its native
-            // dispatch library on Android), so it is never packaged twice.
-            kotlin.srcDir("src/jvmAndAndroid/generated/uniffi")
             dependencies {
-                compileOnly(libs.jna)
                 // Former :core:domain contracts (IMessageRepository,
                 // IAllConversationsRepository) live in this source set because they
                 // expose java.time.Instant. paging-common comes from commonMain.
@@ -162,23 +138,11 @@ kotlin {
                 implementation(libs.ktor.client.cio)
                 // Peer-owned notebook documents persist locally on both JVM and Android.
                 implementation(libs.automerge)
-                // The platform's own speech recogniser (Android, Windows, macOS) behind the
-                // LocalSpeechRecognizer port; Linux has none and reports it unavailable.
-                implementation(libs.nucleus.speech.recognition)
             }
         }
 
         val jvmAndAndroidTest by creating {
             dependsOn(commonTest.get())
-            dependencies {
-                // The JUnit Platform engines for the jvm and android host test tasks: Kotest
-                // (the contract specs), Jupiter (kotlin.test) and Vintage (the JUnit 4 tests).
-                implementation(libs.kotest.runner.junit5)
-                implementation(libs.junit4)
-                runtimeOnly(libs.junit.jupiter.engine)
-                runtimeOnly(libs.junit.vintage.engine)
-                runtimeOnly(libs.junit.platform.launcher)
-            }
         }
 
         getByName("androidMain") {
@@ -187,7 +151,6 @@ kotlin {
                 // Iroh AAR: brings the JVM iroh classes transitively + the
                 // Android-only IrohAndroid class (JNI entry point).
                 implementation(libs.iroh.android)
-                implementation(libs.onnxruntime.android)
                 // The Java automerge artifact has no Android .so files; its matching
                 // native libraries ship separately in the upstream Android AAR.
                 implementation("org.automerge:androidnative:0.0.9")
@@ -209,11 +172,6 @@ kotlin {
                 // PNG rendering (QrRenderer.kt) needs ZXing javase — jvmMain only.
                 implementation(libs.zxing.javase)
                 api(libs.ktor.websockets)
-                // JvmHttpClients: the operating system's trust store and proxy for every JVM Ktor
-                // client. The adapter is built against a newer Ktor; ours stays the one in use.
-                implementation(libs.nucleus.native.http.ktor.get().let { "${it.module}:${it.version}" }) { exclude(group = "io.ktor") }
-                implementation(libs.nucleus.native.ssl)
-                implementation(libs.nucleus.native.proxy)
             }
         }
 
@@ -233,14 +191,6 @@ kotlin {
         commonTest {
             dependencies {
                 implementation(kotlin("test"))
-                // Kotest for reusable contract specs (testing/contract/). The engine, assertions and
-                // property testing are multiplatform, so specs compile for every target; they RUN on
-                // jvm and android host tests only (the JUnit Platform runner above). wasmJs and
-                // native would need the io.kotest Gradle plugin + KSP, which replaces the kotlin.test
-                // entry point those targets use for the existing tests.
-                implementation(libs.kotest.framework.engine)
-                implementation(libs.kotest.assertions.core)
-                implementation(libs.kotest.property)
                 implementation(libs.turbine)
                 implementation(libs.kotlinx.coroutines.test)
                 implementation(libs.kotlinx.serialization.json)

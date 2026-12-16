@@ -60,7 +60,7 @@ assert_not_contains "$formal_workflow" gradlew
 
 # Exercise the advisory wrapper's expected-failure allowlist independently.
 fixture="$TMP/formal-fixture"
-mkdir -p "$fixture/scripts/ci" "$fixture/tools/timeline-identity" "$fixture/tools/subagent-lifecycle"   "$fixture/tools/mascot-gaze"
+mkdir -p "$fixture/scripts/ci" "$fixture/tools/timeline-identity" "$fixture/tools/subagent-lifecycle"
 cp "$SOURCE_ROOT/scripts/ci/check-formal-models.sh" "$fixture/scripts/ci/"
 cat > "$fixture/tools/timeline-identity/check.sh" <<'SH'
 #!/usr/bin/env bash
@@ -79,12 +79,6 @@ cat > "$fixture/tools/subagent-lifecycle/check.sh" <<'SH'
 #!/usr/bin/env bash
 exit "${FORMAL_FAKE_SUBAGENT_STATUS:-0}"
 SH
-cat > "$fixture/tools/mascot-gaze/check.sh" <<'SH'
-#!/usr/bin/env bash
-mkdir -p "$OUT"
-echo 'No error has been found.' > "$OUT/gaze.log"
-exit "${FORMAL_FAKE_GAZE_STATUS:-0}"
-SH
 chmod +x "$fixture/tools/"*/check.sh
 bash "$fixture/scripts/ci/check-formal-models.sh" > "$TMP/tlc/advisory"
 rc=0
@@ -93,9 +87,6 @@ assert_eq "$rc" 1
 rc=0
 FORMAL_FAKE_SUBAGENT_STATUS=2 bash "$fixture/scripts/ci/check-formal-models.sh" > "$TMP/tlc/advisory-subagent" 2>&1 || rc=$?
 assert_eq "$rc" 2
-rc=0
-FORMAL_FAKE_GAZE_STATUS=3 bash "$fixture/scripts/ci/check-formal-models.sh" > "$TMP/tlc/advisory-gaze" 2>&1 || rc=$?
-assert_eq "$rc" 3
 
 # AGP 9 may omit detekt's Android variant tasks. The aggregate must scan
 # every source set instead of reverting Android modules to the plugin defaults.
@@ -261,9 +252,10 @@ assert_contains "$shared_ui_job" "if: steps.jvm_ui_scope.outputs.tasks != ''"
 assert_contains "$shared_ui_job" 'changed-gradle-modules.sh --all --group jvm-ui'
 assert_contains "$shared_ui_job" 'changed-gradle-modules.sh --group jvm-ui "$base"'
 assert_contains "$shared_ui_job" 'Shared UI + desktop JVM tests: skipped on this PR.'
-# The desktop suite pulls the Rust Mermaid renderer through processResources; its cargo state is cached.
-assert_contains "$shared_ui_job" 'android-compose/native/mermaid_renderer/target'
-assert_contains "$shared_ui_job" "hashFiles('android-compose/native/mermaid_renderer/Cargo.lock'"
+# The desktop suite pulls the Rust pen bridge (native/tablet_input) and the
+# Mermaid renderer through processResources; their cargo state is cached.
+assert_contains "$shared_ui_job" 'android-compose/native/tablet_input/target'
+assert_contains "$shared_ui_job" "hashFiles('android-compose/native/tablet_input/Cargo.lock'"
 # The reports moved with the suites: the sharedUI upload must not be in test-workload.
 assert_contains "$shared_ui_job" 'Upload sharedUI JVM test reports'
 assert_contains "$shared_ui_job" 'sharedui-jvmtest-reports-${{ github.run_id }}'
@@ -1155,12 +1147,6 @@ cp "$SOURCE_ROOT/scripts/ci/check-kdoc-hygiene.py" "$repo/scripts/ci/"
 cp "$SOURCE_ROOT/scripts/ci/check-kmp-common-leaks.py" "$repo/scripts/ci/"
 cp "$SOURCE_ROOT/scripts/ci/check-api-package-coverage.py" "$repo/scripts/ci/"
 cp "$SOURCE_ROOT/scripts/ci/api-dump-mirror-check.sh" "$repo/scripts/ci/"
-# Isolate path selection from the unrelated fixture's lack of production baselines.
-# Dedicated generator/parity tests exercise the real checkers separately.
-mkdir -p "$repo/scripts/docs" "$repo/scripts/appserver"
-printf 'print("parity fixture check")\n' >"$repo/scripts/ci/parity_gates.py"
-printf 'print("docs fixture check")\n' >"$repo/scripts/docs/documentation-index.py"
-printf 'console.log("protocol fixture check")\n' >"$repo/scripts/appserver/generate-protocol-reference.mjs"
 mkdir -p "$repo/scripts/codescene" "$repo/.githooks"
 cp "$SOURCE_ROOT/scripts/codescene/cs-delta.sh" "$repo/scripts/codescene/"
 cp "$SOURCE_ROOT/.githooks/pre-push" "$repo/.githooks/"
@@ -1285,63 +1271,6 @@ if out="$(run_pre_push "$pkg_sha" "$base")"; then
 fi
 assert_contains "$out" 'missing # Package com.example.other'
 assert_contains "$out" 'API package coverage failed'
-
-# Generated checks are selected independently for their actual inputs and output.
-assert_not_contains "$out" '[pre-push] parity: clean.'
-for spec in \
-  'docs/guide.md|docs-index' \
-  'docs/reference/current-app-server-protocol.md|docs-index protocol-reference' \
-  'scripts/docs/documentation-index.py|docs-index' \
-  'scripts/appserver/generate-protocol-reference.mjs|protocol-reference' \
-  'scripts/ci/parity/parity-contracts.txt|parity' \
-  'scripts/ci/parity_gates.py|parity' \
-  'scripts/ci/kotlin_source_scan.py|parity' \
-  'android-compose/sharedLogic/src/commonMain/kotlin/Contract.kt|parity' \
-  'android-compose/web/src/wasmJsMain/kotlin/Binding.kt|parity' \
-  'android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json|protocol-reference' \
-  'android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json|protocol-reference' \
-  'android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json|protocol-reference'; do
-  path="${spec%%|*}"
-  expected="${spec#*|}"
-  git -C "$repo" checkout -q -B selection "$base"
-  mkdir -p "$(dirname "$repo/$path")"
-  printf '\n' >>"$repo/$path"
-  git -C "$repo" add . && git -C "$repo" commit -qm "selection $path"
-  out="$(run_pre_push "$(git -C "$repo" rev-parse HEAD)" "$base")" || fail "selection failed for $path: $out"
-  for key in parity docs-index protocol-reference; do
-    if [[ " $expected " == *" $key "* ]]; then
-      assert_contains "$out" "[pre-push] $key: clean."
-    else
-      assert_not_contains "$out" "[pre-push] $key: clean."
-    fi
-  done
-done
-
-# Each selected checker fails closed and provides its actionable repair command.
-for spec in \
-  'scripts/ci/parity_gates.py|python3 scripts/ci/parity_gates.py --print-actual' \
-  'scripts/docs/documentation-index.py|python3 scripts/docs/documentation-index.py --write' \
-  'scripts/appserver/generate-protocol-reference.mjs|node scripts/appserver/generate-protocol-reference.mjs --write'; do
-  path="${spec%%|*}"
-  fix="${spec#*|}"
-  git -C "$repo" checkout -q -B failing-check "$base"
-  case "$path" in
-    *.py) printf 'import sys\nsys.exit(1)\n' >"$repo/$path" ;;
-    *.mjs) printf 'process.exit(1);\n' >"$repo/$path" ;;
-  esac
-  git -C "$repo" add . && git -C "$repo" commit -qm "failing $path"
-  if out="$(run_pre_push "$(git -C "$repo" rev-parse HEAD)" "$base")"; then
-    fail "pre-push allowed failure from $path"
-  fi
-  assert_contains "$out" "$fix"
-done
-
-# Unknown remote commits conservatively select all checks; deletes select none.
-git -C "$repo" checkout -q -B unknown-base "$base"
-out="$(run_pre_push "$(git -C "$repo" rev-parse HEAD)" 1111111111111111111111111111111111111111)" || fail "unknown base: $out"
-for key in parity docs-index protocol-reference; do
-  assert_contains "$out" "[pre-push] $key: clean."
-done
 
 # Delete-only pushes exit before any check, as before.
 out="$(run_pre_push "$zero_sha" "$base")" || fail "pre-push rejected a delete-only push: $out"

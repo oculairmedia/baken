@@ -195,9 +195,8 @@ fun MascotSeat(
     // The box's own width: a layer scale outside it shows in [bounds] but not here.
     var layoutWidth by remember { mutableFloatStateOf(0f) }
     val seatKey = key?.takeIf { presence != SeatPresence.NoMascot }
-    val inTransit = LocalMascotSeatInTransit.current
-    LaunchedEffect(transport, seatKey, bounds, layoutWidth, overscale, identity, live, inTransit) {
-        transport.publishSeat(seatKey, bounds) { MascotSeatInfo(it, overscale, identity, handlers, layoutWidth, live, inTransit) }
+    LaunchedEffect(transport, seatKey, bounds, layoutWidth, overscale, identity, live) {
+        transport.publishSeat(seatKey, bounds) { MascotSeatInfo(it, overscale, identity, handlers, layoutWidth, live) }
     }
     Box(
         modifier = modifier.requiredSize(size).onGloballyPositioned {

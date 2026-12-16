@@ -1,6 +1,5 @@
 package com.letta.mobile.data.transport.appserver
 
-import com.letta.mobile.data.model.AgentId
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -553,22 +552,6 @@ sealed interface AppServerCommand {
         @SerialName("request_id") val requestId: String,
         @SerialName("process_id") val processId: String,
         val runtime: AppServerRuntimeScope? = null,
-    ) : AppServerCommand
-
-    /**
-     * Stops a dispatched subagent's background task (`subagent_stop`): the child the parent
-     * [runtime] owns that runs as [agentId]. The App Server answers `subagent_stop_response`,
-     * refusing (`success: false`) an agent id this parent does not own.
-     */
-    @Serializable
-    @SerialName("subagent_stop")
-    data class SubagentStop(
-        /** Correlates the `subagent_stop_response`. */
-        @SerialName("request_id") val requestId: String,
-        /** The parent runtime that dispatched the child. */
-        val runtime: AppServerRuntimeScope,
-        /** The child agent whose background task to stop. */
-        @SerialName("agent_id") val agentId: AgentId,
     ) : AppServerCommand
 
     /**

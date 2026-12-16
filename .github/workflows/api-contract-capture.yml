@@ -74,6 +74,7 @@ jobs:
           name: api-capture-${{ runner.os }}-${{ github.sha }}
           path: |
             android-compose/**/build/kotlin/abi/**
+            android-compose/**/build/api-contract/**
             android-compose/build/api-capture/**
           if-no-files-found: error
           retention-days: 7

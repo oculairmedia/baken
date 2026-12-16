@@ -9,12 +9,7 @@ import com.letta.mobile.data.repository.api.IAgentRepository
 import com.letta.mobile.ui.pairing.AgentChoice
 import com.letta.mobile.ui.pairing.InstallAndPairBindings
 import com.letta.mobile.ui.pairing.composition.installAndPairBindings
-import com.letta.mobile.data.pairing.join.machine.JoinApproval
-import com.letta.mobile.data.pairing.join.machine.PhoneApproveState
-import com.letta.mobile.ui.pairing.ApproveJoinActions
-import com.letta.mobile.ui.pairing.approveJoinActions
 import com.letta.mobile.ui.pairing.pairingScanActions
-import kotlinx.coroutines.flow.MutableStateFlow
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,34 +27,25 @@ class PairingViewModel @Inject constructor(
     private val ports: AndroidPairingPorts,
     agentRepository: IAgentRepository,
 ) : ViewModel() {
-    private val composition = PairingComposition(ports)
-    private val flow = composition.joinFlow()
+    private val flow = PairingComposition(ports).joinFlow()
 
     val state: StateFlow<PairingState> = flow.state
-
-    /** Signing a browser in from this phone, when it is connected to a host. */
-    private val approval: JoinApproval? = composition.adminRpc?.let(composition::joinApproval)
-
-    /** The browser sign-in being approved; null when none. */
-    val approving: StateFlow<PhoneApproveState?> = approval?.state ?: MutableStateFlow(null)
-
-    fun approveActions(): ApproveJoinActions? = approval?.let { approveJoinActions(it, viewModelScope) }
 
     /** The roster an invite may be limited to. */
     val agents: StateFlow<List<AgentChoice>> = agentRepository.agents
         .map { list -> list.map { AgentChoice(it.id.value, it.name) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
-    fun actions(onOpenChat: () -> Unit) = pairingScanActions(flow, viewModelScope, approval, onOpenChat)
+    fun actions(onOpenChat: () -> Unit) = pairingScanActions(flow, viewModelScope, onOpenChat)
 
-    /** A link opened from outside the app: a pairing link is held at the trust prompt; a browser's sign-in code is approved. */
+    /** A link opened from outside the app: parsed, then held at the trust prompt. */
     fun submit(raw: String) {
-        actions {}.onSubmit(raw)
+        flow.submit(raw)
     }
 
     /** The Settings install-and-pair card; [onOpenChat] after a successful pairing. */
     fun installAndPair(context: Context, agents: List<AgentChoice>, onOpenChat: () -> Unit): InstallAndPairBindings =
-        installAndPairBindings(ports, AndroidPairingShell(agents, onOpenChat, AndroidPairingShell.linkSharer(context, viewModelScope)))
+        installAndPairBindings(ports, AndroidPairingShell(context, agents, onOpenChat))
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

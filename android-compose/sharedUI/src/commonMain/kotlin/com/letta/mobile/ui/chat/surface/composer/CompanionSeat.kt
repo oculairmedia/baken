@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import com.letta.mobile.avatar.core.body.MascotEntrance
 import com.letta.mobile.avatar.core.body.MascotBodyTune
-import com.letta.mobile.ui.mascot.LocalMascotTransport
 import com.letta.mobile.ui.mascot.MascotSeat
 import com.letta.mobile.ui.mascot.MascotStage
 import com.letta.mobile.ui.mascot.mascotAvailable
@@ -42,7 +41,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 
 /*
- * The chat page declares the agent's [MascotStage.COMPOSER_COMPANION] seat
+ * letta-mobile-bglj6.1: the chat page declares the agent's [MascotStage.COMPOSER_COMPANION] seat
  * exactly ONCE, and moves it.
  *
  * The transport keys seats by agent and stage, so two seats for the same stage overwrite each
@@ -54,10 +53,8 @@ import kotlinx.coroutines.flow.filter
  *
  * Now the places the companion can stand (the open panel's badge, the minimised dock's spot, the
  * page composer's slot) only report where they are, and one seat drawn over the page follows
- * them: between the docked and the page layer by the morph's progress. When the docked spot
- * changes hands at rest (the dock folding to its bar, or opening again) the seat goes straight to
- * the new spot and the character is handed off there ([MascotTransport.handOff]): a short exit
- * where it stood, a quick entrance where it now stands, no travel between them.
+ * them: between the docked and the page layer by the morph's progress, and from one docked spot
+ * to the other with a short glide when the dock folds.
  */
 
 /** Which layer of the page an anchor belongs to. */
@@ -154,12 +151,10 @@ internal fun CompanionSeatOverlay(
     onDockDrag: ((dxDp: Float, dyDp: Float) -> Unit)? = null,
 ) {
     if (agentId == null || !mascotAvailable(agentId) || !anchors.anchored) return
-    val glide = rememberMorphGlide()
+    val glide = rememberDockedGlide()
     val animate = !LocalReducedMotion.current
-    val transport = LocalMascotTransport.current
     val placement = remember(anchors, glide) { SeatPlacement(anchors, glide) }
     placement.animate = animate
-    placement.handOff = { from -> transport.handOff(agentId, from) }
     // Where the seat answers nothing (over the Touch chat head) the character must not take what
     // lands on it: with no transport layer the seat draws the live mascot itself, and its
     // renderer's pointer filter, though it consumes nothing, is a hit that ends the page's hit test
@@ -183,7 +178,7 @@ internal fun CompanionSeatOverlay(
                 layout(placeable.width, placeable.height) {
                     val rect = placement.rect(pageWeight())
                     // The seat keeps its one size and is scaled to the anchor's (the badge's is
-                    // smaller): the renderer is never resized while the seat moves between them.
+                    // smaller): the renderer is never resized while the seat glides between them.
                     val scale = if (placeable.width > 0 && rect.width > 0f) rect.width / placeable.width else 1f
                     // Where the page hides its companion (Touch, at rest) it fades and sinks away.
                     // Gone, it is still placed, at no size: an unplaced seat would leave its last
@@ -221,22 +216,17 @@ internal fun CompanionSeatOverlay(
 
 /** Resolves the seat's rect from the anchors; keeps the last one for the frames between anchors. */
 @Stable
-private class SeatPlacement(private val anchors: CompanionSeatAnchors, private val glide: MorphGlide) {
+private class SeatPlacement(private val anchors: CompanionSeatAnchors, private val glide: DockedGlide) {
     /** The overlay's top-left in the window; anchors are reported in window coordinates. */
     var origin: Offset by mutableStateOf(Offset.Zero)
     var animate: Boolean = true
-
-    /** Hands the character off from where the seat stood (window px) when the docked spot changes hands at rest. */
-    var handOff: (Rect) -> Unit = {}
     private var last: Rect? = null
 
     fun rect(pageWeight: Float): Rect {
-        val weight = pageWeight.coerceIn(0f, 1f)
+        val docked = anchors.docked?.let { glide.shown(it, last, animate) }
         val page = anchors.page?.rect
-        val duringMorph = page != null && weight > 0f
-        val docked = anchors.docked?.let { glide.shown(it, last, animate, duringMorph, handOff) }
         val next = when {
-            docked != null && page != null -> lerp(docked, page, weight)
+            docked != null && page != null -> lerp(docked, page, pageWeight.coerceIn(0f, 1f))
             else -> docked ?: page ?: last ?: Rect.Zero
         }
         last = next
@@ -245,51 +235,34 @@ private class SeatPlacement(private val anchors: CompanionSeatAnchors, private v
 }
 
 /**
- * The docked spot changing hands. At rest (the dock folding to its bar, or opening again) the seat
- * goes straight to the new spot and the character is handed off (`handOff`). Only
- * while the chat is moving to or from canvas mode does the docked end glide from where the seat
- * stood: the panel coming back on the way to the canvas is a new spot, and the morph's move to it
- * is the canvas-mode move, kept exactly as it was. It holds still from the moment the change is
- * seen until the glide starts, so no frame shows it at the far end.
+ * When the docked anchor changes hands (the open panel's badge, or the minimised dock's place above the
+ * bar), the seat glides from where it stood instead of jumping. It holds still from the moment
+ * the change is seen until the glide starts, so no frame shows it at the far end.
  */
 @Stable
-private class MorphGlide {
+private class DockedGlide {
     val progress = Animatable(1f)
     var from: Rect = Rect.Zero
 
     /** A glide is due; [progress] has not been reset for it yet. */
     var pending: Boolean = false
 
-    /** A glide is running; a change of hands at rest ends it. */
-    var gliding: Boolean = false
-
-    /** Bumped for every glide; the effect runs the latest. */
-    var glides: Int by mutableIntStateOf(0)
+    /** Bumped for every change of hands; the effect starts a glide for each. */
+    var handoffs: Int by mutableIntStateOf(0)
     private var owner: CompanionAnchorOwner? = null
 
-    /**
-     * Where the docked end stands now for [anchor]. [last] is where the seat stood, [animate] is
-     * off under reduced motion (the seat then just jumps), and [duringMorph] says whether a change
-     * of hands is part of the chat's move to or from canvas mode.
-     */
-    fun shown(anchor: CompanionSeatAnchors.Anchor, last: Rect?, animate: Boolean, duringMorph: Boolean, handOff: (Rect) -> Unit): Rect {
+    fun shown(anchor: CompanionSeatAnchors.Anchor, last: Rect?, animate: Boolean): Rect {
         val previous = owner
         owner = anchor.owner
-        if (animate && changedHands(previous, anchor.owner) && last != null) {
-            if (duringMorph) {
-                from = last
-                pending = true
-                gliding = true
-                glides++
-            } else {
-                pending = false
-                gliding = false
-                handOff(last)
-            }
+        val handedOver = animate && changedHands(previous, anchor.owner)
+        if (handedOver && last != null) {
+            from = last
+            pending = true
+            handoffs++
         }
         if (pending) return from
         val t = progress.value
-        return if (!gliding || t >= 1f) anchor.rect else lerp(from, anchor.rect, t)
+        return if (t >= 1f) anchor.rect else lerp(from, anchor.rect, t)
     }
 
     /** The anchor moved from one owner to another (not merely appeared). */
@@ -299,15 +272,15 @@ private class MorphGlide {
 }
 
 @Composable
-private fun rememberMorphGlide(): MorphGlide {
-    val glide = remember { MorphGlide() }
+private fun rememberDockedGlide(): DockedGlide {
+    val glide = remember { DockedGlide() }
     LaunchedEffect(glide) {
-        snapshotFlow { glide.glides }.filter { it > 0 }.collectLatest {
+        snapshotFlow { glide.handoffs }.filter { it > 0 }.collectLatest {
             glide.progress.snapTo(0f)
             glide.pending = false
-            // The body's travel spring, as the canvas-mode move has always used.
+            // The body's travel spring (letta-mobile-te3n1.3): the same one overshoot and settle
+            // as a hop between seats, so every move of the character has one feel.
             glide.progress.animateTo(1f, spring(dampingRatio = GLIDE_TUNE.travelDamping, stiffness = GLIDE_TUNE.travelStiffness))
-            glide.gliding = false
         }
     }
     return glide

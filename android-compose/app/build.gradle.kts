@@ -23,18 +23,18 @@ plugins {
     // The `brand` extension: launcher label and icons from branding/brand.properties.
     id("com.letta.mobile.brand")
     id("com.letta.mobile.robolectric-deps")
-    // -Pkotzilla=true only: Kotzilla runtime SDK without its compiler plugin (see KotzillaPlugin).
-    id("com.letta.mobile.kotzilla")
 }
 
 // Kotzilla observability — debug builds only, gated via Gradle property.
-// Applied conditionally so the SDK is not present in release APKs at all (no ContentProvider, no
-// startup overhead). The convention plugin (build-logic/.../kotzilla) applies the Kotzilla plugin
-// with -Pkotzilla=true and keeps its Compose compiler plugin off the Kotlin 2.5 compilation.
+// Applied conditionally after the plugins{} block so the SDK is not present
+// in release APKs at all (no ContentProvider, no startup overhead).
 //
 // Enable with: ./gradlew :app:assembleRootDebug -Pkotzilla=true
 // Disable with: omit the property (default — release builds stay clean).
 val kotzillaEnabled = providers.gradleProperty("kotzilla").orNull == "true"
+if (kotzillaEnabled) {
+    apply(plugin = "io.kotzilla.kotzilla-plugin")
+}
 
 kover {
     currentProject {
@@ -159,42 +159,6 @@ fun computeVersionCode(versionName: String): Int {
     return (major * 10_000 + minor * 100 + patch).coerceAtLeast(1)
 }
 
-// The Rust core (libbaken_core.so per ABI). The source is cargo-ndk's `-o` tree, -PbakenCoreJniLibs=<dir> or
-// core/target/jniLibs; only libbaken_core.so is taken from it (cargo-ndk also copies unrelated dylib artifacts
-// there). Debug builds take it when it is there (BakenCoreSliceActivity) and are unchanged without it. Release
-// builds must carry the arm64-v8a library (verifyBakenCoreJniLibs) unless -PallowMissingBakenCore=true.
-val bakenCoreJniLibsSource: File = providers.gradleProperty("bakenCoreJniLibs").orNull?.let(::file)
-    ?: rootDir.resolve("../core/target/jniLibs")
-val bakenCoreStagedJniLibs = layout.buildDirectory.dir("bakenCoreJniLibs")
-val allowMissingBakenCore = providers.gradleProperty("allowMissingBakenCore").orNull.toBoolean()
-val stageBakenCoreJniLibs = tasks.register<Sync>("stageBakenCoreJniLibs") {
-    from(bakenCoreJniLibsSource) { include("*/libbaken_core.so") }
-    into(bakenCoreStagedJniLibs)
-}
-val verifyBakenCoreJniLibs = tasks.register("verifyBakenCoreJniLibs") {
-    dependsOn(stageBakenCoreJniLibs)
-    val required = bakenCoreStagedJniLibs.map { it.file("arm64-v8a/libbaken_core.so") }
-    val source = bakenCoreJniLibsSource
-    val allowMissing = allowMissingBakenCore
-    doLast {
-        if (allowMissing) return@doLast
-        check(required.get().asFile.isFile) {
-            "No arm64-v8a/libbaken_core.so in $source: this release APK would ship without the Rust core. " +
-                "Build it from core/ with `cargo ndk --platform 26 -t arm64-v8a -o <dir> build -p core-ffi --lib " +
-                "--profile ffi-release` and pass -PbakenCoreJniLibs=<dir>, or -PallowMissingBakenCore=true " +
-                "for a local build that does not need it."
-        }
-    }
-}
-tasks.configureEach {
-    if (name.startsWith("merge") && (name.contains("Debug") || name.contains("Release")) &&
-        (name.endsWith("JniLibFolders") || name.endsWith("NativeLibs"))
-    ) {
-        dependsOn(stageBakenCoreJniLibs)
-        if (name.contains("Release")) dependsOn(verifyBakenCoreJniLibs)
-    }
-}
-
 val computedVersionName = computeVersionName().get() ?: "0.0.0-dev"
 val computedVersionCode = computeVersionCode(computedVersionName)
 
@@ -236,9 +200,7 @@ android {
     // Play identity freeze (letta-mobile-h0b1h.1): store package is Meridian.
     // Kotlin source packages remain com.letta.mobile; R/BuildConfig follow this namespace.
     namespace = "ca.oculair.meridian"
-    compileSdk {
-        version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() }
-    }
+    compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
         applicationId = "ca.oculair.meridian"
@@ -417,13 +379,6 @@ android {
             // is required by every build variant that exposes Iroh transport;
             // it must not be coupled to the unrelated embedded LettaCode native flag.
             jniLibs.directories.add(file("src/rootDebug/jniLibs").absolutePath)
-        }
-        // The Rust core, optional in debug and required in release: see stageBakenCoreJniLibs.
-        getByName("debug") {
-            jniLibs.directories.add(bakenCoreStagedJniLibs.get().asFile.absolutePath)
-        }
-        getByName("release") {
-            jniLibs.directories.add(bakenCoreStagedJniLibs.get().asFile.absolutePath)
         }
         // The `benchmark` buildType (macrobenchmark target) uses the same
         // no-op DebugPerformanceMonitor as release so benchmarks measure

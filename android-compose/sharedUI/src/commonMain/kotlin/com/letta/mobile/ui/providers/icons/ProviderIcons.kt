@@ -9,14 +9,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
  *
  * The logos are trademarks of their owners, shown nominatively to identify each provider.
  */
-enum class ProviderBrand(internal val tokens: Set<String>, private val load: () -> BrandLogo) {
+enum class ProviderBrand(internal val tokens: Set<String>, private val load: () -> ImageVector) {
     AZURE(setOf("azure"), { AzureLogo }),
     VERTEX(setOf("vertex", "vertexai"), { VertexAiLogo }),
     BEDROCK(setOf("bedrock", "amazon", "aws"), { BedrockLogo }),
     GITHUB_COPILOT(setOf("copilot", "githubcopilot"), { GitHubCopilotLogo }),
     CLOUDFLARE(setOf("cloudflare"), { CloudflareLogo }),
     VERCEL(setOf("vercel"), { VercelLogo }),
-    OPENCODE(setOf("opencode"), { OpenCodeLogo }),
     OPENROUTER(setOf("openrouter"), { OpenRouterLogo }),
     OPENAI(setOf("openai", "chatgpt", "codex"), { OpenAiLogo }),
     ANTHROPIC(setOf("anthropic", "claude"), { AnthropicLogo }),
@@ -41,16 +40,11 @@ enum class ProviderBrand(internal val tokens: Set<String>, private val load: () 
     MOONSHOT(setOf("moonshot", "moonshotai"), { MoonshotLogo }),
     QWEN(setOf("qwen", "dashscope", "bailian", "alibaba"), { QwenLogo }),
     MINIMAX(setOf("minimax"), { MiniMaxLogo }),
-    ANT_LING(setOf("ling", "antling", "bailing"), { LingLogo }),
-    XIAOMI(setOf("xiaomi", "mimo"), { XiaomiLogo }),
-    TYPESAFE(setOf("typesafe", "typesafeai"), { TypeSafeLogo }),
+    ANT_LING(setOf("ling", "antling", "bailing"), { AntGroupLogo }),
     ;
 
     /** The monochrome logo, tinted by whoever draws it. */
-    val logo: ImageVector get() = load().vector
-
-    /** The logo's source paths, which the geometry test parses. */
-    internal val source: BrandLogo get() = load()
+    val logo: ImageVector get() = load()
 }
 
 /**
@@ -58,8 +52,9 @@ enum class ProviderBrand(internal val tokens: Set<String>, private val load: () 
  * separators ignored) against [ProviderBrand.tokens]: a short token must be a whole segment of the id
  * (`xai`, `hf`), a longer one may sit inside it (`fireworks-ai`, `mistralai`).
  *
- * Documented fallback: anything else — generic endpoints (`openai-compatible`, `vllm`, `sglang`) or a
- * self-named alias — returns null, and [ProviderIcon] draws the provider's glyph or initial instead.
+ * Documented fallback: anything else — generic endpoints (`openai-compatible`, `vllm`, `sglang`),
+ * brands without a lobe logo here (`opencode`, `xiaomi`) or a self-named alias — returns null, and
+ * [ProviderIcon] draws the provider's initial instead.
  */
 object ProviderIcons {
     private val separators = Regex("[-_./()\\s]+")

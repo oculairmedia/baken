@@ -170,8 +170,6 @@ class TimelineSubagentViewSessions(
     private val route: (SubagentView) -> SubagentTimelineRoute?,
 ) : SubagentViewSessions {
     override fun open(view: SubagentView, scope: CoroutineScope): SubagentViewSession? {
-        // An external coding agent has no Letta conversation to read; its pane shows the host's status.
-        val conversation = view.conversationId ?: return null
         val resolved = route(view) ?: return null
         val loop = TimelineSyncLoop(
             messageApi = resolved.transport,
@@ -183,7 +181,7 @@ class TimelineSubagentViewSessions(
         val target = TimelineChatTarget(
             agentId = view.agentId.value,
             agentName = view.title ?: view.shortAgentId,
-            conversationId = conversation.value,
+            conversationId = view.conversationId.value,
         )
         return SubagentViewSession(TimelineChatSessionPort(TimelineSyncLoopSession(loop), target, scope), loop::close)
     }

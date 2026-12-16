@@ -3,6 +3,7 @@ package com.letta.mobile.ui.devfixtures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -159,7 +160,7 @@ fun PhoneSceneSurface(
                 presentation = presentation,
                 onIntent = onIntent,
                 host = host,
-                platform = ChatSurfacePlatform(showKeyboardHints = false),
+                platform = ChatSurfacePlatform(showKeyboardHints = false, voiceInput = { _ -> MicStandIn() }),
                 canvas = if (scene.withCanvas) {
                     { _ -> CanvasWorkspace(showTitle = false, layout = CanvasLayout.COMPACT) }
                 } else {
@@ -171,3 +172,11 @@ fun PhoneSceneSurface(
         }
     }
 }
+
+/** The platform's hold-to-dictate mic, as Android draws it: a primary-container disc. */
+@Composable
+fun MicStandIn() {
+    Box(Modifier.fillMaxSize(MIC_FILL).background(MaterialTheme.colorScheme.primaryContainer, CircleShape))
+}
+
+private const val MIC_FILL = 0.9f

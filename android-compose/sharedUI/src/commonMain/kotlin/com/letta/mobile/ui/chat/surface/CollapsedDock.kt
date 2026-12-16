@@ -86,7 +86,7 @@ import com.letta.mobile.ui.chat.render.ChatUiState
 import com.letta.mobile.ui.chat.render.rememberSmoothedStreamingText
 import com.letta.mobile.ui.chat.surface.ambient.ChatAmbient
 import com.letta.mobile.ui.components.disclosure.LettaUnfoldButton
-import com.letta.mobile.ui.input.movePointerIcon
+import com.letta.mobile.ui.components.movePointerIcon
 import com.letta.mobile.ui.markdown.LocalSharedRichMarkdownRenderer
 import com.letta.mobile.ui.markdown.MarkdownPaint
 import com.letta.mobile.ui.markdown.SharedMarkdownText
@@ -346,8 +346,8 @@ private fun CollapsedMascot(seat: CollapsedSeat) {
             .testTag(DOCK_COLLAPSED_MASCOT_TAG),
         contentAlignment = Alignment.Center,
     ) {
-        // On the chat page the page's one companion seat stands here (handed off from the open
-        // panel's badge as the dock folds); this spot only tells it where.
+        // On the chat page the page's one companion seat stands here (it glides over from the
+        // open panel's badge as the dock folds); this spot only tells it where.
         val anchors = LocalCompanionSeatAnchors.current
         if (anchors != null && mascotAvailable(content.agentId)) {
             if (seat.seated) CompanionSeatAnchor(anchors, size = size)

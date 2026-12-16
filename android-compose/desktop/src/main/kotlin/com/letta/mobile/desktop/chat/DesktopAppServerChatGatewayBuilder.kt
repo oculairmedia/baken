@@ -22,7 +22,6 @@ import com.letta.mobile.data.runtime.permissionGovernedTurnStackSpec
 import com.letta.mobile.data.runtime.AgentDefaultsRepository
 import com.letta.mobile.data.runtime.PermissionModeRegistry
 import com.letta.mobile.data.runtime.PermissionModeSettings
-import com.letta.mobile.data.transport.appserver.AgentTaskResolver
 import com.letta.mobile.data.transport.appserver.AppServerReadinessExpectation
 import com.letta.mobile.data.transport.api.AppServerClientChannel
 import com.letta.mobile.data.transport.appserver.AppServerClient
@@ -36,7 +35,7 @@ import com.letta.mobile.desktop.runtime.DesktopRuntimeLaunchPreference
 import com.letta.mobile.desktop.security.DesktopIrohIdentity
 import com.letta.mobile.desktop.runtime.DesktopLocalAppServerClientRegistry
 import com.letta.mobile.data.transport.iroh.IrohChannelTransport
-import com.letta.mobile.data.transport.iroh.irohAuth
+import com.letta.mobile.data.transport.iroh.IrohFrameCodec
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,8 +78,6 @@ class DesktopAppServerChatGatewayBuilder(
     permissionModeSettings: PermissionModeSettings? = null,
     /** letta-mobile-k5nbq.9: per-agent default cwd carried on a new conversation's `runtime_start`. */
     private val agentDefaults: AgentDefaultsRepository? = null,
-    /** Resolves an agent-task row's child agent for its stop; see [DesktopAppServerChatGateway]. */
-    private val agentTaskResolver: AgentTaskResolver? = null,
     /**
      * letta-mobile-by4vm.56: where an iroh:// session's generations come from, given the address,
      * the access token and the session's client scope. Tests substitute generations that need no
@@ -203,16 +200,16 @@ class DesktopAppServerChatGatewayBuilder(
                 ),
             )
             session = opened
-            // A directly dialled App Server (developer-only) also serves the session's agents, memory and workspace pages.
-            if (!spec.isIroh) leases += DesktopLocalAppServerClientRegistry.shared.install(opened.client)
+            if (spec.local) leases += DesktopLocalAppServerClientRegistry.shared.install(opened.client)
+            if (!spec.isIroh) leases += DesktopLocalAppServerClientRegistry.direct.install(opened.client)
             startStreamIntegrity(router, opened.client, clientScope)
             // lgns8.22.3: one inbound collector per desktop gateway.
             val turnEngine = router.attachTurnStack(
                 opened.client,
                 controllerScope,
                 desktopTurnStackSpec(toolRegistry, spec.permissionModes).copy(agentDefaults = agentDefaults),
-            ).also { engine = it }
-            if (spec.local) leases += DesktopLocalAppServerClientRegistry.turns.install(turnEngine)
+            )
+            engine = turnEngine
             return DesktopAppServerChatGateway(
                 turnEngine = turnEngine,
                 client = opened.client,
@@ -224,10 +221,7 @@ class DesktopAppServerChatGatewayBuilder(
                     leases.forEach { it.close() }
                     clientScope.cancel()
                 },
-            ).apply {
-                deviceStatuses = AppServerClientChannel(opened.client, clientScope).deviceStatuses
-                agentTaskResolver = this@DesktopAppServerChatGatewayBuilder.agentTaskResolver
-            }
+            ).apply { deviceStatuses = AppServerClientChannel(opened.client, clientScope).deviceStatuses }
         } catch (error: Throwable) {
             router.detach()
             leases.forEach { it.close() }
@@ -357,7 +351,14 @@ internal suspend fun authenticateDesktopIrohAppServer(
     accessToken: String?,
     requestIdFactory: () -> String = { "desktop-auth-${UUID.randomUUID()}" },
 ) {
-    val auth = client.irohAuth(accessToken, requestIdFactory)
+    val token = accessToken?.trim().orEmpty()
+    val auth = client.auth(
+        AppServerCommand.Auth(
+            requestId = requestIdFactory(),
+            token = token,
+            capabilities = listOf(IrohFrameCodec.FRAME_PART_CAPABILITY),
+        ),
+    )
     if (!auth.success) {
         throw DesktopIrohAuthRefusedException("Desktop iroh App Server auth failed: ${auth.error ?: "unknown error"}")
     }

@@ -109,8 +109,7 @@ pub struct Evaluation {
     pub placement: Option<Placement>,
     /// Whether the placement row changed.
     pub placement_changed: bool,
-    /// Every divergence relative to the canonical line, each with the `divergence` entry that
-    /// records it on the line, if any.
+    /// Every divergence relative to the canonical line.
     pub divergences: Vec<Divergence>,
     /// Divergences recorded for the first time, or whose tail grew.
     pub changed_divergences: Vec<DivergenceInputs>,
@@ -299,37 +298,21 @@ impl<'j, J: ClaimJudge + ?Sized> AgentLog<'j, J> {
             .entry(&parent.hash)?
             .filter(|e| e.seq == parent.seq && e.log_id == self.log_id)
             .ok_or_else(|| LogError::ClaimRejected("unknown parent".into()))?;
-        let parent_payload = load_payload(store, &parent_entry)?;
-        if claim_needs_missing_seal_term(&parent_entry, open, parent_payload.as_ref()) {
-            return Err(LogError::ClaimRejected("missing seal payload".into()));
-        }
-        // A claim over a seal (other than the move the seal names) goes above the sealed-to epoch,
-        // so a late open by the seal's target is a divergent tail rather than a tie on `n`.
-        let sealed_to = match &parent_payload {
-            Some(Payload::EpochSeal(seal)) if open.reason != Reason::Move => {
-                seal.next_epoch.map_or(0, |next| next.n)
-            }
-            _ => 0,
-        };
         let max_n = store
             .max_n_seen(&self.log_id)?
             .unwrap_or(0)
-            .max(parent_entry.epoch.n)
-            .max(sealed_to);
-        // A seal naming the last epoch leaves no room above it; reject instead of overflowing.
-        let n = max_n
-            .checked_add(1)
-            .ok_or_else(|| LogError::ClaimRejected("no epoch above the sealed-to epoch".into()))?;
+            .max(parent_entry.epoch.n);
         let epoch = Epoch {
-            n,
+            n: max_n + 1,
             claimant: key.node_id(),
         };
-        if epoch.n > parent_entry.epoch.n.saturating_add(EPOCH_N_MAX_STEP) {
+        if epoch.n > parent_entry.epoch.n + EPOCH_N_MAX_STEP {
             return Err(LogError::ClaimRejected("epoch step too large".into()));
         }
         let payload = Payload::EpochOpen(open.clone());
         let bytes = payload.encode();
         let entry = self.sign(key, epoch, parent, kind::EPOCH_OPEN, 0, &bytes, ts_ms)?;
+        let parent_payload = load_payload(store, &parent_entry)?;
         let context = ClaimContext {
             log_id: self.log_id,
             open: &entry,
@@ -535,10 +518,7 @@ impl<'j, J: ClaimJudge + ?Sized> AgentLog<'j, J> {
             return Ok(Received::Stored { simple: false });
         }
         let segment = self.refresh_segment(store, &stored)?;
-        // A seal moves the placement, and a divergence entry records a divergence: both need
-        // the evaluation.
         let simple = header.kind != kind::EPOCH_SEAL
-            && header.kind != kind::DIVERGENCE
             && segment.is_some_and(|s| s.head_hash == entry.hash())
             && store.entries_at(&self.log_id, header.seq)?.len() == 1
             && store
@@ -785,7 +765,6 @@ impl<'j, J: ClaimJudge + ?Sized> AgentLog<'j, J> {
         let Some(agent_id) = agent_id else {
             return Ok(Vec::new());
         };
-        let recorded = recorded_on_line(store, line)?;
         let mut off: BTreeMap<EntryHash, StoredEntry> = BTreeMap::new();
         for epoch in epochs {
             for entry in store.segment_entries(&self.log_id, epoch, 0, usize::MAX)? {
@@ -876,7 +855,6 @@ impl<'j, J: ClaimJudge + ?Sized> AgentLog<'j, J> {
                             inputs,
                             tail_head: tail_head(&tail),
                             tail: tail.iter().map(|(_, h)| *h).collect(),
-                            recorded_entry: recorded.get(&id).copied(),
                         },
                     );
                 }
@@ -946,37 +924,19 @@ impl<'j, J: ClaimJudge + ?Sized> AgentLog<'j, J> {
                 store.put_segment(row)?;
             }
         }
-        let seq_on_line: BTreeMap<EntryHash, u64> = analysis
-            .line
-            .iter()
-            .map(|e| (e.entry_hash, e.seq))
-            .collect();
         for divergence in &analysis.divergences {
             let id = divergence.inputs.id();
             let existing = store.divergence(&id)?;
-            let recorded_entry = latest_recording(
-                &seq_on_line,
-                divergence.recorded_entry,
-                existing.as_ref().and_then(|r| r.recorded_entry),
-            );
             let record = DivergenceRecord {
                 id,
                 log_id: self.log_id,
                 losing_epoch: divergence.inputs.stranded_epoch,
                 fork_seq: divergence.inputs.fork.seq,
                 tail_head_seq: divergence.tail_head.seq,
-                recorded_entry,
+                recorded_entry: existing.as_ref().and_then(|r| r.recorded_entry),
             };
-            if existing.as_ref() == Some(&record) {
-                continue;
-            }
-            store.put_divergence(&record)?;
-            let detected_changed = existing.as_ref().is_none_or(|r| {
-                r.losing_epoch != record.losing_epoch
-                    || r.fork_seq != record.fork_seq
-                    || r.tail_head_seq != record.tail_head_seq
-            });
-            if detected_changed {
+            if existing.as_ref() != Some(&record) {
+                store.put_divergence(&record)?;
                 evaluation
                     .changed_divergences
                     .push(divergence.inputs.clone());
@@ -1002,17 +962,6 @@ impl<'j, J: ClaimJudge + ?Sized> AgentLog<'j, J> {
     }
 }
 
-/// log-v1 R-52: a claim over a seal (other than the move the seal names) needs the sealed-to
-/// epoch, which only the seal's payload carries; without it the epoch cannot be allocated.
-fn claim_needs_missing_seal_term(
-    parent: &StoredEntry,
-    open: &EpochOpen,
-    parent_payload: Option<&Payload>,
-) -> bool {
-    let over_a_seal = parent.kind == kind::EPOCH_SEAL && open.reason != Reason::Move;
-    over_a_seal && parent_payload.is_none()
-}
-
 fn canonical_open<S: LogStore + ?Sized>(
     store: &S,
     segments: &[Segment],
@@ -1025,40 +974,6 @@ fn canonical_open<S: LogStore + ?Sized>(
         .transpose()?
         .flatten()
         .ok_or_else(|| StoreError::Corrupt("canonical epoch_open missing".into()).into())
-}
-
-/// The `divergence` entries on the canonical line, by the id they record. A later one (a
-/// re-record after the tail grew) replaces an earlier one; an entry whose payload is not held is
-/// skipped.
-/// The recording entry to keep for a divergence: whichever candidate sits later on the canonical
-/// line. `found` is the newest recording whose payload is held here; `stored` is the one the
-/// divergence record already names. The line comes from every holder, so a replica learns a
-/// recording from whichever holder wrote it, and a stored recording stays while its entry is on
-/// the line even if its payload is not held here, unless a later one has been found.
-fn latest_recording(
-    seq_on_line: &BTreeMap<EntryHash, u64>,
-    found: Option<EntryHash>,
-    stored: Option<EntryHash>,
-) -> Option<EntryHash> {
-    [found, stored]
-        .into_iter()
-        .flatten()
-        .filter_map(|hash| seq_on_line.get(&hash).map(|seq| (*seq, hash)))
-        .max()
-        .map(|(_, hash)| hash)
-}
-
-fn recorded_on_line<S: LogStore + ?Sized>(
-    store: &S,
-    line: &[StoredEntry],
-) -> Result<BTreeMap<core_store::DivergenceId, EntryHash>, LogError> {
-    let mut recorded = BTreeMap::new();
-    for entry in line.iter().filter(|e| e.kind == kind::DIVERGENCE) {
-        if let Some(Payload::Divergence(payload)) = load_payload(store, entry)? {
-            recorded.insert(payload.divergence_id, entry.entry_hash);
-        }
-    }
-    Ok(recorded)
 }
 
 /// The `epoch_open` of a segment row (the lowest hash if a claimant opened one epoch twice).

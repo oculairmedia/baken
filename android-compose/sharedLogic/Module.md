@@ -19,22 +19,6 @@ facilities. Android, host-native and wasmJs actuals implement their declared sea
 appearing here does not mean its native runtime is available on every target. These package
 overviews describe responsibilities, not deployment health or remote-server capabilities.
 
-# Package com.letta.mobile.data.controller.node.iroh.join
-
-Host-side Iroh browser-join transport, pending requests and administrative approval handlers.
-
-# Package com.letta.mobile.data.hash
-
-Portable SHA-256 hashing used by shared protocol implementations across the supported client platforms.
-
-# Package com.letta.mobile.data.pairing.join
-
-Browser-join request, channel and wire contracts, including comparison-code derivation for paired devices.
-
-# Package com.letta.mobile.data.pairing.join.machine
-
-Browser and approving-device state machines for the explicit browser-join flow.
-
 # Package com.letta.mobile.appserver
 
 Host App Server command specifications and argument validation shared by the command-line entry points. Keep process launching in host bindings; construct validated arguments with `buildAppServerServeCommand` and configure them through [AppServerServeSpec](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.appserver/-app-server-serve-spec/index.html). Smoke-run scenarios live in the separate `:appserver-testkit` module.
@@ -42,10 +26,6 @@ Host App Server command specifications and argument validation shared by the com
 # Package com.letta.mobile.brand
 
 The product's display identity at runtime. `Brand` is generated at build time from `branding/brand.properties` (the `com.letta.mobile.brand` Gradle plugin), so window titles, the shell header, notifications and `DisplayNames.PRODUCT` read the product name from that one file. Nothing here is edited by hand.
-
-# Package com.letta.mobile.core.ffi
-
-The UniFFI bindings of the Rust core's combined library (`baken_core`), generated from the core-ffi crate and committed under `src/jvmAndAndroid/generated/uniffi`. Nothing here is edited by hand: regenerate it as `docs/reference/contracts/ffi/ffi-v1.md` describes, and use it only through `com.letta.mobile.data.node.core`.
 
 # Package com.letta.mobile.data.chat.layout
 
@@ -73,7 +53,7 @@ Shared image-ingress policy and attachment budgets. Platform decoders supply ima
 
 # Package com.letta.mobile.data.media
 
-Media kinds, playback limits and the one playback port shared by every platform. `MediaKind.of` classifies a parsed attachment (image, audio, video, file) from its MIME type and file extension; `MediaPlayer` is the playback port audio and video share, with a contract test suite every implementation must pass; `EngineMediaPlayer` implements it once over the narrower `MediaEngine` SPI, so a third-party engine (Nucleus media on Android, desktop and the web, bound in `sharedUI`) only translates commands and readings; `MediaPlaybackCoordinator` keeps one item playing at a time. Keep rendering in `sharedUI` and never log a source: URLs may carry tokens.
+Media kinds, playback limits and the one playback port shared by every platform. `MediaKind.of` classifies a parsed attachment (image, audio, video, file) from its MIME type and file extension; `MediaPlayer` is the playback port audio and video share, with a contract test suite every implementation must pass; `EngineMediaPlayer` implements it once over the narrower `MediaEngine` SPI, so a third-party engine (ComposeMediaPlayer on Android and the web, bound in `sharedUI`) only translates commands and readings, and `JavaSoundMediaPlayer` plays desktop audio; `MediaPlaybackCoordinator` keeps one item playing at a time. Keep rendering in `sharedUI` and never log a source: URLs may carry tokens.
 
 # Package com.letta.mobile.data.beads
 
@@ -476,8 +456,6 @@ Validation of model handles for configuration/runtime flows. Syntactic validity 
 
 # Package com.letta.mobile.data.notify
 
-Proactive result actions are shared presentation policy; requesting a reply microphone is separate from delivery and playback.
-
 Attention preferences, event gating and notification copy. Shared policy identifies events warranting attention; hosts supply operating-system notification presentation. Keep OS notification APIs outside attention policy; bind preferences through [AttentionPrefsRepository](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.notify/-attention-prefs-repository/index.html) and translate [AttentionDecision](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.notify/-attention-decision/index.html) into host effects.
 
 # Package com.letta.mobile.data.observability
@@ -507,14 +485,6 @@ The node carrier SPI and the one client stack on top of it. A carrier (`NodeCarr
 
 Per-OS bindings of a node's ports on JVM hosts: App Server process identity that survives PID reuse, the local tools endpoint's transport, and how `agent_message_send` is sent (a `meridian` subprocess on Linux, in-process on Windows). Hosts pick one set by OS and compose through [NodeHostBindings](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.node.host/-node-host-bindings/index.html), never naming a platform's implementation.
 
-# Package com.letta.mobile.data.node.attach
-
-How the shell's client stack attaches to a node over a carrier: `NodeSessionAppServerTransport` speaks the App Server protocol over an authenticated `NodeSession` (control lane, push lane, one call lane per admin_rpc), and `NodeSessionDialer` hands each session to the channel transport as one dial. A node in the shell's own process and a node over Iroh are therefore reached with the same transport, turn engine, relays, feed and pushes.
-
-# Package com.letta.mobile.data.node.embedded
-
-A node that runs inside its host's process and is reached only from it, as the desktop's node is. `EmbeddedNodeHost` is a carrier for one in-process address: it starts a node composition over a leased App Server on the first dial, in generations, and a restart loses every link so attached shells redial the next one. It binds no Iroh endpoint.
-
 # Package com.letta.mobile.data.node.carrier.iroh
 
 The Iroh node carrier. `IrohNodeCarrier` dials a node over QUIC with the stream layout and frame codec nodes already serve (first bi-stream control, second push, every later one an admin_rpc call lane; `frame_part` chunking stays inside the carrier), and `serveIrohNodePeer` serves one accepted Iroh connection to a `NodePeerAcceptor` as the node end of the link. Application close codes and reasons cross unchanged; a connection lost without one is `LOST`.
@@ -522,10 +492,6 @@ The Iroh node carrier. `IrohNodeCarrier` dials a node over QUIC with the stream 
 # Package com.letta.mobile.data.node.info
 
 What a node tells a peer about itself and how a peer judges the answer: the `node.info` wire shape (identity, protocol and store format versions, runtime patch set), the service that assembles it from host facts, the handshake that asks for it, and the compatibility rule that turns the answer into a verdict with named reasons. Hosts supply facts through ports; nothing here reads a platform.
-
-# Package com.letta.mobile.data.node.core
-
-The Rust core node (the `baken_core` combined library) behind the CoreNodeHandle interface: suspend calls, cold callbackFlow streams over the core's listener and TaskHandle streams, and the Kotlin sides of the core's two foreign traits, a RuntimeHost over LocalAppServerHost and PlatformHooks over the node key store and the platform's foreground and network signals. The host's quiesce and abort_turn answer from the App Server turns in flight (TrackedRuntimeTurnControl over the AppServerTurnLedger each turn engine exposes, gathered in a TurnLedgerRegistry). The generated UniFFI bindings live in `com.letta.mobile.core.ffi` and are used only from here. The app does not compose this node yet; each platform switches to it separately. The contract is `docs/reference/contracts/ffi/ffi-v1.md`.
 
 # Package com.letta.mobile.data.pairing
 
@@ -633,10 +599,6 @@ Local App Server launch contracts and lease-based supervision. Platform launcher
 
 Passive turn identity tracking and bounded completion history. The internal `ObservedTurnTracker` preserves newer activity when duplicate terminals arrive; transport adapters supply observed identities and round-continuation evidence. This package must not publish frames, own engine turns or perform network operations.
 
-# Package com.letta.mobile.data.runtime.settle
-
-Tracking of turns whose lease ended without a confirmed server end. The internal `UnsettledTurns` keeps each key until a confirmed abort, a later server terminal on the same key, or the end of its connection generation shows the turn is over; it is generic over the key so it depends on nothing in `data.runtime`. It holds no transport and performs no network operations.
-
 # Package com.letta.mobile.data.runtime.supervisor
 
 Pure crash/backoff policy and runtime health models. Exit decisions describe ignore/retry/intervention outcomes; process creation and termination remain host effects. Keep process creation and host UI outside crash decisions; feed [RuntimeExit](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.runtime.supervisor/-runtime-exit/index.html) and [RuntimeHealth](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.runtime.supervisor/-runtime-health/index.html) into [RuntimeCrashPolicy](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.runtime.supervisor/-runtime-crash-policy/index.html) under [RuntimeCrashPolicyConfig](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.runtime.supervisor/-runtime-crash-policy-config/index.html).
@@ -739,10 +701,6 @@ The side menu's parts as view ids: the agent rail's (Home, the agents, New) and 
 
 Skill catalog API, categorization and controller state. Available/installed entries and controllability come from active backend contracts, including explicit read-only/unavailable outcomes. Keep direct filesystem deletion outside catalog actions; provide supported backend operations through [SkillsApi](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.skills/-skills-api/index.html) to [SkillsCatalogController](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.skills/-skills-catalog-controller/index.html).
 
-# Package com.letta.mobile.data.smoke
-
-Unattended launches of a packaged build (CI smoke runs, GraalVM native-image metadata tracing). UnattendedLaunch runs, once the main window is up, the native probes, the Iroh readiness proof and the page walk the launch asks for, then quits. NativeProbeRun runs each platform's NativeProbeSet (native paths a user action reaches but no screen does) and writes the pass/fail report the smoke reads. Nothing here runs unless the launch names a report, marker or walk; the probes themselves stay in the platform modules.
-
 # Package com.letta.mobile.data.storage
 
 Key/value, secure-settings and content-addressed asset ports. Large payloads can live outside document histories; file-backed implementations are platform bindings rather than universal storage. Keep filesystem and secure-store mechanisms behind effect contracts; implement [KeyValueStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.storage/-key-value-store/index.html), [AssetStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.storage/-asset-store/index.html), [ImageBlobStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.storage/-image-blob-store/index.html) and [SecureSettingsStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.storage/-secure-settings-store/index.html) for each host.
@@ -825,21 +783,9 @@ Channel/control interfaces consumed by session, chat and repository code. Explic
 
 App Server commands/frames, correlated requests, WebSocket transport and client adapters. Generations/retry classes constrain replay; workspace/provider operations share client boundaries with chat. Keep blind retries of non-idempotent operations outside client dispatch; supply a connection through [AppServerTransport](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.appserver/-app-server-transport/index.html) and adapt it with [AppServerTransportAdapter](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.appserver/-app-server-transport-adapter/index.html).
 
-# Package com.letta.mobile.data.transport.http
-
-The JVM's Ktor client factory, JvmHttpClients: the CIO engine trusting the operating system's certificate store and, for a client bound to one server, the proxy the operating system names for it. It imports nothing of the app's, so the node, the runtime host, the CLIs and the desktop all build their clients on it without an import cycle. Android builds its clients on OkHttp and does not use it.
-
-# Package com.letta.mobile.data.transport.identity
-
-Opaque peer identities proven by transport connections. Protocol handlers receive these typed values without changing or interpreting the underlying wire identity.
-
 # Package com.letta.mobile.data.transport.iroh
 
 Iroh channel/turn transport, supervision, liveness and observer ingestion, with canvas/inter-agent adapters. Native endpoint and filesystem facilities follow platform tags; common frame contracts do not imply native Iroh availability everywhere. Keep native endpoint availability explicit per target; supply direct dialing through [DirectAppServerDialer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-direct-app-server-dialer/index.html), address persistence through [IrohAgentAddressStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-iroh-agent-address-store/index.html) and invitation verification through [InviteAuthenticator](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.iroh/-invite-authenticator/index.html).
-
-# Package com.letta.mobile.data.transport.iroh.readiness
-
-IrohReadinessProbe: proof that the Iroh stack is up in a packaged build's smoke launch (the GraalVM native image above all). It binds a relay-free endpoint, waits for the native address callback and writes `ready <endpoint id>` or `failed <reason>` to the marker file the launch names. It runs only when that marker is requested and holds no state.
 
 # Package com.letta.mobile.data.transport.teardown
 
@@ -861,10 +807,6 @@ Small platform ports for capturing and playing audio, including fixed-size PCM f
 
 Android microphone and speaker behind the voice audio ports: [AndroidAudio](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio.android/-android-audio/index.html) opens `AudioRecord` frame sources on the voice-recognition path or the communication path with echo cancellation and noise suppression attached when the device has them (reported as [CaptureEffects](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio.android/-capture-effects/index.html)), and plays clips on a streaming `AudioTrack` with assistant usage under transient, duck-allowing audio focus. It never requests a permission: capture fails with PERMISSION_REQUIRED until the app holds `RECORD_AUDIO`.
 
-# Package com.letta.mobile.data.voice.audio.android.clientstore
-
-Where an Android device keeps the wake models the host provisions: a disposable cache of models the host's catalog pins by size and SHA-256, verified before use and fetched from the host again when missing or changed. Deleting it loses nothing the person created or chose; which phrases wake which agents stays host state.
-
 # Package com.letta.mobile.data.voice.audio.desktop
 
 Desktop microphone and speaker on Java Sound behind the voice audio ports: [DesktopAudio](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.audio.desktop/-desktop-audio/index.html) opens `TargetDataLine` frame sources in exactly the engine format (or fails typed), plays WAVE and raw PCM clips on a `SourceDataLine`, resampling when the device refuses the clip's rate, and lists and polls mixers for device selection and change detection.
@@ -876,10 +818,6 @@ Device selection and recovery shared by every platform: typed device identifiers
 # Package com.letta.mobile.data.voice.audio.line
 
 The blocking line layer under the Android and desktop audio implementations: minimal microphone and speaker line interfaces that `TargetDataLine`, `AudioRecord`, `SourceDataLine` and `AudioTrack` sit behind, a capture thread that hands fixed-size frames to a bounded drop-oldest buffer and releases the line before a cancelled collection completes, and a player that decodes, resamples, paces and aborts at once on cancellation. Internal; tested with fake lines and no devices.
-
-# Package com.letta.mobile.data.voice.audio.opus
-
-Streaming Ogg/Opus codec interfaces and page framing. Android supplies a provisional MediaCodec implementation; unsupported platforms report that the codec is unavailable.
 
 # Package com.letta.mobile.data.voice.audio.pcm
 
@@ -905,33 +843,9 @@ An OpenAI-compatible speech client for `POST /v1/audio/transcriptions` (multipar
 
 The three seams of the voice loop. A [VoiceEar](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.engine/-voice-ear/index.html) owns its audio source and decides end of turn itself, so a realtime audio model can replace a speech recogniser; a [VoiceResponder](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.engine/-voice-responder/index.html) streams reply text and can delegate the rest to arrive later as a late reply; a [VoiceMouth](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.engine/-voice-mouth/index.html) speaks segments in order and stops at once for barge-in. Stops and cancels suspend until the work has actually stopped.
 
-# Package com.letta.mobile.data.voice.grant
-
-One-time spoken-update grant scoped to a task, device and headset. Pure policy: matching, single use, revocation and a stop decision on route change. It never authorizes approvals, purchases or sends.
-
 # Package com.letta.mobile.data.voice.host
 
 The client side of the voice-endpoint v1 contract, in which the host keeps one speech server setup for every device: [HostVoiceEndpoint](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host/-host-voice-endpoint/index.html) reads the shared setup, writes, clears and tests it, lists the server's models and voices, and sends transcriptions and streamed syntheses through the host. The key is write-only: [HostVoiceSetupCommand](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host/-host-voice-setup-command/index.html) can be encoded but never decoded or printed, and no status carries it. Every failure is one [HostVoiceErrorCode](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host/-host-voice-error-code/index.html) that says whether a retry may help and never echoes the speech server's reply or address. Interface and wire types only; the client over the host connection is in the host client package.
-
-# Package com.letta.mobile.data.voice.host.v2
-
-The client side of the voice-endpoint v2 contract (`voice_endpoint_v2`): host-owned voice settings (primary agent, per-agent wake phrases), the wake catalog and its model bytes, and this device's active or standby standing. [HostVoiceV2Endpoint](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2/-host-voice-v2-endpoint/index.html) is the interface the hands-free engines and the live call use. Interface and wire types only.
-
-# Package com.letta.mobile.data.voice.host.v2.base
-
-Names, limits, error codes and value types shared by every v2 message: [HostVoiceV2Wire](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-host-voice-v2-wire/index.html) holds the method names, capability and call ALPN, [CallSample](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-call-sample/index.html) counts audio positions in whole samples, never float seconds, and [HostVoiceV2ErrorCode](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.base/-host-voice-v2-error-code/index.html) is the closed set of v2-only failures.
-
-# Package com.letta.mobile.data.voice.host.client.turn
-
-The hands-free pipeline's narrow view of the host: [HostTurnLink](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.client.turn/-host-turn-link/index.html), one streamed turn and its cancellation, and the items the host sends back (accepted, transcript, decision, quick action, reply text, speech). `V2HostTurnLink` binds it to `voice.v2.turn.*` over the host connection; any other transport can stand behind it.
-
-# Package com.letta.mobile.data.voice.host.v2.turn
-
-One hands-free turn: the request bound to an agent by wake phrase or by name, the streamed frames (accepted, decision, quick action, reply text, speech), the final summary, and the [VoiceDecisionModel](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.turn/-voice-decision-model/index.html) seam (typed questions in, probabilities out) the host implements, by default with TypeSafe Jev.
-
-# Package com.letta.mobile.data.voice.host.v2.live
-
-One live session, in the shape of the OpenAI Realtime API: starting, ending and reading the state of a call, and [LiveEvent](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.live/-live-event/index.html), the one JSON event type of the dedicated stream, with Realtime's names for session, input audio buffer, response and item events and a few `voice.*` extensions. Positions are integer samples, never seconds. [LiveSession](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.live/-live-session/index.html) is what the live-session pipeline drives, and [LiveAudioLedger](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.host.v2.live/-live-audio-ledger/index.html) keeps the honest played and dropped sample counts that barge-in truncation reports.
 
 # Package com.letta.mobile.data.voice.host.client
 
@@ -941,9 +855,9 @@ The client of the voice-endpoint v1 contract over the host connection. `IrohHost
 
 Local listening for voice mode on every client: the [LocalSpeechRecognizer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.local/-local-speech-recognizer/index.html) port each platform implements over its own recogniser (no platform types in it), and the one [LocalVoiceEar](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.local/-local-voice-ear/index.html) over it that owns all the policy: words so far as partial transcripts, a final result as one utterance, restarting after silence, retrying a failing recogniser, pausing while the app speaks (unless the recogniser reports echo cancellation, when it keeps listening and speaking interrupts the reply) so the app's own speech is not transcribed, and handing over to the server ear when the recogniser is unavailable or cannot go on.
 
-# Package com.letta.mobile.data.voice.local.nucleus
+# Package com.letta.mobile.data.voice.local.android
 
-The local recognition port over Nucleus speech recognition: [NucleusLocalSpeechRecognizer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.local.nucleus/-nucleus-local-speech-recognizer/index.html) drives the platform's own recogniser (Android's `SpeechRecognizer`, Windows SAPI dictation, macOS `SFSpeechRecognizer`) and recognises one utterance per recognition, mapping Nucleus' transcripts, levels and error kinds onto the port. Linux has no recogniser and reports it unavailable; the platform runs one session at a time, and on Android a session ends when its activity pauses. Voice mode and dictation both listen through it; the speech server stays the fallback and the Server setting's ear.
+Android's binding of the local recognition port: [AndroidLocalSpeechRecognizer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.local.android/-android-local-speech-recognizer/index.html) drives `SpeechRecognizer` (on-device where the device has it, else the platform service preferring offline, partial results on) from the main thread and maps its callbacks and error codes onto the port. Voice mode and dictation both listen through it.
 
 # Package com.letta.mobile.data.voice.loop
 
@@ -952,10 +866,6 @@ The voice loop driver: idle, listening, thinking, speaking and failed, continuou
 # Package com.letta.mobile.data.voice.loop.machine
 
 The voice loop's internal transition table: a pure function from model and input to model and effects, split into control, ear, reply and mouth rules. It reads no clock, suspends nowhere and touches no engine, so every row is tested directly.
-
-# Package com.letta.mobile.data.voice.loop.machine.rules
-
-The transition rules of the voice loop's machine, by what they react to: the person's controls, the ear, the reply, the mouth, tentative turns and the follow-ups that decide whether to listen on or hand out a call. Pure, like the model they act on.
 
 # Package com.letta.mobile.data.voice.output
 
@@ -981,10 +891,6 @@ Moving this device's own speech server to the host so every device shares it: `V
 
 Voice mode's diagnostics, as `VoiceMode` events timed from the session's start: loop states, ear decisions with voiced time and levels, sends and attributions by client message id, speech requests, stops and failures by reason. They carry states, reasons, ids, counts, levels and timings only, never audio, transcript or reply text, an API key or a server address, and go to a [VoiceTelemetrySink](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.session.telemetry/-voice-telemetry-sink/index.html) the chat page hands voice mode (the app's telemetry); with none, nothing is reported.
 
-# Package com.letta.mobile.data.voice.speaker
-
-Conversational speaker-match decision: a verifier score maps to accept, uncertain or reject. The result only gates intake of a conversational reply and is not accepted by approval, purchase or send paths.
-
 # Package com.letta.mobile.data.voice.speech
 
 Turns streamed reply text into speakable sentences so speech starts before the reply is complete. Sentence ends respect abbreviations, initials, decimals and list numbers; fenced code is skipped; markdown, links, URLs and HTML are stripped; overlong text is cut at a clause break and the remainder is flushed when the reply completes. Sentences released together (a reply that arrives as a burst) are joined into fewer synthesis requests, except a reply's first segment, which always goes to speech alone.
@@ -1008,10 +914,6 @@ The wake-word stack. Engines implement [WakeWordEngine](https://oculairmedia.git
 # Package com.letta.mobile.data.voice.wake.assets
 
 Provisioning of wake-word engine model files, separate from the engines: assets are never bundled, are downloaded only after the person enables the wake word, are whitelisted, verified against a pinned size and SHA-256 and renamed into place atomically, and reach engines only as verified handles.
-
-# Package com.letta.mobile.data.voice.wake.openwakeword
-
-The host-provided openWakeWord model catalog and shared audio inference pipeline. Android runs the models through ONNX Runtime, with model bytes supplied through verified wake asset handles.
 
 # Package com.letta.mobile.data.workspace
 
@@ -1110,38 +1012,6 @@ Streamed admin_rpc: a method registered with `AdminRpcRouter.registerStreamed` w
 # Package com.letta.mobile.data.controller.node.iroh.voice
 
 The host side of the voice-endpoint v1 contract: one speech server setup shared by every paired device, and speech through the host. `VoiceEndpointRoutes.forHost` builds the `AdminRpcRoutes` a host registers on its built admin router; it registers the seven `voice.*` methods and advertises `voice_endpoint_v1`. The setup (server, model and voice names, the shared grant record per origin, the last reachability check and a revision for optimistic concurrency) lives in a JSON file; the key lives in a separate file only the host's user may read, bound to the origin it was entered for, and is write-only over the wire (status says only `has_api_key`). A write to a new origin drops the key and the grants it does not restate. The speech server is reached only through the `VoiceSpeechUpstream` seam, whose Ktor implementation refuses to send a key over plain http off loopback and maps every failure to the contract's closed codes. `voice.speech` is a streamed admin_rpc method: a format frame, then PCM audio frames of at most 64 KiB as they decode, then the final response; the client's cancel frame, its send half finishing or resetting, a failed write or a dropped connection cancel the upstream request. At most one transcription and one synthesis run per connection and four syntheses per host. Nothing here logs or reports audio, transcript or reply text, the key or the server address. The package depends on the iroh router package, never the reverse.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.core
-
-The host's v2 voice refusal: `VoiceV2Refusal` carries exactly one code of the contract's closed set (a v1 `HostVoiceErrorCode`, which keeps its meaning in v2, or a v2-only `HostVoiceV2ErrorCode`) and no text, so a route answers that wire string and nothing an upstream said, an address or a key reaches a caller or a log.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
-
-The voice-endpoint v2 methods the host serves so far. `VoiceV2Routes.forHost` registers the host-owned settings and wake catalog (`VoiceV2ConfigurationRoutes`: `voice.v2.settings.get`, `voice.v2.settings.set`, `voice.v2.wake.catalog`) and the active-device methods over one registry that hears the endpoint's connections end and pushes each standing change to its peer. It does not advertise `voice_endpoint_v2`: the contract reserves the capability for a host that serves every v2 method, and the turn, wake-asset and live methods are not registered yet.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.device
-
-The host's one active voice device, keyed by the paired peer (the endpoint id the connection authenticated, never a request parameter). `ActiveVoiceDevices` selects a peer (another active device is displaced only on an explicit takeover, which bumps a fencing epoch), releases it, and answers whether a peer is active at exactly an epoch, the fence a call or a turn checks before acting. Liveness is the connection: a peer whose connection ended stays active for the contract's device grace, then is not. `VoiceV2DeviceRoutes` serves `voice.v2.device.state`, `select` and `release`, and `PushedDeviceEvents` tells the displaced and the selected device with a `voice_v2_device` frame that never names the other device.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.settings
-
-The host-owned v2 voice settings and the wake catalog the host serves. `VoiceV2SettingsStore` keeps the primary agent and the per-agent wake assignments in `voice-v2-settings.json` beside the voice setup (one phrase per agent and one agent per phrase, only catalogued models, a new revision on every write, a stale `expected_revision` refused). `WakeCatalogSource` lists the wake models under a host directory (`catalog.json` beside the model files) and serves their bytes in slices, but only entries whose file is a plain name, exists, and matches the manifest's exact size and SHA-256 and carries a licence and a default sensitivity; file names never cross the wire.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.decision
-
-The host's decision model behind the contract's `VoiceDecisionModel` seam. `HostVoiceQuestions` are the typed questions the host asks about an utterance (addressed, needs a conversation, needs a lookup, work for the agent, closing a call), and `HostTriagePolicy` turns the answers into the contract's `VoiceDecisionOutcome` in the order of its truth table. `JevVoiceDecisionModel` is the default model: TypeSafe Jev called with the key the host already stores for the `typesafe-jev` service, so the key never leaves the host; any failure is `VoiceJudgement.Unavailable`, which degrades the turn to a plain answer. The person's words are never logged or kept.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.sidecar
-
-The voice host's stateless engines behind one interface. `VoiceSidecar` triages one WAVE clip (the words heard and the contract's outcome), answers a grounded lookup or refuses to, and speaks text as PCM chunks while it is generated; it keeps no per-device state, because the host decides which device is active. `KtorVoiceSidecar` is the adapter over the sidecar's HTTP API on an isolated Ktor client, and `SidecarWire` is the one place its raw strings are mapped to closed types. Audio and words are never logged or kept, and every failure is one closed code.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.turn
-
-Turn creation for a voice utterance through the App Server like any client's input, so the turn is the conversation's own. `VoiceConversations` chooses where it goes: the conversation the client names as focused when it is that agent's, otherwise one dedicated voice conversation per agent, found by its tag or created once. `VoiceTurns` sends the text as the next user message and streams the agent's reply back as it arrives, so it can be spoken; the conversation, its journal and its viewers are the existing ones.
-
-# Package com.letta.mobile.data.controller.node.iroh.voice.v2.live
-
-The host side of the Realtime-shaped live call. `LiveVoiceRelay` admits one call at a time for the active device at its epoch (another device is `voice.v2.standby`, a second call is `voice.busy` and leaves the first untouched) and ends the call the moment its device stops being active. `PersonaPlexLiveSession` is the contract's `LiveSession` over a `DuplexLink` to the PersonaPlex duplex server: client pcm16 is re-encoded to the server's Ogg/Opus through the `OpusCodec` seam and back, the server's frames become Realtime events, and `DuplexPlayback` turns the client's per-item sample positions into the server's acks, the one place seconds appear. `KtorDuplexConnector` opens the server's call socket and `LiveVoiceBridge` pumps the live stream's JSON frames to and from a session without knowing the transport. Nothing is persisted: no audio, transcript or call log.
 
 # Package com.letta.mobile.data.controller.node.iroh.pins
 
@@ -1263,43 +1133,3 @@ The client of the conversation feed (`docs/reference/contracts/conversation-feed
 # Package com.letta.mobile.data.feed.channel
 
 The binding of the feed client to a session's channel transport: `channelFeedLink` sends `feed.subscribe` over the connected host's admin RPC and hands the host's `feed_delta` pushes to the client. Keep feed rules outside it.
-
-# Package com.letta.mobile.data.voice.routing
-
-Host-owned wake routing and catalog contracts with device-local sensitivity overrides. Hosts provide persistence and confirmed state.
-
-# Package com.letta.mobile.data.voice.pipeline
-
-The engines of the hands-free pipeline on the voice loop's existing seams: a server-triage ear that listens with the device's own recogniser and sends each turn's text to the host, a triage-aware responder that follows the host's turn, and a mouth that plays the speech the host streamed with it. [HostTurns](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.voice.pipeline/-host-turns/index.html) ties the three to one stream per turn.
-
-# Package com.letta.mobile.data.voice.pipeline.factory
-
-Picks the pipeline behind the one voice loop from the person's settings: the cascade by default, the host's triage when chosen and the host, the recogniser and the connection are there.
-
-# Package com.letta.mobile.data.voice.pipeline.wake
-
-Listening for the wake phrase while voice mode is idle and handing the microphone to a session: one shared capture for the wake listener and the session's ear, with the audio from the wake hit's position on so the words right after the phrase are not clipped.
-
-# Package com.letta.mobile.data.voice.session.choice
-
-The person's choices that select engines for a session (which pipeline, whether the wake phrase starts voice mode) and the small ports the controller and the engine factories share for the wake phrase and its microphone.
-
-# Package com.letta.mobile.data.voice.live
-
-Shared contracts for host-relayed full-duplex voice sessions and playback accounting.
-
-# Package com.letta.mobile.data.voice.live.call
-
-The narrow seam between voice mode and a live call: the seed carried over from the turn-based loop, the request a call is built from, the factory that builds the driver, and the handle voice mode holds while the call runs.
-
-# Package com.letta.mobile.data.voice.live.capture
-
-Microphone PCM blocking and encoding for one live-call capture stream.
-
-# Package com.letta.mobile.data.voice.live.output
-
-Tracked speaker output and lifecycle for one live call, including playback progress and interruption.
-
-# Package com.letta.mobile.data.voice.session.bound
-
-Chat-session binding that prevents stopping a run after a conversation change.

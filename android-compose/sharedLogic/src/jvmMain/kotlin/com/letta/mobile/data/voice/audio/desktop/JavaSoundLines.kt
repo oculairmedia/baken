@@ -133,13 +133,9 @@ private class JavaSoundOutputLine(private val line: SourceDataLine, override val
 
     override fun playedFrames(): Long = line.longFramePosition
 
-    override fun abort() { abortAndPlayed() }
-
-    override fun abortAndPlayed(): Long {
+    override fun abort() {
         line.stop()
-        val played = line.longFramePosition
         line.flush()
-        return played
     }
 
     override fun release() {

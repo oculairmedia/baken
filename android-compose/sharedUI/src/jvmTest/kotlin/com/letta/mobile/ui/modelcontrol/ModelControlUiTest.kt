@@ -234,7 +234,7 @@ class ModelControlUiTest {
         onNodeWithTag(ProviderSettingsTags.REFRESH).performClick()
         assertEquals(1, recorder.refreshes.size)
 
-        onNodeWithTag("${ProviderSettingsTags.NAV_PREFIX}${ProviderSettingsPage.API_KEYS.name.lowercase()}").performClick()
+        onNodeWithTag(ProviderSettingsTags.HAVE_KEY).performClick()
         onNode(hasText(ProviderSettingsPage.API_KEYS.label) and isHeading()).assertExists()
         onNodeWithText(ModelControlStrings.API_KEYS_SUBTITLE).assertIsDisplayed()
     }

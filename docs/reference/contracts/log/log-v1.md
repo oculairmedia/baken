@@ -184,9 +184,7 @@ membership and by these fixtures, checks only: genesis only at seq 0 with `n = 1
 - **R-51 Append** takes `seq = head + 1`, `prev = head`, the kind's flags (section 3), signs and stores entry, payload
   and segment head in one transaction. An `epoch_seal` also moves the placement to `sealed_to` / `placeless`; after it
   the claimant never writes in that epoch again.
-- **R-52 Claim.** `n = max(max_n_seen, parent.n, s) + 1`, where `s` is the sealed-to `n` when the parent is an
-  `epoch_seal` naming a next epoch and the claim is not that move (else 0), so a late open by the seal's target is a
-  divergent tail, never a tie on `n`; `prev` = the named fork point, at most `EPOCH_N_MAX_STEP` above
+- **R-52 Claim.** `n = max(max_n_seen, parent.n) + 1`, `prev` = the named fork point, at most `EPOCH_N_MAX_STEP` above
   the parent. The judge is asked first; a refused claim is not stored. A valid claim becomes canonical in its
   transaction, and the old line past the fork point becomes a divergent tail.
 - **R-53** The holder records a divergence with `record_divergence`: the `divergence` entry (section 8.4) and the
@@ -293,9 +291,7 @@ Error codes: `constellation_mismatch`, `not_member`, `forbidden`, `bad_signature
    `epoch_open` ahead of queued entries. With a live want the responder also sends a `head` for each of the log's
    other segments; a receiver wants any head it does not hold (unless it already asked for that far). When a node
    stores entries of a log a peer has not subscribed to (a log new to the peer), it announces that log's segment
-   heads to the peer once; a receiver's want for a log it has no live subscription to is live. A receiver that
-   already holds an announced head (another session brought it first) still sends one live `want` from its canonical
-   head if it has no live subscription to that log on this session, so later entries the peer stores reach it.
+   heads to the peer once; a receiver's want for a log it has no live subscription to is live.
 6. The receiver verifies and stores each entry (section 4), evaluates the log once per frame when needed, commits,
    and then acks: one `ack` per segment touched by the frame, naming the highest position of that segment it took
    from the frame (stored, duplicate or buffered). It reports newly stored entries to its node, which pushes them to

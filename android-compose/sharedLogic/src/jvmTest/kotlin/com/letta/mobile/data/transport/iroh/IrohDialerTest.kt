@@ -1,6 +1,5 @@
 package com.letta.mobile.data.transport.iroh
 
-import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.controller.node.iroh.IrohNodeProtocolHandler
 import computer.iroh.Connection
 import computer.iroh.Endpoint
@@ -92,12 +91,12 @@ class IrohDialerTest {
         val rejected = CompletableDeferred<Unit>()
         val handler = object : IrohNodeProtocolHandler, AutoCloseable {
             override val alpn = AUTOMERGE_REPO_ALPN
-            override fun authorize(remoteEndpointId: TransportPeerId): Boolean {
-                if (remoteEndpointId.value == deniedId) rejected.complete(Unit)
-                return remoteEndpointId.value == allowedId
+            override fun authorize(remoteEndpointId: String): Boolean {
+                if (remoteEndpointId == deniedId) rejected.complete(Unit)
+                return remoteEndpointId == allowedId
             }
-            override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) {
-                accepted.complete(remoteEndpointId.value)
+            override suspend fun accept(connection: Connection, remoteEndpointId: String) {
+                accepted.complete(remoteEndpointId)
             }
             override fun close() = Unit
         }
@@ -136,8 +135,8 @@ class IrohDialerTest {
                 host = endpoint
                 object : IrohNodeProtocolHandler {
                     override val alpn = AUTOMERGE_REPO_ALPN
-                    override fun authorize(remoteEndpointId: TransportPeerId) = remoteEndpointId.value == peerId
-                    override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) {
+                    override fun authorize(remoteEndpointId: String) = remoteEndpointId == peerId
+                    override suspend fun accept(connection: Connection, remoteEndpointId: String) {
                         if (accepts++ == 0) accepted.complete(Unit) else acceptedAfterFailure.complete(Unit)
                     }
                 }

@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -42,11 +40,6 @@ import com.letta.mobile.data.repository.modelcontrol.settingsLists
 import com.letta.mobile.ui.components.LettaRefreshAction
 import com.letta.mobile.ui.components.LettaRefreshable
 import com.letta.mobile.ui.components.foundation.LettaBusyBar
-import com.letta.mobile.ui.chat.surface.CanvasBubbleBackHandler
-import com.letta.mobile.ui.chat.voice.LocalVoiceSetup
-import com.letta.mobile.ui.host.LocalHostTitlesPage
-import com.letta.mobile.ui.icons.LettaIcons
-import com.letta.mobile.ui.settings.VoiceProviderPage
 import com.letta.mobile.ui.theme.LettaDimens
 
 /** The sub-pages of Providers, in navigation order. */
@@ -56,7 +49,6 @@ enum class ProviderSettingsPage(val label: String) {
     ENDPOINTS(ModelControlStrings.PAGE_ENDPOINTS),
     SERVICES(ModelControlStrings.PAGE_SERVICES),
     MODELS(ModelControlStrings.PAGE_MODELS),
-    VOICE(ModelControlStrings.VOICE),
 }
 
 /**
@@ -97,11 +89,11 @@ object ProviderSettingsTags {
     const val PANE = "provider_settings"
     const val NAV_PREFIX = "provider_settings_nav_"
     const val REFRESH = "provider_settings_refresh"
-    internal const val VOICE_BACK = "provider_settings_voice_back"
     const val CARD_PREFIX = "provider_card_"
     const val REMOVE_PREFIX = "provider_remove_"
     const val ADD_PREFIX = "provider_add_"
     const val EDIT_PREFIX = "provider_edit_"
+    const val HAVE_KEY = "provider_have_api_key"
     const val INLINE_FORM = "provider_inline_form"
     const val SIGN_IN = "provider_sign_in"
     const val CHECK_AGAIN = "provider_check_again"
@@ -122,12 +114,10 @@ fun ProviderSettingsPane(
     modifier: Modifier = Modifier,
     pages: ProviderSettingsPages = ProviderSettingsPages(),
 ) {
-    var selected by rememberSaveable(pages.initial) { mutableStateOf(pages.initial) }
-    val voice = LocalVoiceSetup.current
-    val context = ProviderPageContext(state, actions, onPageChange = { selected = it }, services = pages.services, hasVoice = voice != null)
+    var selected by rememberSaveable { mutableStateOf(pages.initial) }
+    val context = ProviderPageContext(state, actions, onPageChange = { selected = it }, services = pages.services)
     // The selection is kept as the person made it (Services returns with its binding); what shows is what is offered.
     val page = context.resolve(selected)
-    CanvasBubbleBackHandler(enabled = page == ProviderSettingsPage.VOICE) { selected = ProviderSettingsPage.ACCOUNTS }
     BoxWithConstraints(modifier = modifier.fillMaxSize().testTag(ProviderSettingsTags.PANE)) {
         if (maxWidth >= LettaDimens.Pane.wideBreakpoint) {
             Row(modifier = Modifier.fillMaxSize()) {
@@ -151,17 +141,10 @@ internal class ProviderPageContext(
     val actions: ProviderSettingsActions,
     val onPageChange: (ProviderSettingsPage) -> Unit,
     val services: ServiceCredentialsBinding? = null,
-    val hasVoice: Boolean = false,
 ) {
-    /** Services and Voice are offered only when their bindings are available. */
+    /** The pages offered: Services only when the host keeps service credentials. */
     val pages: List<ProviderSettingsPage>
-        get() = ProviderSettingsPage.entries.filter {
-            when (it) {
-                ProviderSettingsPage.SERVICES -> services != null
-                ProviderSettingsPage.VOICE -> hasVoice
-                else -> true
-            }
-        }
+        get() = ProviderSettingsPage.entries.filter { it != ProviderSettingsPage.SERVICES || services != null }
 
     /** [page] if it is offered, else Accounts. */
     fun resolve(page: ProviderSettingsPage): ProviderSettingsPage = page.takeIf { it in pages } ?: ProviderSettingsPage.ACCOUNTS
@@ -192,14 +175,11 @@ private fun SettingsNav(
         modifier = modifier.padding(vertical = LettaDimens.Space.md, horizontal = LettaDimens.Space.sm).selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair),
     ) {
-        // A window header that already names the page is its only title; without one the column names it.
-        if (!LocalHostTitlesPage.current) {
-            Text(
-                text = ModelControlStrings.PROVIDERS,
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.sm).semantics { heading() },
-            )
-        }
+        Text(
+            text = ModelControlStrings.PROVIDERS,
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.sm).semantics { heading() },
+        )
         pages.forEach { entry -> NavEntry(entry, selected = entry == page, onClick = { onPageChange(entry) }) }
     }
 }
@@ -229,8 +209,6 @@ private fun PageColumn(context: ProviderPageContext, page: ProviderSettingsPage,
     Column(modifier = modifier.fillMaxHeight()) {
         if (page == ProviderSettingsPage.SERVICES && services != null) {
             ServicesColumn(services)
-        } else if (page == ProviderSettingsPage.VOICE) {
-            VoiceColumn(context)
         } else if (page == ProviderSettingsPage.MODELS) {
             // The full Providers & Models pane already has its own toolbar, progress and dialogs.
             ProviderManagementPane(state = context.state, actions = context.actions.management)
@@ -261,26 +239,9 @@ private fun PageBody(context: ProviderPageContext, page: ProviderSettingsPage) {
             ProviderSettingsPage.ACCOUNTS -> AccountsPage(lists, context, pageModifier)
             ProviderSettingsPage.API_KEYS -> CredentialsPage(CredentialsKind.API_KEYS, lists.apiKeys, context, pageModifier)
             ProviderSettingsPage.ENDPOINTS -> CredentialsPage(CredentialsKind.ENDPOINTS, lists.endpoints, context, pageModifier)
-            ProviderSettingsPage.SERVICES, ProviderSettingsPage.MODELS, ProviderSettingsPage.VOICE -> Unit
+            ProviderSettingsPage.SERVICES, ProviderSettingsPage.MODELS -> Unit
         }
     }
-}
-
-@Composable
-private fun VoiceColumn(context: ProviderPageContext) {
-    val access = LocalVoiceSetup.current ?: return
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(
-            onClick = { context.onPageChange(ProviderSettingsPage.ACCOUNTS) },
-            modifier = Modifier.testTag(ProviderSettingsTags.VOICE_BACK),
-        ) { Icon(LettaIcons.ArrowBack, contentDescription = "Back to providers") }
-        Text(ProviderSettingsPage.VOICE.label, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-    }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    VoiceProviderPage(access, Modifier.widthIn(max = LettaDimens.Pane.contentMaxWidth).fillMaxSize())
 }
 
 /** The Services page: its header and progress over the host's service credentials. */

@@ -1,7 +1,5 @@
 package com.letta.mobile.data.controller.node.iroh
 
-import com.letta.mobile.data.transport.identity.TransportPeerId
-
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 
@@ -29,10 +27,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import com.letta.mobile.util.Telemetry
-import com.letta.mobile.util.runCatchingCancellable
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.TimeoutCancellationException
@@ -42,7 +37,6 @@ import com.letta.mobile.data.controller.node.IrohRelayConfig
 import com.letta.mobile.data.controller.node.iroh.auth.IrohAuthPolicy
 import com.letta.mobile.data.controller.node.link.NodeConnectionWire
 
-import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.serialization.json.Json
@@ -212,21 +206,6 @@ class IrohNodeEndpoint(
         )
         connectionRegistry.broadcast(frame) { it.receivesConversationActivity(AgentId(activity.agentId)) }
     }
-
-    /**
-     * Hears each paired peer's connection end (the host's liveness signal for state keyed by a paired peer, such as the
-     * active voice device). Told once per ended connection with the canonical endpoint id; must not block.
-     */
-    fun addConnectionClosedListener(listener: (endpointId: String) -> Unit) {
-        connectionRegistry.connectionClosedListeners += listener
-    }
-
-    /**
-     * Writes [frame] to the stream channel of [endpointId]'s current connection; false when that peer has no live
-     * connection or the write failed. Best effort: it never throws into the caller.
-     */
-    suspend fun pushToPeer(endpointId: String, frame: String): Boolean =
-        connectionRegistry.connections().firstOrNull { it.connectionId == endpointId }?.writeFrame(frame) ?: false
 
     /** Whether any connection views [conversation] as registered, so a push to its viewers can be skipped when none do. */
     fun isConversationViewed(conversation: ConversationId): Boolean = connectionRegistry.isViewed(conversation)
@@ -447,7 +426,6 @@ class IrohNodeEndpoint(
         val host = NodeTurnHost.childOf(scope, turnJournal)
         turnHost = host
         servingController = controller
-        attachFollowedRuntimes(host, controller)
         controller.observeRuntimeFrames()?.let { frames ->
             host.relayServerStartedTurns(
                 frames,
@@ -459,32 +437,6 @@ class IrohNodeEndpoint(
             )
         }
         return host
-    }
-
-    /** Where the followed-runtime attacher reads the journal's recorded owners (which may read its files); tests run it inline. */
-    internal var journalReads: CoroutineContext = Dispatchers.IO
-
-    /**
-     * Every conversation a connection follows through the feed is attached on [controller]'s App Server
-     * connection (once per App Server generation, and again after a reconnect), so the turns other clients run there reach
-     * the [host]'s server-started relay, the feed journal and the followers' pushes.
-     */
-    private fun attachFollowedRuntimes(host: NodeTurnHost, controller: AppServerController) {
-        val attacher = FollowedRuntimeAttacher(
-            scope = host.scope,
-            controller = controller,
-            stillFollowed = connectionRegistry::isViewed,
-            // The journal may read its files; the App Server answers conversation_retrieve (cached by the router).
-            recordedOwner = { conversation ->
-                withContext(journalReads) { turnJournal.ownerOf(conversation) }
-                    ?: adminRpcRouter.recordedOwnerOf(conversation)?.let(::AgentId)
-            },
-        )
-        connectionRegistry.feedFollowListener = attacher::follow
-        host.scope.launch {
-            runCatchingCancellable { controller.state.collect(attacher::onState) }
-                .onFailure { Telemetry.event("IrohNode", "feed_follow.state_lost", "error" attr (it.message ?: it.toString())) }
-        }
     }
 
     fun start(controller: AppServerController) {
@@ -549,10 +501,6 @@ class IrohNodeEndpoint(
             Telemetry.event("IrohNode", "incoming.connected", "remoteEndpointId" attr remoteId)
             val handler = protocolHandlers.firstOrNull { it.alpn.contentEquals(peerAlpn) }
             if (handler != null) {
-                if (offeredAlpn == "/letta/voice-live/1" && appServerConnections[remoteId].orEmpty().none { it.isAuthenticated }) {
-                    connection.close(4401L, "not_authenticated".encodeToByteArray())
-                    return
-                }
                 serveProtocol(handler, connection, remoteId)
                 return
             }
@@ -593,13 +541,12 @@ class IrohNodeEndpoint(
         connection: Connection,
         remoteId: String,
     ) {
-        val peer = TransportPeerId(remoteId)
-        if (!handler.authorize(peer)) {
+        if (!handler.authorize(remoteId)) {
             Telemetry.event("IrohNode", "protocol.rejected", "remoteEndpointId" attr remoteId)
             connection.close(4403L, "protocol_not_authorized".encodeToByteArray())
             return
         }
-        handler.accept(connection, peer)
+        handler.accept(connection, remoteId)
     }
 
     /** Serves an admitted App Server connection as a carrier link ([appServerLinks]), then releases its handle. */
@@ -767,6 +714,6 @@ class IrohNodeEndpoint(
 interface IrohNodeProtocolHandler {
     val alpn: ByteArray
     /** Opt in each remote peer explicitly; an App Server login does not grant notebook access. */
-    fun authorize(remoteEndpointId: TransportPeerId): Boolean
-    suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId)
+    fun authorize(remoteEndpointId: String): Boolean
+    suspend fun accept(connection: Connection, remoteEndpointId: String)
 }

@@ -48,6 +48,7 @@ import com.letta.mobile.ui.chat.branch.asMessageMenuActions
 import com.letta.mobile.ui.chat.branch.onSecondaryClick
 import com.letta.mobile.ui.chat.branch.rememberMessageMenu
 import com.letta.mobile.ui.chat.surface.sendflight.rememberSendFlightTarget
+import com.letta.mobile.ui.chat.surface.touchStyle
 import com.letta.mobile.ui.common.GroupPosition
 import com.letta.mobile.ui.components.disclosure.DisclosureButton
 import com.letta.mobile.ui.components.line.DefaultDisclosureLabels
@@ -281,15 +282,16 @@ private fun PromptImages(message: UiMessage, callbacks: ChatRowCallbacks) {
     // Docked at the top of the timeline, they shrink to thumbnails as the copy docks, so the
     // prompt never eats the reply's room; the row in the list keeps them full size.
     val docked = Modifier.dockedCompaction(LocalDockedPromptCompaction.current, ChatRowDimens.dockedPromptImageMaxHeight)
-    // One image is bounded and several are a carousel, as in every row. Only the docked copy of a
-    // prompt with several images shrinks them to a compact strip (with a "+N" for any it cannot fit).
-    val compact = LocalDockedPromptCompaction.current != null
+    // Touch draws them as the legacy Android bubble did: across the bubble's width, large
+    // enough to look at. A single image uses its aspect on every host;
+    // multiple pointer images keep their compact strip.
+    val touch = touchStyle()
     // Only the images compact as the copy docks; audio and video controls keep their size.
     ChatMediaAttachments(attachments, callbacks.onImageTap) { tap, cell ->
-        if (compact && tap.images.size > 1) {
-            ChatImageThumbnailStrip(tap = tap, modifier = docked.then(cell))
+        if (touch || tap.images.size == 1) {
+            ChatPromptImageGrid(tap = tap, modifier = docked.then(cell).fillMaxWidth())
         } else {
-            ChatImageAttachments(tap = tap, modifier = docked.then(cell))
+            ChatImageThumbnailStrip(tap = tap, modifier = docked.then(cell))
         }
     }
 }

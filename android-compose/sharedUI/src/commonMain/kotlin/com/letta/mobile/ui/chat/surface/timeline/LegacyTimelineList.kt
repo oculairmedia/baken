@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -231,11 +230,10 @@ private fun rememberLegacyFollow(
     FollowTailEffect(listState, tail) { following }
     ForceFollowOnSendEffect(listState, tail.newest) { following = true }
     // Off the newest rows by the shared policy, and then a meaningful distance off (with hysteresis).
-    // Derived, so a scroll recomposes the list only when eligibility flips, not on every frame.
-    val eligible by remember(listState) {
-        derivedStateOf { ChatViewportFollowPolicy.shouldShowScrollToLatest(listState.reversedViewportSnapshot(dragged)) }
-    }
-    val showButton = rememberScrollToLatestVisible(listState, eligible = eligible)
+    val showButton = rememberScrollToLatestVisible(
+        listState,
+        eligible = ChatViewportFollowPolicy.shouldShowScrollToLatest(listState.reversedViewportSnapshot(isDragged)),
+    )
     return TimelineFollow(showScrollToLatest = showButton) {
         following = true
         scope.launch { glide.toNewest() }
@@ -252,9 +250,7 @@ private fun FollowTailEffect(
     val tailLength = (tail.newest as? TimelineRow.Item)?.item?.contentLength() ?: 0
     LaunchedEffect(tail.newest?.key, rowCount, tailLength, tail.thinking) {
         if (ChatViewportFollowPolicy.shouldAutoFollow(following(), rowCount) && !listState.isScrollInProgress) {
-            // Lands on the next measure pass instead of forcing a remeasure inside this coroutine:
-            // composing rows there reads resources while the effect's resumption is still running.
-            listState.requestScrollToItem(0)
+            listState.scrollToItem(0)
         }
     }
 }

@@ -23,12 +23,6 @@ import kotlin.time.Duration.Companion.milliseconds
  * `admin_rpc_stream` frames before the final response.
  */
 internal interface AdminRpcStreamedCall {
-    /** Authenticated peer supplied by the transport, never by request params. Null denies peer-owned operations. */
-    val authenticatedEndpointId: String? get() = null
-    val authorizedAgentIds: Set<String>? get() = null
-    val grantedCapabilities: Set<String> get() = emptySet()
-    val pairedDevice: Boolean get() = false
-
     /** The request id every frame and the final response carry. */
     val requestId: String
 
@@ -89,10 +83,6 @@ internal class AdminRpcStreamedRequest(
     val requestId: String,
     val method: String,
     val params: JsonObject?,
-    val authenticatedEndpointId: String? = null,
-    val authorizedAgentIds: Set<String>? = null,
-    val grantedCapabilities: Set<String> = emptySet(),
-    val pairedDevice: Boolean = false,
 )
 
 /**
@@ -193,10 +183,6 @@ internal class AdminRpcStreamedExchange(
 
         override val requestId: String get() = request.requestId
         override val params: JsonObject? get() = request.params
-        override val authorizedAgentIds: Set<String>? get() = request.authorizedAgentIds
-        override val grantedCapabilities: Set<String> get() = request.grantedCapabilities
-        override val pairedDevice: Boolean get() = request.pairedDevice
-        override val authenticatedEndpointId: String? get() = request.authenticatedEndpointId
 
         override suspend fun emit(event: JsonObject) {
             lock.withLock {

@@ -10,8 +10,6 @@ import com.letta.mobile.data.repository.appserver.AppServerConversationAdmin
 import com.letta.mobile.data.repository.appserver.AppServerLocalAdminGateway
 import com.letta.mobile.data.repository.conversationChanges
 import com.letta.mobile.data.timeline.TimelineTransport
-import com.letta.mobile.data.model.process.ProcessId
-import com.letta.mobile.data.transport.appserver.AgentTaskResolver
 import com.letta.mobile.data.transport.appserver.stopBackgroundProcess
 import com.letta.mobile.data.transport.api.IChannelTransport
 
@@ -26,8 +24,6 @@ internal class SessionChatGateway(
     timeline: TimelineTransport,
     channel: IChannelTransport,
     client: com.letta.mobile.data.transport.appserver.AppServerClient,
-    /** Names an agent-task row's child agent, so its stop reaches `subagent_stop`; null fails such a stop clearly. */
-    agentTaskResolver: AgentTaskResolver? = null,
 ) :
     ChatGateway,
     TimelineTransport by timeline,
@@ -38,10 +34,6 @@ internal class SessionChatGateway(
     ConversationRecompileGateway by AppServerConversationAdmin(admin) {
     override val deviceStatuses = channel.deviceStatuses
     override val stopBackgroundProcess: suspend (com.letta.mobile.data.transport.appserver.AppServerRuntimeScope, String) -> Unit =
-        { runtime, id ->
-            client.stopBackgroundProcess(
-                runtime, ProcessId(id), channel.deviceStatuses.value, agentTaskResolver,
-            )
-        }
+        { runtime, id -> client.stopBackgroundProcess(runtime, com.letta.mobile.data.model.process.ProcessId(id)) }
     override val conversationChanges = channel.conversationChanges()
 }

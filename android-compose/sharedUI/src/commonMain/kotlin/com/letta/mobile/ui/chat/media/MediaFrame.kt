@@ -125,7 +125,3 @@ internal fun unavailableReason(source: MediaSource?): StringResource? = when {
     inlineTooLarge(source) -> Res.string.media_too_large
     else -> null
 }
-
-/** Why an audio or video attachment cannot play: [unavailableReason], or a device with no usable media engine. */
-internal fun playbackUnavailableReason(source: MediaSource?): StringResource? =
-    unavailableReason(source) ?: mediaEngineUnavailableReason()

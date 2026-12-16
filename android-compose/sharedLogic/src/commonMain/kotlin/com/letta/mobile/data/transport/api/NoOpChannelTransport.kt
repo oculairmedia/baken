@@ -5,7 +5,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import com.letta.mobile.data.transport.ChannelTransportState
 import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.data.transport.TransportFrameEvent
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -43,7 +42,7 @@ open class NoOpChannelTransport : IChannelTransport, CronControlTransport {
         startNewConversation: Boolean,
     ): Boolean = false
 
-    override fun cancel(conversationId: String): Deferred<TurnStopOutcome>? = null
+    override fun cancel(conversationId: String): Boolean = false
     override fun bye(): Boolean = false
     override suspend fun disconnect() {
         _state.value = ChannelTransportState.Disconnected(1000, "no-op disconnect")

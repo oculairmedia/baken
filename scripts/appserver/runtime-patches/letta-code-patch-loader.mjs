@@ -37,16 +37,10 @@
  * text we're matching, this loader logs a warning and returns the
  * original module unchanged. Better unpatched than refusing to start.
  */
-import { createHash } from "node:crypto";
-import { renameSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve as resolvePath } from "node:path";
 
 const TARGET_PATH = process.env["LETTA_CLI_PATH_REAL"] ?? "";
-
-// Where the loader also writes its boot summary line, so a node that does not supervise this
-// process (a separate service unit) can read the applied patch set. Unset: no file is written.
-const STATUS_FILE = process.env["LETTA_PATCH_STATUS_FILE"] ?? "";
 
 // lcp-path-parity: children inherit this loader through NODE_OPTIONS but resolve `letta` from
 // PATH, so a PATH entry that is a different @letta-ai/letta-code install (a self-updated global)
@@ -3202,211 +3196,8 @@ const liveTokens = exactOncePatch("lcp-live-tokens", [
   { token: "function processStreamEvent(line, state2, subagentId) {", replacement: "// lcp-live-tokens: sum the per-step usage_statistics chunks into the per-subagent state\n// and publish the running total the way the external coding-agent path does. The guard\n// keeps the store's reported total monotonic; the final result envelope overwrites it.\nfunction recordLiveUsageStatistics(event, state2, subagentId) {\n  const stepTokens = event.total_tokens;\n  if (typeof stepTokens !== \"number\" || !Number.isFinite(stepTokens) || stepTokens <= 0) {\n    return;\n  }\n  state2.usageTokens += stepTokens;\n  const agent = store2.agents.get(subagentId);\n  if (agent && state2.usageTokens >= agent.totalTokens) {\n    updateSubagent(subagentId, { totalTokens: state2.usageTokens });\n  }\n}\nfunction processStreamEvent(line, state2, subagentId) {" },
 ], "running local subagents keep reporting no tokens until they finish");
 
-// Recover backend runs left behind when the listener loses its turn lifecycle.
-const abortOrphanedRun = exactOncePatch("lcp-abort-orphaned-run", [{
-  token: `  if (params.command.run_id && (!hasCurrentTurn || params.command.run_id !== lifecycleSnapshot.runId)) {
-    return false;
-  }
-  if (!hasCurrentTurn && !hasPendingApprovals) {
-    return false;
-  }`,
-  replacement: `  if (hasCurrentTurn && params.command.run_id && params.command.run_id !== lifecycleSnapshot.runId) {
-    return false;
-  }
-  if (!hasCurrentTurn && (params.command.run_id || !hasPendingApprovals)) {
-    // lcp-abort-orphaned-run: require backend confirmation; scope "default" by agent_id so
-    // another agent's default conversation can never be cancelled.
-    try {
-      const named = scope.conversation_id && scope.conversation_id !== "default";
-      if (named) await resolvedDeps.cancelConversationRun(scope.conversation_id, params.command.run_id);
-      else if (scope.agent_id && params.command.run_id) await resolvedDeps.cancelRun(scope.agent_id, params.command.run_id);
-      else if (scope.agent_id) await resolvedDeps.cancelConversation(scope.agent_id, scope.conversation_id);
-      else return false;
-      return true;
-    } catch {
-      return false;
-    }
-  }`,
-}], "orphaned backend runs cannot be aborted after the listener loses its turn");
-
-const leanSubagent = exactOncePatch("lcp-lean-subagent", [
-  {
-    "token": "    skills: parseSkills(getStringField(frontmatter, \"skills\")),",
-    "replacement": "    disableSkills: getStringField(frontmatter, \"skills\") === \"none\",\n    harnessTools: getStringField(frontmatter, \"harnessTools\"),\n    skills: getStringField(frontmatter, \"skills\") === \"none\" ? [] : parseSkills(getStringField(frontmatter, \"skills\")),"
-  },
-  {
-    "token": "    skills: hasFrontmatterField(frontmatter, \"skills\") ? parseSkills(getStringField(frontmatter, \"skills\")) : [...inherited.skills],",
-    "replacement": "    disableSkills: hasFrontmatterField(frontmatter, \"skills\") ? getStringField(frontmatter, \"skills\") === \"none\" : inherited.disableSkills,\n    harnessTools: hasFrontmatterField(frontmatter, \"harnessTools\") ? getStringField(frontmatter, \"harnessTools\") : inherited.harnessTools,\n    skills: hasFrontmatterField(frontmatter, \"skills\") ? (getStringField(frontmatter, \"skills\") === \"none\" ? [] : parseSkills(getStringField(frontmatter, \"skills\"))) : [...inherited.skills],"
-  },
-  {
-    "token": "    if (type === \"reflection\" || type === \"memory\") {\n      args.push(\"--no-skills\");\n    }",
-    "replacement": "    if (type === \"reflection\" || type === \"memory\") {\n      args.push(\"--no-skills\");\n    } else if (config2.disableSkills) {\n      args.push(\"--no-skills\");\n    }"
-  },
-  {
-    "token": "function resolveSubagentHarnessTools(type, config2, childDepth = getCurrentSubagentDepth() + 1) {",
-    "replacement": "function resolveSubagentHarnessTools(type, config2, childDepth = getCurrentSubagentDepth() + 1) {\n  if (config2.harnessTools === \"none\") return [];"
-  }
-], "lean subagent controls unavailable");
-
-// lcp-subagent-model-settings: a custom subagent's frontmatter can set its context window,
-// output limit and reasoning effort. The parent passes them in LETTA_SUBAGENT_MODEL_SETTINGS; the
-// child applies them to its conversation once it exists, before the first turn.
-const SUBAGENT_MODEL_SETTINGS_HELPERS = `
-var SUBAGENT_MODEL_SETTINGS_ENV = "LETTA_SUBAGENT_MODEL_SETTINGS";
-var SUBAGENT_REASONING_EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh"];
-function unsetSubagentField(raw) {
-  return raw === undefined || raw === "";
-}
-function isPositiveInteger(value) {
-  return Number.isInteger(value) && value > 0;
-}
-function parseSubagentPositiveInt(frontmatter, field) {
-  const raw = getStringField(frontmatter, field);
-  if (unsetSubagentField(raw)) return undefined;
-  const value = Number(raw);
-  if (!isPositiveInteger(value)) throw new Error(field + " must be a positive integer, got " + JSON.stringify(raw));
-  return value;
-}
-function parseSubagentReasoning(frontmatter) {
-  const raw = getStringField(frontmatter, "reasoning");
-  if (unsetSubagentField(raw)) return undefined;
-  if (!SUBAGENT_REASONING_EFFORTS.includes(raw)) throw new Error("reasoning must be one of " + SUBAGENT_REASONING_EFFORTS.join(", ") + ", got " + JSON.stringify(raw));
-  return raw;
-}
-// A profile/ handle resolves through the profile-provider binding, which treats max_tokens as a
-// provider-bound default and drops a stored value, so an output limit would silently not apply.
-function rejectProfileOutputLimit(frontmatter) {
-  const model = getStringField(frontmatter, "model");
-  if (typeof model !== "string" || !model.startsWith("profile/")) return;
-  if (unsetSubagentField(getStringField(frontmatter, "maxOutputTokens"))) return;
-  throw new Error("maxOutputTokens is not supported for profile/ models (" + model + "): the profile binding drops it");
-}
-function parseSubagentModelSettings(frontmatter) {
-  rejectProfileOutputLimit(frontmatter);
-  const settings = {
-    context_window: parseSubagentPositiveInt(frontmatter, "contextWindow"),
-    max_output_tokens: parseSubagentPositiveInt(frontmatter, "maxOutputTokens"),
-    reasoning_effort: parseSubagentReasoning(frontmatter),
-  };
-  const present = Object.entries(settings).filter(([, value]) => value !== undefined);
-  return present.length > 0 ? Object.fromEntries(present) : undefined;
-}
-function overlaySubagentModelSettings(frontmatter, inherited) {
-  return parseSubagentModelSettings(frontmatter) ?? inherited.modelSettings;
-}
-// A local subagent child runs in its agent's "default" conversation (createSubagentConversation),
-// so its settings go on that agent, which was created for this child alone.
-async function applySubagentModelSettings(agentId, conversationId) {
-  const json2 = process.env[SUBAGENT_MODEL_SETTINGS_ENV];
-  delete process.env[SUBAGENT_MODEL_SETTINGS_ENV];
-  if (!json2) return false;
-  const settings = JSON.parse(json2);
-  const target = conversationId === "default" ? subagentAgentTarget(agentId) : subagentConversationTarget(conversationId);
-  const modelHandle = await target.modelHandle();
-  if (!modelHandle) throw new Error("subagent model settings: no model handle for " + target.label);
-  await target.update(modelHandle, settings, subagentContextOverride(settings));
-  await applySubagentOutputLimit(target, modelHandle, settings.max_output_tokens);
-  return true;
-}
-function subagentAgentTarget(agentId) {
-  return {
-    label: agentId,
-    modelHandle: () => resolveAgentModelHandle(getBackend(), agentId),
-    update: (handle, args, options) => updateAgentLLMConfig(agentId, handle, args, options),
-    retrieve: () => getBackend().retrieveAgent(agentId),
-    patch: (body) => getBackend().updateAgent(agentId, body),
-  };
-}
-function subagentConversationTarget(conversationId) {
-  return {
-    label: conversationId,
-    modelHandle: () => resolveConversationModelHandle(conversationId),
-    update: (handle, args, options) => updateConversationLLMConfig(conversationId, handle, args, options),
-    retrieve: () => getBackend().retrieveConversation(conversationId),
-    patch: (body) => getBackend().updateConversation(conversationId, body),
-  };
-}
-// updateConversationLLMConfig drops max_output_tokens on the local backend
-// (maxTokensForUpdatePayload), but requests read model_settings.max_tokens. Merge it into the
-// settings the first update just stored, so the reasoning effort and context window survive.
-async function applySubagentOutputLimit(target, modelHandle, maxOutputTokens) {
-  if (typeof maxOutputTokens !== "number") return;
-  const current = await target.retrieve();
-  const stored = isRecord2(current?.model_settings) ? current.model_settings : {};
-  await target.patch({ model: modelHandle, model_settings: { ...stored, max_tokens: maxOutputTokens } });
-}
-function subagentContextOverride(settings) {
-  return typeof settings.context_window === "number" ? { contextWindowOverride: settings.context_window } : undefined;
-}
-async function resolveConversationModelHandle(conversationId) {
-  const conversation = await getBackend().retrieveConversation(conversationId);
-  if (typeof conversation?.model === "string" && conversation.model.length > 0) return conversation.model;
-  const agentId = conversation?.agent_id;
-  return typeof agentId === "string" ? resolveAgentModelHandle(getBackend(), agentId) : null;
-}
-`;
-const subagentModelSettings = exactOncePatch("lcp-subagent-model-settings", [
-  {
-    token: '    launchProfile: parseLaunchProfile(getStringField(frontmatter, "launchProfile"))\n  };',
-    replacement: '    launchProfile: parseLaunchProfile(getStringField(frontmatter, "launchProfile")),\n    modelSettings: parseSubagentModelSettings(frontmatter) // lcp-subagent-model-settings\n  };',
-  },
-  {
-    token: '    launchProfile: hasFrontmatterField(frontmatter, "launchProfile") ? parseLaunchProfile(getStringField(frontmatter, "launchProfile")) : inherited.launchProfile',
-    replacement: '    launchProfile: hasFrontmatterField(frontmatter, "launchProfile") ? parseLaunchProfile(getStringField(frontmatter, "launchProfile")) : inherited.launchProfile,\n    modelSettings: overlaySubagentModelSettings(frontmatter, inherited) // lcp-subagent-model-settings',
-  },
-  {
-    token: '    delete childEnv[SUBAGENT_CLOUD_OPTIONS_ENV];\n    if (cloudOptions)\n      childEnv[SUBAGENT_CLOUD_OPTIONS_ENV] = JSON.stringify(cloudOptions);',
-    replacement: '    delete childEnv[SUBAGENT_CLOUD_OPTIONS_ENV];\n    if (cloudOptions)\n      childEnv[SUBAGENT_CLOUD_OPTIONS_ENV] = JSON.stringify(cloudOptions);\n    delete childEnv[SUBAGENT_MODEL_SETTINGS_ENV];\n    if (config2.modelSettings)\n      childEnv[SUBAGENT_MODEL_SETTINGS_ENV] = JSON.stringify(config2.modelSettings); // lcp-subagent-model-settings',
-  },
-  // After lcp-conversation-turn-lock's acquire, which already follows HEADLESS_CONVERSATION_READY:
-  // the settings land while this child holds the conversation, before its first turn.
-  {
-    token: '{ remote: usesRemoteEnvironment, bidirectional: isBidirectionalMode }); // lcp-conversation-turn-lock\n  setConversationId(conversationId);',
-    replacement: '{ remote: usesRemoteEnvironment, bidirectional: isBidirectionalMode }); // lcp-conversation-turn-lock\n  await applySubagentModelSettings(agent.id, conversationId); // lcp-subagent-model-settings\n  setConversationId(conversationId);',
-  },
-  {
-    token: "function takeSubagentCloudOptions() {",
-    replacement: SUBAGENT_MODEL_SETTINGS_HELPERS + "function takeSubagentCloudOptions() {",
-  },
-], "custom subagents cannot set their context window, output limit or reasoning effort");
-
-// lcp-subagent-no-tools: `tools: none` gives a custom subagent zero tools. Stock parseTools maps an
-// empty tool list to "all", and buildSubagentArgs only emits --tools for a non-empty list, so there
-// was no way to ask for none. The child already honours `--tools ""`: its execution snapshot
-// filters the built-in registry, external tools and mod tools by that empty allowlist.
-const SUBAGENT_NO_TOOLS_HELPERS = `
-function parseSubagentTools(frontmatter) {
-  const raw = getStringField(frontmatter, "tools");
-  return typeof raw === "string" && raw.trim().toLowerCase() === "none" ? [] : parseTools(raw);
-}
-function subagentToolsArgs(config2, extraTools) {
-  if (!Array.isArray(config2.allowedTools)) return undefined;
-  if (config2.allowedTools.length === 0) return ""; // lcp-subagent-no-tools: none at all
-  return Array.from(new Set([...config2.allowedTools, ...extraTools ?? []])).join(",");
-}
-`;
-const subagentNoTools = exactOncePatch("lcp-subagent-no-tools", [
-  {
-    token: '    allowedTools: parseTools(getStringField(frontmatter, "tools")),',
-    replacement: '    allowedTools: parseSubagentTools(frontmatter), // lcp-subagent-no-tools',
-  },
-  {
-    token: '    allowedTools: hasFrontmatterField(frontmatter, "tools") ? parseTools(getStringField(frontmatter, "tools")) : cloneAllowedTools(inherited.allowedTools),',
-    replacement: '    allowedTools: hasFrontmatterField(frontmatter, "tools") ? parseSubagentTools(frontmatter) : cloneAllowedTools(inherited.allowedTools), // lcp-subagent-no-tools',
-  },
-  {
-    token: '  if (config2.allowedTools !== "all" && Array.isArray(config2.allowedTools) && config2.allowedTools.length > 0) {\n    const scopedTools = Array.from(new Set([...config2.allowedTools ?? [], ...options.extraTools ?? []]));\n    args.push("--tools", scopedTools.join(","));\n  }',
-    replacement: '  const scopedToolsArg = subagentToolsArgs(config2, options.extraTools); // lcp-subagent-no-tools\n  if (scopedToolsArg !== undefined) {\n    args.push("--tools", scopedToolsArg);\n  }',
-  },
-  {
-    token: "function cloneAllowedTools(allowedTools) {",
-    replacement: SUBAGENT_NO_TOOLS_HELPERS + "function cloneAllowedTools(allowedTools) {",
-  },
-], "a custom subagent cannot be given zero tools; tools: none falls back to every tool");
-
-// Patch order is significant: each step receives the previous step's output. Each key is the
-// step's patch id, the name its applied units are reported under in the boot summary digest.
-const PATCH_STEPS = {
+// Patch order is significant: each step receives the previous step's output.
+const PATCH_STEPS = [
   agentTaskStatus,
   retryOtid,
   agentLazyload,
@@ -3445,83 +3236,18 @@ const PATCH_STEPS = {
   systemPromptTracking,
   conversationTurnLock,
   liveTokens,
-  abortOrphanedRun,
-  leanSubagent,
-  subagentModelSettings,
-  subagentNoTools,
-};
+];
 
 /**
- * Runs every patch step and names each applied unit: a step that lands one patch reports its id,
- * a step that lands several (one per anchor family) reports `id`, `id#2`, `id#3`, ... so the id
- * list always has `appliedPatches` entries.
- *
  * @param {string} raw
  * @param {string} path
  * @param {boolean} warn
- * @returns {{ source: string; appliedPatches: number; skippedPatches: number; appliedIds: string[] }}
+ * @returns {{ source: string; appliedPatches: number; skippedPatches: number }}
  */
 function patchLettaCodeSource(raw, path, warn) {
   const state = { patched: raw, appliedPatches: 0, skippedPatches: 0, path, warn };
-  /** @type {string[]} */
-  const appliedIds = [];
-  for (const [id, step] of Object.entries(PATCH_STEPS)) {
-    const before = state.appliedPatches;
-    step(state);
-    for (let unit = 1; unit <= state.appliedPatches - before; unit += 1) {
-      appliedIds.push(unit === 1 ? id : `${id}#${unit}`);
-    }
-  }
-  return {
-    source: state.patched,
-    appliedPatches: state.appliedPatches,
-    skippedPatches: state.skippedPatches,
-    appliedIds,
-  };
-}
-
-/**
- * The lowercase hex sha256 of the applied patch ids, sorted by code unit and joined with `\n`:
- * the `lcp:` part of the runtime parity string. Two runtimes that applied the same patches
- * report the same digest whatever order the steps ran in.
- *
- * @param {readonly string[]} ids
- * @returns {string}
- */
-export function patchIdsDigest(ids) {
-  return createHash("sha256").update([...ids].sort().join("\n"), "utf8").digest("hex");
-}
-
-/**
- * The boot summary line, without the `[letta-code-patch] ` prefix or a newline.
- *
- * @param {{ appliedPatches: number; skippedPatches: number; appliedIds: readonly string[] }} result
- * @returns {string}
- */
-export function bootSummary({ appliedPatches, skippedPatches, appliedIds }) {
-  return `lcp-patches applied=${appliedPatches} skipped=${skippedPatches} ids_sha256=${patchIdsDigest(appliedIds)}`;
-}
-
-/**
- * Replaces LETTA_PATCH_STATUS_FILE with [summary] through a rename, so a reader never sees a
- * half-written file. A failure is reported and never stops the boot.
- *
- * @param {string} summary
- * @returns {void}
- */
-function writeStatusFile(summary) {
-  if (!STATUS_FILE) return;
-  const temp = `${STATUS_FILE}.${process.pid}.tmp`;
-  try {
-    writeFileSync(temp, `${summary}\n`, "utf8");
-    renameSync(temp, STATUS_FILE);
-  } catch (error) {
-    rmSync(temp, { force: true });
-    process.stderr.write(
-      `[letta-code-patch] WARN: cannot write LETTA_PATCH_STATUS_FILE=${STATUS_FILE}: ` +
-      `${error instanceof Error ? error.message : String(error)}\n`,
-    );
-  }
+  for (const step of PATCH_STEPS) step(state);
+  return { source: state.patched, appliedPatches: state.appliedPatches, skippedPatches: state.skippedPatches };
 }
 
 /**
@@ -3631,17 +3357,15 @@ export async function load(url, context, nextLoad) {
   const raw = sourceText(result.source);
   if (raw === null) return result;
 
-  const outcome = patchLettaCodeSource(raw, path, !appliedOnce);
-  const { source: patched, appliedPatches } = outcome;
+  const { source: patched, appliedPatches, skippedPatches } = patchLettaCodeSource(raw, path, !appliedOnce);
 
   if (!appliedOnce) {
     // Boot-summary drift alert: after any bundle update the runbook check is
     // that `applied=` matches the expected patch count — a silent fail-open
-    // shows up here instead of only as a buried per-patch stderr warn. The
-    // ids digest lets a node compare the exact patch set, not just its size.
-    const summary = bootSummary(outcome);
-    process.stderr.write(`[letta-code-patch] ${summary}\n`);
-    writeStatusFile(summary);
+    // shows up here instead of only as a buried per-patch stderr warn.
+    process.stderr.write(
+      `[letta-code-patch] lcp-patches applied=${appliedPatches} skipped=${skippedPatches}\n`,
+    );
   }
 
   if (appliedPatches === 0) return result;

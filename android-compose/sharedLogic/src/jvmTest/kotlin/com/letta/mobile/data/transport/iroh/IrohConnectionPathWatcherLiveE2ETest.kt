@@ -1,6 +1,5 @@
 package com.letta.mobile.data.transport.iroh
 
-import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.controller.node.FakeAppServerController
 import com.letta.mobile.data.controller.node.iroh.IrohNodeEndpoint
 import com.letta.mobile.data.controller.node.iroh.IrohNodeProtocolHandler
@@ -50,9 +49,9 @@ class IrohConnectionPathWatcherLiveE2ETest {
             protocolHandlers = listOf(object : IrohNodeProtocolHandler {
                 override val alpn = alpn
 
-                override fun authorize(remoteEndpointId: TransportPeerId) = true
+                override fun authorize(remoteEndpointId: String) = true
 
-                override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) {
+                override suspend fun accept(connection: Connection, remoteEndpointId: String) {
                     // Park this connection so the client stays connected while the
                     // watchers are exercised; the endpoint scope is torn down at the end.
                     serverAccepted.await()

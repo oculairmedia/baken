@@ -4,13 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.rememberWindowState
 import com.letta.mobile.desktop.avatar.rive.RiveBridgeNative
-import dev.nucleusframework.application.NucleusWindow
-import dev.nucleusframework.application.Window
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.Robot
@@ -20,7 +21,6 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import javax.imageio.ImageIO
 import kotlin.math.floor
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /**
@@ -36,7 +36,7 @@ internal fun DesktopPhoneWindow(
     state: DesktopPhoneState,
     titlePrefix: String,
     onCloseRequest: () -> Unit,
-    content: @Composable (NucleusWindow) -> Unit,
+    content: @Composable (ComposeWindow) -> Unit,
 ) {
     val windowState = rememberWindowState(
         position = WindowPosition(Alignment.Center),
@@ -48,17 +48,20 @@ internal fun DesktopPhoneWindow(
         title = state.titleSummary(titlePrefix),
         onPreviewKeyEvent = { event -> PhoneShortcut.of(event)?.let(state::apply) != null },
     ) {
-        LaunchedEffect(Unit) { reportRiveBridge() }
-        // The window state's size is the content size on Nucleus, so the phone and its frame fit exactly.
+        LaunchedEffect(window) {
+            DesktopPhoneTouchPointer.install(window) { state.touchPointer }
+            window.fitContent(windowState, state.windowSizeFor(state.landscape))
+            reportRiveBridge()
+        }
         LaunchedEffect(state.landscape, state.deviceFrame) {
-            windowState.size = state.windowSizeFor(state.landscape)
+            window.fitContent(windowState, state.windowSizeFor(state.landscape))
         }
         LaunchedEffect(Unit) {
             delay(SHORTCUT_LIST_MILLIS)
             state.showShortcuts = false
         }
-        PhoneScreenshots(nucleusWindow, state, titlePrefix, onCloseRequest)
-        DesktopPhoneScreen(state) { content(nucleusWindow) }
+        PhoneScreenshots(window, state, titlePrefix, onCloseRequest)
+        DesktopPhoneScreen(state) { content(window) }
     }
 }
 
@@ -67,7 +70,7 @@ internal fun DesktopPhoneWindow(
  * `LETTA_PHONE_AUTOSHOT=<seconds>` asks for, after which `LETTA_PHONE_EXIT_AFTER_SHOT=1` calls [onClose].
  */
 @Composable
-internal fun PhoneScreenshots(window: NucleusWindow, state: DesktopPhoneState, prefix: String, onClose: () -> Unit) {
+internal fun PhoneScreenshots(window: ComposeWindow, state: DesktopPhoneState, prefix: String, onClose: () -> Unit) {
     LaunchedEffect(window, state.screenshotRequests) {
         if (state.screenshotRequests == 0) return@LaunchedEffect
         val file = savePhoneScreenshot(window, prefix)
@@ -91,6 +94,12 @@ internal fun DesktopPhoneState.windowSizeFor(landscape: Boolean): DpSize {
     return if (landscape) DpSize(height.dp, width.dp) else DpSize(width.dp, height.dp)
 }
 
+/** Sizes the window so its content area (not its title bar and borders) is [content]. */
+private fun ComposeWindow.fitContent(state: WindowState, content: DpSize) {
+    val insets = insets
+    state.size = DpSize(content.width + (insets.left + insets.right).dp, content.height + (insets.top + insets.bottom).dp)
+}
+
 /**
  * The phone's zoom for this monitor: 1 (one phone dp per window dp) when the phone and its window
  * chrome fit the usable screen height, else the largest step of 0.05 that does.
@@ -104,18 +113,19 @@ internal fun phoneZoomFor(device: PhoneDevice): Float {
 }
 
 /**
- * Saves the window (the phone, its frame and the window's title bar) to build/phone-preview/; null
- * when it could not. A screen capture of the window's area, taken with the window briefly kept on top so other
+ * Saves the window's content (the phone and its frame) to build/phone-preview/; null when it could
+ * not. A screen capture of the window's area, taken with the window briefly kept on top so other
  * windows do not end up in the picture. (Reading the Skia surface back directly crashes under the
  * Direct3D renderer.)
  */
-internal suspend fun savePhoneScreenshot(window: NucleusWindow, prefix: String): File? = runCatching {
-    window.setAlwaysOnTop(true)
+internal suspend fun savePhoneScreenshot(window: ComposeWindow, prefix: String): File? = runCatching {
+    val wasOnTop = window.isAlwaysOnTop
+    window.isAlwaysOnTop = true
     val image = try {
         delay(SETTLE_BEFORE_SHOT_MILLIS)
         screenCapture(window)
     } finally {
-        window.setAlwaysOnTop(false)
+        window.isAlwaysOnTop = wasOnTop
     }
     val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
     val slug = prefix.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
@@ -125,10 +135,10 @@ internal suspend fun savePhoneScreenshot(window: NucleusWindow, prefix: String):
     file
 }.onFailure { println("PHONE: screenshot failed: ${it.message}") }.getOrNull()
 
-private fun screenCapture(window: NucleusWindow): BufferedImage {
-    val bounds = checkNotNull(window.boundsOnScreen()) { "the window is not on screen" }
-    val area = Rectangle(bounds.x.roundToInt(), bounds.y.roundToInt(), bounds.width.roundToInt(), bounds.height.roundToInt())
-    val capture = Robot().createMultiResolutionScreenCapture(area)
+private fun screenCapture(window: ComposeWindow): BufferedImage {
+    val pane = window.contentPane
+    val origin = pane.locationOnScreen
+    val capture = Robot().createMultiResolutionScreenCapture(Rectangle(origin.x, origin.y, pane.width, pane.height))
     return capture.resolutionVariants.maxBy { it.getWidth(null) } as BufferedImage
 }
 

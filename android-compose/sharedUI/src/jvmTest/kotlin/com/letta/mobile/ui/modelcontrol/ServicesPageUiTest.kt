@@ -2,17 +2,13 @@
 
 package com.letta.mobile.ui.modelcontrol
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithTag
@@ -20,9 +16,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
-import androidx.compose.ui.unit.dp
-import com.letta.mobile.ui.providers.icons.ProviderIconTags
-import com.letta.mobile.ui.theme.LettaDimens
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -37,9 +30,6 @@ class ServicesPageUiTest {
         setContent { MaterialTheme { ServicesPage(ServiceCredentialsBinding(fixtures.state(), recorder.actions)) } }
         onNodeWithText("Test passed").assertIsDisplayed()
         onNodeWithText("The service refused the key.").assertIsDisplayed()
-        // TypeSafe Jev carries the TypeSafe AI mark; a service with no brand keeps the initial tile.
-        onNodeWithTag("${ProviderIconTags.LOGO_PREFIX}typesafe-jev", useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithTag("${ProviderIconTags.INITIAL_PREFIX}example-speech", useUnmergedTree = true).assertIsDisplayed()
         onNodeWithTag("${ServiceCredentialTags.TEST_PREFIX}typesafe-jev").performClick()
         onNodeWithTag("${ServiceCredentialTags.EDIT_PREFIX}example-speech").performClick()
         assertEquals(listOf(fixtures.jev.serviceId), recorder.tested)
@@ -139,30 +129,5 @@ class ServicesPageUiTest {
         binding = null
         waitForIdle()
         onNode(hasText(ProviderSettingsPage.ACCOUNTS.label) and isHeading()).assertExists()
-    }
-
-    @Test
-    fun theServiceMarkFitsItsCardAtEveryViewport() {
-        listOf(360, 700, 760, 1200).forEach { width ->
-            // The surface itself is `width` wide (density 1), so each viewport really lays out at its width.
-            runDesktopComposeUiTest(width = width, height = SURFACE_HEIGHT) {
-                setContent {
-                    MaterialTheme {
-                        Box(Modifier.width(width.dp)) {
-                            ServicesPage(ServiceCredentialsBinding(fixtures.state(), ServiceCredentialsUiFixtures.Recorder().actions))
-                        }
-                    }
-                }
-                val card = onNodeWithTag("${ServiceCredentialTags.CARD_PREFIX}typesafe-jev").getUnclippedBoundsInRoot()
-                assertTrue(card.left >= 0.dp && card.right <= width.dp, "card overflows at ${width}dp: $card")
-                val mark = onNodeWithTag("${ProviderIconTags.LOGO_PREFIX}typesafe-jev", useUnmergedTree = true).getUnclippedBoundsInRoot()
-                assertEquals(LettaDimens.Orb.md, (mark.right - mark.left), "mark width at ${width}dp")
-                assertTrue(mark.left >= card.left && mark.right <= card.right, "mark outside its card at ${width}dp")
-            }
-        }
-    }
-
-    private companion object {
-        const val SURFACE_HEIGHT = 1400
     }
 }

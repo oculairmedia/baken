@@ -184,14 +184,6 @@ class ConnectionRegistry {
 
     private val joinListeners = java.util.concurrent.CopyOnWriteArrayList<ViewerJoinedListener>()
 
-    /**
-     * Told when a connection's `feed.subscribe` of a conversation was answered, with the agent the read named (if any) and
-     * the conversation as the connection views it. The endpoint's current turn host sets it, so the host attaches that
-     * conversation's runtime on its App Server connection; null drops the signal. It must never block.
-     */
-    @Volatile
-    internal var feedFollowListener: ((agent: AgentId?, viewedAs: ConversationId) -> Unit)? = null
-
     /** Hear each connection that starts viewing a conversation. */
     fun addViewerJoinedListener(listener: ViewerJoinedListener) {
         joinListeners += listener
@@ -213,21 +205,12 @@ class ConnectionRegistry {
      * disconnect cannot evict a newer claim for the same endpoint.
      */
     suspend fun release(registration: ViewerRegistration) {
-        val ended = mutex.withLock {
-            if (activeByEndpoint[registration.endpointId] !== registration) return@withLock false
+        mutex.withLock {
+            if (activeByEndpoint[registration.endpointId] !== registration) return@withLock
             activeByEndpoint.remove(registration.endpointId)
             removeSubscriptionsLocked(registration)
-            true
         }
-        if (ended) connectionClosedListeners.forEach { runCatching { it(registration.endpointId) } }
     }
-
-    /**
-     * Hear each connection's end (add with `+=`): told once, with the canonical endpoint id, when the endpoint's
-     * CURRENT connection generation is released (a superseded generation's release is silent). This is the host's
-     * liveness signal for state keyed by a paired peer; it needs no heartbeat. A listener must not block.
-     */
-    val connectionClosedListeners: MutableCollection<(endpointId: String) -> Unit> = java.util.concurrent.CopyOnWriteArrayList()
 
     /** Snapshot of viewers for a conversation (defensive copy — safe to iterate + write outside the lock). */
     suspend fun viewersFor(conversationId: String): Set<ViewerHandle> = mutex.withLock {

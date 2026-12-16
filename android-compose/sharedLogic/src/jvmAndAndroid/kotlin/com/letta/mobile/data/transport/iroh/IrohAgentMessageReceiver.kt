@@ -2,7 +2,6 @@ package com.letta.mobile.data.transport.iroh
 
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.controller.node.iroh.IrohNodeProtocolHandler
-import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.messaging.IrohAgentMessageRouter
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.MessageId
@@ -61,7 +60,7 @@ class IrohAgentMessageReceiver(
      * is then authenticated against its claimed sender ([authenticate]), and the target agent is
      * gated at routing time (an unknown agent resolves no conversation).
      */
-    override fun authorize(remoteEndpointId: TransportPeerId): Boolean = true
+    override fun authorize(peer: String): Boolean = true
 
     internal var journalDirectorySyncSupported: Boolean = AtomicJsonFile.directorySyncSupported
     internal var journalDirectorySync: (java.nio.file.Path) -> Unit = AtomicJsonFile::syncDirectory
@@ -71,8 +70,7 @@ class IrohAgentMessageReceiver(
 
     private val failures = IrohFailureLog("A2aHost", "a2a.recv_failed")
 
-    override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) {
-        val peer = remoteEndpointId.value
+    override suspend fun accept(connection: Connection, peer: String) {
         runCatching { connection.use { receive(it, peer) } }.onFailure { e ->
             if (e is CancellationException) throw e
             failures.record(e, origin = IncomingRemote("connected", IrohFailureLog.remotePrefix(peer)))

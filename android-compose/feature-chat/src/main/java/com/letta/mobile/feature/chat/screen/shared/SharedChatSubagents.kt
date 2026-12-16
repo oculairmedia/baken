@@ -54,7 +54,7 @@ internal data class SharedChatSubagentInputs(
  */
 @Stable
 internal class SharedChatSubagentSheetState(
-    internal val source: ActiveSubagentSource,
+    private val source: ActiveSubagentSource,
     private val scope: CoroutineScope,
 ) {
     var target: SubagentTodoSheetTarget? by mutableStateOf(null)

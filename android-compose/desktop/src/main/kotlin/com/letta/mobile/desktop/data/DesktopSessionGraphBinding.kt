@@ -10,28 +10,23 @@ import com.letta.mobile.data.session.graph.HostSessionBinding
 import com.letta.mobile.data.session.graph.HostSessionGraphFactory
 import com.letta.mobile.data.transport.api.IChannelTransport
 import com.letta.mobile.data.transport.api.NoOpChannelTransport
-import com.letta.mobile.desktop.chat.DesktopAppServerRuntimeConfig
 import com.letta.mobile.desktop.runtime.DesktopLocalAppServerClientRegistry
-import com.letta.mobile.desktop.runtime.DesktopLocalNodeRoute
 
 /**
- * Desktop's binding of the shared [HostSessionGraphFactory]. The graph itself is common code; desktop
- * supplies only its JVM sessions: the node channel transport (an Iroh node, or the desktop's own node
- * for the bundled runtime) and a directly dialled App Server ([DesktopLocalAppServerClientRegistry.shared],
- * a developer-only setting). Under the developer [appServerOverride] a LOCAL config is a directly dialled session.
+ * letta-mobile-ckmub.17.1: desktop's binding of the shared [HostSessionGraphFactory]. The graph
+ * itself is common code; desktop supplies only its JVM sessions: the bundled runtime's App Server
+ * ([DesktopLocalAppServerClientRegistry.shared]), a directly dialled one
+ * ([DesktopLocalAppServerClientRegistry.direct]) and the Iroh channel transport.
  */
 fun desktopSessionGraphFactory(
     configProvider: () -> LettaConfig? = { null },
     channelTransportFactory: () -> IChannelTransport = ::NoOpChannelTransport,
     irohAgentDirectoryProvider: () -> IrohAdminRpcAgentDirectory? = { null },
     contextReadingSnapshots: ContextReadingSnapshots? = null,
-    appServerOverride: () -> String? = { DesktopAppServerRuntimeConfig.fromProcess().serverUrl },
 ): HostSessionGraphFactory = HostSessionGraphFactory {
     HostSessionBinding(
         platform = SessionPlatform.DESKTOP,
-        // Routed as the node transport is bound: under the developer override a LOCAL config is a directly dialled App
-        // Server, so the graph reads agents and memory over that client rather than over a node no transport serves.
-        config = DesktopLocalNodeRoute.graphConfig(configProvider(), appServerOverride()),
+        config = configProvider(),
         appServerClients = DesktopAppServerClients,
         channelTransport = channelTransportFactory(),
         irohAgentDirectoryProvider = irohAgentDirectoryProvider,
@@ -39,10 +34,11 @@ fun desktopSessionGraphFactory(
     )
 }
 
-/** The directly dialled session for a ws:// host; every other backend is a node, read over its channel transport. */
+/** The bundled runtime's session for a local backend, the directly dialled one for a ws:// host. */
 internal val DesktopAppServerClients = HostAppServerClients { kind ->
     when (kind) {
-        BackendKind.DIRECT_WS -> DesktopLocalAppServerClientRegistry.shared::currentClient
-        BackendKind.LOCAL_RUNTIME, BackendKind.IROH -> null
+        BackendKind.LOCAL_RUNTIME -> DesktopLocalAppServerClientRegistry.shared::currentClient
+        BackendKind.DIRECT_WS -> DesktopLocalAppServerClientRegistry.direct::currentClient
+        BackendKind.IROH -> null
     }
 }

@@ -8,6 +8,11 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,7 +30,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.letta.mobile.ui.pairing.ApprovingScan
 import com.letta.mobile.ui.pairing.CameraAccess
 import com.letta.mobile.ui.pairing.PairingScan
 import com.letta.mobile.ui.pairing.PairingScanScreen
@@ -50,11 +54,8 @@ fun QrScanScreen(
     // A link opened from outside the app (deep link) is consumed once, from memory, and stops at the trust prompt.
     LaunchedEffect(Unit) { PendingPairLink.take()?.let(viewModel::submit) }
     val actions = remember(viewModel) { viewModel.actions(onOpenChat = onPaired) }
-    val approving by viewModel.approving.collectAsStateWithLifecycle()
-    val approveActions = remember(viewModel) { viewModel.approveActions() }
-    val approval = approving?.let { current -> approveActions?.let { ApprovingScan(current, it) } }
     PairingScanScreen(
-        scan = PairingScan(state, rememberAndroidScanCamera(), actions, approval),
+        scan = PairingScan(state, rememberAndroidScanCamera(), actions),
         clock = System::currentTimeMillis,
         onNavigateBack = onNavigateBack,
     )
@@ -103,12 +104,42 @@ private fun rememberAndroidScanCamera(): ScanCamera {
 
 @Composable
 private fun CameraPreview(onDecoded: (String) -> Unit, onBound: (Camera) -> Unit) {
-    val owner = LocalLifecycleOwner.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val latestOnDecoded by rememberUpdatedState(onDecoded)
-    val executor = remember { Executors.newSingleThreadExecutor() }
-    DisposableEffect(Unit) { onDispose { executor.shutdown() } }
-    AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
-        val main = ContextCompat.getMainExecutor(context)
-        QrScanAnalyzer { text -> main.execute { latestOnDecoded(text) } }.bind(context, owner, executor, onBound)
-    })
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+    DisposableEffect(Unit) {
+        onDispose { analysisExecutor.shutdown() }
+    }
+
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { ctx ->
+            val previewView = PreviewView(ctx)
+            val mainExecutor = ContextCompat.getMainExecutor(ctx)
+            val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+            cameraProviderFuture.addListener(
+                {
+                    val cameraProvider = cameraProviderFuture.get()
+                    val preview = Preview.Builder().build().also {
+                        it.surfaceProvider = previewView.surfaceProvider
+                    }
+                    // Decoded text is handed to the shared screen on the main thread.
+                    val analysis = ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build()
+                        .also { it.setAnalyzer(analysisExecutor, QrScanAnalyzer { text -> mainExecutor.execute { latestOnDecoded(text) } }) }
+                    try {
+                        cameraProvider.unbindAll()
+                        onBound(cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis))
+                    } catch (_: Exception) {
+                        // Binding can race a lifecycle that's already moved
+                        // past CREATED by the time the future resolves (e.g.
+                        // the user backed out mid-init) — nothing actionable.
+                    }
+                },
+                mainExecutor,
+            )
+            previewView
+        },
+    )
 }

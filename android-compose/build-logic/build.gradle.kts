@@ -14,14 +14,11 @@ kotlin {
 dependencies {
     implementation(libs.android.gradle.plugin)
     implementation(libs.kotlin.gradle.plugin)
+    implementation(libs.kotlin.abi.tools)
     implementation(libs.dokka.gradle.plugin)
-    // Reads class headers for the native-binding surface (com.letta.mobile.nativebinding).
-    implementation(libs.asm)
 
     testImplementation(gradleTestKit())
     testImplementation(kotlin("test"))
-    // Real JNA supertypes for the native-binding coverage tests.
-    testImplementation(libs.jna)
 }
 
 gradlePlugin {
@@ -46,17 +43,9 @@ gradlePlugin {
             id = "com.letta.mobile.brand"
             implementationClass = "com.letta.mobile.brand.BrandPlugin"
         }
-        create("kotzilla") {
-            id = "com.letta.mobile.kotzilla"
-            implementationClass = "com.letta.mobile.kotzilla.KotzillaPlugin"
-        }
         create("robolectricDeps") {
             id = "com.letta.mobile.robolectric-deps"
             implementationClass = "com.letta.mobile.robolectric.RobolectricDepsPlugin"
-        }
-        create("nativeBindings") {
-            id = "com.letta.mobile.native-bindings"
-            implementationClass = "com.letta.mobile.nativebinding.NativeBindingsPlugin"
         }
         create("jni16Kb") {
             id = "com.letta.mobile.jni-16kb"
@@ -70,6 +59,4 @@ tasks.test {
     // TestKit fixtures start with an empty Gradle user home; they read this one's dependency cache
     // (GRADLE_RO_DEP_CACHE) before going to the network. See FixtureRunner.
     systemProperty(GRADLE_USER_HOME_PROPERTY, gradle.gradleUserHomeDir.absolutePath)
-    // A failed fixture build's message carries its whole output; print it, not just the test's line.
-    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

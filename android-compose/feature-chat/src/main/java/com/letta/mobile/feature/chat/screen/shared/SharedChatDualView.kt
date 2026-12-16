@@ -14,11 +14,9 @@ import com.letta.mobile.ui.chat.surface.ChatSurfaceAppearance
  * pane and its openers are the sharedUI ones; this only maps the page's navigation onto them.
  */
 
-/** "Open the subagent's full conversation": the subagent conversation route (never an external view). */
+/** "Open the subagent's full conversation": the subagent conversation route. */
 internal fun SharedChatPageParams.fullSubagentView(): ((SubagentView) -> Unit)? =
-    navigation.onViewSubagentConversation?.let { open ->
-        { view -> view.conversationId?.let { conversation -> open(view.agentId.value, conversation.value) } }
-    }
+    navigation.onViewSubagentConversation?.let { open -> { view -> open(view.agentId.value, view.conversationId.value) } }
 
 /** The page's navigation with "view conversation" (rings, todo sheet, roster) opening [dualView], when there is one. */
 internal fun SharedChatPageParams.dualNavigation(dualView: SubagentDualViewBinding?): ChatScreenNavigationCallbacks {

@@ -1,8 +1,5 @@
 package com.letta.mobile.desktop
 
-import com.letta.mobile.util.runCatchingCancellable
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.letta.mobile.data.canvas.CanvasDocument
 import com.letta.mobile.data.canvas.CanvasLibrary
@@ -148,7 +145,7 @@ internal fun desktopSidebarActions(
         onNewCanvas = { canvasShell.createNew(frame.value.focus.selectedAgentId) },
         onCanvasMounted = canvasShell::closeIfShowing,
         conversationMarks = chatController.conversationMarks.rowActions(),
-        chatOptions = desktopChatOptionsActions(chatController, context.core.chatScope, setFontScale),
+        chatOptions = desktopChatOptionsActions(chatController, setFontScale),
     )
 }
 
@@ -157,22 +154,20 @@ internal fun DesktopConversationMarks.rowActions(): ShellConversationMarkActions
     if (!enabled) null else ShellConversationMarkActions(onSettle = ::setSettled, onSetMarker = ::setMarker, markerChoices = markerChoices)
 
 /** What the Chat options dialog changes on the desktop. */
-private fun desktopChatOptionsActions(
-    controller: DesktopChatController, scope: CoroutineScope, setFontScale: (Float) -> Unit,
-): ShellChatOptionsActions {
+private fun desktopChatOptionsActions(controller: DesktopChatController, setFontScale: (Float) -> Unit): ShellChatOptionsActions {
     val marks = controller.conversationMarks
     return ShellChatOptionsActions(
         onDisplayChange = marks::setDisplayOptions,
         onTextSizeChange = { size -> setFontScale(size.fontScale) },
         onAutoPinNewChatsChange = marks::setAutoPinNewChats,
-        onDownloadTranscript = { scope.launch { downloadTranscript(controller) } },
+        onDownloadTranscript = { downloadTranscript(controller) },
     )
 }
 
-private suspend fun downloadTranscript(controller: DesktopChatController) {
+private fun downloadTranscript(controller: DesktopChatController) {
     val options = controller.conversationMarks.displayOptions.value
     val transcript = DesktopTranscriptExport.transcriptOf(controller.state.value, options) ?: return
-    runCatchingCancellable { DesktopTranscriptExport.save(transcript) }
+    runCatching { DesktopTranscriptExport.save(transcript) }
         .onFailure { controller.conversationManagement.reportError("Couldn't save the transcript: ${it.message ?: it::class.simpleName}") }
 }
 

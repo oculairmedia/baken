@@ -76,16 +76,13 @@ data class ShellCanvasRowModel(
 
 /**
  * Everything the agent panel (desktop sidebar, phone drawer) draws: the agent header, the per-agent
- * sections, the archive filter over the conversations (pinned, then recent), and the canvases.
+ * sections, the pinned conversations under an archive filter, and the canvases.
  */
 @Immutable
 data class ShellAgentPanelState(
     val agent: ShellPanelAgent,
     val mode: WorkPlayMode = WorkPlayMode.Work,
-    /**
-     * The fleet Home page is showing: the header names the product, the agent menu goes away, and
-     * the library (conversations, canvases) gives way to Home's own recent list.
-     */
+    /** The fleet Home page is showing: the header reads "Home" and the agent menu goes away. */
     val home: Boolean = false,
     /** The section page that is open, drawn selected. */
     val selectedSection: LensDestination? = null,
@@ -95,8 +92,6 @@ data class ShellAgentPanelState(
     val showSettings: Boolean = true,
     val settingsSelected: Boolean = false,
     val archiveFilter: ShellArchiveFilter = ShellArchiveFilter.Active,
-    /** The Conversations page is open beside the panel and carries the archive filter, so the panel leaves its own out. */
-    val conversationsPage: Boolean = false,
     val conversations: List<ShellConversationRowModel> = emptyList(),
     val canvases: List<ShellCanvasRowModel> = emptyList(),
     /** Every archived chat, whatever the filter, for the Archived chats dialog. */

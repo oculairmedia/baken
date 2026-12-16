@@ -1,6 +1,5 @@
 pub mod frame;
 pub mod identity;
-pub mod join;
 pub mod negotiation;
 mod relay;
 mod session;

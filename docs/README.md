@@ -90,7 +90,6 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 - [LettaShim Retirement Implementation and Deployment Runbook](architecture/lettashim-retirement-deployment-runbook.md)
 - [Live external tools and re-advertisement](architecture/live-external-tools.md)
 - [Mobile embedded bridge and desktop runtime hosting](architecture/mobile-embedded-bridge-vs-desktop.md)
-- [Proactive voice bridge: PRD and implementation contract](architecture/proactive-voice-bridge-prd.md)
 - [Repository cache and paging policy](architecture/repository-cache-paging-policy.md)
 - [Shared-module layering ratchet](architecture/shared-layering-ratchet.md)
 - [Timeline history snapshot and reconcile policy](architecture/timeline-rest-snapshot-policy.md)
@@ -151,14 +150,12 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 - [Lane inbox v1](reference/contracts/lane-inbox-v1.md)
 - [Object verbs v1: contract proposal](reference/contracts/object-verbs-v1.md)
 - [Pins v1: the host's pinned agents, one list shared by every device](reference/contracts/pins-v1.md)
-- [Proactive results and voice replies v1](reference/contracts/proactive-voice-reply.md)
 - [Project registry v1: host-owned project record, project file and read methods](reference/contracts/project-registry-v1.md)
 - [Admin RPC Wire Contracts](reference/contracts/README.md)
 - [Secret request v1: secure secret-input flow](reference/contracts/secret-request-v1.md)
 - [Service credentials v1: non-LLM service secrets held on the host](reference/contracts/service-credentials-v1.md)
 - [Shell state v1: the host's one versioned document of shell and user state](reference/contracts/shell-state-v1.md)
 - [Voice endpoint v1: host-stored speech setup and speech through the host](reference/contracts/voice-endpoint-v1.md)
-- [Voice endpoint v2: host-mediated hands-free turns and live calls](reference/contracts/voice-endpoint-v2.md)
 
 ### reference/contracts/agent.list
 
@@ -272,10 +269,6 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [canvas.mount.resolve: Canvas Mount v1](reference/contracts/canvas.mount.resolve/canvas-mount-v1.md)
 
-### reference/contracts/catalog-v1
-
-- [catalog-v1: catalog documents and per-document authorization](reference/contracts/catalog-v1/catalog-v1.md)
-
 ### reference/contracts/conversation.list
 
 - [conversation.list: Visible Recents v1](reference/contracts/conversation.list/visible-recents-v1.md)
@@ -291,10 +284,6 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### reference/contracts/feed.subscribe
 
 - [feed.subscribe: conversation feed v1](reference/contracts/feed.subscribe/feed-v1.md)
-
-### reference/contracts/ffi
-
-- [FFI v1: the combined library and its exported surface \(core-ffi\)](reference/contracts/ffi/ffi-v1.md)
 
 ### reference/contracts/health.check
 
@@ -312,10 +301,6 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [Agent-state log v1 \(R1\) and \`baken/log/1\`](reference/contracts/log/log-v1.md)
 
-### reference/contracts/membership
-
-- [Membership v1 \(M1\): the constellation's signed op DAG](reference/contracts/membership/membership-v1.md)
-
 ### reference/contracts/message.list
 
 - [message.list: Byte-Bounded Pages v1](reference/contracts/message.list/pages-v1.md)
@@ -324,14 +309,9 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [monitor.stop: Background process stop v1](reference/contracts/monitor.stop/process-v1.md)
 
-### reference/contracts/node
-
-- [Node v1: the composition root \(core-node\)](reference/contracts/node/node-v1.md)
-
 ### reference/contracts/node-carrier
 
 - [Node carrier v1: one client stack over any transport](reference/contracts/node-carrier/node-carrier-v1.md)
-- [Node carrier v1: Rust core notes](reference/contracts/node-carrier/rust-carrier-notes-v1.md)
 
 ### reference/contracts/node-protocol
 
@@ -348,14 +328,6 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 ### reference/contracts/pins.set
 
 - [pins.set: pins v1](reference/contracts/pins.set/pins-v1.md)
-
-### reference/contracts/placement
-
-- [Placement v1: placement, handoff and failover \(X1/X6\)](reference/contracts/placement/placement-v1.md)
-
-### reference/contracts/projection
-
-- [Projection v1: the letta-code store as log payloads, and back \(R2\)](reference/contracts/projection/projection-v1.md)
 
 ### reference/contracts/reflection.get
 
@@ -417,10 +389,6 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [shell.state.propose: shell state v1](reference/contracts/shell.state.propose/shell-state-v1.md)
 
-### reference/contracts/simulator
-
-- [Baken core simulator v1](reference/contracts/simulator/simulator-v1.md)
-
 ### reference/contracts/slash\_command.execute
 
 - [Slash command execution v1](reference/contracts/slash_command.execute/execute-v1.md)
@@ -465,7 +433,6 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [lgns8 App Server v2 — On-Device End-to-End Acceptance Protocol](testing/lgns8-e2e-device-protocol.md)
 - [On-device App Server: model ids and test-agent cleanup](testing/on-device-local-backend.md)
-- [P3S Release Evidence](testing/p3s-release-evidence.md)
 - [Seeded pagination and timeline-replay fuzz tests](testing/pagination-replay-fuzz.md)
 
 ### tooling

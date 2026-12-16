@@ -1,6 +1,5 @@
 package com.letta.mobile.desktop.runtime
 
-import com.letta.mobile.data.node.core.TurnLedgerRegistry
 import com.letta.mobile.data.transport.appserver.AppServerClient
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -12,12 +11,10 @@ import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Shares the App Server session the desktop dials directly (a ws:// address, a developer-only setting) with the
- * repository adapters and workspace pages that read over it. The bundled runtime is never dialled directly: the shell
- * reaches it through the desktop's own node.
+ * Shares the single child-owned App Server session with LOCAL repository adapters.
  *
  * Instance-based (not a process-global `object`) so tests can isolate generations
- * and desktop bootstrap can inject a shared singleton.
+ * and desktop bootstrap can inject a shared singleton (letta-mobile-l2ew9.4).
  */
 class DesktopLocalAppServerClientRegistry {
     private data class Entry(val generation: Long, val token: String?, val client: AppServerClient?)
@@ -59,13 +56,15 @@ class DesktopLocalAppServerClientRegistry {
     }
 
     companion object {
-        /**
-         * Process-wide registry used by desktop bootstrap wiring: empty unless a developer points the desktop at an
-         * App Server directly, since every node (Iroh, or the desktop's own) relays its workspace commands instead.
-         */
+        /** Process-wide registry used by desktop bootstrap wiring. */
         val shared: DesktopLocalAppServerClientRegistry = DesktopLocalAppServerClientRegistry()
 
-        /** The bundled App Server's in-flight turns: every LOCAL gateway installs its turn engine's ledger. */
-        val turns: TurnLedgerRegistry = TurnLedgerRegistry()
+        /**
+         * letta-mobile-bzvro.24–.26: the session whenever the desktop speaks the App Server
+         * protocol directly (bundled runtime or an App Server URL), for workspace commands
+         * (MemFS, secrets, device files). Empty over Iroh, whose host relays them instead
+         * (letta-mobile-bzvro.37, see `DesktopWorkspaceSources`).
+         */
+        val direct: DesktopLocalAppServerClientRegistry = DesktopLocalAppServerClientRegistry()
     }
 }

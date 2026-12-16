@@ -139,8 +139,6 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
         if (kind == FailureKind.SILENCE && outcome.ready) {
             failures = 0
             config.observer.failed(outcome.error, 0)
-            // Silence once a bounded follow-up window is open ends the window.
-            if (memory.window.compareAndSet(expect = true, update = false)) out.send(VoiceEarEvent.FollowUpClosed)
             return NextStep.Listen
         }
         failures++
@@ -207,10 +205,7 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
     /** Handles one event; returns how the recognition ended once it has ([event] null: it ended without saying). */
     private suspend fun onEvent(event: LocalRecognitionEvent?, turn: LocalTurn): RecognitionOutcome? = when (event) {
         null -> RecognitionOutcome.Failed(LocalRecognitionError.OTHER, turn.ready)
-        is LocalRecognitionEvent.Final -> RecognitionOutcome.Heard.also {
-            if (!event.text.isBlank) memory.window.value = false
-            turn.final(event.text, heardOutput(turn))
-        }
+        is LocalRecognitionEvent.Final -> RecognitionOutcome.Heard.also { turn.final(event.text, heardOutput(turn)) }
         is LocalRecognitionEvent.Failed -> RecognitionOutcome.Failed(event.error, turn.ready)
         else -> null.also { onProgress(event, turn) }
     }
@@ -223,7 +218,7 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
         when (event) {
             LocalRecognitionEvent.Ready -> ready(turn)
             is LocalRecognitionEvent.Level -> out.send(VoiceEarEvent.InputLevel(event.level))
-            is LocalRecognitionEvent.Partial -> turn.partial(event.text).also { if (!event.text.isBlank) memory.window.value = false }
+            is LocalRecognitionEvent.Partial -> turn.partial(event.text)
             LocalRecognitionEvent.EndOfSpeech -> turn.endOfSpeech()
             else -> Unit
         }

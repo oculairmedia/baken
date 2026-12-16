@@ -6,7 +6,6 @@ import com.letta.mobile.data.plugin.catalog.PluginAdminRpc
 import com.letta.mobile.data.secrets.wire.SecretRequestRouteWire
 import com.letta.mobile.data.transport.appserver.WorkspaceRelayAccess
 import com.letta.mobile.data.transport.appserver.WorkspaceRelayMethod
-import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 
 /**
  * Server-side per-peer authorization after authentication
@@ -85,18 +84,12 @@ object IrohPeerCapabilities {
     /** Admits `secret.request` and `secret.request.status` at the gate; their handler refuses every connection. */
     const val SECRET_REQUEST_AGENT = SecretRequestRouteWire.AGENT_CAPABILITY
 
-    /** Signs another device in by approving it from this one (a browser's join QR); never more than this device holds. */
-    const val DEVICES_APPROVE = "devices.approve"
-
-    /** The browser sign-in routes (`pair.join.admit`, `.confirm`, `.cancel`), all gated on [DEVICES_APPROVE]. */
-    const val JOIN_METHOD_PREFIX = "pair.join."
-
     val ALL: Set<String> = setOf(
         CHAT_READ, CHAT_SEND, CONVERSATION_MANAGE, MEMORY_READ, MEMORY_WRITE,
         SCHEDULE_MANAGE, SKILLS_MANAGE, TOOLS_MANAGE, PROJECTS_MANAGE, ADMIN_FULL,
         SUBAGENT_SPAWN, WORKACTIVITY_REPORT, BEADS_READ, BEADS_WRITE,
         CANVAS_MOUNT_READ, CANVAS_MOUNT_WRITE,
-        SECRET_REQUEST_ANSWER, SECRET_REQUEST_AGENT, DEVICES_APPROVE,
+        SECRET_REQUEST_ANSWER, SECRET_REQUEST_AGENT,
     )
 
     /**
@@ -189,7 +182,6 @@ object IrohPeerCapabilities {
         method in ADMIN_READ_METHODS -> CHAT_READ
         method == "monitor.stop" -> CHAT_SEND
         method == "slash_command.execute" -> ADMIN_FULL
-        method == HostVoiceV2Wire.SETTINGS_SET -> ADMIN_FULL
         method in CHAT_SEND_METHODS -> CHAT_SEND
         method in CONVERSATION_MANAGE_METHODS -> CONVERSATION_MANAGE
         // A paired desktop must be able to edit its own agents' config — most
@@ -229,9 +221,6 @@ object IrohPeerCapabilities {
         // privileged: only an admin.full peer may enroll, re-scope, or revoke
         // devices (d6e8g.7). Explicit so it never silently downgrades if a
         // future prefix rule is added above.
-        // Browser sign-in: a device holding devices.approve may start, confirm and cancel its own sign-ins; the
-        // handler caps the grant at the approver's own. Above the pair.* rule so it is not admin.full.
-        method.startsWith(JOIN_METHOD_PREFIX) -> DEVICES_APPROVE
         method.startsWith("pair.") -> ADMIN_FULL
         // letta-mobile-qjncd: Vibesync consumer may spawn subagents (via the
         // canonical agent.create + conversation.create verbs) and report on the
@@ -335,8 +324,6 @@ object IrohPeerCapabilities {
         // models, read like provider.list. Its writes (voice.setup.set / clear / test) stay admin.full
         // via the else branch, like provider.connect.
         "voice.setup.get", "voice.models.list",
-        HostVoiceV2Wire.SETTINGS_GET, HostVoiceV2Wire.WAKE_CATALOG, HostVoiceV2Wire.WAKE_ASSET,
-        HostVoiceV2Wire.DEVICE_STATE, HostVoiceV2Wire.LIVE_STATE,
         // Pinned agents v1: the shared pinned-agents list, read like agent.list.
         "pins.get",
         // Shell state v1: the host's shared shell and user state document, read like pins.get.
@@ -350,12 +337,7 @@ object IrohPeerCapabilities {
     )
 
     // Voice endpoint v1: speaking and listening through the host act for the device like a chat send.
-    private val CHAT_SEND_METHODS = setOf(
-        "approval.submit", "voice.transcribe", "voice.speech",
-        HostVoiceV2Wire.DEVICE_SELECT, HostVoiceV2Wire.DEVICE_RELEASE,
-        HostVoiceV2Wire.TURN_START, HostVoiceV2Wire.TURN_CANCEL, HostVoiceV2Wire.TURN_REJOIN,
-        HostVoiceV2Wire.LIVE_START, HostVoiceV2Wire.LIVE_END,
-    )
+    private val CHAT_SEND_METHODS = setOf("approval.submit", "voice.transcribe", "voice.speech")
 
     private val CONVERSATION_MANAGE_METHODS = setOf(
         "subagent.dismiss",

@@ -114,7 +114,7 @@ private fun <T> LazyItemScope.RosterLineContent(
     row: RosterRowContent<T>,
 ) {
     when (line) {
-        is RosterLine.Header -> RosterHeader(line.section, roster.options)
+        is RosterLine.Header -> RosterHeader(line.section, roster.options.testTag)
         is RosterLine.Hint -> LettaEmptyHint(line.text)
         is RosterLine.Row -> RosterDraggableItem(line, roster, row)
         is RosterLine.Cells -> Box(rosterRowMotion()) { RosterCells(line, roster, row) }
@@ -366,12 +366,11 @@ private fun Modifier.cursorRing(show: Boolean): Modifier {
 private const val CURSOR_ALPHA = 0.6f
 
 @Composable
-private fun <T> RosterHeader(section: RosterSection<T>, options: RosterOptions) {
+private fun <T> RosterHeader(section: RosterSection<T>, listTag: RosterListTag) {
     val end = section.headerEnd
     LettaSectionHeader(
         title = section.title.orEmpty(),
-        modifier = Modifier.testTag(options.testTag.header(section.key)),
-        labelPadding = options.headerLabelPadding,
+        modifier = Modifier.testTag(listTag.header(section.key)),
         action = end?.let { { Box(Modifier.padding(end = LettaDimens.Space.xs)) { it() } } },
     )
 }

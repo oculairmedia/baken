@@ -89,7 +89,7 @@ internal class DesktopDirectAppServerSession private constructor(
             dial: DesktopDirectDial,
             scope: CoroutineScope,
             listener: ReconnectingClientListener,
-            httpClient: HttpClient = createDesktopAppServerHttpClient(dial.serverUrl),
+            httpClient: HttpClient = createDesktopAppServerHttpClient(),
         ): DesktopDirectAppServerSession = openWith(
             serverId = dial.serverUrl,
             scope = scope,

@@ -23,7 +23,7 @@ internal fun AudioMediaCard(attachment: UiMediaAttachment, shape: Shape, modifie
     val source = attachment.playbackSource()
     val playback = rememberMediaItemPlayback(source, MediaKind.Audio)
     val state by playback.collectState()
-    val unavailable = playbackUnavailableReason(source)
+    val unavailable = unavailableReason(source)
     MediaFrame(
         shape = shape,
         modifier = modifier

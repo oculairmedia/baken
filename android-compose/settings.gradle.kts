@@ -1,14 +1,6 @@
 pluginManagement {
     includeBuild("build-logic")
     repositories {
-        // The Nucleus Gradle plugin (marker and implementation, both group dev.nucleusframework) is
-        // published to the Plugin Portal only. Routed there exclusively, so a 429 from Maven Central
-        // cannot end resolution before the portal is asked. Its runtime libraries come from Central
-        // through dependencyResolutionManagement below.
-        exclusiveContent {
-            forRepository { gradlePluginPortal() }
-            filter { includeGroup("dev.nucleusframework") }
-        }
         google()
         // Google's read-only mirror of Maven Central comes FIRST, Central second. Gradle only
         // falls through to the next repository on a 404; a 429 or 5xx is a hard failure that
@@ -54,16 +46,6 @@ dependencyResolutionManagement {
         // resolves via pluginManagement above; runtime SDK deps need this
         // fallback to find their per-platform variants.
         gradlePluginPortal()
-        // Jewel 0.43 and the IntelliJ icon libraries it uses ship from the IntelliJ artifact
-        // repository only (Maven Central stops at Jewel 0.42). Scoped to those groups so nothing
-        // else is probed there.
-        maven("https://www.jetbrains.com/intellij-repository/snapshots") {
-            name = "IntelliJ snapshots (Jewel)"
-            content {
-                includeGroup("org.jetbrains.jewel")
-                includeGroup("com.jetbrains.intellij.platform")
-            }
-        }
         ivy("https://nodejs.org/dist/") {
             name = "Node.js distributions"
             content {
@@ -121,7 +103,7 @@ include(":sharedUI")
 include(":sharedUI-devfixtures")
 // DrawBox, vendored from upstream v2.1.0 so the canvas can be fixed at the source (drawbox/VENDORED.md).
 include(":drawbox")
-// Live plugin pages on the canvas (letta-mobile-s416w.13): the platform hosts (Android WebView; desktop Nucleus WebView).
+// Live plugin pages on the canvas (letta-mobile-s416w.13): the platform hosts (Android WebView; desktop JCEF).
 include(":plugin-view")
 include(":designsystem")
 include(":feature-chat")

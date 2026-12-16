@@ -2,6 +2,7 @@ package com.letta.mobile.web.data
 
 import com.letta.mobile.data.backend.SessionPlatform
 import com.letta.mobile.data.canvas.CanvasRelayDial
+import com.letta.mobile.data.chat.approval.SettingsApprovalOutboxStore
 import com.letta.mobile.data.chat.conversations.TimelineConversationChat
 import com.letta.mobile.data.chat.runtime.ChatGateway
 import com.letta.mobile.data.context.limit.AgentContextRoutes
@@ -15,11 +16,10 @@ import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.model.RecentModelsStore
 import com.letta.mobile.data.model.SettingsStoreRecentModels
 import com.letta.mobile.data.model.isIrohBackendUrl
-import com.letta.mobile.data.repository.agentOfTask
 import com.letta.mobile.data.repository.iroh.IrohAdminRpcChatGateway
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import com.letta.mobile.data.repository.modelcontrol.ModelControlSession
-import com.letta.mobile.data.runtime.persistentIrohApprovalControls
+import com.letta.mobile.data.runtime.IrohApprovalControls
 import com.letta.mobile.data.runtime.PermissionModeSettings
 import com.letta.mobile.data.session.graph.HostSessionBinding
 import com.letta.mobile.data.session.graph.HostSessionGraphFactory
@@ -29,9 +29,9 @@ import com.letta.mobile.data.session.graph.unservedBrowserSessionStatus
 import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.data.subagents.SubagentView
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
-import com.letta.mobile.data.controller.AppServerApprovalAnswer
+import com.letta.mobile.data.transport.appserver.AppServerApprovalAnswer
 import com.letta.mobile.data.transport.appserver.AppServerCommand
-import com.letta.mobile.data.controller.AppServerRunControls
+import com.letta.mobile.data.transport.appserver.AppServerRunControls
 import com.letta.mobile.data.transport.appserver.AppServerTimelineConnection
 import com.letta.mobile.data.transport.appserver.AppServerTimelineTransport
 import com.letta.mobile.runtime.BackendId
@@ -161,7 +161,6 @@ class WasmAppServerClientGateway(
                     SessionChatGateway(
                         admin, timelineTransport(session) { admin.getConversation(it).agentId },
                         graph.channelTransport, session.client,
-                        graph.subagentRepository::agentOfTask,
                     ),
                 )
             }
@@ -214,7 +213,7 @@ class WasmAppServerClientGateway(
 
     /**
      * The shared Iroh chat gateway over the live session's channel, as desktop binds it: its models
-     * (`model.list` / `model.update`), and through the shared [com.letta.mobile.data.runtime.IrohApprovalControls] the host's parked
+     * (`model.list` / `model.update`), and through the shared [IrohApprovalControls] the host's parked
      * approvals (`pending_approvals`, replayed when the chat hydrates), `approval.submit` answers
      * through the durable outbox, and the mode chip over `permission_mode.get/set`.
      */
@@ -223,16 +222,21 @@ class WasmAppServerClientGateway(
         return IrohAdminRpcChatGateway(
             channel,
             deviceLabel = WEB_BACKEND_ID,
-            approvalControls = persistentIrohApprovalControls(scope, channel, permissionModeSettings, settings),
+            approvalControls = IrohApprovalControls(
+                scope = scope,
+                transport = channel,
+                registry = permissionModeSettings.modes,
+                outboxStore = SettingsApprovalOutboxStore(settings),
+            ),
         )
     }
     /**
      * letta-mobile-zxk2n.8: where a subagent's conversation is read for the chat's dual view, over the
-     * live session's socket; null while no App Server is connected or the view has no conversation.
+     * live session's socket; null while no App Server is connected.
      */
     fun subagentTimeline(view: SubagentView): SubagentTimelineRoute? {
         val session = activeSession ?: return null
-        return view.conversationId?.let { SubagentTimelineRoute(timelineTransport(session) { view.agentId }, it) }
+        return SubagentTimelineRoute(timelineTransport(session) { view.agentId }, view.conversationId)
     }
 
     /** A conversation's timeline over [session]'s socket; [agentIdFor] names the agent a send goes to. */

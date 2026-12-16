@@ -1,11 +1,9 @@
 package com.letta.mobile.data.transport.iroh
 
 import com.letta.mobile.data.transport.api.RedialWhileTurnActive
-import com.letta.mobile.data.transport.api.TurnStopOutcome
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.selects.select
 import java.util.concurrent.ConcurrentHashMap
 
 /** Per-turn state shared between streaming send jobs, observer ingest, and cancellation. */
@@ -45,45 +43,8 @@ class IrohActiveTurn(request: IrohTurnRequest) {
         while (true) {
             val current = runIdRef.value
             if (!current.isIrohSyntheticRunId() || current == candidate) return false
-            if (runIdRef.compareAndSet(current, candidate)) {
-                serverRunBound.complete(IrohRunId(candidate))
-                return true
-            }
+            if (runIdRef.compareAndSet(current, candidate)) return true
         }
-    }
-
-    /** Completes with this turn's own server run id once one has been bound to it. */
-    private val serverRunBound = CompletableDeferred<IrohRunId>().also { bound ->
-        request.runId.takeUnless { it.value.isIrohSyntheticRunId() }?.let(bound::complete)
-    }
-
-    /**
-     * This turn's own server run id once the server binds one, or null when the turn ends first.
-     * Never another turn's run: the id is only ever promoted through this turn's token.
-     */
-    internal suspend fun awaitServerRunIdOrEnd(): IrohRunId? = select {
-        serverRunBound.onAwait { it }
-        terminalReached.onAwait { null }
-    }
-
-    private val outputHidden = atomic(false)
-    private val stopClaimed = atomic(false)
-
-    /** A Stop was pressed for this turn: its output is no longer shown, only its lifecycle. */
-    internal val stopRequested: Boolean get() = outputHidden.value
-
-    /** How this turn's Stop ended; completed once by the coroutine of the Stop that claimed it. */
-    internal val stopOutcome = CompletableDeferred<TurnStopOutcome>()
-
-    /** Stops showing this turn's output; any Stop path may call it, any number of times. */
-    internal fun hideOutput() {
-        outputHidden.value = true
-    }
-
-    /** Hides the output and claims this turn's Stop; true for the first claim only. */
-    internal fun claimStop(): Boolean {
-        hideOutput()
-        return stopClaimed.compareAndSet(expect = false, update = true)
     }
 
     fun tryClaimTerminal(source: IrohTerminalSource): Boolean =
@@ -125,8 +86,6 @@ class IrohTurnRegistry() {
     private val frameOwnership = ConcurrentHashMap<String, IrohFrameOwner>()
     private val recentlyRetiredRuns = ConcurrentHashMap<String, Long>()
     private val recentlyRetiredTurns = ConcurrentHashMap<String, Long>()
-    /** Per conversation, the last retired local turn's logical id and when it retired. */
-    private val retiredLocalTurns = ConcurrentHashMap<String, Pair<String, Long>>()
     private val interruptedTurns = ConcurrentHashMap<String, RedialWhileTurnActive>()
 
     fun tryStart(request: IrohTurnRequest): IrohTryStartResult {
@@ -140,7 +99,6 @@ class IrohTurnRegistry() {
                 newTurn
             }
         }
-        if (busy == null) retiredLocalTurns.remove(request.token.conversationId.value)
         return busy?.let { IrohTryStartResult.Busy(it, request.token) }
             ?: IrohTryStartResult.Started(newTurn)
     }
@@ -189,31 +147,6 @@ class IrohTurnRegistry() {
         val valid = clock() - retiredAt <= RETIRED_RUN_TTL_MS
         if (!valid) recentlyRetiredRuns.remove(runId.value, retiredAt)
         return valid
-    }
-
-    /**
-     * Whether an observer-stream frame for [conversationId] is the tail of the
-     * local turn the engine already retired there. The observer stream carries its own copy of a local
-     * turn's frames, and that copy can arrive after the engine published the terminal.
-     *
-     * A frame stamped with a turn id is the tail when the id is the retired turn's own. An unstamped
-     * terminal (stop_reason with no run id) is the tail at most once per retirement: it consumes the
-     * marker, so a later turn the App Server starts by itself still ends.
-     */
-    internal fun claimRetiredLocalTurnTail(conversationId: IrohConversationId, wireTurnId: String?): Boolean {
-        val retired = retiredLocalTurns[conversationId.value] ?: return false
-        val (logicalTurnId, retiredAt) = retired
-        if (clock() - retiredAt > RETIRED_RUN_TTL_MS) {
-            retiredLocalTurns.remove(conversationId.value, retired)
-            return false
-        }
-        if (wireTurnId != null) return wireTurnId == logicalTurnId
-        return retiredLocalTurns.remove(conversationId.value, retired)
-    }
-
-    /** Other traffic reached [conversationId]: no later unstamped terminal belongs to the retired local turn. */
-    internal fun forgetRetiredLocalTurn(conversationId: IrohConversationId) {
-        retiredLocalTurns.remove(conversationId.value)
     }
 
     internal fun isRetiredTurn(turnId: IrohTurnId): Boolean {
@@ -277,7 +210,6 @@ class IrohTurnRegistry() {
         interruptedTurns.clear()
         recentlyRetiredRuns.clear()
         recentlyRetiredTurns.clear()
-        retiredLocalTurns.clear()
         frameOwnership.clear()
         cancelSendJobs()
         activeTurns.values.forEach { it.terminalReached.complete(IrohTerminalStatus("disconnected")) }
@@ -306,7 +238,6 @@ class IrohTurnRegistry() {
         if (!turn.cutOffBySessionLoss) {
             rememberRetiredRun(IrohRunId(turn.runId))
             rememberRetiredTurn(turn.token.turnId)
-            retiredLocalTurns[conversationId.value] = turn.logicalRunId to clock()
         }
         activeTurns.remove(conversationId.value, turn)
         turn.terminalReached.complete(publication.status)

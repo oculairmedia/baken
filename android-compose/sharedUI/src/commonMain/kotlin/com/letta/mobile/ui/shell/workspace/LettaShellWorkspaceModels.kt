@@ -22,7 +22,6 @@ import com.letta.mobile.data.lanes.ConversationLaneProjection
 import com.letta.mobile.data.shell.layout.ShellLayoutConfig
 import com.letta.mobile.data.shell.layout.ShellLayoutConfigStore
 import com.letta.mobile.data.repository.api.SubagentParentScope
-import com.letta.mobile.data.shell.ShellDestination
 
 object LettaShellWorkspaceTags {
     const val WORKSPACE = "shell-workspace"
@@ -34,18 +33,15 @@ object LettaShellWorkspaceTags {
 }
 
 /**
- * The workspace's navigation: the agent rail (with its library), the focused agent's panel, the
+ * The workspace's navigation: the agent rail (with its library), the focused agent's panel and the
  * conversation that is open ([openConversation], the parent of the background tasks a tasks module
- * lists; null while no conversation is open) and the [page] that shows (null when the host does not
- * say). On a page about the whole app (Settings, Providers, Runs, Templates, Projects, Plugins) the
- * wide window's agent panel gives way to a "Back to <agent>" column.
+ * lists; null while no conversation is open).
  */
 @Immutable
 data class ShellWorkspaceNavigation(
     val rail: ShellLibraryRailState,
     val panel: ShellAgentPanelState,
     val openConversation: SubagentParentScope? = null,
-    val page: ShellDestination? = null,
 )
 
 /** What the rail and the panel ask the host to do. */
@@ -54,12 +50,6 @@ data class ShellWorkspaceNavigationActions(
     val panel: ShellAgentPanelActions = ShellAgentPanelActions(),
     /** A press outside the expanded rail (the agent library) closes it. */
     val onRailDismiss: () -> Unit = {},
-    /** A mouse's back button: one step back through the workspace's history. */
-    val onBack: () -> Unit = {},
-    /** A mouse's forward button: retraces a step back. */
-    val onForward: () -> Unit = {},
-    /** Shows a page: the app-wide page column's Back row returns to the agent's last page through it. */
-    val onNavigate: (ShellDestination) -> Unit = {},
 )
 
 /** How the workspace lays itself out. */

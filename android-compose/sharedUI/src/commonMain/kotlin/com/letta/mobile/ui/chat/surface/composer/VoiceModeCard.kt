@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import com.letta.mobile.sharedui.resources.voice_mode_state_connecting
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -155,7 +154,6 @@ private fun DrawScope.drawSeamGlow(tint: Color) {
 
 /** What voice mode is doing in [state], as the header says it. */
 private fun statusOf(state: VoiceModeState): StringResource = when (state) {
-    VoiceModeState.Connecting -> Res.string.voice_mode_state_connecting
     VoiceModeState.Hearing -> Res.string.voice_card_status_hearing
     VoiceModeState.WaitingForReply -> Res.string.voice_card_status_thinking
     VoiceModeState.Speaking -> Res.string.voice_card_status_speaking

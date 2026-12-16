@@ -34,7 +34,6 @@ import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.tokens.LettaSurfaceSizes
 import com.letta.mobile.ui.theme.tokens.LettaTextAccents
-import com.letta.mobile.ui.input.horizontalResizePointerIcon
 
 /**
  * A secondary page that opens beside the main content, never over it.

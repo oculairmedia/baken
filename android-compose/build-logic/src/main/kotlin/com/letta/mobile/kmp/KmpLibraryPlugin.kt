@@ -16,8 +16,7 @@ import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
  * source sets).
  *
  * - every `jvm()` target compiles to JVM 17;
- * - the KMP `android {}` target gets `compileSdk` (with its minor API level)/`minSdk` from the
- *   version catalog and JVM 17.
+ * - the KMP `android {}` target gets `compileSdk`/`minSdk` from the version catalog and JVM 17.
  *
  * desktop / appserver-cli / iroh-wrapper-cli stay on JVM 21 (computer.iroh:iroh needs 21+) and do
  * not apply this plugin. The host-native test target is opt-in per module via [hostNative].
@@ -32,12 +31,10 @@ class KmpLibraryPlugin : Plugin<Project> {
         }
         project.pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
             val compileSdk = project.catalogInt("compileSdk")
-            val compileSdkMinor = project.catalogInt("compileSdkMinor")
             val minSdk = project.catalogInt("minSdk")
             val kotlin = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
             kotlin.targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
-                // Includes the minor API level: AndroidX Compose 1.13 AARs require 37.1.
-                compileSdk { version = release(compileSdk) { minorApiLevel = compileSdkMinor } }
+                this.compileSdk = compileSdk
                 this.minSdk = minSdk
                 compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
             }
@@ -53,16 +50,16 @@ private fun Project.catalogInt(name: String): Int =
         .toInt()
 
 /**
- * Declares the Kotlin/Native target for the build host as `hostNative` (macOS arm64, Windows x64
- * or Linux x64), so `hostNativeTest` runs the common tests natively wherever the build runs.
- * Other hosts get no native target, Intel Macs included: Kotlin 2.5.0 no longer compiles for
- * macOS x64 (https://kotl.in/native-targets-tiers), so they build and test the JVM targets only.
+ * Declares the Kotlin/Native target for the build host as `hostNative` (macOS arm64/x64, Windows
+ * x64 or Linux x64), so `hostNativeTest` runs the common tests natively wherever the build runs.
+ * Unknown hosts get no native target.
  */
 fun KotlinMultiplatformExtension.hostNative() {
     val hostOs = System.getProperty("os.name")
     val hostArch = System.getProperty("os.arch")
     when {
         hostOs == "Mac OS X" && hostArch == "aarch64" -> macosArm64("hostNative")
+        hostOs == "Mac OS X" -> macosX64("hostNative")
         hostOs.startsWith("Windows") -> mingwX64("hostNative")
         hostOs == "Linux" -> linuxX64("hostNative")
     }

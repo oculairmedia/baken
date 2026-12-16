@@ -12,11 +12,7 @@ fun catalogInt(name: String): Int =
         .toInt()
 
 android {
-    // The minor API level matters: AndroidX Compose 1.13 AARs require compileSdk 37.1 and
-    // checkAarMetadata rejects a plain 37.
-    compileSdk {
-        version = release(catalogInt("compileSdk")) { minorApiLevel = catalogInt("compileSdkMinor") }
-    }
+    compileSdk = catalogInt("compileSdk")
     defaultConfig {
         minSdk = catalogInt("minSdk")
     }

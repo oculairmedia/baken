@@ -228,20 +228,18 @@ class IrohNodeConnection internal constructor(
     private var viewerRegistration: ViewerRegistration? = null
 
     /**
-     * The bounded set of conversations this connection follows. Built alongside [selfViewer] once
-     * the turn stream opens; null when there is no [connectionRegistry] (legacy/test constructions). runtime_start,
-     * message.list and feed.subscribe each add their conversation; none drops another, and only eviction of the least
-     * recently read one past the bound de-scopes.
+     * This connection's viewer subscription state (Option A de-scope
+     * rule). Built alongside [selfViewer] once the turn stream opens; null when
+     * there is no [connectionRegistry] (legacy/test constructions). Both
+     * subscription signals — runtime_start and message.list — call
+     * [registerAsViewer], which delegates the de-scope bookkeeping here.
      */
     private var viewerSubscription: ConversationViewerSubscription? = null
 
     /** This connection has called `feed.subscribe`: only then is it pushed `feed_delta` frames, so a client that never reads the feed never receives them. */
     private val readsFeed = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    /**
-     * The conversations this connection has read with `feed.subscribe`: it takes their turns from the feed, not the stream
-     * fanout. A conversation evicted from [viewerSubscription] leaves it too, so it stays within the same bound.
-     */
+    /** The conversations this connection has read with `feed.subscribe`: it takes their turns from the feed, not the stream fanout. */
     private val feedConversations: MutableSet<ModelConversationId> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /**
@@ -288,32 +286,22 @@ class IrohNodeConnection internal constructor(
     }
 
     /**
-     * Follow [conversationId] (runtime_start: the conversation this connection sends into), keeping every other followed
-     * conversation. No-op when there is no registry / no live stream (subscription is null). Safe to call concurrently
-     * with the admin_rpc signal paths.
+     * Register this connection as the viewer of [conversationId],
+     * applying the Option A de-scope rule (a new signal for a DIFFERENT
+     * conversation unregisters the prior one first). No-op when there is no
+     * registry / no live stream (subscription is null). Safe to call from either
+     * signal path (control channel runtime_start, admin_rpc message.list)
+     * concurrently.
      */
     private suspend fun registerAsViewer(conversationId: String) {
         val subscription = viewerSubscription ?: return
-        if (subscription.subscribe(conversationId)) reportJoined(subscription, ConversationId(conversationId))
-    }
-
-    private fun reportJoined(subscription: ConversationViewerSubscription, conversation: ConversationId) {
+        val previous = subscription.currentConversation
+        subscription.subscribe(conversationId)
         Telemetry.event(
             "IrohNode", "viewer.registered",
             "remoteEndpointId" attr remoteEndpointId,
-            "conversationId" attr conversation.value,
-            "followed" attr subscription.followedConversations.size,
-        )
-    }
-
-    /** A conversation left the follow set past its bound: it stops receiving this connection's pushes. */
-    private fun onFollowEvicted(conversation: ConversationId) {
-        feedConversations -= ModelConversationId(conversation.value)
-        Telemetry.event(
-            "IrohNode", "viewer.evicted",
-            "remoteEndpointId" attr remoteEndpointId,
-            "conversationId" attr conversation.value,
-            "bound" attr DEFAULT_MAX_FOLLOWED_CONVERSATIONS,
+            "conversationId" attr conversationId,
+            "deregistered" attr (previous?.takeIf { it != conversationId } ?: ""),
         )
     }
 
@@ -333,7 +321,7 @@ class IrohNodeConnection internal constructor(
                 connectionRegistry?.let { registry ->
                     val registration = registry.claim(viewer)
                     viewerRegistration = registration
-                    viewerSubscription = ConversationViewerSubscription(registry, registration, onEvicted = ::onFollowEvicted)
+                    viewerSubscription = ConversationViewerSubscription(registry, registration)
                 }
 
                 val controlJob = launch {
@@ -390,8 +378,8 @@ class IrohNodeConnection internal constructor(
             // eaczz.3: the OBSERVER signal. admin_rpc runs on its own BiStream,
             // so the shared message.list handler has no connection identity —
             // associate it HERE, where remoteEndpointId + selfViewer are in
-            // scope. When a connection reads conversation X (message.list,
-            // feed.subscribe) it follows X, keeping its other followed conversations.
+            // scope. When a connection hydrates conversation X via message.list,
+            // register it as a viewer of X (de-scoping any prior conversation).
             onMethodObserved = ::observeAdminMethod,
         )
         server.serveCalls { wire.nextCall() }
@@ -481,11 +469,8 @@ class IrohNodeConnection internal constructor(
     }
 
     /**
-     * The OBSERVER signal, on either admin_rpc path: a connection that reads conversation X with `feed.subscribe` (it asks
-     * to be told of later entries) or hydrates it with `message.list` follows X, without dropping any conversation it
-     * already follows. `message.list` still follows: a client on the stream path (no feed) relies on that read to receive
-     * X's turns, and since a read no longer takes over, a one-off page read costs at most one slot of the bounded set. A
-     * failed read never leaves X followed.
+     * The OBSERVER signal: a connection that hydrates conversation X with `message.list` (or reads its feed with
+     * `feed.subscribe`, so it is told of later entries) becomes X's viewer (de-scoping any prior conversation), on either admin_rpc path.
      */
     private suspend fun observeAdminMethod(method: String, params: JsonObject?): (suspend (Boolean) -> Unit)? {
         if (method == ConversationFeedWire.SUBSCRIBE) readsFeed.set(true)
@@ -493,33 +478,31 @@ class IrohNodeConnection internal constructor(
         val conversationId = params?.get("conversation_id")?.let { (it as? JsonPrimitive)?.contentOrNull }
         if (conversationId.isNullOrEmpty()) return null
         val subscription = viewerSubscription ?: return null
-        // letta-mobile-wbgpc: every page and catch-up re-observes a followed conversation; only a
-        // real join (first read, re-join after eviction) is a registration worth reporting.
-        val settle = subscription.observe(ConversationId(conversationId)) { reportJoined(subscription, ConversationId(conversationId)) }
+        val previous = subscription.currentConversation
+        // letta-mobile-wbgpc: every page and catch-up re-observes the viewed conversation; only a
+        // real join (first view, switch, re-join after eviction) is a registration worth reporting.
+        val settle = subscription.observe(ConversationId(conversationId)) {
+            Telemetry.event(
+                "IrohNode", "viewer.registered",
+                "remoteEndpointId" attr remoteEndpointId,
+                "conversationId" attr conversationId,
+                "deregistered" attr (previous?.takeIf { it != conversationId } ?: ""),
+            )
+        }
         return { succeeded ->
             settle(succeeded)
             // Only a read the host answered makes this connection a feed reader of the conversation (a refused one keeps the stream).
-            if (succeeded && method == ConversationFeedWire.SUBSCRIBE) {
-                feedConversations += ModelConversationId(conversationId)
-                // The host attaches the followed conversation's runtime, so turns other clients run
-                // in it reach the feed this connection reads (the App Server routes a runtime only to who started it).
-                connectionRegistry?.feedFollowListener?.invoke(feedReadAgent(params), ModelConversationId(conversationId))
-            }
+            if (succeeded && method == ConversationFeedWire.SUBSCRIBE) feedConversations += ModelConversationId(conversationId)
             if (!succeeded) {
                 Telemetry.event(
                     "IrohNode", "viewer.registration_rolled_back",
                     "remoteEndpointId" attr remoteEndpointId,
                     "failedConversationId" attr conversationId,
                     "nowViewing" attr (subscription.currentConversation ?: ""),
-                    "followed" attr subscription.followedConversations.size,
                 )
             }
         }
     }
-
-    /** The agent a `feed.subscribe` read named, if any. */
-    private fun feedReadAgent(params: JsonObject?): AgentId? =
-        (params?.get(ConversationFeedWire.AGENT_ID) as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let(::AgentId)
 
     /** Settle an observation with its request's outcome; cancellation cannot skip it. */
     private suspend fun settleObservedAdminMethod(settle: (suspend (Boolean) -> Unit)?, succeeded: Boolean) {
@@ -643,7 +626,15 @@ class IrohNodeConnection internal constructor(
                 }
                 "input" -> ifAuthorized(requestId) {
                     ifCapable(requestId, IrohPeerCapabilities.forProtocolCommand("input")) {
-                        handleControlInput(frameJson, push, activeTurnJobs, activeTurnJobsMutex)
+                    shutdownDrainRejection(frameJson) ?: run {
+                        launchInputJob(
+                            frameJson = frameJson,
+                            push = push,
+                            activeTurnJobs = activeTurnJobs,
+                            activeTurnJobsMutex = activeTurnJobsMutex,
+                        )
+                        null
+                    }
                     }
                 }
                 "admin_rpc" -> ifAuthorized(requestId) { handleControlAdminRpc(obj) }
@@ -675,60 +666,45 @@ class IrohNodeConnection internal constructor(
         }
     }
 
-    private suspend fun CoroutineScope.handleControlInput(
+    /**
+     * The host is draining for shutdown ([NodeTurnHost.isDraining]): the input is refused with a
+     * retryable rejection instead of starting a turn the imminent connection close would cancel
+     * with cause "transport". Returns the `input_accepted` rejection frame for an input that
+     * carries a `request_id` — the correlation the client's engine maps to a failed send whose
+     * text says to retry — or null when the host accepts new turns, the frame is not an input, or
+     * the peer sent no `request_id` to answer (that peer awaits no ack, so the refusal is silent,
+     * like a redial ack it cannot receive).
+     */
+    private fun shutdownDrainRejection(frameJson: String): String? {
+        if (!turnHost.isDraining) return null
+        val input = runCatching {
+            AppServerProtocol.json.decodeFromString(AppServerCommand.serializer(), frameJson) as? AppServerCommand.Input
+        }.getOrNull() ?: return null
+        val requestId = input.requestId ?: return null
+        Telemetry.event(
+            "IrohNode", "input.draining_rejected",
+            "remoteEndpointId" attr remoteEndpointId,
+            "conversationId" attr input.runtime.conversationId,
+        )
+        return inputAcceptedFrame(
+            requestId,
+            input.runtime,
+            TurnInputAcknowledgement.rejected(SHUTDOWN_DRAIN_INPUT_REJECTION),
+        )
+    }
+
+    private suspend fun CoroutineScope.launchInputJob(
         frameJson: String,
         push: ViewerFrameSink,
         activeTurnJobs: LinkedHashSet<Job>,
         activeTurnJobsMutex: Mutex,
-    ): String? {
-        val input = AppServerProtocol.json.decodeFromString(
-            AppServerCommand.serializer(), frameJson,
-        ) as AppServerCommand.Input
-        val message = firstUserMessage(input)
-        val key = message?.clientMessageId?.let {
-            Triple(input.runtime.agentId, input.runtime.conversationId, it)
-        }
-        return when (turnHost.admitInput(key) { draining ->
-            message != null && if (draining) {
-                message.clientMessageId?.let {
-                    turnHost.clientSent(input.conversation(), listOf(it)) ||
-                        turnHost.journal.knowsTurn(input.owner(), input.conversation(), it)
-                } == true
-            } else {
-                isResentInput(input, message)
-            }
-        }) {
-            0 -> {
-                Telemetry.event(
-                    "IrohNode", "input.draining_rejected",
-                    "remoteEndpointId" attr remoteEndpointId,
-                    "conversationId" attr input.runtime.conversationId,
-                )
-                input.requestId?.let {
-                    inputAcceptedFrame(it, input.runtime, TurnInputAcknowledgement.rejected(SHUTDOWN_DRAIN_INPUT_REJECTION))
-                }
-            }
-            2 -> { serveResentInput(input, requireNotNull(message), push); null }
-            else -> {
-                launchInputJob(input, push, activeTurnJobs, activeTurnJobsMutex, key)
-                null
-            }
-        }
-    }
-
-    private suspend fun CoroutineScope.launchInputJob(
-        input: AppServerCommand.Input,
-        push: ViewerFrameSink,
-        activeTurnJobs: LinkedHashSet<Job>,
-        activeTurnJobsMutex: Mutex,
-        key: Triple<String, String, String>?,
     ) {
-        val transferred = java.util.concurrent.atomic.AtomicBoolean(false)
         val job = launch(start = CoroutineStart.LAZY) {
-            handleInput(input, push) { transferred.set(true) }
+            val input = AppServerProtocol.json.decodeFromString(AppServerCommand.serializer(), frameJson)
+            handleInput(input as AppServerCommand.Input, push)
         }
+        activeTurnJobsMutex.withLock { activeTurnJobs += job }
         job.invokeOnCompletion { cause ->
-            turnHost.finishAdmission(key, releaseLive = !transferred.get())
             launch {
                 activeTurnJobsMutex.withLock { activeTurnJobs.remove(job) }
                 Telemetry.event(
@@ -740,7 +716,6 @@ class IrohNodeConnection internal constructor(
                 )
             }
         }
-        activeTurnJobsMutex.withLock { activeTurnJobs += job }
         Telemetry.event(
             "IrohNode", "stream.job.started",
             "remoteEndpointId" attr remoteEndpointId,
@@ -991,8 +966,7 @@ class IrohNodeConnection internal constructor(
     /** A re-sent input is a duplicate in this process (the dedupe set) or in an earlier one (the journal). */
     private fun isResentInput(input: AppServerCommand.Input, message: AppServerInputMessage): Boolean {
         val clientMsgId = message.clientMessageId ?: return false
-        val dedupe = if (clientMessageDedupe === SHARED_CLIENT_MESSAGE_DEDUPE) turnHost.clientMessageDedupe else clientMessageDedupe
-        return !dedupe.markHandled(input.owner(), input.conversation(), clientMsgId) ||
+        return !clientMessageDedupe.markHandled(input.owner(), input.conversation(), clientMsgId) ||
             turnHost.journal.knowsTurn(input.owner(), input.conversation(), clientMsgId)
     }
 
@@ -1023,7 +997,6 @@ class IrohNodeConnection internal constructor(
     private suspend fun handleInput(
         input: AppServerCommand.Input,
         push: ViewerFrameSink,
-        transferAdmission: () -> Unit,
     ) {
         val userMsg = firstUserMessage(input)
         val contentParts = userMsg?.content as? JsonArray
@@ -1031,6 +1004,10 @@ class IrohNodeConnection internal constructor(
             ?.let { (it as? JsonPrimitive)?.contentOrNull ?: extractTextFromContentParts(contentParts) ?: it.toString() }
             ?: ""
         val clientMsgId = userMsg?.clientMessageId
+        if (userMsg != null && isResentInput(input, userMsg)) {
+            serveResentInput(input, userMsg, push)
+            return
+        }
         val command = TurnCommand(
             backendId = BackendId("iroh-node-server"),
             runtimeId = RuntimeId("iroh-node:${input.runtime.agentId}:${input.runtime.conversationId}"),
@@ -1050,7 +1027,6 @@ class IrohNodeConnection internal constructor(
         // The collector runs on the node-owned host. If this connection closes first, the turn is
         // detached, not cancelled: the server turn keeps its approvals, external tools and other
         // viewers, and its tail stays in the journal for this initiator's redial.
-        transferAdmission()
         turnHost.run(
             NodeTurn(
                 conversationId = input.runtime.conversationId,
@@ -1060,7 +1036,6 @@ class IrohNodeConnection internal constructor(
             ) {
                 relayAndSettle(command, turn)
             },
-            admitted = true,
         )
     }
 

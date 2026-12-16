@@ -26,6 +26,7 @@ import com.letta.mobile.ui.host.LocalHostTitlesPage
 import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.lettaPageGutter
+import com.letta.mobile.ui.theme.customColors
 import com.letta.mobile.ui.theme.tokens.LettaTextStyles
 import com.letta.mobile.ui.components.foundation.LettaMenuItem
 
@@ -143,5 +144,10 @@ private fun PagePrimaryButton(action: LettaMenuItem) {
 
 @Composable
 private fun PageCaption(text: String) {
-    LettaCaption(text, Modifier.testTag(LETTA_PAGE_CAPTION_TAG))
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.customColors.onSurfaceMutedColor,
+        modifier = Modifier.testTag(LETTA_PAGE_CAPTION_TAG),
+    )
 }

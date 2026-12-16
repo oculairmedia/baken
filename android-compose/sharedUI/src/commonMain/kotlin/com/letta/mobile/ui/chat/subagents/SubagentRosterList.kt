@@ -1,6 +1,5 @@
 package com.letta.mobile.ui.chat.subagents
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -13,7 +12,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import com.letta.mobile.data.model.SubagentEntry
 import com.letta.mobile.data.subagents.SubagentRoster
 import com.letta.mobile.data.subagents.SubagentRosterItem
@@ -56,7 +54,6 @@ fun SubagentRosterList(
     modifier: Modifier = Modifier,
     onDismiss: ((SubagentRosterItem) -> Unit)? = null,
     dismissableToolCallIds: Set<String> = emptySet(),
-    alignSectionLabels: Boolean = false,
 ) {
     if (roster.isEmpty) {
         EmptyRoster(modifier)
@@ -69,14 +66,7 @@ fun SubagentRosterList(
             sections = sections,
             key = { it.item.key },
             selection = RosterSelection(onSelect = { line -> if (line.item.canOpenConversation) onOpenConversation?.invoke(line.item) }),
-            options = RosterOptions(
-                testTag = SUBAGENT_ROSTER_LIST,
-                spacing = LettaDimens.Space.sm,
-                headerLabelPadding = PaddingValues(
-                    start = if (alignSectionLabels) 0.dp else LettaDimens.Space.xs,
-                    bottom = LettaDimens.Space.hair,
-                ),
-            ),
+            options = RosterOptions(testTag = SUBAGENT_ROSTER_LIST, spacing = LettaDimens.Space.sm),
         ),
         modifier = modifier.fillMaxWidth(),
     ) { line, row ->
@@ -96,7 +86,6 @@ fun SubagentRoster(
     modifier: Modifier = Modifier,
     now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     onDismiss: ((SubagentEntry) -> Unit)? = null,
-    alignSectionLabels: Boolean = false,
 ) {
     var clearedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     // The roster stays open while subagents stream status updates, so keep the projection keyed
@@ -109,7 +98,6 @@ fun SubagentRoster(
     SubagentRosterList(
         roster = roster,
         dismissableToolCallIds = dismissable.keys,
-        alignSectionLabels = alignSectionLabels,
         onDismiss = onDismiss?.let { action ->
             { item: SubagentRosterItem -> dismissable[item.toolCallId]?.let(action); Unit }
         },

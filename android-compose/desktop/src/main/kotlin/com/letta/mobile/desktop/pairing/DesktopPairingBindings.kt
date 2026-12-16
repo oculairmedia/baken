@@ -14,13 +14,9 @@ import com.letta.mobile.data.shell.ShellWorkspaceState
 import com.letta.mobile.desktop.security.DesktopIrohIdentity
 import com.letta.mobile.qr.ZxingQrEncoder
 import com.letta.mobile.ui.pairing.AgentChoice
-import com.letta.mobile.ui.pairing.PairingStrings
 import com.letta.mobile.ui.pairing.composition.PairingShellPorts
-import com.letta.mobile.ui.share.LinkShareLauncher
-import com.letta.mobile.ui.share.NucleusShareSheet
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
-import kotlinx.coroutines.CoroutineScope
 
 /**
  * What the desktop owns for pairing (letta-mobile-dpv7m.3, wisqe.1): its Iroh identity file,
@@ -60,20 +56,8 @@ internal class DesktopPairingPorts(
     }
 }
 
-/**
- * The desktop shell around the card: the roster, deep links held by the workspace, and the OS share
- * sheet as the share target, shared in [scope] (the clipboard where there is none, such as Linux
- * without a portal).
- */
-internal class DesktopPairingShell(
-    roster: List<Agent>,
-    private val workspace: ShellWorkspaceState,
-    scope: CoroutineScope,
-) : PairingShellPorts {
-    private val links = LinkShareLauncher(NucleusShareSheet(), scope, PairingStrings.INVITE_TITLE) { link ->
-        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(link), null)
-    }
-
+/** The desktop shell around the card: the roster, deep links held by the workspace, and the clipboard as the share target. */
+internal class DesktopPairingShell(roster: List<Agent>, private val workspace: ShellWorkspaceState) : PairingShellPorts {
     override val agents: List<AgentChoice> = roster.map { AgentChoice(it.id.value, it.name) }
 
     override val pendingLink: String? get() = workspace.pendingPairLink
@@ -86,5 +70,7 @@ internal class DesktopPairingShell(
         workspace.showPage(ShellDestination.Chat())
     }
 
-    override fun shareLink(link: String) = links.share(link)
+    override fun shareLink(link: String) {
+        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(link), null)
+    }
 }

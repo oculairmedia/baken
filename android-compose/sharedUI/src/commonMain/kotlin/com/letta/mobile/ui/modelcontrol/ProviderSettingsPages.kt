@@ -39,17 +39,13 @@ import com.letta.mobile.ui.components.foundation.LettaNavChevron
 
 private val pagePadding = PaddingValues(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.md)
 
-/**
- * "Connect an account", "Connected" and "Other providers". The speech server is one of the providers:
- * Connected once one is in force, under Other providers until then.
- */
+/** "Connect an account", "Connected" and "Other providers". */
 @Composable
 internal fun AccountsPage(lists: ProviderSettingsLists, context: ProviderPageContext, modifier: Modifier) {
-    val voice = rememberVoiceProviderEntry()
     LazyColumn(modifier = modifier, contentPadding = pagePadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
         accountsSection(lists.accounts, context)
-        connectedSection(lists.connected, context, voice?.takeIf { it.connected })
-        otherSection(lists.other, context, voice?.takeUnless { it.connected })
+        connectedSection(lists.connected, context)
+        otherSection(lists.other, context)
     }
 }
 
@@ -66,17 +62,18 @@ private fun LazyListScope.accountsSection(accounts: List<ConnectableProvider>, c
             onClick = { context.actions.onOpenSignIn(provider) },
         )
     }
-    // API keys are reached from the section nav only; no inline link repeats that entry.
     item("sign-in-note") { Hint(ModelControlStrings.SIGN_IN_NOTE) }
+    item("have-key") {
+        TextButton(
+            onClick = { context.onPageChange(ProviderSettingsPage.API_KEYS) },
+            modifier = Modifier.testTag(ProviderSettingsTags.HAVE_KEY),
+        ) { Text(ModelControlStrings.HAVE_API_KEY) }
+    }
 }
 
-private fun LazyListScope.connectedSection(
-    connected: List<ConnectableProvider>,
-    context: ProviderPageContext,
-    voice: VoiceProviderEntry?,
-) {
+private fun LazyListScope.connectedSection(connected: List<ConnectableProvider>, context: ProviderPageContext) {
     item("connected-title") { SectionTitle(ModelControlStrings.CONNECTED) }
-    if (connected.isEmpty() && voice == null) item("connected-empty") { Hint(ModelControlStrings.NOTHING_CONNECTED) }
+    if (connected.isEmpty()) item("connected-empty") { Hint(ModelControlStrings.NOTHING_CONNECTED) }
     items(connected, key = { "connected-${it.id}" }) { provider ->
         ProviderCard(
             provider = provider,
@@ -86,11 +83,6 @@ private fun LazyListScope.connectedSection(
             onRemove = { context.actions.management.onDisconnect(provider) },
             onClick = { openConnected(provider, context) },
         )
-    }
-    voice?.let { entry ->
-        item("connected-$VOICE_PROVIDER_ID") {
-            VoiceCard(entry, context.state.busy) { context.onPageChange(ProviderSettingsPage.VOICE) }
-        }
     }
 }
 
@@ -104,8 +96,8 @@ private fun openConnected(provider: ConnectableProvider, context: ProviderPageCo
     }
 }
 
-private fun LazyListScope.otherSection(other: List<ConnectableProvider>, context: ProviderPageContext, voice: VoiceProviderEntry?) {
-    if (other.isEmpty() && voice == null) return
+private fun LazyListScope.otherSection(other: List<ConnectableProvider>, context: ProviderPageContext) {
+    if (other.isEmpty()) return
     item("other-title") { SectionTitle(ModelControlStrings.OTHER_PROVIDERS) }
     items(other, key = { "other-${it.id}" }) { provider ->
         ProviderCard(
@@ -115,18 +107,6 @@ private fun LazyListScope.otherSection(other: List<ConnectableProvider>, context
             onClick = { context.actions.management.onConnect(provider) },
         )
     }
-    voice?.let { entry ->
-        item("other-$VOICE_PROVIDER_ID") {
-            VoiceCard(entry, context.state.busy) { context.onPageChange(ProviderSettingsPage.VOICE) }
-        }
-    }
-}
-
-/** The speech server's card: its settings open in the Voice pane. */
-@Composable
-private fun VoiceCard(entry: VoiceProviderEntry, busy: Boolean, onClick: () -> Unit) {
-    val spec = CardSpec(entry.identity.label, VOICE_PROVIDER_ID, entry.description, entry.connected)
-    ProviderCard(spec, enabled = !busy, onClick = onClick) { ProviderIcon(entry.identity, connected = entry.connected) }
 }
 
 /** The API keys and Custom Endpoints pages share one layout. */
@@ -161,7 +141,7 @@ internal fun CredentialsPage(
 private fun CredentialCard(kind: CredentialsKind, provider: ConnectableProvider, context: ProviderPageContext) {
     val form = context.state.form?.takeIf { it.provider.id == provider.id }
     val busy = context.state.busy
-    CardSurface(provider.id) {
+    CardSurface(provider) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
             CardMark(provider)
             Column(modifier = Modifier.weight(1f)) {
@@ -218,32 +198,15 @@ private fun ProviderCard(
     connected: Boolean = false,
     onRemove: (() -> Unit)? = null,
 ) {
-    val remove: (@Composable () -> Unit)? = onRemove?.let { { RemoveButton(provider, enabled = !busy, onClick = it) } }
-    val spec = CardSpec(provider.displayName, provider.id, description, connected, remove)
-    ProviderCard(spec, enabled = !busy, onClick = onClick) { CardMark(provider) }
-}
-
-/** What a list card says: its name, test tag suffix, line, whether it is connected, and its remove button. */
-private class CardSpec(
-    val title: String,
-    val tag: String,
-    val description: String,
-    val connected: Boolean,
-    val remove: (@Composable () -> Unit)? = null,
-)
-
-/** A list card: [mark], name, "✓ Connected", its line, then remove and the chevron. */
-@Composable
-private fun ProviderCard(spec: CardSpec, enabled: Boolean, onClick: () -> Unit, mark: @Composable () -> Unit) {
-    CardSurface(spec.tag, onClick = onClick, enabled = enabled) {
+    CardSurface(provider, onClick = onClick, enabled = !busy) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
-            mark()
+            CardMark(provider)
             Column(modifier = Modifier.weight(1f)) {
-                CardTitle(spec.title)
-                if (spec.connected) ConnectedBadge()
-                CardDescription(spec.description)
+                CardTitle(provider.displayName)
+                if (connected) ConnectedBadge()
+                CardDescription(description)
             }
-            spec.remove?.invoke()
+            onRemove?.let { RemoveButton(provider, enabled = !busy, onClick = it) }
             // A navigation affordance (opens steps, a form or a page), not a disclosure.
             LettaNavChevron()
         }
@@ -252,12 +215,12 @@ private fun ProviderCard(spec: CardSpec, enabled: Boolean, onClick: () -> Unit, 
 
 @Composable
 private fun CardSurface(
-    tag: String,
+    provider: ConnectableProvider,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val modifier = Modifier.fillMaxWidth().testTag("${ProviderSettingsTags.CARD_PREFIX}$tag")
+    val modifier = Modifier.fillMaxWidth().testTag("${ProviderSettingsTags.CARD_PREFIX}${provider.id}")
     val inner: @Composable () -> Unit = { Column(modifier = Modifier.padding(LettaDimens.Space.md)) { content() } }
     if (onClick != null) {
         LettaCard(onClick = onClick, modifier = modifier, enabled = enabled, content = inner)

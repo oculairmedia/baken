@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import com.letta.mobile.ui.chat.session.ChatDockRect
-import com.letta.mobile.ui.mascot.LocalMascotSeatInTransit
 import com.letta.mobile.ui.mascot.mascotTouchPresence
 import androidx.compose.foundation.lazy.LazyListState
 import com.letta.mobile.ui.theme.LettaDimens
@@ -88,7 +87,6 @@ import com.letta.mobile.ui.chat.surface.timeline.A2uiSurfaceStack
 import com.letta.mobile.ui.host.OverlaySnackbarSlot
 import com.letta.mobile.ui.host.ProvideOverlayHost
 import com.letta.mobile.ui.chat.surface.timeline.ChatTimeline
-import com.letta.mobile.ui.chat.surface.timeline.rememberProbedTimelineListState
 import com.letta.mobile.ui.chat.surface.timeline.rows.ApprovalRequestCard
 import com.letta.mobile.ui.chat.surface.timeline.rows.ApprovalOwner
 import com.letta.mobile.ui.chat.surface.timeline.rows.rememberApprovalDecider
@@ -160,11 +158,12 @@ fun ChatSurface(
     val canvasActions = rememberChatCanvasActions(viewedPort.actions, stableOnIntent, shareFailed)
     val effectiveHost = rememberPageHost(stableHost, canvas != null, canvasActions, stableOnIntent)
     // One scroll position per conversation (and paged presentation), kept across mode changes.
-    val conversation by remember(uiState) { derivedStateOf { uiState.value.conversationState } }
-    val conversationId = (conversation as? ConversationState.Ready)?.conversationId
+    val conversationId by remember(uiState) {
+        derivedStateOf { (uiState.value.conversationState as? ConversationState.Ready)?.conversationId }
+    }
     AcknowledgeLaneTranscript(uiState)
     ReleaseImagesOnConversationChange(conversationId)
-    val listState = rememberProbedTimelineListState(conversation, pagedTimeline)
+    val listState = remember(conversationId, pagedTimeline) { LazyListState() }
     // Settled markdown parses live as long as the scroll position does: the full page, the docked
     // panel and its collapsed bubble all draw the same rows, so expanding or docking reuses them.
     val markdownParses = remember(conversationId, pagedTimeline) { SettledMarkdownParses() }
@@ -394,7 +393,7 @@ private fun CanvasChatLayers(frame: ChatSurfaceFrame, layers: SurfaceMorphLayers
     if (layers.showPage) {
         // The panel rises above the keyboard (DockedChatPanel lifts itself); the page does not.
         val keyboard = LocalChatKeyboardLift.current
-        PageLayerLocals(primary = !layers.dockedPrimary, inTransit = morph.morphing) {
+        PageLayerLocals(primary = !layers.dockedPrimary) {
             MorphPageLayer({ w, h -> dock.rectIn(w, (h - keyboard.value.value).coerceAtLeast(0f)) }, morph, Modifier.fillMaxSize()) {
                 FullPageBody(frame, ChatSurfaceMode.FullScreen)
             }
@@ -479,7 +478,7 @@ private fun TouchChatLayers(frame: ChatSurfaceFrame, layers: SurfaceMorphLayers,
         }
     }
     if (layers.showPage) {
-        PageLayerLocals(primary = !layers.dockedPrimary, inTransit = morph.morphing) {
+        PageLayerLocals(primary = !layers.dockedPrimary) {
             MorphPageLayer(
                 from = { w, h ->
                     val barHeight = with(density) { bar.heightPx.toDp().value }
@@ -623,16 +622,12 @@ private fun CompanionSeat(
     )
 }
 
-/**
- * Marks [content] as the page layer; [primary] while it is the one the person is arriving at, and
- * [inTransit] while the page itself is moving to or from canvas mode (its mascot seats ride along).
- */
+/** Marks [content] as the page layer; [primary] while it is the one the person is arriving at. */
 @Composable
-private fun PageLayerLocals(primary: Boolean, inTransit: Boolean = false, content: @Composable () -> Unit) {
+private fun PageLayerLocals(primary: Boolean, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalCompanionLayer provides CompanionLayer.Page,
         LocalComposerPrimary provides primary,
-        LocalMascotSeatInTransit provides inTransit,
         content = content,
     )
 }

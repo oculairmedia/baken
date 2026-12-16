@@ -158,9 +158,7 @@ class WsChatBridge(
     /** Transport-wide "any turn at all" ownership. Never use for per-conversation UI. */
     val hasAnyActiveChatTurn: Boolean get() = transport.hasAnyActiveChatTurn
 
-    /** Stops [conversationId]'s active turn; see [IChannelTransport.cancel]. */
-    fun cancel(conversationId: String): kotlinx.coroutines.Deferred<com.letta.mobile.data.transport.api.TurnStopOutcome>? =
-        transport.cancel(conversationId)
+    fun cancel(conversationId: String): Boolean = transport.cancel(conversationId)
     fun bye(): Boolean = transport.bye()
     suspend fun disconnect(): Unit = transport.disconnect()
 }

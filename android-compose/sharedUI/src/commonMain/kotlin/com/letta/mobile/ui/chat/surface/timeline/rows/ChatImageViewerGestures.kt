@@ -14,7 +14,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import com.letta.mobile.ui.input.withoutTouchEcho
 import kotlin.math.abs
 
 /*
@@ -136,9 +135,7 @@ private class ViewerGesture(
     private var zoomedAtStart = transform.value.zoomed
     private var verticalDrag = 0f
 
-    fun onEvent(raw: PointerEvent) {
-        // The fingers alone while one is down; consuming them consumes the same changes in raw.
-        val event = raw.withoutTouchEcho()
+    fun onEvent(event: PointerEvent) {
         val pressed = event.changes.count { it.pressed }
         val zoom = event.calculateZoom()
         when {

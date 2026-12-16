@@ -63,7 +63,7 @@ internal fun RunningCard(
             leading = { AgentActivityOrb(size = LettaDimens.Orb.sm, activity = orbActivity) },
             modifier = Modifier
                 .then(expandToggle)
-                .padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.lg),
+                .padding(LettaDimens.Space.md),
         ) {
             TitleBlock(item)
             visibleLines.forEach { line -> ActivityLine(line) }
@@ -120,7 +120,7 @@ internal fun EndedRow(
 
 /** A check or an error mark once ended; a background run still going keeps its orb. */
 @Composable
-internal fun RosterStatusGlyph(status: SubagentRosterStatus) {
+private fun RosterStatusGlyph(status: SubagentRosterStatus) {
     if (!status.isTerminal) {
         AgentActivityOrb(size = LettaDimens.Control.icon, activity = AgentActivity.Working)
         return
@@ -163,7 +163,7 @@ private fun TitleBlock(item: SubagentRosterItem) {
 }
 
 @Composable
-internal fun ActivityLine(text: String) {
+private fun ActivityLine(text: String) {
     Text(
         text = "› $text",
         style = LettaTextStyles.mono,

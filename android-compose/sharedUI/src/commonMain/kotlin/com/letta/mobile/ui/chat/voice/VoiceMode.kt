@@ -1,7 +1,6 @@
 package com.letta.mobile.ui.chat.voice
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,17 +9,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.data.voice.VoiceErrorCode
-import com.letta.mobile.data.voice.routing.VoiceRoutingSettings
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.catalog.SpeechCatalog
 import com.letta.mobile.data.voice.endpoint.EndpointSpeechCatalog
 import com.letta.mobile.data.voice.host.client.HostVoiceLink
 import com.letta.mobile.data.voice.host.client.SharedVoiceSetup
 import com.letta.mobile.data.voice.local.LocalHandoverReason
-import com.letta.mobile.data.voice.pipeline.factory.HostTurnAccess
-import com.letta.mobile.data.voice.pipeline.factory.turnAccess
-import com.letta.mobile.data.voice.pipeline.wake.HostWakeWords
-import com.letta.mobile.data.voice.session.choice.WakeWordProvider
 import com.letta.mobile.data.voice.local.LocalSpeechAvailability
 import com.letta.mobile.data.voice.session.VoiceModeController
 import com.letta.mobile.data.voice.session.VoiceModeState
@@ -46,16 +40,9 @@ class VoiceSetupAccess(
     val localListening: LocalSpeechAvailability = LocalSpeechAvailability.UNAVAILABLE,
     /** The host's shared speech setup, reached over the host connection; null without one. */
     val shared: SharedVoiceSetup? = null,
-    /** The host's turns for the host-triage pipeline, over the same connection; null without one. */
-    val hostTurns: HostTurnAccess? = null,
-    /** Where wake-word engines come from on this platform; null where voice mode offers no wake phrase. */
-    val wakeWords: WakeWordProvider? = null,
     /** A draft's server's models and voices, asked directly with the key the draft would keep; null where not offered. */
     val catalog: (suspend (VoiceSetupDraft) -> SpeechCatalog)? = null,
-    /** Optional host routing and device sensitivity settings. */
-    val routing: VoiceRoutingSettings? = null,
     /** Whether a draft's server answers: null when it does, else why not. */
-    internal val hostLink: HostVoiceLink? = null,
     val check: suspend (VoiceSetupDraft) -> VoiceErrorCode?,
 ) {
     /** Moving this device's own server to the host; null without a host connection. */
@@ -70,9 +57,6 @@ val LocalVoiceSetup = staticCompositionLocalOf<VoiceSetupAccess?> { null }
  * whether they saved a complete setup. Provided by the shell, which owns the Settings sections.
  */
 val LocalVoiceSetupPane = staticCompositionLocalOf<(@Composable (onDone: (saved: Boolean) -> Unit) -> Unit)?> { null }
-
-/** Navigates to Providers' voice page when the shell can offer it, otherwise the modal is used. */
-internal val LocalOpenVoiceSettings = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** The chat page's voice mode, or null where it is not offered; read by the chat bar. */
 val LocalVoiceMode = staticCompositionLocalOf<VoiceModeHandle?> { null }
@@ -91,17 +75,10 @@ fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceL
         val echoCancelled = audio?.echoCancelled == true
         val local = audio?.localRecognizer()?.availability(null) ?: LocalSpeechAvailability.UNAVAILABLE
         val shared = hostLink?.let(::SharedVoiceSetup)
-        val hostTurns = hostLink?.turnAccess()
-        // The wake phrase is offered only where this platform can run it and a host assigns the phrases.
-        val wakeWords = hostLink?.let { link ->
-            audio?.wakeWords()?.let { environment -> HostWakeWords(link, environment, enabled = { store.setup.value.wakeWord }) }
-        }
         val catalog: suspend (VoiceSetupDraft) -> SpeechCatalog = { draft ->
             EndpointSpeechCatalog.list(draft.baseUrl, store.keyAfter(draft), newSpeechHttpEngine())
         }
-        VoiceSetupAccess(store, echoCancelled, local, shared, hostTurns, wakeWords, catalog, hostLink = hostLink) { draft ->
-            store.check(draft, newSpeechHttpEngine())
-        }
+        VoiceSetupAccess(store, echoCancelled, local, shared, catalog) { draft -> store.check(draft, newSpeechHttpEngine()) }
     }
 }
 
@@ -121,7 +98,6 @@ class VoiceModeHandle internal constructor(
     internal val partialTranscript: StateFlow<VoiceText?> = controller.partialTranscript,
     /** What the voice card reads beyond the state: the reply's spoken pieces and the controls it offers. */
     internal val cardFeed: VoiceCardFeed = controllerVoiceCardFeed(controller),
-    private val canCall: () -> Boolean = { false },
 ) {
     internal val handover: StateFlow<LocalHandoverReason?> = controller.handover
 
@@ -139,7 +115,6 @@ class VoiceModeHandle internal constructor(
      * the Voice settings when setup is missing.
      */
     fun press() {
-        if (!state.value.active && canCall()) return controller.escalate()
         if (controller.press() == VoicePress.OPEN_SETUP) setupOpen = true
     }
 }
@@ -148,14 +123,6 @@ class VoiceModeHandle internal constructor(
 @Composable
 fun VoiceSetupPaneHost(handle: VoiceModeHandle?) {
     if (handle == null || !handle.setupOpen) return
-    val navigate = LocalOpenVoiceSettings.current
-    if (navigate != null) {
-        LaunchedEffect(handle, navigate) {
-            handle.setupOpen = false
-            navigate()
-        }
-        return
-    }
     val pane = LocalVoiceSetupPane.current ?: return
     pane { saved ->
         handle.setupOpen = false

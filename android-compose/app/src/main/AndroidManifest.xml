@@ -20,8 +20,12 @@
     -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
 
-    <!-- Voice mode requests microphone access at runtime. Android local listening also needs
-         package visibility for installed recognition services. -->
+    <!-- letta-mobile-rl0d (audio): hold-to-dictate uses on-device speech
+         recognition (android.speech.SpeechRecognizer). RECORD_AUDIO is
+         requested at runtime by HoldToDictateButton on first tap. The
+         <queries> block lets SpeechRecognizer enumerate installed
+         recognition services on Android 11+ where package visibility
+         is restricted by default. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <queries>
         <intent>
@@ -115,8 +119,6 @@
                 <data android:scheme="meridian" />
                 <data android:scheme="letta" />
                 <data android:host="pair" />
-                <!-- A browser's sign-in QR scanned with the camera app: approved from the scan screen. -->
-                <data android:host="join" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

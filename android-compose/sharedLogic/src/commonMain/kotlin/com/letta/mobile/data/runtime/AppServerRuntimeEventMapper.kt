@@ -85,7 +85,6 @@ open class AppServerRuntimeEventMapper {
             is AppServerInboundFrame.RemoveQueueItemResponse,
             is AppServerInboundFrame.ExecuteCommandResponse,
             is AppServerInboundFrame.MonitorStopResponse,
-            is AppServerInboundFrame.SubagentStopResponse,
             is AppServerInboundFrame.UpdateToolsetResponse,
             is AppServerInboundFrame.CronPauseResponse,
             is AppServerInboundFrame.CronResumeResponse,

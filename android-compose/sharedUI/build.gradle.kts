@@ -66,11 +66,11 @@ kotlin {
                 // The mascot's identity model (shape + colour) and presence vocabulary; the picker
                 // and the size-tiered avatar composable render them.
                 api(project(":avatar:core"))
-                api("org.jetbrains.compose.runtime:runtime:1.13.0")
-                api("org.jetbrains.compose.foundation:foundation:1.13.0")
-                api("org.jetbrains.compose.material3:material3:1.13.0")
-                api("org.jetbrains.compose.ui:ui:1.13.0")
-                api("org.jetbrains.compose.animation:animation:1.13.0")
+                api("org.jetbrains.compose.runtime:runtime:1.10.0")
+                api("org.jetbrains.compose.foundation:foundation:1.10.0")
+                api("org.jetbrains.compose.material3:material3:1.9.0")
+                api("org.jetbrains.compose.ui:ui:1.10.0")
+                api("org.jetbrains.compose.animation:animation:1.10.0")
                 api("com.composables:icons-lucide:1.1.0")
                 // Material icon set the lifted desktop composables still use (Lucide is the target; see letta-mobile-nm9te).
                 api(libs.compose.desktop.material.icons)
@@ -92,8 +92,9 @@ kotlin {
                 // keeps owning the element, its selection, undo and eraser. Its graph layout and
                 // renderer are deliberately unused here.
                 implementation(libs.kuiver)
-                // Colour picking (skydoves' colorpicker-compose, Apache-2.0): a colour wheel and a brightness
-                // slider drawn with Compose foundation only, so no Material 3 ABI to keep in step with.
+                // Colour picking (anyColorPicker, Apache-2.0): HSL/RGB/CMYK/LAB/Okhsl pickers with
+                // zero-drift conversions, published for android and jvm like everything else here.
+                // Replaces three hand-rolled sliders that only spoke HSL and drifted on round trip.
                 implementation(libs.colorpicker)
                 // Picking images for a canvas: the system photo picker (several at once) on
                 // Android, a file dialog on desktop. The same library the hosts already use.
@@ -101,23 +102,13 @@ kotlin {
                 implementation(libs.filekit.dialogs.compose)
                 // letta-mobile-bglj6.1: the shared chat page's strings (Compose Multiplatform resources,
                 // so Android and desktop read one copy instead of R.string and literals).
-                implementation("org.jetbrains.compose.components:components-resources:1.13.0")
+                implementation("org.jetbrains.compose.components:components-resources:1.10.0")
                 // The shared chat page's paged canonical timeline (LazyPagingItems over
                 // CanonicalTimelinePresentation.settled). KMP: android, jvm and wasm.
                 implementation(libs.androidx.paging.compose)
                 // letta-mobile-c3np7.3.11: the shared Home page's drag-to-reorder pinned grid - the
                 // library both hosts already use for it. KMP: android, jvm and wasm.
                 implementation(libs.reorderable)
-                // Inline chat audio and video on every target behind the sharedLogic MediaEngine SPI
-                // (NucleusMediaEngine): Media3 on Android, Media Foundation, AVFoundation or system
-                // GStreamer 1.20+ on desktop (the video surface needs the Nucleus window runtime), an
-                // HTML media element on the web.
-                implementation(libs.nucleus.media.engine)
-                implementation(libs.nucleus.media.player)
-
-                // The OS share sheet behind OutgoingShareSheet (NucleusShareSheet): Android's chooser,
-                // Windows' Share UI, macOS' picker, the Linux portal, the Web Share API.
-                implementation(libs.nucleus.share)
                 // DrawBoxController inherits from androidx.lifecycle.ViewModel; exposed as api so consumers resolve ViewModel hierarchy.
                 api(libs.androidx.lifecycle.viewmodel)
             }
@@ -141,30 +132,31 @@ kotlin {
             }
         }
 
-        // Android and the web hand inline media bytes to their engines as `data:` URIs; desktop
-        // engines read files instead (jvmMain stages them).
-        val mediaDataUriMain by creating {
+        // Inline audio and video on Android and the web: ComposeMediaPlayer behind the sharedLogic
+        // MediaPlayer port (ComposeMediaEngine). Not on desktop, which keeps Java Sound for audio and the
+        // open-elsewhere card for video until the library's Windows and macOS engines are fixed
+        // (a crash on release, and no audio-only sources), so no native library ships with it.
+        val composeMediaMain by creating {
             dependsOn(commonMain.get())
+            dependencies {
+                implementation(libs.composemediaplayer)
+            }
         }
 
         jvmMain {
             dependsOn(skikoMain)
             dependencies {
                 implementation(libs.jna.platform)
-                implementation(libs.nucleus.system.color)
-                // Native Tao cursors (TaoPointerIcons): the Nucleus window maps only a handful of AWT
-                // cursors, so grab, not-allowed and the resize cursors come from its own icon set.
-                implementation(libs.nucleus.window.runtime)
             }
         }
 
         wasmJsMain {
             dependsOn(skikoMain)
-            dependsOn(mediaDataUriMain)
+            dependsOn(composeMediaMain)
         }
 
         androidMain {
-            dependsOn(mediaDataUriMain)
+            dependsOn(composeMediaMain)
             dependencies {
                 // Turning picked photos upright before they go on a canvas.
                 implementation(libs.androidx.exifinterface)
@@ -185,8 +177,6 @@ kotlin {
                 // letta-mobile-bglj6.1: Compose UI tests for the shared chat page (runComposeUiTest).
                 implementation(libs.compose.desktop.ui.test)
                 implementation(kotlin("test"))
-                // Property tests that drive generated touch gestures through the shared UI.
-                implementation(libs.kotest.property)
                 // The phone fixtures (conversation, ports, stand-in mascot) the desktop phone playground shows too.
                 implementation(project(":sharedUI-devfixtures"))
             }

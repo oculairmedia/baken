@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,9 +24,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.window.DialogWindow
+import androidx.compose.ui.window.DialogWindowScope
+import androidx.compose.ui.window.rememberDialogState
 import com.letta.mobile.ui.icons.LettaIcons
-import com.letta.mobile.ui.window.LocalSecondaryWindowHost
-import com.letta.mobile.ui.window.SecondaryWindowSpec
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.components.foundation.LettaIconStyle
 import com.letta.mobile.ui.components.foundation.LettaIcon
@@ -47,24 +49,22 @@ fun LettaHost.Companion.desktopPointer(timeLabel: (String) -> String): LettaHost
 
 /**
  * An alert as a real, separate desktop window: it pops out of the app rather than dimming the page.
- * Undecorated, with its own draggable title bar and close button; sized to its content. Where this
- * composition cannot open windows (tests, previews) it is the in-window pointer alert instead.
+ * Undecorated, with its own draggable title bar and close button; sized to its content.
  */
 @Composable
 private fun AlertWindow(spec: PaneSpec, content: @Composable ColumnScope.() -> Unit) {
-    val windows = LocalSecondaryWindowHost.current ?: return LettaHost.Pointer.alert(spec, content)
     val width = if (spec.size.width == Dp.Unspecified) LettaDimens.Pane.alertWidth else spec.size.width
+    val state = rememberDialogState(size = DpSize(width, Dp.Unspecified))
     // A window that must be answered has no close of its own (no title-bar X, Alt+F4 does nothing).
     val close = spec.keyDismiss()
-    val window = SecondaryWindowSpec(title = spec.title.orEmpty(), size = DpSize(width, Dp.Unspecified), popOut = true)
-    windows.Window(window, onCloseRequest = { close?.invoke() }) { dragArea ->
+    DialogWindow(onCloseRequest = { close?.invoke() }, state = state, title = spec.title.orEmpty(), undecorated = true, resizable = false) {
         Surface(
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(LettaDimens.Stroke.hairline, MaterialTheme.colorScheme.outlineVariant),
             modifier = spec.modifier.testTag(LettaPaneTags.ALERT),
         ) {
             Column {
-                AlertTitleBar(dragArea, spec.title.orEmpty(), close)
+                AlertTitleBar(this@DialogWindow, spec.title.orEmpty(), close)
                 LettaDivider()
                 Column(Modifier.padding(top = LettaDimens.Space.lg).then(rememberPaneFocus(close)).then(spec.testTag?.let { Modifier.testTag(it) } ?: Modifier)) {
                     content()
@@ -75,32 +75,35 @@ private fun AlertWindow(spec: PaneSpec, content: @Composable ColumnScope.() -> U
 }
 
 @Composable
-private fun AlertTitleBar(dragArea: Modifier, title: String, onDismiss: (() -> Unit)?) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(dragArea)
-            .height(LettaDimens.Control.actionButton)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = LettaDimens.Space.lg),
-        )
-        onDismiss?.let { close ->
-            Box(
+private fun AlertTitleBar(window: DialogWindowScope, title: String, onDismiss: (() -> Unit)?) {
+    with(window) {
+        WindowDraggableArea(modifier = Modifier.fillMaxWidth()) {
+            Row(
                 modifier = Modifier
-                    .size(width = LettaDimens.Orb.railSlotWidth, height = LettaDimens.Control.actionButton)
-                    .clickable(onClickLabel = "Close", role = Role.Button, onClick = close),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .height(LettaDimens.Control.actionButton)
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                val glyph = LettaIconStyle(tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                LettaIcon(LettaIcons.Close, contentDescription = "Close", style = glyph)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = LettaDimens.Space.lg),
+                )
+                onDismiss?.let { close ->
+                    Box(
+                        modifier = Modifier
+                            .size(width = LettaDimens.Orb.railSlotWidth, height = LettaDimens.Control.actionButton)
+                            .clickable(onClickLabel = "Close", role = Role.Button, onClick = close),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val glyph = LettaIconStyle(tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        LettaIcon(LettaIcons.Close, contentDescription = "Close", style = glyph)
+                    }
+                }
             }
         }
     }

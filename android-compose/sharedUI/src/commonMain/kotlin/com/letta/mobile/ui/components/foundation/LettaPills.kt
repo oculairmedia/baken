@@ -72,10 +72,6 @@ fun LettaOutlinedPill(text: String, modifier: Modifier = Modifier, icon: ImageVe
  * shared menu indicator as [LettaChipSlots.trailing]; a live mark such as a pulsing dot as
  * [LettaChipSlots.leading]). Its touch target is the platform minimum even though it draws small.
  *
- * A null [onClick] keeps the chip's look with no click action: for a row whose only action is a
- * trailing control of its own (a process chip whose close button is its one action), so tapping the
- * body can never fire what the button is for.
- *
  * [target] says how much room it claims: [LettaClickTarget.Standalone] (the default) lays the chip
  * out at least the minimum touch target tall; [LettaClickTarget.Inline] (a chip strip in a stack
  * whose gaps the stack sets) lays it out at its drawn height, and Compose still extends its touch
@@ -84,30 +80,21 @@ fun LettaOutlinedPill(text: String, modifier: Modifier = Modifier, icon: ImageVe
 @Composable
 fun LettaChip(
     text: String,
-    onClick: (() -> Unit)?,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
     slots: LettaChipSlots = LettaChipSlots.None,
     target: LettaClickTarget = LettaClickTarget.Standalone,
 ) {
     val minimum = if (target.minimumTouchTarget) LocalMinimumInteractiveComponentSize.current else Dp.Unspecified
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides minimum) {
-        if (onClick != null) {
+        Surface(
+            onClick = onClick,
             // A clickable Surface reserves LocalMinimumInteractiveComponentSize around the small pill.
-            Surface(
-                onClick = onClick,
-                modifier = modifier,
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ) { PillContent(text, icon = null, slots = slots) }
-        } else {
-            Surface(
-                modifier = modifier,
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ) { PillContent(text, icon = null, slots = slots) }
-        }
+            modifier = modifier,
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ) { PillContent(text, icon = null, slots = slots) }
     }
 }
 

@@ -1,11 +1,7 @@
 package com.letta.mobile.ui.chat.voice
 
-import com.letta.mobile.data.voice.audio.opus.OpusCodec
-import com.letta.mobile.data.voice.audio.opus.AndroidOpusCodec
-
 import android.Manifest
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
@@ -28,9 +24,7 @@ internal actual fun newSpeechHttpEngine(): HttpClientEngine = SpeechHttpEngines.
 @Composable
 internal actual fun rememberVoiceAudio(): VoiceAudio? {
     val context = LocalContext.current
-    // A debuggable build is a dev build: the host's non-commercial wake models are offered there only.
-    val dev = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-    return remember(context) { AndroidVoiceAudio(context, devBuild = dev) }
+    return remember(context) { AndroidVoiceAudio(context) }
 }
 
 /** `RECORD_AUDIO`, read from the context and asked for through the Activity Result API. */
@@ -64,6 +58,3 @@ private class AndroidMicrophoneAccess(private val context: Context) : Microphone
         callback(granted)
     }
 }
-
-internal actual val liveVoiceCodec: OpusCodec?
-    get() = AndroidOpusCodec.takeIf { android.os.Build.VERSION.SDK_INT >= 29 }

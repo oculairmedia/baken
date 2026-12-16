@@ -33,7 +33,7 @@ class MemoryWorkspaceBinding(
     val memoryActions: MemoryPageActions,
     val files: MemfsPageState,
     val filesActions: MemfsPageActions,
-    /** The files view follows the graph's agent: the one the shell selected. */
+    /** The files view follows the agent chosen in the graph's agent picker. */
     val onFilesAgentChange: (agentId: String?) -> Unit,
     val view: MemoryWorkspaceView,
     val onViewChange: (MemoryWorkspaceView) -> Unit,
@@ -51,9 +51,6 @@ object MemoryWorkspaceTags {
  * with their history - behind one Blocks | Files switch. Replaces the
  * desktop's DesktopMemoryDestination and the switch inside Android's MemoryOverviewScreen. The view
  * is hoisted so a host's back handling can close an open file first.
- *
- * The shell picks the agent (the rail, the panel or the phone header), so the page draws no agent
- * picker of its own and its header's first row under the title is the Blocks | Files switch.
  */
 @Composable
 fun MemoryWorkspacePage(binding: MemoryWorkspaceBinding, modifier: Modifier = Modifier) {
@@ -71,17 +68,13 @@ fun MemoryWorkspacePage(binding: MemoryWorkspaceBinding, modifier: Modifier = Mo
             )
         } else {
             MemoryPage(
-                state = binding.memory.withoutAgentPicker(),
+                state = binding.memory,
                 actions = binding.memoryActions,
                 options = binding.memoryOptions.copy(headerControls = switch),
             )
         }
     }
 }
-
-/** The state without agent options: the shell, not the page, chooses the agent. */
-private fun MemoryPageState.withoutAgentPicker(): MemoryPageState =
-    if (parity.agents.isEmpty()) this else copy(parity = parity.copy(agents = emptyList()))
 
 @Composable
 private fun MemoryWorkspaceSwitch(view: MemoryWorkspaceView, onSelect: (MemoryWorkspaceView) -> Unit) {

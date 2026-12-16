@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.letta.mobile.data.chat.display.ChatDisplayOptions
 import com.letta.mobile.data.chat.projection.toChatDisplayMode
@@ -33,8 +34,10 @@ import com.letta.mobile.data.timeline.CanonicalTimelinePresentation
 import com.letta.mobile.data.voice.session.VoiceChatSessions
 import com.letta.mobile.feature.chat.screen.LocalSharedNavDrawer
 import com.letta.mobile.feature.chat.screen.ChatScreenNavigationCallbacks
+import com.letta.mobile.feature.chat.screen.ChatScreenVoiceOverlay
 import com.letta.mobile.feature.chat.util.saveAttachment
 import com.letta.mobile.feature.chat.util.shareAttachment
+import com.letta.mobile.feature.chat.voice.VoiceInputViewModel
 import com.letta.mobile.ui.chat.session.ChatDockGeometry
 import com.letta.mobile.ui.chat.session.ChatSessionPort
 import com.letta.mobile.ui.chat.session.ChatSurfaceHost
@@ -49,21 +52,15 @@ import com.letta.mobile.ui.chat.surface.ChatSurfaceAppearance
 import com.letta.mobile.ui.chat.surface.ChatSurfacePlatform
 import com.letta.mobile.ui.chat.surface.DefaultFontScaleRange
 import com.letta.mobile.ui.chat.surface.recents.ChatRecentInteractions
-import com.letta.mobile.ui.chat.subagents.SubagentDualViewBinding
 import com.letta.mobile.ui.chat.subagents.SubagentDualViewFrame
-import com.letta.mobile.ui.chat.subagents.SubagentViewStatuses
 import com.letta.mobile.ui.chat.subagents.backgroundTasksLauncherReserve
 import com.letta.mobile.ui.chat.subagents.rememberSubagentDualView
+import com.letta.mobile.ui.components.audio.HoldToDictateButton
 import com.letta.mobile.ui.theme.rememberReducedMotionEnabled
 import com.letta.mobile.ui.haptics.LocalHaptics
 import com.letta.mobile.ui.markdown.LocalSharedRichMarkdownRenderer
 import com.letta.mobile.ui.theme.LocalReducedMotion
-import com.letta.mobile.ui.share.NucleusShareSheet
 import com.letta.mobile.ui.shell.pages.workspace.WorkspaceFiles
-import com.letta.mobile.ui.chat.subagents.openDispatchOr
-import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.runtime.ToolCallId
-import com.letta.mobile.data.subagents.SubagentDispatchTarget
 import kotlinx.coroutines.launch
 
 /** The page's workspace files: the viewer its file chips open, and the `@` search its draft drives. */
@@ -146,19 +143,8 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
     val currentSubagents by rememberUpdatedState(params.subagents)
     val agentMessages = LocalAndroidAgentMessageContext.current
     val modelPicker = LocalChatModelPicker.current
-    // The registry's entries feed an external coding agent's status pane as Compose state, so a
-    // status the host reports while the pane is open shows without waiting for another read.
-    val rosterEntries by params.subagents.source.rosterEntriesWithHistory.collectAsStateWithLifecycle()
-    // The shared page reads the OS "Remove animations" setting through
-    // sharedUI's LocalReducedMotion, the same preference the legacy chat honours.
-    val dualView = rememberSubagentDualView(
-        parent = target.conversationId?.let(::ConversationId),
-        sessions = params.viewSessions,
-        onOpenFullView = params.fullSubagentView(),
-        statuses = SubagentViewStatuses { rosterEntries },
-    )
-    val host = remember(params.navigation, subagentSheet, agentMessages, modelPicker, dualView) {
-        params.navigation.toSurfaceHost(subagentSheet, modelPicker, dualView).withAgentMessages(agentMessages)
+    val host = remember(params.navigation, subagentSheet, agentMessages, modelPicker) {
+        params.navigation.toSurfaceHost(subagentSheet, modelPicker).withAgentMessages(agentMessages)
     }
     val hasCanvasSlot = canvasSlot != null
     val onIntent = rememberSurfaceIntentHandler(presentationState, hasCanvasSlot, host)
@@ -173,6 +159,9 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
     )
     val canvas = canvasContent(canvasSlot, target, params.topChromeInset)
     val appearance = rememberSharedChatAppearance(params, rememberSharedChatDisplayOptions())
+    // letta-mobile-bglj6.1.19: the shared page reads the OS "Remove animations" setting through
+    // sharedUI's LocalReducedMotion, the same preference the legacy chat honours.
+    val dualView = rememberSubagentDualView(target.conversationId?.let(::ConversationId), params.viewSessions, params.fullSubagentView())
     val platform = rememberAndroidChatSurfacePlatform(
         pageBackground = params.pageBackground,
         onComposerHeightChange = params.onComposerHeightChange,
@@ -217,6 +206,7 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
                 navigation = params.dualNavigation(dualView),
             )
             SharedChatSubagentBanner(subagentSheet)
+            ChatScreenVoiceOverlay(modifier = Modifier.fillMaxSize())
         }
     }
 }
@@ -310,21 +300,12 @@ internal fun routesToCanvasNavigation(
 private fun ChatScreenNavigationCallbacks.toSurfaceHost(
     subagents: SharedChatSubagentSheetState,
     modelPicker: ModelPickerBinding?,
-    dualView: SubagentDualViewBinding?,
 ): ChatSurfaceHost {
     val openPane = onOpenAgentPane
     return ChatSurfaceHost(
         openCanvas = onOpenCanvas,
         openAgent = openPane?.let { { _: String -> it() } },
-        // A dispatch opens its subagent: a Letta run's todo sheet, an external coding agent's status
-        // view in the dual view (where the host has resolved it).
-        openSubagent = { call, agent, description ->
-            val childAgent = agent?.takeIf { it.isNotBlank() }?.let(::AgentId)
-            val target = SubagentDispatchTarget(ToolCallId(call), childAgent, description)
-            dualView.openDispatchOr(subagents.source.rosterEntriesWithHistory.value, target) {
-                subagents.openDispatch(call, agent, description)
-            }
-        },
+        openSubagent = subagents::openDispatch,
         modelPicker = modelPicker,
         // The composer companion mascot opens the agent drawer, as the legacy page's does.
         openAgentPane = openPane,
@@ -337,6 +318,7 @@ private fun ChatScreenNavigationCallbacks.toSurfaceHost(
 private fun ChatSurfaceHost.withAgentMessages(agentMessages: AndroidAgentMessageContext): ChatSurfaceHost =
     copy(openAgent = agentMessages.onAgentClick ?: openAgent, resolveAgentName = agentMessages.resolveName)
 
+/** Dictation needs the Hilt-provided recognizer; previews and tests without one get no mic. */
 @Composable
 private fun rememberAndroidChatSurfacePlatform(
     pageBackground: (@Composable (content: @Composable () -> Unit) -> Unit)?,
@@ -351,10 +333,13 @@ private fun rememberAndroidChatSurfacePlatform(
     // ChatScreen hands a fresh glow lambda per recomposition; forward to the latest one.
     val currentBackground by rememberUpdatedState(pageBackground)
     val context = LocalContext.current
+    val activity = context as? android.app.Activity
+    val isHiltHost = activity is dagger.hilt.internal.GeneratedComponentManager<*>
     val hasBackground = pageBackground != null
     val imageActions = rememberAndroidImageActions(context)
-    return remember(hasBackground, reportsComposerHeight, topChromeInset, timelineOverlayReserve, imageActions) {
+    return remember(isHiltHost, hasBackground, reportsComposerHeight, topChromeInset, timelineOverlayReserve, imageActions) {
         ChatSurfacePlatform(
+            voiceInput = if (isHiltHost) { onDictated -> DictationButton(onDictated) } else null,
             pageBackground = if (hasBackground) {
                 { content -> currentBackground?.invoke(content) ?: content() }
             } else {
@@ -383,13 +368,30 @@ private fun rememberAndroidChatSurfacePlatform(
 @Composable
 private fun rememberAndroidImageActions(context: android.content.Context): ChatImageActions {
     val scope = rememberCoroutineScope()
-    val sheet = remember { NucleusShareSheet() }
-    return remember(context, scope, sheet) {
+    return remember(context, scope) {
         ChatImageActions(
             save = { image -> scope.launch { saveAttachment(context, image) } },
-            share = { image -> scope.launch { shareAttachment(context, sheet, image) } },
+            share = { image -> scope.launch { shareAttachment(context, image) } },
         )
     }
+}
+
+@Composable
+private fun DictationButton(onDictated: (String) -> Unit) {
+    val voice: VoiceInputViewModel = hiltViewModel()
+    val state by voice.uiState.collectAsStateWithLifecycle()
+    // letta-mobile-7a1vl: the page collects transcripts while composed; the view model never holds
+    // onDictated (it captures the page's send actions, and the recognizer's binder outlives us).
+    val currentOnDictated by rememberUpdatedState(onDictated)
+    LaunchedEffect(voice) {
+        voice.dictations.collect { dictated -> currentOnDictated(dictated) }
+    }
+    HoldToDictateButton(
+        isRecognizing = state.recognizing,
+        onStart = voice::startSpeechRecognition,
+        onStop = voice::stopSpeechRecognition,
+        onCancel = voice::cancelSpeechRecognition,
+    )
 }
 
 /** Only the mode survives process death; floating stays disabled until in-app floating ships. */

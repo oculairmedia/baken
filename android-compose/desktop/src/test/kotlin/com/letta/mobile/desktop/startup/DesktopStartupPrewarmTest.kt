@@ -3,8 +3,6 @@ package com.letta.mobile.desktop.startup
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -17,7 +15,6 @@ class DesktopStartupPrewarmTest {
         val done = CountDownLatch(1)
 
         DesktopStartupPrewarm(
-            CoroutineScope(Dispatchers.Default),
             { threads += Thread.currentThread().name },
             { error("this step's failure is the app's to meet later") },
             {

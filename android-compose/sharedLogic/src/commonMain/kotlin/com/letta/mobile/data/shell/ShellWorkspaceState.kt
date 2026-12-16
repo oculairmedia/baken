@@ -32,17 +32,6 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
     private var value by mutableStateOf(WorkspaceFocusState(initialFocusSnapshot(initialPage)))
     private var startupAvailable = true
     private var pendingSnapshot: CurrentFocusSnapshot? = null
-    private var focusInterceptor: ((CurrentFocus) -> Boolean)? = null
-    private var closingConversation: ConversationId? = null
-
-    /** Installs a transient focus veto. Disposing an older registration cannot remove a newer one. */
-    fun interceptFocus(interceptor: (CurrentFocus) -> Boolean): () -> Unit {
-        transition { focusInterceptor = interceptor }
-        return { transition { if (focusInterceptor === interceptor) focusInterceptor = null } }
-    }
-
-    /** The selected tab whose close is currently being offered to the focus interceptor. */
-    fun interceptedClosingConversation(): String? = transition { closingConversation?.value }
 
     /** Atomically published requested identity; absence in a roster never changes it. */
     val currentFocus: CurrentFocus get() = value.saved.focus
@@ -69,7 +58,6 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
         set(editor) = transition {
             if (editor == null) {
                 closeStartup()
-                navigationHistory.leave(location(), location().copy(editorRoute = null))
                 value = value.copy(saved = value.saved.copy(editorRoute = null))
             } else {
                 openEditor(editor)
@@ -114,8 +102,6 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
     var pendingPairLink: String? by mutableStateOf(null)
     /** Memory-only overlay flags; excluded from focus snapshots. */
     val overlays: ShellOverlays = ShellOverlays()
-    /** Memory-only back and forward history of the places this workspace was taken to. */
-    val navigationHistory: ShellNavigationHistory = ShellNavigationHistory()
 
     /** Editor destination when open, otherwise the main page with committed identity. */
     val destination: ShellDestination
@@ -140,7 +126,7 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
     /** Select an entire validated target, closing any editor. Invalid values leave everything untouched. */
     fun selectFocus(focus: CurrentFocus): Boolean {
         return transition<Boolean> {
-            if (!focus.valid() || focusInterceptor?.invoke(focus) == false) return@transition false
+            if (!focus.valid()) return@transition false
             closeStartup()
             publishSelection(value.saved.copy(focus = focus, editorRoute = null))
             return@transition true
@@ -183,7 +169,7 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
             if (conversation == null || agent == null) return@transition false
             if (!matchesCompletion(token, conversation, agent, reference)) return@transition false
             val focus = currentFocus.copy(agentId = agent, conversationId = conversation, chatMode = CurrentFocusChatMode.Exact)
-            if (!focus.valid() || focusInterceptor?.invoke(focus) == false) return@transition false
+            if (!focus.valid()) return@transition false
             val saved = value.saved.copy(focus = focus).withTabs(tabFor(conversation))
             val resolvedOwners = if (conversation.value == IdFormats.DEFAULT_CONVERSATION_ID) {
                 value.owners
@@ -241,7 +227,6 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
             val changedSource = pending != null || sourceKey != null && sourceKey != key
             if (changedSource) {
                 closeStartup()
-                navigationHistory.clear()
                 value = WorkspaceFocusState(
                     initialFocusSnapshot(ShellDestination.Home, key, railExpanded),
                     generation = generation, revision = focusRevision + 1,
@@ -478,18 +463,9 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
             val focus = if (fallback == null) CurrentFocus() else CurrentFocus(
                 "chat", value.owners[fallback], fallback, CurrentFocusChatMode.Exact,
             )
-            val validFocus = focus.takeIf { it.valid() } ?: CurrentFocus()
-            // Closing a tab is not a place to step back to: the fallback is shown without a history step.
-            val previousClose = closingConversation
-            closingConversation = conversation
-            val allowed = try {
-                focusInterceptor?.invoke(validFocus) != false
-            } finally {
-                closingConversation = previousClose
-            }
-            if (!allowed) return@transition
             closeStartup()
-            publishSelection(value.saved.copy(focus = validFocus, editorRoute = null).withTabs(result.state), record = false)
+            val validFocus = focus.takeIf { it.valid() } ?: CurrentFocus()
+            publishSelection(value.saved.copy(focus = validFocus, editorRoute = null).withTabs(result.state))
         }
     }
 
@@ -547,7 +523,6 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
 
     private fun commitRestoration(snapshot: CurrentFocusSnapshot, generation: Long) {
         closeStartup()
-        navigationHistory.clear()
         value = WorkspaceFocusState(snapshot.detached(), generation = generation, revision = focusRevision + 1)
     }
 
@@ -557,42 +532,25 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
         closeStartup()
         val focus = currentFocus.copy(pageRoute = "chat")
         val saved = value.saved.copy(focus = focus, editorRoute = route)
-        if (focus == currentFocus) {
-            navigationHistory.leave(location(), ShellLocation(focus, route))
-            value = value.copy(saved = saved)
-        } else {
-            publishSelection(saved)
-        }
+        if (focus == currentFocus) value = value.copy(saved = saved) else publishSelection(saved)
     }
 
-    /** Steps back through [navigationHistory]; the location now shown, or null with nothing behind. */
-    fun goBack(): ShellLocation? = transition { travelTo(navigationHistory.back(location())) }
-
-    /** Retraces a step back through [navigationHistory]; the location now shown, or null with nothing ahead. */
-    fun goForward(): ShellLocation? = transition { travelTo(navigationHistory.forward(location())) }
-
-    private fun location(): ShellLocation = ShellLocation(currentFocus, value.saved.editorRoute)
-
-    /** Shows [target] without recording the move: the history step that found it already did. */
-    private fun travelTo(target: ShellLocation?): ShellLocation? {
-        if (target?.isValid() != true) return null
-        closeStartup()
-        val saved = value.saved.copy(focus = target.focus, editorRoute = target.editorRoute)
-        if (target.focus == currentFocus) value = value.copy(saved = saved) else publishSelection(saved, record = false)
-        return target
-    }
-
-    /** Publishes a new selection; [record] puts the location it leaves into [navigationHistory]. */
-    private fun publishSelection(saved: CurrentFocusSnapshot, record: Boolean = true) {
+    private fun publishSelection(saved: CurrentFocusSnapshot) {
         check(saved.copy(sourceKey = sourceKey ?: "unbound").valid())
-        if (record) navigationHistory.leave(location(), ShellLocation(saved.focus, saved.editorRoute))
-        val next = saved.focus
+        val sameAgent = saved.focus.agentId == currentFocus.agentId
+        val sameConversation = sameAgent && saved.focus.conversationId == currentFocus.conversationId &&
+            saved.focus.chatMode == currentFocus.chatMode
+        val selected = saved.focus.conversationId
+        val nextTabs = if (selected != null && ShellRoute.decode(saved.focus.pageRoute)?.isChatPage == true) {
+            ConversationTabsReducer.select(saved.tabs(), selected.value)
+        } else {
+            saved.tabs()
+        }
         value = value.copy(
-            saved = saved.withTabs(saved.tabsShowingSelection()),
+            saved = saved.withTabs(nextTabs),
             revision = focusRevision + 1,
-            agentAvailability = if (next.sameAgentAs(currentFocus)) agentAvailability else FocusAvailability.Unknown,
-            conversationAvailability =
-                if (next.sameConversationAs(currentFocus)) conversationAvailability else FocusAvailability.Unknown,
+            agentAvailability = if (sameAgent) agentAvailability else FocusAvailability.Unknown,
+            conversationAvailability = if (sameConversation) conversationAvailability else FocusAvailability.Unknown,
             settled = null,
         )
     }
@@ -624,23 +582,6 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
         )
         return true
     }
-}
-
-/** Whether this location is still one the workspace can show: a valid focus and editor route. */
-private fun ShellLocation.isValid(): Boolean = focus.valid() && validFocusEditorRoute(editorRoute)
-
-/** Whether this focus asks for the same agent as [current]. */
-private fun CurrentFocus.sameAgentAs(current: CurrentFocus): Boolean = agentId == current.agentId
-
-/** Whether this focus asks for the same conversation, in the same chat mode, as [current]. */
-private fun CurrentFocus.sameConversationAs(current: CurrentFocus): Boolean =
-    sameAgentAs(current) && conversationId == current.conversationId && chatMode == current.chatMode
-
-/** The tabs with the selected conversation shown in them, when the focus is a chat page on one. */
-private fun CurrentFocusSnapshot.tabsShowingSelection(): ConversationTabsState {
-    val selected = focus.conversationId ?: return tabs()
-    val onChatPage = ShellRoute.decode(focus.pageRoute)?.isChatPage == true
-    return if (onChatPage) ConversationTabsReducer.select(tabs(), selected.value) else tabs()
 }
 
 /** The overlay stack's flags: each is open or not. */

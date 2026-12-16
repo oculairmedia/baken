@@ -58,13 +58,12 @@ object ModelControlStrings {
 
     const val CONNECT_ACCOUNT = "Connect an account"
     const val CONNECT_ACCOUNT_SUBTITLE = "Use a subscription you already pay for. The host keeps the sign-in; every app on it can use the models."
+    const val HAVE_API_KEY = "Have an API key instead?"
     const val CONNECTED = "Connected"
     const val CONNECTED_BADGE = "Connected"
     const val OTHER_PROVIDERS = "Other providers"
     const val NO_ACCOUNTS_LEFT = "Every subscription account the host knows is connected."
     const val NOTHING_CONNECTED = "Nothing is connected yet."
-    const val VOICE = "Voice"
-    const val VOICE_DESCRIPTION = "Speech server for listening and speaking in voice mode"
 
     const val METHOD_SIGN_IN = "Sign in with your account in the browser"
     const val METHOD_SIGN_IN_CONNECTED = "Subscription account"

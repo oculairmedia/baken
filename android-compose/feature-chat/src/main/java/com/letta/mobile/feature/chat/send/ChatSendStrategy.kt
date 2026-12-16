@@ -2,7 +2,6 @@ package com.letta.mobile.feature.chat.send
 
 import com.letta.mobile.data.model.BackendKind
 import com.letta.mobile.data.model.MessageContentPart
-import com.letta.mobile.data.transport.api.TurnStopOutcome
 import kotlinx.coroutines.Job
 
 internal data class ChatSendContext(
@@ -18,10 +17,9 @@ internal data class ChatSendContext(
 internal class ChatSendStrategy(
     val routeName: String,
     private val sendVia: (String, List<MessageContentPart.Image>) -> Job,
-    private val cancelVia: suspend () -> TurnStopOutcome,
+    private val cancelVia: () -> Unit = {},
 ) {
     fun send(text: String, attachments: List<MessageContentPart.Image>): Job = sendVia(text, attachments)
 
-    /** Stops the active turn and returns how the Stop ended (only [TurnStopOutcome.stopped] confirms it). */
-    suspend fun cancel(): TurnStopOutcome = cancelVia()
+    fun cancel() = cancelVia()
 }

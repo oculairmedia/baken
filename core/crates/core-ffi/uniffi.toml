@@ -1,3 +1,0 @@
-[bindings.kotlin]
-package_name = "com.letta.mobile.core.ffi"
-cdylib_name = "baken_core"

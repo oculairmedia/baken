@@ -52,9 +52,6 @@ internal interface PcmOutputLine {
     /** Stops playback at once and discards queued audio; unblocks [write]; safe from another thread. */
     fun abort()
 
-    /** Stops and flushes, returning the rendered frame boundary at the stop. */
-    fun abortAndPlayed(): Long = playedFrames().also { abort() }
-
     /** Frees the device; called once, after writing stopped. */
     fun release()
 }

@@ -198,15 +198,13 @@ private class AudioTrackOutputLine(private val track: AudioTrack, override val f
         track.write(silence, 0, silence.size, AudioTrack.WRITE_BLOCKING)
     }
 
-    override fun abort() { abortAndPlayed() }
-
-    override fun abortAndPlayed(): Long = runCatching {
-        track.pause()
-        val played = playedFrames()
-        track.flush()
-        track.stop()
-        played
-    }.getOrDefault(0L)
+    override fun abort() {
+        runCatching {
+            track.pause()
+            track.flush()
+            track.stop()
+        }
+    }
 
     override fun release() {
         track.release()

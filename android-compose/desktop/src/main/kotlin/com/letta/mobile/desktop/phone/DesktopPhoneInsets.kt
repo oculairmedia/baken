@@ -8,9 +8,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalPlatformWindowInsets
 import androidx.compose.ui.platform.PlatformInsets
 import androidx.compose.ui.platform.PlatformWindowInsets
+import androidx.compose.ui.platform.PlatformWindowInsetsProviderNode
 import androidx.compose.ui.unit.Density
 import kotlin.math.roundToInt
 
@@ -32,11 +34,11 @@ internal interface PhoneInsetsSource {
  * The phone's insets as Compose Multiplatform's skiko targets read them.
  *
  * On desktop, `WindowInsets.ime`, `.navigationBars`, `.statusBars`, `.safeDrawing` and friends all
- * read [LocalPlatformWindowInsets], and so do the inset-padding modifiers (`imePadding()`,
- * `safeDrawingPadding()`). A real
+ * read [LocalPlatformWindowInsets], and the inset-padding modifiers (`imePadding()`,
+ * `safeDrawingPadding()`) read the nearest [PlatformWindowInsetsProviderNode] above them. A real
  * desktop window reports zero for all of them, so the shared Touch code (TouchComposerBar,
  * TouchCanvasDock, CanvasKeyboardCamera, ChatComposerPanel.imePadding) sees no keyboard and no
- * system bars. [ProvidePhoneWindowInsets] provides this object there, so that code reads
+ * system bars. [ProvidePhoneWindowInsets] installs this object at both seams, so that code reads
  * the simulated phone exactly as it reads a real one, without a change to sharedUI or Android.
  *
  * Every value is computed on read from [source], whose fields are snapshot state: compositions,
@@ -86,14 +88,36 @@ private class MixedWindowInsets(safe: PlatformWindowInsets, keyboard: PlatformWi
     override val ime = keyboard.ime
 }
 
-/** Gives [content] the phone's [insets], which `WindowInsets.*` and the inset-padding modifiers both read. */
+/**
+ * Gives [content] the phone's [insets]: through [LocalPlatformWindowInsets] for code that reads
+ * `WindowInsets.*`, and through a provider node for the inset-padding modifiers.
+ */
 @Composable
 internal fun ProvidePhoneWindowInsets(
     insets: PlatformWindowInsets,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Box(modifier) {
+    Box(modifier.then(PhoneInsetsProviderElement(insets))) {
         CompositionLocalProvider(LocalPlatformWindowInsets provides insets, content = content)
+    }
+}
+
+/** Equal while it carries the same insets object (PhoneWindowInsets keeps identity equality). */
+private data class PhoneInsetsProviderElement(
+    private val insets: PlatformWindowInsets,
+) : ModifierNodeElement<PhoneInsetsProviderNode>() {
+    override fun create(): PhoneInsetsProviderNode = PhoneInsetsProviderNode(insets)
+
+    override fun update(node: PhoneInsetsProviderNode) = node.update(insets)
+}
+
+private class PhoneInsetsProviderNode(private var insets: PlatformWindowInsets) : PlatformWindowInsetsProviderNode() {
+    override fun calculatePlatformInsets(ancestorWindowInsets: PlatformWindowInsets): PlatformWindowInsets = insets
+
+    fun update(next: PlatformWindowInsets) {
+        if (next === insets) return
+        insets = next
+        windowInsetsInvalidated()
     }
 }

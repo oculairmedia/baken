@@ -85,13 +85,6 @@
     <string name="voice_settings_listening_local_unavailable">Not available on this device.</string>
     <string name="voice_settings_listening_server">Speech server</string>
     <string name="voice_settings_listening_server_help">Send recordings to the speech server to be transcribed.</string>
-    <string name="voice_settings_pipeline">Voice pipeline</string>
-    <string name="voice_settings_pipeline_cascade">Speech server</string>
-    <string name="voice_settings_pipeline_cascade_help">Your agent answers each thing you say; a speech server speaks the reply.</string>
-    <string name="voice_settings_pipeline_host">Host triage</string>
-    <string name="voice_settings_pipeline_host_help">This device hears you; your host decides who answers, creates the turn in the conversation and speaks the reply.</string>
-    <string name="voice_settings_wake_word">Start with the wake phrase</string>
-    <string name="voice_settings_wake_word_help">While voice mode is off and the app is open, listen on this device for the wake phrase your host assigned. Nothing leaves the device until it is heard.</string>
     <string name="voice_settings_save">Save</string>
     <string name="voice_settings_test">Test</string>
     <string name="voice_settings_testing">Testing…</string>
@@ -150,12 +143,4 @@
     <string name="voice_catalog_failed">Couldn't load the server's list. You can still type the names.</string>
     <string name="voice_catalog_retry">Try again</string>
     <string name="voice_catalog_idle">Save the server to choose from its list. You can type the names now.</string>
-    <string name="voice_routing_primary">Primary agent</string>
-    <string name="voice_routing_primary_help">Default wake target when no chat is open. Shared across devices.</string>
-    <string name="voice_routing_phrase">Wake phrase for %1$s</string>
-    <string name="voice_routing_none">None</string>
-    <string name="voice_routing_dev_only">Development only · non-commercial</string>
-    <string name="voice_routing_sensitivity">Sensitivity for %1$s</string>
-    <string name="voice_routing_sensitivity_help">Applies only to this device.</string>
-    <string name="voice_mode_state_connecting">Connecting</string>
 </resources>

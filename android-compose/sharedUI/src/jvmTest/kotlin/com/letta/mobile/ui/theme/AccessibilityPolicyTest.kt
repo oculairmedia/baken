@@ -1,7 +1,5 @@
 package com.letta.mobile.ui.theme
 
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.runComposeUiTest
 import com.letta.mobile.data.storage.InMemorySecureSettingsStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,16 +15,10 @@ class AccessibilityPolicyTest {
         }
     }
 
-    @OptIn(ExperimentalTestApi::class)
     @Test
     fun jvmPropertyForcesHighContrast() {
         withProperty(HIGH_CONTRAST, "true") {
-            runComposeUiTest {
-                var highContrast = false
-                setContent { highContrast = rememberOsHighContrast() }
-                waitForIdle()
-                assertTrue(highContrast)
-            }
+            assertTrue(jvmOsHighContrast())
         }
     }
 

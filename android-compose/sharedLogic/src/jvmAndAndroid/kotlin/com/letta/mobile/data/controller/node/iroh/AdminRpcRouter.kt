@@ -283,11 +283,6 @@ class AdminRpcRouter(
         }
     }
 
-    /** The owner of [conversation] by the host's records (cached, else [conversationOwner]); null when it cannot say. */
-    internal val recordedOwnerOf: suspend (ConversationId) -> String? = { conversation ->
-        knownOwners[conversation.value] ?: lookUpOwner(conversation.value)
-    }
-
     /** [conversationOwner] within [OWNER_LOOKUP_TIMEOUT_MS]; a failure or timeout answers null (a denial), a hit is kept. */
     private val lookUpOwner: suspend (String) -> String? = { conversation ->
         try {
@@ -345,11 +340,6 @@ class AdminRpcRouter(
             "handler.error",
             "method" attr method,
             "class" attr error::class.simpleName,
-            "refusal" attr error.message?.takeIf {
-                method == "voice.v2.live.start" && error is AdminRpcClientError &&
-                    it in setOf("forbidden", "voice.v2.standby", "voice.consent_required", "voice.v2.unknown_turn",
-                        "voice.invalid_request", "voice.v2.unknown_phrase", "voice.busy")
-            },
             "category" attr if (error is AdminRpcClientError) "client_refusal" else "internal",
         )
     }

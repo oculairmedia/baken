@@ -123,9 +123,8 @@ class AndroidShellChatPort(
      */
     val openSubagentConversation: (SubagentRosterItem) -> Unit = { item ->
         item.toSubagentView()?.let { view ->
-            val conversation = view.conversationId ?: return@let
             workspace.showBackgroundTasks = false
-            open(view.agentId, conversation)
+            open(view.agentId, view.conversationId)
             workspace.showChat()
         }
     }

@@ -8,7 +8,7 @@ from desktop_packaging_fixtures import LinuxPackageFixtures, elf, inspector, wri
 class LinuxPackagePayloadTests(LinuxPackageFixtures, unittest.TestCase):
     def test_complete_relocated_package_and_universal_jars(self):
         layout = self.inspect()
-        self.assertEqual(len(layout['jni']), 4)
+        self.assertEqual(len(layout['jni']), 5)
         self.assertEqual(layout['node'], str(self.node))
 
 
@@ -90,31 +90,6 @@ class LinuxPackagePayloadTests(LinuxPackageFixtures, unittest.TestCase):
             for name, data in entries.items():
                 archive.writestr(name, data)
         with self.assertRaises(KeyError):
-            self.inspect()
-
-
-    def unpack_hotkey(self, native):
-        """Rewrites the fixture the way Nucleus 3 ships it: the library unpacked beside the merged jar."""
-        with zipfile.ZipFile(self.jar) as archive:
-            entries = {name: archive.read(name) for name in archive.namelist()
-                       if name != inspector.hotkey_builder.MEMBER}
-        with zipfile.ZipFile(self.jar, 'w') as archive:
-            for name, data in entries.items():
-                archive.writestr(name, data)
-        write(self.jar.parent / 'libnucleus_global_hotkey.so', native)
-
-
-    def test_hotkey_unpacked_beside_the_merged_jar_is_verified(self):
-        self.unpack_hotkey(elf())
-        layout = self.inspect()
-        # The unpacked library must still reach the JVM System.load probe.
-        self.assertIn(str(self.jar.parent / 'libnucleus_global_hotkey.so'), layout['jni'])
-        self.assertEqual(len(layout['jni']), 4)
-
-
-    def test_unpacked_hotkey_that_differs_from_its_provenance_is_rejected(self):
-        self.unpack_hotkey(elf() + b'tampered')
-        with self.assertRaisesRegex(ValueError, 'Hotkey native checksum mismatch'):
             self.inspect()
 
 

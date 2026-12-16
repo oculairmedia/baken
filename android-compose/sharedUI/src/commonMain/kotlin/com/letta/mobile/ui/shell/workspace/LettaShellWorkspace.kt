@@ -9,12 +9,7 @@ import com.letta.mobile.ui.host.OverlayAction
 import com.letta.mobile.ui.host.OverlayResponse
 import com.letta.mobile.ui.host.LocalOverlayHost
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandHorizontally
@@ -46,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -83,12 +77,8 @@ import com.letta.mobile.ui.memory.ReleaseCachesUnderPressure
 import com.letta.mobile.ui.a11y.AccessibilityTraversal
 import com.letta.mobile.ui.a11y.accessibilityTraversal
 import com.letta.mobile.ui.shell.shortcuts.ProvideShortcutHub
-import com.letta.mobile.ui.shell.mouseNavigationButtons
 import com.letta.mobile.ui.shell.shortcuts.rememberShellShortcuts
 import com.letta.mobile.ui.shell.sidebar.ShellAgentPanel
-import com.letta.mobile.ui.shell.sidebar.ShellAppPageColumn
-import com.letta.mobile.data.shell.ShellDestination
-import com.letta.mobile.ui.theme.LettaMotionTokens
 import com.letta.mobile.ui.theme.LettaDimens
 import kotlinx.coroutines.flow.drop
 import com.letta.mobile.ui.components.LocalConversationLanes
@@ -125,8 +115,6 @@ fun LettaShellWorkspace(state: LettaShellWorkspaceState, host: LettaShellWorkspa
                     Modifier
                         .fillMaxSize()
                         .then(rememberShellShortcuts(host.events.shortcuts))
-                        // A mouse's side buttons step through the workspace's history, anywhere in it.
-                        .mouseNavigationButtons(onBack = host.actions.onBack, onForward = host.actions.onForward)
                         .railLightDismiss(state.navigation.rail.expanded, host.actions.onRailDismiss),
                 ) {
                     ShellLayoutChangeNotices(state.navigation.rail.agents)
@@ -177,21 +165,14 @@ private fun WorkspaceOverlayRoot(content: @Composable () -> Unit) {
     }
 }
 
-/**
- * How the workspace fits the window: folded into the drawer, whether the window is wide enough for
- * the agent panel at all ([panelFits], the layout's width rule), and whether the panel shows.
- */
-private class WorkspaceFit(val compact: Boolean, val panelFits: Boolean, val sidebarVisible: Boolean)
+/** How the workspace fits the window: folded into the drawer, and whether the agent panel shows. */
+private class WorkspaceFit(val compact: Boolean, val sidebarVisible: Boolean)
 
-private fun workspaceFit(layout: ShellWorkspaceLayout, width: Dp): WorkspaceFit {
-    val panelFits = !ShellLayoutReducer.defaultCollapsedForWidth(width.value)
-    return WorkspaceFit(
-        compact = layout.forceCompact || width < LettaDimens.Pane.wideBreakpoint,
-        panelFits = panelFits,
-        // The person's choice, removed (not shrunk) below the layout's width rule.
-        sidebarVisible = layout.sidebarVisible && panelFits,
-    )
-}
+private fun workspaceFit(layout: ShellWorkspaceLayout, width: Dp): WorkspaceFit = WorkspaceFit(
+    compact = layout.forceCompact || width < LettaDimens.Pane.wideBreakpoint,
+    // The person's choice, removed (not shrunk) below the layout's width rule.
+    sidebarVisible = layout.sidebarVisible && !ShellLayoutReducer.defaultCollapsedForWidth(width.value),
+)
 
 // letta-mobile-ckmub.17.36: the workspace is where the root's pointer becomes the idiom.
 /**
@@ -215,25 +196,16 @@ private class WorkspaceFrame(
     val fit: WorkspaceFit,
 )
 
-/**
- * Where the agent pane's mascot stands: the open drawer when compact, the visible sidebar when wide
- * (unless an app-wide page has put its Back column there).
- */
-private fun WorkspaceFrame.agentPaneVisible(): Boolean =
-    if (fit.compact) drawer.open else fit.sidebarVisible && !onAppWidePage()
-
-/** An app-wide page shows: the wide window's panel column is its Back column, not the agent panel. */
-private fun WorkspaceFrame.onAppWidePage(): Boolean = state.navigation.page?.isAppWidePage == true
+/** Where the agent pane's mascot stands: the open drawer when compact, the visible sidebar when wide. */
+private fun WorkspaceFrame.agentPaneVisible(): Boolean = if (fit.compact) drawer.open else fit.sidebarVisible
 
 /**
  * A compact window's header is the minimal one (every host, the desktop's small window too): the
- * focused agent's pill, the search and the drawer's menu, with no tabs or sidebar control. A wide
- * window too narrow for the agent panel ([WorkspaceFit.panelFits]) keeps its header without the
- * sidebar control, which would have nothing to show or hide there.
+ * focused agent's pill, the search and the drawer's menu, with no tabs or sidebar control.
  */
 @Composable
 private fun WorkspaceFrame.header(): ShellWorkspaceHeaderState {
-    if (!fit.compact) return if (fit.panelFits) state.header else state.header.copy(sidebar = null)
+    if (!fit.compact) return state.header
     val navigation = state.navigation
     val railActions = host.actions.rail
     val currentDrawer = drawer
@@ -306,15 +278,13 @@ private fun InlineHeader(header: ShellWorkspaceHeaderState) {
 private fun WorkspaceBody(frame: WorkspaceFrame, floating: FloatingChrome?, modifier: Modifier) {
     // The panel's card and the page's panels open their detail in the frame around the page.
     val inspectors = rememberInspectorHost()
-    // Kept across the compact and wide bodies, so a resize on an app-wide page still knows the way back.
-    val agentPage = rememberAgentPageToReturnTo(frame.state.navigation.page)
     DriveMascotStage(frame.state.navigation.rail.focus.selectedAgentId?.let(::AgentId), frame.agentPaneVisible())
     Box(modifier.fillMaxWidth()) {
         // Every seated mascot draws here, over the shell, and travels between seats (wbin4.4).
         MascotTransportLayer {
             ProvideInspectorHost(inspectors) {
                 CompositionLocalProvider(LocalShellFloatingChromeInset provides (floating?.inset ?: 0.dp)) {
-                    if (frame.fit.compact) CompactBody(frame, inspectors, floating) else WideBody(frame, inspectors, agentPage)
+                    if (frame.fit.compact) CompactBody(frame, inspectors, floating) else WideBody(frame, inspectors)
                 }
             }
         }
@@ -322,14 +292,16 @@ private fun WorkspaceBody(frame: WorkspaceFrame, floating: FloatingChrome?, modi
 }
 
 @Composable
-private fun WideBody(frame: WorkspaceFrame, inspectors: InspectorHost, agentPage: () -> ShellDestination) {
+private fun WideBody(frame: WorkspaceFrame, inspectors: InspectorHost) {
     val navigation = frame.state.navigation
+    val actions = frame.host.actions
+    val slots = frame.host.slots
     // The page, rail and panel sit under the inline header, which padded for the status bar.
     val underHeader = Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
     Row(Modifier.fillMaxSize().then(underHeader).testTag(LettaShellWorkspaceTags.WIDE)) {
         ShellLibraryRail(
             state = navigation.rail,
-            actions = frame.host.actions.rail,
+            actions = actions.rail,
             modifier = Modifier.accessibilityTraversal(AccessibilityTraversal.SIDEBAR),
         )
         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -338,59 +310,19 @@ private fun WideBody(frame: WorkspaceFrame, inspectors: InspectorHost, agentPage
             reducedMotion = frame.state.layout.reducedMotion,
             modifier = Modifier.accessibilityTraversal(AccessibilityTraversal.SIDEBAR),
         ) {
-            WidePanelColumn(frame, agentPage)
+            ShellAgentPanel(
+                state = navigation.panel,
+                actions = actions.panel,
+                agentCard = slots.agentCard,
+                modifier = Modifier
+                    .width(LettaDimens.Pane.agentPanelWidth)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+            )
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         ShellWorkspaceLanes(frame.host, frame.state, inspectors, compact = false)
     }
-}
-
-/**
- * The column beside the rail: the agent panel, or on an app-wide page that page's Back column in
- * the same width. The swap is a plain cross-fade (no travel), instant under reduced motion.
- */
-@Composable
-private fun WidePanelColumn(frame: WorkspaceFrame, agentPage: () -> ShellDestination) {
-    val navigation = frame.state.navigation
-    val actions = frame.host.actions
-    val reduced = frame.state.layout.reducedMotion
-    val column = Modifier
-        .width(LettaDimens.Pane.agentPanelWidth)
-        .fillMaxHeight()
-        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-    AnimatedContent(
-        targetState = frame.onAppWidePage(),
-        transitionSpec = {
-            if (reduced) {
-                EnterTransition.None togetherWith ExitTransition.None
-            } else {
-                fadeIn(tween(LettaMotionTokens.FAST_FADE_IN_MILLIS)) togetherWith fadeOut(tween(LettaMotionTokens.FAST_FADE_OUT_MILLIS))
-            }
-        },
-        label = "wide-panel-column",
-    ) { appWide ->
-        if (appWide) {
-            val agent = navigation.panel.agent
-            ShellAppPageColumn(
-                agentName = if (agent.agentId == null) "" else agent.name,
-                onBack = { actions.onNavigate(agentPage()) },
-                modifier = column,
-            )
-        } else {
-            ShellAgentPanel(state = navigation.panel, actions = actions.panel, agentCard = frame.host.slots.agentCard, modifier = column)
-        }
-    }
-}
-
-/**
- * The agent's last page, for an app-wide page's Back row: the latest [page] that was the agent's own
- * (not app-wide, not Home or Overview), else the agent's chat. Read when Back is pressed.
- */
-@Composable
-private fun rememberAgentPageToReturnTo(page: ShellDestination?): () -> ShellDestination {
-    val last = remember { mutableStateOf<ShellDestination>(ShellDestination.Chat()) }
-    SideEffect { if (page != null && page.isAgentPage) last.value = page }
-    return remember(last) { { last.value } }
 }
 
 @Composable

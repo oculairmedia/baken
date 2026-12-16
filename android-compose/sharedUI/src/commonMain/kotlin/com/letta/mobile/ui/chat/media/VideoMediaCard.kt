@@ -52,7 +52,7 @@ internal fun VideoMediaCard(attachment: UiMediaAttachment, shape: Shape, modifie
     val source = attachment.playbackSource()
     val playback = rememberMediaItemPlayback(source, MediaKind.Video)
     val state by playback.collectState()
-    val unavailable = playbackUnavailableReason(source)
+    val unavailable = unavailableReason(source)
     var fullscreen by rememberSaveable(attachment.url, attachment.base64.length) { mutableStateOf(false) }
     LaunchedEffect(playback) { playback.load() }
     MediaFrame(

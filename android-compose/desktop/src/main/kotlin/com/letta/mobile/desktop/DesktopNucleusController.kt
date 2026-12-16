@@ -86,7 +86,7 @@ internal class DesktopNucleusController(
 ) {
     private val updater by lazy {
         NucleusUpdater {
-            provider = GitHubProvider(owner = "oculairmedia", repo = "baken")
+            provider = GitHubProvider(owner = "oculairmedia", repo = "letta-mobile")
             httpClient = NativeHttpClient.create()
             // Nucleus defaults to the "latest" channel, but the release
             // workflow publishes pre-release metadata to beta.yml/alpha.yml —

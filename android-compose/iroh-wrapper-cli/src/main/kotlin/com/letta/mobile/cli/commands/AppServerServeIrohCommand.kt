@@ -43,7 +43,6 @@ import com.letta.mobile.data.node.NodeIdentityConfig
 import com.letta.mobile.data.node.info.NodeInfoWire
 import com.letta.mobile.data.node.info.RuntimePatchBootLineObserver
 import com.letta.mobile.data.node.info.RuntimePatchSetSource
-import com.letta.mobile.data.node.info.RuntimePatchStatusFileSource
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
 import com.letta.mobile.data.runtime.host.ownedLocalAppServerHost
@@ -228,13 +227,6 @@ class AppServerServeIrohCommand : CliktCommand(
         help = "Trusted MainPID file for the external numeric-loopback App Server; unavailable or remote means unknown identity.",
     )
 
-    private val runtimePatchStatusFile by option(
-        "--runtime-patch-status-file",
-        envvar = "LETTA_PATCH_STATUS_FILE",
-        help = "Boot summary file the external App Server's patch loader writes (its LETTA_PATCH_STATUS_FILE); " +
-            "node.info reports the runtime patch set from it. Unset or unreadable means unknown. Ignored with --own-app-server.",
-    )
-
     private val subagentRegistryFile by option(
         "--subagent-registry-file",
         envvar = "LETTA_SUBAGENT_REGISTRY_STORE",
@@ -389,18 +381,14 @@ class AppServerServeIrohCommand : CliktCommand(
                 // FIRST, before anything closes: drain the live turns while the endpoint still
                 // relays their frames, so the App Server connection close that follows cancels
                 // no in-flight turn with cause "transport".
-                cleanupAfterDrain(
-                    drain = { drainActiveTurnsBeforeShutdown(irohEndpoint, shutdownDrainBound(shutdownDrainSeconds)) },
-                    cleanup = {
-                        println("\n[iroh-app-server] Shutting down...")
-                        runCatching { irohEndpoint?.shutdown() }
-                        runCatching { notebookProtocol?.close() }
-                        runCatching { notebookStore?.close() }
-                        runCatching { pluginHost?.close() }
-                        scope.cancel()
-                    },
-                    closeOwned = { ownedServer?.close() },
-                )
+                drainActiveTurnsBeforeShutdown(irohEndpoint, shutdownDrainBound(shutdownDrainSeconds))
+                println("\n[iroh-app-server] Shutting down...")
+                runCatching { irohEndpoint?.shutdown() }
+                runCatching { notebookProtocol?.close() }
+                runCatching { notebookStore?.close() }
+                runCatching { ownedServer?.close() }
+                runCatching { pluginHost?.close() }
+                scope.cancel()
             },
         ) {
             val authPolicy = resolveAuthPolicy()
@@ -590,8 +578,8 @@ class AppServerServeIrohCommand : CliktCommand(
      * The node ports on this OS's bindings: the external App Server's identity from its PID file and
      * the local `meridian/tools/1` endpoint over the registry the controller advertises, binding
      * callers to the shell calls seen on the App Server frames this host relays, and the runtime patch set
-     * an owned App Server's boot line reports, or for an external App Server the status file its patch
-     * loader writes. An owned App Server leaves the identity unknown here.
+     * an owned App Server's boot line reports (an external App Server's boot output is not visible here). An
+     * owned App Server leaves the identity unknown here.
      */
     private fun nodePorts() = hostNodePorts(
         bindings = hostBindings,
@@ -599,7 +587,7 @@ class AppServerServeIrohCommand : CliktCommand(
             serverUrl = appServerUrl.takeUnless { ownAppServer },
             pidFile = appServerPidFile?.let(java.nio.file.Path::of),
         ),
-        runtimePatches = runtimePatchSource(ownAppServer, runtimePatches, runtimePatchStatusFile),
+        runtimePatches = runtimePatches.takeIf { ownAppServer } ?: RuntimePatchSetSource.Unknown,
         // Built when the node starts the socket, not here: the registry must not be evaluated
         // before the canvas relay has supplied the host's canvas tools.
         toolsSocket = NodeToolsSocket { scope, client ->
@@ -699,6 +687,7 @@ class AppServerServeIrohCommand : CliktCommand(
      */
     private suspend fun startOwnedAppServer(host: LocalAppServerHost, scope: CoroutineScope): LocalAppServerLease {
         println("[iroh-app-server] Starting owned App Server ($lettaCommand server)...")
+        Runtime.getRuntime().addShutdownHook(Thread(host::close))
         val lease = host.acquire()
         println("[iroh-app-server] Owned App Server ready at ${lease.serverUrl}")
         scope.launch {
@@ -1046,29 +1035,6 @@ internal fun effectiveA2aBackendDir(explicit: String?, ownAppServer: Boolean, ho
         }, ".letta/lc-local-backend") else null
 
 /**
- * Where `node.info` reads the App Server's runtime patch set: an owned App Server's boot line through
- * [bootLines], else the external App Server's patch loader status file at [statusFile], else nowhere.
- */
-internal fun runtimePatchSource(
-    ownAppServer: Boolean,
-    bootLines: RuntimePatchSetSource,
-    statusFile: String?,
-): RuntimePatchSetSource = when {
-    ownAppServer -> bootLines
-    !statusFile.isNullOrBlank() -> java.nio.file.Path.of(statusFile).let { path ->
-        RuntimePatchStatusFileSource { readSmallFile(path) }
-    }
-    else -> RuntimePatchSetSource.Unknown
-}
-
-/** The status file holds one short line; anything larger is not the loader's file and is not read. */
-private const val RUNTIME_PATCH_STATUS_MAX_BYTES = 4096L
-
-private fun readSmallFile(path: java.nio.file.Path): String? =
-    path.takeIf { java.nio.file.Files.isRegularFile(it) && java.nio.file.Files.size(it) <= RUNTIME_PATCH_STATUS_MAX_BYTES }
-        ?.let { java.nio.file.Files.readString(it) }
-
-/**
  * Where the host reads each agent's `voice` memory block: the effective backend directory
  * ([effectiveA2aBackendDir], which is the owned App Server's own directory under `--own-app-server`),
  * else `LETTA_LOCAL_BACKEND_DIR` ([environmentDir]); null when neither names one, so no voice cores
@@ -1080,13 +1046,3 @@ internal fun voiceMemoryDir(effectiveBackendDir: java.io.File?, environmentDir: 
 /** [voiceMemoryDir] with this process's `LETTA_LOCAL_BACKEND_DIR`. */
 internal fun voiceMemoryDir(effectiveBackendDir: java.io.File?): java.io.File? =
     voiceMemoryDir(effectiveBackendDir, System.getenv("LETTA_LOCAL_BACKEND_DIR"))
-
-internal suspend fun cleanupAfterDrain(drain: suspend () -> Unit, cleanup: suspend () -> Unit, closeOwned: () -> Unit) {
-    try {
-        drain()
-        cleanup()
-    } finally {
-        // The owned child must outlive the drain, including on cleanup failure.
-        runCatching { closeOwned() }
-    }
-}
