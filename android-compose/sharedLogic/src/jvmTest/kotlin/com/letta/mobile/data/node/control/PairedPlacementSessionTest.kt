@@ -33,16 +33,21 @@ class PairedPlacementSessionTest {
     fun thePairedDestinationMustConfirmItsOwnCoreAndEpoch() = withPair { source, target ->
         val origin = source.capture()
         val candidate = target.capture()
+        target.afterReply = { assertEquals(1, source.calls, "one initial source read") }
         assertSame(candidate, origin.verifiedHolder(AGENT, candidate))
+        target.afterReply = {}
         assertEquals(target.endpoint, candidate.endpoint)
-        assertEquals(1, source.calls)
+        assertEquals(2, source.calls, "one confirmation after the candidate replied")
         assertEquals(1, target.calls)
+        assertEquals(1, source.dials)
 
         target.epoch = 3uL
         assertNull(origin.verifiedHolder(AGENT, candidate))
         target.epoch = 2uL
         target.context = target.context.copy(authorizedConversationIds = setOf("conv"))
         assertNull(origin.verifiedHolder(AGENT, candidate))
+        assertEquals(4, source.calls, "no confirmation after an epoch mismatch or denial")
+        assertEquals(3, target.calls)
         assertEquals(1, target.dials)
     }
 
@@ -56,12 +61,47 @@ class PairedPlacementSessionTest {
 
     @Test
     fun aReplacementWithTheSameEndpointAndLabelCannotInheritTheLookup() = withPair { source, target ->
+        target.afterReply = { source.reconnect() }
+        assertReplacementRefused(source, target, replaced = source)
+    }
+
+    @Test
+    fun sourceLosingItsGrantWhileTheCandidateAnswersInvalidatesTheRedirect() = withPair { source, target ->
         val origin = source.capture()
         val candidate = target.capture()
-        target.afterReply = { source.reconnect() }
+        target.afterReply = { source.context = source.context.copy(grantedCapabilities = emptySet()) }
+
         assertNull(origin.verifiedHolder(AGENT, candidate))
-        assertFalse(origin.isCurrent())
-        assertEquals(2, source.dials)
+        assertEquals(2, source.calls)
+        assertEquals(1, target.calls)
+        assertEquals(1, source.dials)
+        assertEquals(1, target.dials)
+    }
+
+    @Test
+    fun aDifferentSourceCoreOnTheSameSessionCannotConfirmTheRedirect() = withPair { source, target ->
+        target.afterReply = { source.core = "03".repeat(32) }
+
+        assertNull(source.capture().verifiedHolder(AGENT, target.capture()))
+        assertEquals(2, source.calls)
+        assertEquals(1, source.dials)
+        assertEquals(1, target.calls)
+    }
+
+    @Test
+    fun aCandidateReplacedDuringSourceConfirmationCannotInheritTheLookup() = withPair { source, target ->
+        source.afterReply = { if (source.calls == 2) target.reconnect() }
+        assertReplacementRefused(source, target, replaced = target)
+        assertEquals(2, source.calls)
+    }
+
+    private suspend fun assertReplacementRefused(source: Host, target: Host, replaced: Host) {
+        val origin = source.capture()
+        val candidate = target.capture()
+        val retired = if (replaced === source) origin else candidate
+        assertNull(origin.verifiedHolder(AGENT, candidate))
+        assertFalse(retired.isCurrent())
+        assertEquals(2, replaced.dials)
         assertEquals(1, target.calls)
     }
 
@@ -112,7 +152,7 @@ class PairedPlacementSessionTest {
     }
 
     /** Real supervisor, control router and grant checks, with in-memory dials and synthetic placement records. */
-    private class Host(scope: TestScope, val endpoint: HostId, private val core: String) : CoreNodeHandle by unused() {
+    private class Host(scope: TestScope, val endpoint: HostId, var core: String) : CoreNodeHandle by unused() {
         override val isRunning = true
         var epoch = 2uL
         var context = AdminRpcRequestContext(

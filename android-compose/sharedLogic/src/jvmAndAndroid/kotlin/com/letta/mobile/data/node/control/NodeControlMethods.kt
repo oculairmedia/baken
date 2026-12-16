@@ -44,7 +44,10 @@ internal class NodeControlMethods(
             serve(context) { node ->
                 val id = agent(params)
                 val status = node.placement(id)
-                PlacementResponse(status?.placement(), status?.gate ?: "ungoverned", node.address().nodeId)
+                requireCurrent(node, context)
+                val nodeId = node.address().nodeId
+                requireCurrent(node, context)
+                PlacementResponse(status?.placement(), status?.gate ?: "ungoverned", nodeId)
             }
         }
         router.registerScoped(IrohPeerCapabilities.NODE_TELEPORT_TARGETS) { params, context ->
