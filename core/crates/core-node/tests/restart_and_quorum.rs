@@ -31,6 +31,9 @@ use core_proto::{AgentId, Epoch, NodeId};
 use core_store::{BindingKey, MemoryStore, Namespace, PayloadState, PlacementState, Store};
 use core_testkit::contract_path;
 
+#[path = "restart_and_quorum/start_retry.rs"]
+mod start_retry;
+
 #[path = "restart_and_quorum/probe_peer.rs"]
 mod probe_peer;
 
@@ -42,6 +45,9 @@ struct FakeHost {
     refuse_start: AtomicBool,
     /// When armed, signal that quiesce is waiting and never return idle.
     blocked_drain: std::sync::OnceLock<tokio::sync::Notify>,
+    refuse_stop: AtomicBool,
+    release_refusal: Option<tokio::sync::Notify>,
+    release_success: Option<tokio::sync::Notify>,
     /// Reports no letta-code version and no patch ids: a runtime the host cannot see (I6).
     unknown_runtime: bool,
 }
@@ -81,7 +87,17 @@ impl RuntimeHost for FakeHost {
 
     async fn start(&self, spec: &AgentRuntime) -> Result<AppServerEndpoint, RuntimeError> {
         if self.refuse_start.load(Ordering::SeqCst) {
+            self.note("refused".into());
+            if let Some(release) = &self.release_refusal {
+                release.notified().await;
+            }
             return Err(RuntimeError::Failed("start refused".into()));
+        }
+        if let Some(release) = &self.release_success
+            && !self.started()
+        {
+            self.note("attaching".into());
+            release.notified().await;
         }
         self.note(format!("start {}", spec.agent_id.as_str()));
         Ok(AppServerEndpoint {
@@ -91,6 +107,9 @@ impl RuntimeHost for FakeHost {
 
     async fn stop(&self, agent: &AgentId) -> Result<(), RuntimeError> {
         self.note(format!("stop {}", agent.as_str()));
+        if self.refuse_stop.load(Ordering::SeqCst) {
+            return Err(RuntimeError::Failed("detach uncertain".into()));
+        }
         Ok(())
     }
 
@@ -253,6 +272,19 @@ impl Cluster {
 
     /// Starts node `n` on `store` (a fresh one, or the store of an earlier run: a restart).
     async fn start(&self, n: u8, store: Option<Arc<MemoryStore>>) -> TestNode {
+        let host = Arc::new(FakeHost {
+            unknown_runtime: self.unknown_runtime,
+            ..FakeHost::default()
+        });
+        self.start_with_host(n, store, host).await
+    }
+
+    async fn start_with_host(
+        &self,
+        n: u8,
+        store: Option<Arc<MemoryStore>>,
+        host: Arc<FakeHost>,
+    ) -> TestNode {
         let backend = self.root.join(format!("node{n}")).join("backend");
         let data = self.root.join(format!("node{n}")).join("data");
         std::fs::create_dir_all(&backend).expect("backend");
@@ -281,10 +313,6 @@ impl Cluster {
         );
         config.tick = Duration::from_millis(100);
         config.startup_probe = self.startup_probe;
-        let host = Arc::new(FakeHost {
-            unknown_runtime: self.unknown_runtime,
-            ..FakeHost::default()
-        });
         let carrier = Arc::new(self.network.carrier(VerifiedPeer::Node(id(n))));
         let node = Node::start(
             config,
