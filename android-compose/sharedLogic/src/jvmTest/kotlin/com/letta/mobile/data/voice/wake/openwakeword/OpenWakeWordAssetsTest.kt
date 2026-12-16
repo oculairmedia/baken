@@ -115,6 +115,13 @@ class OpenWakeWordAssetsTest {
     }
 
     @Test
+    fun catalogRejectsCaseInsensitiveSharedModelAliases() {
+        val valid = catalog("model".encodeToByteArray())
+        assertNull(OpenWakeWordCatalog.parse(valid.replace("model.onnx", "Melspectrogram.onnx")))
+        assertNull(OpenWakeWordCatalog.parse(valid.replace("model.onnx", "Embedding_Model.onnx")))
+    }
+
+    @Test
     fun catalogWithUnknownFieldsStillParses() {
         val valid = catalog("model".encodeToByteArray())
         val entryExtra = valid.replace("\"devOnly\":false", "\"devOnly\":false,\"futureField\":{\"a\":1}")

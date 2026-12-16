@@ -178,6 +178,14 @@ class OpusStreamMathTest {
     }
 
     @Test
+    fun pagerTrimsTheFinalVariableDurationPacket() {
+        val pager = OggOpusPager(OggOpusWriter(), 24000)
+        val stream = pager.headers(head(0), tags) + pager.packet(byteArrayOf(0)) + pager.packet(byteArrayOf(8)) +
+            run { pager.inputConsumed(500); pager.finish() }
+        assertEquals(listOf(0L, 0L, 480L, 1000L), OggOpusReader().append(stream).map { it.granulePosition })
+    }
+
+    @Test
     fun pagerWithoutPacketsOrHeadersEmitsNothing() {
         val pager = OggOpusPager(OggOpusWriter(), 24000)
         assertFalse(pager.hasHeaders)
