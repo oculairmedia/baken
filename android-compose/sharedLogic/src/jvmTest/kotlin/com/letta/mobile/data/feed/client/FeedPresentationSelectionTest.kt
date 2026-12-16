@@ -1,5 +1,20 @@
 package com.letta.mobile.data.feed.client
 
+import androidx.paging.PagingSource
+import com.letta.mobile.data.transport.appserver.appServerAdminRpcParams
+import io.ktor.http.encodeURLParameter
+import com.letta.mobile.data.model.AssistantMessage
+import com.letta.mobile.data.timeline.feedArchiveSource
+import com.letta.mobile.data.timeline.feedItems
+import com.letta.mobile.data.timeline.Timeline
+import com.letta.mobile.data.timeline.TimelineMutation
+import com.letta.mobile.data.timeline.TimelineReducerState
+import com.letta.mobile.data.timeline.reduceProductionMutation
+import com.letta.mobile.data.timeline.TimelineContinuation
+import com.letta.mobile.data.timeline.TimelineMessageId
+import com.letta.mobile.data.timeline.TimelinePageBudget
+import com.letta.mobile.data.timeline.TimelineRemotePageAdapter
+import kotlinx.serialization.json.JsonPrimitive
 import com.letta.mobile.data.chat.projection.ChatRenderItem
 import com.letta.mobile.data.controller.node.iroh.feed.Conv
 import com.letta.mobile.data.controller.node.iroh.feed.Ids
@@ -48,12 +63,14 @@ class FeedPresentationSelectionTest {
     /** The ledger's page source. Counts every `message.list` read; it has no history to give. */
     private class LedgerPages : TimelineTransport {
         var reads = 0
+        var archive: ((TimelineRemotePageRequest) -> TimelineRemotePageResult)? = null
 
         override suspend fun listConversationMessagePage(
             request: TimelineRemotePageRequest,
             progress: TimelinePageProgress?,
         ): TimelineRemotePageResult {
             reads += 1
+            archive?.let { return it(request) }
             return TimelineRemotePageResult.Page(request.requestId, request.selectionGeneration, emptyList(), null, false, 0)
         }
 
@@ -104,6 +121,70 @@ class FeedPresentationSelectionTest {
         CanonicalTimelinePresentation.open(
             opened.coordinator, opened.owner, backgroundScope, feed = FeedTimelineSource.rowsFor(link, Ids.agent, conversation),
         )
+
+    @Test
+    fun archiveCursorReachesTheHostAsTheOriginalMessageId() {
+        val cursor = "ui-msg-e312b233-b984-4be9-a941-231b34e371e8:reasoning:0"
+        val after = "opaque+&=%3A"
+        val path = "/v1/conversations/c/messages?limit=64&before=${cursor.encodeURLParameter()}&after=${after.encodeURLParameter()}"
+        val params = appServerAdminRpcParams(path, null)
+        assertEquals(JsonPrimitive(cursor), params["before"])
+        assertEquals(JsonPrimitive(after), params["after"])
+    }
+
+    @Test
+    fun advancingEmptyArchivePagesHaveABoundedLoadCount() = runTest {
+        val opened = ledgerFor(Conv.default.conversation)
+        val source = feedArchiveSource(opened.owner.selection, opened.ledger, TimelinePageBudget(8, 65536), emptyList())
+        opened.ledger.archive = { request ->
+            TimelineRemotePageResult.Page(
+                request.requestId, request.selectionGeneration, emptyList(),
+                TimelineContinuation.Before(TimelineMessageId("empty-${opened.ledger.reads}")),
+                true, 0,
+            )
+        }
+        var result = source.load(PagingSource.LoadParams.Refresh(null, 8, false))
+        // Every cursor advances: cycle detection alone cannot bound this sequence.
+        repeat(64) {
+            val page = result as? PagingSource.LoadResult.Page ?: return@repeat
+            val next = page.nextKey ?: return@repeat
+            result = source.load(PagingSource.LoadParams.Append(next, 8, false))
+        }
+        assertTrue(
+            result is PagingSource.LoadResult.Error ||
+                (result as? PagingSource.LoadResult.Page)?.nextKey == null,
+            "An empty advancing archive must stop or surface an error within 64 appends; reads=${opened.ledger.reads}",
+        )
+    }
+
+    @Test
+    fun archiveStartsBeforeFeedAndHonoursTrimmedContinuationWithoutRepeatingRows() = runTest {
+        val conversation = Conv.default.conversation
+        val opened = ledgerFor(conversation)
+        fun message(id: String) = AssistantMessage(id, JsonPrimitive(id))
+        val live = reduceProductionMutation(
+            TimelineReducerState(Timeline(conversationId = conversation.value)),
+            TimelineMutation.ReconcileSnapshot(1L, listOf(message("live"))),
+        ).next.feedItems(Ids.agent)
+        assertTrue(live.isNotEmpty())
+        val source = feedArchiveSource(opened.owner.selection, opened.ledger, TimelinePageBudget(8, 65536), live)
+        val next = TimelineContinuation.Before(TimelineMessageId("opaque"))
+        opened.ledger.archive = { request ->
+            assertEquals(TimelineContinuation.Before(TimelineMessageId("live")), request.continuation)
+            TimelineRemotePageAdapter.fromMessages(request, listOf(message("older"), message("live")), true, next)
+        }
+        val first = source.load(PagingSource.LoadParams.Refresh(null, 8, false)) as PagingSource.LoadResult.Page
+        assertEquals(listOf("older"), first.data.map { it.item.text() })
+        assertEquals(next, first.nextKey)
+        opened.ledger.archive = { request ->
+            assertEquals(next, request.continuation)
+            TimelineRemotePageAdapter.fromMessages(request, listOf(message("oldest"), message("older")), false)
+        }
+        val last = source.load(PagingSource.LoadParams.Append(next, 8, false)) as PagingSource.LoadResult.Page
+        assertEquals(listOf("oldest"), last.data.map { it.item.text() })
+        assertNull(last.nextKey)
+        assertEquals(2, opened.ledger.reads)
+    }
 
     @Test
     fun aFeedBackedConversationDrawsTheFeedRedrawsOnlyTheGrowingRowAndNeverReconcilesTheLedger() = runTest {
