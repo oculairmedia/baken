@@ -2,3 +2,5 @@ package com.letta.mobile.data.repository.modelcontrol
 
 /** The host-native build ships no UI and no HTTPS engine for sign-ins. */
 actual fun defaultProviderOAuthHttp(): ProviderOAuthHttp? = null
+
+internal actual suspend fun awaitOAuthReturn(expectedState: String?, onReady: (String) -> Unit): String? = null
