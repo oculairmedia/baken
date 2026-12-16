@@ -156,13 +156,13 @@ private fun LazyListScope.homeAgentAvatarRow(page: HomePageScope) {
 }
 
 /** Pinned agents in the user's order, then the rest of the fleet newest activity first. */
-internal fun HomePageState.avatarRowAgents(limit: Int = AGENT_ROW_LIMIT): List<HomeAgentRef> {
+internal fun HomePageState.avatarRowAgents(): List<HomeAgentRef> {
     val pinned = pinnedItems.filterIsInstance<HomePinnedItem.Agent>().map { it.agent }
     val pinnedIds = pinned.mapTo(HashSet()) { it.id }
     val rest = sortFleet(fleet.agents, FleetSort())
         .filter { it.agentId !in pinnedIds }
         .map { HomeAgentRef(it.agentId, it.name) }
-    return (pinned + rest).distinctBy { it.id }.take(limit)
+    return (pinned + rest).take(AGENT_ROW_LIMIT)
 }
 
 @Composable

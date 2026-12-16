@@ -14,7 +14,6 @@ internal class MascotCastSim(private val physics: CastPhysics) {
     private var bodies: List<CastBody> = emptyList()
     private var castField: CastField? = null
     private val held = LinkedHashMap<String, Offset>()
-    private var anchors: Map<String, PlazaAnchor> = emptyMap()
     private var settled: Map<String, Offset> = emptyMap()
     private var dirty = false
 
@@ -23,7 +22,7 @@ internal class MascotCastSim(private val physics: CastPhysics) {
         get() {
             if (dirty) {
                 dirty = false
-                settled = castField?.let { physics.settle(bodies, it, held, anchors) } ?: emptyMap()
+                settled = castField?.let { physics.settle(bodies, it, held) } ?: emptyMap()
             }
             return settled
         }
@@ -35,15 +34,6 @@ internal class MascotCastSim(private val physics: CastPhysics) {
         castField = field
         held.keys.retainAll(bodies.mapTo(HashSet()) { it.id })
         dirty = true
-    }
-
-    /** Replaces persistent homes after a restore or a completed drag. */
-    fun updateAnchors(anchors: Map<String, PlazaAnchor>) {
-        val retained = anchors.filterKeys { anchorId -> bodies.any { it.id == anchorId } }
-        if (this.anchors != retained) {
-            this.anchors = retained
-            dirty = true
-        }
     }
 
     /** The hand has [id] at [topLeft] (its tile's top-left): it leaves the sim until [release]. */

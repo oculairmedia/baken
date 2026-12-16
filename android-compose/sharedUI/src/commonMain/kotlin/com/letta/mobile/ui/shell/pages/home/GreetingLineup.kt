@@ -12,19 +12,15 @@ internal data class LineupMember(val id: String, val busy: Boolean = false, val 
  */
 internal val GreetingStageHeight: Dp = ShellDimens.homeLineupLarge + ShellDimens.homeLineupLift * 2
 
-/** Make room for two staggered rows on busy Homes without stretching a tiny crew. */
-internal fun plazaHeight(count: Int): Dp = GreetingStageHeight +
-    ShellDimens.homeLineupMedium * ((count - 3) / 9f).coerceIn(0f, 1f)
-
 /**
  * A member's look in the cast, read from a stable hash of its id so the crew looks the same way every
- * visit: its tile [size] and its [tilt] in degrees, independent of transient activity.
+ * visit: its tile [size] (a busy member a size bigger) and its [tilt] in degrees.
  */
 internal class LineupTrait private constructor(val size: Dp, val tilt: Float) {
     companion object {
         fun of(member: LineupMember): LineupTrait {
             val hash = stableHash(member.id)
-            val step = hash % SIZE_STEPS
+            val step = (hash % SIZE_STEPS + if (member.busy) 1 else 0).coerceAtMost(SIZE_STEPS - 1)
             val size = if (member.mark) ShellDimens.homeLineupMark else SIZES[step]
             val tilt = signedStep(hash / SIZE_STEPS, TILT_STEPS) * ShellDimens.homeLineupTiltStep
             return LineupTrait(size, tilt)

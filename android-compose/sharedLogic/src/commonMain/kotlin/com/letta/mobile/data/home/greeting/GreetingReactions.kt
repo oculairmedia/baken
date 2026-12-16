@@ -80,23 +80,16 @@ internal object GreetingReactions {
             gesture = gesture,
         )
         val played = if (gesture == null) next else next.played(stage.tuning)
-        return GreetingReaction(played, passedOn(behavior, actor.id, cue, cue.salience * stage.tuning.spread))
+        return GreetingReaction(played, passedOn(behavior, actor.id, cue.salience * stage.tuning.spread))
     }
 
     /** A gesture was played: count it for the UI and start its cooldown. */
     private fun GreetingActor.played(tuning: GreetingTuning): GreetingActor =
         copy(gestureSerial = gestureSerial + 1, gestureCooldown = tuning.gestureCooldownSeconds)
 
-    /** A wave or a cheer is something the neighbours see; a quiet hello answers only its chosen neighbour. */
-    private fun passedOn(behavior: GreetingBehavior, id: String, cue: GreetingCue, salience: Float): GreetingCue? =
-        PASSED_ON[behavior]?.let { kind ->
-            GreetingCue(
-                kind = kind,
-                source = GreetingTarget.Actor(id),
-                salience = salience,
-                only = (cue.source as? GreetingTarget.Actor)?.id.takeIf { cue.kind == GreetingCueKind.IDLE_GLANCE },
-            )
-        }
+    /** A wave or a cheer is something the neighbours see. */
+    private fun passedOn(behavior: GreetingBehavior, id: String, salience: Float): GreetingCue? =
+        PASSED_ON[behavior]?.let { kind -> GreetingCue(kind, GreetingTarget.Actor(id), salience) }
 
     /** Neighbours feel each other more than the far end of the row; the user is always close. */
     private fun nearness(stage: GreetingStage, source: GreetingTarget): Float = when (source) {
@@ -133,7 +126,6 @@ internal object GreetingReactions {
         GreetingCueKind.NEIGHBOUR_DONE to Invitation(CHEERING, CHEER_DWELL),
         GreetingCueKind.NEIGHBOUR_TROUBLE to Invitation(CONCERNED, CONCERN_DWELL),
         GreetingCueKind.NEIGHBOUR_BUSY to Invitation(CURIOUS, CURIOUS_DWELL),
-        GreetingCueKind.IDLE_GLANCE to Invitation(GREETING, HELLO_DWELL),
     )
 
     /** The behaviours that play a one-shot, and which. */

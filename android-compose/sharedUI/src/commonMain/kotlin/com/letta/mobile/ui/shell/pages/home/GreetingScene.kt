@@ -11,8 +11,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Rect
 import com.letta.mobile.data.home.greeting.GreetingInput
-import com.letta.mobile.data.home.greeting.GreetingCue
-import com.letta.mobile.data.home.greeting.GreetingCueKind
 import com.letta.mobile.data.home.greeting.GreetingPlay
 import com.letta.mobile.data.home.greeting.GreetingState
 import com.letta.mobile.data.home.greeting.GreetingTarget
@@ -34,13 +32,6 @@ internal class GreetingScene(seed: Int, booted: Boolean) {
 
     /** The agent whose stats card is open (a tapped mascot), or null. */
     var statsFor: String? by mutableStateOf(null)
-
-    var visit: (suspend () -> Boolean)? = null
-
-    fun greet(visitor: String, host: String) {
-        val cue = GreetingCue(GreetingCueKind.IDLE_GLANCE, GreetingTarget.Actor(host), 0.9f, only = visitor)
-        state = state.copy(pending = state.pending + cue)
-    }
 
     /** Window bounds of every actor drawn: the mascots and the mark. */
     val rects = mutableStateMapOf<GreetingTarget, Rect>()
@@ -77,7 +68,7 @@ internal fun GreetingClock(scene: GreetingScene) {
             // At rest: a quiet moment now and then, until something plays (which cancels this).
             while (!active) {
                 delay(QUIET_SPELL + QUIET_JITTER * Random.nextDouble())
-                if (scene.visit?.invoke() != true) scene.send(GreetingInput.Quiet)
+                scene.send(GreetingInput.Quiet)
             }
             var last = 0L
             while (true) {

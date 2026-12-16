@@ -189,31 +189,13 @@ class GreetingPlayTest {
     }
 
     @Test
-    fun aQuietMomentStartsANearbyWaveAndGetsAFriendlyReply() {
+    fun aQuietMomentTurnsOneIdleMascotToItsNeighbour() {
         val run = Run().send(cast(GreetingMood.IDLE, GreetingMood.IDLE, GreetingMood.IDLE), GreetingInput.Quiet).advance(FRAME)
-        val greeter = run.state.actors.single { it.behavior == GreetingBehavior.GREETING }
-        val neighbour = greeter.target as GreetingTarget.Actor
-        val index = run.state.actors.indexOf(greeter)
-        assertEquals(1, abs(run.state.actors.indexOfFirst { it.id == neighbour.id } - index))
-        assertEquals(GreetingGesture.WAVE, greeter.gesture)
-
-        run.advance(FRAME)
-        val reply = run.actor(neighbour.id)
-        assertEquals(GreetingBehavior.GREETING, reply.behavior)
-        assertEquals(GreetingTarget.Actor(greeter.id), reply.target)
-        assertEquals(GreetingGesture.WAVE, reply.gesture)
-    }
-
-    @Test
-    fun aBusyQuietNeighbourAcknowledgesWithoutWaving() {
-        val run = Run().send(cast(GreetingMood.IDLE, GreetingMood.WORKING), GreetingInput.Quiet).advance(FRAME)
-        assertEquals(GreetingBehavior.GREETING, run.actor("a0").behavior)
-
-        run.advance(FRAME)
-        val reply = run.actor("a1")
-        assertEquals(GreetingBehavior.NOTICING, reply.behavior)
-        assertEquals(GreetingTarget.Actor("a0"), reply.target)
-        assertNull(reply.gesture)
+        val turned = run.state.actors.filter { it.behavior == GreetingBehavior.NOTICING }
+        assertEquals(1, turned.size)
+        val index = run.state.actors.indexOf(turned.single())
+        val target = turned.single().target as GreetingTarget.Actor
+        assertEquals(1, abs(run.state.actors.indexOfFirst { it.id == target.id } - index))
     }
 
     @Test

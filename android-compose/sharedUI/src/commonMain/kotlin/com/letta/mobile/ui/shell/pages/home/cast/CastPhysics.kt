@@ -39,18 +39,13 @@ internal data class CastTuning(val gap: Float, val huddleGap: Float, val guardMa
  * A physics engine that settles the cast in a field. Engines are swappable behind this port: an
  * adapter does only placement and must keep the cast's rules, which [CastRules] checks.
  */
-internal interface CastPhysics {
+internal fun interface CastPhysics {
     /**
      * Each body's tile top-left once settled. A body that is [held] (dragged) stands where it is
      * held, kept inside the field; the others settle around it. A body with no room is left out
      * rather than squeezed, clipped or laid over a guard.
      */
-    fun settle(
-        bodies: List<CastBody>,
-        field: CastField,
-        held: Map<String, Offset>,
-        anchors: Map<String, PlazaAnchor> = emptyMap(),
-    ): Map<String, Offset>
+    fun settle(bodies: List<CastBody>, field: CastField, held: Map<String, Offset>): Map<String, Offset>
 }
 
 /** The rules every settled cast keeps, whatever engine placed it. */
