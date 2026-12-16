@@ -66,14 +66,8 @@ internal fun runDesktopPhoneApplication(args: Array<String>, platform: com.letta
                     // Jewel styles the desktop panes the phone's drawer reuses (rail, sidebar).
                     DesktopJewelTheme {
                         MascotCursorCapture(mascots) {
-                            LettaDesktopApp(
-                                shell = DesktopAppShellBindings(
-                                    nucleusApplicationScope = nucleusScope,
-                                    window = window,
-                                    deepLinks = deepLinks,
-                                    quickQuery = quickQuery,
-                                ),
-                            )
+                            val shell = DesktopAppShellBindings(nucleusScope, window, deepLinks, quickQuery)
+                            LettaDesktopApp(shell = shell)
                         }
                     }
                 }

@@ -68,7 +68,6 @@ internal object DesktopLocalBackendDirectorySettings {
         return result
     }
 
-    /** Clears the override, reverting to the default `~/.letta-mobile/local-backend`. */
     fun resetToDefault(store: SecureSettingsStore): LocalBackendDirectoryValidation.Result {
         if (!DesktopNodeLaunch.adopt(defaultDirectory())) return LocalBackendDirectoryValidation.Result.Invalid(BUSY)
         store.remove(KEY)
