@@ -28,6 +28,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +39,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+
+// Covers normal relay/model latency without leaving an unanswered utterance spinning.
+private val REPLY_START_TIMEOUT = 12.seconds
 
 private const val MS_PER_SECOND = 1000
 
@@ -94,6 +98,7 @@ data class LiveVoiceState(
     val caption: VoiceText? = null,
     /** The person's words of their last finished turn, as the host transcribed them; display only, never log them. */
     val transcript: VoiceText? = null,
+    val replyTimedOut: Boolean = false,
 ) {
     override fun toString(): String = "LiveVoiceState(phase=$phase, autoEndProposed=$autoEndProposed)"
 }
@@ -165,6 +170,8 @@ class LiveVoiceDriver(
         class PlayerFailed(val epoch: Int) : Input
 
         class Failed(val code: VoiceErrorCode, val transportDown: Boolean = false) : Input
+
+        class ReplyDeadline : Input
 
         data object Interrupt : Input
 
@@ -268,6 +275,8 @@ class LiveVoiceDriver(
         private var ready = false
         private var userSpeaking = false
         private var thinking = false
+        private var replyDeadline: Input.ReplyDeadline? = null
+        private var replyTimer: Job? = null
         private var responseActive = false
         private var transportDown = false
         private var cancelledResponse = false
@@ -356,6 +365,10 @@ class LiveVoiceDriver(
 
         private suspend fun handle(input: Input, scope: CoroutineScope) {
             when (input) {
+                is Input.ReplyDeadline -> if (input === replyDeadline && thinking && !responseActive) {
+                    thinking = false
+                    mutableState.update { it.copy(replyTimedOut = true) }
+                }
                 is Input.Host -> playback.onHost(input.event, scope)
                 is Input.Rendered, is Input.PlayerFailed, is Input.Failed -> playback.onDevice(input)
                 else -> onPress(input, scope)
@@ -385,7 +398,7 @@ class LiveVoiceDriver(
                 LiveVoiceEvent.SpeechStarted -> {
                     userSpeaking = true
                     thinking = false
-                    mutableState.update { it.copy(transcript = null) }
+                    mutableState.update { it.copy(transcript = null, replyTimedOut = false) }
                     settle(send = true)
                 }
                 LiveVoiceEvent.SpeechStopped -> {
@@ -393,6 +406,13 @@ class LiveVoiceDriver(
                     cancelledResponse = false
                     thinking = true
                     timings.speechStopped()
+                    val deadline = Input.ReplyDeadline()
+                    replyDeadline = deadline
+                    replyTimer?.cancel()
+                    replyTimer = scope.launch {
+                        delay(REPLY_START_TIMEOUT)
+                        inbox.trySend(deadline)
+                    }
                 }
                 else -> Unit
             }

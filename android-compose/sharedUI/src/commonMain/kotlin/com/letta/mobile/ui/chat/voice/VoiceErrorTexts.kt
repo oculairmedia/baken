@@ -11,6 +11,7 @@ import com.letta.mobile.sharedui.resources.voice_error_busy
 import com.letta.mobile.sharedui.resources.voice_error_permission_required
 import com.letta.mobile.sharedui.resources.voice_error_rejected
 import com.letta.mobile.sharedui.resources.voice_error_run_failed
+import com.letta.mobile.sharedui.resources.voice_error_live_no_reply
 import com.letta.mobile.sharedui.resources.voice_error_timed_out
 import com.letta.mobile.sharedui.resources.voice_error_unattributed
 import com.letta.mobile.sharedui.resources.voice_error_unauthorized
@@ -31,6 +32,7 @@ private val errorTexts = mapOf(
     VoiceErrorCode.BUSY to Res.string.voice_error_busy,
     VoiceErrorCode.UNREACHABLE to Res.string.voice_error_unreachable,
     VoiceErrorCode.UNRESOLVED to Res.string.voice_error_unresolved,
+    VoiceErrorCode.LIVE_NO_REPLY to Res.string.voice_error_live_no_reply,
     VoiceErrorCode.TIMED_OUT to Res.string.voice_error_timed_out,
     VoiceErrorCode.UNAUTHORIZED to Res.string.voice_error_unauthorized,
     VoiceErrorCode.INSECURE_TRANSPORT to Res.string.voice_error_insecure,

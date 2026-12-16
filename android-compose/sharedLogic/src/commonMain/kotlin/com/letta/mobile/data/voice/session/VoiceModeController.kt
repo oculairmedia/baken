@@ -584,9 +584,14 @@ class VoiceModeController(
             val handle = LiveVoiceCallHandle(driver, job, resumeLoop)
             val states = driver.state
             handle.watchers += scope.launch {
-                states.map { it.phase }.distinctUntilChanged().collect { phase ->
+                states.map { it.phase to it.replyTimedOut }.distinctUntilChanged().collect { (phase, timedOut) ->
                     telemetry.event("live.state", "phase" attr phase.name)
-                    project(phase)?.let { mutableState.value = it }
+                    val next = if (phase == LiveVoicePhase.LISTENING && timedOut) {
+                        VoiceModeState.TurnFailed(VoiceErrorCode.LIVE_NO_REPLY, retryable = false)
+                    } else {
+                        project(phase)
+                    }
+                    next?.let { mutableState.value = it }
                 }
             }
             handle.watchers += scope.launch { publishLevel(states.map { it.inputLevel }, mutableMicrophoneLevel) }

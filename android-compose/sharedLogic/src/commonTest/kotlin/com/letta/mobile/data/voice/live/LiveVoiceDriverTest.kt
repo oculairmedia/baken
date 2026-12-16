@@ -624,6 +624,21 @@ class LiveVoiceDriverTest {
     }
 
     @Test
+    fun unansweredTurnReturnsToListening() = runTest {
+        val h = DriverHarness(this)
+        h.settle()
+        h.host.hearSpeech()
+        h.host.hearSilence()
+        h.settle()
+        testScheduler.advanceTimeBy(12_001)
+        h.settle()
+        val state = h.driver.state.value
+        h.finish()
+        assertEquals(LiveVoicePhase.LISTENING, state.phase)
+        assertTrue(state.replyTimedOut)
+    }
+
+    @Test
     fun theStatePhaseFollowsTheConversation() = runTest {
         val h = DriverHarness(this)
         assertEquals(LiveVoicePhase.CONNECTING, h.driver.state.value.phase)

@@ -89,6 +89,9 @@ enum class VoiceErrorCode(
     /** The utterance never reached the agent. */
     NOT_DELIVERED(VoiceUserAction.RETRY),
 
+    /** A live utterance had no reply before the deadline; the microphone stays open. */
+    LIVE_NO_REPLY(VoiceUserAction.NONE),
+
     /**
      * The utterance reached the conversation, but no answer could be tied to it with certainty, so
      * nothing was spoken. This happens when the chat session does not (yet) publish which run the

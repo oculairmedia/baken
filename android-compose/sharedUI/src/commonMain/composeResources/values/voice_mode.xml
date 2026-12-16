@@ -51,6 +51,7 @@
     <!-- Failures, shared by the status strip and the Voice settings. -->
     <string name="voice_error_unreachable">Couldn't reach the speech server.</string>
     <string name="voice_error_unresolved">The speech server's name didn't resolve where the request ran.</string>
+    <string name="voice_error_live_no_reply">No reply. Still listening.</string>
     <string name="voice_error_timed_out">The speech server took too long to answer.</string>
     <string name="voice_error_unauthorized">The speech server refused the API key.</string>
     <string name="voice_error_permission_required">This device is not authorised for voice on this host. Grant it permission in the voice setup on an authorised device.</string>
