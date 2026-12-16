@@ -112,6 +112,7 @@ struct Sent {
 #[derive(Debug)]
 pub struct Session {
     config: SessionConfig,
+    sent_digest: Option<[u8; 32]>,
     peer: Option<Hello>,
     peer_have: Vec<AgentHave>,
     control: VecDeque<Message>,
@@ -138,6 +139,7 @@ impl Session {
     pub fn new(config: SessionConfig) -> Self {
         Self {
             config,
+            sent_digest: None,
             peer: None,
             peer_have: Vec::new(),
             control: VecDeque::new(),
@@ -196,13 +198,15 @@ impl Session {
         store: &S,
         now_ms: u64,
     ) -> Result<(), StoreError> {
+        let log_digest = digest(store)?;
+        self.sent_digest = Some(log_digest);
         self.last_sent_ms = now_ms;
         self.control.push_back(Message::Hello(Hello {
             version: VERSION,
             node_id: self.config.node_id,
             constellation_id: self.config.constellation_id,
             member_heads: self.config.member_heads.clone(),
-            log_digest: digest(store)?,
+            log_digest,
             mode: self.config.mode,
             store_format: self.config.store_format,
         }));
@@ -297,7 +301,10 @@ impl Session {
         if ours != hello.member_heads {
             events.push(SessionEvent::MembershipDiffers);
         }
-        let same = hello.log_digest == digest(store)?;
+        // Both peers must decide from the same pair of greetings. A parallel stream
+        // can catch us up after we send ours, while the peer still expects Have.
+        let same = self.sent_digest == Some(hello.log_digest);
+        let send_inventory = !same || digest(store)? != hello.log_digest;
         if same && hello.version == VERSION {
             events.push(SessionEvent::Inventory {
                 peer: hello.node_id,
@@ -306,13 +313,15 @@ impl Session {
         }
         self.peer = Some(hello);
         if same {
-            // Identical logs: subscribe to the live tail of every log, no catch-up.
+            // Matching greetings establish the subscription even if the local store
+            // has since advanced and we must also advertise a newer inventory.
             for log_id in store.logs()? {
                 if let Some(want) = live_want(store, log_id)? {
                     self.control.push_back(want);
                 }
             }
-        } else {
+        }
+        if send_inventory {
             self.queue_inventory(&agent_haves(store)?);
         }
         Ok(())
