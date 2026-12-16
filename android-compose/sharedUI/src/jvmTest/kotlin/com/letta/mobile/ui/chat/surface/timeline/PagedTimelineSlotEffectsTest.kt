@@ -43,6 +43,21 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class PagedTimelineSlotEffectsTest {
     @Test
+    fun visibleLiveRowsPrimeHistoryBeforeAnyArchiveSlotMounts() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val timeline = MountedTimeline(this, liveOnly = true)
+        try {
+            timeline.pump()
+            assertEquals(listOf("0:refresh", "0:append"), timeline.loads)
+            assertEquals(2, timeline.visibleKeys.size)
+            assertTrue(timeline.visibleKeys.all { "live" in it })
+        } finally {
+            timeline.close()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
     fun identicalRefreshRearmsTheSameMountedSlotsAndStopsAtTheLastPage() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val timeline = MountedTimeline(this)
@@ -131,7 +146,7 @@ class PagedTimelineSlotEffectsTest {
     }
 
     /** A real Recomposer with fixed visible indexes, without a native window or layout/scroll noise. */
-    private class MountedTimeline(private val scope: TestScope, initiallyMounted: Boolean = true) {
+    private class MountedTimeline(private val scope: TestScope, initiallyMounted: Boolean = true, liveOnly: Boolean = false) {
         val sources = mutableListOf<PagingSource<Int, CanonicalTimelinePresentation.Row>>()
         val loads = mutableListOf<String>()
         val cancelledAppends = mutableSetOf<Int>()
@@ -156,7 +171,7 @@ class PagedTimelineSlotEffectsTest {
             )
         }
         private val pages = Pager(
-            PagingConfig(pageSize = 2, initialLoadSize = 2, prefetchDistance = 1, enablePlaceholders = true),
+            PagingConfig(pageSize = 2, initialLoadSize = 2, prefetchDistance = if (liveOnly) 2 else 1, enablePlaceholders = true),
         ) { source() }.flow
         private val frames = BroadcastFrameClock()
         private val recomposer = Recomposer(scope.coroutineContext + frames)
@@ -179,7 +194,13 @@ class PagedTimelineSlotEffectsTest {
                 val settled = pages.collectAsPagedTimelineItems()
                 SideEffect { items = settled }
                 if (showSlots) {
-                    val rows = rememberPagedRows(emptyList(), settled, leading = 0)
+                    val live = if (liveOnly) List(3) { index ->
+                        ChatRenderItem.Single(
+                            UiMessage(id = "live-$index", role = "assistant", content = "live", timestamp = "2026-10-26T10:00:00Z"),
+                            GroupPosition.None,
+                        )
+                    } else emptyList()
+                    val rows = rememberPagedRows(live, settled, leading = 0)
                     val visible = listOf(1, 2).filter { it < rows.size }
                     SideEffect { visibleKeys = visible.map(rows::key) }
                     for (index in visible) {
