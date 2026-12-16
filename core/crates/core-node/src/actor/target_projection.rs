@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use core_log::payload::{ManifestEntry, Payload, Reason, RefEntry};
 use core_log::{AgentLog, Pos};
 use core_placement::pipeline::PrepareRefusal;
-use core_projection::materialize::install;
+use core_projection::materialize::{conflicts, install};
 use core_projection::{
     GitBackend, Gitoxide, Head, Materialized, Materializer, Mismatch, NodeGitConfig,
     ProjectionError, layout,

@@ -1118,25 +1118,6 @@ impl<S: Store + 'static> Actor<S> {
         }
     }
 
-    async fn advance_source(&mut self, record: &PlacementRecord) {
-        // The source's part ends when the target's epoch is canonical.
-        if let Some(source) = &self.source
-            && source.machine.committed()
-            && record.epoch == source.machine.prepare().proposed
-        {
-            self.drive_source(SourceEvent::TargetOpened).await;
-        }
-        // Any epoch above the one the seal named also ends the source's part.
-        if let Some(source) = &self.source
-            && source.machine.committed()
-        {
-            let proposed = source.machine.prepare().proposed;
-            if record.epoch > proposed || record.max_n_seen > proposed.n {
-                self.drive_source(SourceEvent::HigherEpochSeen).await;
-            }
-        }
-    }
-
     fn report_fenced(&self, record: &PlacementRecord, held: Epoch) {
         let row = self
             .inner

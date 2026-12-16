@@ -84,6 +84,8 @@ fn recording<J: ClaimJudge>(
 impl PendingFences {
     /// Reassess against the same snapshot that will receive the signed entries. A
     /// delayed input rolls back the transaction, including any earlier sibling.
+    /// The actor records through `record_with` and its execute-checked writer.
+    #[cfg(test)]
     pub(super) fn record<J: ClaimJudge>(
         &mut self,
         store: &impl Store,

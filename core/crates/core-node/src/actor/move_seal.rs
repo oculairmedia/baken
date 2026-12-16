@@ -10,6 +10,7 @@ use core_store::{PlacementState, StoreError, Txn};
 use super::fenced_projection;
 use crate::node::NodeError;
 
+#[derive(Clone, Copy)]
 pub(super) struct SealRequest<'a> {
     pub(super) key: &'a NodeKey,
     pub(super) prepare: &'a Prepare,
