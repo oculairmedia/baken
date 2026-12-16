@@ -2,7 +2,7 @@ package com.letta.mobile.data.voice.audio.opus
 
 /**
  * Creates stateful mono Ogg/Opus stream encoders and decoders.
- * The Android implementation is unverified on device, including drain timing, headers and granules.
+ * Android and desktop use the same packet framing and codec implementation.
  */
 interface OpusCodec {
     /** Opens a decoder for the requested PCM rate. */

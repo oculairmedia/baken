@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -113,7 +114,7 @@ internal fun TouchComposerBar(
     val baseItems = touchSheetItems(model, onAttachImage, onPermissionMode = { modePicker.open = true })
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val voiceInSlot = touchVoiceModeInSlot(maxWidth, otherControls = listOf(leading != null, baseItems.isNotEmpty()).count { it })
-        val sheetItems = baseItems + listOfNotNull(touchVoiceModeSheetItem().takeUnless { voiceInSlot })
+        val sheetItems = if (voiceInSlot || !hasVoiceMode()) baseItems else baseItems + listOfNotNull(touchVoiceModeSheetItem())
         Column(Modifier.fillMaxWidth().then(touchBarSwipe(model))) {
             TouchAttachments(model)
             LettaAttachedStatusFrame(statuses, shape = chatBottomBarShape(TouchComposerDimens.cornerReach)) {
@@ -233,17 +234,20 @@ private fun TouchBarSurface(model: ComposerModel, content: @Composable androidx.
         contentColor = scheme.onSurface,
         tonalElevation = look.elevation,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(
-                start = TouchComposerDimens.horizontalPadding,
-                end = TouchComposerDimens.horizontalPadding,
-                top = padding.first,
-                bottom = padding.second,
-            ),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(TouchComposerDimens.itemSpacing),
-            content = content,
-        )
+        val voice = LocalVoiceMode.current
+        val state = voice?.state?.collectAsState()?.value
+        Column(Modifier.fillMaxWidth().padding(horizontal = TouchComposerDimens.horizontalPadding)) {
+            if (voice != null && state?.active == true) {
+                TouchVoiceStrip(voice, state, content)
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = padding.first, bottom = padding.second),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(TouchComposerDimens.itemSpacing),
+                    content = content,
+                )
+            }
+        }
     }
 }
 

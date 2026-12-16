@@ -943,7 +943,7 @@ The blocking line layer under the Android and desktop audio implementations: min
 
 # Package com.letta.mobile.data.voice.audio.opus
 
-Streaming Ogg/Opus codec interfaces and page framing. Android supplies a provisional MediaCodec implementation; unsupported platforms report that the codec is unavailable.
+Streaming Ogg/Opus codec interfaces and page framing. Android and desktop share a libopus binding; unsupported platforms report that the codec is unavailable.
 
 # Package com.letta.mobile.data.voice.audio.pcm
 

@@ -73,7 +73,7 @@ internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
             telemetrySink = VoiceModeTelemetry,
             shared = setup.shared,
         )
-        VoiceModeHandle(controller, canCall = { calls?.available == true })
+        VoiceModeHandle(controller, pipelineStore = setup.store.takeIf { setup.hostTurns != null && setup.localListening.available })
     }
     // The page's scope is still active here (it is forgotten after this effect); the teardown is
     // bounded by the loop's release budget and must outlive the page, so it is not its child.

@@ -40,19 +40,14 @@ internal fun opusIdentificationHeader(data: ByteArray): ByteArray {
     }
 }
 
-private fun ByteArray.hasAsciiPrefix(prefix: String): Boolean =
+internal fun ByteArray.hasAsciiPrefix(prefix: String): Boolean =
     size >= prefix.length && prefix.indices.all { this[it] == prefix[it].code.toByte() }
 
 /** Reads an Opus packet's duration in 48 kHz samples from its TOC (RFC 6716 section 3.1). */
 internal fun opusPacketSamples48k(packet: ByteArray): Int {
     require(packet.isNotEmpty()) { "Empty Opus packet" }
     val toc = packet[0].toInt() and 255
-    val config = toc shr 3
-    val frame = when {
-        config < 12 -> intArrayOf(480, 960, 1920, 2880)[config and 3]
-        config < 16 -> if (config and 1 == 0) 480 else 960
-        else -> intArrayOf(120, 240, 480, 960)[config and 3]
-    }
+    val frame = frameSamples48k(toc shr 3)
     val count = when (toc and 3) {
         0 -> 1
         1, 2 -> 2
@@ -63,6 +58,12 @@ internal fun opusPacketSamples48k(packet: ByteArray): Int {
     }
     require(count > 0 && frame * count <= 5760) { "Invalid Opus packet duration" }
     return frame * count
+}
+
+private fun frameSamples48k(config: Int): Int = when {
+    config < 12 -> intArrayOf(480, 960, 1920, 2880)[config and 3]
+    config < 16 -> if (config and 1 == 0) 480 else 960
+    else -> intArrayOf(120, 240, 480, 960)[config and 3]
 }
 
 /** Rejects an absolute starting offset rather than decoding it as an end trim. */
