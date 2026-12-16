@@ -97,7 +97,10 @@ fun CanvasWorkspace(
      *); null when nothing outside steers it.
      */
     cameraRequest: CanvasCameraRequest? = null,
+    /** Exposes the mounted drawing's flush; unavailable viewers keep session changes blocked. */
+    prepareSessionChange: MutableState<suspend () -> Boolean>? = null,
 ) {
+    val prepareViewerChange = remember(session, controller) { mutableStateOf<suspend () -> Boolean>({ true }) }
     val host = CanvasWorkspaceHost(
         controller = controller,
         session = session,
@@ -116,7 +119,6 @@ fun CanvasWorkspace(
     )
     val sessionLifecycle = CanvasWorkspaceSessionLifetime(host.session, host.sessionRegistry)
     val sessionLoadState = sessionLifecycle.loadState.value
-    val prepareViewerChange = remember(session, controller) { mutableStateOf<suspend () -> Boolean>({ true }) }
     val activeSession = host.session
     if (activeSession == null) {
         CanvasWorkspaceBoard(host, modifier)
@@ -130,7 +132,7 @@ fun CanvasWorkspace(
             beforeViewerChange = { prepareViewerChange.value() },
         ) { boardModifier ->
             if (sessionLoadState == CanvasWorkspaceLoadState.Ready) {
-                CanvasWorkspaceBoard(host, boardModifier, prepareViewerChange)
+                CanvasWorkspaceBoard(host, boardModifier, prepareViewerChange, prepareSessionChange)
             } else {
                 Box(boardModifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             }
@@ -166,13 +168,16 @@ private fun CanvasWorkspaceBoard(
     host: CanvasWorkspaceHost,
     modifier: Modifier,
     prepareViewerChange: MutableState<suspend () -> Boolean>? = null,
+    prepareSessionChange: MutableState<suspend () -> Boolean>? = null,
 ) {
     val board = rememberCanvasBoard(host)
     DisposableEffect(board.controller, board.session) {
         val flush: suspend () -> Boolean = { board.flushDrawing() }
         prepareViewerChange?.value = flush
+        prepareSessionChange?.value = flush
         onDispose {
             if (prepareViewerChange?.value === flush) prepareViewerChange.value = { true }
+            if (prepareSessionChange?.value === flush) prepareSessionChange.value = { false }
         }
     }
     CanvasBoardSessionEffects(board)

@@ -40,7 +40,7 @@ class CanvasLibraryNoticeTest {
             }
         }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val controller = CanvasLibraryController(store, scope)
+        val controller = CanvasLibraryController(store, scope, actorId = { "user:owner" })
         val host = OverlayHost()
         try {
             setContent {

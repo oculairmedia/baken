@@ -32,6 +32,12 @@ Interactive canvas layers, gestures, cameras, selection, notes, formatting and s
 
 Canvas-library status presented through the shared overlay host. `CanvasLibraryNotice` keeps storage failures visible, offers reload-only retry, and withdraws the notice after recovery. Hosts supply the shared library controller; keep persistence and retry policy in sharedLogic rather than the composable.
 
+`CanvasDocumentPicker` composes `LettaPicker` over that controller with typed `CanvasId` selection, search, current selection, loading/empty/error/retry states and an optional explicit New canvas action. Row selection rechecks read access and calls only `onSelect`; an optional `onSetAgentDefault` exposes a separate action for the accessible current selection.
+
+`CanvasSessionPicker` is mounted in the shared conversation destination's board header and Android's canvas header. Its authority-backed overload uses `CanvasMountController`: selection changes only the conversation binding after the injected note-owner close barrier, drawing flush, durable session barrier and host acknowledgement; its explicit default action changes only the host default and never invokes the mount callback. The low-level callback overload remains available for hosts already owning these stages.
+
+`ShellChatBoard.mount` supplies the shared conversation destination's resolver and actions. The page resolves once for that conversation authority and retains its session across default changes and failed selections. `CanvasWorkspace.prepareSessionChange` exposes the drawing's existing flush. Missing authority shows unavailability and creates no local fallback; `onSelectCanvas` alone does not supply initial host resolution. The concrete host transport, durable sidecar and trusted-principal admission are still unimplemented pending PM's schema decision. Android's standalone canvas host also lacks this production authority binding and therefore shows selection unavailable. The note owner supplies its existing close hook explicitly; the picker creates no note lifecycle.
+
 # Package com.letta.mobile.ui.canvas.lifetime
 
 Internal CanvasWorkspace session-load state and retry action. The workspace owns load, registration and sync sequencing; keep the state adapter independent of canvas rendering and persistence.

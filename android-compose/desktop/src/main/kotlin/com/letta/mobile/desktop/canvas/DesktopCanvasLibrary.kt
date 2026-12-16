@@ -7,17 +7,22 @@ import com.letta.mobile.data.canvas.CanvasDocumentStore
 import com.letta.mobile.data.canvas.library.CanvasLibraryController
 import kotlinx.coroutines.CoroutineScope
 
-/** Desktop supplies storage and sync bindings; library state and failure policy are shared. */
+/**
+ * Desktop supplies storage, sync and the current trusted human principal. Until the shell provides
+ * that authority, the compatible default fails closed. An agent ID or replica ID is not a reader.
+ */
 @Composable
 internal fun rememberDesktopCanvasLibrary(
     store: CanvasDocumentStore,
     scope: CoroutineScope,
-): CanvasLibraryController = remember(store, scope) {
+    actorId: () -> String? = { null },
+): CanvasLibraryController = remember(store, scope, actorId) {
     CanvasLibraryController(
         store,
         scope,
         DesktopCanvasArchiveStore(),
         CanvasConversationOptions(opLog = DesktopCanvasHostSync.opLog, syncTransport = DesktopCanvasHostSync.syncTransport),
+        actorId = actorId,
     )
 }
 

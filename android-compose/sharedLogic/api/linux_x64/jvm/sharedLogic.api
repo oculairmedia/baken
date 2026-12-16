@@ -4778,6 +4778,7 @@ public final class com/letta/mobile/data/canvas/CanvasSession {
 	public final fun moveDocuments-VqdqOIQ (Ljava/util/Map;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun moveDocuments-VqdqOIQ$default (Lcom/letta/mobile/data/canvas/CanvasSession;Ljava/util/Map;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun pluginElements ()Ljava/util/List;
+	public final fun prepareSwitch (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun recolorDocument-dmJYqx4 (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun recolorDocument-dmJYqx4$default (Lcom/letta/mobile/data/canvas/CanvasSession;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun removeDocument-MGXDLiQ (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -4806,6 +4807,7 @@ public final class com/letta/mobile/data/canvas/CanvasSession$Companion {
 	public final fun create (Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lcom/letta/mobile/data/canvas/CanvasCreateOptions;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun create$default (Lcom/letta/mobile/data/canvas/CanvasSession$Companion;Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lcom/letta/mobile/data/canvas/CanvasCreateOptions;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun getLOCAL_USER_ACTOR-DgFQ7z8 ()Ljava/lang/String;
+	public final fun getOrCreateForConversation-YwXanXM (Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Ljava/lang/String;Lcom/letta/mobile/data/canvas/CanvasConversationOptions;Lcom/letta/mobile/data/document/PrincipalAcl;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getOrCreateForConversation-oKnGafo (Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Ljava/lang/String;Lcom/letta/mobile/data/canvas/CanvasConversationOptions;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun getOrCreateForConversation-oKnGafo$default (Lcom/letta/mobile/data/canvas/CanvasSession$Companion;Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Ljava/lang/String;Lcom/letta/mobile/data/canvas/CanvasConversationOptions;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun open (Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lcom/letta/mobile/data/model/CanvasId;Lcom/letta/mobile/data/canvas/CanvasConversationOptions;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -7118,30 +7120,71 @@ public final class com/letta/mobile/data/canvas/compose/WorstCaseWrap {
 public final class com/letta/mobile/data/canvas/library/CanvasLibraryController {
 	public fun <init> (Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/canvas/CanvasArchiveStore;Lcom/letta/mobile/data/canvas/CanvasConversationOptions;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/canvas/CanvasArchiveStore;Lcom/letta/mobile/data/canvas/CanvasConversationOptions;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/canvas/CanvasArchiveStore;Lcom/letta/mobile/data/canvas/CanvasConversationOptions;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lkotlinx/coroutines/CoroutineScope;Lcom/letta/mobile/data/canvas/CanvasArchiveStore;Lcom/letta/mobile/data/canvas/CanvasConversationOptions;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun createNew-C7LexNE (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun open (Lcom/letta/mobile/data/model/CanvasId;Lkotlin/jvm/functions/Function1;)V
 	public final fun refresh ()V
+	public final fun resolveConversation-mrEnVtA (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/canvas/library/CanvasMountAuthority;Lkotlin/jvm/functions/Function1;)V
+	public final fun select (Lcom/letta/mobile/data/model/CanvasId;Lkotlin/jvm/functions/Function1;)V
+	public final fun setAgentDefault-VjJ7TUg (Ljava/lang/String;Lcom/letta/mobile/data/model/CanvasId;Lcom/letta/mobile/data/canvas/library/CanvasMountAuthority;Lkotlin/jvm/functions/Function0;)V
 	public final fun setArchived (Lcom/letta/mobile/data/model/CanvasId;Z)V
+	public final fun switchTo (Lcom/letta/mobile/data/model/CanvasId;Lcom/letta/mobile/data/canvas/CanvasSession;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)V
 }
 
 public final class com/letta/mobile/data/canvas/library/CanvasLibraryState {
 	public fun <init> ()V
-	public fun <init> (Ljava/util/List;Ljava/util/Set;ZLjava/lang/String;)V
-	public synthetic fun <init> (Ljava/util/List;Ljava/util/Set;ZLjava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/util/List;Ljava/util/Set;ZLjava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/Set;ZLjava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/List;
 	public final fun component2 ()Ljava/util/Set;
 	public final fun component3 ()Z
 	public final fun component4 ()Ljava/lang/String;
-	public final fun copy (Ljava/util/List;Ljava/util/Set;ZLjava/lang/String;)Lcom/letta/mobile/data/canvas/library/CanvasLibraryState;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/canvas/library/CanvasLibraryState;Ljava/util/List;Ljava/util/Set;ZLjava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/canvas/library/CanvasLibraryState;
+	public final fun component5 ()Z
+	public final fun copy (Ljava/util/List;Ljava/util/Set;ZLjava/lang/String;Z)Lcom/letta/mobile/data/canvas/library/CanvasLibraryState;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/canvas/library/CanvasLibraryState;Ljava/util/List;Ljava/util/Set;ZLjava/lang/String;ZILjava/lang/Object;)Lcom/letta/mobile/data/canvas/library/CanvasLibraryState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getArchived ()Ljava/util/Set;
 	public final fun getDocuments ()Ljava/util/List;
 	public final fun getError ()Ljava/lang/String;
+	public final fun getHasLoaded ()Z
 	public fun hashCode ()I
 	public final fun isLoading ()Z
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class com/letta/mobile/data/canvas/library/CanvasMountAuthority {
+	public abstract fun bindIfAbsent-FCMYEXo (Ljava/lang/String;Lcom/letta/mobile/data/model/CanvasId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun readBinding-1iDlvEA (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun readDefault-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun replaceBinding-FCMYEXo (Ljava/lang/String;Lcom/letta/mobile/data/model/CanvasId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun setDefault-mT_9V4Y (Ljava/lang/String;Lcom/letta/mobile/data/model/CanvasId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/canvas/library/CanvasMountController {
+	public synthetic fun <init> (Lcom/letta/mobile/data/canvas/library/CanvasLibraryController;Lcom/letta/mobile/data/canvas/library/CanvasMountAuthority;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAgentId-hzr7vF4 ()Ljava/lang/String;
+	public final fun getConversationId-nFOXY6g ()Ljava/lang/String;
+	public final fun getLibrary ()Lcom/letta/mobile/data/canvas/library/CanvasLibraryController;
+	public final fun resolve (Lkotlin/jvm/functions/Function1;)V
+	public final fun setAgentDefault (Lcom/letta/mobile/data/model/CanvasId;Lkotlin/jvm/functions/Function0;)V
+	public final fun switchTo (Lcom/letta/mobile/data/model/CanvasId;Lcom/letta/mobile/data/canvas/CanvasSession;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
+}
+
+public abstract interface class com/letta/mobile/data/canvas/mounts/CanvasMountAccessPolicy {
+	public abstract fun requireAgentAccess-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun requireCanvasAccess (Lcom/letta/mobile/data/model/CanvasId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun requireConversationAccess-1iDlvEA (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/canvas/mounts/FileCanvasMountAuthority : com/letta/mobile/data/canvas/library/CanvasMountAuthority {
+	public fun <init> (Ljava/io/File;Lcom/letta/mobile/data/canvas/mounts/CanvasMountAccessPolicy;)V
+	public fun bindIfAbsent-FCMYEXo (Ljava/lang/String;Lcom/letta/mobile/data/model/CanvasId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun readBinding-1iDlvEA (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun readDefault-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun replaceBinding-FCMYEXo (Ljava/lang/String;Lcom/letta/mobile/data/model/CanvasId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun setDefault-mT_9V4Y (Ljava/lang/String;Lcom/letta/mobile/data/model/CanvasId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/canvas/names/CanvasToolNames {

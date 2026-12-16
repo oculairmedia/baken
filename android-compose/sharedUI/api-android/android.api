@@ -540,7 +540,7 @@ public final class com/letta/mobile/ui/canvas/CanvasTableBlock {
 }
 
 public final class com/letta/mobile/ui/canvas/CanvasWorkspaceKt {
-	public static final fun CanvasWorkspace-ZqFPiAU (Landroidx/compose/ui/Modifier;Lio/ak1/drawbox/presentation/viewmodel/DrawBoxController;Lcom/letta/mobile/data/canvas/CanvasSession;Lcom/letta/mobile/data/canvas/CanvasSessionRegistry;Ljava/lang/String;Lcom/letta/mobile/data/canvas/CanvasPresenceTransport;Lcom/letta/mobile/data/storage/AssetStore;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ZLkotlin/jvm/functions/Function2;Lcom/letta/mobile/ui/canvas/CanvasLayout;ZFLcom/letta/mobile/ui/canvas/CanvasCameraRequest;Landroidx/compose/runtime/Composer;III)V
+	public static final fun CanvasWorkspace-IJ4d-Jo (Landroidx/compose/ui/Modifier;Lio/ak1/drawbox/presentation/viewmodel/DrawBoxController;Lcom/letta/mobile/data/canvas/CanvasSession;Lcom/letta/mobile/data/canvas/CanvasSessionRegistry;Ljava/lang/String;Lcom/letta/mobile/data/canvas/CanvasPresenceTransport;Lcom/letta/mobile/data/storage/AssetStore;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ZLkotlin/jvm/functions/Function2;Lcom/letta/mobile/ui/canvas/CanvasLayout;ZFLcom/letta/mobile/ui/canvas/CanvasCameraRequest;Landroidx/compose/runtime/MutableState;Landroidx/compose/runtime/Composer;III)V
 }
 
 public final class com/letta/mobile/ui/canvas/ComposableSingletons$CanvasHistoryDialogKt {
@@ -711,8 +711,32 @@ public final class com/letta/mobile/ui/canvas/WheelZoomRegionsKt {
 	public static final fun getLocalWheelZoomRegions ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
+public final class com/letta/mobile/ui/canvas/library/CanvasDocumentPickerKt {
+	public static final fun CanvasDocumentPicker (Lcom/letta/mobile/data/canvas/library/CanvasLibraryController;Lcom/letta/mobile/data/model/CanvasId;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class com/letta/mobile/ui/canvas/library/CanvasLibraryNoticeKt {
 	public static final fun CanvasLibraryNotice (Lcom/letta/mobile/data/canvas/library/CanvasLibraryController;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class com/letta/mobile/ui/canvas/library/CanvasSessionPickerKt {
+	public static final fun CanvasSessionPicker (Lcom/letta/mobile/data/canvas/CanvasSession;Lcom/letta/mobile/data/canvas/library/CanvasLibraryController;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+	public static final fun CanvasSessionPicker (Lcom/letta/mobile/data/canvas/CanvasSession;Lcom/letta/mobile/data/canvas/library/CanvasMountController;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
+}
+
+public final class com/letta/mobile/ui/canvas/library/ComposableSingletons$CanvasDocumentPickerKt {
+	public static final field INSTANCE Lcom/letta/mobile/ui/canvas/library/ComposableSingletons$CanvasDocumentPickerKt;
+	public fun <init> ()V
+	public final fun getLambda$-734864523$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$1776886484$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$1794744477$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+}
+
+public final class com/letta/mobile/ui/canvas/library/ComposableSingletons$CanvasSessionPickerKt {
+	public static final field INSTANCE Lcom/letta/mobile/ui/canvas/library/ComposableSingletons$CanvasSessionPickerKt;
+	public fun <init> ()V
+	public final fun getLambda$-1823980900$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
+	public final fun getLambda$-305911872$LettaMobile_sharedUI ()Lkotlin/jvm/functions/Function3;
 }
 
 public final class com/letta/mobile/ui/canvas/notes/ComposableSingletons$NotebookNoteEditorKt {
@@ -10066,17 +10090,23 @@ public final class com/letta/mobile/ui/shell/workspace/ShellCanvasOwner {
 
 public final class com/letta/mobile/ui/shell/workspace/ShellChatBoard {
 	public static final field $stable I
-	public fun <init> (Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lcom/letta/mobile/data/canvas/CanvasOpLog;Lcom/letta/mobile/data/canvas/CanvasSyncTransport;Lcom/letta/mobile/data/canvas/CanvasPresenceTransport;Lcom/letta/mobile/data/storage/AssetStore;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lcom/letta/mobile/data/canvas/CanvasOpLog;Lcom/letta/mobile/data/canvas/CanvasSyncTransport;Lcom/letta/mobile/data/canvas/CanvasPresenceTransport;Lcom/letta/mobile/data/storage/AssetStore;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lcom/letta/mobile/data/canvas/CanvasOpLog;Lcom/letta/mobile/data/canvas/CanvasSyncTransport;Lcom/letta/mobile/data/canvas/CanvasPresenceTransport;Lcom/letta/mobile/data/storage/AssetStore;Lcom/letta/mobile/data/canvas/library/CanvasLibraryController;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/canvas/library/CanvasMountController;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lcom/letta/mobile/data/canvas/CanvasOpLog;Lcom/letta/mobile/data/canvas/CanvasSyncTransport;Lcom/letta/mobile/data/canvas/CanvasPresenceTransport;Lcom/letta/mobile/data/storage/AssetStore;Lcom/letta/mobile/data/canvas/library/CanvasLibraryController;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/canvas/library/CanvasMountController;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/letta/mobile/data/canvas/CanvasDocumentStore;
 	public final fun component2 ()Lcom/letta/mobile/data/canvas/CanvasOpLog;
 	public final fun component3 ()Lcom/letta/mobile/data/canvas/CanvasSyncTransport;
 	public final fun component4 ()Lcom/letta/mobile/data/canvas/CanvasPresenceTransport;
 	public final fun component5 ()Lcom/letta/mobile/data/storage/AssetStore;
-	public final fun copy (Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lcom/letta/mobile/data/canvas/CanvasOpLog;Lcom/letta/mobile/data/canvas/CanvasSyncTransport;Lcom/letta/mobile/data/canvas/CanvasPresenceTransport;Lcom/letta/mobile/data/storage/AssetStore;)Lcom/letta/mobile/ui/shell/workspace/ShellChatBoard;
-	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/workspace/ShellChatBoard;Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lcom/letta/mobile/data/canvas/CanvasOpLog;Lcom/letta/mobile/data/canvas/CanvasSyncTransport;Lcom/letta/mobile/data/canvas/CanvasPresenceTransport;Lcom/letta/mobile/data/storage/AssetStore;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/workspace/ShellChatBoard;
+	public final fun component6 ()Lcom/letta/mobile/data/canvas/library/CanvasLibraryController;
+	public final fun component7 ()Lkotlin/jvm/functions/Function2;
+	public final fun component8 ()Lcom/letta/mobile/data/canvas/library/CanvasMountController;
+	public final fun copy (Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lcom/letta/mobile/data/canvas/CanvasOpLog;Lcom/letta/mobile/data/canvas/CanvasSyncTransport;Lcom/letta/mobile/data/canvas/CanvasPresenceTransport;Lcom/letta/mobile/data/storage/AssetStore;Lcom/letta/mobile/data/canvas/library/CanvasLibraryController;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/canvas/library/CanvasMountController;)Lcom/letta/mobile/ui/shell/workspace/ShellChatBoard;
+	public static synthetic fun copy$default (Lcom/letta/mobile/ui/shell/workspace/ShellChatBoard;Lcom/letta/mobile/data/canvas/CanvasDocumentStore;Lcom/letta/mobile/data/canvas/CanvasOpLog;Lcom/letta/mobile/data/canvas/CanvasSyncTransport;Lcom/letta/mobile/data/canvas/CanvasPresenceTransport;Lcom/letta/mobile/data/storage/AssetStore;Lcom/letta/mobile/data/canvas/library/CanvasLibraryController;Lkotlin/jvm/functions/Function2;Lcom/letta/mobile/data/canvas/library/CanvasMountController;ILjava/lang/Object;)Lcom/letta/mobile/ui/shell/workspace/ShellChatBoard;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAssets ()Lcom/letta/mobile/data/storage/AssetStore;
+	public final fun getLibrary ()Lcom/letta/mobile/data/canvas/library/CanvasLibraryController;
+	public final fun getMount ()Lcom/letta/mobile/data/canvas/library/CanvasMountController;
+	public final fun getOnSelectCanvas ()Lkotlin/jvm/functions/Function2;
 	public final fun getOpLog ()Lcom/letta/mobile/data/canvas/CanvasOpLog;
 	public final fun getPresence ()Lcom/letta/mobile/data/canvas/CanvasPresenceTransport;
 	public final fun getStore ()Lcom/letta/mobile/data/canvas/CanvasDocumentStore;

@@ -27,6 +27,7 @@ import com.letta.mobile.data.plugin.view.ViewPlatform
 import com.letta.mobile.pluginview.ProvidePluginViews
 import com.letta.mobile.pluginview.WebViewPluginViewHost
 import com.letta.mobile.ui.canvas.CanvasWorkspace
+import com.letta.mobile.ui.canvas.library.CanvasSessionPicker
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -114,6 +115,7 @@ fun CanvasScreen(
                 onNavigateBack = onNavigateBack,
                 onShareToChat = onShareToChat,
                 showTitle = showTitle,
+                headerTrailing = { CanvasSessionPicker(activeSession) },
                 chromeTopInset = chromeTopInset,
                 cameraRequest = cameraRequest,
             )

@@ -95,6 +95,17 @@ class CanvasSession(
         locked { }
     }
 
+    /**
+     * Waits for in-flight session mutations and retries any undurable document before switching.
+     * The mounted editor must first flush its drawing through its existing viewer-change hook.
+     * A failure leaves this session usable so the caller can retain the current mount and retry.
+     */
+    suspend fun prepareSwitch() {
+        locked(durable = true) {
+            if (!documentDurable) persistDocument(currentDoc())
+        }
+    }
+
     private suspend fun currentDoc(): CanvasDocument =
         _document.value ?: store.get(canvasId) ?: CanvasDocument(
             id = canvasId,
@@ -913,6 +924,18 @@ class CanvasSession(
             store: CanvasDocumentStore,
             conversationId: ConversationId,
             options: CanvasConversationOptions = CanvasConversationOptions(),
+        ): CanvasSession = getOrCreateForConversation(store, conversationId, options, acl = null)
+
+        /**
+         * Atomically resolves a conversation board, assigning the host's trusted [acl] only when
+         * creating it. Existing document ACL and conversation provenance are never replaced.
+         * This storage operation does not grant access or persist a host mount binding.
+         */
+        suspend fun getOrCreateForConversation(
+            store: CanvasDocumentStore,
+            conversationId: ConversationId,
+            options: CanvasConversationOptions,
+            acl: CanvasAcl?,
         ): CanvasSession {
             val createOptions = CanvasCreateOptions(
                 canvasId = CanvasId.forConversation(conversationId),
@@ -925,7 +948,7 @@ class CanvasSession(
             )
             // Lookup and insert are one store step, so two callers opening the same
             // conversation at once share a canvas instead of each persisting their own.
-            val doc = store.createForConversationIfAbsent(newDocument(createOptions))
+            val doc = store.createForConversationIfAbsent(newDocument(createOptions.copy(acl = acl)))
             val session = CanvasSession(
                 canvasId = doc.id,
                 store = store,
