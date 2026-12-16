@@ -106,8 +106,7 @@ internal class NodeControlMethods(
     private suspend fun CoreNodeHandle.targetScope(agent: AgentId): TeleportTargetScope {
         val self = CoreNodeId(address().nodeId)
         val status = placement(agent) ?: adminError("not_holder")
-        val active = status.agentId == agent.value && status.gate == "active" && status.state == "active"
-        if (!active || status.holderNodeId != self.hex || status.epochClaimant != self.hex) adminError("not_holder")
+        if (!status.isActiveFor(agent) || !status.isHeldBy(self)) adminError("not_holder")
         val view = membership()
         return TeleportTargetScope(view.toRoster(self), view.heads.toSet(), status.epoch())
             .takeIf { it.valid() } ?: adminError("scope_changed")
@@ -165,6 +164,12 @@ internal class NodeControlMethods(
     )
 }
 
+private fun PlacementStatus.isActiveFor(agent: AgentId): Boolean =
+    agentId == agent.value && gate == "active" && state == "active"
+
+private fun PlacementStatus.isHeldBy(node: CoreNodeId): Boolean =
+    holderNodeId == node.hex && epochClaimant == node.hex
+
 private fun AdminRpcRequestContext.requireAdmin() {
     val original = unrestrictedAdminEndpoint() ?: adminError("permission_denied")
     val refresh = refreshFromConnection ?: return
@@ -172,7 +177,8 @@ private fun AdminRpcRequestContext.requireAdmin() {
 }
 
 private fun AdminRpcRequestContext.unrestrictedAdminEndpoint(): String? {
-    if (!authenticated || !pairedDevice || IrohPeerCapabilities.ADMIN_FULL !in grantedCapabilities) return null
+    if (!authenticated || !pairedDevice) return null
+    if (IrohPeerCapabilities.ADMIN_FULL !in grantedCapabilities) return null
     if (authorizedAgentIds != null || authorizedConversationIds != null) return null
     return authenticatedEndpointId?.takeIf { it.isNotBlank() }
 }

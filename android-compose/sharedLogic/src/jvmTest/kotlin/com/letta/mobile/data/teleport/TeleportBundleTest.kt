@@ -176,15 +176,22 @@ private val FINAL_HASH = "f".repeat(64)
 
 private fun TeleportConversation.transcript() = TeleportTranscript(sha256, messageCount, lastMessageId)
 
+private fun TeleportRuntimeScope.session(parent: String?, primary: Boolean) = TeleportSession(
+    id = conversationId,
+    agentId = agentId,
+    parentId = parent,
+    kind = if (primary) "root" else "subagent",
+    status = if (primary) null else "done",
+    orphan = false,
+    deletedAtMs = null,
+)
+
 /** Independent source and target reads, with sequence requests recorded separately from the response. */
 private class Evidence(private val fixture: TeleportBundleManifest) : TeleportBundleSource, TeleportBundleTarget {
     private val rows = fixture.conversations.associate { row ->
-        val primary = row.depth == 0
-        row.conversationId to TeleportSession(
-            row.conversationId, row.agentId, row.parentConversationId, if (primary) "root" else "subagent",
-            if (primary) null else "done", orphan = false, deletedAtMs = null,
-        )
-    } + ("conv-c0" to TeleportSession("conv-c0", fixture.agentId, null, "root", null, false, null))
+        val scope = TeleportRuntimeScope(row.agentId, row.conversationId)
+        row.conversationId to scope.session(row.parentConversationId, primary = row.depth == 0)
+    } + ("conv-c0" to TeleportRuntimeScope(fixture.agentId, "conv-c0").session(parent = null, primary = true))
     private val header = JsonObject(mapOf("schema" to JsonPrimitive("baken.catalog.agent/1")))
     var snapshot = TeleportCheckpoint(
         fixture.key, TeleportSessionTree("agent", header, fixture.agentId, rows, emptyMap(), emptyList()),
@@ -206,7 +213,7 @@ private class Evidence(private val fixture: TeleportBundleManifest) : TeleportBu
     }
 
     fun addChild(child: TeleportRuntimeScope, parent: String): TeleportSession {
-        val node = TeleportSession(child.conversationId, child.agentId, parent, "subagent", "done", false, null)
+        val node = child.session(parent, primary = false)
         put(node)
         val transcript = fixture.conversations.last().transcript()
         replicas[node.agentId] = TeleportReplica(node.agentId, 42uL, fixture.memfs, mapOf(node.id to transcript))
