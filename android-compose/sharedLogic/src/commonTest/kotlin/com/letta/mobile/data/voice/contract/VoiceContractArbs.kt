@@ -7,11 +7,12 @@ import com.letta.mobile.data.voice.host.v2.base.WakeModelId
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.Codepoint
 import io.kotest.property.arbitrary.alphanumeric
+import io.kotest.property.arbitrary.bind
+import io.kotest.property.arbitrary.list
 import io.kotest.property.arbitrary.long
 import io.kotest.property.arbitrary.map
 import io.kotest.property.arbitrary.string
 import io.kotest.property.arbitrary.uuid
-import io.kotest.property.arbitrary.bind
 
 /** Generators of contract values; every generated value is valid by construction. */
 internal object VoiceContractArbs {
@@ -25,7 +26,9 @@ internal object VoiceContractArbs {
     val turnId: Arb<VoiceTurnId> = Arb.uuid().map { VoiceTurnId("voice-$it") }
 
     /** A catalog model id within the id rule. */
-    val modelId: Arb<WakeModelId> = Arb.bind(Arb.string(1..1, Codepoint.alphanumeric()), Arb.string(0..30, Codepoint.alphanumeric())) { a, b ->
+    val modelId: Arb<WakeModelId> = Arb.bind(
+        Arb.string(1..1, Codepoint.alphanumeric()), Arb.string(0..30, Codepoint.alphanumeric()),
+    ) { a, b ->
         WakeModelId(a + b)
     }
 
@@ -40,4 +43,4 @@ internal object VoiceContractArbs {
 
 /** A list of exactly [size] values of [element]. */
 internal fun <T> Arb.Companion.list3(element: Arb<T>, size: Int): Arb<List<T>> =
-    io.kotest.property.arbitrary.list(element, size..size)
+    Arb.list(element, size..size)
