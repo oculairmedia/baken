@@ -12,6 +12,7 @@ import io.kotest.property.arbitrary.map
 import io.kotest.property.arbitrary.string
 import io.kotest.property.arbitrary.uuid
 import io.kotest.property.arbitrary.bind
+import io.kotest.property.arbitrary.list
 
 /** Generators of contract values; every generated value is valid by construction. */
 internal object VoiceContractArbs {
