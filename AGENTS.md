@@ -614,8 +614,8 @@ commands live in `README.md`, `CONTRIBUTING.md`, and `android-compose/README.md`
 
 ### App Server contract / probe toolchain (epic letta-mobile-lgns8)
 
-- For App Server v2 contract and probe work, **Node `v24.18.0`** (via nvm:
-  `~/.nvm/versions/node/v24.18.0/bin/node`). There is ONE letta-code pin:
+- For App Server v2 contract and probe work, **Node `v24.22.1`** (via nvm:
+  `~/.nvm/versions/node/v24.22.1/bin/node`). There is ONE letta-code pin:
   **`@letta-ai/letta-code@0.34.98`** (`letta-code-runtime/letta-code-runtime.properties`), which
   is the wire contract (`app-server-v2-contract-matrix.json` `baseline.version`), the desktop's
   bundled runtime, the Android embedded runtime and what the `appserver-contract-baseline` CI job
@@ -630,10 +630,10 @@ commands live in `README.md`, `CONTRIBUTING.md`, and `android-compose/README.md`
   ("letta-code version pins"). Install the package under test at
   `~/letta-code-install/node_modules/@letta-ai/letta-code` (older VM snapshots carry 0.29.9 there;
   replace it with the version the task needs).
-- The contract verifier pins the exact Node + package versions, so run it with Node 24.18.0:
-  `~/.nvm/versions/node/v24.18.0/bin/node scripts/appserver/verify-contract-baseline.mjs --package-root ~/letta-code-install/node_modules/@letta-ai/letta-code`.
+- The contract verifier pins the exact Node + package versions, so run it with Node 24.22.1:
+  `~/.nvm/versions/node/v24.22.1/bin/node scripts/appserver/verify-contract-baseline.mjs --package-root ~/letta-code-install/node_modules/@letta-ai/letta-code`.
 - Launch the local App Server for probes with
-  `~/.nvm/versions/node/v24.18.0/bin/node <package-root>/letta.js server --listen ws://127.0.0.1:4500` (or the deprecated
+  `~/.nvm/versions/node/v24.22.1/bin/node <package-root>/letta.js server --listen ws://127.0.0.1:4500` (or the deprecated
   `letta app-server --listen` alias). Clients must use the one-socket `/ws` URL — legacy
   `?channel=control|stream` upgrades are rejected with HTTP 426.
 

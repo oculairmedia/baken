@@ -41,7 +41,7 @@ export JAVA_HOME="/usr/lib/jvm/jdk-26"      # launcher; configured daemon uses J
 
 To iterate on the phone UI from a desktop (`:desktop:runPhone`, `:desktop:runPhonePlayground`, hot reload), see `docs/development/phone-preview.md`.
 
-For App Server contract work, also provision Node `v24.18.0` and the contract `@letta-ai/letta-code@0.34.98`; restart-replay evidence was re-captured at 0.34.14 on 2026-10-17 (see the App Server section of `AGENTS.md`). The embedded runtime uses the same package pin; platform capability and Node 18 compatibility still require embedded-runtime validation.
+For App Server contract work, also provision Node `v24.22.1` and the contract `@letta-ai/letta-code@0.34.98`; restart-replay evidence was re-captured at 0.34.14 on 2026-10-17 (see the App Server section of `AGENTS.md`). The embedded runtime uses the same package pin; platform capability and Node 18 compatibility still require embedded-runtime validation.
 
 ---
 

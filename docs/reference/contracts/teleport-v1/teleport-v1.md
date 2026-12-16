@@ -20,9 +20,11 @@ The spec sits in this directory because new Markdown under `docs/reference/contr
 
 ## 1. Upstream baseline (frozen)
 
-Package `@letta-ai/letta-code@0.34.70`, integrity
-`sha512-BROlA/YGD9WlEd+kpXhg9bM89tzb1h+YeJyqZ5SLODpRaMRe44yejqnimjOYOiAwu8VTV+XUIEh7H5YzBRxH6Q==` (the repository's one
-letta-code pin), Apache-2.0, copyright Letta. The four files are unmodified copies of `dist/types/types/<name>`:
+Package `@letta-ai/letta-code@0.34.98`, integrity
+`sha512-h4Lt2HUTaZSEfLMHG/TKB6o6lWopvvtj7mJgDUnv1bB6DabKaaLy0ak0AnAxklkkPShM6wy9KAruGWhcRPzs+g==` (the repository's one
+letta-code pin, `lettaCodeIntegrity` in `android-compose/letta-code-runtime/letta-code-runtime.properties`), Apache-2.0,
+copyright Letta. The vendored teleport `.d.ts` files are byte-identical since 0.34.70. The four files are unmodified
+copies of `dist/types/types/<name>`:
 
 | Vendored file | sha256 |
 | --- | --- |
@@ -52,7 +54,9 @@ What the declarations do not say, observed in the same package's `letta.js` (mod
   already accepted and claims the teleport at the next turn boundary; `continuation.approvals` are the tool results and
   decisions the source already produced for the interrupted turn. A second teleport of the same conversation is answered
   `teleport_ready {success: false, error: "Conversation already has a teleport pending"}`. The same `teleport_id` again
-  re-sends the same `teleport_ready` (the key is agent, conversation, teleport id).
+  re-sends the same `teleport_ready` (the key is agent, conversation, teleport id). Since 0.34.98, when the accepted-input
+  ledger exists, the runtime sends `teleport_ready` only after the pending turn commit (`teleportReadyDeliveryGate`), so
+  it can arrive later than the turn boundary.
 - **U-5 Target.** `input {payload: teleport_continue}` is admitted once per `teleport_id` (the input-disposition ledger;
   a replay is acknowledged as a duplicate) and runs one turn: an approval message carrying `continuation.approvals`
   (otid = teleport id) and the user message `Teleportation to this environment is complete...` (otid
