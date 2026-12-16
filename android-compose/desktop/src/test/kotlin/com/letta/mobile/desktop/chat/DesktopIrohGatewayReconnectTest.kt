@@ -15,14 +15,18 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +34,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 
 /**
@@ -112,25 +120,34 @@ class DesktopIrohGatewayReconnectTest {
         assertTrue(minter.hostCapabilities.isEmpty())
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun aLostIrohConnectionIsRedialledBehindTheSameGateway() = runBlocking {
-        val controllerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    fun aLostIrohConnectionIsRedialledBehindTheSameGateway() = runTest(StandardTestDispatcher()) {
         val generations = FakeIrohGenerations()
+        val gateway = builder(backgroundScope, generations).create(remoteConfig(), DesktopAppServerRuntimeConfig(serverUrl = IROH_URL))
         try {
-            val gateway = builder(controllerScope, generations).create(remoteConfig(), DesktopAppServerRuntimeConfig(serverUrl = IROH_URL))
+            runCurrent()
             assertTrue(gateway.ownsReconnect, "the iroh gateway owns its reconnect now")
-            gateway.awaitState { it is ChannelTransportState.Connected }
+            val initial = assertIs<ChannelTransportState.Connected>(gateway.connectionState.value)
+            assertEquals(1L, initial.connectionEpoch)
 
+            // Observe the status as it is published, even when the retry jitter picks zero.
+            val wake = async(UnconfinedTestDispatcher(testScheduler), start = CoroutineStart.UNDISPATCHED) {
+                gateway.connectionState.first { it is ChannelTransportState.Disconnected && it.willReconnect }
+                assertEquals(1, generations.mintedCount.value, "the wake precedes the redial")
+                assertTrue(gateway.resumeSession(), "a wake cuts the backoff short instead of rebuilding the gateway")
+            }
             generations.minted.single().state.value = AppServerConnectionState.Failed(terminal = false, reason = "connection_closed")
-            gateway.awaitState { it is ChannelTransportState.Disconnected && it.willReconnect }
-            assertTrue(gateway.resumeSession(), "a wake cuts the backoff short instead of rebuilding the gateway")
-            withTimeout(TIMEOUT) { generations.mintedCount.first { it == 2 } }
-            gateway.awaitState { it is ChannelTransportState.Connected }
+            runCurrent()
 
+            assertTrue(wake.isCompleted, "the gateway published a retryable disconnect")
+            wake.await()
+            assertEquals(2, generations.mintedCount.value, "the redial needs no clock advance")
+            val recovered = assertIs<ChannelTransportState.Connected>(gateway.connectionState.value)
+            assertEquals(initial.connectionEpoch + 1, recovered.connectionEpoch)
             assertTrue(generations.minted.first().closed, "the dead generation is closed")
-            gateway.close()
         } finally {
-            controllerScope.cancel()
+            gateway.close()
         }
     }
 
@@ -156,10 +173,6 @@ class DesktopIrohGatewayReconnectTest {
         irohIdentity = { ByteArray(32) },
         irohGenerations = { _, _, _ -> generations },
     )
-
-    private suspend fun DesktopAppServerChatGateway.awaitState(predicate: (ChannelTransportState) -> Boolean) {
-        withTimeout(TIMEOUT) { connectionState.first(predicate) }
-    }
 
     private fun remoteConfig() = LettaConfig(
         id = "desktop-iroh-reconnect-test",
