@@ -14,6 +14,7 @@ import com.letta.mobile.data.node.carrier.NodeCredential
 import com.letta.mobile.data.node.carrier.NodeLinkClosure
 import com.letta.mobile.data.node.carrier.NodeOpenRequest
 import com.letta.mobile.data.node.carrier.NodeSession
+import com.letta.mobile.data.node.host.AppServerProcessSource
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
 import com.letta.mobile.data.transport.appserver.AppServerConnectionState
 import java.io.File
@@ -22,17 +23,26 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 /**
@@ -47,9 +57,15 @@ class EmbeddedNodeHostTest {
     private val leases = AtomicInteger()
     private val released = AtomicInteger()
 
-    private val node = EmbeddedNodeHost(
+    private val node = host()
+
+    private fun host(
+        beforeConfig: () -> Unit = {},
+        acquire: suspend () -> LocalAppServerLease? = { lease() },
+    ) = EmbeddedNodeHost(
         EmbeddedNodeSpec(
             config = {
+                beforeConfig()
                 NodeConfig(
                     modelExposureFile = File(stateDir, "model-exposure.json").path,
                     requestTimeoutMs = 1_000,
@@ -58,15 +74,17 @@ class EmbeddedNodeHostTest {
             },
             ports = NodePorts(httpClients = JvmAppServerHttpClients, log = SilentLog),
             tools = { ExternalToolRegistry.factoryDefault() },
-            appServer = { lease() },
+            appServer = acquire,
         ),
         scope,
     )
 
     @AfterTest
     fun tearDown() {
-        node.close()
-        scope.cancel()
+        runBlocking {
+            node.stopAndJoin()
+            scope.coroutineContext.job.cancelAndJoin()
+        }
         stateDir.deleteRecursively()
     }
 
@@ -113,6 +131,111 @@ class EmbeddedNodeHostTest {
         node.close()
         val closed = runCatching { open() }.exceptionOrNull()
         assertIs<NodeCarrierFailure.Unreachable>((closed as NodeCarrierException).failure)
+    }
+
+    @Test
+    fun repeatedQuitWaitsForLostLinksAndReleasesTheLeaseOnce() = scenario {
+        val session = open()
+        node.close()
+        node.stopAndJoin()
+        node.close()
+        node.stopAndJoin()
+
+        assertFalse(node.running.value)
+        assertEquals(NodeLinkClosure.LOST, session.closure.value)
+        assertEquals(1, released.get())
+        assertFailsWith<NodeCarrierException> { open() }
+    }
+
+    @Test
+    fun quitDuringAcquisitionIncludesTheLateLeaseEvenIfTheFirstWaiterIsCancelled() = scenario {
+        val entered = CompletableDeferred<Unit>()
+        val permit = CompletableDeferred<Unit>()
+        val late = BundledRuntimeNode(
+            ownedProcess = AppServerProcessSource.Owned { null },
+            backendDirectory = { File(stateDir, "backend") },
+            appServer = {
+                entered.complete(Unit)
+                // The underlying acquisition has already committed and must return its lease.
+                withContext(NonCancellable) { permit.await() }
+                lease()
+            },
+            logFile = File(stateDir, "runtime.log"),
+            stateDirectory = stateDir,
+        )
+        val opening = async { assertFailsWith<NodeCarrierException> { late.carrier.dial(EmbeddedNodeHost.ADDRESS) } }
+        entered.await()
+        val first = launch(start = CoroutineStart.UNDISPATCHED) { late.stopAndJoin() }
+        val second = launch(start = CoroutineStart.UNDISPATCHED) { late.stopAndJoin() }
+        try {
+            first.cancel()
+            assertFalse(first.isCompleted)
+            assertFalse(second.isCompleted)
+            assertFailsWith<NodeCarrierException> { late.carrier.dial(EmbeddedNodeHost.ADDRESS) }
+        } finally {
+            permit.complete(Unit)
+        }
+        first.join()
+        second.join()
+        assertEquals(1, leases.get())
+        assertEquals(1, released.get())
+        assertFalse(late.running.value)
+        assertIs<NodeCarrierFailure.Unreachable>(opening.await().failure)
+    }
+
+    @Test
+    fun cancelledRestartDoesNotLetANewDialOvertakeStartupCleanup() = scenario {
+        val entered = CompletableDeferred<Unit>()
+        val finishing = CompletableDeferred<Unit>()
+        val permit = CompletableDeferred<Unit>()
+        val attempts = AtomicInteger()
+        val restarting = host {
+            if (attempts.incrementAndGet() > 1) error("replacement started")
+            try {
+                entered.complete(Unit)
+                awaitCancellation()
+            } finally {
+                withContext(NonCancellable) {
+                    finishing.complete(Unit)
+                    permit.await()
+                }
+            }
+        }
+        val first = async { assertFailsWith<NodeCarrierException> { restarting.dial(EmbeddedNodeHost.ADDRESS) } }
+        entered.await()
+        val reset = launch(start = CoroutineStart.UNDISPATCHED) { restarting.restart() }
+        val next = try {
+            finishing.await()
+            reset.cancel()
+            async(start = CoroutineStart.UNDISPATCHED) {
+                assertFailsWith<IllegalStateException> { restarting.dial(EmbeddedNodeHost.ADDRESS) }
+            }.also {
+                assertFalse(reset.isCompleted)
+                assertFalse(it.isCompleted)
+                assertEquals(1, attempts.get())
+            }
+        } finally {
+            permit.complete(Unit)
+        }
+        reset.join()
+        assertIs<NodeCarrierFailure.Unreachable>(first.await().failure)
+        assertEquals("replacement started", next.await().message)
+        assertEquals(2, attempts.get())
+        restarting.stopAndJoin()
+    }
+
+    @Test
+    fun startupFailureReleasesItsLeaseBeforeReturningAndAllowsAnotherDial() = scenario {
+        val failing = host(beforeConfig = { error("bad configuration") })
+        repeat(2) { index ->
+            val failure = assertFailsWith<IllegalStateException> { failing.dial(EmbeddedNodeHost.ADDRESS) }
+            assertEquals("bad configuration", failure.message)
+            assertEquals(index + 1, leases.get())
+            assertEquals(leases.get(), released.get())
+            assertFalse(failing.running.value)
+        }
+        failing.stopAndJoin()
+        assertEquals(2, released.get())
     }
 
     private suspend fun open(): NodeSession =

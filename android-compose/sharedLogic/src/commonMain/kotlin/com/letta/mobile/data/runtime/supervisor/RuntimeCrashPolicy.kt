@@ -47,6 +47,10 @@ class RuntimeCrashPolicy(private val config: RuntimeCrashPolicyConfig = RuntimeC
     private val crashTimes = ArrayDeque<Long>()
     private var startedAtMs: Long? = null
 
+    /** The last awake tick identifying a sleep, or null outside a detected wake. */
+    internal var wakingFrom: (Long) -> Long? = { null }
+    private var handledWake: Long? = null
+
     var consecutiveCrashes: Int = 0
         private set
 
@@ -56,17 +60,38 @@ class RuntimeCrashPolicy(private val config: RuntimeCrashPolicyConfig = RuntimeC
     /** A child started (or restarted) at [nowMs]. */
     fun onStarted(nowMs: Long) {
         startedAtMs = nowMs
+        // A child launched after the wake did not live through the sleep.
+        handledWake = wakingFrom(nowMs)
     }
 
     fun onExit(nowMs: Long, exit: RuntimeExit): RuntimeCrashDecision {
         val uptime = startedAtMs?.let { nowMs - it }
         startedAtMs = null
+        val wake = wakingFrom(nowMs)
         return when {
             exit.intentional -> RuntimeCrashDecision.Ignore("intentional stop")
             exit.exitCode == 0 -> RuntimeCrashDecision.Ignore("clean exit")
-            suspended -> RuntimeCrashDecision.Ignore("system suspended")
+            wake != null && wake != handledWake && uptime != null -> restartOnWake(wake)
+            suspended && wake == null -> RuntimeCrashDecision.Ignore("system suspended")
             else -> countCrash(nowMs, uptime)
         }
+    }
+
+    private fun restartOnWake(wake: Long): RuntimeCrashDecision {
+        handledWake = wake
+        reset()
+        return RuntimeCrashDecision.Restart(delayMs = 0, consecutiveCrashes = 0)
+    }
+
+    /** A late resume must neither cancel a wake restart nor forgive a second, genuine crash. */
+    internal fun resumeIfNeeded(nowMs: Long): Boolean {
+        val wake = wakingFrom(nowMs)
+        if (wake != null && wake == handledWake) {
+            suspended = false
+            return false
+        }
+        onResumed()
+        return true
     }
 
     private fun countCrash(nowMs: Long, uptime: Long?): RuntimeCrashDecision {

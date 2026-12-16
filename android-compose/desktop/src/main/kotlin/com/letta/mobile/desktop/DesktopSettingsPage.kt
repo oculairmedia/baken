@@ -110,6 +110,7 @@ private fun rememberLocalRuntimeContributions(inputs: DesktopSettingsInputs, act
         actions.localBackendDirectory.onLoad()
     }
     val health by runtime.health.collectAsState()
+    val nodeRunning by com.letta.mobile.desktop.runtime.DesktopBundledRuntimeNode.running.collectAsState()
     val launchState by runtime.launch.collectAsState()
     val git by runtime.git.collectAsState()
     val gitInstall by runtime.gitInstall.collectAsState()
@@ -137,7 +138,7 @@ private fun rememberLocalRuntimeContributions(inputs: DesktopSettingsInputs, act
         reset = actions.localBackendDirectory.onResetToDefault,
     )
     return listOf(
-        localRuntimeSection(LocalRuntimeSectionState(health, git, launchState, gitInstall), runtimeActions),
+        localRuntimeSection(LocalRuntimeSectionState(health, git, launchState, gitInstall, nodeRunning), runtimeActions),
         localRuntimeProviderSection(inputs.localRuntimeProvider, actions.localRuntimeProvider),
         localBackendDirectorySection(inputs.localBackendDirectory, pendingDirectory, directoryActions),
     ).map { SettingsContribution(SettingsGroup.Backend, it) }

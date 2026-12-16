@@ -253,6 +253,7 @@ jobs:
           --tests "com.letta.mobile.data.node.host.*"
           --tests "com.letta.mobile.data.meridian.socket.*"
           --tests "com.letta.mobile.data.node.embedded.*"
+          --tests "com.letta.mobile.data.desktop.lifecycle.*"
       - name: Upload Windows node test reports
         if: failure() && steps.win_node.outputs.run == 'true'
         uses: actions/upload-artifact@v4
