@@ -9,6 +9,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.Path
 
 /**
  * Native admin-query tier that reads the letta-code on-disk backend
@@ -85,30 +88,27 @@ open class LocalBackendAdminStore(
     open fun hiddenAgentIds(): Set<String>? = agentReader.hiddenAgentIds()
 
     /**
-     * Checks whether an agent JSON record or directory exists under baseDir/agents.
-     *
-     * Live local-backend layouts store agents in two shapes:
-     *  - bare dir / bare file: `agents/{id}/` or `agents/{id}.json`
-     *  - base64url file: `agents/{b64url(id)}.json` (lc-local-backend default
-     *    for agents that only have a JSON record, e.g. PM-letta-mobile)
-     *
-     * Returning false for a real agent forces [listConversationsForAgent] to
-     * emit `a2a.agent_missing` and empty candidates, so every inbound a2a
-     * message falls through to CreateAndDeliver. Check all three shapes.
-     *
-     * `open` so the host-endpoint address-book membership tests can supply an
-     * in-memory subclass that answers membership without a real on-disk backend.
+     * A recipient must have a real directory or a matching record in this backend's agents directory.
+     * A file name alone is ambiguous: the base64url spelling of one id can be another bare id.
      */
     open fun agentExists(agentId: String): Boolean {
-        val agentsDir = File(baseDir, "agents")
-        if (!agentsDir.exists()) return true
-        if (File(agentsDir, agentId).exists()) return true
-        if (File(agentsDir, "$agentId.json").exists()) return true
-        // lc-local-backend writes some agents as base64url(id).json (no bare
-        // dir). LocalBackendAgentReader already discovers them by scanning
-        // *.json and reading the embedded id — membership must match that.
-        val b64Name = support.b64UrlEncode(agentId) + ".json"
-        return File(agentsDir, b64Name).exists()
+        if (agentId != agentId.trim() || !isSafeMemfsSegment(agentId)) return false
+        return runCatching {
+            val agents = baseDir.toPath().resolve(LocalBackendLayout.AGENTS_DIR)
+            if (!Files.isDirectory(agents, NOFOLLOW_LINKS)) return@runCatching false
+            val bare = agents.resolve(agentId)
+            val agent = AgentId(agentId)
+            (Files.isDirectory(bare, NOFOLLOW_LINKS) && bare.toRealPath().fileName.toString() == agentId) ||
+                matchesAgent(agents.resolve("$agentId.json"), agent) ||
+                matchesAgent(LocalBackendLayout.agentRecordFile(baseDir, agent).toPath(), agent)
+        }.getOrDefault(false)
+    }
+
+    private fun matchesAgent(path: Path, agent: AgentId): Boolean {
+        if (!Files.isRegularFile(path, NOFOLLOW_LINKS)) return false
+        val text = Files.newInputStream(path, NOFOLLOW_LINKS).bufferedReader().use { it.readText() }
+        val record = support.json.parseToJsonElement(text) as? JsonObject
+        return record?.get("id")?.stringOrNull() == agent.value
     }
 
     /** See [LocalBackendConversationReader.listConversationsProjected]. */

@@ -159,6 +159,46 @@ class A2aMailboxReceiverTest {
     }
 
     @Test
+    fun losingSenderOrRecipientDuringReservedAdmissionPreventsStorageAndAllowsRetry() = runBlocking {
+        for (reason in listOf("sender_not_authenticated", "target_not_authorized")) {
+            val store = RecordingMailboxStore()
+            val observed = mutableListOf<MailboxInboundMessage>()
+            var revoked: String? = null
+            val receiver = IrohAgentMessageReceiver(
+                router = IrohAgentMessageRouter("target"),
+                conversationsFor = { emptyList() },
+                onDeliver = { _, _ -> error("must not dispatch") },
+                authenticate = { mail, peer -> mail.fromAgentId == peer && revoked != "sender_not_authenticated" },
+                targetExists = { revoked != "target_not_authorized" },
+                mailboxStore = store,
+                onMailboxStored = { observed += it },
+            )
+            val entered = CompletableDeferred<Unit>()
+            val resume = CompletableDeferred<Unit>()
+            var checks = 0
+            receiver.deliveryRefusal = {
+                if (++checks == 2) {
+                    entered.complete(Unit)
+                    resume.await()
+                }
+                null
+            }
+            val delivery = async { receiver.respond(message(), "sender") }
+            withTimeout(5.seconds) { entered.await() }
+            revoked = reason
+            resume.complete(Unit)
+            assertEquals(DeliveryOutcome(false, reason), delivery.await())
+            assertTrue(store.messages.isEmpty())
+            assertTrue(observed.isEmpty())
+
+            revoked = null
+            assertEquals(DeliveryOutcome(true, "mailbox_stored"), receiver.respond(message(), "sender"))
+            assertEquals(1, store.messages.size)
+            assertEquals(store.messages, observed)
+        }
+    }
+
+    @Test
     fun cancellationOrFailureDuringReservedAdmissionAllowsRetry() = runBlocking {
         val store = RecordingMailboxStore()
         val receiver = store.receiver()
@@ -233,6 +273,43 @@ class A2aMailboxReceiverTest {
         receiver.deliveryRefusal = { null }
         assertEquals(DeliveryOutcome(true, "duplicate_persisted"), receiver.respond(message(), "sender"))
         assertEquals(1, store.messages.size)
+    }
+
+    @Test
+    fun interruptedSettlementNeedsAnExactReceiptAndNeverStoresOrWakesAgain() = runBlocking {
+        val directory = kotlin.io.path.createTempDirectory("mailbox-interrupted").toFile()
+        try {
+            val journal = File(directory, "receipts.json")
+            val store = RecordingMailboxStore()
+            val observed = mutableListOf<MailboxInboundMessage>()
+            val first = store.receiver(journal, onStored = { observed += it })
+            lateinit var reserved: String
+            first.deliveryRefusal = {
+                if (journal.exists() && store.messages.isEmpty()) reserved = journal.readText()
+                null
+            }
+            assertEquals(DeliveryOutcome(true, "mailbox_stored"), first.respond(message(), "sender"))
+            val original = store.messages.single()
+
+            // Restore the journal from just before the mailbox write, as if settlement never ran.
+            journal.writeText(reserved)
+            val missing = RecordingMailboxStore()
+            val suppressed = missing.receiver(journal, onStored = { observed += it })
+            assertEquals(DeliveryOutcome(false, "duplicate_msg_id"), suppressed.respond(message(), "sender"))
+            assertTrue(missing.messages.isEmpty())
+
+            val restarted = store.receiver(journal, onStored = { observed += it })
+            val conflict = DeliveryOutcome(false, "conflicting_replay")
+            assertEquals(conflict, restarted.respond(message().copy(body = "changed"), "sender"))
+            assertEquals(conflict, restarted.respond(message().copy(toAgentId = "other"), "sender"))
+            val exact = DeliveryOutcome(true, "duplicate_persisted")
+            assertEquals(exact, restarted.respond(message(), "sender"))
+            assertEquals(exact, restarted.respond(message().copy(lane = "mailbox"), "sender"))
+            assertEquals(listOf(original), store.messages)
+            assertEquals(listOf(original), observed)
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 
     @Test

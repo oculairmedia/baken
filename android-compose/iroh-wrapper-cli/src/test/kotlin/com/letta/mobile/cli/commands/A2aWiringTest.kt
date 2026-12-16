@@ -348,6 +348,8 @@ class A2aWiringTest {
         val base = Files.createTempDirectory("bn008-6-listconvs").toFile()
         try {
             val agentId = "agent-1"
+            File(base, "agents").mkdirs()
+            File(base, "agents/$agentId.json").writeText("""{"id":"$agentId"}""")
             // Two conversations, both Interactive (the helper's
             // `archiveStatus = "active"` filter is what pins this).
             writeConversation(base, "default:$agentId", """{"id":"conv-default","agent_id":"$agentId","last_message_at":"2026-07-22T20:05:00.000Z"}""")

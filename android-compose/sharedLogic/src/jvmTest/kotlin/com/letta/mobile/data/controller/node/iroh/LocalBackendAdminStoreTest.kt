@@ -510,6 +510,51 @@ class LocalBackendAdminStoreTest {
     }
 
     @Test
+    fun recipientNeedsAPresentBackendAndMatchingAgentRecord() {
+        val base = tempStore()
+        val store = LocalBackendAdminStore(base)
+        assertFalse(store.agentExists("recipient"))
+        val agents = File(base, "agents")
+        agents.writeText("not a directory")
+        assertFalse(store.agentExists("recipient"))
+        assertTrue(agents.delete())
+        assertTrue(agents.mkdir())
+        File(agents, "recipient").writeText("not an agent directory")
+        val record = File(agents, "recipient.json")
+        for (text in listOf("incomplete", "{}", """{"id":"other"}""")) {
+            record.writeText(text)
+            assertFalse(store.agentExists("recipient"))
+        }
+        record.writeText("""{"id":"recipient"}""")
+        assertTrue(store.agentExists("recipient"))
+        assertFalse(store.agentExists("recipient.json"))
+        assertTrue(record.delete())
+        val encoded = b64u("recipient")
+        File(agents, "$encoded.json").writeText("""{"id":"recipient"}""")
+        assertTrue(store.agentExists("recipient"))
+        assertFalse(store.agentExists(encoded))
+    }
+
+    @Test
+    fun unsafeRecipientPathsAndLinksCannotProveMembership() {
+        val base = tempStore()
+        val store = LocalBackendAdminStore(base)
+        val agents = File(base, "agents").apply { mkdirs() }
+        val outside = File(base, "elsewhere").apply { mkdirs() }
+        val record = File(outside, "recipient.json").apply { writeText("""{"id":"recipient"}""") }
+        for (id in listOf("", " ", ".", "..", "../elsewhere", "..\\elsewhere", "bad\u0000name")) {
+            assertFalse(store.agentExists(id))
+        }
+        Files.createSymbolicLink(File(agents, "linked").toPath(), outside.toPath())
+        Files.createSymbolicLink(File(agents, "recipient.json").toPath(), record.toPath())
+        assertFalse(store.agentExists("linked"))
+        assertFalse(store.agentExists("recipient"))
+        val other = File(base, "other").apply { mkdirs() }
+        Files.createSymbolicLink(File(other, "agents").toPath(), outside.toPath())
+        assertFalse(LocalBackendAdminStore(other).agentExists("recipient"))
+    }
+
+    @Test
     fun `agentExists finds bare dir bare json and base64url json agent records`() {
         // Live lc-local-backend stores some agents as agents/{b64url(id)}.json
         // (e.g. PM-letta-mobile). agentExists must match all three shapes so
