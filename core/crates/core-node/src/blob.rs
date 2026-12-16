@@ -11,7 +11,7 @@
 //! `core_log::blob::Assembly` and attached in one transaction; the log's actor then re-evaluates.
 
 use std::collections::btree_map::Entry as Slot;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::ops::Range;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -23,8 +23,10 @@ use core_log::blob::{
     self, Assembly, BLOB_FETCHES, BLOB_FRAME_TIMEOUT_MS, BLOB_SERVES, BlobMessage, Step, code,
 };
 use core_log::wire::frame_codec;
-use core_log::{AgentLog, SessionEvent};
+use core_log::{AgentLog, LogError, SessionEvent};
+use core_placement::MembershipJudge;
 use core_proto::NodeId;
+use core_proto::closure::Closure;
 use core_store::{BlobHash, EntryHash, LogId, PayloadState, Store, StoredEntry};
 use futures::{SinkExt as _, StreamExt as _};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -37,12 +39,69 @@ use crate::wire::BLOB_ALPN;
 
 type Frames = Framed<Box<dyn ByteStream>, LengthDelimitedCodec>;
 
-/// The node's blob state: the two bounds and, per payload hash being fetched, the other entries
-/// waiting for that payload.
+/// Claims are per hash, including overlapping session sweeps. Each distinct source
+/// gets at most one attempt in a flight, in the order in which it was offered.
+#[derive(Default)]
+struct Flight {
+    entries: BTreeSet<EntryHash>,
+    seen: BTreeSet<NodeId>,
+    pending: VecDeque<NodeId>,
+}
+
+type Flights = Arc<Mutex<BTreeMap<BlobHash, Flight>>>;
+
+/// The single background worker for a hash. Dropping the worker, including before
+/// its first poll, must leave a later session free to retry.
+struct Fetch {
+    flights: Flights,
+    hash: Option<BlobHash>,
+}
+
+impl Fetch {
+    fn next(&mut self) -> Option<(NodeId, Vec<EntryHash>)> {
+        let hash = self.hash?;
+        let mut flights = self.flights.lock().unwrap_or_else(PoisonError::into_inner);
+        let flight = flights.get_mut(&hash)?;
+        if let Some(peer) = flight.pending.pop_front() {
+            return Some((peer, flight.entries.iter().copied().collect()));
+        }
+        // Retire under the same lock as the empty check. A concurrent sweep either
+        // supplies another peer above or owns the next worker, never falls between.
+        flights.remove(&hash);
+        self.hash = None;
+        None
+    }
+
+    /// The entry set only grows. Finish under the claim lock once all entries in
+    /// the latest snapshot have been handled, otherwise include the late arrivals.
+    fn waiters(&mut self, handled: usize) -> Option<Vec<EntryHash>> {
+        let hash = self.hash?;
+        let mut flights = self.flights.lock().unwrap_or_else(PoisonError::into_inner);
+        let flight = flights.get(&hash)?;
+        if flight.entries.len() > handled {
+            return Some(flight.entries.iter().copied().collect());
+        }
+        flights.remove(&hash);
+        self.hash = None;
+        None
+    }
+}
+
+impl Drop for Fetch {
+    fn drop(&mut self) {
+        if let Some(hash) = self.hash.take() {
+            self.flights
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .remove(&hash);
+        }
+    }
+}
+
 pub(crate) struct Blobs {
     serving: Arc<Semaphore>,
     fetching: Arc<Semaphore>,
-    in_flight: Mutex<BTreeMap<BlobHash, Vec<StoredEntry>>>,
+    in_flight: Flights,
 }
 
 impl Blobs {
@@ -50,39 +109,33 @@ impl Blobs {
         Self {
             serving: Arc::new(Semaphore::new(BLOB_SERVES)),
             fetching: Arc::new(Semaphore::new(BLOB_FETCHES)),
-            in_flight: Mutex::new(BTreeMap::new()),
+            in_flight: Flights::default(),
         }
     }
 
-    /// Claims the fetch of `entry`'s payload hash: `true` when none runs. Otherwise `entry` waits
-    /// on the running fetch, which attaches the payload to it as well, and the answer is `false`.
-    fn claim(&self, entry: &StoredEntry) -> bool {
-        let mut in_flight = self
+    fn claim(
+        &self,
+        entry: &StoredEntry,
+        sources: impl IntoIterator<Item = NodeId>,
+    ) -> Option<Fetch> {
+        let mut flights = self
             .in_flight
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        match in_flight.entry(entry.payload_hash) {
-            Slot::Vacant(slot) => {
-                slot.insert(Vec::new());
-                true
-            }
-            Slot::Occupied(mut slot) => {
-                let waiting = slot.get_mut();
-                if !waiting.iter().any(|w| w.entry_hash == entry.entry_hash) {
-                    waiting.push(entry.clone());
-                }
-                false
+        let (flight, owner) = match flights.entry(entry.payload_hash) {
+            Slot::Vacant(slot) => (slot.insert(Flight::default()), true),
+            Slot::Occupied(slot) => (slot.into_mut(), false),
+        };
+        flight.entries.insert(entry.entry_hash);
+        for peer in sources {
+            if flight.seen.insert(peer) {
+                flight.pending.push_back(peer);
             }
         }
-    }
-
-    /// Ends the fetch of `hash`: the entries that waited on it. A later claim starts a new fetch.
-    fn release(&self, hash: &BlobHash) -> Vec<StoredEntry> {
-        self.in_flight
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(hash)
-            .unwrap_or_default()
+        owner.then(|| Fetch {
+            flights: Arc::clone(&self.in_flight),
+            hash: Some(entry.payload_hash),
+        })
     }
 }
 
@@ -176,7 +229,7 @@ impl<S: Store + 'static> Inner<S> {
             return;
         };
         for entry in self.missing_among(entries) {
-            self.spawn_fetch(entry, peer, true);
+            self.spawn_fetch(&entry, peer, true);
         }
     }
 
@@ -193,7 +246,7 @@ impl<S: Store + 'static> Inner<S> {
                 return;
             };
             for entry in missing {
-                inner.spawn_fetch(entry, peer, false);
+                inner.spawn_fetch(&entry, peer, false);
             }
         });
     }
@@ -224,42 +277,65 @@ impl<S: Store + 'static> Inner<S> {
             .unwrap_or_default()
     }
 
-    /// Gets `entry`'s payload in the background: from the local copy when another entry already
-    /// holds it, else from `first`, then (with `fallback`) from every other peer the node knows,
-    /// until one serves it. Entries with the same payload hash that arrive meanwhile wait on this
-    /// fetch and are attached from the local copy once it lands (R-57).
-    fn spawn_fetch(self: &Arc<Self>, entry: StoredEntry, first: NodeId, fallback: bool) {
-        if !self.blobs.claim(&entry) {
-            return;
+    /// Register the session's source even if another peer is already serving the
+    /// same hash. A stored-entry trigger also contributes the known fallback peers.
+    fn spawn_fetch(self: &Arc<Self>, entry: &StoredEntry, first: NodeId, fallback: bool) {
+        let peers = if fallback {
+            self.known_peers()
+        } else {
+            Vec::new()
+        };
+        let view = self.membership.view();
+        let sources = std::iter::once(first)
+            .chain(peers)
+            .filter(|peer| self.can_replicate(&view, peer));
+        if let Some(fetch) = self.blobs.claim(entry, sources) {
+            let inner = Arc::clone(self);
+            tokio::spawn(async move { inner.fetch_any(fetch).await });
         }
-        let inner = Arc::clone(self);
-        tokio::spawn(async move {
-            let held = inner.attach_local(&entry) || inner.fetch_any(&entry, first, fallback).await;
-            let waiting = inner.blobs.release(&entry.payload_hash);
-            if held {
-                for other in &waiting {
-                    inner.attach_local(other);
-                }
-            }
-        });
     }
 
-    async fn fetch_any(
-        self: &Arc<Self>,
-        entry: &StoredEntry,
-        first: NodeId,
-        fallback: bool,
-    ) -> bool {
-        let mut candidates = vec![first];
-        if fallback {
-            candidates.extend(self.known_peers().into_iter().filter(|p| *p != first));
-        }
-        for peer in candidates {
-            if self.fetch_from(peer, entry).await.is_ok() {
-                return true;
+    async fn fetch_any(self: &Arc<Self>, mut fetch: Fetch) {
+        while let Ok(_permit) = self.blobs.fetching.acquire().await {
+            let Some((peer, hashes)) = fetch.next() else {
+                return;
+            };
+            // A queued entry may have been pruned or filled, and either endpoint
+            // may have lost its replication grant while the previous dial ran.
+            let Some(entry) = self.missing_among(&hashes).into_iter().next() else {
+                continue;
+            };
+            if self.try_source(peer, &entry).await
+                && self.share_payload(&mut fetch, &entry.payload_hash)
+            {
+                return;
             }
         }
-        false
+    }
+
+    /// A concurrent prune can turn attach into a duplicate without storing the
+    /// bytes. Keep the remaining sources until every waiter can use a real copy.
+    fn share_payload(self: &Arc<Self>, fetch: &mut Fetch, hash: &BlobHash) -> bool {
+        let mut handled = 0;
+        while let Some(entries) = fetch.waiters(handled) {
+            if self.held_len(hash).is_none() {
+                return false;
+            }
+            for entry in self.missing_among(&entries) {
+                if !self.attach_local(&entry) {
+                    return false;
+                }
+            }
+            handled = entries.len();
+        }
+        true
+    }
+
+    async fn try_source(self: &Arc<Self>, peer: NodeId, entry: &StoredEntry) -> bool {
+        if self.attach_local(entry) {
+            return true;
+        }
+        self.download(peer, entry).await.is_ok()
     }
 
     /// Attaches `entry`'s payload from the local copy another stored entry holds (R-56's
@@ -288,7 +364,7 @@ impl<S: Store + 'static> Inner<S> {
 
     /// Attaches `bytes` as `entry`'s payload; on success the log's actor re-evaluates.
     fn attach_and_notify(self: &Arc<Self>, entry: &StoredEntry, bytes: Vec<u8>) -> bool {
-        let attached = self.attach_fetched(entry, bytes).is_ok();
+        let attached = self.attach_fetched(entry, bytes, None).is_ok();
         if attached {
             self.notify_log(entry.log_id);
         }
@@ -314,24 +390,62 @@ impl<S: Store + 'static> Inner<S> {
             .acquire()
             .await
             .map_err(|_| "stopped".to_owned())?;
-        let link = self
-            .carrier
-            .dial_stream(&self.addr(peer), BLOB_ALPN)
-            .await
-            .map_err(|_| "unreachable".to_owned())?;
-        let bytes = request(link.stream, entry).await?;
-        self.attach_fetched(entry, bytes)
-            .map_err(|e| e.to_string())?;
-        self.heard(peer);
+        self.download(peer, entry).await
+    }
+
+    async fn download(self: &Arc<Self>, peer: NodeId, entry: &StoredEntry) -> Result<(), String> {
+        let mut view = self.membership.subscribe();
+        let target = self.addr(peer);
+        let denial = Closure::PEER_NOT_ALLOWED.reason;
+        let StreamLink { control, stream } = tokio::select! {
+            biased;
+            _ = view.wait_for(|members| !self.can_replicate(members, &peer)) => {
+                return Err(denial.to_owned());
+            }
+            dial = tokio::time::timeout(frame_timeout(), self.carrier.dial_stream(&target, BLOB_ALPN)) => {
+                dial.map_err(|_| "timeout".to_owned())?.map_err(|_| "unreachable".to_owned())?
+            }
+        };
+        let mut response = Err(denial.to_owned());
+        self.while_replicating(peer, control.as_ref(), async {
+            response = request(stream, entry).await;
+        })
+        .await;
+        self.attach_fetched(entry, response?, Some(peer))?;
+        let members = view.borrow();
+        if self.can_replicate(&members, &peer) {
+            self.heard(peer);
+        }
+        drop(members);
         self.notify_log(entry.log_id);
         Ok(())
     }
 
-    fn attach_fetched(&self, entry: &StoredEntry, bytes: Vec<u8>) -> Result<(), NodeError> {
-        let judge = self.judge();
-        let log = AgentLog::new(entry.log_id, &judge);
-        self.store
-            .write(|txn| blob::attach(&log, txn, entry, bytes))?;
+    fn attach_fetched(
+        &self,
+        entry: &StoredEntry,
+        bytes: Vec<u8>,
+        peer: Option<NodeId>,
+    ) -> Result<(), String> {
+        let view = self.membership.subscribe();
+        // A writer can have waited on the database after the last frame. Check
+        // inside the transaction and use this same view for claim validation.
+        let accepted = self
+            .store
+            .write(|txn| -> Result<bool, LogError> {
+                let members = view.borrow();
+                if peer.is_some_and(|id| !self.can_replicate(&members, &id)) {
+                    return Ok(false);
+                }
+                let judge = MembershipJudge::new(&members, None);
+                let log = AgentLog::new(entry.log_id, &judge);
+                blob::attach(&log, txn, entry, bytes)?;
+                Ok(true)
+            })
+            .map_err(|error| NodeError::from(error).to_string())?;
+        if !accepted {
+            return Err(Closure::PEER_NOT_ALLOWED.reason.to_owned());
+        }
         Ok(())
     }
 
@@ -346,18 +460,24 @@ impl<S: Store + 'static> Inner<S> {
                 code: code::BAD_REQUEST.into(),
             };
         };
-        let len = self.store.read(|txn| {
-            if txn.payload_refs(&hash)? == 0 {
-                return Ok(None);
-            }
-            txn.blob_len(&hash)
-        });
-        match len {
-            Ok(Some(len)) => BlobMessage::Blob { hash, len },
-            _ => BlobMessage::Error {
+        match self.held_len(&hash) {
+            Some(len) => BlobMessage::Blob { hash, len },
+            None => BlobMessage::Error {
                 code: code::NOT_FOUND.into(),
             },
         }
+    }
+
+    fn held_len(&self, hash: &BlobHash) -> Option<u64> {
+        self.store
+            .read(|txn| {
+                if txn.payload_refs(hash)? == 0 {
+                    return Ok(None);
+                }
+                txn.blob_len(hash)
+            })
+            .ok()
+            .flatten()
     }
 
     /// Recheck the reference in each read transaction. Pruning after the header closes the
@@ -476,14 +596,43 @@ mod tests {
     fn an_entry_sharing_a_hash_in_flight_waits_on_that_fetch() {
         let blobs = Blobs::new();
         let (first, second, other) = (entry(1, 7), entry(2, 7), entry(3, 8));
-        assert!(blobs.claim(&first));
-        assert!(!blobs.claim(&second));
-        assert!(!blobs.claim(&second));
-        assert!(blobs.claim(&other));
-        assert_eq!(blobs.release(&first.payload_hash), vec![second.clone()]);
+        let peer = NodeId::from_bytes([1; 32]);
+        let mut fetch = blobs.claim(&first, [peer]).expect("first worker");
+        assert!(blobs.claim(&second, [peer]).is_none());
+        assert!(blobs.claim(&second, [peer]).is_none());
+        assert!(blobs.claim(&other, [peer]).is_some());
+        assert_eq!(
+            fetch.waiters(1),
+            Some(vec![first.entry_hash, second.entry_hash])
+        );
+        assert_eq!(fetch.waiters(2), None);
         // Once released, the next entry with that hash starts a fetch of its own.
-        assert!(blobs.claim(&second));
-        assert_eq!(blobs.release(&second.payload_hash), Vec::new());
+        let mut next = blobs.claim(&second, [peer]).expect("new worker");
+        assert_eq!(next.waiters(0), Some(vec![second.entry_hash]));
+        assert_eq!(next.waiters(1), None);
+    }
+
+    #[test]
+    fn a_failed_fetch_tries_each_overlapping_source_once_and_releases_its_claim() {
+        let blobs = Blobs::new();
+        let item = entry(1, 7);
+        let [p, a, b] = [1, 2, 3].map(|n| NodeId::from_bytes([n; 32]));
+        let mut fetch = blobs.claim(&item, [p]).expect("sweep");
+        assert_eq!(fetch.next(), Some((p, vec![item.entry_hash])));
+        assert!(blobs.claim(&item, [p, a, b]).is_none());
+        assert!(blobs.claim(&item, [a]).is_none());
+        assert_eq!(fetch.next(), Some((a, vec![item.entry_hash])));
+        assert_eq!(fetch.next(), Some((b, vec![item.entry_hash])));
+        assert_eq!(fetch.next(), None);
+
+        let later = blobs.claim(&item, [p]).expect("retry after exhaustion");
+        drop(fetch);
+        assert!(blobs.claim(&item, [a]).is_none());
+        drop(later);
+        assert!(
+            blobs.claim(&item, [a]).is_some(),
+            "retry after cancellation"
+        );
     }
 
     #[tokio::test(start_paused = true)]

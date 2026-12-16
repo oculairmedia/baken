@@ -343,7 +343,7 @@ impl<S: Store + 'static> Inner<S> {
         }
     }
 
-    fn can_replicate(&self, members: &MembershipView, peer: &NodeId) -> bool {
+    pub(crate) fn can_replicate(&self, members: &MembershipView, peer: &NodeId) -> bool {
         members.has_capability(peer, Capability::NODE_REPLICATE)
             && members.has_capability(&self.id, Capability::NODE_REPLICATE)
     }
