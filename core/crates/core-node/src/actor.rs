@@ -1128,10 +1128,10 @@ impl<S: Store + 'static> Actor<S> {
             sender: from,
             ts_ms: self.inner.clock.wall_ms(),
         };
-        if let Ok(entries) = self
-            .pending_fences
-            .record(self.inner.store.as_ref(), &context, report)
-        {
+        let inner = &self.inner;
+        if let Ok(entries) = self.pending_fences.record_with(&context, report, |run| {
+            inner.write_as_executor(|txn| run(txn))
+        }) {
             self.inner.publish(self.log_id, &entries);
         }
     }

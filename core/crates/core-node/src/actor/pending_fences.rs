@@ -6,7 +6,7 @@ use core_log::{AgentLog, ClaimJudge, SignedEntry};
 use core_placement::fenced::{FencedAssessment, FencedReport, assess};
 use core_proto::crypto::NodeKey;
 use core_proto::{Epoch, NodeId};
-use core_store::{EntryHash, Store, StoreError};
+use core_store::{EntryHash, Store, StoreError, Txn};
 use tokio::time::Instant;
 
 use super::fenced_projection::{Failure, recording_update};
@@ -34,6 +34,53 @@ pub(super) struct Recording<'a, J: ClaimJudge> {
     pub(super) ts_ms: u64,
 }
 
+type Transaction<'a> = dyn Fn(&mut dyn Txn) -> Result<Vec<SignedEntry>, Failure> + 'a;
+
+fn recording<J: ClaimJudge>(
+    txn: &mut dyn Txn,
+    context: &Recording<'_, J>,
+    report: FencedReport,
+) -> Result<Vec<SignedEntry>, Failure> {
+    let Recording {
+        log,
+        key,
+        sender,
+        ts_ms,
+    } = *context;
+    let analysis = log.analyze(txn)?;
+    if analysis
+        .canonical
+        .is_none_or(|epoch| epoch.claimant != key.node_id())
+    {
+        return Ok(Vec::new());
+    }
+    if let Some(head) = txn.entry(&report.head.hash)?
+        && (head.epoch, head.seq, head.log_id) != (report.epoch, report.head.seq, report.log_id)
+    {
+        return Ok(Vec::new());
+    }
+    match assess(&report, &sender, &analysis, txn)? {
+        FencedAssessment::NeedEntries { .. } => {
+            return Err(Failure::Missing(report.head.hash));
+        }
+        FencedAssessment::Divergent { .. } => {}
+        _ => return Ok(Vec::new()),
+    }
+    let mut entries = Vec::new();
+    // A report also covers already-recorded divergences of this
+    // epoch whose tails may have grown (log-v1 section 8.4).
+    for divergence in analysis
+        .divergences
+        .iter()
+        .filter(|d| d.inputs.stranded_epoch == report.epoch)
+    {
+        if let Some(projection) = recording_update(txn, &analysis.line, divergence)? {
+            entries.push(log.record_divergence(txn, key, divergence, &projection, ts_ms)?);
+        }
+    }
+    Ok(entries)
+}
+
 impl PendingFences {
     /// Reassess against the same snapshot that will receive the signed entries. A
     /// delayed input rolls back the transaction, including any earlier sibling.
@@ -43,56 +90,21 @@ impl PendingFences {
         context: &Recording<'_, J>,
         report: FencedReport,
     ) -> Result<Vec<SignedEntry>, Failure> {
-        let Recording {
-            log,
-            key,
-            sender,
-            ts_ms,
-        } = *context;
-        if sender != report.epoch.claimant || report.log_id != log.log_id() {
+        self.record_with(context, report, |run| store.write(|txn| run(txn)))
+    }
+
+    /// `commit` runs the recording as one transaction. The actor passes its
+    /// execute-checked writer, so a revoked node signs nothing.
+    pub(super) fn record_with<J: ClaimJudge>(
+        &mut self,
+        context: &Recording<'_, J>,
+        report: FencedReport,
+        commit: impl FnOnce(&Transaction<'_>) -> Result<Vec<SignedEntry>, Failure>,
+    ) -> Result<Vec<SignedEntry>, Failure> {
+        if context.sender != report.epoch.claimant || report.log_id != context.log.log_id() {
             return Ok(Vec::new());
         }
-        let result = store.write(|txn| {
-            let analysis = log.analyze(txn)?;
-            if analysis
-                .canonical
-                .is_none_or(|epoch| epoch.claimant != key.node_id())
-            {
-                return Ok(Vec::new());
-            }
-            if let Some(head) = txn.entry(&report.head.hash)?
-                && (head.epoch, head.seq, head.log_id)
-                    != (report.epoch, report.head.seq, report.log_id)
-            {
-                return Ok(Vec::new());
-            }
-            match assess(&report, &sender, &analysis, txn)? {
-                FencedAssessment::NeedEntries { .. } => {
-                    return Err(Failure::Missing(report.head.hash));
-                }
-                FencedAssessment::Divergent { .. } => {}
-                _ => return Ok(Vec::new()),
-            }
-            let mut entries = Vec::new();
-            // A report also covers already-recorded divergences of this
-            // epoch whose tails may have grown (log-v1 section 8.4).
-            for divergence in analysis
-                .divergences
-                .iter()
-                .filter(|d| d.inputs.stranded_epoch == report.epoch)
-            {
-                if let Some(projection) = recording_update(txn, &analysis.line, divergence)? {
-                    entries.push(log.record_divergence(
-                        txn,
-                        key,
-                        divergence,
-                        &projection,
-                        ts_ms,
-                    )?);
-                }
-            }
-            Ok(entries)
-        });
+        let result = commit(&|txn: &mut dyn Txn| recording(txn, context, report));
         self.settle(report, result)
     }
 

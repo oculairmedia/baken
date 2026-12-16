@@ -22,7 +22,8 @@ pub(super) fn claim<S: Store + 'static>(
     let judge = inner.judge();
     let log = AgentLog::new(log_id, &judge);
     let ts = inner.clock.wall_ms();
-    let entry = inner.store.write(|txn| {
+    // The marker commits with the claim, inside the execute-checked transaction.
+    let entry = inner.write_as_executor(|txn| {
         let (entry, _) = log.claim(txn, &inner.key, open, parent, ts)?;
         txn.kv_put(PENDING, log_id.as_bytes(), entry.hash().as_bytes())?;
         Ok::<_, NodeError>(entry)
