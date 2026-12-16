@@ -424,14 +424,43 @@ mod transcript_property {
     }
 }
 
+fn divergence_position(seq: u8) -> core_log::Pos {
+    core_log::Pos {
+        seq: u64::from(seq),
+        hash: core_store::EntryHash::from_bytes([seq; 32]),
+    }
+}
+
+fn divergence_inputs() -> core_log::DivergenceInputs {
+    use core_proto::{AgentId, Epoch, NodeId};
+    use core_store::EntryHash;
+    let agent = "agent-a";
+    let epoch = |n, b| Epoch {
+        n,
+        claimant: NodeId::from_bytes([b; 32]),
+    };
+    core_log::DivergenceInputs {
+        log_id: core_log::hashes::log_id(&AgentId::new(agent)),
+        agent_id: AgentId::new(agent),
+        fork_epoch: epoch(1, 1),
+        fork: divergence_position(4),
+        competing: [
+            EntryHash::from_bytes([3; 32]),
+            EntryHash::from_bytes([4; 32]),
+        ],
+        stranded_epoch: epoch(1, 1),
+        winning_epoch: epoch(2, 2),
+        equivocation: false,
+    }
+}
+
 #[test]
 fn diff_lines_names_touched_conversations_branches_and_uncertain_actions() {
     use core_log::payload::ActionState;
-    use core_log::{DivergenceInputs, Pos};
-    use core_proto::{AgentId, ConversationId, Epoch, NodeId};
-    use core_store::EntryHash;
+    use core_proto::ConversationId;
 
-    let agent = "agent-a";
+    let inputs = divergence_inputs();
+    let agent = inputs.agent_id.as_str();
     let dir = ConversationKey::Default {
         agent: agent.into(),
     }
@@ -442,10 +471,7 @@ fn diff_lines_names_touched_conversations_branches_and_uncertain_actions() {
         b"{\"type\":\"message\",\"message\":{\"id\":\"ui-msg-1\"}}\n".to_vec(),
         false,
     )];
-    let pos = |seq| Pos {
-        seq,
-        hash: EntryHash::from_bytes([u8::try_from(seq).unwrap_or(0); 32]),
-    };
+    let pos = divergence_position;
     let tail = vec![
         (
             pos(5),
@@ -475,23 +501,6 @@ fn diff_lines_names_touched_conversations_branches_and_uncertain_actions() {
             },
         ),
     ];
-    let epoch = |n, b| Epoch {
-        n,
-        claimant: NodeId::from_bytes([b; 32]),
-    };
-    let inputs = DivergenceInputs {
-        log_id: core_log::hashes::log_id(&AgentId::new(agent)),
-        agent_id: AgentId::new(agent),
-        fork_epoch: epoch(1, 1),
-        fork: pos(4),
-        competing: [
-            EntryHash::from_bytes([3; 32]),
-            EntryHash::from_bytes([4; 32]),
-        ],
-        stranded_epoch: epoch(1, 1),
-        winning_epoch: epoch(2, 2),
-        equivocation: false,
-    };
     let projection = core_projection::diff_lines(&inputs, &canonical, &tail, false);
     assert_eq!(projection.conversations.len(), 1);
     assert_eq!(
@@ -511,4 +520,74 @@ fn diff_lines_names_touched_conversations_branches_and_uncertain_actions() {
             .starts_with("refs/heads/divergence/1-")
     );
     assert_eq!(projection.uncertain.len(), 1);
+}
+
+#[test]
+fn default_feed_and_transcript_have_one_fork_at_the_shared_message() {
+    let key = ConversationKey::Default {
+        agent: "agent-child".into(),
+    };
+    assert_feed_origin(&key, &key.dir_name());
+}
+
+#[test]
+fn named_feed_keeps_the_subagent_owner_from_the_fork() {
+    use base64::Engine as _;
+    let key = ConversationKey::Conversation {
+        id: "local-conv-73".into(),
+    };
+    assert_feed_origin(&key, &key.dir_name());
+    // P-3 permits padding. A feed has no path to tell it which spelling was used.
+    let padded = base64::engine::general_purpose::URL_SAFE.encode("conversation:local-conv-73");
+    assert_ne!(padded, key.dir_name());
+    assert_feed_origin(&key, &padded);
+}
+
+fn assert_feed_origin(key: &ConversationKey, dir: &str) {
+    use core_proto::ConversationId;
+    let inputs = divergence_inputs();
+    let id = ConversationId::new(key.conversation_id());
+    let path = format!("conversations/{dir}/messages.jsonl");
+    let shared = b"{\"type\":\"message\",\"message\":{\"id\":\"common\"}}\n";
+    let mut canonical = vec![Payload::file_put(&path, shared.to_vec(), false)];
+    if matches!(key, ConversationKey::Conversation { .. }) {
+        canonical.push(Payload::file_put(
+            &format!("conversations/{dir}/conversation.json"),
+            br#"{"agent_id":"agent-child"}"#.to_vec(),
+            false,
+        ));
+    }
+    let feed = Payload::FeedAppend {
+        conversation_id: id.clone(),
+        feed_seq: 1,
+        turn: "turn-1".into(),
+        entry_kind: "turn_closed".into(),
+        entry: b"{}".to_vec(),
+        replaces_feed_seq: None,
+    };
+    let append = Payload::FileAppend {
+        path,
+        offset: shared.len() as u64,
+        bytes: b"{\"type\":\"message\",\"id\":\"stranded\"}\n".to_vec(),
+    };
+    let pos = divergence_position;
+    for tail in [
+        vec![(pos(5), feed.clone())],
+        vec![(pos(5), feed.clone()), (pos(6), append.clone())],
+        vec![(pos(5), append), (pos(6), feed)],
+    ] {
+        let projection = core_projection::diff_lines(&inputs, &canonical, &tail, false);
+        let payload = inputs.to_payload(tail.last().expect("tail").0, &projection);
+        let [fork] = payload.conversations.as_slice() else {
+            panic!("expected one conversation at the fork");
+        };
+        assert_eq!(fork.conversation_id, id);
+        assert_eq!(fork.agent_id.as_str(), "agent-child");
+        assert_eq!(fork.last_common_message_id.as_deref(), Some("common"));
+        assert_eq!(fork.catalog_node_id, inputs.catalog_node_id(&id));
+        assert_eq!(
+            fork.branch_conversation_id,
+            inputs.branch_conversation_id(&id)
+        );
+    }
 }

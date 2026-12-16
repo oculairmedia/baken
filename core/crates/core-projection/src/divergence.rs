@@ -25,12 +25,7 @@ pub fn diff_lines(
     tail: &[(Pos, Payload)],
     from_revoked: bool,
 ) -> DivergenceProjection {
-    let mut common = StateFold::new();
-    for payload in canonical {
-        // A canonical line that does not fold cannot have been materialized; skip the bad entry.
-        let _ = common.apply(payload);
-    }
-    let mut touched: BTreeMap<String, TouchedConversation> = BTreeMap::new();
+    let mut touched = BTreeSet::new();
     let mut branches: BTreeSet<RefEntry> = BTreeSet::new();
     let mut started: BTreeMap<String, Action> = BTreeMap::new();
     for (pos, payload) in tail {
@@ -41,27 +36,13 @@ pub fn diff_lines(
                 if let Some(dir) = conversation_dir(path)
                     && let Some(key) = conversation_key(dir)
                 {
-                    touched
-                        .entry(dir.to_owned())
-                        .or_insert_with(|| touched_conversation(&common, dir, &key, inputs));
+                    touched.insert(key.conversation_id());
                 }
             }
             Payload::FeedAppend {
                 conversation_id, ..
             } => {
-                let dir = ConversationKey::Conversation {
-                    id: conversation_id.as_str().to_owned(),
-                }
-                .dir_name();
-                touched
-                    .entry(dir.clone())
-                    .or_insert_with(|| TouchedConversation {
-                        conversation_id: conversation_id.clone(),
-                        last_common_message_id: last_message_id(
-                            common.file(&format!("conversations/{dir}/{TRANSCRIPT}")),
-                        ),
-                        owner: inputs.agent_id.clone(),
-                    });
+                touched.insert(conversation_id.as_str().to_owned());
             }
             Payload::GitRef {
                 repo,
@@ -101,14 +82,58 @@ pub fn diff_lines(
             _ => {}
         }
     }
-    let mut conversations: Vec<TouchedConversation> = touched.into_values().collect();
-    conversations.sort_by(|a, b| a.conversation_id.as_str().cmp(b.conversation_id.as_str()));
     DivergenceProjection {
-        conversations,
+        conversations: fork_conversations(inputs, canonical, &touched),
         memfs_branches: branches.into_iter().collect(),
         uncertain: started.into_values().collect(),
         from_revoked,
     }
+}
+
+/// File and feed changes share one logical id. Only the signed prefix can
+/// supply the transcript, directory spelling and owner at the fork.
+fn fork_conversations(
+    inputs: &DivergenceInputs,
+    canonical: &[Payload],
+    touched: &BTreeSet<String>,
+) -> Vec<TouchedConversation> {
+    if touched.is_empty() {
+        return Vec::new();
+    }
+    let mut common = StateFold::new();
+    let mut dirs = BTreeMap::new();
+    for payload in canonical {
+        // A canonical line that does not fold cannot have been materialized; skip the bad entry.
+        let _ = common.apply(payload);
+        if let Payload::FilePut { path, .. } | Payload::FileAppend { path, .. } = payload
+            && let Some(dir) = conversation_dir(path)
+            && let Some(key) = conversation_key(dir)
+            && let Some(id) = touched.get(&key.conversation_id())
+        {
+            dirs.insert(id.as_str(), (dir, key));
+        }
+    }
+    touched
+        .iter()
+        .map(|id| {
+            if let Some((dir, key)) = dirs.get(id.as_str()) {
+                return touched_conversation(&common, dir, key, inputs);
+            }
+            // A conversation first seen on the stranded side has no shared messages.
+            let owner = id
+                .strip_prefix("default:")
+                .filter(|agent| !agent.is_empty())
+                .map_or_else(
+                    || inputs.agent_id.clone(),
+                    |agent| AgentId::new(agent.to_owned()),
+                );
+            TouchedConversation {
+                conversation_id: ConversationId::new(id.clone()),
+                last_common_message_id: None,
+                owner,
+            }
+        })
+        .collect()
 }
 
 fn touched_conversation(
