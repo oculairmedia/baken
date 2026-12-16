@@ -1,7 +1,7 @@
 package com.letta.mobile.data.home.greeting
 
 /** At most this many agents are offered to the greeting's lineup; the stage shows as many as fit. */
-const val GREETING_CAST_LIMIT: Int = 12
+const val GREETING_CAST_LIMIT: Int = 36
 
 /**
  * How many of an agent's runs have ended so far, well ([ok]) and not ([notOk]: failed or cancelled).
