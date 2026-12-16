@@ -36,13 +36,7 @@ pub(super) fn nodes(
             PayloadState::Pruned => return Err(invalid()),
             PayloadState::Stored => {}
         }
-        let bytes = txn.blob(&entry.payload_hash)?.ok_or_else(invalid)?;
-        if entry.payload_len != bytes.len() as u64 || entry.payload_hash != payload_hash(&bytes) {
-            return Err(invalid());
-        }
-        let Ok(Payload::Divergence(data)) = Payload::decode(entry.kind, &bytes) else {
-            return Err(invalid());
-        };
+        let data = recording(txn, entry)?;
         let inputs = inputs(placement, line, entry, &data)?;
         let claimant = signed.header().epoch.claimant.to_hex();
         let detected = i64::try_from(signed.header().ts_ms).map_err(|_| invalid())?;
@@ -52,6 +46,17 @@ pub(super) fn nodes(
         }
     }
     Ok(nodes.into_values().collect())
+}
+
+fn recording(txn: &dyn Txn, entry: &StoredEntry) -> Result<Box<DivergencePayload>, NodeError> {
+    let bytes = txn.blob(&entry.payload_hash)?.ok_or_else(invalid)?;
+    if entry.payload_len != bytes.len() as u64 || entry.payload_hash != payload_hash(&bytes) {
+        return Err(invalid());
+    }
+    let Ok(Payload::Divergence(data)) = Payload::decode(entry.kind, &bytes) else {
+        return Err(invalid());
+    };
+    Ok(data)
 }
 
 fn invalid() -> NodeError {
@@ -68,13 +73,7 @@ fn inputs(
     let Some([common, winner, ..]) = line.get(fork..) else {
         return Err(invalid());
     };
-    if data.agent_id != placement.agent_id
-        || common.entry_hash != data.fork.hash
-        || common.epoch != data.fork_epoch
-        || winner.epoch != data.winning_epoch
-        || winner.seq >= entry.seq
-        || !data.competing.contains(&winner.entry_hash)
-    {
+    if data.agent_id != placement.agent_id || !matches_fork(data, common, winner, entry) {
         return Err(invalid());
     }
     let inputs = DivergenceInputs {
@@ -93,16 +92,31 @@ fn inputs(
     Ok(inputs)
 }
 
+fn matches_fork(
+    data: &DivergencePayload,
+    common: &StoredEntry,
+    winner: &StoredEntry,
+    recording: &StoredEntry,
+) -> bool {
+    let same_prefix = (common.entry_hash, common.epoch) == (data.fork.hash, data.fork_epoch);
+    let won_before_recording = winner.epoch == data.winning_epoch && winner.seq < recording.seq;
+    same_prefix && won_before_recording && data.competing.contains(&winner.entry_hash)
+}
+
 fn branch(
     inputs: &DivergenceInputs,
     touch: &core_log::payload::DivergentConversation,
     detected: (i64, &str),
 ) -> Result<NewNode, NodeError> {
     let parent = &touch.conversation_id;
-    if parent.as_str().trim().is_empty()
-        || touch.agent_id.as_str().trim().is_empty()
-        || touch.catalog_node_id != inputs.catalog_node_id(parent)
-        || touch.branch_conversation_id != inputs.branch_conversation_id(parent)
+    let missing_owner =
+        parent.as_str().trim().is_empty() || touch.agent_id.as_str().trim().is_empty();
+    let expected = (
+        inputs.catalog_node_id(parent),
+        inputs.branch_conversation_id(parent),
+    );
+    if missing_owner
+        || (touch.catalog_node_id, &touch.branch_conversation_id) != (expected.0, &expected.1)
     {
         return Err(invalid());
     }
@@ -122,6 +136,44 @@ mod tests {
     use core_log::{DivergenceInputs, DivergenceProjection, Pos, TouchedConversation};
     use core_proto::{AgentId, ConversationId, Epoch, NodeId};
     use core_store::EntryHash;
+
+    fn genesis(tree: AgentId) -> core_log::EpochOpen {
+        core_log::EpochOpen {
+            agent_id: Some(tree),
+            reason: core_log::Reason::Genesis,
+            prior_epoch: None,
+            votes: vec![],
+            store_format: 1,
+            runtime_parity: None,
+            prior_head_seen: None,
+            uncertain: vec![],
+        }
+    }
+
+    fn check_correction(
+        nodes: &[super::NewNode],
+        parent: &ConversationId,
+        inputs: &DivergenceInputs,
+    ) {
+        let [node] = nodes else {
+            panic!("expected one child")
+        };
+        assert_eq!(
+            node.id,
+            core_log::hashes::uuid_text(&inputs.catalog_node_id(parent))
+        );
+        assert_eq!(node.agent_id, "subagent");
+        assert_eq!(node.parent_id.as_deref(), Some(parent.as_str()));
+        assert_eq!(node.created_at_ms, 10);
+        assert_eq!(
+            node.fork_point
+                .as_ref()
+                .expect("fork")
+                .last_shared_message_id
+                .as_deref(),
+            Some("common")
+        );
+    }
 
     fn transcript_and_feed(
         key: &core_projection::layout::ConversationKey,
@@ -154,16 +206,7 @@ mod tests {
         let log = AgentLog::for_agent(&tree, &StructuralJudge);
         let source = NodeKey::from_seed(&[1; 32]);
         let holder = NodeKey::from_seed(&[2; 32]);
-        let open = EpochOpen {
-            agent_id: Some(tree.clone()),
-            reason: Reason::Genesis,
-            prior_epoch: None,
-            votes: vec![],
-            store_format: 1,
-            runtime_parity: None,
-            prior_head_seen: None,
-            uncertain: vec![],
-        };
+        let open = genesis(tree.clone());
         let key = ConversationKey::Default {
             agent: "subagent".into(),
         };
@@ -205,24 +248,7 @@ mod tests {
             txn.set_payload_state(&latest.hash(), PayloadState::Stored)?;
             let mut line = log.canonical_line(txn)?;
             let nodes = super::nodes(txn, &record, &line)?;
-            let [node] = nodes.as_slice() else {
-                panic!("expected one child")
-            };
-            assert_eq!(
-                node.id,
-                core_log::hashes::uuid_text(&divergence.inputs.catalog_node_id(&parent))
-            );
-            assert_eq!(node.agent_id, "subagent");
-            assert_eq!(node.parent_id.as_deref(), Some(parent.as_str()));
-            assert_eq!(node.created_at_ms, 10);
-            assert_eq!(
-                node.fork_point
-                    .as_ref()
-                    .expect("fork")
-                    .last_shared_message_id
-                    .as_deref(),
-                Some("common")
-            );
+            check_correction(&nodes, &parent, &divergence.inputs);
 
             // A newer correction cannot hide a damaged earlier signature.
             line.iter_mut()

@@ -275,36 +275,45 @@ impl<S: Store + 'static> Inner<S> {
         Ok(())
     }
 
+    fn placement_tip(
+        &self,
+        writer: Writer,
+    ) -> Result<Option<core_store::EntryHash>, core_store::StoreError> {
+        // Only indexed reads under the Automerge document lock. The signed
+        // canonical line is verified outside that lock before publication.
+        self.store.read(|txn| -> Result<_, core_store::StoreError> {
+            let Some(row) = txn.placement(&writer.log_id)? else {
+                return Ok(None);
+            };
+            let active = row.state == core_store::PlacementState::Active;
+            let ours = row.epoch == writer.epoch && row.holder() == self.id;
+            if !active || !ours {
+                return Ok(None);
+            }
+            if txn.max_n_seen(&writer.log_id)? != Some(writer.epoch.n) {
+                return Ok(None);
+            }
+            Ok(txn
+                .segment(&writer.log_id, &writer.epoch)?
+                .map(|s| s.head_hash))
+        })
+    }
+
     fn authorized_tip(
         &self,
         writer: Writer,
         url: DocUrl,
     ) -> Result<core_store::EntryHash, CatalogError> {
-        // Only indexed reads under the Automerge document lock. The signed
-        // canonical line is verified outside that lock before publication.
-        let tip = self
-            .store
-            .read(|txn| -> Result<_, core_store::StoreError> {
-                let Some(row) = txn.placement(&writer.log_id)? else {
-                    return Ok(None);
-                };
-                if row.epoch != writer.epoch
-                    || row.holder() != self.id
-                    || row.state != core_store::PlacementState::Active
-                    || txn.max_n_seen(&writer.log_id)? != Some(writer.epoch.n)
-                {
-                    return Ok(None);
-                }
-                Ok(txn
-                    .segment(&writer.log_id, &writer.epoch)?
-                    .map(|s| s.head_hash))
-            })?;
+        let tip = self.placement_tip(writer)?;
         let view = self.membership.view();
-        if view.catalog_root().map(|root| root.0) != Some(*writer.root.doc_id().as_bytes())
-            || !view.has_capability(&self.id, Capability::NODE_EXECUTE)
-            || !view.has_capability(&self.id, Capability::CATALOG_WRITE)
-            || self.catalog.policy().may(&self.id, &url.doc_id()) != Access::Write
-        {
+        let correct_root =
+            view.catalog_root().map(|root| root.0) == Some(*writer.root.doc_id().as_bytes());
+        let grants = view.has_capability(&self.id, Capability::NODE_EXECUTE)
+            && view.has_capability(&self.id, Capability::CATALOG_WRITE);
+        if !correct_root || !grants {
+            return Err(CatalogError::NotPermitted(url.to_string()));
+        }
+        if self.catalog.policy().may(&self.id, &url.doc_id()) != Access::Write {
             return Err(CatalogError::NotPermitted(url.to_string()));
         }
         tip.ok_or_else(|| CatalogError::NotPermitted(url.to_string()))
@@ -313,16 +322,37 @@ impl<S: Store + 'static> Inner<S> {
     /// Check the document actually opened after sync. Do not guess a winner
     /// for a conflict on an immutable header field.
     fn check_header(&self, class: DocClass, root: &serde_json::Value) -> Result<(), CatalogError> {
-        if root["schema"].as_str() != class.schema_v1()
-            || root["v"]
-                .as_i64()
-                .is_none_or(|v| v > core_catalog::view::KNOWN_MINOR)
+        let live =
+            core_catalog::view::supports_writes(class, root) && root["supersededBy"].is_null();
+        if !live
             || root["constellationId"] != hex::encode(self.membership.constellation().as_bytes())
-            || !root["supersededBy"].is_null()
         {
             return Err(CatalogError::Schema("incompatible catalog document".into()));
         }
         Ok(())
+    }
+
+    fn placement_snapshot(
+        &self,
+        writer: Writer,
+    ) -> Result<(PlacementCopy, Vec<StoredEntry>), NodeError> {
+        let judge = self.judge();
+        let log = AgentLog::new(writer.log_id, &judge);
+        self.store.read(|txn| {
+            let line = log.canonical_line(txn)?;
+            if line.last().map(|e| e.entry_hash) != Some(writer.tip) {
+                return Err(NodeError::Refused("holder tip changed".into()));
+            }
+            let open = line
+                .iter()
+                .find(|e| e.kind == kind::EPOCH_OPEN && e.epoch == writer.epoch)
+                .ok_or_else(|| NodeError::Refused("holder superseded".into()))?;
+            let now = i64::try_from(self.clock.wall_ms()).unwrap_or(i64::MAX);
+            let mut copy = PlacementCopy::of_open(open, &self.id.to_hex(), now)
+                .ok_or_else(|| NodeError::Refused("missing epoch open".into()))?;
+            copy.prev_holder = prior_holder(txn, open);
+            Ok::<_, NodeError>((copy, line))
+        })
     }
 
     /// Reconcile the tree even when the placement copy is already current.
@@ -347,23 +377,7 @@ impl<S: Store + 'static> Inner<S> {
         *attempted = Some(writer);
         self.check_writer(writer, root)?;
         let url = self.agent_doc(writer, &record.agent_id).await?;
-        let judge = self.judge();
-        let log = AgentLog::new(log_id, &judge);
-        let (copy, mut line) = self.store.read(|txn| {
-            let line = log.canonical_line(txn)?;
-            if line.last().map(|e| e.entry_hash) != Some(writer.tip) {
-                return Err(NodeError::Refused("holder tip changed".into()));
-            }
-            let open = line
-                .iter()
-                .find(|e| e.kind == kind::EPOCH_OPEN && e.epoch == record.epoch)
-                .ok_or_else(|| NodeError::Refused("holder superseded".into()))?;
-            let now = i64::try_from(self.clock.wall_ms()).unwrap_or(i64::MAX);
-            let mut copy = PlacementCopy::of_open(open, &self.id.to_hex(), now)
-                .ok_or_else(|| NodeError::Refused("missing epoch open".into()))?;
-            copy.prev_holder = prior_holder(txn, open);
-            Ok::<_, NodeError>((copy, line))
-        })?;
+        let (copy, mut line) = self.placement_snapshot(writer)?;
         let branches = if line.iter().any(|entry| entry.kind == kind::DIVERGENCE) {
             refresh_missing_recordings(self.store.as_ref(), &self.pending_catalog, &mut line)
                 .and_then(|()| {

@@ -33,6 +33,7 @@ pub mod policy;
 pub mod protocol;
 pub mod quarantine;
 pub mod registry;
+mod replay;
 pub mod rollover;
 mod runtime;
 pub mod secrets;
