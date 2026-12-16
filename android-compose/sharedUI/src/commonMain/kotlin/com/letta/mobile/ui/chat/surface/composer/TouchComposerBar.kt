@@ -234,20 +234,8 @@ private fun TouchBarSurface(model: ComposerModel, content: @Composable androidx.
         contentColor = scheme.onSurface,
         tonalElevation = look.elevation,
     ) {
-        val voice = LocalVoiceMode.current
-        val state = voice?.state?.collectAsState()?.value
         Column(Modifier.fillMaxWidth().padding(horizontal = TouchComposerDimens.horizontalPadding)) {
-            if (voice != null && state?.active == true) {
-                val reply = remember(model.uiState.messages) { latestReplyText(model.uiState) }
-                TouchVoiceStrip(voice, state, reply, content)
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = padding.first, bottom = padding.second),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(TouchComposerDimens.itemSpacing),
-                    content = content,
-                )
-            }
+            TouchBarContent(model, padding, content)
         }
     }
 }
@@ -411,3 +399,24 @@ private fun touchSlotExit(): ExitTransition {
 }
 
 private const val EXIT_SCALE = 0.76f
+
+/** The call strip while voice mode runs; otherwise the prompt's own row. */
+@Composable
+private fun TouchBarContent(
+    model: ComposerModel,
+    padding: Pair<Dp, Dp>,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    val voice = LocalVoiceMode.current
+    val state = voice?.state?.collectAsState()?.value
+    if (voice != null && state?.active == true) {
+        val reply = remember(model.uiState.messages) { latestReplyText(model.uiState) }
+        return TouchVoiceStrip(voice, state, reply, content)
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = padding.first, bottom = padding.second),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(TouchComposerDimens.itemSpacing),
+        content = content,
+    )
+}

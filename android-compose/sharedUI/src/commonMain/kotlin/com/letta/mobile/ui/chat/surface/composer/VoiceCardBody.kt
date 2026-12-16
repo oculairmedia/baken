@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -95,14 +96,16 @@ internal fun VoiceCardBody(handle: VoiceModeHandle, state: VoiceModeState, reply
             if (heard.isEmpty()) return Caption(Res.string.voice_status_thinking)
             FollowingText(spokenAnnotated(heard, 0, ink, dim), follow = heard.length)
         }
-        else -> {
-            val heard = words?.value.orEmpty()
-            if (heard.isBlank()) {
-                if (state == VoiceModeState.Hearing) Caption(Res.string.voice_status_hearing)
-                return
-            }
-            FollowingText(spokenAnnotated(heard, heard.length, ink, dim), follow = heard.length)
-        }
+        else -> HeardWords(words?.value.orEmpty(), hearing = state == VoiceModeState.Hearing, ink = ink, dim = dim)
+    }
+}
+
+/** The person's words so far; before any arrive, "Hearing you…" while they speak and nothing otherwise. */
+@Composable
+private fun HeardWords(heard: String, hearing: Boolean, ink: Color, dim: Color) {
+    when {
+        heard.isNotBlank() -> FollowingText(spokenAnnotated(heard, heard.length, ink, dim), follow = heard.length)
+        hearing -> Caption(Res.string.voice_status_hearing)
     }
 }
 
