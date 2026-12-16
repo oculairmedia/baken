@@ -1012,7 +1012,7 @@ internal abstract class ChatSendCoordinatorConversationFixture {
         val sendResults: MutableList<Boolean>,
         var activeChatTurn: Boolean = false,
         val activeChatTurnConversations: MutableSet<String> = mutableSetOf(),
-    ) : IChannelTransport {
+    ) : IChannelTransport, com.letta.mobile.data.transport.api.ActiveTurnSteeringChannelTransport {
         override val state: StateFlow<ChannelTransportState> =
             MutableStateFlow(ChannelTransportState.Connected("server", "session", "device"))
         override val events = MutableSharedFlow<ServerFrame>()
@@ -1023,6 +1023,23 @@ internal abstract class ChatSendCoordinatorConversationFixture {
             get() = activeChatTurn || activeChatTurnConversations.isNotEmpty()
         val sentTexts = mutableListOf<String>()
         val sentConversationIds = mutableListOf<String>()
+        var steeringOutcome: com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome =
+            com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome.Accepted
+        var steeringStarted: CompletableDeferred<Unit>? = null
+        var steeringRelease: CompletableDeferred<Unit>? = null
+        val steered = mutableListOf<SteeredInput>()
+        data class SteeredInput(val conversationId: String, val text: String, val otid: String)
+        override suspend fun steerActiveTurn(
+            agentId: String,
+            conversationId: String,
+            text: String,
+            otid: String,
+        ): com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome {
+            steered += SteeredInput(conversationId, text, otid)
+            steeringStarted?.complete(Unit)
+            steeringRelease?.await()
+            return steeringOutcome
+        }
         override suspend fun connect(baseShimUrl: String, token: String, deviceId: String, clientVersion: String) = Unit
         override fun send(
             agentId: String,

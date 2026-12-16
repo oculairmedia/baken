@@ -17,6 +17,8 @@ import com.letta.mobile.data.repository.api.SubagentParentScope
 import com.letta.mobile.data.repository.shouldUseIrohTransport
 import com.letta.mobile.data.transport.ServerFrame
 import com.letta.mobile.data.transport.TransportFrameEvent
+import com.letta.mobile.data.transport.api.ActiveTurnSteeringChannelTransport
+import com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome
 import com.letta.mobile.data.transport.api.FrameCollectorOverflowAwareChannelTransport
 import com.letta.mobile.data.transport.api.FrameCollectorOverflowIncident
 import com.letta.mobile.data.transport.api.IChannelTransport
@@ -129,7 +131,7 @@ class IrohChannelTransport(
     private val directDialer: DirectAppServerDialer? = null,
 ) : IChannelTransport, RedialAwareChannelTransport, LivenessProbingChannelTransport,
     FrameCollectorOverflowAwareChannelTransport, SubagentScopeAwareChannelTransport,
-    CronControlTransport {
+    ActiveTurnSteeringChannelTransport, CronControlTransport {
     /**
      * Owned lifecycle, cancelled by [close]. It is NOT attached as a child of [scope]'s job (an
      * idle, never-completing child would hold the caller's structured join open, e.g. runTest);
@@ -548,18 +550,45 @@ class IrohChannelTransport(
             "textLength" attr text.length,
             "state" attr state.value::class.simpleName,
         )
-        return turnDispatcher.submit(
-            IrohTurnSubmission(
-                agentId = agentId,
-                conversationId = conversationId,
-                input = TurnInput.UserMessage(
-                    localMessageId = otid ?: IrohTransportSupport.frameId("local"),
-                    text = text,
-                    contentPartsJson = contentParts?.toString(),
-                ),
-            ),
-        )
+        return turnDispatcher.submit(turnSubmission(agentId, conversationId, text, otid, contentParts))
     }
+
+    /** Delivers plain text to an already-owned local turn without replacing its identity. */
+    override suspend fun steerActiveTurn(
+        agentId: String,
+        conversationId: String,
+        text: String,
+        otid: String,
+    ): ActiveTurnSteeringOutcome = when (val outcome = turnDispatcher.steerActiveTurn(
+        turnSubmission(agentId, conversationId, text, otid, contentParts = null),
+    )) {
+        IrohTurnSteeringOutcome.Accepted -> ActiveTurnSteeringOutcome.Accepted
+        is IrohTurnSteeringOutcome.Unacknowledged -> ActiveTurnSteeringOutcome.Unknown(outcome.reason)
+        is IrohTurnSteeringOutcome.ReadyFailed -> ActiveTurnSteeringOutcome.Unknown(outcome.reason)
+        is IrohTurnSteeringOutcome.Rejected,
+        is IrohTurnSteeringOutcome.NotActive,
+        IrohTurnSteeringOutcome.EngineUnavailable,
+        IrohTurnSteeringOutcome.WrongAgent,
+        IrohTurnSteeringOutcome.UnsupportedAttachment,
+        IrohTurnSteeringOutcome.Cancelling,
+        -> ActiveTurnSteeringOutcome.Rejected
+    }
+
+    private fun turnSubmission(
+        agentId: String,
+        conversationId: String,
+        text: String,
+        otid: String?,
+        contentParts: JsonArray?,
+    ) = IrohTurnSubmission(
+        agentId = agentId,
+        conversationId = conversationId,
+        input = TurnInput.UserMessage(
+            localMessageId = otid ?: IrohTransportSupport.frameId("local"),
+            text = text,
+            contentPartsJson = contentParts?.toString(),
+        ),
+    )
 
     /**
      * Emits a turn frame through the single exactly-one-terminal guard shared by

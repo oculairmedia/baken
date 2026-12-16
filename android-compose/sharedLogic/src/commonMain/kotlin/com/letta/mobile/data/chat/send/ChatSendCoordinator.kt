@@ -3,6 +3,7 @@ package com.letta.mobile.data.chat.send
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.chat.sentruns.IdentifiedChatSend
 import com.letta.mobile.data.chat.sentruns.IdentifiedPipelineSend
+import com.letta.mobile.data.chat.sentruns.SendIdentityBookkeeping
 import com.letta.mobile.data.timeline.CanonicalPendingLocalStore
 import com.letta.mobile.data.timeline.CanonicalPendingLocalStore.Delivery
 import com.letta.mobile.data.model.AgentId
@@ -20,6 +21,7 @@ import com.letta.mobile.data.transport.BridgeTurnStatus
 import com.letta.mobile.data.transport.WsChatBridge
 import com.letta.mobile.data.transport.WsConnectionState
 import com.letta.mobile.data.transport.WsTimelineEvent
+import com.letta.mobile.data.transport.api.ActiveTurnSteeringOutcome
 import com.letta.mobile.data.transport.api.RedialWhileTurnActive
 import com.letta.mobile.data.transport.api.TurnStopOutcome
 import com.letta.mobile.util.Telemetry
@@ -120,10 +122,12 @@ class ChatSendCoordinator(
         handle = { event -> handleEvent(event) },
     )
 
+    private val sendIdentities = mutableMapOf<String, SendIdentityBookkeeping>()
+
     private val identified = IdentifiedPipelineSend(
         scope, turnStateMutex, otidGenerator, { Telemetry.error("AdminChatVM", "identifiedSend.failedAfterAccept", it) },
         target = { activeConversationId().also { eventSubscription.claimForSend() } },
-    ) { text, target -> sendInternalLocked(text, emptyList(), target) }
+    ) { text, target, identity -> sendWithActiveTurnSteering(text, emptyList(), target, identity) }
 
     /** This coordinator's sends with their identity, and the runs they started (paired in the turn registry). */
     val identifiedSend: IdentifiedChatSend = identified.binding(turnRegistry.sentRuns)
@@ -268,7 +272,66 @@ class ChatSendCoordinator(
         // (and so attaches) before its turn's first frame can arrive.
         eventSubscription.claimForSend()
         return scope.launch {
-            turnStateMutex.withLock { sendInternalLocked(text, attachments, targetConversationId) }
+            sendWithActiveTurnSteering(text, attachments, targetConversationId, identified)
+        }
+    }
+
+    /**
+     * A follow-up may join only this coordinator's live turn. Capture that decision under the
+     * lifecycle lock, but await the engine acknowledgement outside it so its terminal can proceed.
+     */
+    private suspend fun sendWithActiveTurnSteering(
+        text: String,
+        attachments: List<MessageContentPart.Image>,
+        targetConversationId: String?,
+        identity: SendIdentityBookkeeping,
+    ) {
+        val candidate = turnStateMutex.withLock {
+            activeTurnSteeringCandidate(text, attachments, targetConversationId, identity)
+        }
+        if (candidate != null) {
+            // Clear the submitted draft before suspension so a late acknowledgement cannot clear newer text.
+            foreground.clearComposer(ConversationId(candidate.conversationId))
+            when (val outcome = wsChatBridge.steerActiveTurn(agentId, candidate.conversationId, text, candidate.otid)) {
+                ActiveTurnSteeringOutcome.Accepted -> {
+                    timelineRepository.appendExternalTransportLocal(
+                        agentId, candidate.conversationId, text, candidate.otid, emptyList(),
+                    )
+                    postSendReconciler.schedule(candidate.conversationId, candidate.otid)
+                    return
+                }
+                is ActiveTurnSteeringOutcome.Unknown -> {
+                    // An unacknowledged input could already be executing; replaying it would duplicate it.
+                    foreground.sendFailed(
+                        ConversationId(candidate.conversationId),
+                        "Could not confirm follow-up delivery: ${outcome.reason}",
+                    )
+                    return
+                }
+                ActiveTurnSteeringOutcome.Rejected, null -> Unit
+            }
+        }
+        turnStateMutex.withLock { sendInternalLocked(text, attachments, targetConversationId, identity) }
+    }
+
+    private data class ActiveTurnSteeringCandidate(val conversationId: String, val otid: String)
+
+    private fun activeTurnSteeringCandidate(
+        text: String,
+        attachments: List<MessageContentPart.Image>,
+        targetConversationId: String?,
+        identity: SendIdentityBookkeeping,
+    ): ActiveTurnSteeringCandidate? {
+        val conversationId = targetConversationId?.takeIf { it.isNotBlank() }
+        val queue = conversationId?.let { queuedSends.queueFor(QueueConversationId(it)) }
+        val state = conversationId?.let { turnRegistry.peekState(ConversationId(it)) }
+        val canSteer = text.isNotBlank() &&
+            attachments.isEmpty() &&
+            queue != null && !queue.paused && queue.items.isEmpty() && queue.queuedOnServer == null &&
+            state != null && !state.reachedTerminal && state.inFlightSend != null &&
+            wsChatBridge.hasActiveChatTurn(conversationId)
+        return conversationId?.takeIf { canSteer }?.let {
+            ActiveTurnSteeringCandidate(it, identity.nextOtid())
         }
     }
 
@@ -276,6 +339,7 @@ class ChatSendCoordinator(
         text: String,
         attachments: List<MessageContentPart.Image>,
         targetConversationId: String?,
+        identity: SendIdentityBookkeeping,
     ) {
         val timer = Telemetry.startTimer("AdminChatVM", "send.ws.enqueue")
         // dir4k: presentation can miss/reject a terminal fanout and remain
@@ -344,11 +408,13 @@ class ChatSendCoordinator(
         }
 
         val pending = QueuedChatSend(
-            id = QueuedSendId(identified.nextOtid()),
+            id = QueuedSendId(identity.nextOtid()),
             conversationId = QueueConversationId(conversationId),
             text = text,
             attachments = attachments,
         )
+        // Keep refusal bookkeeping attached to this send, not to whichever concurrent send ran last.
+        sendIdentities[pending.id.value] = identity
         // letta-mobile-1n5py: never jump messages already waiting, and never fail a send because
         // a turn is running: queue it behind that turn instead.
         val queuePosition = queueDriver.submitLocked(pending)
@@ -419,7 +485,9 @@ class ChatSendCoordinator(
         val state = turnRegistry.stateFor(ConversationId(pending.conversationId.value))
         val previousSend = state.inFlightSend?.takeUnless { state.reachedTerminal || it.id == pending.id }
         // Null is a refusal before acceptance: the send leaves the queue, and it has no identity to report.
-        val accepted = reserveAndAcceptSend(pending, state) ?: return true.also { identified.refuse(pending.id.value) }
+        val identity = sendIdentities.remove(pending.id.value) ?: identified
+        val accepted = reserveAndAcceptSend(pending, state)
+            ?: return true.also { identity.refuse(pending.id.value) }
         Telemetry.event(
             "IrohTrace", "dispatchPendingSend.bridgeSend.done",
             "conversationId" attr pending.conversationId.value,

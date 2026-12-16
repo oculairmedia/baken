@@ -162,6 +162,28 @@ interface IChannelTransport {
     ): ServerFrame.SubagentTodosResponse
 }
 
+/**
+ * Optional capability for delivering plain text to a locally owned active turn.
+ * Unlike [IChannelTransport.send], this never starts or replaces a turn.
+ */
+interface ActiveTurnSteeringChannelTransport {
+    suspend fun steerActiveTurn(
+        agentId: String,
+        conversationId: String,
+        text: String,
+        otid: String,
+    ): ActiveTurnSteeringOutcome
+}
+
+sealed interface ActiveTurnSteeringOutcome {
+    /** The host confirmed the input belongs to the already active turn. */
+    data object Accepted : ActiveTurnSteeringOutcome
+    /** The host definitely did not accept the input; normal queueing remains safe. */
+    data object Rejected : ActiveTurnSteeringOutcome
+    /** Delivery cannot be proven either way; never replay this input automatically. */
+    data class Unknown(val reason: String) : ActiveTurnSteeringOutcome
+}
+
 interface RedialAwareChannelTransport {
     val redialWhileTurnActive: SharedFlow<RedialWhileTurnActive>
 }

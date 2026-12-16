@@ -2,6 +2,7 @@ package com.letta.mobile.data.transport.iroh
 
 import com.letta.mobile.util.attr
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.runtime.ActiveTurnInputSubmission
 import com.letta.mobile.data.runtime.AppServerTurnEngine
 import com.letta.mobile.data.runtime.TurnRuntimeKey
 import com.letta.mobile.data.transport.ServerFrame
@@ -36,11 +37,7 @@ internal class IrohTurnDispatcher(
     private val emitDraft get() = dependencies.emitDraft
     private val currentGeneration get() = dependencies.currentGeneration
 
-    /**
-     * False when [submission]'s conversation already has a turn. That is not a
-     * failure: the send coordinator queues the message behind the running turn, so no error or
-     * failed terminal is published for it.
-     */
+    /** Busy admission remains a coordinator-owned queue decision. */
     fun submit(submission: IrohTurnSubmission): Boolean {
         val turn = admit(submission) ?: return false
         reportConcurrentTurns(turn)
@@ -66,6 +63,85 @@ internal class IrohTurnDispatcher(
             }
         }
     }
+
+    /**
+     * Offers plain user text to an existing local turn without registering another Iroh turn.
+     * This is intentionally separate from [submit]: callers retain the explicit outcome and decide
+     * whether they may queue, surface an error, or wait for lifecycle evidence.
+     */
+    internal suspend fun steerActiveTurn(submission: IrohTurnSubmission): IrohTurnSteeringOutcome =
+        when (val preparation = prepareSteering(submission)) {
+            is IrohSteeringPreparation.Refused -> preparation.outcome
+            is IrohSteeringPreparation.Captured -> steerCaptured(preparation, submission)
+        }
+
+    private fun prepareSteering(submission: IrohTurnSubmission): IrohSteeringPreparation {
+        val activeTurn = registry.getActiveTurn(IrohConversationId(submission.conversationId))
+        return when {
+            submission.input.contentPartsJson != null ->
+                IrohSteeringPreparation.Refused(IrohTurnSteeringOutcome.UnsupportedAttachment)
+            activeTurn == null -> IrohSteeringPreparation.Refused(IrohTurnSteeringOutcome.NotActive("no_active_turn"))
+            activeTurn.agentId != submission.agentId -> IrohSteeringPreparation.Refused(IrohTurnSteeringOutcome.WrongAgent)
+            activeTurn.stopRequested -> IrohSteeringPreparation.Refused(IrohTurnSteeringOutcome.Cancelling)
+            else -> IrohSteeringPreparation.Captured(activeTurn, activeTurn.token, currentGeneration())
+        }
+    }
+
+    private suspend fun steerCaptured(
+        captured: IrohSteeringPreparation.Captured,
+        submission: IrohTurnSubmission,
+    ): IrohTurnSteeringOutcome = when (val connection = readyForSteering()) {
+        is IrohSteeringConnection.Failed -> IrohTurnSteeringOutcome.ReadyFailed(connection.reason)
+        is IrohSteeringConnection.Ready -> submitToCapturedTurn(captured, submission, connection.handle)
+    }
+
+    private suspend fun readyForSteering(): IrohSteeringConnection = try {
+        IrohSteeringConnection.Ready(ready())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: IllegalStateException) {
+        IrohSteeringConnection.Failed(failure.message ?: failure.toString())
+    }
+
+    private suspend fun submitToCapturedTurn(
+        captured: IrohSteeringPreparation.Captured,
+        submission: IrohTurnSubmission,
+        handle: IrohConnectionHandle,
+    ): IrohTurnSteeringOutcome {
+        if (!isCurrentSteeringOwner(captured, submission.agentId)) {
+            return IrohTurnSteeringOutcome.NotActive("active_turn_is_stale")
+        }
+        val engine = handle.turnEngine ?: return IrohTurnSteeringOutcome.EngineUnavailable
+        val command = IrohTurnDispatch(captured.turn, submission.input).command(handle.sessionId)
+        val target = engine.captureActiveTurnInputTarget(command)
+            ?: return IrohTurnSteeringOutcome.NotActive("engine_has_no_active_turn")
+        return submitToCurrentCapture(engine, command, target, captured, submission.agentId)
+    }
+
+    private suspend fun submitToCurrentCapture(
+        engine: AppServerTurnEngine,
+        command: TurnCommand,
+        target: com.letta.mobile.data.runtime.ActiveTurnInputTarget,
+        captured: IrohSteeringPreparation.Captured,
+        agentId: String,
+    ): IrohTurnSteeringOutcome = when {
+        !isCurrentSteeringOwner(captured, agentId) -> IrohTurnSteeringOutcome.NotActive("active_turn_is_stale")
+        captured.turn.stopRequested -> IrohTurnSteeringOutcome.Cancelling
+        else -> when (val result = engine.submitInputToActiveTurn(command, target)) {
+            is ActiveTurnInputSubmission.Accepted -> IrohTurnSteeringOutcome.Accepted
+            is ActiveTurnInputSubmission.Unacknowledged -> IrohTurnSteeringOutcome.Unacknowledged(result.reason)
+            is ActiveTurnInputSubmission.NotActive -> IrohTurnSteeringOutcome.NotActive(result.reason)
+            is ActiveTurnInputSubmission.Rejected -> IrohTurnSteeringOutcome.Rejected(result.failure.failureReason)
+        }
+    }
+
+    private fun isCurrentSteeringOwner(
+        captured: IrohSteeringPreparation.Captured,
+        agentId: String,
+    ): Boolean = currentGeneration() == captured.generation &&
+        captured.turn.token == captured.token &&
+        captured.turn.agentId == agentId &&
+        registry.getActiveTurn(captured.token.conversationId) === captured.turn
 
     private fun reportBusyAdmission(
         conversationId: String,
@@ -254,6 +330,32 @@ internal class IrohTurnDispatcher(
 
 private const val ENGINE_RELEASE_GRACE_MS = 2_000L
 private const val ENGINE_RELEASE_POLL_MS = 20L
+
+private sealed interface IrohSteeringPreparation {
+    data class Refused(val outcome: IrohTurnSteeringOutcome) : IrohSteeringPreparation
+    data class Captured(
+        val turn: IrohActiveTurn,
+        val token: IrohTurnToken,
+        val generation: Long,
+    ) : IrohSteeringPreparation
+}
+
+private sealed interface IrohSteeringConnection {
+    data class Ready(val handle: IrohConnectionHandle) : IrohSteeringConnection
+    data class Failed(val reason: String) : IrohSteeringConnection
+}
+
+internal sealed interface IrohTurnSteeringOutcome {
+    data object Accepted : IrohTurnSteeringOutcome
+    data class Unacknowledged(val reason: String) : IrohTurnSteeringOutcome
+    data class Rejected(val reason: String) : IrohTurnSteeringOutcome
+    data class NotActive(val reason: String) : IrohTurnSteeringOutcome
+    data class ReadyFailed(val reason: String) : IrohTurnSteeringOutcome
+    data object EngineUnavailable : IrohTurnSteeringOutcome
+    data object WrongAgent : IrohTurnSteeringOutcome
+    data object UnsupportedAttachment : IrohTurnSteeringOutcome
+    data object Cancelling : IrohTurnSteeringOutcome
+}
 
 internal data class IrohTurnDispatcherDependencies(
     val scope: CoroutineScope,
