@@ -11,7 +11,6 @@ import com.letta.mobile.data.model.ToolCallMessage
 import com.letta.mobile.data.runtime.admitsParentStreamDelta
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.data.timeline.Timeline
-import com.letta.mobile.data.timeline.TimelineEvent
 import com.letta.mobile.data.timeline.TimelineMutation
 import com.letta.mobile.data.timeline.TimelineReducerState
 import com.letta.mobile.data.timeline.feedItems
