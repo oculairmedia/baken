@@ -155,8 +155,9 @@ constellation id and `parents`, the issuer's current heads (`membership_heads()`
   `async abort_turn(agent)`, `endpoint()`. The Kotlin implementation delegates to `LocalAppServerHost`: `start` acquires
   a lease per agent and returns its URL, `stop` closes it; turn-level calls go to a `RuntimeTurnControl` the platform
   supplies. `RuntimeInfo` is `{letta_code_version?, patch_ids?, patches_applied?, patches_skipped?, models,
-  patch_ids_sha256?}`: `patch_ids_sha256` carries the patch loader's boot-summary digest for a host that cannot see the
-  ids (runtime-host-v1 RH-9).
+  patch_ids_sha256?, patches_from_file}`. A host that cannot see the patch ids supplies the loader's digest
+  in `patch_ids_sha256` (runtime-host-v1 RH-9). The trailing Boolean `patches_from_file` defaults to false.
+  A host reading a saved summary sets it to true. The host bindings and native library must ship together.
 - F-20 `PlatformHooks`: `async node_secret_key() -> 32 bytes` (load or create in the platform's secure storage; the
   Kotlin implementation delegates to the existing `IrohSecretKeyStore`, so the core node and the Kotlin node share one
   identity), `attach(events)` when the node starts, `detach()` when it stops. While attached the platform calls
