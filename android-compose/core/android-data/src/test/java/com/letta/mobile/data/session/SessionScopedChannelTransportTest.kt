@@ -12,6 +12,7 @@ import com.letta.mobile.data.toolsets.ToolsetState
 import com.letta.mobile.data.transport.ChannelTransportState
 import com.letta.mobile.data.transport.api.IChannelTransport
 import com.letta.mobile.testutil.FakeAgentApi
+import com.letta.mobile.testutil.FakeChannelTransport
 import com.letta.mobile.testutil.FakeConversationApi
 import com.letta.mobile.testutil.FakeModelApi
 import com.letta.mobile.testutil.FakeProjectApi
@@ -22,6 +23,7 @@ import com.letta.mobile.testutil.FakeSettingsRepository
 import com.letta.mobile.testutil.FakeToolApi
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -31,10 +33,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -108,5 +112,67 @@ class SessionScopedChannelTransportTest {
 
         assertTrue(proxy.state.value is ChannelTransportState.Idle)
         proxy.close()
+    }
+
+    @Test
+    fun `explicit connect checks the captured endpoint and credential before dispatch`() = runTest {
+        val selected = sessionTestConfig("a").copy(serverUrl = "iroh://${"aa".repeat(32)}", accessToken = "first")
+        val settings = FakeSettingsRepository(initialActiveConfig = selected)
+        var calls = 0
+        val target = object : IChannelTransport by FakeChannelTransport() {
+            override suspend fun connect(baseShimUrl: String, token: String, deviceId: String, clientVersion: String) {
+                calls++
+            }
+        }
+        val proxy = boundProxy(settings, target)
+        settings.activeConfigState.value = selected.copy(id = "alias")
+        proxy.connect(selected.serverUrl, "first", "device", "test")
+        val other = runCatching { proxy.connect("iroh://${"bb".repeat(32)}", "first", "device", "test") }
+        val rotated = runCatching { proxy.connect(selected.serverUrl, "rotated", "device", "test") }
+        assertTrue(other.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(rotated.exceptionOrNull() is IllegalArgumentException)
+        assertEquals(1, calls)
+        proxy.close()
+    }
+
+    @Test
+    fun `a change during connect fences its result and requests before the collector catches up`() = runTest {
+        val selected = sessionTestConfig("a").copy(serverUrl = "iroh://${"aa".repeat(32)}")
+        val settings = FakeSettingsRepository(initialActiveConfig = selected)
+        val fake = FakeChannelTransport()
+        var calls = 0
+        val target = object : IChannelTransport by fake {
+            override suspend fun connect(baseShimUrl: String, token: String, deviceId: String, clientVersion: String) {
+                calls++
+                settings.activeConfigState.value = selected.copy(accessToken = "rotated")
+            }
+        }
+        val proxy = boundProxy(settings, target)
+        val pending = runCatching { proxy.connect(selected.serverUrl, "", "device", "test") }
+        assertTrue(pending.exceptionOrNull() is CancellationException)
+        val retry = runCatching { proxy.connect(selected.serverUrl, "", "device", "test") }
+        assertTrue(retry.exceptionOrNull() is CancellationException)
+        assertEquals(1, calls)
+        assertFalse(proxy.send("agent", "conversation", "synthetic"))
+        settings.activeConfigState.value = null
+        val read = runCatching { proxy.adminRpc("health.check", "", null) }
+        assertTrue(read.exceptionOrNull() is CancellationException)
+        assertTrue(fake.sendCalls.isEmpty())
+        assertTrue(fake.adminRpcCalls.isEmpty())
+        proxy.close()
+    }
+
+    private fun TestScope.boundProxy(settings: FakeSettingsRepository, transport: IChannelTransport): SessionScopedChannelTransport {
+        val factory = object : SessionRepositoryGraphFactory<SessionGraph> {
+            override fun create(): SessionGraph = mockk<SessionGraph>(relaxed = true).also { graph ->
+                every { graph.scope } returns backgroundScope
+                every { graph.capturedConfig } returns settings.activeConfig.value
+                every { graph.channelTransport } returns transport
+            }
+        }
+        val manager = SessionManager(settings, factory, managerScope = backgroundScope)
+        return SessionScopedChannelTransport(manager, backgroundScope, FrameCollectorOverflowReconciler { _, _ ->
+            RecentMessagesReconcileOutcome.Applied(0)
+        })
     }
 }
