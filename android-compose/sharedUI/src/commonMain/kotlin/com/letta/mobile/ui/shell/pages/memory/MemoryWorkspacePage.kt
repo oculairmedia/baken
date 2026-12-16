@@ -3,6 +3,7 @@ package com.letta.mobile.ui.shell.pages.memory
 import com.letta.mobile.ui.memory.EXTERNAL_PREFIX
 import com.letta.mobile.ui.memory.TOPIC_PREFIX
 import com.letta.mobile.data.memory.memfs.MemfsFileKind
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.ui.memory.withExternalMemory
 
 import com.letta.mobile.ui.memory.MemoryViewSwitch
@@ -45,7 +46,7 @@ class MemoryWorkspaceBinding(
     val files: MemfsPageState,
     val filesActions: MemfsPageActions,
     /** The files view follows the graph's agent: the one the shell selected. */
-    val onFilesAgentChange: (agentId: String?) -> Unit,
+    val onFilesAgentChange: (agentId: AgentId?) -> Unit,
     val view: MemoryWorkspaceView,
     val onViewChange: (MemoryWorkspaceView) -> Unit,
     val memoryOptions: MemoryPageOptions = MemoryPageOptions(),
@@ -69,7 +70,7 @@ object MemoryWorkspaceTags {
 @Composable
 fun MemoryWorkspacePage(binding: MemoryWorkspaceBinding, modifier: Modifier = Modifier) {
     val agentId = binding.memory.parity.memory.selectedAgentId
-    LaunchedEffect(agentId) { binding.onFilesAgentChange(agentId) }
+    LaunchedEffect(agentId) { binding.onFilesAgentChange(agentId?.let(::AgentId)) }
     // Both views draw the same page header with this switch on its controls row, so the title, the
     // switch and the actions hold their place when the view changes.
     val explorer = remember(agentId, binding.files.agentId) { MemoryExplorer() }
@@ -93,7 +94,7 @@ fun MemoryWorkspacePage(binding: MemoryWorkspaceBinding, modifier: Modifier = Mo
             )
         } else {
             val paths = remember(agentId, binding.files.agentId, binding.files.files, binding.files.memfsEnabled) {
-                externalPaths(agentId, binding.files)
+                externalPaths(agentId?.let(::AgentId), binding.files)
             }
             val detail = session.viewport.showDetails
             val projected = remember(binding.memory.view, binding.memory.layout, agentId, paths, detail) {
@@ -140,8 +141,8 @@ private fun MemoryWorkspaceSwitch(view: MemoryWorkspaceView, onSelect: (MemoryWo
 private const val PAGE_TITLE = "Memory"
 
 /** Project references only. Never feed file bodies into the context or block editor. */
-internal fun externalPaths(agentId: String?, files: MemfsPageState): List<String> {
-    if (agentId == null || files.agentId != agentId || !files.memfsEnabled) return emptyList()
+internal fun externalPaths(agentId: AgentId?, files: MemfsPageState): List<String> {
+    if (agentId == null || files.agentId != agentId.value || !files.memfsEnabled) return emptyList()
     return files.files.asSequence().filter { !it.isSystem && it.kind == MemfsFileKind.Markdown }
         .map { it.path }.distinct().sorted().toList()
 }

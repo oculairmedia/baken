@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.shell.pages.memory
 
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.ui.memory.EXTERNAL_PREFIX
 
 import androidx.compose.foundation.layout.Column
@@ -43,7 +44,7 @@ internal class MemoryExplorer {
 
     fun edit(binding: MemoryWorkspaceBinding) {
         val selected = path ?: return
-        if (selected !in externalPaths(binding.memory.parity.memory.selectedAgentId, binding.files)) return
+        if (selected !in externalPaths(binding.memory.parity.memory.selectedAgentId?.let(::AgentId), binding.files)) return
         showing = false
         binding.filesActions.selectTab(MemfsTab.Files)
         binding.filesActions.openFile(selected)
