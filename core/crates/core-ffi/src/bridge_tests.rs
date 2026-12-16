@@ -246,13 +246,15 @@ async fn two_nodes_converge(transport: impl Fn() -> Transport) {
     let dir = tempfile::tempdir().expect("tempdir");
     let hooks_a = Hooks::new(1);
     let hooks_b = Hooks::new(2);
+    let origin = transport();
+    let measured = matches!(origin, Transport::Iroh { .. });
     let a = CoreNode::new(
         options(
             &dir.path().join("a"),
             &constellation.id,
             vec![constellation.genesis.clone(), constellation.add.clone()],
         ),
-        transport(),
+        origin,
         Arc::new(IdleHost),
         Arc::clone(&hooks_a) as Arc<dyn PlatformHooks>,
     )
@@ -276,6 +278,7 @@ async fn two_nodes_converge(transport: impl Fn() -> Transport) {
     assert!(matches!(a.start().await, Err(CoreError::AlreadyRunning)));
 
     let info = a.info().expect("info");
+    assert_eq!(info.endpoint_counters.is_some(), measured);
     assert_eq!(info.schema, 1);
     assert_eq!(info.letta_code_version, "0.34.70");
     assert_eq!(info.store_format.major, 1);
@@ -313,16 +316,32 @@ async fn two_nodes_converge(transport: impl Fn() -> Transport) {
     stream.cancel();
 
     events_and_reads(&a, &hooks_a).await;
+    if let Some(before) = &info.endpoint_counters {
+        let after = a.info().expect("info").endpoint_counters.expect("counters");
+        assert_eq!(before.node_id, id_a);
+        assert_eq!(after.startup_id, before.startup_id);
+        assert!(after.bytes_sent > before.bytes_sent);
+    }
 
     a.stop().await.expect("stop a");
     b.stop().await.expect("stop b");
     assert!(hooks_a.events().is_none(), "stop detaches the platform");
     assert!(matches!(a.membership(), Err(CoreError::NotRunning)));
+    assert!(matches!(a.info(), Err(CoreError::NotRunning)));
     a.stop().await.expect("a second stop does nothing");
 
     // A stopped node starts again on the same store.
     a.start().await.expect("restart");
     assert_eq!(active_members(&a.membership().expect("view")), 2);
+    let restarted = a.info().expect("info after restart").endpoint_counters;
+    assert_eq!(restarted.is_some(), measured);
+    if let Some(after) = restarted {
+        assert_eq!(after.node_id, id_a);
+        assert_ne!(
+            after.startup_id,
+            info.endpoint_counters.expect("first bind").startup_id
+        );
+    }
     a.stop().await.expect("stop");
 }
 

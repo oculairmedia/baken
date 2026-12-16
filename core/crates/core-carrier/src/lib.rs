@@ -40,8 +40,8 @@ pub use error::CarrierError;
 pub use frame::{Frame, Lane};
 pub use identity::{NodeAddr, VerifiedPeer};
 pub use link::{
-    AcceptedLink, CallLane, CallSource, Carrier, DialedLink, FrameSink, FrameSource, InboundSource,
-    Link, LinkControl, PeerLink,
+    AcceptedLink, CallLane, CallSource, Carrier, DialedLink, EndpointCounters, FrameSink,
+    FrameSource, InboundSource, Link, LinkControl, PeerLink,
 };
 pub use redial::LinkActivity;
 pub use router::{ProtocolHandler, Protocols, ProtocolsBuilder};

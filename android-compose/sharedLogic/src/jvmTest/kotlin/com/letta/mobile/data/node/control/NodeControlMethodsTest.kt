@@ -1,12 +1,17 @@
 package com.letta.mobile.data.node.control
 
 import com.letta.mobile.core.ffi.CoreException
+import com.letta.mobile.core.ffi.EndpointCounters
 import com.letta.mobile.core.ffi.Member
 import com.letta.mobile.core.ffi.MemberStatus
 import com.letta.mobile.core.ffi.MembershipView
+import com.letta.mobile.core.ffi.NodeInfo
 import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.PlacementStatus
+import com.letta.mobile.core.ffi.RuntimePatches
+import com.letta.mobile.core.ffi.StoreFormat
 import com.letta.mobile.data.controller.node.iroh.AdminRpcInvocation
+import com.letta.mobile.data.controller.node.iroh.AdminRpcRegistry
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
@@ -61,6 +66,79 @@ class NodeControlMethodsTest {
         }
         assertNull(core.status)
         assertEquals(0, core.moves)
+    }
+
+    @Test
+    fun onlyAnUnrestrictedPairedAdminCanReadEndpointCounters() = host.runTest {
+        val denied = listOf(
+            owner.copy(authenticated = false),
+            owner.copy(authenticatedEndpointId = ""),
+            owner.copy(pairedDevice = false),
+            owner.copy(grantedCapabilities = setOf(IrohPeerCapabilities.CHAT_READ)),
+            owner.copy(authorizedAgentIds = setOf("agent")),
+            owner.copy(authorizedConversationIds = setOf("conversation")),
+        )
+        for (context in denied) {
+            val reply = counters(context)
+            assertEquals(JsonPrimitive("permission_denied"), reply["error"])
+            assertNull(reply["result"])
+        }
+        assertEquals(0, core.infoReads)
+        val expected = Json.parseToJsonElement(
+            """{"move_check":{"core_node_id":"$SOURCE","startup_id":"$STARTUP","bytes_sent":"18446744073709551615"}}""",
+        )
+        assertEquals(expected, counters()["result"])
+        assertEquals(1, core.infoReads)
+        assertEquals(0, core.addressReads)
+    }
+
+    @Test
+    fun revokedOrReplacedPeerCannotReceiveAnInFlightSample() = host.runTest {
+        for (changed in listOf(null, owner.copy(grantedCapabilities = emptySet()), owner.copy(authenticatedEndpointId = "other"))) {
+            var live: AdminRpcRequestContext? = owner
+            val session = owner.copy().also { it.refreshFromConnection = { live } }
+            core.duringInfo = { live = changed }
+            val reply = counters(session)
+            assertEquals(JsonPrimitive("permission_denied"), reply["error"])
+            assertNull(reply["result"])
+        }
+        assertEquals(3, core.infoReads)
+    }
+
+    @Test
+    fun missingStoppedOrReplacedCoreCannotSupplyACounter() = host.runTest {
+        active = null
+        assertEquals(JsonPrimitive("core_off"), counters()["error"])
+        active = core
+        core.duringInfo = { throw CoreException.Stopped() }
+        assertEquals(JsonPrimitive("core_off"), counters()["error"])
+        core.duringInfo = { active = TestCore() }
+        val replaced = counters()
+        assertEquals(JsonPrimitive("core_off"), replaced["error"])
+        assertNull(replaced["result"])
+    }
+
+    @Test
+    fun absentOrMalformedEndpointEvidenceNeverReachesTheWire() = host.runTest {
+        for (sample in listOf(
+            null,
+            EndpointCounters("AB".repeat(32), STARTUP, 0uL),
+            EndpointCounters(SOURCE, STARTUP.replace("-4", "-1"), 0uL),
+            EndpointCounters(SOURCE, STARTUP.uppercase(), 0uL),
+        )) {
+            core.sample = sample
+            val reply = counters()
+            assertEquals(JsonPrimitive("core_off"), reply["error"])
+            assertNull(reply["result"])
+        }
+    }
+
+    private suspend fun counters(context: AdminRpcRequestContext = owner): JsonObject {
+        val routes = AdminRpcRegistry.buildRouter()
+        NodeControlMethods(host.backgroundScope, { active }) { error("unexpected agent lookup") }.install(routes)
+        val endpoint = AdminRpcRouter().copyHandlersFrom(routes)
+        val params = JsonObject(mapOf("move_check" to JsonPrimitive(true)))
+        return Json.parseToJsonElement(endpoint.dispatch(AdminRpcInvocation("sample", "node.info", params, context))).jsonObject
     }
 
     @Test
@@ -165,7 +243,31 @@ class NodeControlMethodsTest {
         var movedAgain = false
         var status: PlacementStatus? = null
 
-        override suspend fun address() = PeerAddress(SOURCE, emptyList(), null)
+        var infoReads = 0
+        var addressReads = 0
+        var sample: EndpointCounters? = EndpointCounters(SOURCE, STARTUP, ULong.MAX_VALUE)
+        var duringInfo: () -> Unit = {}
+
+        override suspend fun address(): PeerAddress {
+            addressReads++
+            return PeerAddress(SOURCE, emptyList(), null)
+        }
+
+        override suspend fun info(): NodeInfo {
+            infoReads++
+            duringInfo()
+            return NodeInfo(
+                schema = 1u,
+                os = "linux",
+                appVersion = "test",
+                lettaCodeVersion = "unknown",
+                storeFormat = StoreFormat(1uL, 0uL),
+                capabilities = emptyList(),
+                models = listOf("private-model"),
+                runtimePatches = RuntimePatches("unknown", null, null, null),
+                endpointCounters = sample,
+            )
+        }
 
         override suspend fun membership(): MembershipView {
             val target = Member(TARGET, MemberStatus.ACTIVE, null, null, emptyList())
@@ -194,6 +296,7 @@ class NodeControlMethodsTest {
     }
 
     private companion object {
+        const val STARTUP = "deadcafe-1234-4234-9234-123456789abc"
         const val GET = "node.placement.get"
         const val ADOPT = "node.agent.adopt"
         const val MOVE = "node.agent.move"

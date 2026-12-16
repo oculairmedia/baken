@@ -27,6 +27,39 @@ async fn bind(bind: &str, relays: &[&str], protocols: Protocols) -> IrohNode {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn loopback_traffic_is_cumulative_across_carriers_of_one_endpoint() {
+    let node = bind("127.0.0.1:0", &[], health_node(Some(TOKEN.into()))).await;
+    let shell = bind("127.0.0.1:0", &[], Protocols::none()).await;
+    let carrier = shell.carrier();
+    let before = carrier.endpoint_counters().expect("shell counters");
+    assert_eq!(before.node_id, shell.id());
+    let startup = uuid::Uuid::parse_str(&before.startup_id).expect("startup id");
+    assert_eq!(startup.get_version(), Some(uuid::Version::Random));
+    assert_eq!(before.startup_id, startup.hyphenated().to_string());
+    let serving = node.carrier().endpoint_counters().expect("node counters");
+    assert_ne!(serving.startup_id, before.startup_id);
+    let mut sent = before.bytes_sent;
+    for _ in 0..2 {
+        auth_and_health(&carrier, &node.addr(), TOKEN)
+            .await
+            .expect("loopback health check");
+        let after = shell.carrier().endpoint_counters().expect("new handle");
+        assert_eq!(after.startup_id, before.startup_id);
+        assert!(after.bytes_sent > sent);
+        sent = after.bytes_sent;
+    }
+    assert!(
+        node.carrier()
+            .endpoint_counters()
+            .expect("node replies")
+            .bytes_sent
+            > serving.bytes_sent
+    );
+    shell.shutdown().await;
+    node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_unspecified_bind_reports_interface_addresses_and_is_dialled_over_them() {
     let node = bind("0.0.0.0:0", &[NO_RELAYS], health_node(Some(TOKEN.into()))).await;
     let shell = bind("0.0.0.0:0", &[NO_RELAYS], Protocols::none()).await;

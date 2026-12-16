@@ -19,6 +19,13 @@ Each method has its own directory under docs/reference/contracts with `request-v
 `node move-check --a <peer> --b <peer> [--stage 1|2]`. Environment: `BAKEN_MOVE_CHECK_A`, `BAKEN_MOVE_CHECK_B` (peer text, `baken-peer:v1:` form from ffi-v1), `BAKEN_MOVE_CHECK_TOKEN_A`, `_TOKEN_B` (pairing tokens), `BAKEN_MOVE_CHECK_MODEL_LOG_A`, `_B` (paths or URLs of each node's scripted-model request log), `BAKEN_MOVE_CHECK_OUT` (directory for the record).
 
 - MC-1 Each step prints exactly one line: `MOVE_CHECK <n> <step> PASS|FAIL <json>`. The process exits 0 only if every step passed; the first FAIL ends the run after cleanup. It also writes `record.json` (every line's json, both node ids, wall times, bytes sent by each node from node.info counters).
+  Before adopting the agent, the driver reads each core's endpoint counter through the protected
+  `node.info` move-check request. It samples again after deleting the scratch agent. The
+  `bytes_sent` object in `record.json` has keys `a` and `b`. Each sample identifies its core by
+  `node_id` and contains `start`, `end` and `delta` as unsigned decimal strings. Both deltas must
+  be positive. A missing sample, changed core or endpoint lifetime, or a non-increasing counter
+  fails the check. If the final sample fails, the driver does not delete the scratch agent a second time. The endpoint totals include concurrent
+  traffic and retransmissions during the trial. They do not measure the size of the moved agent.
 - MC-2 Each node is dialled with a fresh endpoint per step that claims to test discovery; no step may succeed from another step's address cache.
 - MC-3 Steps:
   1. `members`: both nodes report each other as active members with `node.execute` and `store`.

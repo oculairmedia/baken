@@ -4,6 +4,7 @@ import com.letta.mobile.data.node.info.NodeInfoService
 import com.letta.mobile.data.node.info.NodeInfoWire
 import com.letta.mobile.data.node.info.NodeRuntimeFacts
 import com.letta.mobile.data.plugin.catalog.PluginAdminRpc
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * The two non-shim read sources available to admin handlers.
@@ -230,7 +231,13 @@ object AdminRpcRegistry {
             models = { if (nativeClient == null) emptyList() else ModelAdminHandlers.exposedHandles(nativeClient, exposure) },
         )
         val service = NodeInfoService(services.nodeFacts, runtime)
-        router.register(NodeInfoWire.METHOD) { service.readJson() }
+        router.registerScoped(NodeInfoWire.METHOD) { params, context ->
+            when {
+                params == null || "move_check" !in params -> service.readJson()
+                params.size != 1 || params["move_check"] != JsonPrimitive(true) -> adminError("invalid_params")
+                else -> router.moveCheckCounters?.invoke(context) ?: adminError("permission_denied")
+            }
+        }
     }
 
     private fun registerBeads(router: AdminRpcRouter, services: AdminRpcHostServices) {

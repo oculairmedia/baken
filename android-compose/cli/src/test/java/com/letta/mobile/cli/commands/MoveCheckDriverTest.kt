@@ -71,6 +71,78 @@ class MoveCheckDriverTest {
     }
 
     @Test
+    fun trafficUsesBothVerifiedCoresAndOnlyTheirTrialDeltas(@TempDir directory: File) = runTest {
+        val pair = Pairing(fail = 0)
+        val file = directory.resolve("record.json")
+        assertTrue(MoveCheckDriver(pair.a, pair.b, MoveReport(file) {}).run())
+        val record = Json.parseToJsonElement(file.readText()).jsonObject
+        val sent = record.getValue("bytes_sent").jsonObject
+        for ((name, end) in mapOf("a" to 200, "b" to 310)) {
+            val proof = sent.getValue(name).jsonObject
+            assertEquals(name, proof.getValue("node_id").jsonPrimitive.content)
+            assertEquals("90", proof.getValue("start").jsonPrimitive.content)
+            assertEquals(end.toString(), proof.getValue("end").jsonPrimitive.content)
+            assertEquals((end - 90).toString(), proof.getValue("delta").jsonPrimitive.content)
+        }
+        assertFalse(file.readText().contains("instance-"))
+    }
+
+    @Test
+    fun invalidTrafficFailsWithoutASecondDelete(@TempDir directory: File) = runTest {
+        for (invalid in listOf(
+            MoveCounter("other", "instance-b", 310uL),
+            MoveCounter("b", "restarted", 310uL),
+            MoveCounter("b", "instance-b", 89uL),
+            MoveCounter("b", "instance-b", 90uL),
+        )) {
+            val pair = Pairing(fail = 0)
+            val target = object : MoveHost by pair.b {
+                override suspend fun counter() = if (pair.deletions == 0) pair.b.counter() else invalid
+            }
+            val file = directory.resolve("record.json")
+            assertFalse(MoveCheckDriver(pair.a, target, MoveReport(file) {}).run())
+            val record = Json.parseToJsonElement(file.readText()).jsonObject
+            assertEquals("FAIL", record.getValue("steps").jsonArray.last().jsonObject.getValue("result").jsonPrimitive.content)
+            assertFalse("bytes_sent" in record)
+            assertEquals(1, pair.deletions)
+        }
+    }
+
+    @Test
+    fun counterMustMatchTheCoreBeforeAdoption(@TempDir directory: File) = runTest {
+        val pair = Pairing(fail = 0)
+        val source = object : MoveHost by pair.a {
+            override suspend fun counter() = MoveCounter("shell", "instance-a", 90uL)
+        }
+        val file = directory.resolve("record.json")
+        assertFalse(MoveCheckDriver(source, pair.b, MoveReport(file) {}).run())
+        assertEquals(1, Json.parseToJsonElement(file.readText()).jsonObject.getValue("steps").jsonArray.size)
+        assertEquals(0, pair.deletions)
+    }
+
+    @Test
+    fun onlyCanonicalCounterStringsAreAcceptedIncludingUnsignedTotals() {
+        val node = "a".repeat(64)
+        val generation = "3428d3e4-430a-491a-935f-3ed414816029"
+        fun sample(sent: String) = Json.parseToJsonElement(
+            """{"move_check":{"core_node_id":"$node","startup_id":"$generation","bytes_sent":$sent}}""",
+        ).jsonObject
+        val max = parseMoveCounter(sample("\"18446744073709551615\""))
+        val start = parseMoveCounter(sample("\"0\""))
+        assertEquals(ULong.MAX_VALUE.toString(), start.difference(max).getValue("delta").jsonPrimitive.content)
+        for (value in listOf("null", "42", "\"+1\"", "\"01\"", "\"-1\"", "\"18446744073709551616\"")) {
+            assertThrows(IllegalStateException::class.java) { parseMoveCounter(sample(value)) }
+        }
+        assertThrows(NoSuchElementException::class.java) { parseMoveCounter(Json.parseToJsonElement("{}").jsonObject) }
+        val valid = sample("\"1\"").toString()
+        for (bad in listOf(valid.replace(node, "wrong"), valid.replace(generation, "not-a-uuid"))) {
+            val wire = Json.parseToJsonElement(bad).jsonObject
+            val failure = runCatching { parseMoveCounter(wire) }.exceptionOrNull()
+            assertTrue(failure is IllegalStateException || failure is IllegalArgumentException)
+        }
+    }
+
+    @Test
     fun identityOnlyRedialAcceptsSuccessWithoutInviteFlags() {
         val accepted = AppServerInboundFrame.AuthResponse("identity", success = true)
         requireIdentityRedial(accepted)
@@ -239,6 +311,10 @@ class MoveCheckDriverTest {
 
         inner class Fake(val id: String) : MoveHost {
             private val requests = mutableListOf<String>()
+
+            override suspend fun counter() = MoveCounter(
+                id, "instance-$id", if (deletions == 0) 90uL else if (id == "a") 200uL else 310uL,
+            )
 
             override suspend fun receipt() = MoveReceipt(
                 id, "shared", if (fail == 1) emptySet() else setOf("a", "b"),

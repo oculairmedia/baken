@@ -57,7 +57,7 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
 | `async stop()` | `suspend stop()` | detach, transport close, `Node::shutdown`; idempotent; a stopped node may start again |
 | `is_running()`, `node_id()`, `address()` | | `address` is the id plus, on iroh, the endpoint's direct addresses and relay |
 | `async connect(peer)` | `suspend` | `Node::connect`: a log session and a catalog sync kept with redial (node-v1 N-4) |
-| `info()`, `runtime_parity()` | | node.info v1 (node-v1 §5), the I6 parity string |
+| `info()`, `runtime_parity()` | | node.info v1 (node-v1 §5) with optional local `endpoint_counters`, and the I6 parity string |
 | `membership()` | | the membership view snapshot |
 | `async append_feed(agent_id, entry) -> u64` | `suspend appendFeed` | The active holder with `node.execute` appends a feed v1 JSON object verbatim and returns the assigned conversation feed sequence. The request carries `conversation_id`, `turn`, `kind`, `entry` bytes and optional `replaces_feed_seq`. |
 | `async flush(agent_id) -> LogPosition` | `suspend flush` | The active holder with `node.execute` exports outstanding changes and returns the canonical `seq` and entry `hash` in hex. |
@@ -224,3 +224,12 @@ constellation id and `parents`, the issuer's current heads (`membership_heads()`
   `arm64-v8a` 10.5 MiB (10,981,632 bytes). The largest `.text` shares (cargo bloat, Windows): std 1.8 MiB, automerge
   0.5 MiB, rustls 0.4 MiB, tokio 0.3 MiB, iroh 0.3 MiB, noq-proto (QUIC) 0.3 MiB; the core crates together about 0.9
   MiB. cargo-ndk also copies iroh's own `libiroh*.so` build outputs next to the library; only `libbaken_core.so` ships.
+
+### Local endpoint counters
+
+`NodeInfo.endpoint_counters` is absent for transports without a measured network endpoint.
+When present, `EndpointCounters` contains `node_id` (lowercase hex), `startup_id` (a UUIDv4 per
+successful binding) and `bytes_sent` (an unsigned 64-bit sum of direct and relay datagram counters).
+All three describe the same running endpoint. A new binding gets a fresh startup ID even with
+the same node key. This field is local to the FFI. The authenticated move-check extension to
+the host RPC is specified in [node.info](../node.info/info-v1.md).
