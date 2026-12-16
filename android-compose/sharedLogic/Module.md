@@ -31,6 +31,10 @@ Portable SHA-256 hashing used by shared protocol implementations across the supp
 
 Browser-join request, channel and wire contracts, including comparison-code derivation for paired devices.
 
+# Package com.letta.mobile.data.pairing.nearby.join
+
+Requester and approver state machines for authenticated nearby pairing, including comparison and explicit admission.
+
 # Package com.letta.mobile.data.pairing.join.machine
 
 Browser and approving-device state machines for the explicit browser-join flow.

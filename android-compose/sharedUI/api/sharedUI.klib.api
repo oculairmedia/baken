@@ -5582,7 +5582,7 @@ final class com.letta.mobile.ui.pairing/BrowserJoinActions { // com.letta.mobile
 }
 
 final class com.letta.mobile.ui.pairing/InstallAndPairBindings { // com.letta.mobile.ui.pairing/InstallAndPairBindings|null[0]
-    constructor <init>(kotlin/Function0<com.letta.mobile.data.pairing/PairingFlow>, com.letta.mobile.data.pairing/QrEncoder, com.letta.mobile.data.repository.modelcontrol/AdminRpcInvoker?, kotlin.collections/List<com.letta.mobile.ui.pairing/AgentChoice>, kotlin/Function0<kotlin/Unit>, kotlin/Function0<kotlin/Long>, com.letta.mobile.ui.pairing/PairingLinks = ..., kotlin.coroutines/SuspendFunction0<kotlin/String?> = ..., com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryPort? = ...) // com.letta.mobile.ui.pairing/InstallAndPairBindings.<init>|<init>(kotlin.Function0<com.letta.mobile.data.pairing.PairingFlow>;com.letta.mobile.data.pairing.QrEncoder;com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker?;kotlin.collections.List<com.letta.mobile.ui.pairing.AgentChoice>;kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.Long>;com.letta.mobile.ui.pairing.PairingLinks;kotlin.coroutines.SuspendFunction0<kotlin.String?>;com.letta.mobile.data.pairing.nearby.NearbyHostDiscoveryPort?){}[0]
+    constructor <init>(kotlin/Function0<com.letta.mobile.data.pairing/PairingFlow>, com.letta.mobile.data.pairing/QrEncoder, com.letta.mobile.data.repository.modelcontrol/AdminRpcInvoker?, kotlin.collections/List<com.letta.mobile.ui.pairing/AgentChoice>, kotlin/Function0<kotlin/Unit>, kotlin/Function0<kotlin/Long>, com.letta.mobile.ui.pairing/PairingLinks = ..., kotlin.coroutines/SuspendFunction0<kotlin/String?> = ..., com.letta.mobile.ui.pairing/NearbyPairing? = ...) // com.letta.mobile.ui.pairing/InstallAndPairBindings.<init>|<init>(kotlin.Function0<com.letta.mobile.data.pairing.PairingFlow>;com.letta.mobile.data.pairing.QrEncoder;com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker?;kotlin.collections.List<com.letta.mobile.ui.pairing.AgentChoice>;kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.Long>;com.letta.mobile.ui.pairing.PairingLinks;kotlin.coroutines.SuspendFunction0<kotlin.String?>;com.letta.mobile.ui.pairing.NearbyPairing?){}[0]
 
     final val agents // com.letta.mobile.ui.pairing/InstallAndPairBindings.agents|{}agents[0]
         final fun <get-agents>(): kotlin.collections/List<com.letta.mobile.ui.pairing/AgentChoice> // com.letta.mobile.ui.pairing/InstallAndPairBindings.agents.<get-agents>|<get-agents>(){}[0]
@@ -5591,7 +5591,7 @@ final class com.letta.mobile.ui.pairing/InstallAndPairBindings { // com.letta.mo
     final val links // com.letta.mobile.ui.pairing/InstallAndPairBindings.links|{}links[0]
         final fun <get-links>(): com.letta.mobile.ui.pairing/PairingLinks // com.letta.mobile.ui.pairing/InstallAndPairBindings.links.<get-links>|<get-links>(){}[0]
     final val nearbyHosts // com.letta.mobile.ui.pairing/InstallAndPairBindings.nearbyHosts|{}nearbyHosts[0]
-        final fun <get-nearbyHosts>(): com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryPort? // com.letta.mobile.ui.pairing/InstallAndPairBindings.nearbyHosts.<get-nearbyHosts>|<get-nearbyHosts>(){}[0]
+        final fun <get-nearbyHosts>(): com.letta.mobile.ui.pairing/NearbyPairing? // com.letta.mobile.ui.pairing/InstallAndPairBindings.nearbyHosts.<get-nearbyHosts>|<get-nearbyHosts>(){}[0]
     final val nowMs // com.letta.mobile.ui.pairing/InstallAndPairBindings.nowMs|{}nowMs[0]
         final fun <get-nowMs>(): kotlin/Function0<kotlin/Long> // com.letta.mobile.ui.pairing/InstallAndPairBindings.nowMs.<get-nowMs>|<get-nowMs>(){}[0]
     final val onOpenChat // com.letta.mobile.ui.pairing/InstallAndPairBindings.onOpenChat|{}onOpenChat[0]
@@ -5621,6 +5621,15 @@ final class com.letta.mobile.ui.pairing/InviteScopeSummary { // com.letta.mobile
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.ui.pairing/InviteScopeSummary.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.ui.pairing/InviteScopeSummary.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.ui.pairing/InviteScopeSummary.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.ui.pairing/NearbyPairing { // com.letta.mobile.ui.pairing/NearbyPairing|null[0]
+    constructor <init>(com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryPort, kotlin/Function1<com.letta.mobile.data.pairing.nearby/NearbyHost, com.letta.mobile.data.pairing.nearby.join/NearbyRequester?>) // com.letta.mobile.ui.pairing/NearbyPairing.<init>|<init>(com.letta.mobile.data.pairing.nearby.NearbyHostDiscoveryPort;kotlin.Function1<com.letta.mobile.data.pairing.nearby.NearbyHost,com.letta.mobile.data.pairing.nearby.join.NearbyRequester?>){}[0]
+
+    final val port // com.letta.mobile.ui.pairing/NearbyPairing.port|{}port[0]
+        final fun <get-port>(): com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryPort // com.letta.mobile.ui.pairing/NearbyPairing.port.<get-port>|<get-port>(){}[0]
+    final val requester // com.letta.mobile.ui.pairing/NearbyPairing.requester|{}requester[0]
+        final fun <get-requester>(): kotlin/Function1<com.letta.mobile.data.pairing.nearby/NearbyHost, com.letta.mobile.data.pairing.nearby.join/NearbyRequester?> // com.letta.mobile.ui.pairing/NearbyPairing.requester.<get-requester>|<get-requester>(){}[0]
 }
 
 final class com.letta.mobile.ui.pairing/PairDeviceActions { // com.letta.mobile.ui.pairing/PairDeviceActions|null[0]
@@ -14356,6 +14365,7 @@ final val com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_InstallAndPair
 final val com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_InviteScopeSummary$stableprop // com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_InviteScopeSummary$stableprop|#static{}com_letta_mobile_ui_pairing_InviteScopeSummary$stableprop[0]
 final val com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_JoinStrings$stableprop // com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_JoinStrings$stableprop|#static{}com_letta_mobile_ui_pairing_JoinStrings$stableprop[0]
 final val com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_JoinTags$stableprop // com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_JoinTags$stableprop|#static{}com_letta_mobile_ui_pairing_JoinTags$stableprop[0]
+final val com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_NearbyPairing$stableprop // com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_NearbyPairing$stableprop|#static{}com_letta_mobile_ui_pairing_NearbyPairing$stableprop[0]
 final val com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_PairDeviceActions$stableprop // com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_PairDeviceActions$stableprop|#static{}com_letta_mobile_ui_pairing_PairDeviceActions$stableprop[0]
 final val com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_PairDeviceBinding$stableprop // com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_PairDeviceBinding$stableprop|#static{}com_letta_mobile_ui_pairing_PairDeviceBinding$stableprop[0]
 final val com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_PairDeviceView$stableprop // com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_PairDeviceView$stableprop|#static{}com_letta_mobile_ui_pairing_PairDeviceView$stableprop[0]
@@ -15604,6 +15614,7 @@ final fun com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_InstallAndPair
 final fun com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_InviteScopeSummary$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_InviteScopeSummary$stableprop_getter|com_letta_mobile_ui_pairing_InviteScopeSummary$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_JoinStrings$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_JoinStrings$stableprop_getter|com_letta_mobile_ui_pairing_JoinStrings$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_JoinTags$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_JoinTags$stableprop_getter|com_letta_mobile_ui_pairing_JoinTags$stableprop_getter(){}[0]
+final fun com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_NearbyPairing$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_NearbyPairing$stableprop_getter|com_letta_mobile_ui_pairing_NearbyPairing$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_PairDeviceActions$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_PairDeviceActions$stableprop_getter|com_letta_mobile_ui_pairing_PairDeviceActions$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_PairDeviceBinding$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_PairDeviceBinding$stableprop_getter|com_letta_mobile_ui_pairing_PairDeviceBinding$stableprop_getter(){}[0]
 final fun com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_PairDeviceView$stableprop_getter(): kotlin/Int // com.letta.mobile.ui.pairing/com_letta_mobile_ui_pairing_PairDeviceView$stableprop_getter|com_letta_mobile_ui_pairing_PairDeviceView$stableprop_getter(){}[0]
