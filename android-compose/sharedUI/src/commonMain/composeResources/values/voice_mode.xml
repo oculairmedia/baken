@@ -31,6 +31,9 @@
     <string name="voice_card_status_thinking">Thinking…</string>
     <string name="voice_card_status_speaking">Speaking</string>
     <string name="voice_card_status_failed">Not sent</string>
+    <string name="voice_card_status_muted">Muted</string>
+    <string name="voice_card_options">Voice options</string>
+    <string name="voice_action_type_message">Type a message</string>
     <string name="voice_card_you">You</string>
     <string name="voice_card_agent">Agent</string>
     <string name="voice_card_elapsed">%1$s on this turn</string>
@@ -93,7 +96,7 @@
     <string name="voice_settings_listening_server">Speech server</string>
     <string name="voice_settings_listening_server_help">Send recordings to the speech server to be transcribed.</string>
     <string name="voice_settings_pipeline">Voice pipeline</string>
-    <string name="voice_settings_pipeline_cascade">Speech server</string>
+    <string name="voice_settings_pipeline_cascade">Cascade</string>
     <string name="voice_settings_pipeline_cascade_help">Your agent answers each thing you say; a speech server speaks the reply.</string>
     <string name="voice_settings_pipeline_host">Host triage</string>
     <string name="voice_settings_pipeline_host_help">This device hears you; your host decides who answers, creates the turn in the conversation and speaks the reply.</string>
