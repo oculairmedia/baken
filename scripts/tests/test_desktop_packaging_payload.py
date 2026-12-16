@@ -6,6 +6,18 @@ from desktop_packaging_fixtures import LinuxPackageFixtures, elf, inspector, wri
 
 
 class LinuxPackagePayloadTests(LinuxPackageFixtures, unittest.TestCase):
+    def test_native_jar_mutation_is_local_to_fixture(self):
+        other = LinuxPackagePayloadTests()
+        self.addCleanup(other.doCleanups)
+        with zipfile.ZipFile(self.jar) as archive:
+            original = {name: archive.read(name) for name in archive.namelist()}
+        self.jar.write_bytes(b'corrupt')
+        other.setUp()
+        self.assertNotEqual(self.jar, other.jar)
+        self.assertEqual(self.jar.read_bytes(), b'corrupt')
+        with zipfile.ZipFile(other.jar) as archive:
+            self.assertEqual({name: archive.read(name) for name in archive.namelist()}, original)
+
     def test_complete_relocated_package_and_universal_jars(self):
         layout = self.inspect()
         self.assertEqual(len(layout['jni']), 4)

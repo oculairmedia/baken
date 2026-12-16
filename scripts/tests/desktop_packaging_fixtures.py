@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Complete relocated Linux package fixture shared by the packaging test areas."""
 import importlib.util
+from functools import cache
 import hashlib
+import io
 import json
 from pathlib import Path
 import struct
@@ -22,6 +24,28 @@ def elf(machine=62):
     data[:6] = b'\x7fELF\x02\x01'
     struct.pack_into('<H', data, 18, machine)
     return data
+
+
+@cache
+def native_jar_bytes():
+    # Reuse only immutable bytes; each test can freely rewrite its own jar.
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, 'w') as z:
+        z.writestr('mascot/mascot.riv', b'fixture-riv')
+        for name in ['native/x86_64-unknown-linux-gnu/libautomerge_jni.so',
+                     'linux-x86-64/libiroh_ffi.so', 'libletta_mermaid_renderer.so']:
+            z.writestr(name, elf())
+        # Cross-platform upstream JAR members are allowed and never selected as Linux JNI.
+        z.writestr('native/aarch64-unknown-linux-gnu/libautomerge_jni.so', elf(183))
+        z.writestr('win32-x86-64/iroh_ffi.dll', b'MZ')
+        z.writestr(inspector.hotkey_builder.MEMBER, elf())
+        pins = json.loads((inspector.HOTKEY_SOURCE / 'pins.json').read_text())
+        z.writestr(inspector.hotkey_builder.PROVENANCE, json.dumps(dict(
+            commit=pins['commit'], version=pins['version'], upstream_jar_sha256=pins['jar_sha256'],
+            patch_sha256=hashlib.sha256((inspector.HOTKEY_SOURCE / 'preserve-xerror-handler.patch').read_bytes()).hexdigest(),
+            source_sha256=pins['patched_source_sha256'], native_sha256=hashlib.sha256(elf()).hexdigest())))
+        z.writestr('META-INF/letta/Nucleus-LICENSE.txt', (inspector.HOTKEY_SOURCE / 'LICENSE').read_bytes())
+    return buffer.getvalue()
 
 
 
@@ -54,21 +78,7 @@ class LinuxPackageFixtures(DesktopSmokeFixtures):
         self.rive = write(self.root / 'lib/app/resources/librive_desktop_bridge.so', elf())
         self.jar = self.root / 'lib/app/natives.jar'
         self.jar.parent.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(self.jar, 'w') as z:
-            z.writestr('mascot/mascot.riv', b'fixture-riv')
-            for name in ['native/x86_64-unknown-linux-gnu/libautomerge_jni.so',
-                         'linux-x86-64/libiroh_ffi.so', 'libletta_mermaid_renderer.so']:
-                z.writestr(name, elf())
-            # Cross-platform upstream JAR members are allowed and never selected as Linux JNI.
-            z.writestr('native/aarch64-unknown-linux-gnu/libautomerge_jni.so', elf(183))
-            z.writestr('win32-x86-64/iroh_ffi.dll', b'MZ')
-            z.writestr(inspector.hotkey_builder.MEMBER, elf())
-            pins = json.loads((inspector.HOTKEY_SOURCE / 'pins.json').read_text())
-            z.writestr(inspector.hotkey_builder.PROVENANCE, json.dumps(dict(
-                commit=pins['commit'], version=pins['version'], upstream_jar_sha256=pins['jar_sha256'],
-                patch_sha256=hashlib.sha256((inspector.HOTKEY_SOURCE / 'preserve-xerror-handler.patch').read_bytes()).hexdigest(),
-                source_sha256=pins['patched_source_sha256'], native_sha256=hashlib.sha256(elf()).hexdigest())))
-            z.writestr('META-INF/letta/Nucleus-LICENSE.txt', (inspector.HOTKEY_SOURCE / 'LICENSE').read_bytes())
+        self.jar.write_bytes(native_jar_bytes())
 
 
     def inspect(self):
