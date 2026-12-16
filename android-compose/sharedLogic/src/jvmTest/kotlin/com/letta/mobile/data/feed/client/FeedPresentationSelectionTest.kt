@@ -4,7 +4,7 @@ import androidx.paging.PagingSource
 import com.letta.mobile.data.transport.appserver.appServerAdminRpcParams
 import io.ktor.http.encodeURLParameter
 import com.letta.mobile.data.model.AssistantMessage
-import com.letta.mobile.data.timeline.FeedArchiveSource
+import com.letta.mobile.data.timeline.feedArchiveSource
 import com.letta.mobile.data.timeline.TimelineContinuation
 import com.letta.mobile.data.timeline.TimelineMessageId
 import com.letta.mobile.data.timeline.TimelinePageBudget
@@ -130,7 +130,7 @@ class FeedPresentationSelectionTest {
     @Test
     fun advancingEmptyArchivePagesHaveABoundedLoadCount() = runTest {
         val opened = ledgerFor(Conv.default.conversation)
-        val source = FeedArchiveSource(opened.owner.selection, opened.ledger, TimelinePageBudget(8, 65536), emptyList())
+        val source = feedArchiveSource(opened.owner.selection, opened.ledger, TimelinePageBudget(8, 65536), emptyList())
         opened.ledger.archive = { request ->
             TimelineRemotePageResult.Page(
                 request.requestId, request.selectionGeneration, emptyList(),
@@ -159,7 +159,7 @@ class FeedPresentationSelectionTest {
         fun message(id: String) = AssistantMessage(id, JsonPrimitive(id))
         val live = FeedRowProjector(Ids.agent, conversation).archive(listOf(message("live")))
         assertTrue(live.isNotEmpty())
-        val source = FeedArchiveSource(opened.owner.selection, opened.ledger, TimelinePageBudget(8, 65536), live)
+        val source = feedArchiveSource(opened.owner.selection, opened.ledger, TimelinePageBudget(8, 65536), live)
         val next = TimelineContinuation.Before(TimelineMessageId("opaque"))
         opened.ledger.archive = { request ->
             assertEquals(TimelineContinuation.Before(TimelineMessageId("live")), request.continuation)
