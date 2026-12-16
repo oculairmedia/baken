@@ -39,7 +39,7 @@ internal class IrohTransportEngine(
     private val scope: CoroutineScope,
     private val externalToolRegistry: ExternalToolRegistry?,
     /** The saved default cwd a conversation with no working directory yet starts in. */
-    private val agentDefaults: AgentDefaultsRepository? = null,
+    internal val agentDefaults: AgentDefaultsRepository? = null,
 ) {
     val client = IrohDialSwitchingClient(scope)
     val router = AppServerRuntimeEventRouter(connectionGenerationProvider = { client.generation })

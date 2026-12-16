@@ -83,10 +83,9 @@ class IrohNodeCarrier(
     private suspend fun connect(remote: EndpointAddr): Connection {
         val connection = try {
             connectWithin(connectTimeout, ::abandon) { endpoint.connect(remote, alpn) }
-        } catch (error: CancellationException) {
-            throw error
         } catch (error: Exception) {
-            throw unreachable("connect failed", error)
+            // Cancellation propagates as it came; any other failure means the node is unreachable.
+            throw if (error is CancellationException) error else unreachable("connect failed", error)
         }
         return connection ?: throw unreachable("connect timed out", null)
     }

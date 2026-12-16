@@ -237,7 +237,11 @@ class IrohTransportEngineTest {
         val config = LettaConfig("host", LettaConfig.Mode.SELF_HOSTED, "iroh://$endpoint")
         val defaults = checkNotNull(StoredAgentDefaults(InMemorySecureSettingsStore()).forBackend(config))
         defaults.setCwd(COMMAND.agentId, "/work")
-        val dialer = IrohDialer(backgroundScope, onConnectionLost = { _, _ -> }, agentDefaults = defaults)
+        val dialer = IrohDialer(
+            backgroundScope,
+            onConnectionLost = { _, _ -> },
+            engineFactory = { IrohTransportEngine(it, null, defaults) },
+        )
         val requested = IrohConnectConfig(config.serverUrl, "", "device", CLIENT_VERSION)
         val targets = listOf("$endpoint@one:1234" to "/work", "cd".repeat(32) to null)
         for ((ticket, expected) in targets) {
