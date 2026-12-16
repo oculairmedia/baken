@@ -108,10 +108,9 @@ fn verify_move(line: &[(Pos, Payload)], materialized: &Materialized) -> Result<(
     else {
         return Err(NodeError::Refused("sealed checkpoint missing".into()));
     };
-    if *verified != seal.checkpoint
-        || verified.seq.checked_add(1) != Some(sealed.seq)
-        || sealed.seq.checked_add(1) != Some(opened.seq)
-    {
+    let contiguous = verified.seq.checked_add(1) == Some(sealed.seq)
+        && sealed.seq.checked_add(1) == Some(opened.seq);
+    if *verified != seal.checkpoint || !contiguous {
         return Err(NodeError::Refused("stale sealed checkpoint".into()));
     }
     materialized

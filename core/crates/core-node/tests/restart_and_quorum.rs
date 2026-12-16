@@ -562,6 +562,9 @@ async fn crash_after_seal(cluster: &Cluster) -> SealedMove {
     })
     .await;
     let (a_store, b_store) = (Arc::clone(&a.store), Arc::clone(&b.store));
+    // A restarted peer must never dial a protocol handler from the crashed process.
+    cluster.network.stop(&a.node.id());
+    cluster.network.stop(&b.node.id());
     a.node.shutdown().await;
     b.node.shutdown().await;
 

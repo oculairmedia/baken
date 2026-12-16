@@ -10,16 +10,26 @@ use core_store::{PlacementState, StoreError, Txn};
 use super::fenced_projection;
 use crate::node::NodeError;
 
+pub(super) struct SealRequest<'a> {
+    pub(super) key: &'a NodeKey,
+    pub(super) prepare: &'a Prepare,
+    pub(super) checkpoint: Pos,
+    pub(super) ts: u64,
+}
+
 /// The watcher can export a late write while the target is verifying. Only seal
 /// the exact verified tip, in the same transaction that checks it.
 pub(super) fn append<J: ClaimJudge>(
     txn: &mut dyn Txn,
     log: &AgentLog<'_, J>,
-    key: &NodeKey,
-    prepare: &Prepare,
-    checkpoint: Pos,
-    ts: u64,
+    request: SealRequest<'_>,
 ) -> Result<Option<SignedEntry>, LogError> {
+    let SealRequest {
+        key,
+        prepare,
+        checkpoint,
+        ts,
+    } = request;
     let record = PlacementRecord::derive(log, txn)?
         .filter(|record| record.epoch == prepare.from && record.may_append(&key.node_id()))
         .ok_or_else(|| LogError::NotHolder("source superseded before seal".into()))?;
@@ -47,19 +57,19 @@ pub(super) fn reconcile<J: ClaimJudge>(
         return Ok(Some(SourceEvent::HigherEpochSeen));
     }
     let Some(index) = analysis.line.iter().position(|entry| {
-        entry.epoch == prepare.from
-            && entry.kind == kind::CHECKPOINT
-            && entry.seq == checkpoint.seq
-            && entry.entry_hash == checkpoint.hash
+        (entry.epoch, entry.kind, entry.seq, entry.entry_hash)
+            == (
+                prepare.from,
+                kind::CHECKPOINT,
+                checkpoint.seq,
+                checkpoint.hash,
+            )
     }) else {
         return Ok(None);
     };
     let after = &analysis.line[index + 1..];
-    if let [entry] = after
-        && record.state == PlacementState::SealedTo(prepare.proposed)
-        && entry.prev == checkpoint.hash
-        && matches!(fenced_projection::payload(txn, entry),
-            Ok(Some(Payload::EpochSeal(seal))) if seal.checkpoint == checkpoint)
+    if record.state == PlacementState::SealedTo(prepare.proposed)
+        && follows_checkpoint(txn, after, checkpoint)
     {
         return Ok(Some(SourceEvent::SealWritten(record.tip)));
     }
@@ -67,6 +77,13 @@ pub(super) fn reconcile<J: ClaimJudge>(
     let unsealed = record.may_append(&prepare.from.claimant)
         && after.iter().all(|entry| entry.kind != kind::EPOCH_SEAL);
     Ok(unsealed.then_some(SourceEvent::CheckpointFailed))
+}
+
+fn follows_checkpoint(txn: &dyn Txn, after: &[core_store::StoredEntry], checkpoint: Pos) -> bool {
+    let [entry] = after else { return false };
+    entry.prev == checkpoint.hash
+        && matches!(fenced_projection::payload(txn, entry),
+            Ok(Some(Payload::EpochSeal(seal))) if seal.checkpoint == checkpoint)
 }
 
 /// A higher epoch can descend from the target's move, bypass it, or even
@@ -201,8 +218,18 @@ mod tests {
         }
 
         fn try_seal(&self, verified: Pos) -> Result<Option<SignedEntry>, LogError> {
-            self.store
-                .write(|txn| append(txn, &self.log, &self.source, &self.prepare, verified, 4))
+            self.store.write(|txn| {
+                append(
+                    txn,
+                    &self.log,
+                    SealRequest {
+                        key: &self.source,
+                        prepare: &self.prepare,
+                        checkpoint: verified,
+                        ts: 4,
+                    },
+                )
+            })
         }
 
         fn seal(&self) -> Result<Pos, LogError> {
