@@ -24,8 +24,11 @@ import com.letta.mobile.data.node.placement.refusalFields
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardOpenOption.CREATE_NEW
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -119,15 +122,35 @@ class AlwaysOnCore internal constructor(
         }
     }
 
-    /** Attach the exact engine serving peer requests before starting the core. */
+    /**
+     * Attach the exact engine serving peer requests before starting the core. A start that times out
+     * or is cancelled stops the activation and uninstalls its ledger, so a late node cannot open
+     * placement and a retry starts clean. Placement stays closed after a failed start.
+     */
     suspend fun start(controller: DefaultAppServerController) {
         check(ledger == null)
         val engine = controller.turnEngine
         engine.placementRefusal = { id -> placement.admission(AgentId(id)).refusalFields() }
         ledger = turns.install(EngineTurnLedger(engine))
         activation.start()
-        checkNotNull(withTimeoutOrNull(START_TIMEOUT_MS) { activation.node.first { it != null } }) {
-            "The requested host core could not start"
+        val started = try {
+            withTimeoutOrNull(START_TIMEOUT_MS) { activation.node.first { it != null } }
+        } catch (cancelled: CancellationException) {
+            abandonStart()
+            throw cancelled
+        }
+        if (started == null) {
+            abandonStart()
+            error("The requested host core could not start")
+        }
+    }
+
+    private suspend fun abandonStart() = withContext(NonCancellable) {
+        try {
+            activation.stop()
+        } finally {
+            ledger?.close()
+            ledger = null
         }
     }
 
