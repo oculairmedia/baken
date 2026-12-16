@@ -5,14 +5,22 @@ import com.letta.mobile.data.voice.backend.wire.ContextPayload
 import com.letta.mobile.data.voice.backend.wire.ContextTurn
 import com.letta.mobile.data.voice.backend.wire.PersonaPayload
 
+/** The characters a persona spends of a plugin's budget: its text and its closing (contract section 8 rule 1). */
+internal fun PersonaPayload.chars(): Int = text.length + (closing?.length ?: 0)
+
 /** The chat a call may be told about: a [summary] of the older turns and the [turns] quoted verbatim, oldest first. */
 internal class ChatHandoff(val summary: String?, val turns: List<ContextTurn>)
 
 /**
- * Who the voice is: the agent's [agentName], its one-line [personaLine] (its description), and its own persona block in its own
- * words ([ownWords]) when one was read from memory.
+ * Who the voice is: the agent's [agentName], its one-line [personaLine] (its description), its own persona block in its own
+ * words ([ownWords]) when one was read from memory, and its short shared `identity` block ([identityBlock]) when it has one.
  */
-internal class VoiceIdentity(val agentName: String?, val personaLine: String?, val ownWords: String? = null)
+internal class VoiceIdentity(
+    val agentName: String?,
+    val personaLine: String?,
+    val ownWords: String? = null,
+    val identityBlock: String? = null,
+)
 
 /** What a contract plugin is told in `session.open`: the call's [persona], its [context] when the chat may go out, the [agentName]. */
 internal class ContractPrompt(
@@ -32,6 +40,14 @@ internal class ContractPrompt(
  * the manifest's budget, the rest left for the chat. Before those words come the agent's [identityRules], short and explicit
  * (a small voice model skims long persona prose and calls itself "just the agent"); they are reserved first and never trimmed,
  * the persona block is cut instead. Without a persona block, or without a manifest to size it by, the voice gets today's one line.
+ *
+ * The identity opens and closes the model's instructions (contract section 9 rule 5): a small duplex model weighs the start and
+ * the end of its prompt over the middle, and the plugin's style, tool rules and the prior chat follow the persona. When the agent
+ * has a short `identity` memory block (shared with the chat agent, which carries it as a system block), that block IS the
+ * identity: it opens `persona.text` in place of the generated rules and, verbatim, is `persona.closing`. The same words twice,
+ * not a paraphrase, because they are the agent's own and nothing here should write identity the agent did not. Without one,
+ * the generated rules open the persona and their compact form, one paragraph, closes it. Identity and closing are reserved
+ * first inside the persona's share and never trimmed; the persona block is cut, then dropped, and the chat fits around both.
  */
 internal object ContractPrompts {
     /** The sentence that makes the voice the agent without announcing it; part of the identity, never of a style. */
@@ -44,31 +60,44 @@ internal object ContractPrompts {
     const val PERSONA_SHARE_PERCENT = 35
 
     private const val PERCENT = 100
-    private const val PARAGRAPH = "\n\n"
     private const val NEUTRAL =
         "You are the voice of the user's own assistant, speaking with the user by voice. Speak naturally and briefly."
     private const val SENTENCE_END = ".!?\u3002\uff01\uff1f"
 
     /**
-     * Persona text for the agent called [agentName] with the one-line [personaLine]; without a name, the neutral voice of the
-     * user's own assistant. With the agent's own [identity] text and a [manifest] to size it by, that text in its own words,
-     * cut to [personaRoom]. Either way it carries [NO_INTRODUCTION] and `introduce_by_name` false.
+     * Persona text for the agent called [agentName] with the one-line [personaLine] and, when read, its persona block
+     * ([identity]): [persona] of the same, without an identity block.
      */
     fun persona(
         agentName: String?,
         personaLine: String?,
         identity: String? = null,
         manifest: PluginManifest? = null,
-    ): PersonaPayload {
-        val own = if (identity == null || manifest == null) null else ownWords(agentName, identity, personaRoom(manifest))
-        val text = own ?: oneLine(agentName, personaLine)
-        return PersonaPayload(text, introduceByName = false)
+    ): PersonaPayload = persona(VoiceIdentity(agentName, personaLine, identity), manifest)
+
+    /**
+     * Persona for the agent [who] is; without a name, the neutral voice of the user's own assistant. With a [manifest] to size it
+     * by: the agent's identity block when it has one, else the identity rules when it has a persona block, opening the text and
+     * restated in `closing`, then the persona block in its own words, all within [personaRoom] (text and closing together).
+     * Otherwise its one line. Either way it carries [NO_INTRODUCTION] and `introduce_by_name` false.
+     */
+    fun persona(who: VoiceIdentity, manifest: PluginManifest?): PersonaPayload {
+        val room = manifest?.let(::personaRoom)
+        val block = who.identityBlock
+        val own = who.ownWords
+        val framed = when {
+            room == null -> null
+            block != null -> PersonaFraming.withBlock(block, own, room)
+            own != null -> PersonaFraming.withRules(identityRules(who.agentName, own), identityRules(who.agentName, own, true), own, room)
+            else -> null
+        }
+        return framed ?: PersonaPayload(oneLine(who.agentName, who.personaLine), introduceByName = false)
     }
 
     /** The prompt for the agent [who] is, and the [chat] fitted to [manifest] (no chat without a manifest to size it by). */
     fun assemble(who: VoiceIdentity, chat: ChatHandoff?, manifest: PluginManifest?): ContractPrompt {
-        val persona = persona(who.agentName, who.personaLine, who.ownWords, manifest)
-        val context = if (chat == null || manifest == null) null else Fitted(persona.text, chat, manifest).payload()
+        val persona = persona(who, manifest)
+        val context = if (chat == null || manifest == null) null else Fitted(persona.chars(), chat, manifest).payload()
         return ContractPrompt(persona, context, who.agentName)
     }
 
@@ -121,26 +150,55 @@ internal object ContractPrompts {
             ?: full
     }
 
-    /**
-     * The framed [identity] within [room] characters: the identity rules first (reserved whole, the full ones when they leave
-     * room for the first sentence of the agent's words, else the compact ones), then [OWN_WORDS], the persona block cut to what
-     * is left, and [NO_INTRODUCTION]. Null when not even its first sentence fits (the one line is used).
-     */
-    private fun ownWords(agentName: String?, identity: String, room: Int): String? =
-        framed(identityRules(agentName, identity), identity, room)
-            ?: framed(identityRules(agentName, identity, compact = true), identity, room)
-
-    private fun framed(rules: String?, identity: String, room: Int): String? {
-        val head = listOfNotNull(rules, OWN_WORDS)
-        val frame = head.sumOf { it.length } + NO_INTRODUCTION.length + head.size * PARAGRAPH.length + PARAGRAPH.length
-        val body = PersonaTrim.fit(identity, room - frame) ?: return null
-        return (head + body + NO_INTRODUCTION).joinToString(PARAGRAPH)
-    }
-
     private val paragraphBreak = Regex("\\n{2,}")
     private val selfNames = Regex("(?:\\bI['\u2019]m|\\bI am|\\b[Cc]all me)\\s+(\\p{Lu}[\\p{L}-]*)(?![\\p{L}'\u2019])")
 
     private fun sentence(line: String) = if (line.last() in SENTENCE_END) line else "$line."
+}
+
+/**
+ * How the identity opens and closes the persona within its room: the identity (the agent's block, or the generated rules) and the
+ * closing are reserved whole; the agent's persona block is cut to what is left, then dropped; then the closing goes.
+ */
+private object PersonaFraming {
+    private const val PARAGRAPH = "\n\n"
+
+    /**
+     * The agent's [block] opening the text and closing the instructions, then [ContractPrompts.OWN_WORDS] and the persona block
+     * ([persona]) cut to what is left of [room], and [ContractPrompts.NO_INTRODUCTION]. Without room for any of the persona, the
+     * block and [ContractPrompts.NO_INTRODUCTION] alone; without room for the closing either, no closing; null when not even the
+     * block fits.
+     */
+    fun withBlock(block: String, persona: String?, room: Int): PersonaPayload? {
+        val closed = room - block.length
+        return persona?.let { framed(block, it, closed) }?.let { payload(it, block) }
+            ?: bare(block, closed)?.let { payload(it, block) }
+            ?: bare(block, room)?.let { payload(it, null) }
+    }
+
+    /**
+     * The identity [rules] opening the persona block ([identity]) and their [compact] form closing the instructions, within
+     * [room]: the full rules when they leave room for the first sentence of the agent's words, else the compact ones; with no
+     * room left for the closing, the same without it. Null when not even the persona's first sentence fits (the one line is used).
+     */
+    fun withRules(rules: String?, compact: String?, identity: String, room: Int): PersonaPayload? =
+        sequenceOf(compact to room - (compact?.length ?: 0), null to room)
+            .flatMap { (closing, left) -> sequenceOf(rules, compact).map { head -> Triple(head, closing, left) } }
+            .firstNotNullOfOrNull { (head, closing, left) -> framed(head, identity, left)?.let { payload(it, closing) } }
+
+    private fun payload(text: String, closing: String?) = PersonaPayload(text, introduceByName = false, closing = closing)
+
+    /** [head] (kept whole), the own-words line, [identity] cut to what is left of [room], the no-introduction line. */
+    private fun framed(head: String?, identity: String, room: Int): String? {
+        val lead = listOfNotNull(head, ContractPrompts.OWN_WORDS)
+        val separators = (lead.size + 1) * PARAGRAPH.length
+        val frame = lead.sumOf { it.length } + ContractPrompts.NO_INTRODUCTION.length + separators
+        val body = PersonaTrim.fit(identity, room - frame) ?: return null
+        return (lead + body + ContractPrompts.NO_INTRODUCTION).joinToString(PARAGRAPH)
+    }
+
+    private fun bare(block: String, room: Int): String? =
+        (block + PARAGRAPH + ContractPrompts.NO_INTRODUCTION).takeIf { it.length <= room }
 }
 
 /**
@@ -199,10 +257,10 @@ internal object PersonaTrim {
 }
 
 /**
- * A chat cut down to the manifest's two bounds over persona, summary and turns together, in the contract's order: the oldest
- * turns go first, then the summary is shortened, then dropped. The persona is never shortened.
+ * A chat cut down to the manifest's two bounds over persona (text and closing, [personaChars]), summary and turns together, in the
+ * contract's order: the oldest turns go first, then the summary is shortened, then dropped. The persona is never shortened.
  */
-private class Fitted(private val persona: String, chat: ChatHandoff, private val manifest: PluginManifest) {
+private class Fitted(private val personaChars: Int, chat: ChatHandoff, private val manifest: PluginManifest) {
     private val original = chat.summary
     private var summary = original
     private var turns = chat.turns
@@ -218,7 +276,7 @@ private class Fitted(private val persona: String, chat: ChatHandoff, private val
         return ContextPayload(summary, turns, tokens())
     }
 
-    private fun chars() = persona.length + (summary?.length ?: 0) + turns.sumOf { it.text.length }
+    private fun chars() = personaChars + (summary?.length ?: 0) + turns.sumOf { it.text.length }
 
     private fun tokens() = manifest.context.tokenizer.estimateTokens(chars())
 

@@ -29,11 +29,16 @@ internal data class AgentIdentity(
     @SerialName("name") val name: String? = null,
 )
 
-/** The call's instructions, written by the host. [introduceByName] is false in v1. */
+/**
+ * The call's instructions, written by the host. [introduceByName] is false in v1. [closing] is the host's identity text that a
+ * plugin places last in its model's instructions, after the prior chat (contract section 9 rule 5); it counts in the persona's
+ * budget. Absent when there is none; a plugin that does not know the field ignores it.
+ */
 @Serializable
 internal data class PersonaPayload(
     @SerialName("text") val text: String,
     @SerialName("introduce_by_name") val introduceByName: Boolean,
+    @SerialName("closing") val closing: String? = null,
 )
 
 /** One conversation turn handed to the plugin as quoted data. */

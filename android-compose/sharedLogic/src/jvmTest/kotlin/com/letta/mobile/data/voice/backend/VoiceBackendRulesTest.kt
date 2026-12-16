@@ -36,7 +36,8 @@ class VoiceBackendRulesTest {
     private fun opens(fixture: BackendFixture): List<BackendEvent> =
         fixture.frames.map { BackendFixtures.decode(it.frame!!) }.filter { it.type == BackendEventType.SESSION_OPEN }
 
-    private fun textChars(open: BackendEvent): Int = open.persona!!.text.length + open.context?.summary.orEmpty().length +
+    private fun textChars(open: BackendEvent): Int = open.persona!!.text.length + open.persona!!.closing.orEmpty().length +
+        open.context?.summary.orEmpty().length +
         open.context?.recentTurns.orEmpty().sumOf { it.text.length }
 
     private fun manifestOf(name: String): PluginManifest = BackendFixtures.load(name).manifest()
@@ -85,9 +86,28 @@ class VoiceBackendRulesTest {
                     assertFalse(persona.text.contains(it, ignoreCase = true), "${fixture.file}: persona names the agent")
                 }
                 assertFalse(persona.text.contains("alba", ignoreCase = true), "${fixture.file}: no hard-coded identity")
+                assertClosingIsHostIdentity(fixture.file, open)
                 assertEquals(open.binding!!.agentId, open.agent!!.id)
             }
         }
+    }
+
+    /** A fixture's `persona.closing`, when it has one, is identity text like the persona: never blank, never a name. */
+    private fun assertClosingIsHostIdentity(file: String, open: BackendEvent) {
+        val closing = open.persona!!.closing ?: return
+        assertTrue(closing.isNotBlank(), "$file: a closing is identity text, never blank")
+        open.agent!!.name?.let { assertFalse(closing.contains(it, ignoreCase = true), "$file: closing names the agent") }
+        assertFalse(closing.contains("alba", ignoreCase = true), "$file: no hard-coded identity in the closing")
+    }
+
+    @Test
+    fun theAmphionLiveFixtureClosesItsInstructionsWithTheHostsIdentityAndTheSpecSaysWhere() {
+        val open = opens(BackendFixtures.load("handshake-amphionlive.json")).single()
+        assertTrue(open.persona!!.closing.orEmpty().startsWith("You are the user's own assistant"), "${open.persona}")
+        assertTrue(opens(BackendFixtures.load("handshake-personaplex.json")).single().persona!!.closing == null, "optional")
+        val spec = BackendFixtures.specText
+        assertTrue(spec.contains("`persona.closing` is optional"))
+        assertTrue(spec.contains("as the final part of the model's instructions"))
     }
 
     @Test

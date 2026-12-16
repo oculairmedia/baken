@@ -313,6 +313,9 @@ must carry every required one. Every P→H event below also carries required `t_
   model-visible text.
 - `agent` is the agent's identity: `id` and an optional display `name`. Section 9: the name does not license introductions.
 - `persona.introduce_by_name` is required and, in v1, **always false**.
+- `persona.closing` is optional: host-written identity text the plugin places **last** in its model's instructions (section 9,
+  rule 5). Absent, `null` or blank: there is none. A plugin that does not know the field ignores it (readers ignore unknown
+  fields); a plugin that knows it and receives a non-string answers `invalid_session_open` with `detail.field` `persona`.
 - `context` is absent for a call with no selected conversation. `recent_turns` is required inside it (may be empty); `summary`
   and `token_estimate` are optional. Roles are `user` | `assistant`.
 - `extensions` is required (may be empty): the extensions the host will use. `opening` and `tools` are legal only with the
@@ -459,14 +462,14 @@ Each event is legal only when its extension (section 2) was offered and named. P
 The host owns the prompt's content and its size; the plugin owns how that content is rendered into its backend.
 
 1. **The manifest is the budget.** `context.max_tokens` is the most tokens the host may spend on `persona.text` plus
-   `context.summary` plus every `recent_turns[].text`, **net of the plugin's own fixed overhead** (system tags, voice prompt
+   `persona.closing` plus `context.summary` plus every `recent_turns[].text`, **net of the plugin's own fixed overhead** (system tags, voice prompt
    frames, silence frames, its wrapper text). `context.max_chars`, when present, is a second bound over the same text (the
    sum of their characters); the host satisfies both. This replaces the 1 KB / 8-row constants in `LiveContext.kt` and
    `live-context-v1`; stage 2 removes them from the host.
 2. **The tokenizer hint** (`family`, optional `name`, `approx_chars_per_token`, `estimate_margin`) lets the host budget
    without the plugin's tokenizer: host estimate = `ceil(chars / approx_chars_per_token * (1 + estimate_margin))`, and the
    host fits under `max_tokens` by that estimate. `session.open.context.token_estimate` is the host's estimate (optional).
-3. **Host assembly order when over budget:** the host never shortens `persona.text`. It drops the oldest `recent_turns`
+3. **Host assembly order when over budget:** the host never shortens `persona.text` or `persona.closing`. It drops the oldest `recent_turns`
    first, then shortens `summary`, then drops it. A persona that alone exceeds the budget is a configuration error caught
    when the plugin is selected, not at call time.
 4. **The plugin's exact measurement is authoritative.** Before it loads anything or touches its backend, the plugin measures
@@ -503,6 +506,19 @@ The plugin must not decide who the agent is.
    volunteer it, and a plugin must not add it to the model's text on its own.
 4. The fixtures' personas carry the instruction and none contains the agent name or a hard-coded one; the contract test
    asserts both.
+5. **Identity opens and closes the instructions.** A small duplex model weighs the start and the end of its prompt over the
+   middle, so identity written only at the start of `persona.text` is far from the conversation by the time the plugin has
+   added its style, tool rules and the prior chat. `persona.closing` is the host's identity again, and a plugin that knows the
+   field renders it **verbatim, as the final part of the model's instructions**, after the prior chat and every block of its
+   own, separated as its other parts are. It is the only text a plugin places after the context, and like `persona.text` it is
+   the host's, not the plugin's: rule 1's ban on adding identity text is unchanged. Budget: `persona.closing` counts in the
+   persona (`persona.max_chars` bounds `persona.text` plus `persona.closing`) and in `context.max_tokens`/`max_chars`
+   (section 8); the plugin reserves its separator in its fixed overhead and measures the text, refusing with
+   `context_too_large` rather than cutting it. The host writes it from the agent: the agent's own short `identity` memory
+   block when it has one (the same text that opens `persona.text`), else a one-paragraph restatement of its identity rules.
+   Within the persona's share the host reserves the identity and the closing first and never trims them; the agent's longer
+   persona is cut, then the chat (rule 3 of section 8). A plugin whose backend has no instructions to append to (PersonaPlex's
+   pinned prompt, the legacy adapter) ignores it.
 
 ## 10. Backend mappings
 
