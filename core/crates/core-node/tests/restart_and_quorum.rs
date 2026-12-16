@@ -19,8 +19,8 @@ use core_membership::{
     SignedOp,
 };
 use core_node::{
-    AgentRuntime, AppServerEndpoint, Node, NodeConfig, NodeError, Quiesce, RuntimeError,
-    RuntimeHost, RuntimeInfo,
+    AgentRuntime, AppServerEndpoint, MoveOptions, Node, NodeConfig, NodeError, Quiesce,
+    RuntimeError, RuntimeHost, RuntimeInfo,
 };
 use core_placement::{Gate, MembershipJudge, PlacementRecord};
 use core_projection::Gitoxide;
@@ -37,6 +37,8 @@ use core_testkit::contract_path;
 struct FakeHost {
     calls: Mutex<Vec<String>>,
     refuse_start: AtomicBool,
+    /// When armed, signal that quiesce is waiting and never return idle.
+    blocked_drain: std::sync::OnceLock<tokio::sync::Notify>,
     /// Reports no letta-code version and no patch ids: a runtime the host cannot see (I6).
     unknown_runtime: bool,
 }
@@ -89,11 +91,17 @@ impl RuntimeHost for FakeHost {
         Ok(())
     }
 
-    async fn quiesce(&self, _agent: &AgentId, _timeout: Duration) -> Result<Quiesce, RuntimeError> {
+    async fn quiesce(&self, agent: &AgentId, _timeout: Duration) -> Result<Quiesce, RuntimeError> {
+        self.note(format!("quiesce {}", agent.as_str()));
+        if let Some(entered) = self.blocked_drain.get() {
+            entered.notify_one();
+            return std::future::pending().await;
+        }
         Ok(Quiesce::Idle)
     }
 
-    async fn checkpoint(&self, _agent: &AgentId) -> Result<(), RuntimeError> {
+    async fn checkpoint(&self, agent: &AgentId) -> Result<(), RuntimeError> {
+        self.note(format!("checkpoint {}", agent.as_str()));
         Ok(())
     }
 
@@ -458,6 +466,93 @@ async fn losing_execution_stops_the_only_holder_even_when_placement_disappears()
         );
         node.node.shutdown().await;
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn losing_execution_interrupts_a_blocked_move_before_checkpoint() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let source = cluster.start(2, None).await;
+    let target = cluster.start(1, None).await;
+    let agent = create_on(&source, &fixture()).await;
+    let before = record(&source, &agent).expect("holder");
+    connect(&source, &target).await;
+    eventually("target to replicate", || {
+        tip(&target, &agent) == Some(before.tip)
+    })
+    .await;
+
+    let entered = source
+        .host
+        .blocked_drain
+        .get_or_init(tokio::sync::Notify::new);
+    let holder = source.node.agent(&agent);
+    let log_id = holder.log_id();
+    let destination = target.node.id();
+    let options = MoveOptions {
+        quiesce_timeout_ms: 30_000,
+        stop_turn: true,
+    };
+    let moving = tokio::spawn(async move { holder.move_to(destination, options).await });
+    tokio::time::timeout(Duration::from_secs(15), entered.notified())
+        .await
+        .expect("host entered quiesce");
+    assert_eq!(source.node.gate(&agent).expect("gate"), Gate::Moving);
+
+    // Direct publication only: neither an actor command nor an idle reply releases this wait.
+    let removal = op(
+        OpPayload::Grant {
+            subject: source.node.id(),
+            caps_add: BTreeSet::new(),
+            caps_remove: BTreeSet::from([
+                Capability::new(Capability::NODE_EXECUTE).expect("capability")
+            ]),
+        },
+        BTreeSet::from([cluster.ops.last().expect("head").id()]),
+        Some(cluster.constellation),
+        4,
+    );
+    assert!(
+        source
+            .node
+            .membership()
+            .insert([removal])
+            .expect("remove execution")
+    );
+    let result = tokio::time::timeout(Duration::from_secs(5), moving)
+        .await
+        .expect("revocation must not wait for the quiesce deadline")
+        .expect("join");
+    assert_eq!(
+        result,
+        Err(NodeError::MoveAborted {
+            reason: "fenced".into(),
+            detail: Vec::new(),
+        })
+    );
+    assert_eq!(source.node.gate(&agent).expect("gate"), Gate::Placeless);
+    assert!(source.node.agent(&agent).flush().await.is_err());
+    assert_eq!(
+        *source.host.calls.lock().expect("calls"),
+        [
+            format!("start {}", agent.as_str()),
+            format!("quiesce {}", agent.as_str()),
+            format!("abort {}", agent.as_str()),
+            format!("stop {}", agent.as_str()),
+        ]
+    );
+    assert!(!target.host.started());
+    let segment = source
+        .store
+        .read(|txn| txn.segment(&log_id, &before.epoch))
+        .expect("segment")
+        .expect("retained log");
+    assert_eq!(
+        (segment.head_seq, segment.head_hash),
+        (before.tip.seq, before.tip.hash)
+    );
+    source.node.shutdown().await;
+    target.node.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
