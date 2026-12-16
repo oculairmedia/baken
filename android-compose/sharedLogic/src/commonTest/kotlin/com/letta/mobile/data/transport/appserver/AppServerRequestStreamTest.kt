@@ -1,8 +1,11 @@
 package com.letta.mobile.data.transport.appserver
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -12,6 +15,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** letta-mobile-bzvro.24: multi-frame responses (`list_memory` pages) through the request registry. */
@@ -109,5 +113,58 @@ class AppServerRequestStreamTest {
     @Test
     fun aMissingDoneFieldEndsTheStream() {
         assertTrue(isFinalWorkspaceFrame(JsonObject(emptyMap())))
+    }
+
+    @Test
+    fun streamSendTimesOutAndCleansEntry() = runTest {
+        val registry = registry(timeoutMs = 100)
+        val barrier = CompletableDeferred<Unit>()
+        val sendStarted = CompletableDeferred<Unit>()
+        val sendStopped = CompletableDeferred<Unit>()
+        var failure: Throwable? = null
+        val job = backgroundScope.launch {
+            try {
+                registry.listMemory("stream-send-timeout") {
+                    sendStarted.complete(Unit)
+                    try {
+                        barrier.await()
+                    } finally {
+                        sendStopped.complete(Unit)
+                    }
+                }
+            } catch (expectedError: Exception) {
+                failure = expectedError
+            }
+        }
+        runCurrent()
+        assertTrue(sendStarted.isCompleted)
+        advanceTimeBy(100)
+        runCurrent()
+
+        val timeout = assertIs<AppServerRequestTimeoutException>(failure)
+        assertEquals("stream-send-timeout", timeout.requestId)
+        assertEquals(100L, timeout.timeoutMs)
+        assertTrue(job.isCompleted)
+        assertTrue(sendStopped.isCompleted)
+        val pages = registry.listMemory("stream-send-timeout") {
+            controlChannel.send(page("stream-send-timeout", 0, done = true))
+        }
+        assertEquals(1, pages.size)
+    }
+
+    @Test
+    fun streamKeepsFreshPerFrameBudgetsAfterBoundedSend() = runTest {
+        val registry = registry(timeoutMs = 100)
+        val first = page("stream-budgets", 0, done = false)
+        val last = page("stream-budgets", 1, done = true)
+        backgroundScope.launch {
+            delay(160)
+            controlChannel.send(first)
+            delay(80)
+            controlChannel.send(last)
+        }
+        val response = registry.listMemory("stream-budgets") { delay(80) }
+        assertEquals(listOf(first.frame, last.frame), response)
+        assertEquals(240L, testScheduler.currentTime)
     }
 }

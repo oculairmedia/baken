@@ -1,13 +1,17 @@
 package com.letta.mobile.data.transport.appserver
 
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -332,6 +336,291 @@ class AppServerRequestRegistryTest {
                     send = { },
                 )
             }
+        }
+    }
+
+    @Test
+    fun suspendedSendTimesOutAndCleansEntry() = runTest {
+        val registry = registry(timeoutMs = 100)
+        val sendStarted = CompletableDeferred<Unit>()
+        val sendStopped = CompletableDeferred<Unit>()
+        val sendQueue = Channel<Unit>(capacity = 1)
+        sendQueue.send(Unit) // Saturate the transport-like queue before the request sends.
+        var failure: Throwable? = null
+        val job = backgroundScope.launch {
+            try {
+                registry.request(
+                    requestId = "send-timeout",
+                    response = { it as? AppServerInboundFrame.SyncResponse },
+                    send = {
+                        sendStarted.complete(Unit)
+                        try {
+                            sendQueue.send(Unit)
+                        } finally {
+                            sendStopped.complete(Unit)
+                        }
+                    },
+                )
+            } catch (expectedError: Exception) {
+                failure = expectedError
+            }
+        }
+        runCurrent()
+        assertTrue(sendStarted.isCompleted)
+        advanceTimeBy(100)
+        runCurrent()
+
+        val timeout = assertIs<AppServerRequestTimeoutException>(failure)
+        assertEquals("send-timeout", timeout.requestId)
+        assertEquals(100L, timeout.timeoutMs)
+        assertTrue(job.isCompleted)
+        assertTrue(sendStopped.isCompleted, "timing out must cancel the send")
+        assertEquals(Unit, sendQueue.tryReceive().getOrThrow())
+        assertTrue(sendQueue.tryReceive().isFailure, "the cancelled send must not remain queued")
+        val response = registry.request(
+            requestId = "send-timeout",
+            response = { it as? AppServerInboundFrame.SyncResponse },
+            send = { controlChannel.send(received(syncResponse("send-timeout"))) },
+        )
+        assertEquals("send-timeout", response.requestId)
+    }
+
+    @Test
+    fun failAllInterruptsSuspendedSendsForRequestsAndStreams() = runTest {
+        for (stream in listOf(false, true)) {
+            val registry = registry()
+            val barrier = CompletableDeferred<Unit>()
+            val sendStarted = CompletableDeferred<Unit>()
+            val sendStopped = CompletableDeferred<Unit>()
+            var failure: Throwable? = null
+            val job = backgroundScope.launch {
+                try {
+                    registry.syncRequest("send-failed", stream) {
+                        sendStarted.complete(Unit)
+                        try {
+                            barrier.await()
+                        } finally {
+                            sendStopped.complete(Unit)
+                        }
+                    }
+                } catch (expectedError: Exception) {
+                    failure = expectedError
+                }
+            }
+            runCurrent()
+            assertTrue(sendStarted.isCompleted)
+            val cause = IllegalStateException("generation lost")
+            registry.failAll(cause)
+            runCurrent() // No clock advance and no release of the send barrier.
+
+            assertEquals(cause, assertIs<AppServerRequestFailedException>(failure).cause)
+            assertTrue(job.isCompleted)
+            assertTrue(sendStopped.isCompleted)
+            assertTrue(!barrier.isCompleted)
+            assertEquals(0L, testScheduler.currentTime)
+            registry.cancel()
+        }
+    }
+
+    @Test
+    fun parentCancellationDuringSendRemainsCancellationAndCleansEntry() = runTest {
+        for (stream in listOf(false, true)) {
+            val registry = registry()
+            val barrier = CompletableDeferred<Unit>()
+            val sendStarted = CompletableDeferred<Unit>()
+            var failure: Throwable? = null
+            val parent = backgroundScope.launch {
+                launch {
+                    try {
+                        registry.syncRequest("parent-cancel-send", stream) {
+                            sendStarted.complete(Unit)
+                            barrier.await()
+                        }
+                    } catch (expectedError: Exception) {
+                        failure = expectedError
+                        throw expectedError
+                    }
+                }
+            }
+            runCurrent()
+            assertTrue(sendStarted.isCompleted)
+            parent.cancel(CancellationException("caller stopped"))
+            runCurrent()
+
+            assertIs<CancellationException>(failure)
+            assertTrue(parent.isCompleted)
+            registry.syncRequest("parent-cancel-send", stream) {
+                controlChannel.send(received(syncResponse("parent-cancel-send")))
+            }
+            registry.cancel()
+        }
+    }
+
+    @Test
+    fun shorterCallerTimeoutDuringSendIsNotRelabelledAndCleansEntry() = runTest {
+        for (stream in listOf(false, true)) {
+            val registry = registry(timeoutMs = 1_000)
+            val barrier = CompletableDeferred<Unit>()
+            val sendStarted = CompletableDeferred<Unit>()
+            val startedAt = testScheduler.currentTime
+
+            assertFailsWith<TimeoutCancellationException> {
+                withTimeout(10L) {
+                    registry.syncRequest("caller-timeout-send", stream) {
+                        sendStarted.complete(Unit)
+                        barrier.await()
+                    }
+                }
+            }
+            assertTrue(sendStarted.isCompleted)
+            assertEquals(startedAt + 10, testScheduler.currentTime)
+            registry.syncRequest("caller-timeout-send", stream) {
+                controlChannel.send(received(syncResponse("caller-timeout-send")))
+            }
+            registry.cancel()
+        }
+    }
+
+    @Test
+    fun sendAndResponseShareOneTimeoutBudget() = runTest {
+        val registry = registry(timeoutMs = 100)
+        val sendStarted = CompletableDeferred<Unit>()
+        val barrier = CompletableDeferred<Unit>()
+        var failure: Throwable? = null
+        val job = backgroundScope.launch {
+            try {
+                registry.syncRequest("one-budget") {
+                    sendStarted.complete(Unit)
+                    barrier.await()
+                }
+            } catch (expectedError: Exception) {
+                failure = expectedError
+            }
+        }
+        runCurrent()
+        assertTrue(sendStarted.isCompleted)
+        advanceTimeBy(80)
+        barrier.complete(Unit)
+        runCurrent()
+        advanceTimeBy(19)
+        runCurrent()
+        assertTrue(job.isActive, "response has 20ms left after the 80ms send")
+        advanceTimeBy(1)
+        runCurrent()
+
+        assertIs<AppServerRequestTimeoutException>(failure)
+        assertTrue(job.isCompleted, "the response must not receive a fresh 100ms budget")
+        registry.syncRequest("one-budget") {
+            controlChannel.send(received(syncResponse("one-budget")))
+        }
+    }
+
+    @Test
+    fun responseWithinRemainingBudgetSucceeds() = runTest {
+        val registry = registry(timeoutMs = 100)
+        backgroundScope.launch {
+            delay(99)
+            controlChannel.send(received(syncResponse("within-budget")))
+        }
+        val response = registry.request(
+            requestId = "within-budget",
+            response = { it as? AppServerInboundFrame.SyncResponse },
+            send = { delay(80) },
+        )
+        assertEquals("within-budget", response.requestId)
+        assertEquals(99L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun sendTimeoutCancelsLocalCollector() = runTest {
+        val frames = MutableSharedFlow<AppServerReceivedFrame>()
+        val registry = AppServerRequestRegistry(frames, timeoutMs = 100)
+        val barrier = CompletableDeferred<Unit>()
+        var failure: Throwable? = null
+        val job = backgroundScope.launch {
+            try {
+                registry.syncRequest("local-send-timeout") { barrier.await() }
+            } catch (expectedError: Exception) {
+                failure = expectedError
+            }
+        }
+        runCurrent()
+        assertEquals(1, frames.subscriptionCount.value)
+        advanceTimeBy(100)
+        runCurrent()
+
+        assertIs<AppServerRequestTimeoutException>(failure)
+        assertTrue(job.isCompleted)
+        assertEquals(0, frames.subscriptionCount.value)
+    }
+
+    @Test
+    fun failAllStillInterruptsSendAfterResponseWasRouted() = runTest {
+        val registry = registry()
+        val sendStarted = CompletableDeferred<Unit>()
+        val barrier = CompletableDeferred<Unit>()
+        var failure: Throwable? = null
+        val job = backgroundScope.launch {
+            try {
+                registry.syncRequest("early-response") {
+                    sendStarted.complete(Unit)
+                    barrier.await()
+                }
+            } catch (expectedError: Exception) {
+                failure = expectedError
+            }
+        }
+        runCurrent()
+        assertTrue(sendStarted.isCompleted)
+        controlChannel.send(received(syncResponse("early-response")))
+        runCurrent() // The completed response has already been removed from pending.
+        assertTrue(job.isActive, "a response must not bypass send completion")
+        registry.failAll(IllegalStateException("generation lost"))
+        runCurrent()
+
+        assertIs<AppServerRequestFailedException>(failure)
+        assertTrue(job.isCompleted)
+    }
+
+    @Test
+    fun completedRequestCleanupCannotRemoveAReusedId() = runTest {
+        val registry = registry(timeoutMs = 100)
+        val barrier = CompletableDeferred<Unit>()
+        var firstDone = false
+        var secondDone = false
+        val first = backgroundScope.launch {
+            registry.syncRequest("reuse") { barrier.await() }
+            firstDone = true
+        }
+        runCurrent()
+        controlChannel.send(received(syncResponse("reuse")))
+        runCurrent() // Response routing freed the id, but the first send is still pending.
+        val second = backgroundScope.launch {
+            registry.syncRequest("reuse") { }
+            secondDone = true
+        }
+        runCurrent()
+        barrier.complete(Unit)
+        runCurrent() // The first call's finally must leave the second call's entry intact.
+        assertTrue(firstDone)
+        assertTrue(first.isCompleted)
+        assertTrue(second.isActive)
+        controlChannel.send(received(syncResponse("reuse")))
+        runCurrent()
+
+        assertTrue(secondDone)
+        assertTrue(second.isCompleted)
+    }
+
+    private suspend fun AppServerRequestRegistry.syncRequest(
+        requestId: String,
+        stream: Boolean = false,
+        send: suspend () -> Unit,
+    ) {
+        if (stream) {
+            requestStream(requestId, { it as? AppServerInboundFrame.SyncResponse }, { it.success }, send)
+        } else {
+            request(requestId, { it as? AppServerInboundFrame.SyncResponse }, send)
         }
     }
 }

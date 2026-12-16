@@ -7,11 +7,15 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -33,6 +37,7 @@ internal class AppServerRequestRegistry(
 ) {
     private val lock = SynchronizedObject()
     private val pending = LinkedHashMap<String, Pending>()
+    private val generationFailure = CompletableDeferred<AppServerRequestFailedException>()
     private var collectorJob: Job? = null
     private var failed = false
 
@@ -68,7 +73,8 @@ internal class AppServerRequestRegistry(
 
     /**
      * Register a pending request before enqueueing the send, then await the
-     * correlated response (or timeout / cancellation).
+     * correlated response (or timeout / cancellation). One [timeoutMs] budget
+     * covers registration, sending and waiting for the response.
      *
      * @throws IllegalStateException if [requestId] is already registered.
      * @throws AppServerRequestTimeoutException on timeout.
@@ -80,8 +86,8 @@ internal class AppServerRequestRegistry(
         send: suspend () -> Unit,
     ): T {
         val deferred = CompletableDeferred<T>()
-        return awaitRegistered(requestId, PendingRequest(deferred, response), send) {
-            withTimeout(timeoutMs.milliseconds) { deferred.await() }
+        return withRequestTimeout(requestId) {
+            awaitRegistered(requestId, PendingRequest(deferred, response), send) { deferred.await() }
         }
     }
 
@@ -91,6 +97,7 @@ internal class AppServerRequestRegistry(
      * Returns every matched frame in arrival order. [timeoutMs] bounds the wait for EACH frame,
      * so a long listing that keeps producing pages is never cut off, while a stalled one
      * surfaces [AppServerRequestTimeoutException] instead of a partial result.
+     * Sending has its own [timeoutMs] budget before the per-frame waits begin.
      */
     suspend fun <T : AppServerInboundFrame> requestStream(
         requestId: String,
@@ -99,10 +106,10 @@ internal class AppServerRequestRegistry(
         send: suspend () -> Unit,
     ): List<T> {
         val entry = PendingStream(response, isFinal)
-        return awaitRegistered(requestId, entry, send) {
+        return awaitRegistered(requestId, entry, send = { withRequestTimeout(requestId) { send() } }) {
             buildList {
                 while (true) {
-                    val next = withTimeout(timeoutMs.milliseconds) { entry.frames.receiveCatching() }
+                    val next = withRequestTimeout(requestId) { entry.frames.receiveCatching() }
                     next.exceptionOrNull()?.let { throw it }
                     add(next.getOrNull() ?: break)
                 }
@@ -129,13 +136,38 @@ internal class AppServerRequestRegistry(
         val localCollector = if (collectorJob == null) launch { routeFrames() } else null
 
         try {
-            send()
-            await()
+            supervisorScope {
+                // Completing response waiters alone cannot interrupt a suspended send.
+                // Supervise the operation so its timeout cannot cancel this scope before
+                // withRequestTimeout distinguishes it from a parent's cancellation.
+                val operation = async {
+                    send()
+                    await()
+                }
+                try {
+                    select {
+                        generationFailure.onAwait { throw it }
+                        operation.onAwait { it }
+                    }
+                } finally {
+                    operation.cancel()
+                }
+            }
+        } finally {
+            synchronized(lock) {
+                if (pending[requestId] === entry) pending.remove(requestId)
+            }
+            localCollector?.cancel()
+        }
+    }
+
+    private suspend fun <R> withRequestTimeout(requestId: String, block: suspend () -> R): R =
+        try {
+            withTimeout(timeoutMs.milliseconds) { block() }
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
             // Must precede the CancellationException clause below:
             // TimeoutCancellationException IS a CancellationException, and
             // callers rely on the typed timeout wrapper.
-            synchronized(lock) { pending.remove(requestId) }
             // Only wrap when THIS request's own withTimeout(timeoutMs) fired. A
             // PARENT cancellation (e.g. the native-admin breaker's short
             // withTimeout, or the caller's scope being cancelled) also surfaces
@@ -143,18 +175,11 @@ internal class AppServerRequestRegistry(
             // parent cancellation so it propagates as cancellation instead of being
             // mislabeled as this request's `timeoutMs` timeout (and silently
             // converting a CancellationException into a plain Exception).
-            ensureActive()
+            currentCoroutineContext().ensureActive()
             throw AppServerRequestTimeoutException(requestId, timeoutMs, e)
         } catch (e: CancellationException) {
-            synchronized(lock) { pending.remove(requestId) }
             throw e
-        } catch (e: Exception) {
-            synchronized(lock) { pending.remove(requestId) }
-            throw e
-        } finally {
-            localCollector?.cancel()
         }
-    }
 
     /**
      * Fail every pending request immediately. Idempotent; safe to call on every
@@ -167,6 +192,7 @@ internal class AppServerRequestRegistry(
             pending.values.toList().also { pending.clear() }
         }
         val exception = AppServerRequestFailedException(cause)
+        generationFailure.complete(exception)
         for (entry in snapshot) {
             entry.fail(exception)
         }
