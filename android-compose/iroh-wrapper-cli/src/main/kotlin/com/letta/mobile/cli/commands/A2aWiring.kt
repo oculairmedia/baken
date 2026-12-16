@@ -174,12 +174,13 @@ fun buildA2aWiring(
             UnixMailboxWakePort(
                 socketPath = mailboxWakeSocket(config),
                 tokenFile = mailboxWakeToken(config),
-                // The notice runs as an engine turn: placement-checked and ledger-tracked until settled.
+                // The notice runs as an engine turn: placement-checked again once its runtime is ready, then
+                // ledger-tracked until settled.
                 notifyChat = notify@{ key, conversation ->
                     if (!wakePlacement.permits(key)) return@notify false
                     val controller = wakeController.get() ?: return@notify false
                     val input = key.notice(System.currentTimeMillis())
-                    runNoticeTurn(wakeScope, controller, input, conversation).also { accepted ->
+                    runNoticeTurn(wakeScope, controller, input, conversation) { wakePlacement.permits(key) }.also { accepted ->
                         if (accepted) arrivals?.observe(input, conversation)
                     }
                 },

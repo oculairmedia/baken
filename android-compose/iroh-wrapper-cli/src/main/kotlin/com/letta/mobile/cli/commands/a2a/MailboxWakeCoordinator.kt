@@ -55,6 +55,8 @@ internal fun noticeTurnCommand(notice: IrohAgentMessage, conversation: String) =
 /**
  * Runs [notice] as one turn of [controller]'s engine, so the notification holds a lease, passes the
  * engine's placement check and stays in the host's turn ledger until the App Server settles it.
+ * The runtime is started first and [permits] is asked again once it is ready, because placement can
+ * move while the runtime starts; the engine then finds the runtime cached and sends the input.
  * Returns whether the App Server accepted the input; the turn itself keeps running in [scope]. A
  * refused, failed or busy turn returns false and leaves the stored mail pending.
  */
@@ -63,7 +65,9 @@ internal suspend fun runNoticeTurn(
     controller: AppServerController,
     notice: IrohAgentMessage,
     conversation: String,
+    permits: suspend () -> Boolean,
 ): Boolean {
+    if (!noticeRuntimeReady(controller, notice, conversation) || !permits()) return false
     val accepted = CompletableDeferred<Boolean>()
     val turn = scope.launch(TurnInputAcknowledgementListener { ack -> accepted.complete(ack.accepted) }) {
         runCatchingCancellable { controller.runTurn(noticeTurnCommand(notice, conversation)).collect() }
@@ -80,6 +84,18 @@ internal suspend fun runNoticeTurn(
     turn.invokeOnCompletion { accepted.complete(false) }
     return accepted.await()
 }
+
+/** Starts the notice's runtime and checks that the App Server bound the exact agent and conversation. */
+private suspend fun noticeRuntimeReady(
+    controller: AppServerController,
+    notice: IrohAgentMessage,
+    conversation: String,
+): Boolean = runCatchingCancellable {
+    controller.startRuntime(
+        AgentId(notice.toAgentId), ConversationId(conversation),
+        recoverApprovals = false, forceDeviceStatus = false,
+    ).scope.let { it.agentId == notice.toAgentId && it.conversationId == conversation }
+}.getOrDefault(false)
 
 private const val NOTICE_BACKEND = "mailbox-notice"
 

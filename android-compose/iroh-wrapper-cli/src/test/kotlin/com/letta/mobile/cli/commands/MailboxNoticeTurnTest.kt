@@ -48,7 +48,7 @@ class MailboxNoticeTurnTest {
         }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
-        assertTrue(runNoticeTurn(scope, controller, notice, "conv-1"))
+        assertTrue(runNoticeTurn(scope, controller, notice, "conv-1") { true })
 
         val command = controller.commands.single()
         assertEquals(AgentId("recipient"), command.agentId)
@@ -78,16 +78,51 @@ class MailboxNoticeTurnTest {
         val refused = TurnController { emptyFlow() }
         val failing = TurnController { flow<RuntimeEventDraft> { error("turn already active") } }
 
-        assertFalse(runNoticeTurn(scope, rejected, notice, "conv-1"))
-        assertFalse(runNoticeTurn(scope, refused, notice, "conv-1"))
-        assertFalse(runNoticeTurn(scope, failing, notice, "conv-1"))
+        assertFalse(runNoticeTurn(scope, rejected, notice, "conv-1") { true })
+        assertFalse(runNoticeTurn(scope, refused, notice, "conv-1") { true })
+        assertFalse(runNoticeTurn(scope, failing, notice, "conv-1") { true })
         // A failed turn must not take the host scope down with it.
         assertTrue(host.isActive)
         scope.cancel()
     }
 
-    private class TurnController(private val turn: (TurnCommand) -> Flow<RuntimeEventDraft>) : AppServerController {
+    @Test
+    fun `placement revoked while the runtime starts sends nothing and leaves the mail pending`() = runBlocking {
+        var holdsAgent = true
+        val controller = TurnController(onStart = { holdsAgent = false }) {
+            flow<RuntimeEventDraft> {
+                currentCoroutineContext()[TurnInputAcknowledgementListener]?.acknowledge(TurnInputAcknowledgement.Started)
+            }
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+
+        assertFalse(runNoticeTurn(scope, controller, notice, "conv-1") { holdsAgent })
+
+        assertEquals(1, controller.starts)
+        assertTrue(controller.commands.isEmpty())
+        scope.cancel()
+    }
+
+    @Test
+    fun `a runtime bound to another conversation or a failed start sends nothing`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val misbound = TurnController(boundConversation = "conv-other") { emptyFlow() }
+        val failedStart = TurnController(onStart = { error("runtime_start failed") }) { emptyFlow() }
+
+        assertFalse(runNoticeTurn(scope, misbound, notice, "conv-1") { true })
+        assertFalse(runNoticeTurn(scope, failedStart, notice, "conv-1") { true })
+
+        assertTrue(misbound.commands.isEmpty() && failedStart.commands.isEmpty())
+        scope.cancel()
+    }
+
+    private class TurnController(
+        private val onStart: () -> Unit = {},
+        private val boundConversation: String? = null,
+        private val turn: (TurnCommand) -> Flow<RuntimeEventDraft>,
+    ) : AppServerController {
         val commands = mutableListOf<TurnCommand>()
+        var starts = 0
         val finished = CompletableDeferred<Unit>()
 
         @Volatile
@@ -116,7 +151,11 @@ class MailboxNoticeTurnTest {
             mode: AppServerPermissionMode?,
             recoverApprovals: Boolean,
             forceDeviceStatus: Boolean,
-        ): CanonicalRuntime = error("a notice must not start a runtime outside the engine")
+        ): CanonicalRuntime {
+            starts++
+            onStart()
+            return CanonicalRuntime(AppServerRuntimeScope(agentId.value, boundConversation ?: conversationId.value))
+        }
 
         override suspend fun sync(
             runtime: AppServerRuntimeScope,
