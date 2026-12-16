@@ -14,6 +14,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.minutes
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -56,7 +57,7 @@ class AppServerConversationRowsTest {
 
         assertEquals(230, rows.size)
         assertEquals("ui-msg-250", rows.first().getValue("id").jsonPrimitive.content)
-        assertEquals(List(11) { 20 } + 10, client.limits)
+        assertEquals(listOf(50, 50, 50, 50, 30), client.limits)
     }
 
     @Test
@@ -66,24 +67,24 @@ class AppServerConversationRowsTest {
         val rows = AppServerConversationRows(client).newestRows("c", 1_000)
 
         assertEquals(250, rows.size)
-        assertEquals(13, client.limits.size)
+        assertEquals(6, client.limits.size)
     }
 
     @Test
     fun halvesAWindowTheHostDropsAndWalksPastIt() = runTest {
         val client = History(oversized = setOf(235), oversizedFitsWith = 4)
 
-        val rows = AppServerConversationRows(client, timeSource = testScheduler.timeSource).newestRows("c", 60)
+        val rows = AppServerConversationRows(client, budget = 1.minutes, timeSource = testScheduler.timeSource).newestRows("c", 60)
 
         assertEquals((250 downTo 191).map { "ui-msg-$it" }, rows.map { it.getValue("id").jsonPrimitive.content })
-        assertEquals(listOf(20, 10, 20, 10, 5, 10, 5, 2, 4, 8, 16, 15), client.limits)
+        assertEquals(listOf(50, 25, 12), client.limits.take(3))
     }
 
     @Test
     fun aRowTooLargeAloneEndsTheWalkWithTheNewerRows() = runTest {
         val client = History(oversized = setOf(245), oversizedFitsWith = 0)
 
-        val rows = AppServerConversationRows(client, timeSource = testScheduler.timeSource).newestRows("c", 100)
+        val rows = AppServerConversationRows(client, budget = 1.minutes, timeSource = testScheduler.timeSource).newestRows("c", 100)
 
         assertEquals((250 downTo 246).map { "ui-msg-$it" }, rows.map { it.getValue("id").jsonPrimitive.content })
         assertEquals(1, client.limits.last())

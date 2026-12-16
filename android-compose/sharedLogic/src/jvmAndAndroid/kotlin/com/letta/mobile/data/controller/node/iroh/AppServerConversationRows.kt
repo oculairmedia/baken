@@ -10,7 +10,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -79,9 +78,9 @@ internal class AppServerConversationRows(
     private fun JsonArray?.orEmpty(): List<kotlinx.serialization.json.JsonElement> = this?.toList() ?: emptyList()
 
     internal companion object {
-        const val PAGE_LIMIT = 20
-        val PAGE_TIMEOUT = 1_500.milliseconds
-        val WALK_BUDGET = 10.seconds
+        const val PAGE_LIMIT = 50
+        val PAGE_TIMEOUT = 3.seconds
+        val WALK_BUDGET = 15.seconds
     }
 }
 

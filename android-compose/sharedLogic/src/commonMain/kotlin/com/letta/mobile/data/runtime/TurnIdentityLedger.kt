@@ -6,6 +6,7 @@ import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -87,6 +88,13 @@ class TurnIdentityLedger(
         val known = conversation.snapshot()
         val unmapped = listed.any { row -> row.ref()?.let { it !in known } == true }
         if (!unmapped || conversation.isBackfilled()) return
+        conversation.backfillLock.withLock {
+            // A concurrent listing may have walked while this one waited.
+            if (!conversation.isBackfilled()) walkHistory(conversation)
+        }
+    }
+
+    private suspend fun walkHistory(conversation: ConversationIdentities) {
         try {
             backfill(conversation, rows.newestRows(conversation.conversationId, HISTORY_LIMIT).reversed())
         } catch (e: CancellationException) {
