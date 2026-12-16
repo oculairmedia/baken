@@ -1736,19 +1736,23 @@ impl<S: Store + 'static> Actor<S> {
 
     /// Materializes the canonical line through its checkpoint while the actor awaits the result.
     async fn materialize_staging(&mut self, checkpoint: Pos) -> Result<TargetEvent, NodeError> {
-        let staging = self
-            .target
-            .as_ref()
-            .ok_or(NodeError::Stopped)?
-            .staging
-            .clone();
+        let target = self.target.as_ref().ok_or(NodeError::Stopped)?;
+        let staging = target.staging.clone();
+        let reversible = !matches!(target.machine.phase(), TargetPhase::Rematerializing { .. });
         let inner = Arc::clone(&self.inner);
         let log_id = self.log_id;
+        let pre_seal = reversible.then(|| self.subagents.clone());
         let checked = self
             .inner
             .backend_jobs
             .spawn(move || {
-                target_projection::stage_checkpoint(&inner, log_id, &staging, checkpoint)
+                target_projection::stage_checkpoint(
+                    &inner,
+                    log_id,
+                    &staging,
+                    checkpoint,
+                    pre_seal.as_deref(),
+                )
             })?
             .await
             .map_err(|_| NodeError::Stopped)??;
@@ -1757,9 +1761,7 @@ impl<S: Store + 'static> Actor<S> {
         };
         let target = self.target.as_mut().ok_or(NodeError::Stopped)?;
         // A seal is irrevocable. Only verification of a still-pending move can refuse.
-        if !matches!(target.machine.phase(), TargetPhase::Rematerializing { .. })
-            && let Some(refusal) = checked.refusal
-        {
+        if reversible && let Some(refusal) = checked.refusal {
             self.inner.send_place(
                 target.source,
                 &PlaceMessage::Refused {
@@ -1907,10 +1909,13 @@ impl<S: Store + 'static> Actor<S> {
         let inner = Arc::clone(&self.inner);
         let log_id = self.log_id;
         self.awaiting_install_blob = false;
+        let subagents = self.subagents.clone();
         let installed = self
             .inner
             .backend_jobs
-            .spawn(move || target_projection::install_pending(&inner, log_id, &staging, prepared))?
+            .spawn(move || {
+                target_projection::install_pending(&inner, log_id, &staging, prepared, &subagents)
+            })?
             .await
             .map_err(|_| NodeError::Stopped)??;
         if !installed {

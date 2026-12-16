@@ -23,7 +23,7 @@ use core_node::{
     RuntimeError, RuntimeHost, RuntimeInfo,
 };
 use core_placement::{Gate, MembershipJudge, PlacementRecord};
-use core_projection::testing::FixtureStore;
+use core_projection::testing::{FixtureStore, expand, write_file};
 use core_projection::{Gitoxide, layout};
 use core_proto::bcbor::Value as Cbor;
 use core_proto::crypto::NodeKey;
@@ -738,13 +738,23 @@ async fn crash_after_seal(cluster: &Cluster) -> SealedMove {
     let a = cluster.start(1, None).await;
     let b = cluster.start(2, None).await;
     let agent = create_on(&a, &fixture()).await;
+    replicate_and_seal(cluster, a, b, agent).await
+}
+
+async fn replicate_and_seal(
+    cluster: &Cluster,
+    a: TestNode,
+    b: TestNode,
+    agent: AgentId,
+) -> SealedMove {
     connect(&a, &b).await;
     eventually("B to replicate A's line", || {
         tip(&b, &agent).is_some() && tip(&b, &agent) == tip(&a, &agent)
     })
     .await;
     let (a_store, b_store) = (Arc::clone(&a.store), Arc::clone(&b.store));
-    // A restarted peer must never dial a protocol handler from the crashed process.
+    // The in-process carrier owns the protocol registrations. A restarted peer
+    // must not dial a handler left behind by either crashed runtime.
     cluster.network.stop(&a.node.id());
     cluster.network.stop(&b.node.id());
     a.node.shutdown().await;
@@ -835,6 +845,66 @@ async fn assert_install_blocked(node: &TestNode, agent: &AgentId) {
         pending_install(node, agent).as_deref(),
         Some(open.hash.as_bytes().as_slice())
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_deleted_file_keeps_installation_pending_across_restarts() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let a = cluster.start(1, None).await;
+    let b = cluster.start(2, None).await;
+    let agent = create_on(&a, &fixture()).await;
+    let relative = expand("reflection-settings/{agent_b64}.json", agent.as_str());
+    let stale = layout::to_native(&b.backend, &relative);
+    let source = layout::to_native(&a.backend, &relative);
+    let original = std::fs::read(&source).expect("initial settings");
+    write_file(&b.backend, &relative, &original).expect("earlier local copy");
+    std::fs::remove_file(&source).expect("source deletion");
+    a.node
+        .agent(&agent)
+        .checkpoint()
+        .await
+        .expect("sign deletion");
+    let SealedMove { agent, target, .. } = replicate_and_seal(&cluster, a, b, agent).await;
+
+    let b = cluster.start(2, Some(Arc::clone(&target))).await;
+    assert_install_blocked(&b, &agent).await;
+    let open = tip(&b, &agent).expect("committed open");
+    assert_eq!(std::fs::read(&stale).expect("preserved settings"), original);
+    assert!(!b.backend.join("agents").exists());
+    b.node.shutdown().await;
+
+    // An existing open cannot tell us whether recovery has actually attempted installation.
+    let staging = temp
+        .path()
+        .join("node2/data/staging")
+        .join(hex::encode(core_log::hashes::log_id(&agent).as_bytes()));
+    let marker = staging.join("previous-attempt.tmp");
+    std::fs::write(&marker, b"old").expect("mark staged attempt");
+    let b = cluster.start(2, Some(Arc::clone(&target))).await;
+    eventually("restart rebuilt the pending stage", || {
+        !marker.try_exists().expect("check stage marker")
+    })
+    .await;
+    assert_install_blocked(&b, &agent).await;
+    assert_eq!(tip(&b, &agent), Some(open));
+    assert_eq!(std::fs::read(&stale).expect("still preserved"), original);
+    assert!(!b.backend.join("agents").exists());
+    b.node.shutdown().await;
+
+    // The test operator moves the retired file outside the disposable backend.
+    let saved = temp.path().join("saved-settings.json");
+    std::fs::rename(&stale, &saved).expect("preserve the old copy");
+    let b = cluster.start(2, Some(target)).await;
+    eventually("resolved installation to serve", || {
+        b.node.gate(&agent).ok() == Some(Gate::Active) && b.host.started()
+    })
+    .await;
+    b.node.agent(&agent).flush().await.expect("holder flush");
+    assert!(pending_install(&b, &agent).is_none());
+    assert!(!stale.try_exists().expect("settings remain deleted"));
+    assert_eq!(std::fs::read(saved).expect("operator copy"), original);
+    b.node.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
