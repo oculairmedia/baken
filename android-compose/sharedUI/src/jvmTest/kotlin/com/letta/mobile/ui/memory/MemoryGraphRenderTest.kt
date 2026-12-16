@@ -49,7 +49,8 @@ import kotlin.test.assertTrue
 class MemoryGraphRenderTest {
     private class Shot(val widthDp: Int, val heightDp: Int, val scale: Int)
 
-    private val shots = listOf(Shot(360, 780, 2), Shot(700, 860, 1), Shot(760, 860, 1), Shot(1200, 780, 1))
+    // The short compact pane protects graph visibility below the chrome; the wide pane protects the docked layout.
+    private val shots = listOf(Shot(535, 306, 1), Shot(360, 780, 2), Shot(700, 860, 1), Shot(760, 860, 1), Shot(1200, 780, 1))
 
     @Test
     fun rendersTheAgentAndABlockAtEveryWidth() {

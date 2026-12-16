@@ -7,11 +7,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.letta.mobile.data.shell.ShellDestination
@@ -39,6 +44,42 @@ class CompactBrowserSelectionTest {
 
     @Test
     fun unsupportedProviderOpensExternallyWithoutAllocatingSlot() = browserSelection(startInMain = false, supported = false)
+
+    @Test
+    fun unsupportedSavedBrowserCanOpenOnlyAValidWebAddress() = runDesktopComposeUiTest(width = 360, height = 320) {
+        val url = "https://saved.example/dashboard"
+        val saved = ModuleSlot(ShellViews.BROWSER, url)
+        val store = ShellLayoutConfigStore.forBackend(InMemorySecureSettingsStore(), null)
+        val initial = ShellLayoutConfig.Default
+        store.save(initial.copy(lanes = initial.lanes + (ShellLanes.SIDE to listOf(saved))))
+        val selected = mutableStateOf(store.config.value.sideLane().single())
+        val opened = mutableListOf<String>()
+        val external = object : UriHandler {
+            override fun openUri(uri: String) { opened += uri }
+        }
+        setContent {
+            CompositionLocalProvider(
+                LocalBrowserLayout provides store,
+                LocalUriHandler provides external,
+                LocalBrowserSupport provides { false },
+                LocalBrowserPane provides { _, _, _ -> error("An unsupported provider must not mount") },
+            ) {
+                ShellBrowserModule(selected.value, Modifier.size(360.dp, 320.dp))
+            }
+        }
+
+        onNodeWithText("Browser unavailable").assertIsDisplayed()
+        onNodeWithContentDescription("Browser address").assertDoesNotExist()
+        onNodeWithText("Open externally").assertIsDisplayed().performClick()
+        runOnIdle {
+            assertEquals(listOf(url), opened)
+            assertEquals(listOf(saved), store.config.value.sideLane())
+            selected.value = saved.copy(objectRef = "javascript:alert(1)")
+        }
+        onNodeWithText("Browser unavailable").assertIsDisplayed()
+        onNodeWithText("Open externally").assertDoesNotExist()
+        assertEquals(listOf(url), opened)
+    }
 
     private fun browserSelection(startInMain: Boolean, supported: Boolean = true) = runDesktopComposeUiTest(width = 360, height = 800) {
         val a = "https://a.example"
@@ -70,16 +111,20 @@ class CompactBrowserSelectionTest {
         if (!supported) {
             assertEquals(listOf(a), openedExternally)
             assertEquals(emptyList(), store.config.value.sideLane())
-            onNodeWithText(a).assertDoesNotExist()
+            onNodeWithText(a, substring = true).assertDoesNotExist()
             return@runDesktopComposeUiTest
         }
         assertEquals(emptyList(), openedExternally)
-        onNodeWithText(a).assertIsDisplayed()
+        fun assertSelected(url: String) {
+            onNodeWithText("Page: $url").assertIsDisplayed()
+            onNode(hasContentDescription("Browser address") and hasText(url)).assertIsDisplayed()
+        }
+        assertSelected(a)
         runOnIdle { foreground.openUri(b) }
-        onNodeWithText(b).assertIsDisplayed()
+        assertSelected(b)
         runOnIdle { foreground.openUri(a) }
-        onNodeWithText(a).assertIsDisplayed()
-        onNodeWithText(b).assertDoesNotExist()
+        assertSelected(a)
+        onNodeWithText(b, substring = true).assertDoesNotExist()
         val c = "https://c.example"
         runOnIdle {
             val openBackground = checkNotNull(background)
@@ -87,8 +132,8 @@ class CompactBrowserSelectionTest {
             openBackground(a)
             openBackground(c)
         }
-        onNodeWithText(a).assertIsDisplayed()
-        onNodeWithText(c).assertDoesNotExist()
+        assertSelected(a)
+        onNodeWithText(c, substring = true).assertDoesNotExist()
         val slots = listOf(slotA, slotB, ModuleSlot(ShellViews.BROWSER, c))
         val mainCount = if (startInMain) 1 else 0
         assertBrowserSlots(store, expectedMain = slots.take(mainCount), expectedSide = slots.drop(mainCount))
@@ -116,7 +161,7 @@ private fun CompactBrowserWorkspace(
         CompositionLocalProvider(
             LocalUriHandler provides external,
             LocalBrowserSupport provides { supported },
-            LocalBrowserPane provides { url, modifier, _ -> Text(url, modifier) },
+            LocalBrowserPane provides { url, modifier, _ -> Text("Page: $url", modifier) },
         ) {
             LettaShellWorkspace(
                 LettaShellWorkspaceState(

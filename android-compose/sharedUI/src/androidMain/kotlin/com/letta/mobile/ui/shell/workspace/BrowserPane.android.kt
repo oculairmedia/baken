@@ -1,6 +1,14 @@
 package com.letta.mobile.ui.shell.workspace
 
+import com.letta.mobile.ui.browser.BrowserPaneControls
+import com.letta.mobile.ui.browser.BrowserToolbarActions
+import com.letta.mobile.ui.browser.BrowserToolbarState
+import com.letta.mobile.ui.browser.isBrowserUrl
+
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -17,8 +25,13 @@ internal actual fun browserPaneSupported(): Boolean =
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-internal actual fun BrowserPane(url: String, modifier: Modifier, onClose: (() -> Unit)?) {
-    key(url) {
+internal actual fun BrowserPane(
+    url: String,
+    modifier: Modifier,
+    onClose: (() -> Unit)?,
+    controls: BrowserPaneControls,
+) {
+    key(url, controls) {
         val navigation = remember { BrowserPaneNavigation() }
         navigation.Bind(onClose)
         AndroidView(
@@ -29,11 +42,15 @@ internal actual fun BrowserPane(url: String, modifier: Modifier, onClose: (() ->
                     settings.allowContentAccess = false
                     // Dashboards run scripts in this separate profile, without a native plugin bridge.
                     settings.javaScriptEnabled = true
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                            !isBrowserUrl(request.url.toString())
+                    val client = BrowserPaneClient(controls)
+                    webViewClient = client
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onProgressChanged(view: WebView, newProgress: Int) {
+                            client.progressChanged(view, newProgress)
+                        }
                     }
                     navigation.attach(this, url)
+                    client.refresh(this)
                 }
             },
             modifier = modifier,
@@ -41,3 +58,51 @@ internal actual fun BrowserPane(url: String, modifier: Modifier, onClose: (() ->
         )
     }
 }
+
+private class BrowserPaneClient(private val controls: BrowserPaneControls) : WebViewClient() {
+    fun refresh(view: WebView, url: String? = view.url, state: BrowserToolbarState = controls.state) {
+        val history = state.withBrowserHistory(url ?: view.url, view.canGoBack(), view.canGoForward())
+        controls.bind(history, view.toolbarActions {
+            view.stopLoading()
+            val stopped = controls.state.withBrowserProgress(view.progress, stopped = true)
+            refresh(view, stopped.currentUrl, stopped)
+        })
+    }
+
+    fun progressChanged(view: WebView, progress: Int) {
+        val previous = controls.state
+        // A queued completion must not finish a newer document that has already started.
+        val updated = previous.withBrowserProgress(minOf(progress, view.progress))
+        if (updated != previous) refresh(view, updated.currentUrl, updated)
+    }
+
+    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+        !isBrowserUrl(request.url.toString())
+
+    override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+        refresh(view, url, BrowserToolbarState(isLoading = true))
+    }
+
+    override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+        refresh(view, url)
+    }
+
+    override fun onPageFinished(view: WebView, url: String?) {
+        // Chromium can finish a fragment navigation while the original document is still loading.
+        refresh(view, view.url ?: url, controls.state.withBrowserProgress(view.progress))
+    }
+
+    override fun onReceivedError(view: WebView, request: WebResourceRequest, receivedError: WebResourceError) {
+        if (request.isForMainFrame) {
+            refresh(view, state = controls.state.copy(isLoading = false, error = receivedError.description.toString()))
+        }
+    }
+}
+
+private fun WebView.toolbarActions(stop: () -> Unit) = BrowserToolbarActions(
+    back = ::goBack,
+    forward = ::goForward,
+    reload = ::reload,
+    stop = stop,
+    navigate = ::loadUrl,
+)
