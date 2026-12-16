@@ -38,8 +38,7 @@ internal fun feedArchiveSource(
     // Each pager refresh owns a fresh cursor history, including retries within that generation.
     val visited = mutableSetOf<TimelineContinuation>()
     return object : PagingSource<TimelineContinuation, Row>() {
-        private val boundary = initial.lastOrNull()?.messagesInOrder()?.firstOrNull()?.id
-            ?.removeSuffix(":REASONING")?.takeIf { it.isNotBlank() }
+        private val boundary = initial.archiveBoundary()
         private val seen = initial.flatMap { it.messagesInOrder() }
             .flatMapTo(mutableSetOf()) { listOfNotNull(it.id.removeSuffix(":REASONING"), it.clientMessageId) }
         private var emptyPages = 0
@@ -47,8 +46,7 @@ internal fun feedArchiveSource(
         override fun getRefreshKey(state: PagingState<TimelineContinuation, Row>): TimelineContinuation? = null
 
         override suspend fun load(params: LoadParams<TimelineContinuation>): LoadResult<TimelineContinuation, Row> = try {
-            val cursor = params.key ?: boundary?.let { TimelineContinuation.Before(TimelineMessageId(it)) }
-                ?: TimelineContinuation.Initial
+            val cursor = params.key ?: boundary
             val request = TimelineRemotePageRequest(
                 selection.scope, TimelineRequestId("archive-${visited.size}"), selection.generation,
                 TimelineRemoteOrder.NewestFirst, cursor, budget,
@@ -59,7 +57,11 @@ internal fun feedArchiveSource(
                 "Archive cursor did not advance"
             }
             val rows = project(page)
-            checkProgress(rows, page.nextContinuation)
+            emptyPages = nextEmptyPageCount(emptyPages, rows, page.nextContinuation)
+            if (emptyPages >= MAX_EMPTY_ARCHIVE_PAGES) {
+                emptyPages = 0
+                error("No visible history in consecutive archive pages")
+            }
             visited.add(cursor)
             page.records.forEach { seen.add(it.identity.value) }
             LoadResult.Page(rows, prevKey = null, nextKey = page.nextContinuation)
@@ -71,26 +73,28 @@ internal fun feedArchiveSource(
             LoadResult.Error(failure)
         }
 
-        // Paging automatically appends through empty pages. Bound that work even when cursors advance.
-        private fun checkProgress(rows: List<Row>, next: TimelineContinuation?) {
-            emptyPages = if (rows.isEmpty() && next != null) emptyPages + 1 else 0
-            if (emptyPages >= MAX_EMPTY_ARCHIVE_PAGES) {
-                emptyPages = 0
-                error("No visible history in consecutive archive pages")
-            }
-        }
+        private fun project(page: TimelineRemotePageResult.Page) = page.archiveRows(selection, seen)
+    }
+}
 
-        private fun project(page: TimelineRemotePageResult.Page): List<Row> {
-            val scope = selection.scope
-            val empty = TimelineReducerState(Timeline(conversationId = scope.conversationId))
-            val messages = page.records.map { it.message }.filterNot {
-                it.id in seen || it.otid in seen || it.logicalMessageId in seen
-            }
-            val state = reduceProductionMutation(empty, TimelineMutation.ReconcileSnapshot(1L, messages)).next
-            return state.feedItems(AgentId(requireNotNull(scope.agentId))).map { item ->
-                Row(TimelineMessageId(item.key), revision = 0L, item = item)
-            }
-        }
+private fun List<ChatRenderItem>.archiveBoundary(): TimelineContinuation =
+    lastOrNull()?.messagesInOrder()?.firstOrNull()?.id?.removeSuffix(":REASONING")
+        ?.takeIf { it.isNotBlank() }?.let { TimelineContinuation.Before(TimelineMessageId(it)) }
+        ?: TimelineContinuation.Initial
+
+// Paging automatically appends through empty pages, even when the cursor advances.
+private fun nextEmptyPageCount(previous: Int, rows: List<Row>, next: TimelineContinuation?): Int =
+    if (rows.isEmpty() && next != null) previous + 1 else 0
+
+private fun TimelineRemotePageResult.Page.archiveRows(selection: TimelineEngineSelection, seen: Set<String>): List<Row> {
+    val scope = selection.scope
+    val empty = TimelineReducerState(Timeline(conversationId = scope.conversationId))
+    val messages = records.map { it.message }.filterNot {
+        it.id in seen || it.otid in seen || it.logicalMessageId in seen
+    }
+    val state = reduceProductionMutation(empty, TimelineMutation.ReconcileSnapshot(1L, messages)).next
+    return state.feedItems(AgentId(requireNotNull(scope.agentId))).map { item ->
+        Row(TimelineMessageId(item.key), revision = 0L, item = item)
     }
 }
 
