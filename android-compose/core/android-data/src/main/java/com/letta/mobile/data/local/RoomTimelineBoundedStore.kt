@@ -15,10 +15,15 @@ interface RoomTimelineCheckpointCodec {
     fun decode(bytes: ByteArray): TimelineDurableCheckpoint
 }
 
+object SharedRoomTimelineCheckpointCodec : RoomTimelineCheckpointCodec {
+    override fun encode(checkpoint: TimelineDurableCheckpoint) = TimelineDurableCheckpointCodec.encode(checkpoint)
+    override fun decode(bytes: ByteArray) = TimelineDurableCheckpointCodec.decode(bytes)
+}
+
 /** Not bound into startup: legacy rollback remains the default until schema/rollout reconciliation. */
 class RoomTimelineBoundedStore(
     private val database: TimelineLedgerDatabase,
-    private val codec: RoomTimelineCheckpointCodec,
+    private val codec: RoomTimelineCheckpointCodec = SharedRoomTimelineCheckpointCodec,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : TimelineBoundedStore {
     override suspend fun <T> read(scope: TimelineScope, block: suspend TimelineStoreReader.() -> T): T =

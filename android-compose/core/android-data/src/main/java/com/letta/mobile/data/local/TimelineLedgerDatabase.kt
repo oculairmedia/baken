@@ -142,6 +142,9 @@ interface TimelineLedgerDao {
     @Query("SELECT scope, identity, pointer, bytes FROM ledger_evidence WHERE scope = :scope AND identity = :identity")
     suspend fun evidence(scope: ByteArray, identity: ByteArray): LedgerEvidence?
 
+    @Query("SELECT scope, identity, pointer, bytes FROM ledger_evidence WHERE scope = :scope AND (:after IS NULL OR identity > :after) ORDER BY identity LIMIT 128")
+    suspend fun evidencePage(scope: ByteArray, after: ByteArray?): List<LedgerEvidence>
+
     @Query("DELETE FROM ledger_evidence WHERE scope = :scope AND identity = :identity")
     suspend fun deleteEvidence(scope: ByteArray, identity: ByteArray)
 }

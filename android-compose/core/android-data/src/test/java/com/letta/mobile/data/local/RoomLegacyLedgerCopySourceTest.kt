@@ -13,6 +13,46 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], manifest = Config.NONE)
 class RoomLegacyLedgerCopySourceTest {
+    @Test fun realCrossFileConversionValidatesRootAndRetainsLegacy() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val legacy = Room.inMemoryDatabaseBuilder(context, LettaDatabase::class.java).build()
+        val target = Room.inMemoryDatabaseBuilder(context, TimelineLedgerDatabase::class.java).build()
+        try {
+            val scope = TimelineScope("b", "c", "a")
+            val event = com.letta.mobile.data.timeline.snapshot.StoredTimelineEvent(
+                position = 0.0, otid = "o", serverId = "s", messageType = "ASSISTANT",
+                dateIso = "2026-01-01T00:00:00Z", content = "preserved",
+            )
+            val payload = com.letta.mobile.data.timeline.snapshot.TimelineSnapshotCodec.json.encodeToString(
+                com.letta.mobile.data.timeline.snapshot.StoredTimelineEvent.serializer(), event,
+            ).encodeToByteArray()
+            val row = NormalizedTimelineSnapshotRowEntity("b", "c", 12, 34, 0, payload, checksum(payload))
+            val envelope = com.letta.mobile.data.timeline.snapshot.StoredTimelineEnvelope(scope = scope, revision = 9)
+            val digest = normalizedRowDigest(listOf(row))
+            val dao = legacy.confirmedTimelineSnapshotDao()
+            dao.insertNormalizedHead(NormalizedTimelineSnapshotHeadEntity(
+                "b", "c", "a", NORMALIZED_LAYOUT_VERSION, 9, 1, null, null, 0,
+                1, normalizedRootDigest(envelope, digest), digest, 4, 0,
+            ))
+            dao.insertNormalizedRows(listOf(row))
+            val source = RoomLegacyLedgerCopySource(legacy)
+            RoomLegacyLedgerCopy(source, target).step(scope)
+            RoomLegacyLedgerCopy(source, target).step(scope)
+            val migration = RoomLegacyCanonicalMigration(source, target)
+            assertEquals(RoomCanonicalMigrationResult.Progress(1, false), migration.step(scope))
+            assertEquals(RoomCanonicalMigrationResult.Progress(1, true), migration.step(scope))
+            assertEquals(RoomCanonicalMigrationResult.LegacyFallback("activation_dormant"), migration.validateForActivation(scope, 2))
+            assertEquals(9L, dao.getNormalizedHead("b", "c")!!.revision)
+            source.snapshot(scope) { assertArrayEquals(payload, chunk(metadata(-1, 1).single(), 0, 65536)) }
+            // Validation cannot confer ownership after its legacy read transaction ends.
+            val head = dao.getNormalizedHead("b", "c")!!
+            dao.upsertNormalizedHead(head.copy(revision = 10, rootDigest = normalizedRootDigest(envelope.copy(revision = 10), digest)))
+            assertEquals(RoomCanonicalMigrationResult.LegacyFallback("source_changed"), migration.validateForActivation(scope, 2))
+            assertEquals(RoomCanonicalMigrationResult.LegacyFallback("source_changed"), migration.step(scope))
+            assertEquals(2L, target.ledger().head(ledgerScopeKey(scope))!!.revision)
+        } finally { legacy.close(); target.close() }
+    }
+
     @Test fun realLegacySqlSlicesBodiesAndPreservesRollbackSource() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val legacy = Room.inMemoryDatabaseBuilder(context, LettaDatabase::class.java).build()

@@ -1,0 +1,156 @@
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by net.rubygrapefruit.platform.internal.NativeLibraryLoader in an unnamed module (file:/root/.gradle/wrapper/dists/gradle-9.6.1-bin/4ticwg1pgcbps2hj28r8so764/gradle-9.6.1/lib/native-platform-0.22-milestone-29.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.6.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Calculating task graph as no cached configuration is available for tasks: :core:android-data:testDebugUnitTest --tests *RoomLegacyLedgerCopySourceTest --tests *RoomLegacyLedgerCopyTest --tests *RoomLedgerCardinalityTest --tests *RoomTimeline*
+> Task :build-logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :build-logic:generateExternalPluginSpecBuilders UP-TO-DATE
+> Task :build-logic:extractPrecompiledScriptPluginPlugins UP-TO-DATE
+> Task :build-logic:compilePluginsBlocks UP-TO-DATE
+> Task :build-logic:generatePrecompiledScriptPluginAccessors UP-TO-DATE
+> Task :build-logic:generateScriptPluginAdapters UP-TO-DATE
+> Task :build-logic:compileKotlin UP-TO-DATE
+> Task :build-logic:compileJava NO-SOURCE
+> Task :build-logic:pluginDescriptors UP-TO-DATE
+> Task :build-logic:processResources UP-TO-DATE
+> Task :build-logic:classes UP-TO-DATE
+> Task :build-logic:jar UP-TO-DATE
+
+> Configure project :app
+[versioning] versionName=0.17.4-76-g13a35e4a3-dirty versionCode=1704
+
+> Configure project :avatar:catalog
+WARNING: The 'commonTest' source directory exists, but android host tests are not enabled. To enable android host tests, add `withHostTest {}` to your android target configuration in the Gradle build file.
+Add android.sync.suppressAgpWarnings=GENERIC to the gradle.properties file to suppress this warning.
+
+> Configure project :avatar:core
+WARNING: The 'commonTest' source directory exists, but android host tests are not enabled. To enable android host tests, add `withHostTest {}` to your android target configuration in the Gradle build file.
+Add android.sync.suppressAgpWarnings=GENERIC to the gradle.properties file to suppress this warning.
+
+> Configure project :avatar:renderer-web
+WARNING: The 'commonTest' source directory exists, but android host tests are not enabled. To enable android host tests, add `withHostTest {}` to your android target configuration in the Gradle build file.
+Add android.sync.suppressAgpWarnings=GENERIC to the gradle.properties file to suppress this warning.
+
+> Task :sharedLogic:kmpPartiallyResolvedDependenciesChecker
+> Task :core:ids:kmpPartiallyResolvedDependenciesChecker
+> Task :sharedLogic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:ids:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:ids:androidPreBuild UP-TO-DATE
+> Task :core:ids:preAndroidMainBuild UP-TO-DATE
+> Task :core:runtime:kmpPartiallyResolvedDependenciesChecker
+> Task :core:runtime:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:runtime:androidPreBuild UP-TO-DATE
+> Task :core:runtime:preAndroidMainBuild UP-TO-DATE
+> Task :sharedLogic:androidPreBuild UP-TO-DATE
+> Task :sharedLogic:preAndroidMainBuild UP-TO-DATE
+> Task :core:android-data:preBuild UP-TO-DATE
+> Task :core:android-data:preDebugBuild UP-TO-DATE
+> Task :core:android-data:generateDebugBuildConfig UP-TO-DATE
+> Task :core:android-data:generateDebugResources UP-TO-DATE
+> Task :core:android-data:packageDebugResources UP-TO-DATE
+> Task :core:android-data:processDebugNavigationResources UP-TO-DATE
+> Task :core:android-data:parseDebugLocalResources UP-TO-DATE
+> Task :core:android-data:generateDebugRFile UP-TO-DATE
+> Task :core:ids:compileAndroidMain UP-TO-DATE
+> Task :core:ids:bundleAndroidMainClassesToCompileJar UP-TO-DATE
+> Task :core:android-data:prepareKspDebugKotlinOutputDirs UP-TO-DATE
+> Task :core:android-data:javaPreCompileDebug UP-TO-DATE
+> Task :core:ids:bundleAndroidMainClassesToRuntimeJar UP-TO-DATE
+> Task :core:android-data:generateDebugUnitTestAssets UP-TO-DATE
+> Task :core:android-data:generateDebugAssets UP-TO-DATE
+> Task :core:android-data:mergeDebugAssets UP-TO-DATE
+> Task :core:android-data:preDebugUnitTestBuild UP-TO-DATE
+> Task :core:runtime:compileAndroidMain UP-TO-DATE
+> Task :core:runtime:bundleAndroidMainClassesToCompileJar UP-TO-DATE
+> Task :sharedLogic:compileAndroidMain UP-TO-DATE
+> Task :sharedLogic:bundleAndroidMainClassesToRuntimeJar UP-TO-DATE
+> Task :sharedLogic:processAndroidMainJavaRes UP-TO-DATE
+> Task :sharedLogic:bundleAndroidMainClassesToCompileJar UP-TO-DATE
+> Task :core:android-data:mergeDebugUnitTestAssets UP-TO-DATE
+> Task :core:runtime:bundleAndroidMainClassesToRuntimeJar UP-TO-DATE
+> Task :sharedLogic:writeAndroidMainAarMetadata UP-TO-DATE
+> Task :core:android-data:writeDebugAarMetadata UP-TO-DATE
+> Task :core:ids:writeAndroidMainAarMetadata UP-TO-DATE
+> Task :core:runtime:writeAndroidMainAarMetadata UP-TO-DATE
+> Task :core:android-data:checkDebugUnitTestAarMetadata UP-TO-DATE
+> Task :core:android-data:mapDebugSourceSetPaths UP-TO-DATE
+> Task :core:android-data:compileDebugLibraryResources UP-TO-DATE
+> Task :core:android-data:mapDebugUnitTestSourceSetPaths UP-TO-DATE
+> Task :sharedLogic:generateAndroidMainEmptyResourceFiles UP-TO-DATE
+> Task :core:android-data:generateDebugUnitTestResources UP-TO-DATE
+> Task :core:ids:generateAndroidMainEmptyResourceFiles UP-TO-DATE
+> Task :core:runtime:generateAndroidMainEmptyResourceFiles UP-TO-DATE
+> Task :core:android-data:mergeDebugUnitTestResources UP-TO-DATE
+> Task :sharedLogic:processAndroidMainManifest UP-TO-DATE
+> Task :core:android-data:extractDeepLinksDebug UP-TO-DATE
+> Task :core:android-data:processDebugManifest UP-TO-DATE
+> Task :core:ids:processAndroidMainManifest UP-TO-DATE
+> Task :core:runtime:processAndroidMainManifest UP-TO-DATE
+> Task :core:android-data:mergeDebugUnitTestManifest UP-TO-DATE
+> Task :core:android-data:processDebugUnitTestManifest UP-TO-DATE
+> Task :core:android-data:processDebugUnitTestResources UP-TO-DATE
+> Task :core:android-data:packageDebugUnitTestForUnitTest UP-TO-DATE
+> Task :core:android-data:generateDebugUnitTestConfig UP-TO-DATE
+> Task :core:android-data:koverFindJar UP-TO-DATE
+> Task :core:android-data:prepareKspDebugUnitTestKotlinOutputDirs UP-TO-DATE
+> Task :core:android-data:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :core:ids:processAndroidMainJavaRes UP-TO-DATE
+> Task :core:runtime:processAndroidMainJavaRes UP-TO-DATE
+> Task :core:android-data:kspDebugKotlin
+> Task :core:android-data:compileDebugKotlin
+> Task :core:android-data:processDebugJavaRes UP-TO-DATE
+> Task :core:android-data:compileDebugJavaWithJavac UP-TO-DATE
+> Task :core:android-data:transformDebugClassesWithAsm
+> Task :core:android-data:bundleLibRuntimeToJarDebug
+> Task :core:android-data:bundleLibCompileToJarDebug
+> Task :core:android-data:kspDebugUnitTestKotlin
+> Task :core:android-data:compileDebugUnitTestKotlin
+> Task :core:android-data:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :core:android-data:hiltSyncDebugUnitTest
+> Task :core:android-data:processDebugUnitTestJavaRes UP-TO-DATE
+> Task :core:android-data:hiltAggregateDepsDebugUnitTest UP-TO-DATE
+> Task :core:android-data:hiltJavaCompileDebugUnitTest NO-SOURCE
+> Task :core:android-data:transformDebugUnitTestClassesWithAsm
+
+> Task :core:android-data:testDebugUnitTest
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+
+RoomLegacyLedgerCopySourceTest > realLegacySqlSlicesBodiesAndPreservesRollbackSource FAILED
+    android.database.sqlite.SQLiteConstraintException at SQLiteConnectionNatives.java:-2
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=2
+
+8 tests completed, 1 failed
+
+> Task :core:android-data:testDebugUnitTest FAILED
+
+[Incubating] Problems report is available at: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-room-ledger-production/android-compose/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':core:android-data:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///opt/stacks/letta-mobile/.letta/worktrees/x13xi-room-ledger-production/android-compose/core/android-data/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.6.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 33m 36s
+73 actionable tasks: 12 executed, 61 up-to-date
+Configuration cache entry stored.
+
+GATE_EXIT=1
