@@ -1,5 +1,6 @@
 package com.letta.mobile.data.node.carrier.iroh
 
+import com.letta.mobile.data.node.carrier.NodeCallLane
 import com.letta.mobile.data.node.carrier.NodeFrame
 import com.letta.mobile.data.node.carrier.NodeLinkClosure
 import com.letta.mobile.data.transport.iroh.IrohFrameCodec
@@ -7,17 +8,21 @@ import computer.iroh.Connection
 import computer.iroh.NoHandle
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -172,6 +177,48 @@ class IrohLinkCoreLaneEndTest {
         assertEquals(1, closes, "the completed lane's close hook was unregistered")
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun stoppingCollectionReleasesAReplyReaderBlockedOnAFullBuffer() = runTest {
+        val core = IrohLinkCore(connectionReporting(null), backgroundScope)
+        val sink = Channel<NodeFrame>(IrohLinkCore.LANE_BUFFER)
+        val bytes = IrohFrameCodec.encodeFrame(FRAME)
+        var reads = 0
+        val reader = core.readFrom({ reads++; bytes }, sink, { IrohLinkCore.MAX_FRAME_BYTES }, closeAtEnd = true)
+        val lane = openShellCall(ReplyLane(sink), reader, NodeFrame.decode(FRAME))
+        runCurrent()
+        assertEquals(IrohLinkCore.LANE_BUFFER + 1, reads, "the reader is waiting for buffer space")
+        assertEquals(NodeFrame.decode(FRAME), lane.incoming.first())
+        runCurrent()
+        assertTrue(reader.isCancelled)
+        assertTrue(reader.isCompleted)
+        assertNull(core.closure.value)
+
+        val next = Channel<NodeFrame>(IrohLinkCore.LANE_BUFFER)
+        core.readFrom(frameThenEof(), next, { IrohLinkCore.MAX_FRAME_BYTES }, closeAtEnd = true)
+        assertEquals(NodeFrame.decode(FRAME), next.receive())
+        assertTrueClosed(next)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun initialWriteFailureReleasesBothHalvesOfOnlyThatCall() = runTest {
+        val core = IrohLinkCore(connectionReporting(null), backgroundScope)
+        val sink = Channel<NodeFrame>(IrohLinkCore.LANE_BUFFER)
+        val reader = core.readFrom({ awaitCancellation() }, sink, { IrohLinkCore.MAX_FRAME_BYTES }, closeAtEnd = true)
+        runCurrent()
+        val failure = IllegalStateException("request write failed")
+        val lane = ReplyLane(sink, failure)
+        val thrown = assertFailsWith<IllegalStateException> { openShellCall(lane, reader, NodeFrame.decode(FRAME)) }
+        assertSame(failure, thrown)
+        runCurrent()
+        assertTrue(reader.isCancelled)
+        assertTrue(reader.isCompleted)
+        assertTrue(lane.halfClosed)
+        assertTrueClosed(sink)
+        assertNull(core.closure.value)
+    }
+
     /** Hold back the asynchronous watcher so only the stream reader can observe this connection state. */
     private fun connectionReporting(reason: String?): Connection = object : Connection(NoHandle) {
         override fun closeReason(): String? = reason
@@ -195,5 +242,19 @@ class IrohLinkCoreLaneEndTest {
     private companion object {
         const val FRAME = """{"type":"test"}"""
         val TIMEOUT = 2.seconds
+    }
+}
+
+private class ReplyLane(sink: Channel<NodeFrame>, private val failure: Exception? = null) : NodeCallLane {
+    override val incoming = sink.receiveAsFlow()
+    var halfClosed = false
+        private set
+
+    override suspend fun send(frame: NodeFrame) {
+        if (failure != null) throw failure
+    }
+
+    override suspend fun finishSending() {
+        halfClosed = true
     }
 }

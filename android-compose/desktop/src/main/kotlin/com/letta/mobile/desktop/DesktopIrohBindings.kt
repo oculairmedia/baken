@@ -140,7 +140,7 @@ private data class DesktopTransportLifecycleRequest<T>(
 
 @Composable
 private fun <T> DesktopTransportLifecycleEffect(request: DesktopTransportLifecycleRequest<T>) {
-    DisposableEffect(request.transport, request.activeConfig) {
+    DisposableEffect(request.transport) {
         val active = request.transport
         // Own the connect job so disposal can cancel an in-flight connect and
         // wait for it to unwind. Otherwise a rapid key change lets connect
@@ -168,10 +168,12 @@ internal fun shouldBindIrohTransport(config: LettaConfig): Boolean =
 @Composable
 internal fun rememberIrohTransport(
     activeConfig: LettaConfig,
+    generation: Long,
     chatScope: CoroutineScope,
     canvasSessions: CanvasSessionRegistry,
 ): IrohChannelTransport? {
-    val irohTransport = remember(activeConfig) {
+    // A rapid A to B to A switch can skip B's composition. The original channel must still retire.
+    val irohTransport = remember(generation) {
         if (shouldBindIrohTransport(activeConfig)) {
             createIrohTransport(activeConfig)
         } else {
@@ -193,18 +195,6 @@ internal fun rememberIrohTransport(
             ),
         ),
     )
-    return irohTransport
-}
-
-/** Publishes the live channel transport into the session graph slot; a backend with none publishes null. */
-@Composable
-internal fun rememberAndPublishGraphChannelTransport(
-    irohTransport: IrohChannelTransport?,
-    publish: (com.letta.mobile.data.transport.api.IChannelTransport?) -> Unit,
-): com.letta.mobile.data.transport.api.IChannelTransport? {
-    androidx.compose.runtime.LaunchedEffect(irohTransport) {
-        publish(irohTransport)
-    }
     return irohTransport
 }
 
