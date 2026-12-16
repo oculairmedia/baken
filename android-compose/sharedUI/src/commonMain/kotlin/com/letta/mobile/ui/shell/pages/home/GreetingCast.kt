@@ -16,6 +16,7 @@ internal data class GreetingCast(
     val agents: List<HomeAgentRef>,
     val updatesToday: Map<String, Int> = emptyMap(),
     val fleet: List<FleetAgentStat> = emptyList(),
+    val openAgent: ((String) -> Unit)? = null,
 ) {
     fun statusAgents(mood: (String) -> GreetingMood): List<GreetingStatusAgent> {
         val running = fleet.filter { it.running }.associateBy { it.agentId }
