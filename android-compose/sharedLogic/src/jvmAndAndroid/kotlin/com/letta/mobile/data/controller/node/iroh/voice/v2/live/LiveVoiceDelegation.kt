@@ -96,27 +96,17 @@ internal class Delegations(
 
     private suspend fun collectReply(id: ToolCallId, text: String): DelegationResult {
         val submitter = turns ?: return DelegationResult.Failed("voice.upstream_unreachable")
-        val reply = StringBuilder()
-        var sent = 0
-        var streaming = chunk != null
+        val reply = StreamedReply(MAX_REPLY, chunk?.let { send -> { piece: String -> send(id, piece) } })
         var finished: VoiceReply.Finished? = null
         submitter.submit(agent, conversation, VoiceTurnId("voice-delegation-${UUID.randomUUID()}"), text)
             .collect { event ->
                 when (event) {
-                    is VoiceReply.Text -> {
-                        reply.append(event.text, 0, minOf(event.text.length, MAX_REPLY - reply.length))
-                        val end = if (streaming) AnswerSentences.lastEnd(reply, sent) else -1
-                        if (end > sent) {
-                            if (chunk?.invoke(id, reply.substring(sent, end)) == true) sent = end else streaming = false
-                        }
-                    }
+                    is VoiceReply.Text -> reply.append(event.text)
                     is VoiceReply.Finished -> finished = event
                 }
             }
-        // Never cut the final surrogate pair in half when capping the result (a sent chunk always ends in whitespace).
-        if (reply.lastOrNull()?.isHighSurrogate() == true) reply.setLength(reply.length - 1)
         if (finished?.failed != false) return DelegationResult.Failed("voice.delegation_failed")
-        return DelegationResult.Text(reply.substring(sent), reply.toString())
+        return reply.result()
     }
 
     private companion object {
@@ -126,6 +116,30 @@ internal class Delegations(
         const val MAX_REQUEST = 8_192
         const val MAX_REPLY = 16_384
         const val TIMEOUT_MS = 60_000L
+    }
+}
+
+/**
+ * One delegated reply as it streams, capped at [max] characters. With [send], each new complete sentence goes out as soon as it
+ * arrives; [send] answering false (the call was cancelled or interrupted) stops streaming, and the rest waits for [result].
+ */
+internal class StreamedReply(private val max: Int, private val send: (suspend (String) -> Boolean)?) {
+    private val reply = StringBuilder()
+    private var sent = 0
+    private var streaming = send != null
+
+    suspend fun append(text: String) {
+        reply.append(text, 0, minOf(text.length, max - reply.length))
+        if (!streaming) return
+        val end = AnswerSentences.lastEnd(reply, sent)
+        if (end <= sent) return
+        if (send?.invoke(reply.substring(sent, end)) == true) sent = end else streaming = false
+    }
+
+    /** The unsent rest and the whole reply. Never cuts a final surrogate pair (a sent chunk always ends in whitespace). */
+    fun result(): DelegationResult.Text {
+        if (reply.lastOrNull()?.isHighSurrogate() == true) reply.setLength(reply.length - 1)
+        return DelegationResult.Text(reply.substring(sent), reply.toString())
     }
 }
 

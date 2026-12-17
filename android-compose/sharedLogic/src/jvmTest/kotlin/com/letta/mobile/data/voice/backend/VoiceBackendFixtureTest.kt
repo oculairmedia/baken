@@ -431,29 +431,38 @@ class VoiceBackendFixtureTest {
     }
 
     @Test
-    fun theAnswerProgressFixtureStreamsSuffixesForBothDirectionsAndTheLegacyOneGetsTheWholeReply() {
+    fun theAnswerProgressFixtureStreamsSuffixesForBothDirections() {
         val events = BackendFixtures.load("answer-progress.json").frames.map { BackendFixtures.decode(it.frame!!) }
-        fun streamed(id: String) =
-            events.filter { it.callId == id && it.type == BackendEventType.TOOL_PROGRESS && it.phase == ItemPhase.ANSWER }
         val lookup = events.filter { it.type == BackendEventType.TOOL_PROGRESS && it.phase == null }
         assertEquals(listOf("host_1", "host_2"), lookup.map { it.callId }, "the lookup-started progress is sent once per host id")
-        for (id in listOf("host_1", "delegate_7")) {
-            val result = events.single { it.callId == id && it.type == BackendEventType.TOOL_RESULT }
-            val pieces = streamed(id).map { it.text!! } + result.text!!
-            assertEquals(2, streamed(id).size, id)
-            // Each piece is new text: no chunk repeats or contains another, and the result is only what was not streamed.
-            assertEquals(pieces.size, pieces.toSet().size, id)
-            assertTrue(pieces.zipWithNext().none { (a, b) -> b.startsWith(a) || a.contains(b) }, id)
-        }
+        listOf("host_1", "delegate_7").forEach { assertStreamedSuffixes(events, it) }
         assertEquals(BackendEventType.TOOL_ERROR, events.last { it.callId == "host_2" }.type, "a failed streamed host lookup is closed")
+    }
+
+    @Test
+    fun aPluginWithoutAnswerProgressGetsTheWholeReplyInOneResult() {
         val legacy = BackendFixtures.load("answer-progress-legacy.json")
         val legacyEvents = legacy.frames.map { BackendFixtures.decode(it.frame!!) }
         assertTrue(legacyEvents.none { it.type == BackendEventType.TOOL_PROGRESS })
         assertEquals("First sentence. Final sentence.", legacyEvents.single { it.type == BackendEventType.TOOL_RESULT }.text)
         assertTrue(legacy.manifest().extensions.tools?.streamsAnswers != true)
+    }
+
+    @Test
+    fun onlyTheAnswerProgressParameterStreamsAnswers() {
         val amphion = BackendFixtures.load("handshake-amphionlive.json").manifest().extensions.tools!!
         assertTrue(amphion.acceptsProgress && amphion.answerProgress == true && amphion.streamsAnswers)
         assertTrue(!ToolsExtension(acceptsProgress = true).streamsAnswers, "accepts_progress alone never streams")
+    }
+
+    /** Call [id] streamed two answer chunks, then a result that is only what was not streamed: no piece repeats or contains another. */
+    private fun assertStreamedSuffixes(events: List<BackendEvent>, id: String) {
+        val streamed = events.filter { it.callId == id && it.type == BackendEventType.TOOL_PROGRESS && it.phase == ItemPhase.ANSWER }
+        val result = events.single { it.callId == id && it.type == BackendEventType.TOOL_RESULT }
+        val pieces = streamed.map { it.text!! } + result.text!!
+        assertEquals(2, streamed.size, id)
+        assertEquals(pieces.size, pieces.toSet().size, id)
+        assertTrue(pieces.zipWithNext().none { (a, b) -> b.startsWith(a) || a.contains(b) }, id)
     }
 
     private fun assertBoundedRequest(file: String, event: BackendEvent) {
