@@ -282,10 +282,9 @@ class LiveFollowUpsTest {
         val opening = LiveOpeningFilter(seeded = false)
         val out = mutableListOf<String>()
         val relay = BackendCallRelay(backend, target, backgroundScope, null, { out += it }, { !opening.drops(it) })
-        relay.fromBackend(
-            BackendEvent(type = BackendEventType.REPLY_STARTED, tMs = 1, responseId = "resp-1", itemId = "item-a1", followupId = "followup_1"),
-        )
-        relay.fromBackend(BackendEvent(type = BackendEventType.REPLY_TEXT, tMs = 2, responseId = "resp-1", itemId = "item-a1", delta = "The venue replied."))
+        val followUp = BackendEvent(type = BackendEventType.REPLY_STARTED, tMs = 1, responseId = "resp-1", itemId = "item-a1")
+        relay.fromBackend(followUp.copy(followupId = "followup_1"))
+        relay.fromBackend(followUp.copy(type = BackendEventType.REPLY_TEXT, tMs = 2, delta = "The venue replied."))
         val types = out.mapNotNull { LiveVoiceBridge.decode(it)?.type }
         assertEquals(
             listOf(LiveEventType.RESPONSE_CREATED, LiveEventType.ITEM_CREATED, LiveEventType.RESPONSE_TRANSCRIPT_DELTA),

@@ -47,7 +47,8 @@ internal class RelayedCallTarget(
  * `tool.error` (its rows timed, [delegationRowStatus]), a final user line is offered to [judge] (the host's own delegation,
  * [LiveDelegationGate]), and every other event becomes the Realtime frames the device reads, each offered to [admit] first (the
  * opening filter and the first-response telemetry the relay always had; a false drops the frame). Delegation rows bypass
- * [admit], as they always did, and so does a reply speaking a host follow-up ([FollowUpReplies]): it is never the opening. Not thread-safe: [fromDevice] has one caller and [fromBackend] has one caller.
+ * [admit], as they always did, and so does a reply speaking a host follow-up ([FollowUpReplies]): it is never the opening.
+ * Not thread-safe: [fromDevice] has one caller and [fromBackend] has one caller.
  */
 @Suppress("LongParameterList") // One optional slot per call collaborator (judge, journal, follow-ups, clock); each defaults to none.
 internal class BackendCallRelay(
