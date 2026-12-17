@@ -35,7 +35,7 @@ import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Callable, Iterable, NamedTuple, Optional, Union
 
 DEFAULT_LOG = "/var/log/meridian-iroh-wrapper.log"
 
@@ -64,6 +64,27 @@ def _int(value: Optional[str]) -> Optional[int]:
         return None
 
 
+def _unknown(value: object) -> object:
+    """[value], or the "?" marker when the log never carried it."""
+    return "?" if value is None else value
+
+
+def _optional(label: str, value: object) -> str:
+    """" label=value" when there is a value, nothing when there is not."""
+    return "" if value is None else f" {label}={value}"
+
+
+def _ms_or_unlogged(value: Optional[int]) -> str:
+    return "unlogged" if value is None else f"{value}ms"
+
+
+def _difference(later: Optional[int], earlier: Optional[int]) -> Optional[int]:
+    """[later] minus [earlier], None when either was never logged."""
+    if later is None or earlier is None:
+        return None
+    return later - earlier
+
+
 @dataclass
 class Delegation:
     """One `live.delegation` pair: the started row and, if it ended, the done row."""
@@ -74,6 +95,26 @@ class Delegation:
     outcome: Optional[str] = None
     latency_ms: Optional[int] = None
     done_at_ms: Optional[int] = None
+
+    def record(self, attrs: dict[str, str]) -> None:
+        """Applies one `live.delegation` line: its started or its done phase."""
+        phase = attrs.get("phase")
+        if phase == "started":
+            self.started_at_ms = _int(attrs.get("atMs"))
+        elif phase == "done":
+            self.outcome = attrs.get("outcome")
+            self.latency_ms = _int(attrs.get("latencyMs"))
+            self.done_at_ms = _int(attrs.get("atMs"))
+
+    def finished_text(self) -> str:
+        if self.outcome is None:
+            return "never done (call ended or refused without a row)"
+        return f"done outcome={self.outcome} latencyMs={self.latency_ms}"
+
+    def line(self) -> str:
+        return "  delegation {} origin={} started atMs={} {}".format(
+            self.tool_call_id, self.origin, _unknown(self.started_at_ms), self.finished_text()
+        )
 
 
 @dataclass
@@ -103,14 +144,15 @@ class Call:
     def seeded(self) -> bool:
         return self.seed_state == "accepted"
 
+    def has_clock_anchor(self) -> bool:
+        return self.clock_at_ms is not None and self.clock_t_ms is not None
+
     def plugin_offset_ms(self) -> Optional[int]:
         """Host-clock atMs of the plugin clock's zero, when an anchor exists."""
-        if self.clock_at_ms is not None and self.clock_t_ms is not None:
+        if self.has_clock_anchor():
             return self.clock_at_ms - self.clock_t_ms
         # A seeded call anchors at seedSent: the host had just written session.open.
-        if self.seed_sent_ms is not None:
-            return self.seed_sent_ms
-        return None
+        return self.seed_sent_ms
 
     def host_ms_of(self, t_ms: Optional[int]) -> Optional[int]:
         """Plugin-clock [t_ms] on the host relay clock, when an anchor exists."""
@@ -119,68 +161,142 @@ class Call:
         offset = self.plugin_offset_ms()
         return None if offset is None else t_ms + offset
 
+    def delta(self, before: str, after: str) -> Optional[int]:
+        """Milliseconds from the first [before] stage to the first [after] stage."""
+        return _difference(self.stages.get(after), self.stages.get(before))
+
+    def delegation(self, tool_call_id: Optional[str], origin: Optional[str]) -> Delegation:
+        """The delegation [tool_call_id] names, started on first sight."""
+        existing = next((d for d in self.delegations if d.tool_call_id == tool_call_id), None)
+        if existing is not None:
+            return existing
+        created = Delegation(tool_call_id=tool_call_id or "?", origin=origin or "?")
+        self.delegations.append(created)
+        return created
+
+    def first_response_after_seed_ms(self) -> Optional[int]:
+        return _difference(self.first_response_ms, self.seed_sent_ms)
+
+    def first_response_after_final_ms(self) -> Optional[int]:
+        """User finished -> first useful words, when the plugin's final transcript is on the host clock."""
+        return _difference(self.first_response_ms, self.host_ms_of(self.stages.get("final_transcript")))
+
+    def opening_first_token_ms(self) -> Optional[int]:
+        """The plugin's first reply token, counted from session.open, for calls whose open the host logged."""
+        return self.stages.get("reply_started") if self.seed_sent_ms is not None else None
+
+    def is_anchored_unseeded(self) -> bool:
+        return not self.seeded and self.first_response_ms is not None and self.plugin_offset_ms() is not None
+
+    def lacks_attach(self) -> bool:
+        return self.attached_age_ms is None
+
+    def lacks_prepare_ms(self) -> bool:
+        return self.context_tokens is not None and self.context_prepare_ms is None
+
+    def lacks_anchor_for_final(self) -> bool:
+        return not self.seeded and "final_transcript" in self.stages and self.plugin_offset_ms() is None
+
+    def delegated_without_rows(self) -> bool:
+        return any(outcome == "delegate" for outcome, _ in self.jev_gates) and not self.delegations
+
+
+def _is_first_stamp(call: Call, stage: Optional[str], t_ms: Optional[int]) -> bool:
+    """Whether a stage line carries a stamp the call has not yet recorded for that stage."""
+    return stage is not None and t_ms is not None and stage not in call.stages
+
+
+def _on_stage(call: Call, attrs: dict[str, str]) -> None:
+    call.backend = call.backend or attrs.get("backend")
+    stage, t_ms = attrs.get("stage"), _int(attrs.get("tMs"))
+    if _is_first_stamp(call, stage, t_ms):
+        call.stages[stage] = t_ms
+
+
+def _on_seed_sent(call: Call, attrs: dict[str, str]) -> None:
+    call.seed_sent_ms = _int(attrs.get("atMs"))
+
+
+def _on_first_response(call: Call, attrs: dict[str, str]) -> None:
+    call.first_response_ms = _int(attrs.get("atMs"))
+
+
+def _on_clock(call: Call, attrs: dict[str, str]) -> None:
+    call.clock_at_ms = _int(attrs.get("atMs"))
+    call.clock_t_ms = _int(attrs.get("tMs"))
+    call.clock_event = attrs.get("event")
+
+
+def _on_attached(call: Call, attrs: dict[str, str]) -> None:
+    call.attached_age_ms = _int(attrs.get("ageMs"))
+
+
+def _on_delegation(call: Call, attrs: dict[str, str]) -> None:
+    call.delegation(attrs.get("toolCallId"), attrs.get("origin")).record(attrs)
+
+
+def _on_prepared(call: Call, attrs: dict[str, str]) -> None:
+    call.context_tokens = _int(attrs.get("tokens"))
+    call.context_prepare_ms = _int(attrs.get("prepareMs"))
+
+
+def _on_jev_gate(call: Call, attrs: dict[str, str]) -> None:
+    latency = _int(attrs.get("latencyMs"))
+    if latency is not None:
+        call.jev_gates.append((attrs.get("outcome") or "?", latency))
+
+
+def _on_greeting(call: Call, attrs: dict[str, str]) -> None:
+    call.greeting_dropped_frames = _int(attrs.get("droppedFrames"))
+
+
+def _on_seed(call: Call, attrs: dict[str, str]) -> None:
+    call.seed_state = attrs.get("state")
+    call.seed_chars = _int(attrs.get("seedChars"))
+
+
+# The first marker a line contains picks its handler, in this order (`live.seed ` has its trailing
+# space so it never claims a `live.seedSent` line). A line naming no call is dropped before this.
+HANDLERS: tuple[tuple[str, Callable[[Call, dict[str, str]], None]], ...] = (
+    (STAGE_LINE, _on_stage),
+    (SEED_SENT_LINE, _on_seed_sent),
+    (FIRST_RESPONSE_LINE, _on_first_response),
+    (CLOCK_LINE, _on_clock),
+    (ATTACHED_LINE, _on_attached),
+    (DELEGATION_LINE, _on_delegation),
+    (PREPARED_LINE, _on_prepared),
+    (JEV_GATE_LINE, _on_jev_gate),
+    (GREETING_LINE, _on_greeting),
+    (SEED_LINE, _on_seed),
+)
+
+
+def _ignore(call: Call, attrs: dict[str, str]) -> None:
+    """A line that names a call but none of the events this report reads still makes the call known."""
+
+
+def _handler_for(line: str) -> Callable[[Call, dict[str, str]], None]:
+    return next((handler for marker, handler in HANDLERS if marker in line), _ignore)
+
+
+def parse_line(line: str) -> Optional[tuple[str, Callable[[Call, dict[str, str]], None], dict[str, str]]]:
+    """A telemetry line as (call id, its handler, its attributes), None when it names no call."""
+    if "Telemetry/" not in line:
+        return None
+    attrs = dict(ATTR.findall(line))
+    call_id = attrs.get("callId")
+    return (call_id, _handler_for(line), attrs) if call_id else None
+
 
 def parse_log(lines: Iterable[str]) -> list[Call]:
     """Every call the log's voice telemetry mentions, keyed and ordered by call id."""
     calls: dict[str, Call] = {}
-
-    def call_of(call_id: Optional[str]) -> Optional[Call]:
-        if not call_id:
-            return None
-        return calls.setdefault(call_id, Call(call_id=call_id))
-
     for line in lines:
-        if "Telemetry/" not in line:
+        parsed = parse_line(line)
+        if parsed is None:
             continue
-        attrs = dict(ATTR.findall(line))
-        call = call_of(attrs.get("callId"))
-        if STAGE_LINE in line and call is not None:
-            call.backend = call.backend or attrs.get("backend")
-            t_ms = _int(attrs.get("tMs"))
-            stage = attrs.get("stage")
-            if stage is not None and t_ms is not None and stage not in call.stages:
-                call.stages[stage] = t_ms
-        elif call is not None and SEED_SENT_LINE in line:
-            call.seed_sent_ms = _int(attrs.get("atMs"))
-        elif call is not None and FIRST_RESPONSE_LINE in line:
-            call.first_response_ms = _int(attrs.get("atMs"))
-        elif call is not None and CLOCK_LINE in line:
-            call.clock_at_ms = _int(attrs.get("atMs"))
-            call.clock_t_ms = _int(attrs.get("tMs"))
-            call.clock_event = attrs.get("event")
-        elif call is not None and ATTACHED_LINE in line:
-            call.attached_age_ms = _int(attrs.get("ageMs"))
-        elif call is not None and DELEGATION_LINE in line:
-            delegation = next(
-                (d for d in call.delegations if d.tool_call_id == attrs.get("toolCallId")),
-                None,
-            )
-            if delegation is None:
-                delegation = Delegation(
-                    tool_call_id=attrs.get("toolCallId") or "?",
-                    origin=attrs.get("origin") or "?",
-                )
-                call.delegations.append(delegation)
-            if attrs.get("phase") == "started":
-                delegation.started_at_ms = _int(attrs.get("atMs"))
-            elif attrs.get("phase") == "done":
-                delegation.outcome = attrs.get("outcome")
-                delegation.latency_ms = _int(attrs.get("latencyMs"))
-                delegation.done_at_ms = _int(attrs.get("atMs"))
-        elif call is not None and PREPARED_LINE in line:
-            call.context_tokens = _int(attrs.get("tokens"))
-            call.context_prepare_ms = _int(attrs.get("prepareMs"))
-        elif call is not None and JEV_GATE_LINE in line:
-            latency = _int(attrs.get("latencyMs"))
-            if latency is not None:
-                call.jev_gates.append((attrs.get("outcome") or "?", latency))
-        elif call is not None and GREETING_LINE in line:
-            call.greeting_dropped_frames = _int(attrs.get("droppedFrames"))
-        elif SEED_LINE in line:
-            # The one live.seed shape without a call id (unknown turn) names no call.
-            if call is not None:
-                call.seed_state = attrs.get("state")
-                call.seed_chars = _int(attrs.get("seedChars"))
+        call_id, handler, attrs = parsed
+        handler(calls.setdefault(call_id, Call(call_id=call_id)), attrs)
     return list(calls.values())
 
 
@@ -189,13 +305,8 @@ def percentile(values: Iterable[int], fraction: float) -> Optional[int]:
     ordered = sorted(values)
     if not ordered:
         return None
-    if len(ordered) == 1:
-        return ordered[0]
     rank = (len(ordered) - 1) * fraction
-    low = math.floor(rank)
-    high = math.ceil(rank)
-    if low == high:
-        return ordered[int(rank)]
+    low, high = math.floor(rank), math.ceil(rank)
     return round(ordered[low] + (ordered[high] - ordered[low]) * (rank - low))
 
 
@@ -207,256 +318,344 @@ def stats(values: Iterable[int]) -> str:
     return f"{percentile(bucket, 0.5)} / {percentile(bucket, 0.9)} / {len(bucket)}"
 
 
-def _delta(call: Call, before: str, after: str) -> Optional[int]:
-    first, second = call.stages.get(before), call.stages.get(after)
-    if first is None or second is None:
+# ---- one call's timeline ----
+
+
+def _context_line(call: Call) -> str:
+    return (
+        f"  context tokens={_unknown(call.context_tokens)}"
+        + _optional("prepareMs", call.context_prepare_ms)
+        + _optional("greetingDropped", call.greeting_dropped_frames)
+    )
+
+
+def _attach_text(call: Call) -> str:
+    if call.attached_age_ms is None:
+        return "live.start->attach unlogged"
+    return f"live.start->attach ageMs={call.attached_age_ms}"
+
+
+def _anchor_text(call: Call) -> str:
+    if call.has_clock_anchor():
+        return (
+            f"attach->first stamp atMs={call.clock_at_ms} tMs={call.clock_t_ms}"
+            f" (event={call.clock_event or '?'}, plugin setup {call.clock_t_ms})"
+        )
+    if call.seed_sent_ms is not None:
+        return f"attach->open written seedSent atMs={call.seed_sent_ms}"
+    return "attach->backend open unlogged"
+
+
+def _connect_line(call: Call) -> str:
+    return f"  connect(host): {_attach_text(call)}; {_anchor_text(call)}"
+
+
+def _stamps(call: Call, stages: Iterable[str]) -> str:
+    return " | ".join(f"{stage}={_unknown(call.stages.get(stage))}" for stage in stages)
+
+
+def _user_lines(call: Call) -> list[str]:
+    return [
+        "  plugin(user): " + _stamps(call, HOST_STAGE_ORDER),
+        "  plugin(user): utterance {} | asr finalize (speech_end->final) {}".format(
+            _ms_or_unlogged(call.delta("speech_start", "speech_end")),
+            _ms_or_unlogged(call.delta("speech_end", "final_transcript")),
+        ),
+    ]
+
+
+def _first_reply_kind(call: Call) -> str:
+    return "the seeded opening" if call.seeded else "the suppressed greeting (dropped for the device)"
+
+
+def _reply_line(call: Call) -> str:
+    return "  plugin(reply, first of the call = {}): {} | ->first_audio {}".format(
+        _first_reply_kind(call),
+        _stamps(call, REPLY_STAGES),
+        _ms_or_unlogged(call.delta("reply_started", "first_audio_out")),
+    )
+
+
+def _seeded_answer_text(call: Call) -> Optional[str]:
+    """The seeded call's first visible answer is the reply to the seed, before any user transcript."""
+    after_seed = call.first_response_after_seed_ms()
+    return None if after_seed is None else f"open->answer {after_seed}ms (the reply to the seed)"
+
+
+def _unseeded_answer_text(call: Call) -> Optional[str]:
+    if call.first_response_ms is None:
         return None
-    return second - first
+    after_final = call.first_response_after_final_ms()
+    if after_final is None:
+        return "final_transcript->first useful words UNATTRIBUTABLE (no clock anchor for this call)"
+    final_host = call.host_ms_of(call.stages.get("final_transcript"))
+    return f"final_transcript(host {final_host}) -> first useful words {after_final}ms"
+
+
+def _host_line(call: Call) -> str:
+    visible = [f"firstResponse atMs={_unknown(call.first_response_ms)}"]
+    answer = _seeded_answer_text(call) if call.seeded else _unseeded_answer_text(call)
+    if answer is not None:
+        visible.append(answer)
+    return "  host: " + "; ".join(visible)
+
+
+def _jev_line(call: Call) -> str:
+    if not call.jev_gates:
+        return "  jevGate: none logged"
+    outcomes = [outcome for outcome, _ in call.jev_gates]
+    return "  jevGate: {} lines, p50 {}ms ({} pass, {} delegate)".format(
+        len(call.jev_gates),
+        percentile((latency for _, latency in call.jev_gates), 0.5),
+        outcomes.count("pass"),
+        outcomes.count("delegate"),
+    )
+
+
+def _delegation_lines(call: Call) -> list[str]:
+    if not call.delegations:
+        return ["  delegation: none logged"]
+    return [delegation.line() for delegation in call.delegations]
 
 
 def call_block(call: Call) -> list[str]:
     """One call's timeline: the segment deltas, on the clock each was measured with."""
     seeded = "seeded" if call.seeded else "unseeded"
-    lines = [f"{call.call_id}  {seeded}  backend={call.backend or '?'}"]
-    context = f"context tokens={call.context_tokens if call.context_tokens is not None else '?'}"
-    if call.context_prepare_ms is not None:
-        context += f" prepareMs={call.context_prepare_ms}"
-    if call.greeting_dropped_frames is not None:
-        context += f" greetingDropped={call.greeting_dropped_frames}"
-    lines.append(f"  {context}")
-
-    connect = "connect(host): "
-    if call.attached_age_ms is not None:
-        connect += f"live.start->attach ageMs={call.attached_age_ms}"
-    else:
-        connect += "live.start->attach unlogged"
-    if call.clock_at_ms is not None and call.clock_t_ms is not None:
-        connect += (
-            f"; attach->first stamp atMs={call.clock_at_ms} tMs={call.clock_t_ms}"
-            f" (event={call.clock_event or '?'}, plugin setup {call.clock_t_ms})"
-        )
-    elif call.seed_sent_ms is not None:
-        connect += f"; attach->open written seedSent atMs={call.seed_sent_ms}"
-    else:
-        connect += "; attach->backend open unlogged"
-    lines.append(f"  {connect}")
-
-    chain = []
-    for stage in HOST_STAGE_ORDER:
-        at = call.stages.get(stage)
-        chain.append(f"{stage}={at if at is not None else '?'}")
-    lines.append("  plugin(user): " + " | ".join(chain))
-    utterance = _delta(call, "speech_start", "speech_end")
-    finalize = _delta(call, "speech_end", "final_transcript")
-    lines.append(
-        "  plugin(user): utterance {} | asr finalize (speech_end->final) {}".format(
-            f"{utterance}ms" if utterance is not None else "unlogged",
-            f"{finalize}ms" if finalize is not None else "unlogged",
-        )
-    )
-
-    first_reply = "the seeded opening" if call.seeded else "the suppressed greeting (dropped for the device)"
-    reply_bits = []
-    for stage in REPLY_STAGES:
-        at = call.stages.get(stage)
-        reply_bits.append(f"{stage}={at if at is not None else '?'}")
-    to_audio = _delta(call, "reply_started", "first_audio_out")
-    lines.append(
-        "  plugin(reply, first of the call = {}): {} | ->first_audio {}".format(
-            first_reply,
-            " | ".join(reply_bits),
-            f"{to_audio}ms" if to_audio is not None else "unlogged",
-        )
-    )
-
-    visible = [f"firstResponse atMs={call.first_response_ms if call.first_response_ms is not None else '?'}"]
-    final_host = call.host_ms_of(call.stages.get("final_transcript"))
-    if call.seeded:
-        # The seeded call's first visible answer is the reply to the seed, before any user transcript.
-        if call.first_response_ms is not None and call.seed_sent_ms is not None:
-            visible.append(f"open->answer {call.first_response_ms - call.seed_sent_ms}ms (the reply to the seed)")
-    elif call.first_response_ms is not None and final_host is not None:
-        visible.append(f"final_transcript(host {final_host}) -> first useful words {call.first_response_ms - final_host}ms")
-    elif call.first_response_ms is not None:
-        visible.append("final_transcript->first useful words UNATTRIBUTABLE (no clock anchor for this call)")
-    lines.append("  host: " + "; ".join(visible))
-
-    if call.jev_gates:
-        outcomes = [outcome for outcome, _ in call.jev_gates]
-        delegating = outcomes.count("delegate")
-        lines.append(
-            "  jevGate: {} lines, p50 {}ms ({} pass, {} delegate)".format(
-                len(call.jev_gates),
-                percentile((latency for _, latency in call.jev_gates), 0.5),
-                outcomes.count("pass"),
-                delegating,
-            )
-        )
-    else:
-        lines.append("  jevGate: none logged")
-    if call.delegations:
-        for delegation in call.delegations:
-            done = (
-                f"done outcome={delegation.outcome} latencyMs={delegation.latency_ms}"
-                if delegation.outcome is not None
-                else "never done (call ended or refused without a row)"
-            )
-            lines.append(
-                "  delegation {} origin={} started atMs={} {}".format(
-                    delegation.tool_call_id,
-                    delegation.origin,
-                    delegation.started_at_ms if delegation.started_at_ms is not None else "?",
-                    done,
-                )
-            )
-    else:
-        lines.append("  delegation: none logged")
-    return lines
-
-
-def aggregates(calls: list[Call]) -> list[str]:
-    """The per-segment p50/p90/n table, split where the calls are not comparable."""
-    seeded = [call for call in calls if call.seeded]
-    unseeded = [call for call in calls if not call.seeded]
-    lines = ["Aggregates: p50 / p90 / n (milliseconds)"]
-
-    def row(name: str, values: list[Optional[int]], note: str = "") -> None:
-        lines.append(f"  {name:<58} {stats(v for v in values if v is not None)}{(' ' + note) if note else ''}")
-
-    row("connect: live.start -> attach (live.attached ageMs)", [c.attached_age_ms for c in calls])
-    row("connect: attach -> first plugin stamp (live.clock atMs)", [c.clock_at_ms for c in calls])
-    row("connect: plugin setup (live.clock tMs, session.ready)", [c.clock_t_ms for c in calls])
-    row("context: preparation duration (live.context.prepared prepareMs)", [c.context_prepare_ms for c in calls])
-    row("seed sent: attach -> session.open written (seedSent atMs)", [c.seed_sent_ms for c in seeded])
-    row("user: utterance (speech_start -> speech_end)", [_delta(c, "speech_start", "speech_end") for c in calls])
-    row("user: asr finalize (speech_end -> final_transcript)", [_delta(c, "speech_end", "final_transcript") for c in calls])
-    row("user: first partial (speech_start -> first_partial)", [_delta(c, "speech_start", "first_partial") for c in calls])
-    row(
-        "reply: first token -> first audio (reply_started -> first_audio_out)",
-        [_delta(c, "reply_started", "first_audio_out") for c in calls],
-        "(the call's first reply: the seeded opening, or the suppressed greeting)",
-    )
-    row(
-        "reply: model ttfb for the opening (seedSent -> reply_started)",
-        [
-            c.stages.get("reply_started") if c.seed_sent_ms is not None else None
-            for c in seeded
-        ],
-        "(seeded calls only; plugin clock from session.open)",
-    )
-    row(
-        "seeded: open -> device sees the answer (seedSent -> firstResponse)",
-        [
-            c.first_response_ms - c.seed_sent_ms
-            if c.first_response_ms is not None and c.seed_sent_ms is not None
-            else None
-            for c in seeded
-        ],
-    )
-    row(
-        "seeded: attach -> device sees the answer (firstResponse atMs)",
-        [c.first_response_ms for c in seeded],
-    )
-    anchored = [c for c in unseeded if c.first_response_ms is not None and c.plugin_offset_ms() is not None]
-    row(
-        "unseeded: user finished -> first useful words (final_transcript -> firstResponse)",
-        [
-            c.first_response_ms - c.host_ms_of(c.stages.get("final_transcript"))
-            for c in anchored
-        ],
-        f"({len(anchored)} of {len(unseeded)} unseeded calls anchored)",
-    )
-    row(
-        "unseeded: attach -> first useful words (firstResponse atMs)",
-        [c.first_response_ms for c in unseeded],
-    )
-    row(
-        "jevGate per judged line (latencyMs)",
-        [latency for c in calls for _, latency in c.jev_gates],
-    )
-    for origin in sorted({d.origin for c in calls for d in c.delegations} or {"(none logged)"}):
-        row(
-            f"delegation: started -> result ({origin})",
-            [d.latency_ms for c in calls for d in c.delegations if d.origin == origin],
-        )
-    return lines
-
-
-def unattributable(calls: list[Call]) -> list[str]:
-    """Which segments this log cannot attribute, and the telemetry line each needs."""
-    lines = ["Unattributable from this log:"]
-    missing = False
-
-    no_anchor = sum(
-        1
-        for c in calls
-        if not c.seeded and c.stages.get("final_transcript") is not None and c.plugin_offset_ms() is None
-    )
-    if no_anchor:
-        missing = True
-        lines.append(
-            f"  - user finished -> first useful words for {no_anchor} unseeded calls with a final"
-            " transcript: the stages are on the plugin clock and firstResponse on the host clock,"
-            " and no live.clock anchor relates them. Needs:"
-            '  Telemetry/VoiceBackend: live.clock backend=<b> callId=<c> event=session.ready atMs=<host> tMs=<plugin>'
-        )
-    no_attach = sum(1 for c in calls if c.attached_age_ms is None)
-    if no_attach:
-        missing = True
-        lines.append(
-            f"  - live.start -> attach for {no_attach} calls: no live.attached line."
-            " Needs:  Telemetry/VoiceLive: live.attached callId=<c> ageMs=<ms since live.start>"
-        )
-    no_prepare = sum(1 for c in calls if c.context_tokens is not None and c.context_prepare_ms is None)
-    if no_prepare:
-        missing = True
-        lines.append(
-            f"  - context preparation duration for {no_prepare} calls: live.context.prepared"
-            " carries no prepareMs. Needs: prepareMs=<duration> on that line"
-        )
-    delegating = [c for c in calls if any(o == "delegate" for o, _ in c.jev_gates)]
-    no_delegation = sum(1 for c in delegating if not c.delegations)
-    if no_delegation:
-        missing = True
-        lines.append(
-            f"  - delegated-line time for {no_delegation} calls whose lines the gate delegated:"
-            " no live.delegation lines. Needs, per delegation:"
-            "  Telemetry/VoiceLive: live.delegation callId=<c> toolCallId=<id> origin=<host|model>"
-            " phase=started atMs=<host>  and  phase=done outcome=<ready|failed> latencyMs=<delta> atMs=<host>"
-        )
-    if not missing:
-        lines.append("  none: every segment in scope is attributed")
-    return lines
-
-
-def report(calls: list[Call]) -> str:
-    """The full report: per-call timelines, aggregates, then what the log cannot attribute."""
-    backends = sorted({c.backend for c in calls if c.backend}) or ["?"]
-    seeded = sum(1 for c in calls if c.seeded)
-    out = [
-        f"AmphionLive call latency report: {len(calls)} calls"
-        f" ({seeded} seeded, {len(calls) - seeded} unseeded), backend(s): {', '.join(backends)}",
-        "",
+    return [
+        f"{call.call_id}  {seeded}  backend={call.backend or '?'}",
+        _context_line(call),
+        _connect_line(call),
+        *_user_lines(call),
+        _reply_line(call),
+        _host_line(call),
+        _jev_line(call),
+        *_delegation_lines(call),
     ]
+
+
+# ---- the aggregate table ----
+
+Calls = list[Call]
+Values = Callable[[Calls], list[Optional[int]]]
+
+
+class Row(NamedTuple):
+    """One aggregate line: its label, the samples it takes from the calls, and a note (fixed or computed)."""
+
+    label: str
+    values: Values
+    note: Union[str, Callable[[Calls], str]] = ""
+
+
+def _all(calls: Calls) -> Calls:
+    return calls
+
+
+def _seeded(calls: Calls) -> Calls:
+    return [c for c in calls if c.seeded]
+
+
+def _unseeded(calls: Calls) -> Calls:
+    return [c for c in calls if not c.seeded]
+
+
+def _anchored_unseeded(calls: Calls) -> Calls:
+    return [c for c in calls if c.is_anchored_unseeded()]
+
+
+def _take(select: Callable[[Calls], Calls], measure: Callable[[Call], Optional[int]]) -> Values:
+    """The samples [measure] reads from the calls [select] keeps."""
+    return lambda calls: [measure(c) for c in select(calls)]
+
+
+def _stage_delta(before: str, after: str) -> Callable[[Call], Optional[int]]:
+    return lambda call: call.delta(before, after)
+
+
+def _jev_latencies(calls: Calls) -> list[Optional[int]]:
+    return [latency for c in calls for _, latency in c.jev_gates]
+
+
+def _delegation_latencies(origin: str) -> Values:
+    return lambda calls: [d.latency_ms for c in calls for d in c.delegations if d.origin == origin]
+
+
+def _anchored_note(calls: Calls) -> str:
+    return f"({len(_anchored_unseeded(calls))} of {len(_unseeded(calls))} unseeded calls anchored)"
+
+
+def _attach_age(c: Call) -> Optional[int]:
+    return c.attached_age_ms
+
+
+def _clock_at(c: Call) -> Optional[int]:
+    return c.clock_at_ms
+
+
+def _clock_t(c: Call) -> Optional[int]:
+    return c.clock_t_ms
+
+
+def _prepare_ms(c: Call) -> Optional[int]:
+    return c.context_prepare_ms
+
+
+def _seed_sent(c: Call) -> Optional[int]:
+    return c.seed_sent_ms
+
+
+def _first_response(c: Call) -> Optional[int]:
+    return c.first_response_ms
+
+
+FIXED_ROWS: tuple[Row, ...] = (
+    Row("connect: live.start -> attach (live.attached ageMs)", _take(_all, _attach_age)),
+    Row("connect: attach -> first plugin stamp (live.clock atMs)", _take(_all, _clock_at)),
+    Row("connect: plugin setup (live.clock tMs, session.ready)", _take(_all, _clock_t)),
+    Row("context: preparation duration (live.context.prepared prepareMs)", _take(_all, _prepare_ms)),
+    Row("seed sent: attach -> session.open written (seedSent atMs)", _take(_seeded, _seed_sent)),
+    Row("user: utterance (speech_start -> speech_end)", _take(_all, _stage_delta("speech_start", "speech_end"))),
+    Row("user: asr finalize (speech_end -> final_transcript)", _take(_all, _stage_delta("speech_end", "final_transcript"))),
+    Row("user: first partial (speech_start -> first_partial)", _take(_all, _stage_delta("speech_start", "first_partial"))),
+    Row(
+        "reply: first token -> first audio (reply_started -> first_audio_out)",
+        _take(_all, _stage_delta("reply_started", "first_audio_out")),
+        "(the call's first reply: the seeded opening, or the suppressed greeting)",
+    ),
+    Row(
+        "reply: model ttfb for the opening (seedSent -> reply_started)",
+        _take(_seeded, Call.opening_first_token_ms),
+        "(seeded calls only; plugin clock from session.open)",
+    ),
+    Row(
+        "seeded: open -> device sees the answer (seedSent -> firstResponse)",
+        _take(_seeded, Call.first_response_after_seed_ms),
+    ),
+    Row("seeded: attach -> device sees the answer (firstResponse atMs)", _take(_seeded, _first_response)),
+    Row(
+        "unseeded: user finished -> first useful words (final_transcript -> firstResponse)",
+        _take(_anchored_unseeded, Call.first_response_after_final_ms),
+        _anchored_note,
+    ),
+    Row("unseeded: attach -> first useful words (firstResponse atMs)", _take(_unseeded, _first_response)),
+    Row("jevGate per judged line (latencyMs)", _jev_latencies),
+)
+
+
+def _origins(calls: Calls) -> list[str]:
+    return sorted({d.origin for c in calls for d in c.delegations} or {"(none logged)"})
+
+
+def _delegation_rows(calls: Calls) -> list[Row]:
+    return [Row(f"delegation: started -> result ({o})", _delegation_latencies(o)) for o in _origins(calls)]
+
+
+def _note_text(row: Row, calls: Calls) -> str:
+    return row.note(calls) if callable(row.note) else row.note
+
+
+def _row_line(row: Row, calls: Calls) -> str:
+    samples = [v for v in row.values(calls) if v is not None]
+    note = _note_text(row, calls)
+    return f"  {row.label:<58} {stats(samples)}{(' ' + note) if note else ''}"
+
+
+def aggregates(calls: Calls) -> list[str]:
+    """The per-segment p50/p90/n table, split where the calls are not comparable."""
+    rows = [*FIXED_ROWS, *_delegation_rows(calls)]
+    return ["Aggregates: p50 / p90 / n (milliseconds)", *(_row_line(row, calls) for row in rows)]
+
+
+# ---- what the log cannot attribute ----
+
+
+def _count(calls: Calls, predicate: Callable[[Call], bool]) -> int:
+    return sum(1 for c in calls if predicate(c))
+
+
+def _gap_anchor(calls: Calls) -> Optional[str]:
+    count = _count(calls, Call.lacks_anchor_for_final)
+    if not count:
+        return None
+    return (
+        f"  - user finished -> first useful words for {count} unseeded calls with a final"
+        " transcript: the stages are on the plugin clock and firstResponse on the host clock,"
+        " and no live.clock anchor relates them. Needs:"
+        "  Telemetry/VoiceBackend: live.clock backend=<b> callId=<c> event=session.ready atMs=<host> tMs=<plugin>"
+    )
+
+
+def _gap_attach(calls: Calls) -> Optional[str]:
+    count = _count(calls, Call.lacks_attach)
+    if not count:
+        return None
+    return (
+        f"  - live.start -> attach for {count} calls: no live.attached line."
+        " Needs:  Telemetry/VoiceLive: live.attached callId=<c> ageMs=<ms since live.start>"
+    )
+
+
+def _gap_prepare(calls: Calls) -> Optional[str]:
+    count = _count(calls, Call.lacks_prepare_ms)
+    if not count:
+        return None
+    return (
+        f"  - context preparation duration for {count} calls: live.context.prepared"
+        " carries no prepareMs. Needs: prepareMs=<duration> on that line"
+    )
+
+
+def _gap_delegation(calls: Calls) -> Optional[str]:
+    count = _count(calls, Call.delegated_without_rows)
+    if not count:
+        return None
+    return (
+        f"  - delegated-line time for {count} calls whose lines the gate delegated:"
+        " no live.delegation lines. Needs, per delegation:"
+        "  Telemetry/VoiceLive: live.delegation callId=<c> toolCallId=<id> origin=<host|model>"
+        " phase=started atMs=<host>  and  phase=done outcome=<ready|failed> latencyMs=<delta> atMs=<host>"
+    )
+
+
+GAPS = (_gap_anchor, _gap_attach, _gap_prepare, _gap_delegation)
+
+
+def unattributable(calls: Calls) -> list[str]:
+    """Which segments this log cannot attribute, and the telemetry line each needs."""
+    found = [message for message in (gap(calls) for gap in GAPS) if message is not None]
+    return ["Unattributable from this log:", *(found or ["  none: every segment in scope is attributed"])]
+
+
+def _header(calls: Calls) -> str:
+    backends = sorted({c.backend for c in calls if c.backend}) or ["?"]
+    seeded = len(_seeded(calls))
+    return (
+        f"AmphionLive call latency report: {len(calls)} calls"
+        f" ({seeded} seeded, {len(calls) - seeded} unseeded), backend(s): {', '.join(backends)}"
+    )
+
+
+def report(calls: Calls) -> str:
+    """The full report: per-call timelines, aggregates, then what the log cannot attribute."""
+    out = [_header(calls), ""]
     for call in calls:
-        out += call_block(call)
-        out.append("")
-    out += aggregates(calls)
-    out.append("")
-    out += unattributable(calls)
-    return "\n".join(out)
+        out += [*call_block(call), ""]
+    return "\n".join([*out, *aggregates(calls), "", *unattributable(calls)])
+
+
+def _read_calls(path: Path) -> Calls:
+    with path.open(encoding="utf-8", errors="replace") as handle:
+        return parse_log(handle)
 
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--log", default=DEFAULT_LOG, help=f"wrapper log to read (default {DEFAULT_LOG})")
-    args = parser.parse_args(argv)
-    path = Path(args.log)
+    path = Path(parser.parse_args(argv).log)
     if not path.exists():
         print(f"no such log: {path}", file=sys.stderr)
         return 2
-    with path.open(encoding="utf-8", errors="replace") as handle:
-        calls = parse_log(handle)
+    calls = _read_calls(path)
     if not calls:
         print("no voice call telemetry in this log", file=sys.stderr)
         return 1
