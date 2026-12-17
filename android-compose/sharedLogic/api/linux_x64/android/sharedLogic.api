@@ -44677,17 +44677,19 @@ public final class com/letta/mobile/data/pairing/nearby/join/NearbyApproval {
 }
 
 public final class com/letta/mobile/data/pairing/nearby/join/NearbyApprovalClaim {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/pairing/join/JoinAccess;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/pairing/join/JoinAccess;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-mpzUhec ()Ljava/lang/String;
 	public final fun component2-dObL95I ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Lcom/letta/mobile/data/pairing/join/JoinAccess;
 	public final fun component5-OUKUpvg ()Ljava/lang/String;
-	public final fun copy-9B_0KIk (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/pairing/join/JoinAccess;Ljava/lang/String;)Lcom/letta/mobile/data/pairing/nearby/join/NearbyApprovalClaim;
-	public static synthetic fun copy-9B_0KIk$default (Lcom/letta/mobile/data/pairing/nearby/join/NearbyApprovalClaim;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/pairing/join/JoinAccess;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/pairing/nearby/join/NearbyApprovalClaim;
+	public final fun component6-Dz_0OEE ()Ljava/lang/String;
+	public final fun copy-t-p73qM (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/pairing/join/JoinAccess;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/pairing/nearby/join/NearbyApprovalClaim;
+	public static synthetic fun copy-t-p73qM$default (Lcom/letta/mobile/data/pairing/nearby/join/NearbyApprovalClaim;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/pairing/join/JoinAccess;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/pairing/nearby/join/NearbyApprovalClaim;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAccess ()Lcom/letta/mobile/data/pairing/join/JoinAccess;
 	public final fun getComparisonCode-OUKUpvg ()Ljava/lang/String;
+	public final fun getHostNonce-Dz_0OEE ()Ljava/lang/String;
 	public final fun getId-mpzUhec ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getRequester-dObL95I ()Ljava/lang/String;
