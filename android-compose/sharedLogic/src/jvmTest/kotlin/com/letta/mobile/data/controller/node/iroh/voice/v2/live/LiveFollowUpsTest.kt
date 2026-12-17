@@ -67,36 +67,54 @@ class LiveFollowUpsTest {
         frames.emit(AppServerReceivedFrame(AppServerChannel.Stream, frame, JsonObject(emptyMap())))
 
     /** The server says which inputs [run] consumed. */
-    private suspend fun runs(run: String, vararg ids: String, scope: AppServerRuntimeScope = runtime) = emit(
+    private suspend fun runs(run: Run, vararg ids: String, scope: AppServerRuntimeScope = runtime) = emit(
         AppServerInboundFrame.UpdateLoopStatus(
-            scope, ++seq, NOW, "k$seq", AppServerLoopStatus("PROCESSING_API_RESPONSE", listOf(run), mapOf(run to ids.toList())),
+            scope, ++seq, NOW, "k$seq", AppServerLoopStatus("PROCESSING_API_RESPONSE", listOf(run.id), mapOf(run.id to ids.toList())),
         ),
     )
 
     /** The server says which inputs each of several runs consumed, in one status. */
-    private suspend fun runsAll(inputs: Map<String, List<String>>) = emit(
+    private suspend fun runsAll(inputs: Map<Run, List<String>>) = emit(
         AppServerInboundFrame.UpdateLoopStatus(
-            runtime, ++seq, NOW, "k$seq", AppServerLoopStatus("PROCESSING_API_RESPONSE", inputs.keys.toList(), inputs),
+            runtime, ++seq, NOW, "k$seq",
+            AppServerLoopStatus("PROCESSING_API_RESPONSE", inputs.keys.map { it.id }, inputs.mapKeys { it.key.id }),
         ),
     )
 
     /** One message row of the call's conversation as the App Server streams it. */
-    private data class Row(val type: String = ASSISTANT, val otid: String, val run: String, val text: String)
+    private data class Row(val kind: Kind = Kind.ASSISTANT, val otid: String, val run: Run, val text: String)
+
+    /** A row's `message_type`. */
+    private enum class Kind(val wire: String) {
+        ASSISTANT("assistant_message"),
+        USER("user_message"),
+        TOOL_CALL("tool_call_message"),
+        TOOL_RETURN("tool_return_message"),
+        REASONING("reasoning_message"),
+    }
+
+    /** The runs of the call's conversation: the mailbox's, the voice's delegation, the call's journal, one never attributed. */
+    private enum class Run(val id: String) {
+        MAIL("run-mail"),
+        DELEGATION("run-delegation"),
+        JOURNAL("run-journal"),
+        UNMAPPED(Run.UNMAPPED),
+    }
 
     private suspend fun delta(row: Row, scope: AppServerRuntimeScope = runtime) = emit(
         AppServerInboundFrame.StreamDelta(
             scope, ++seq, NOW, "k$seq",
             buildJsonObject {
-                put("message_type", row.type)
+                put("message_type", row.kind.wire)
                 put("otid", row.otid)
                 put("id", "msg-$seq")
-                put("run_id", row.run)
+                put("run_id", row.run.id)
                 put("content", row.text)
             },
         ),
     )
 
-    private suspend fun said(otid: String, run: String, text: String) = delta(Row(otid = otid, run = run, text = text))
+    private suspend fun said(otid: String, run: Run, text: String) = delta(Row(otid = otid, run = run, text = text))
 
     private fun TestScope.settle() {
         runCurrent()
@@ -109,18 +127,18 @@ class LiveFollowUpsTest {
     @Test
     fun anUnpromptedReplyOfTheCallsAgentIsHandedToThePluginOnceAsAFollowUp() = runTest {
         val (backend, _) = followUps()
-        runs(MAIL_RUN, MAILBOX_NOTICE)
-        delta(Row(type = "user_message", otid = "notice", run = MAIL_RUN, text = "You have unread mailbox messages."))
-        delta(Row(type = "tool_call_message", otid = "tool-1", run = MAIL_RUN, text = "agent_mailbox"))
-        said("answer", MAIL_RUN, "The venue replied: Friday's booking is confirmed. ")
-        said("answer", MAIL_RUN, "They also sent the invoice. I filed it with the others.")
+        runs(Run.MAIL, MAILBOX_NOTICE)
+        delta(Row(kind = Kind.USER, otid = "notice", run = Run.MAIL, text = "You have unread mailbox messages."))
+        delta(Row(kind = Kind.TOOL_CALL, otid = "tool-1", run = Run.MAIL, text = "agent_mailbox"))
+        said("answer", Run.MAIL, "The venue replied: Friday's booking is confirmed. ")
+        said("answer", Run.MAIL, "They also sent the invoice. I filed it with the others.")
         settle()
         val say = backend.followUps().single()
         assertEquals("The venue replied: Friday's booking is confirmed. They also sent the invoice.", say.text)
         assertTrue(Regex("[A-Za-z0-9_-]{1,128}").matches(say.followupId!!), "a contract followup_id")
         assertEquals(null, say.inReplyTo, "a follow-up answers no user item")
         // The same row growing, settling again, or a later frame of the run: never a second follow-up for it.
-        said("answer", MAIL_RUN, " Anything else?")
+        said("answer", Run.MAIL, " Anything else?")
         settle()
         assertEquals(1, backend.followUps().size)
     }
@@ -128,8 +146,8 @@ class LiveFollowUpsTest {
     @Test
     fun aFollowUpIsCappedAtTheContractsLength() = runTest {
         val (backend, _) = followUps()
-        runs(MAIL_RUN, MAILBOX_NOTICE)
-        said("long", MAIL_RUN, "word ".repeat(120).trim() + ".")
+        runs(Run.MAIL, MAILBOX_NOTICE)
+        said("long", Run.MAIL, "word ".repeat(120).trim() + ".")
         settle()
         val text = backend.followUps().single().text!!
         assertTrue(text.isNotBlank() && text.length <= MAX_CHARS, "at most $MAX_CHARS characters, got ${text.length}")
@@ -139,18 +157,18 @@ class LiveFollowUpsTest {
     fun aReplyTheCallAskedForAndToolReasoningUserAndReminderRowsAreNeverFollowUps() = runTest {
         val (backend, _) = followUps()
         // The voice's own delegation and the call's journal entry: replies the call asked for (spoken as the tool result).
-        runs(DELEGATION_RUN, "voice-delegation-1")
-        said("delegated", DELEGATION_RUN, "It is sunny in Lisbon.")
-        runs(JOURNAL_RUN, "voice-call-call-1")
-        said("noted", JOURNAL_RUN, "Noted.")
+        runs(Run.DELEGATION, "voice-delegation-1")
+        said("delegated", Run.DELEGATION, "It is sunny in Lisbon.")
+        runs(Run.JOURNAL, "voice-call-call-1")
+        said("noted", Run.JOURNAL, "Noted.")
         // A run the server never attributed: not known to be unprompted, so not spoken.
-        said("unknown", "run-unmapped", "Something nobody asked for.")
+        said("unknown", Run.UNMAPPED, "Something nobody asked for.")
         // The mailbox run's own non-text rows and a reminder-only assistant row.
-        runs(MAIL_RUN, MAILBOX_NOTICE)
-        delta(Row(type = "reasoning_message", otid = "think", run = MAIL_RUN, text = "I should check the mailbox."))
-        delta(Row(type = "tool_return_message", otid = "ret", run = MAIL_RUN, text = "{\"messages\":[]}"))
-        delta(Row(type = "user_message", otid = "user", run = MAIL_RUN, text = "<system-reminder>You have mail.</system-reminder>"))
-        said("reminder", MAIL_RUN, "<system-reminder>Internal note.</system-reminder>")
+        runs(Run.MAIL, MAILBOX_NOTICE)
+        delta(Row(kind = Kind.REASONING, otid = "think", run = Run.MAIL, text = "I should check the mailbox."))
+        delta(Row(kind = Kind.TOOL_RETURN, otid = "ret", run = Run.MAIL, text = "{\"messages\":[]}"))
+        delta(Row(kind = Kind.USER, otid = "user", run = Run.MAIL, text = "<system-reminder>You have mail.</system-reminder>"))
+        said("reminder", Run.MAIL, "<system-reminder>Internal note.</system-reminder>")
         settle()
         assertEquals(emptyList(), backend.followUps())
     }
@@ -158,11 +176,11 @@ class LiveFollowUpsTest {
     @Test
     fun aReplyAlreadySpokenUnderAnotherKeyIsNotSaidAgain() = runTest {
         val (backend, _) = followUps()
-        runs(MAIL_RUN, MAILBOX_NOTICE)
-        said("streaming", MAIL_RUN, "The parcel arrived this morning.")
+        runs(Run.MAIL, MAILBOX_NOTICE)
+        said("streaming", Run.MAIL, "The parcel arrived this morning.")
         settle()
         // The same message confirmed under its own id.
-        said("confirmed", MAIL_RUN, "The parcel arrived this morning.")
+        said("confirmed", Run.MAIL, "The parcel arrived this morning.")
         settle()
         assertEquals(1, backend.followUps().size)
     }
@@ -171,8 +189,8 @@ class LiveFollowUpsTest {
     fun anotherConversationsRepliesAreNotThisCalls() = runTest {
         val (backend, _) = followUps()
         val other = AppServerRuntimeScope(agentId = AGENT, conversationId = "other-chat")
-        runs(MAIL_RUN, MAILBOX_NOTICE, scope = other)
-        delta(Row(otid = "elsewhere", run = MAIL_RUN, text = "Not for this call."), scope = other)
+        runs(Run.MAIL, MAILBOX_NOTICE, scope = other)
+        delta(Row(otid = "elsewhere", run = Run.MAIL, text = "Not for this call."), scope = other)
         settle()
         assertEquals(emptyList(), backend.followUps())
     }
@@ -180,8 +198,8 @@ class LiveFollowUpsTest {
     @Test
     fun aPluginWithoutHostFollowupIsNeverSentOne() = runTest {
         val (backend, _) = followUps(extensions = setOf("tools", "input_control"))
-        runs(MAIL_RUN, MAILBOX_NOTICE)
-        said("answer", MAIL_RUN, "The venue replied.")
+        runs(Run.MAIL, MAILBOX_NOTICE)
+        said("answer", Run.MAIL, "The venue replied.")
         settle()
         assertEquals(emptyList(), backend.sent)
     }
@@ -189,8 +207,8 @@ class LiveFollowUpsTest {
     @Test
     fun aPeerThatMayNotReadTheChatIsNotToldItsReplies() = runTest {
         val (backend, _) = followUps(mayRead = { false })
-        runs(MAIL_RUN, MAILBOX_NOTICE)
-        said("answer", MAIL_RUN, "The venue replied.")
+        runs(Run.MAIL, MAILBOX_NOTICE)
+        said("answer", Run.MAIL, "The venue replied.")
         settle()
         assertEquals(emptyList(), backend.sent)
     }
@@ -198,12 +216,12 @@ class LiveFollowUpsTest {
     @Test
     fun nothingIsSentAfterTheCallEnded() = runTest {
         val (backend, followUps) = followUps()
-        runs(MAIL_RUN, MAILBOX_NOTICE)
-        said("answer", MAIL_RUN, "The venue replied.")
+        runs(Run.MAIL, MAILBOX_NOTICE)
+        said("answer", Run.MAIL, "The venue replied.")
         runCurrent()
         followUps.stop()
         settle()
-        said("later", MAIL_RUN, "And one more thing.")
+        said("later", Run.MAIL, "And one more thing.")
         settle()
         assertEquals(emptyList(), backend.sent)
     }
@@ -215,12 +233,12 @@ class LiveFollowUpsTest {
         val followUps = LiveFollowUps(backend, AgentId(AGENT), ConversationId(CHAT), frames, { true }, SETTLE)
         val relay = BackendCallRelay(backend, target, backgroundScope, null, {}, { true }, followUps = followUps)
         runCurrent()
-        runs(MAIL_RUN, MAILBOX_NOTICE)
-        said("answer", MAIL_RUN, "The venue replied.")
+        runs(Run.MAIL, MAILBOX_NOTICE)
+        said("answer", Run.MAIL, "The venue replied.")
         settle()
         assertEquals(listOf("The venue replied."), backend.followUps().map { it.text })
         relay.cancel()
-        said("later", MAIL_RUN, "One more thing.")
+        said("later", Run.MAIL, "One more thing.")
         settle()
         assertEquals(1, backend.followUps().size, "nothing after the call ended")
     }
@@ -244,11 +262,11 @@ class LiveFollowUpsTest {
         val callScope = CoroutineScope(coroutineContext.minusKey(Job) + call + CoroutineExceptionHandler { _, _ -> })
         LiveFollowUps(backend, AgentId(AGENT), ConversationId(CHAT), frames, { true }, SETTLE).start(callScope)
         runCurrent()
-        runs(MAIL_RUN, MAILBOX_NOTICE)
-        said("bad", MAIL_RUN, "This one is malformed.")
+        runs(Run.MAIL, MAILBOX_NOTICE)
+        said("bad", Run.MAIL, "This one is malformed.")
         settle()
         assertTrue(call.isActive, "a follow-up that cannot be sent never ends the call")
-        said("good", MAIL_RUN, "This one is fine.")
+        said("good", Run.MAIL, "This one is fine.")
         settle()
         assertEquals(listOf("This one is fine."), backend.sent.map { it.text })
         call.cancel()
@@ -257,8 +275,8 @@ class LiveFollowUpsTest {
     @Test
     fun theHostSendsNoMoreThanTheContractsFollowUpsPerCall() = runTest {
         val (backend, _) = followUps()
-        runs(MAIL_RUN, MAILBOX_NOTICE)
-        repeat(MAX_PER_CALL + 6) { n -> said("row-$n", MAIL_RUN, "Update number $n arrived.") }
+        runs(Run.MAIL, MAILBOX_NOTICE)
+        repeat(MAX_PER_CALL + 6) { n -> said("row-$n", Run.MAIL, "Update number $n arrived.") }
         settle()
         assertEquals(MAX_PER_CALL, backend.followUps().size, "the contract's per-call limit")
         assertEquals(MAX_PER_CALL, backend.followUps().mapNotNull { it.followupId }.toSet().size, "each id once")
@@ -268,9 +286,9 @@ class LiveFollowUpsTest {
     fun everyRunOfOneStatusIsAttributedNotOnlyTheFirstThatChangedTheState() = runTest {
         val (backend, _) = followUps()
         // One status names a run the call asked for first, then an unprompted one: both are read.
-        runsAll(linkedMapOf(DELEGATION_RUN to listOf("voice-delegation-1"), MAIL_RUN to listOf(MAILBOX_NOTICE)))
-        said("delegated", DELEGATION_RUN, "It is sunny in Lisbon.")
-        said("answer", MAIL_RUN, "The venue replied.")
+        runsAll(linkedMapOf(Run.DELEGATION to listOf("voice-delegation-1"), Run.MAIL to listOf(MAILBOX_NOTICE)))
+        said("delegated", Run.DELEGATION, "It is sunny in Lisbon.")
+        said("answer", Run.MAIL, "The venue replied.")
         settle()
         assertEquals(listOf("The venue replied."), backend.followUps().map { it.text })
     }
@@ -316,10 +334,6 @@ class LiveFollowUpsTest {
         const val AGENT = "agent-1"
         const val CHAT = "chat-1"
         const val NOW = "2026-12-17T00:00:00Z"
-        const val ASSISTANT = "assistant_message"
-        const val MAIL_RUN = "run-mail"
-        const val DELEGATION_RUN = "run-delegation"
-        const val JOURNAL_RUN = "run-journal"
         const val MAX_CHARS = 280
         const val MAX_PER_CALL = 256
         val SETTLE = 3.seconds

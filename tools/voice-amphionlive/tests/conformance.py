@@ -58,13 +58,7 @@ def check_shapes(frames: list[dict], tolerate_unknown: bool = False, session_ope
             bad.append(f"#{i} {t} missing {sorted(missing)}")
         if extra and not tolerate_unknown:
             bad.append(f"#{i} {t} unexpected fields {sorted(extra)}")
-        if t == "reply.audio" and ("audio" in f) == ("bytes" in f):
-            bad.append(f"#{i} reply.audio needs exactly one of audio/bytes")
-        for key in ("item_id", "response_id"):
-            if key in f and not ID.match(str(f[key])):
-                bad.append(f"#{i} {t} bad id {key}")
-        if t == "reply.started":
-            bad.extend(f"#{i} {problem}" for problem in followup_problems(f))
+        bad.extend(f"#{i} {problem}" for problem in field_problems(t, f))
         if t == "error":
             e = f["error"]
             if not {"code", "fatal", "retryable"} <= set(e):
@@ -76,6 +70,16 @@ def check_shapes(frames: list[dict], tolerate_unknown: bool = False, session_ope
         if t == "ended" and f.get("reason") not in ENDED_REASONS and not tolerate_unknown:
             bad.append(f"#{i} ended reason {f.get('reason')!r}")
     return bad
+
+
+def field_problems(t: str, f: dict) -> list[str]:
+    """What is wrong with the fields of one ``t`` event ``f``: its audio carrier, its ids and a follow-up's echo."""
+    problems = [f"{t} bad id {key}" for key in ("item_id", "response_id") if key in f and not ID.match(str(f[key]))]
+    if t == "reply.audio" and ("audio" in f) == ("bytes" in f):
+        problems.append("reply.audio needs exactly one of audio/bytes")
+    if t == "reply.started":
+        problems.extend(followup_problems(f))
+    return problems
 
 
 def followup_problems(f: dict) -> list[str]:

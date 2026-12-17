@@ -54,16 +54,29 @@ class FollowUps:
 
     async def offer(self, f: dict) -> bool:
         """Take one ``followup.say``; False when it is malformed or its id was already taken (the caller reports it)."""
-        if self._ended or not valid(f) or f["followup_id"] in self._seen or len(self._seen) >= MAX_IDS:
+        if not self._takes(f):
             return False
         self._seen.add(f["followup_id"])
         self._held.append((f["followup_id"], f["text"].strip()))
         await self.flush()
         return True
 
+    def _takes(self, f: dict) -> bool:
+        """A well-formed ``followup.say`` with a new id, within the per-call limit, on a call still going."""
+        if self._ended or not valid(f):
+            return False
+        return f["followup_id"] not in self._seen and len(self._seen) < MAX_IDS
+
+    def _may_say(self) -> bool:
+        """Something is held, the call goes on, and nothing is being said."""
+        return bool(self._held) and self._quiet()
+
+    def _quiet(self) -> bool:
+        return not self._ended and not self._busy()
+
     async def flush(self) -> None:
         """Send what is held, in order, while nothing is being said. Called on every offer and at every pause."""
-        while self._held and not self._ended and not self._busy():
+        while self._may_say():
             fid, text = self._held.popleft()
             self._told.append(fid)
             log.info("follow-up handed to the model")
