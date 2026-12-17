@@ -16,6 +16,7 @@ from . import PLUGIN_NAME, PLUGIN_VERSION
 from .audio import AudioError, OggOpusToPcm16, Pcm48ToOggOpus
 from .config import Config
 from .delegate import normalize_delegate
+from .goodbye import is_goodbye
 from .context import NEUTRAL_PERSONA, ContextTooLarge, InvalidContext, TokenCounter, prior_turns, render
 from .probe import CaptionsUnavailable, resolve_user_asr
 from .manifest import AUDIO_IN_RATES, AUDIO_OUT_RATES, DEFAULT_VOICE, DELEGATION_TOOL, LOCALES, VOICES, build_manifest
@@ -135,6 +136,9 @@ class Session:
         self.host_progress: dict[str, str] = {}        # started host call id -> exact final user item
         self.final_users: set[str] = set()            # user items whose user.transcript.final was written
         self.tool_n = 0
+        self.goodbye: dict | None = None              # an armed goodbye: {"item", "stage": waiting|proposed, "id", "task"}
+        self.farewelled: set[str] = set()             # user items whose reply was completed
+        self.proposal_n = 0
         self._up_task: asyncio.Task | None = None
         self._setup_task: asyncio.Task | None = None
         self._ready_evt = asyncio.Event()
@@ -176,7 +180,61 @@ class Session:
             self.ended = True
         elif event["type"] == "user.transcript.final" and event.get("text"):
             self.final_users.add(event["item_id"])      # a line the host may answer with a host-originated tool.result
+        self._note_goodbye(event)
         return True
+
+    # ------------------------------------------------------------------ goodbye (contract section 7, end_proposals)
+    def _note_goodbye(self, event: dict) -> None:
+        """Read what the plugin just wrote to the host: a final goodbye arms an end proposal; any later user speech, partial
+        or other final cancels it. Synchronous: the proposal itself runs in its own task."""
+        kind = event["type"]
+        if kind in ("user.speech_started", "user.transcript.partial"):
+            self._cancel_goodbye()
+        elif kind == "user.transcript.final" and event.get("text"):
+            if "end_proposals" in self.extensions and is_goodbye(event["text"]):
+                self._arm_goodbye(event["item_id"])
+            else:
+                self._cancel_goodbye()
+
+    def _arm_goodbye(self, item: str) -> None:
+        self._cancel_goodbye()
+        self.goodbye = {"item": item, "stage": "waiting", "id": None, "task": None}
+        if item in self.farewelled:                     # the reply to this line finished before its final reached us
+            self._start_proposal(self.goodbye)
+
+    def _cancel_goodbye(self) -> None:
+        g, self.goodbye = self.goodbye, None
+        task = g.get("task") if g else None
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
+
+    def _start_proposal(self, g: dict) -> None:
+        g["stage"] = "proposed"
+        g["task"] = asyncio.ensure_future(self._propose_and_end(g))
+
+    def _farewell_done(self, r: "Reply") -> None:
+        """A reply was completed: when it answered the goodbye line, the call may now be proposed for ending."""
+        if r.in_reply_to is None:
+            return
+        self.farewelled.add(r.in_reply_to)
+        g = self.goodbye
+        if g is not None and g["stage"] == "waiting" and g["item"] == r.in_reply_to and not self.ended:
+            self._start_proposal(g)
+
+    async def _propose_and_end(self, g: dict) -> None:
+        """end.proposed, then end the call with ``user_goodbye`` once ``goodbye_grace_ms`` pass without the user coming back."""
+        self.proposal_n += 1
+        g["id"] = f"end-{self.proposal_n}"
+        grace = self.cfg.goodbye_grace_ms
+        if not await self.emit({"type": "end.proposed", "proposal_id": g["id"], "reason": "user_goodbye", "grace_ms": grace},
+                               guard=lambda: self.goodbye is g):
+            return
+        await asyncio.sleep(grace / 1000)
+        while self.reply is not None and not self.reply.closed and not self.ended:    # never cut a reply that is still playing
+            await asyncio.sleep(0.05)
+        if self.goodbye is g and not self.ended:
+            self.goodbye = None
+            await self.finish("user_goodbye")
 
     async def error(self, code: str, *, fatal: bool, retryable: bool = False, detail: dict | None = None) -> None:
         body: dict[str, Any] = {"code": code, "fatal": fatal, "retryable": retryable}
@@ -190,6 +248,7 @@ class Session:
             reason = "unknown"
         for h in self._grace:
             h.cancel()
+        self._cancel_goodbye()
         if not self.ended and self.ready and self.promised_asr == "partials":
             async with self._send_lock:                 # every ended user turn gets its final before `ended`
                 if self.line_item in self.awaiting_final or (self.line_item is not None and self.line_item in self.ended_users):
@@ -623,7 +682,11 @@ class Session:
             "item.truncate": self._on_truncate,
             "input.text": self._on_input_text,
         }
-        if t == "playback.progress":
+        if t == "end.cancel":
+            g = self.goodbye
+            if g is not None and g["stage"] == "proposed" and f.get("proposal_id") == g["id"]:
+                self._cancel_goodbye()                 # a stale or unknown proposal id is ignored
+        elif t == "playback.progress":
             self._on_playback_progress(f)
         elif t in handlers:
             await handlers[t](f)
@@ -674,6 +737,7 @@ class Session:
             return
         if f['role'] == 'user':
             self._reset_result_scope()
+            self._cancel_goodbye()
         await self.upstream.send(json.dumps({"type": "input.text", "role": f["role"], "text": text}))
 
     async def _on_host_result(self, f: dict) -> None:
@@ -883,6 +947,8 @@ class Session:
                 return
             r.closed = r.muted = True
             await self._write(self._done_event(r, status, stopped))
+        if status == "completed":
+            self._farewell_done(r)
 
     def _done_event(self, r: Reply, status: str, stopped: bool) -> dict:
         done: dict[str, Any] = {"type": "reply.done", "response_id": r.response_id, "item_id": r.item_id,
