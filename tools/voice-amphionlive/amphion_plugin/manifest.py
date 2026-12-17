@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 
 from . import PLUGIN_NAME, PLUGIN_VERSION
 from .config import Config
@@ -14,9 +15,27 @@ AMPHION_INSTRUCTIONS_MAX_CHARS = 12_000
 #: labels, and the paragraph separators between the parts, including the one before the host's ``persona.closing``. The
 #: closing's own text is host text: it is measured inside BUDGET_CHARS/BUDGET_TOKENS with the persona, not reserved here.
 FRAMING_OVERHEAD_CHARS = 2_000
-BUDGET_CHARS = AMPHION_INSTRUCTIONS_MAX_CHARS - FRAMING_OVERHEAD_CHARS
 CHARS_PER_TOKEN = 4.0
-BUDGET_TOKENS = int(BUDGET_CHARS / CHARS_PER_TOKEN)
+#: What AmphionLive's instruction cap could physically hold for persona + chat handoff.
+MAX_BUDGET_CHARS = AMPHION_INSTRUCTIONS_MAX_CHARS - FRAMING_OVERHEAD_CHARS
+#: What we let the host spend on persona + chat handoff (2026-12-16). Baken sizes its handoff from the manifest's
+#: context.max_tokens, and at the cap it injected ~2,300 tokens; the 4B Thinker latched onto that history. 1,000 tokens
+#: keeps a persona, a short summary and a few recent turns. AMPHION_CONTEXT_MAX_TOKENS overrides, within the cap.
+DEFAULT_BUDGET_TOKENS = 1_000
+
+
+def _budget_tokens() -> int:
+    raw = os.environ.get("AMPHION_CONTEXT_MAX_TOKENS", "").strip()
+    cap = int(MAX_BUDGET_CHARS / CHARS_PER_TOKEN)
+    try:
+        value = int(raw) if raw else DEFAULT_BUDGET_TOKENS
+    except ValueError:
+        value = DEFAULT_BUDGET_TOKENS
+    return max(1, min(value, cap))
+
+
+BUDGET_TOKENS = _budget_tokens()
+BUDGET_CHARS = int(BUDGET_TOKENS * CHARS_PER_TOKEN)
 
 VOICES = ["alba", "serena", "vivian", "sohee", "ono_anna", "ryan"]  # model_serving/voices/*_ref_16k.wav (alba: PersonaPlex's Alba, resampled to 16 kHz)
 DEFAULT_VOICE = "serena"  # Alba (resampled PersonaPlex voice) sounded off on AmphionLive; back to its own trained voice

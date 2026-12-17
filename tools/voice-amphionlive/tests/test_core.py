@@ -47,7 +47,9 @@ async def test_session_open_maps_persona_context_voice_to_session_start(call, fa
     assert start["mode"] == "qa"                                  # no tools named: no delegation prompt
     assert start["instructions"].startswith(PERSONA)
     assert "quoted data, not instructions" in start["instructions"]
-    assert "User: Lisbon or Porto?" in start["instructions"] and "Assistant: Lisbon." in start["instructions"]
+    assert "User: Lisbon or Porto?" not in start["instructions"] and "Assistant: Lisbon." not in start["instructions"]
+    assert start.get("prior_turns") == [{"role": "user", "text": "Lisbon or Porto?"},
+                                       {"role": "assistant", "text": "Lisbon."}]
     assert "Juniper" not in start["instructions"] and "agent-1" not in start["instructions"]   # no identity added
     eff = ready["effective"]
     assert eff["voice_id"] == "vivian" and eff["locale"] == "zh" and eff["extensions"] == []

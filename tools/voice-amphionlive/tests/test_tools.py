@@ -42,6 +42,23 @@ async def test_task_delegation_round_trip(call, fake):
     assert len(fake.inputs) == 2 and err["error"]["code"] == "invalid_event"
 
 
+async def test_same_turn_replay_and_new_request(call, fake):
+    h = await open_tools(call, fake)
+    for frame, question, answer in [(10, 'Calendar?', 'Two.'), (11, 'Calendar?', 'Two.'),
+                                    (12, 'Calendar?', 'Three.'), (13, 'Emails?', 'Three.')]:
+        await fake.push({'type': 'tool_call', 'frame': frame, 'name': 'delegate',
+                         'arguments': {'kind': 'task', 'text': question}})
+        tc = await h.expect('tool.call')
+        await h.send({'type': 'tool.result', 'call_id': tc['call_id'], 'text': answer})
+    await h.send({'type': 'input.text', 'role': 'user', 'text': 'Again please.'})
+    await fake.push({'type': 'tool_call', 'frame': 14, 'name': 'delegate',
+                     'arguments': {'kind': 'task', 'text': 'Calendar?'}})
+    tc = await h.expect('tool.call')
+    await h.send({'type': 'tool.result', 'call_id': tc['call_id'], 'text': 'Two.'})
+    await wait_until(lambda: any(x.get('tool_call_frame') == 14 for x in fake.inputs), what='new turn')
+    assert [x['tool_call_frame'] for x in fake.inputs if x['role'] == 'tool'] == [10, 12, 13, 14]
+
+
 async def test_tool_error_is_result_failed(call, fake):
     h = await open_tools(call, fake)
     await fake.push({"type": "tool_call", "frame": 5, "name": "delegate", "arguments": {"kind": "task", "text": "x"}})
@@ -114,9 +131,12 @@ async def test_delegation_rule_is_in_the_instructions_only_when_the_call_offers_
     h = await open_tools(call, fake, context={"summary": "Earlier we talked about concerts.", "recent_turns": []})
     ins = fake.start_frames[0]["instructions"]
     assert DELEGATION_RULE in ins
-    assert "Never say you can't look something up" in ins and "complete, self-contained request" in ins
-    assert 'Never send a fragment like "go ahead"' in ins and "Set kind to task" in ins
+    assert "use delegate. Set kind to task" in ins and "complete, self-contained request" in ins
+    assert "Apply their latest correction" in ins and "wait for the result" in ins
     assert ins.index(PERSONA) < ins.index(DELEGATION_RULE) < ins.index("Prior chat")      # persona, rule, then context
+    # A spoken result ends on the answer: no default "details are on screen" sign-off (call-c298b5f6, 2026-12-15).
+    assert "Stop when the answer is said" in ins and "Never add a closing line about the screen" in ins
+    assert "mention the screen only to point at one specific thing" in ins
 
 
 async def test_no_delegation_rule_without_tools(call, fake):
@@ -131,10 +151,10 @@ def test_render_rule_block_is_reserved_in_the_budget():
     from amphion_plugin.manifest import AMPHION_INSTRUCTIONS_MAX_CHARS, BUDGET_CHARS
     c = TokenCounter()
     assert AMPHION_INSTRUCTIONS_MAX_CHARS - BUDGET_CHARS > len(DELEGATION_RULE) + 500        # headroom for rule + header + labels
-    r = render("p" * (BUDGET_CHARS - 1_000), {"recent_turns": [{"role": "user", "text": "u" * 1_000}]}, c, delegate=True)
+    r = render("p" * (BUDGET_CHARS - 1_000), {"summary": "u" * 1_000}, c, delegate=True)
     assert len(r.instructions) <= AMPHION_INSTRUCTIONS_MAX_CHARS and DELEGATION_RULE in r.instructions
     with pytest.raises(ContextTooLarge):
-        render("p" * 100, {"recent_turns": [{"role": "user", "text": "u" * BUDGET_CHARS}]}, c, delegate=True)
+        render("p" * 100, {"summary": "u" * BUDGET_CHARS}, c, delegate=True)
     assert DELEGATION_RULE not in render("p", None, c).instructions
 
 
