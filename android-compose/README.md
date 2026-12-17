@@ -22,6 +22,7 @@ their supporting source/config directories, which are not separate projects.
 | `core/runtime` | Turn engine, runtime event fanout | covered by host builds |
 | `core/ids` | Shared identifiers (`core/schemas/` holds wire schemas as source packages, not a module) | covered by host builds |
 | `core/testutil` | Shared test doubles and harnesses | test-only |
+| `voice-test-harness` | Debug-only scripted microphone for on-device live voice-call tests; the app adds it via `debugImplementation` only | `:voice-test-harness` unit tests plus `ScriptedMicrophoneReleaseIsolationTest` |
 | `designsystem` | Compose components, theme, and dialogs | `:designsystem:testDebugUnitTest` (additive on path change) |
 | `feature-chat` | Chat feature UI, presentation state and coordination (the `AdminChatViewModel` stack) | `:feature-chat:testDebugUnitTest` (additive on path change) |
 | `drawbox` | Vendored canvas editor behind the shared canvas workspace (`drawbox/VENDORED.md`) | covered by `sharedUI` builds |

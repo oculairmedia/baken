@@ -24,14 +24,22 @@ import kotlinx.coroutines.flow.Flow
  * fails with PERMISSION_REQUIRED until `RECORD_AUDIO` is granted. The device's own recogniser is
  * [androidLocalSpeechRecognizer].
  */
-class AndroidVoiceAudio(context: Context, private val devBuild: Boolean = false) : VoiceAudio {
-    private val audio = AndroidAudio(context.applicationContext)
+class AndroidVoiceAudio(
+    context: Context,
+    private val devBuild: Boolean = false,
+    /** Optional wrapper around each microphone this creates; null (the default) hands out the device microphone as is. */
+    private val microphoneDecorator: MicrophoneDecorator? = null,
+) : VoiceAudio {
+    private val appContext = context.applicationContext
+    private val audio = AndroidAudio(appContext)
     private val models = wakeModelCache(context)
     private val speakerModels = speakerModelCache(context)
     private val recognizer = androidLocalSpeechRecognizer(context)
 
-    override fun microphone(format: AudioFrameFormat): AudioFrameSource =
-        audio.frameSource(format, AndroidCaptureOptions(mode = AndroidCaptureMode.COMMUNICATION))
+    override fun microphone(format: AudioFrameFormat): AudioFrameSource {
+        val device = audio.frameSource(format, AndroidCaptureOptions(mode = AndroidCaptureMode.COMMUNICATION))
+        return microphoneDecorator?.wrap(appContext, device) ?: device
+    }
 
     override fun deviceChanges(): Flow<Unit> = audio.deviceChanges()
 

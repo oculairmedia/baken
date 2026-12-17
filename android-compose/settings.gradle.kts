@@ -119,6 +119,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "LettaMobile"
 include(":app")
+// Debug-only scripted microphone for on-device live voice-call checks.
+include(":voice-test-harness")
 include(":core:ids")
 include(":core:runtime")
 include(":core:android-data")
