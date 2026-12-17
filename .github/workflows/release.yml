@@ -123,6 +123,20 @@ jobs:
         if: always()
         run: rm -f app/letta-release.jks
 
+      - name: Validate release APK size and R8 config (both variants)
+        # The size/R8 gate that android.yml used to run on every main push (letta-mobile-viidn; it
+        # now builds play-release only nightly): the release buildType must keep minify, resource
+        # shrinking and proguard-android-optimize.txt, and the APK size is reported. It runs on the
+        # signed APK built above, before the artifact is uploaded, so `publish` (which needs this
+        # job) never ships an oversized or mis-shrunk release. A manual release of a tag cut
+        # before the script existed has no copy in its checkout and skips it, as the core step does.
+        if: hashFiles('scripts/ci/validate-android-release-apk.sh') != ''
+        run: |
+          set -euo pipefail
+          apks=(app/build/outputs/apk/play/release/*.apk)
+          [ "${#apks[@]}" -eq 1 ] || { echo "Expected exactly one release APK, found: ${apks[*]}"; exit 1; }
+          bash ../scripts/ci/validate-android-release-apk.sh "$PWD/${apks[0]}"
+
       - name: Verify embedded runtime is present in the APK
         # Fail loudly if the embedded libnode .so didn't make it into the full APK —
         # a full APK without the runtime is a silent regression.
