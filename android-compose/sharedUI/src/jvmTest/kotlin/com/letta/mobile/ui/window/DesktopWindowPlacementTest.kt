@@ -5,6 +5,8 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import com.letta.mobile.ui.theme.LettaDimens
+import com.letta.mobile.ui.theme.tokens.desktop.DesktopWindowTokens
 import dev.nucleusframework.window.tao.v2.Screen
 import dev.nucleusframework.window.tao.v2.WindowGeometryProviderScope
 import dev.nucleusframework.window.tao.v2.WindowMetrics
@@ -62,5 +64,11 @@ class DesktopWindowPlacementTest {
         assertEquals(DpSize(420.dp, 300.dp), placementSize(DpSize(Dp.Unspecified, 300.dp), fallback))
         assertEquals(fallback, placementSize(DpSize.Unspecified, fallback))
         assertEquals(DpSize(800.dp, 600.dp), placementSize(DpSize(800.dp, 600.dp), fallback))
+    }
+
+    @Test
+    fun `a pop-out window is centred for the alert's own width`() {
+        // ui.window keeps its own copy so it never imports the shared theme (a package cycle); this pins them equal.
+        assertEquals(LettaDimens.Pane.alertWidth, DesktopWindowTokens.alertPlacementWidth)
     }
 }
