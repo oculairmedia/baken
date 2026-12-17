@@ -326,7 +326,10 @@ class ChatSendCoordinator(
                 postSendReconciler.schedule(pending.conversationId.value, pending.id.value, skipWhileLive = false)
             }
             timelineRepository.completeFollowUp(pending, agentId, reservation, outcome)
-            foreground.followUpNotice(ConversationId(pending.conversationId.value), outcome)
+            val conversation = ConversationId(pending.conversationId.value)
+            // A delivered or possibly delivered follow-up leaves the composer, so Send cannot repeat it.
+            if (keep) foreground.clearComposer(conversation)
+            foreground.followUpNotice(conversation, outcome)
         }
     }
 

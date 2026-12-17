@@ -12,11 +12,22 @@ import com.letta.mobile.data.runtime.AppServerQueueSnapshot
 import com.letta.mobile.data.runtime.CancelledQueuedInput
 import com.letta.mobile.data.runtime.TurnRuntimeKey
 import com.letta.mobile.data.runtime.PendingApprovalDetails
+import com.letta.mobile.data.runtime.delivery.ActiveTurnInputSubmission
+import com.letta.mobile.data.model.MessageId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+
+/**
+ * Internal host seam for steering an already-owned turn without starting a successor. [ownerMessage]
+ * is the client message id that started the matched held turn: only the lease that started it may
+ * receive the follow-up, never whichever successor currently owns the runtime.
+ */
+internal fun interface ActiveTurnInputController {
+    suspend fun submitInputToActiveTurn(command: TurnCommand, ownerMessage: MessageId): ActiveTurnInputSubmission
+}
 
 /**
  * Single control client for one App Server process.
