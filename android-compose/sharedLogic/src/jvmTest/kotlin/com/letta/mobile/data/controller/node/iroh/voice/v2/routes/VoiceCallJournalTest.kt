@@ -12,6 +12,7 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveLineJudg
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceCallJournal
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallNote
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallRecord
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceReply
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceSpeaker
@@ -474,9 +475,9 @@ class VoiceCallJournalTest {
         assertTrue(record.lines.none { "Jazz downtown." == it.text || "Toronto events" in it.text }, "${record.lines}")
     }
 
-    /** The journal keeps the voice's words; the next call's context reads back only the person's (see LiveTranscriptJournalTest). */
+    /** The journal keeps the voice's words; the next call's context reads back only a note of the call (see LiveTranscriptJournalTest). */
     @Test
-    fun aJournalEntryReadsBackAsTheUsersTurnsAndTheAgentsBareAcknowledgementIsNotATurn() {
+    fun aJournalEntryReadsBackAsACallNoteAndTheAgentsBareAcknowledgementIsNotATurn() {
         val record = VoiceCallRecord(
             com.letta.mobile.data.voice.host.v2.base.VoiceCallId("call-7"), 0, 65_000,
             listOf(
@@ -498,14 +499,9 @@ class VoiceCallJournalTest {
                     }
                 },
         )
-        val spans = assertNotNull(parseTranscript(rows)).spans.map { it.role to it.text }
-        assertEquals(
-            listOf(
-                TranscriptRole.Assistant to "Earlier answer.",
-                TranscriptRole.User to "Hi there.",
-            ),
-            spans,
-        )
+        val transcript = assertNotNull(parseTranscript(rows))
+        assertEquals(listOf(TranscriptRole.Assistant to "Earlier answer."), transcript.spans.map { it.role to it.text })
+        assertEquals(listOf(VoiceCallNote(1, listOf("Hi there."))), transcript.calls, "the call is history after the answer, not a turn")
     }
 
     /**

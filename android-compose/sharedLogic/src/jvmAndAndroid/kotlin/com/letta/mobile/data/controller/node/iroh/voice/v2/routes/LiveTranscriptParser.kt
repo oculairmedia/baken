@@ -1,5 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallLine
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallNote
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallRecord
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceSpeaker
 import com.letta.mobile.data.model.MessageId
@@ -28,27 +30,32 @@ internal fun parseTranscript(snapshot: JsonArray): LiveTranscript? {
         .mapNotNull { it.first.string("summary")?.takeIf(String::isNotBlank) }.lastOrNull()
     val speech = rows.filter { it.second == TranscriptPart.User || it.second == TranscriptPart.Assistant }
     val ids = speech.map { (row, _) -> row.string("id")?.takeIf(rowIdPattern::matches) ?: return null }
-    val spans = speech.zip(ids).flatMapIndexed { index, (row, id) ->
-        if (acknowledgesVoiceCall(speech, index)) emptyList() else spansOf(row.first, row.second, id)
-    }
-    return LiveTranscript(spans, compaction)
+    val kept = speech.zip(ids).filterIndexed { index, _ -> !acknowledgesVoiceCall(speech, index) }
+    return readSpeech(kept, compaction)
 }
 
 /**
- * A row's turns: one, or, for a journaled voice call ([VoiceCallRecord]), only what the person said on it. The voice's own lines
- * from earlier calls are left out: the small voice model copies its recent lines, so handing them back would let a bad habit
- * reinforce itself call after call. The journal itself still records them; only the next call's context leaves them out.
+ * The turns of a chat and the journaled voice calls ([VoiceCallRecord]) between them. A call is never a turn: it becomes a
+ * [VoiceCallNote], told as history in the summary. Not the voice's own lines (the small voice model copies its recent lines, so
+ * handing them back would let a bad habit reinforce itself call after call), and not the person's either: quoted as turns with
+ * no answer after them, the newest would read as a live, unanswered request. The journal itself still records every line; only
+ * the next call's context leaves them out.
  */
-private fun spansOf(row: JsonObject, part: TranscriptPart, message: String): List<TranscriptSpan> {
-    val text = transcriptText(row)?.takeIf { it.isNotBlank() } ?: return emptyList()
-    val call = if (part == TranscriptPart.User) VoiceCallRecord.linesIn(text) else null
-    if (call != null) {
-        return call.filter { it.speaker == VoiceSpeaker.USER }
-            .map { line -> TranscriptSpan(TranscriptRole.User, MessageId(message), line.text) }
+private fun readSpeech(rows: List<Pair<Pair<JsonObject, TranscriptPart>, String>>, compaction: String?): LiveTranscript {
+    val spans = mutableListOf<TranscriptSpan>()
+    val calls = mutableListOf<VoiceCallNote>()
+    for ((row, id) in rows) {
+        val text = transcriptText(row.first)?.takeIf { it.isNotBlank() } ?: continue
+        val call = if (row.second == TranscriptPart.User) VoiceCallRecord.linesIn(text) else null
+        if (call == null) spans += TranscriptSpan(roleOf(row.second), MessageId(id), text) else calls += noteOf(spans.size, call)
     }
-    val role = if (part == TranscriptPart.User) TranscriptRole.User else TranscriptRole.Assistant
-    return listOf(TranscriptSpan(role, MessageId(message), text))
+    return LiveTranscript(spans, compaction, calls)
 }
+
+private fun noteOf(after: Int, lines: List<VoiceCallLine>) =
+    VoiceCallNote(after, lines.filter { it.speaker == VoiceSpeaker.USER }.map { it.text })
+
+private fun roleOf(part: TranscriptPart) = if (part == TranscriptPart.User) TranscriptRole.User else TranscriptRole.Assistant
 
 /** The agent's bare acknowledgement of the journaled voice call just before it, which the call's instruction asked for. */
 private fun acknowledgesVoiceCall(speech: List<Pair<JsonObject, TranscriptPart>>, index: Int): Boolean {

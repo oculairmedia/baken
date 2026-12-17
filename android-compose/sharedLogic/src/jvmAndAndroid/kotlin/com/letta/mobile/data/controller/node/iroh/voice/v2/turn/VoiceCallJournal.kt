@@ -115,6 +115,12 @@ internal data class VoiceCallRecord(val call: VoiceCallId, val startedAtMs: Long
 }
 
 /**
+ * A journaled call as the next call may be told of it: where it fell in the chat ([after] that many turns) and what the person
+ * [raised] on it. Never what the voice said, and never quoted as turns: only summarised as history.
+ */
+internal data class VoiceCallNote(val after: Int, val raised: List<String>)
+
+/**
  * What a live call said, collected from the plugin's events as the device was shown them: each final user transcript, and each
  * reply the voice spoke (its whole text when it completed, what was heard when it was cut, and what had streamed when the call
  * dropped mid-reply). Tool calls are not lines: a delegated request is already its own turn in the conversation. Not
