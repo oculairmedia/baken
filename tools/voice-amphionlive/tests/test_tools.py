@@ -134,6 +134,9 @@ async def test_delegation_rule_is_in_the_instructions_only_when_the_call_offers_
     assert "use delegate. Set kind to task" in ins and "complete, self-contained request" in ins
     assert "Apply their latest correction" in ins and "wait for the result" in ins
     assert ins.index(PERSONA) < ins.index(DELEGATION_RULE) < ins.index("Prior chat")      # persona, rule, then context
+    # A spoken result ends on the answer: no default "details are on screen" sign-off (call-c298b5f6, 2026-12-15).
+    assert "Stop when the answer is said" in ins and "Never add a closing line about the screen" in ins
+    assert "mention the screen only to point at one specific thing" in ins
 
 
 async def test_no_delegation_rule_without_tools(call, fake):
@@ -148,10 +151,10 @@ def test_render_rule_block_is_reserved_in_the_budget():
     from amphion_plugin.manifest import AMPHION_INSTRUCTIONS_MAX_CHARS, BUDGET_CHARS
     c = TokenCounter()
     assert AMPHION_INSTRUCTIONS_MAX_CHARS - BUDGET_CHARS > len(DELEGATION_RULE) + 500        # headroom for rule + header + labels
-    r = render("p" * (BUDGET_CHARS - 1_000), {"recent_turns": [{"role": "user", "text": "u" * 1_000}]}, c, delegate=True)
+    r = render("p" * (BUDGET_CHARS - 1_000), {"summary": "u" * 1_000}, c, delegate=True)
     assert len(r.instructions) <= AMPHION_INSTRUCTIONS_MAX_CHARS and DELEGATION_RULE in r.instructions
     with pytest.raises(ContextTooLarge):
-        render("p" * 100, {"recent_turns": [{"role": "user", "text": "u" * BUDGET_CHARS}]}, c, delegate=True)
+        render("p" * 100, {"summary": "u" * BUDGET_CHARS}, c, delegate=True)
     assert DELEGATION_RULE not in render("p", None, c).instructions
 
 

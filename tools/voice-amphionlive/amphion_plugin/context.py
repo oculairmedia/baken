@@ -17,7 +17,9 @@ DELEGATION_RULE = (
     "into the action the user approved. Apply their latest correction.\n"
     "- Progress means the lookup is already running. Briefly acknowledge it once in the first person, then wait for the result. "
     "Keep listening. If the user changes topic, answer the new question.\n"
-    "- Give the result in your own words. Distinguish confirmed facts from estimates and say what remains unverified."
+    "- Give the result in your own words. Distinguish confirmed facts from estimates and say what remains unverified.\n"
+    "- Stop when the answer is said. Never add a closing line about the screen, the chat or more details; mention the "
+    "screen only to point at one specific thing there the user needs to look at."
 )
 #: How the voice behaves as a live listener (owner request 2026-12-10: the natural fillers PersonaPlex gave). AmphionLive is
 #: full-duplex but not trained to backchannel; this asks for it. Always on: it is about how the agent talks, not tools.
@@ -85,6 +87,8 @@ def render(persona_text: str, context: dict | None, counter: TokenCounter, deleg
     summary = (context or {}).get("summary") or ""
     turns = (context or {}).get("recent_turns") or []
     persona_texts = [persona_text] + ([closing] if closing else [])
+    # Recent turns go to AmphionLive as structured prior_turns, not in the instructions, but they still count
+    # toward the same budget: they reach the Thinker either way.
     texts = persona_texts + ([summary] if summary else []) + [t["text"] for t in turns]
     chars = sum(len(t) for t in texts)
     tokens = sum(counter.count(t) for t in texts)
@@ -100,13 +104,9 @@ def render(persona_text: str, context: dict | None, counter: TokenCounter, deleg
     parts = [persona_text, CONVERSATION_STYLE]
     if delegate:
         parts.append(DELEGATION_RULE)
-    if summary or turns:
+    if summary:
         lines = [CONTEXT_HEADER]
-        if summary:
-            lines.append(f"Summary: {summary}")
-        for t in turns:
-            who = "User" if t.get("role") == "user" else "Assistant"
-            lines.append(f"{who}: {t['text']}")
+        lines.append(f"Summary: {summary}")
         parts.append("\n".join(lines))
     if closing:
         parts.append(closing)          # the host's identity, last: nothing of the plugin's follows it
