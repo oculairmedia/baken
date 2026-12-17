@@ -152,3 +152,27 @@ def test_the_checker_accepts_the_contracts_followup_fixture():
     from tests.test_fixtures import plugin_frames
     frames = plugin_frames("host-followup")
     assert check_shapes(frames) == [] and check_invariants(frames) == []
+
+
+async def test_a_followup_said_after_the_user_stopped_leaves_their_line_to_the_reply_that_answers_it(call, fake):
+    """The user's line ends while a follow-up waits: the follow-up is said first and answers no user item, and the model's
+    next reply, the real answer, is still the one attributed to that line."""
+    h = await open_followup(call, fake)
+    await h.send_audio(silence_stream(0.1))
+    await h.send_audio(opus_stream(1.0))
+    item = (await h.expect("user.speech_started"))["item_id"]
+    await h.send({"type": "followup.say", "followup_id": "fu-1", "text": FOLLOWUP})
+    await settle()
+    await h.send_audio(silence_stream(1.0))
+    await h.expect("user.speech_ended")
+    await wait_until(lambda: notes(fake), what="the held follow-up once the user stopped")
+    await fake.push({"type": "reply.started", "frame": 1})
+    await fake.push({"type": "reply.text", "frame": 2, "delta": "Friday is confirmed."})
+    await fake.push_patch()
+    await fake.push({"type": "reply.done", "frame": 3, "reason": "eos", "text": "Friday is confirmed."})
+    await h.expect("reply.done")
+    await fake.push({"type": "reply.started", "frame": 4})
+    await wait_until(lambda: len(h.of("reply.started")) == 2, what="the user's real reply")
+    followup_reply, answer = h.of("reply.started")
+    assert followup_reply["followup_id"] == "fu-1" and "in_reply_to" not in followup_reply
+    assert answer.get("in_reply_to") == item and "followup_id" not in answer

@@ -1,6 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.live
 
 import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.BackendCallRelay
+import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.LiveOpeningFilter
 import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.RelayedCallTarget
 import com.letta.mobile.data.messaging.AgentMessageClientId
 import com.letta.mobile.data.model.AgentId
@@ -11,14 +12,24 @@ import com.letta.mobile.data.transport.appserver.AppServerLoopStatus
 import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.data.voice.backend.legacy.FakeBackendCall
+import com.letta.mobile.data.voice.backend.port.BackendCall
+import com.letta.mobile.data.voice.backend.wire.BackendEndReason
 import com.letta.mobile.data.voice.backend.wire.BackendEvent
 import com.letta.mobile.data.voice.backend.wire.BackendEventType
 import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
+import com.letta.mobile.data.voice.host.v2.live.LiveEventType
+import java.nio.charset.MalformedInputException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -62,20 +73,30 @@ class LiveFollowUpsTest {
         ),
     )
 
-    private suspend fun delta(type: String, otid: String, run: String, text: String, scope: AppServerRuntimeScope = runtime) = emit(
+    /** The server says which inputs each of several runs consumed, in one status. */
+    private suspend fun runsAll(inputs: Map<String, List<String>>) = emit(
+        AppServerInboundFrame.UpdateLoopStatus(
+            runtime, ++seq, NOW, "k$seq", AppServerLoopStatus("PROCESSING_API_RESPONSE", inputs.keys.toList(), inputs),
+        ),
+    )
+
+    /** One message row of the call's conversation as the App Server streams it. */
+    private data class Row(val type: String = ASSISTANT, val otid: String, val run: String, val text: String)
+
+    private suspend fun delta(row: Row, scope: AppServerRuntimeScope = runtime) = emit(
         AppServerInboundFrame.StreamDelta(
             scope, ++seq, NOW, "k$seq",
             buildJsonObject {
-                put("message_type", type)
-                put("otid", otid)
+                put("message_type", row.type)
+                put("otid", row.otid)
                 put("id", "msg-$seq")
-                put("run_id", run)
-                put("content", text)
+                put("run_id", row.run)
+                put("content", row.text)
             },
         ),
     )
 
-    private suspend fun said(otid: String, run: String, text: String) = delta(ASSISTANT, otid, run, text)
+    private suspend fun said(otid: String, run: String, text: String) = delta(Row(otid = otid, run = run, text = text))
 
     private fun TestScope.settle() {
         runCurrent()
@@ -89,8 +110,8 @@ class LiveFollowUpsTest {
     fun anUnpromptedReplyOfTheCallsAgentIsHandedToThePluginOnceAsAFollowUp() = runTest {
         val (backend, _) = followUps()
         runs(MAIL_RUN, MAILBOX_NOTICE)
-        delta("user_message", "notice", MAIL_RUN, "You have unread mailbox messages.")
-        delta("tool_call_message", "tool-1", MAIL_RUN, "agent_mailbox")
+        delta(Row(type = "user_message", otid = "notice", run = MAIL_RUN, text = "You have unread mailbox messages."))
+        delta(Row(type = "tool_call_message", otid = "tool-1", run = MAIL_RUN, text = "agent_mailbox"))
         said("answer", MAIL_RUN, "The venue replied: Friday's booking is confirmed. ")
         said("answer", MAIL_RUN, "They also sent the invoice. I filed it with the others.")
         settle()
@@ -126,9 +147,9 @@ class LiveFollowUpsTest {
         said("unknown", "run-unmapped", "Something nobody asked for.")
         // The mailbox run's own non-text rows and a reminder-only assistant row.
         runs(MAIL_RUN, MAILBOX_NOTICE)
-        delta("reasoning_message", "think", MAIL_RUN, "I should check the mailbox.")
-        delta("tool_return_message", "ret", MAIL_RUN, "{\"messages\":[]}")
-        delta("user_message", "user", MAIL_RUN, "<system-reminder>You have mail.</system-reminder>")
+        delta(Row(type = "reasoning_message", otid = "think", run = MAIL_RUN, text = "I should check the mailbox."))
+        delta(Row(type = "tool_return_message", otid = "ret", run = MAIL_RUN, text = "{\"messages\":[]}"))
+        delta(Row(type = "user_message", otid = "user", run = MAIL_RUN, text = "<system-reminder>You have mail.</system-reminder>"))
         said("reminder", MAIL_RUN, "<system-reminder>Internal note.</system-reminder>")
         settle()
         assertEquals(emptyList(), backend.followUps())
@@ -151,7 +172,7 @@ class LiveFollowUpsTest {
         val (backend, _) = followUps()
         val other = AppServerRuntimeScope(agentId = AGENT, conversationId = "other-chat")
         runs(MAIL_RUN, MAILBOX_NOTICE, scope = other)
-        delta(ASSISTANT, "elsewhere", MAIL_RUN, "Not for this call.", scope = other)
+        delta(Row(otid = "elsewhere", run = MAIL_RUN, text = "Not for this call."), scope = other)
         settle()
         assertEquals(emptyList(), backend.followUps())
     }
@@ -204,6 +225,94 @@ class LiveFollowUpsTest {
         assertEquals(1, backend.followUps().size, "nothing after the call ended")
     }
 
+    @Test
+    fun aCapNeverCutsInsideASurrogatePair() {
+        // CJK has no space to cut at, so the cut falls at MAX_CHARS - 1: right between the emoji's two halves.
+        val text = "漢".repeat(278) + "😀" + "漢".repeat(10)
+        val capped = LiveFollowUps.capped(text)
+        assertTrue(capped.length <= MAX_CHARS, "at most $MAX_CHARS characters, got ${capped.length}")
+        capped.forEachIndexed { i, c ->
+            if (c.isHighSurrogate()) assertTrue(i + 1 < capped.length && capped[i + 1].isLowSurrogate(), "a lone high surrogate at $i")
+            if (c.isLowSurrogate()) assertTrue(i > 0 && capped[i - 1].isHighSurrogate(), "a lone low surrogate at $i")
+        }
+    }
+
+    @Test
+    fun aFollowUpTheTransportCannotEncodeIsDroppedAndTheCallGoesOn() = runTest {
+        val backend = RefusingBackendCall()
+        val call = Job()
+        val callScope = CoroutineScope(coroutineContext.minusKey(Job) + call + CoroutineExceptionHandler { _, _ -> })
+        LiveFollowUps(backend, AgentId(AGENT), ConversationId(CHAT), frames, { true }, SETTLE).start(callScope)
+        runCurrent()
+        runs(MAIL_RUN, MAILBOX_NOTICE)
+        said("bad", MAIL_RUN, "This one is malformed.")
+        settle()
+        assertTrue(call.isActive, "a follow-up that cannot be sent never ends the call")
+        said("good", MAIL_RUN, "This one is fine.")
+        settle()
+        assertEquals(listOf("This one is fine."), backend.sent.map { it.text })
+        call.cancel()
+    }
+
+    @Test
+    fun theHostSendsNoMoreThanTheContractsFollowUpsPerCall() = runTest {
+        val (backend, _) = followUps()
+        runs(MAIL_RUN, MAILBOX_NOTICE)
+        repeat(MAX_PER_CALL + 6) { n -> said("row-$n", MAIL_RUN, "Update number $n arrived.") }
+        settle()
+        assertEquals(MAX_PER_CALL, backend.followUps().size, "the contract's per-call limit")
+        assertEquals(MAX_PER_CALL, backend.followUps().mapNotNull { it.followupId }.toSet().size, "each id once")
+    }
+
+    @Test
+    fun everyRunOfOneStatusIsAttributedNotOnlyTheFirstThatChangedTheState() = runTest {
+        val (backend, _) = followUps()
+        // One status names a run the call asked for first, then an unprompted one: both are read.
+        runsAll(linkedMapOf(DELEGATION_RUN to listOf("voice-delegation-1"), MAIL_RUN to listOf(MAILBOX_NOTICE)))
+        said("delegated", DELEGATION_RUN, "It is sunny in Lisbon.")
+        said("answer", MAIL_RUN, "The venue replied.")
+        settle()
+        assertEquals(listOf("The venue replied."), backend.followUps().map { it.text })
+    }
+
+    @Test
+    fun aFollowUpThatIsTheFirstReplyOfAnUnseededCallIsNotHiddenAsItsOpening() = runTest {
+        val backend = FakeBackendCall(setOf("host_followup"))
+        val target = RelayedCallTarget(VoiceCallId("call-1"), AgentId(AGENT), ConversationId(CHAT), "amphionlive")
+        val opening = LiveOpeningFilter(seeded = false)
+        val out = mutableListOf<String>()
+        val relay = BackendCallRelay(backend, target, backgroundScope, null, { out += it }, { !opening.drops(it) })
+        relay.fromBackend(
+            BackendEvent(type = BackendEventType.REPLY_STARTED, tMs = 1, responseId = "resp-1", itemId = "item-a1", followupId = "followup_1"),
+        )
+        relay.fromBackend(BackendEvent(type = BackendEventType.REPLY_TEXT, tMs = 2, responseId = "resp-1", itemId = "item-a1", delta = "The venue replied."))
+        val types = out.mapNotNull { LiveVoiceBridge.decode(it)?.type }
+        assertEquals(
+            listOf(LiveEventType.RESPONSE_CREATED, LiveEventType.ITEM_CREATED, LiveEventType.RESPONSE_TRANSCRIPT_DELTA),
+            types,
+            "the follow-up reaches the device",
+        )
+        // The model's own opening, after it, is still the opening and still hidden.
+        relay.fromBackend(BackendEvent(type = BackendEventType.REPLY_STARTED, tMs = 3, responseId = "resp-2", itemId = "item-a2"))
+        assertFalse(out.any { "resp-2" in it }, "the opening is still hidden")
+    }
+
+    /** A transport that cannot encode a follow-up whose text says "malformed" (a lone surrogate on a real socket). */
+    private class RefusingBackendCall : BackendCall {
+        override val extensions = setOf("host_followup")
+        override val events: Flow<BackendEvent> = emptyFlow()
+        val sent = mutableListOf<BackendEvent>()
+
+        override suspend fun send(event: BackendEvent) {
+            if (event.text?.contains("malformed") == true) throw MalformedInputException(1)
+            sent += event
+        }
+
+        override suspend fun end(reason: BackendEndReason) = Unit
+
+        override fun close() = Unit
+    }
+
     private companion object {
         const val AGENT = "agent-1"
         const val CHAT = "chat-1"
@@ -213,6 +322,7 @@ class LiveFollowUpsTest {
         const val DELEGATION_RUN = "run-delegation"
         const val JOURNAL_RUN = "run-journal"
         const val MAX_CHARS = 280
+        const val MAX_PER_CALL = 256
         val SETTLE = 3.seconds
         val MAILBOX_NOTICE = AgentMessageClientId.encode("m1", "agent-sender", AGENT)
     }
