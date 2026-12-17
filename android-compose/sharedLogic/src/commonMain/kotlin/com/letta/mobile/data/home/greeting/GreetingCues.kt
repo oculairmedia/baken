@@ -21,8 +21,9 @@ internal fun cuesFor(state: GreetingState, input: GreetingInput): List<GreetingC
 internal fun busyAmbientCue(id: String): GreetingCue = cue(GreetingCueKind.NEIGHBOUR_BUSY, GreetingTarget.Actor(id), BUSY_AMBIENT)
 
 /**
- * A quiet moment's glance: one idle mascot (not busy, not already reacting) turns to a neighbour beside
- * it, both picked by [random]. Null when no one is free or the mascot is alone on the stage.
+ * A quiet moment's invitation: one idle mascot (not busy, not already reacting) greets a neighbour beside
+ * it, both picked by [random]. The reaction echoes only to that nearby neighbour. Null when no one is free
+ * or the mascot is alone on the stage.
  */
 internal fun idleGlance(state: GreetingState, random: Random): GreetingCue? {
     val actors = state.actors

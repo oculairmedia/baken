@@ -13,7 +13,12 @@ internal class ClusterCastPhysics(private val tuning: CastTuning) : CastPhysics 
     private val cluster = SpiralCluster()
     private val search = CastSpotSearch(tuning.step)
 
-    override fun settle(bodies: List<CastBody>, field: CastField, held: Map<String, Offset>): Map<String, Offset> {
+    override fun settle(
+        bodies: List<CastBody>,
+        field: CastField,
+        held: Map<String, Offset>,
+        anchors: Map<String, PlazaAnchor>,
+    ): Map<String, Offset> {
         if (bodies.isEmpty() || field.isEmpty) return emptyMap()
         // Busiest first; a tie keeps the order the bodies came in (sortedByDescending is stable).
         val ranked = bodies.sortedByDescending { it.activity }
@@ -22,9 +27,13 @@ internal class ClusterCastPhysics(private val tuning: CastTuning) : CastPhysics 
         val placing = Placing(field, gap, field.guards.map { it.inflate(tuning.guardMargin) })
         ranked.filter { it.id in held && it.tile <= field.width && it.tile <= field.height }
             .forEach { body -> placing.put(body, CastRules.keepInside(body, held.getValue(body.id), field)) }
+        // A released drag owns a preferred home, but searching it keeps that home clear of guards and crew.
+        ranked.filter { it.id !in held && it.id in anchors }.forEach { body ->
+            search.nearest(body, anchors.getValue(body.id).resolve(body, field), field, placing.blocked)?.let { placing.put(body, it) }
+        }
         var minimumDistance = 0f
         val corner = Offset(0f, field.height)
-        ranked.filterNot { it.id in held }.forEachIndexed { rank, body ->
+        ranked.filter { it.id !in held && it.id !in anchors }.forEachIndexed { rank, body ->
             val wanted = corner + spots[rank] - Offset(body.tile / 2f, body.tile / 2f)
             search.nearest(body, wanted, field, placing.blocked, minimumDistance)?.let {
                 placing.put(body, it)

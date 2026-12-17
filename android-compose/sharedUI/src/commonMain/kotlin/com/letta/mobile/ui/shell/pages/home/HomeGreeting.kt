@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -65,9 +66,16 @@ internal fun HomeGreeting(cast: GreetingCast, options: HomeGreetingOptions, hydr
     GreetingClock(scene)
     // Home provides the page's guards; a greeting drawn on its own still guards its own lines.
     val guards = LocalCastGuards.current ?: remember { CastGuards() }
-    CompositionLocalProvider(LocalCastGuards provides guards) {
-        GreetingCastStage(scene, cast, modifier.fillMaxWidth().testTag(HomeGreetingTags.GREETING)) {
-            GreetingText(cast, options)
+    BoxWithConstraints(modifier.fillMaxWidth().testTag(HomeGreetingTags.GREETING)) {
+        val liveCount = plazaLiveCount(maxWidth)
+        // Keep the same faces mounted for a stable cast, even during waves and pointer changes.
+        val visible by remember(scene) { derivedStateOf { scene.state.actors.mapTo(mutableSetOf()) { it.id } } }
+        val reduced = scene.state.reducedMotion
+        val live = remember(scene, liveCount, visible, reduced) { scene.state.plazaLiveIds(liveCount) }
+        CompositionLocalProvider(LocalCastGuards provides guards, LocalPlazaLive provides live) {
+            GreetingCastStage(scene, cast, Modifier.fillMaxWidth()) {
+                GreetingText(cast, options)
+            }
         }
     }
 }
