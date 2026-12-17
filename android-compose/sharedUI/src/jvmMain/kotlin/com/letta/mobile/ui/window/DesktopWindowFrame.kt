@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.takeOrElse
-import com.letta.mobile.ui.theme.LettaDimens
+import com.letta.mobile.ui.theme.tokens.desktop.DesktopWindowTokens
 import dev.nucleusframework.window.styling.DecoratedWindowColors
 import dev.nucleusframework.window.styling.DecoratedWindowMetrics
 import dev.nucleusframework.window.styling.DecoratedWindowStyle
@@ -40,7 +40,7 @@ fun rememberDesktopWindowState(width: Dp, height: Dp): WindowState = rememberWin
  * What a content-sized window is centred for before its content is measured: an alert's width and
  * a typical alert's height. Only the unmeasured sides fall back to it.
  */
-private val ContentSizedPlacement = DpSize(LettaDimens.Pane.alertWidth, LettaDimens.Pane.alertPlacementHeight)
+private val ContentSizedPlacement = DpSize(DesktopWindowTokens.alertPlacementWidth, DesktopWindowTokens.alertPlacementHeight)
 
 /**
  * Centres the window on its screen, like Nucleus' `CenteredInScreenBounds`, but a side that is still

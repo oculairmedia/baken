@@ -13691,8 +13691,6 @@ final object com.letta.mobile.ui.theme/LettaDimens { // com.letta.mobile.ui.them
     final object Pane { // com.letta.mobile.ui.theme/LettaDimens.Pane|null[0]
         final val agentPanelWidth // com.letta.mobile.ui.theme/LettaDimens.Pane.agentPanelWidth|{}agentPanelWidth[0]
             final fun <get-agentPanelWidth>(): androidx.compose.ui.unit/Dp // com.letta.mobile.ui.theme/LettaDimens.Pane.agentPanelWidth.<get-agentPanelWidth>|<get-agentPanelWidth>(){}[0]
-        final val alertPlacementHeight // com.letta.mobile.ui.theme/LettaDimens.Pane.alertPlacementHeight|{}alertPlacementHeight[0]
-            final fun <get-alertPlacementHeight>(): androidx.compose.ui.unit/Dp // com.letta.mobile.ui.theme/LettaDimens.Pane.alertPlacementHeight.<get-alertPlacementHeight>|<get-alertPlacementHeight>(){}[0]
         final val alertWidth // com.letta.mobile.ui.theme/LettaDimens.Pane.alertWidth|{}alertWidth[0]
             final fun <get-alertWidth>(): androidx.compose.ui.unit/Dp // com.letta.mobile.ui.theme/LettaDimens.Pane.alertWidth.<get-alertWidth>|<get-alertWidth>(){}[0]
         final val compactCardMinWidth // com.letta.mobile.ui.theme/LettaDimens.Pane.compactCardMinWidth|{}compactCardMinWidth[0]
