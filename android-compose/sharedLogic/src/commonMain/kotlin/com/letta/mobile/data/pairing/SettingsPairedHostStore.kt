@@ -95,18 +95,26 @@ class SettingsPairedHostStore(private val sink: BackendConfigSink) : PairedHostS
 }
 
 /**
- * A single-step store has only one boundary. The settings store can also fence activation separately.
- * [commit] runs once a single-step save is certain to start; the attempt cannot be withdrawn after it.
+ * Fenced stores save first and switch only while the attempt is current; a single-step store has only
+ * one boundary. [commit] runs the given switch if the attempt is still current and reports whether it
+ * did; the attempt cannot be withdrawn after it. A single-step store commits before its save starts.
  */
 internal suspend fun PairedHostStore.saveForAttempt(
     host: PairedHost,
     owns: suspend () -> Boolean,
-    commit: () -> Boolean = { true },
-): Boolean {
-    if (this is SettingsPairedHostStore) return saveAndActivateIfCurrent(host, owns)
-    check(canWrite(owns) && commit())
-    saveAndActivate(host)
-    return true
+    commit: (switch: () -> Unit) -> Boolean,
+): Boolean = when (this) {
+    is SettingsPairedHostStore -> saveAndActivateIfCurrent(host, owns)
+    is FencedPairedHostStore -> {
+        check(canWrite(owns))
+        val switch = saveInactive(host)
+        canWrite(owns) && commit(switch)
+    }
+    else -> {
+        check(canWrite(owns) && commit {})
+        saveAndActivate(host)
+        true
+    }
 }
 
 private suspend fun canWrite(owns: suspend () -> Boolean): Boolean {

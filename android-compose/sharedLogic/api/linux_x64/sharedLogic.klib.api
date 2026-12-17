@@ -7644,6 +7644,11 @@ abstract interface com.letta.mobile.data.pairing/BackendConfigSink { // com.lett
     abstract suspend fun save(com.letta.mobile.data.model/LettaConfig) // com.letta.mobile.data.pairing/BackendConfigSink.save|save(com.letta.mobile.data.model.LettaConfig){}[0]
 }
 
+abstract interface com.letta.mobile.data.pairing/FencedPairedHostStore : com.letta.mobile.data.pairing/PairedHostStore { // com.letta.mobile.data.pairing/FencedPairedHostStore|null[0]
+    abstract suspend fun saveInactive(com.letta.mobile.data.pairing/PairedHost): kotlin/Function0<kotlin/Unit> // com.letta.mobile.data.pairing/FencedPairedHostStore.saveInactive|saveInactive(com.letta.mobile.data.pairing.PairedHost){}[0]
+    open suspend fun saveAndActivate(com.letta.mobile.data.pairing/PairedHost) // com.letta.mobile.data.pairing/FencedPairedHostStore.saveAndActivate|saveAndActivate(com.letta.mobile.data.pairing.PairedHost){}[0]
+}
+
 abstract interface com.letta.mobile.data.pins.shared/AgentPinsLink { // com.letta.mobile.data.pins.shared/AgentPinsLink|null[0]
     abstract val connection // com.letta.mobile.data.pins.shared/AgentPinsLink.connection|{}connection[0]
         abstract fun <get-connection>(): kotlinx.coroutines.flow/Flow<kotlin/Boolean> // com.letta.mobile.data.pins.shared/AgentPinsLink.connection.<get-connection>|<get-connection>(){}[0]

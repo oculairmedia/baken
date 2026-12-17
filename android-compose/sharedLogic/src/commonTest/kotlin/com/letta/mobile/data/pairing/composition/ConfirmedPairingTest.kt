@@ -3,6 +3,7 @@ package com.letta.mobile.data.pairing.composition
 import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.objectverbs.binding.withDevicePins
 import com.letta.mobile.data.pairing.BackendConfigSink
+import com.letta.mobile.data.pairing.FencedPairedHostStore
 import com.letta.mobile.data.pairing.PairLink
 import com.letta.mobile.data.pairing.PairedHost
 import com.letta.mobile.data.pairing.PairedHostStore
@@ -251,6 +252,66 @@ class ConfirmedPairingTest {
     }
 
     @Test
+    fun cancellingOrReselectingDuringAFencedSaveLeavesTheHostSavedButInactiveAndShowsIdle() = runTest {
+        for (reselect in listOf(false, true)) {
+            val ports = Ports()
+            val previous = PairedHost(other, other)
+            ports.active += previous
+            val save = PendingSave()
+            // A blocking platform write that cancellation cannot interrupt.
+            ports.onSave = { withContext(NonCancellable) { save.hold() } }
+            val flow = PairingComposition(ports).joinFlow()
+            flow.submit(code(host))
+            val confirmation = async { flow.confirm() }
+            save.entered.await()
+            if (reselect) flow.expectNearbyHost(otherPeer) else flow.cancel()
+            assertEquals(PairingState.Idle, flow.state.value)
+
+            save.done.complete(false)
+            assertEquals(PairingState.Idle, confirmation.await())
+            assertEquals(PairingState.Idle, flow.state.value)
+            assertEquals(listOf(PairedHost(host, host)), ports.saved)
+            assertEquals(listOf(previous), ports.active)
+            assertTrue(ports.confirmedHosts.observe(device).first().isEmpty())
+        }
+    }
+
+    @Test
+    fun aCancelThatArrivesWithTheFencedSwitchCannotHideTheNowActiveHost() = runTest {
+        val ports = Ports()
+        val flow = PairingComposition(ports).joinFlow()
+        ports.onSwitch = { flow.cancel() }
+        flow.submit(code(host))
+        assertEquals(host, assertIs<PairingState.Paired>(flow.confirm()).host.nodeId)
+        assertEquals(listOf(PairedHost(host, host)), ports.active)
+        assertEquals(setOf(hostPeer), ports.confirmedHosts.observe(device).first().keys)
+    }
+
+    @Test
+    fun aStartedSingleStepSaveStaysTheCommitPointWithAReceipt() = runTest {
+        val save = PendingSave()
+        val written = mutableListOf<PairedHost>()
+        val ports = Ports(
+            PairedHostStore { host ->
+                save.hold()
+                written += host
+            },
+        )
+        val flow = PairingComposition(ports).joinFlow()
+        flow.submit(code(host))
+        val confirmation = async { flow.confirm() }
+        save.entered.await()
+        flow.cancel()
+        flow.expectNearbyHost(otherPeer)
+        assertIs<PairingState.Pairing>(flow.state.value)
+
+        save.done.complete(false)
+        assertEquals(host, assertIs<PairingState.Paired>(confirmation.await()).host.nodeId)
+        assertEquals(listOf(PairedHost(host, host)), written)
+        assertEquals(setOf(hostPeer), ports.confirmedHosts.observe(device).first().keys)
+    }
+
+    @Test
     fun cancellingAQueuedPairingReleasesItsCallerWithoutWaitingForAnotherSave() = runTest {
         val sink = SavingSink()
         val first = launch(start = CoroutineStart.UNDISPATCHED) {
@@ -436,9 +497,19 @@ class ConfirmedPairingTest {
 
         override val deviceName = "fixture"
         override val network: PairingNetwork get() = this
-        override val hostStore = store ?: PairedHostStore { host ->
-            onSave()
-            saved += host
+        val active = mutableListOf<PairedHost>()
+        var onSwitch: () -> Unit = {}
+
+        /** Shaped like the desktop and web stores: the save can be withdrawn, only the switch commits. */
+        override val hostStore = store ?: object : FencedPairedHostStore {
+            override suspend fun saveInactive(host: PairedHost): () -> Unit {
+                onSave()
+                saved += host
+                return {
+                    onSwitch()
+                    active += host
+                }
+            }
         }
         override val adminRpc = null
         override val qrEncoder: QrEncoder get() = error("unused")

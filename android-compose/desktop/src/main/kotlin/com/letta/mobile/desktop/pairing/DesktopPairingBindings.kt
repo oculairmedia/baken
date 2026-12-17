@@ -3,7 +3,8 @@ package com.letta.mobile.desktop.pairing
 import com.letta.mobile.data.chat.runtime.BackendConfigPolicy
 import com.letta.mobile.data.model.Agent
 import com.letta.mobile.data.model.LettaConfig
-import com.letta.mobile.data.pairing.PairedHostStore
+import com.letta.mobile.data.pairing.FencedPairedHostStore
+import com.letta.mobile.data.pairing.PairedHost
 import com.letta.mobile.data.pairing.QrEncoder
 import com.letta.mobile.data.pairing.nearby.nativeNearbyDiscovery
 import com.letta.mobile.data.pairing.nearby.NearbyHost
@@ -37,15 +38,17 @@ internal class DesktopPairingPorts(
     override val nearbyHostDiscovery = nativeNearbyDiscovery
     override fun requesterFor(host: NearbyHost) = nearbyRequester(this, host)
 
-    override val hostStore = PairedHostStore { host ->
-        applyConfig(
-            LettaConfig(
+    /** The desktop keeps one selected backend, so saving the paired host and switching to it are one step. */
+    override val hostStore = object : FencedPairedHostStore {
+        override suspend fun saveInactive(host: PairedHost): () -> Unit {
+            val config = LettaConfig(
                 id = BackendConfigPolicy.stableConfigId(CONFIG_ID_PREFIX, host.serverUrl),
                 mode = LettaConfig.Mode.SELF_HOSTED,
                 serverUrl = host.serverUrl,
                 accessToken = null,
-            ),
-        )
+            )
+            return { applyConfig(config) }
+        }
     }
 
     override val deviceName: String =
