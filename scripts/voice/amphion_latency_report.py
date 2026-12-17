@@ -159,6 +159,7 @@ class Call:
     stages: dict[str, int] = field(default_factory=dict)
     stage_items: dict[str, Optional[str]] = field(default_factory=dict)
     first_response_ms: Optional[int] = None
+    first_response_item: Optional[str] = None
     greeting_dropped_frames: Optional[int] = None
     jev_gates: list[tuple[str, int]] = field(default_factory=list)
     delegations: list[Delegation] = field(default_factory=list)
@@ -225,7 +226,11 @@ class Call:
         return _difference(self.first_response_ms, self.seed_sent_ms)
 
     def first_response_after_final_ms(self) -> Optional[int]:
-        """User finished -> first visible response marker (an estimate: the final transcript crosses clocks)."""
+        """First logged final transcript -> first visible response marker.
+
+        An estimate twice over: the final crosses clocks, and it is the call's FIRST final, which need not be the line the
+        response answered (an empty noise final can come first). Nothing in the log ties a response to its user item.
+        """
         return _difference(self.first_response_ms, self.host_ms_of(self.stages.get("final_transcript")))
 
     def first_audio_after_seed_ms(self) -> Optional[int]:
@@ -250,6 +255,12 @@ class Call:
 
     def lacks_prepare_ms(self) -> bool:
         return self.context_tokens is not None and self.context_prepare_ms is None
+
+    def has_final_transcript(self) -> bool:
+        """The response is measured from a final it may not answer: no answered item logged, or a different one."""
+        if self.stages.get("final_transcript") is None or self.first_response_ms is None:
+            return False
+        return self.first_response_item is None or self.first_response_item != self.stage_items.get("final_transcript")
 
     def lacks_anchor_for_final(self) -> bool:
         return not self.seeded and "final_transcript" in self.stages and self.plugin_offset_ms() is None
@@ -278,6 +289,7 @@ def _on_seed_sent(call: Call, attrs: dict[str, str]) -> None:
 def _on_first_response(call: Call, attrs: dict[str, str]) -> None:
     call.first_response_ms = _int(attrs.get("atMs"))
     call.first_response_seeded = {"true": True, "false": False}.get(attrs.get("seeded", ""))
+    call.first_response_item = attrs.get("itemId")
 
 
 def _on_clock(call: Call, attrs: dict[str, str]) -> None:
@@ -447,11 +459,11 @@ def _unseeded_answer_text(call: Call) -> Optional[str]:
         return None
     after_final = call.first_response_after_final_ms()
     if after_final is None:
-        return "final_transcript->first visible response marker UNATTRIBUTABLE (no clock anchor for this call)"
+        return "first logged final->first visible response marker UNATTRIBUTABLE (no clock anchor for this call)"
     final_host = call.host_ms_of(call.stages.get("final_transcript"))
     return (
-        f"final_transcript(host {final_host}, est.) -> first visible response marker ~{after_final}ms"
-        f" (estimate, anchor={call.anchor_kind()})"
+        f"first logged final(host {final_host}, est.) -> first visible response marker ~{after_final}ms"
+        f" (estimate, anchor={call.anchor_kind()}; not tied to the answered turn)"
     )
 
 
@@ -605,7 +617,7 @@ FIXED_ROWS: tuple[Row, ...] = (
     ),
     Row("seeded: attach -> first visible response marker (firstResponse atMs)", _take(_seeded, _first_response)),
     Row(
-        "unseeded: user finished -> first visible response marker, ESTIMATE (final_transcript -> firstResponse)",
+        "unseeded: first logged final -> first visible response marker, ESTIMATE (may span unrelated turns)",
         _take(_anchored_unseeded, Call.first_response_after_final_ms),
         _anchored_note,
     ),
@@ -650,10 +662,21 @@ def _gap_anchor(calls: Calls) -> Optional[str]:
     if not count:
         return None
     return (
-        f"  - user finished -> first visible response marker for {count} unseeded calls with a final"
+        f"  - first logged final -> first visible response marker for {count} unseeded calls with a final"
         " transcript: the stages are on the plugin clock and firstResponse on the host clock,"
         " and no live.clock anchor relates them. Needs:"
         "  Telemetry/VoiceBackend: live.clock backend=<b> callId=<c> event=session.ready atMs=<host> tMs=<plugin>"
+    )
+
+
+def _gap_answered_turn(calls: Calls) -> Optional[str]:
+    count = _count(calls, Call.has_final_transcript)
+    if not count:
+        return None
+    return (
+        f"  - which user turn a visible response answers, for {count} calls: the response marker carries no user item,"
+        " so the 'first logged final' row measures from the call's first final, which can be an empty noise turn."
+        " Needs: an itemId (the answered user item) on Telemetry/VoiceLive: live.firstResponse"
     )
 
 
@@ -726,7 +749,7 @@ def _gap_estimate(calls: Calls) -> Optional[str]:
     )
 
 
-GAPS = (_gap_anchor, _gap_unpaired, _gap_attach, _gap_prepare, _gap_delegation)
+GAPS = (_gap_anchor, _gap_answered_turn, _gap_unpaired, _gap_attach, _gap_prepare, _gap_delegation)
 
 
 def unattributable(calls: Calls) -> list[str]:

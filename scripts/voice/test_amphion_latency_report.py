@@ -24,7 +24,7 @@ FULLY_INSTRUMENTED = [
     "[INFO] Telemetry/VoiceBackend: live.stage backend=amphionlive callId=call-a stage=speech_start tMs=4000 itemId=item-u1",
     "[INFO] Telemetry/VoiceBackend: live.stage backend=amphionlive callId=call-a stage=speech_end tMs=5000 itemId=item-u1",
     "[INFO] Telemetry/VoiceBackend: live.stage backend=amphionlive callId=call-a stage=final_transcript tMs=5700 itemId=item-u1",
-    "[INFO] Telemetry/VoiceLive: live.firstResponse callId=call-a seeded=false atMs=6100",
+    "[INFO] Telemetry/VoiceLive: live.firstResponse callId=call-a seeded=false atMs=6100 itemId=item-u1",
     "[INFO] Telemetry/VoiceLive: live.jevGate callId=call-a outcome=delegate latencyMs=200 needsLookup=0.9 needsAgent=0.1",
     "[INFO] Telemetry/VoiceLive: live.delegation callId=call-a toolCallId=host_1 origin=host phase=started atMs=6200",
     "[INFO] Telemetry/VoiceLive: live.delegation callId=call-a toolCallId=host_1 origin=host phase=done outcome=ready latencyMs=4000 atMs=10200",
@@ -150,7 +150,7 @@ class FindingsTest(unittest.TestCase):
 
     def testCrossClockIntervalsAreLabelledEstimatesWithTheirUncertainty(self) -> None:
         text = report.report(report.parse_log(FULLY_INSTRUMENTED))
-        self.assertIn("(estimate, anchor=live.clock)", text)
+        self.assertIn("(estimate, anchor=live.clock", text)
         self.assertIn("the offset is an estimate: atMs is when the host collected the event", text)
         self.assertIn("cross-clock intervals for 1 calls are ESTIMATES, not measurements", text)
         self.assertIn("transport and collection delay is folded in", text)
@@ -185,7 +185,8 @@ class ReportTest(unittest.TestCase):
         self.assertIn("3 calls (1 seeded, 2 unseeded), backend(s): amphionlive", self.text)
 
     def testAnAnchoredCallShowsUserFinishedToTheFirstVisibleResponseMarkerAsAnEstimate(self) -> None:
-        self.assertIn("final_transcript(host 5710, est.) -> first visible response marker ~390ms", self.text)
+        self.assertIn("first logged final(host 5710, est.) -> first visible response marker ~390ms", self.text)
+        self.assertIn("not tied to the answered turn", self.text)
 
     def testASeededCallTimesTheReplyToItsSeedNotTheUsersLine(self) -> None:
         self.assertIn("open->first visible response marker 2050ms (the reply to the seed)", self.text)
@@ -205,19 +206,29 @@ class ReportTest(unittest.TestCase):
         self.assertIn("600 / 600 / 2", row("reply: first token -> first audio (reply_started -> first_audio_out)"))
         self.assertIn("2000 / 2000 / 1", row("reply: model ttfb for the opening (seedSent -> reply_started)"))
         self.assertIn("2050 / 2050 / 1", row("seeded: open -> first visible response marker (seedSent -> firstResponse)"))
-        self.assertIn("390 / 390 / 1", row("unseeded: user finished -> first visible response marker, ESTIMATE (final_transcript -> firstResponse)"))
+        self.assertIn("390 / 390 / 1", row("unseeded: first logged final -> first visible response marker, ESTIMATE (may span unrelated turns)"))
         self.assertIn("(1 of 2 unseeded calls anchored)", self.text)
         self.assertIn("7550 / 8710 / 2", row("unseeded: attach -> first visible response marker (firstResponse atMs)"))
         self.assertIn("175 / 195 / 2", row("jevGate per judged line (latencyMs)"))
         self.assertIn("4000 / 4000 / 1", row("delegation: started -> result (host)"))
 
     def testTheUnattributableSectionNamesTheMissingLines(self) -> None:
-        self.assertIn("user finished -> first visible response marker for 1 unseeded calls", self.text)
+        self.assertIn("first logged final -> first visible response marker for 1 unseeded calls", self.text)
+        self.assertIn("which user turn a visible response answers", self.text)
         self.assertIn("live.clock backend=<b> callId=<c> event=session.ready atMs=<host> tMs=<plugin>", self.text)
         self.assertIn("live.start -> attach for 2 calls", self.text)
         self.assertIn("context preparation duration for 1 calls", self.text)
         self.assertIn("delegated-line time for 1 calls", self.text)
         self.assertIn("live.delegation callId=<c> toolCallId=<id> origin=<host|model>", self.text)
+
+    def testAResponseMeasuredFromAnUnrelatedNoiseFinalIsFlagged(self) -> None:
+        lines = [
+            "[INFO] Telemetry/VoiceBackend: live.stage backend=amphionlive callId=call-n stage=final_transcript tMs=1000 itemId=item-noise",
+            "[INFO] Telemetry/VoiceLive: live.firstResponse callId=call-n seeded=false atMs=9500 itemId=item-u2",
+        ]
+        call = next(c for c in report.parse_log(lines) if c.call_id == "call-n")
+        self.assertTrue(call.has_final_transcript(), "a response answering another item is not attributed to the noise final")
+        self.assertIn("which user turn a visible response answers, for 1 calls", report.report(report.parse_log(lines)))
 
     def testAFullyLoggedLogHasNothingUnattributable(self) -> None:
         calls = report.parse_log(FULLY_INSTRUMENTED)
