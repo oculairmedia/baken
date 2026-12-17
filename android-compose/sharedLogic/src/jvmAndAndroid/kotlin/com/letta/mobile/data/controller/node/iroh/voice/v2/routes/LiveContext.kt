@@ -82,10 +82,12 @@ internal class LiveContext(
         if (content.seedFollows) put("seed_follows", true)
     }.toString()
 
-    fun observe(stage: String) = Telemetry.event(
+    /** Reports [stage] of this context, with how long the preparation itself took when it is the `prepared` one. */
+    fun observe(stage: String, prepareMs: Long? = null) = Telemetry.event(
         "VoiceLiveRoutes", "live.context.$stage", "callId" attr request.call.value, "revision" attr revision,
         "digest" attr digest(content.digestInput()), "tokens" attr content.handoff.tokens.count,
         "named" attr (content.meta.agentName != null), "summary" attr (content.handoff.summary != null),
+        "prepareMs" attr prepareMs,
     )
 }
 
