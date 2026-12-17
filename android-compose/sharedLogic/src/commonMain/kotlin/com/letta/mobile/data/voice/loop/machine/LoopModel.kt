@@ -185,8 +185,11 @@ internal sealed interface LoopInput {
     /** An answer event, tagged with its turn's generation token. */
     data class FromReply(val turn: TurnKey, val signal: ReplySignal) : LoopInput
 
-    /** A reply the agent produced that no utterance asked for (a follow-up landing later), to say when the person is quiet. */
-    data class Unprompted(val text: VoiceText) : LoopInput
+    /**
+     * A reply the agent produced that no utterance asked for (a follow-up landing later), to say when
+     * the person is quiet; the driver drops it unless [generation] is the running follow-up feed's.
+     */
+    data class Unprompted(val text: VoiceText, val generation: Long = 0) : LoopInput
 
     /** A requested interrupt of [turn] settled with [outcome]. */
     data class InterruptSettled(val turn: TurnKey, val outcome: VoiceCancelOutcome) : LoopInput

@@ -359,10 +359,14 @@ class VoiceLoopMachineTest {
     @Test
     fun aWindowTheEarClosedDuringAnUnpromptedReplyIsAskedForAgainAfterIt() {
         val windowed = LoopModel(VoiceLoopConfig(), phase = VoicePhase.LISTENING, window = true, followUp = FollowUp.WINDOW)
-        val speaking = windowed.then(LoopInput.Unprompted(VoiceText("The reply arrived.")), LoopInput.FromEar(VoiceEarEvent.FollowUpClosed))
+        val offered = LoopInput.Unprompted(VoiceText("The reply arrived."))
+        val speaking = windowed.then(offered, LoopInput.FromEar(VoiceEarEvent.FollowUpClosed))
         assertEquals(VoicePhase.SPEAKING, speaking.model.phase)
         val id = speaking.model.speech.outstanding.keys.single()
-        val played = speaking.model.then(LoopInput.FromMouth(VoiceMouthEvent.Started(id)), LoopInput.FromMouth(VoiceMouthEvent.Finished(id)))
+        val played = speaking.model.then(
+            LoopInput.FromMouth(VoiceMouthEvent.Started(id)),
+            LoopInput.FromMouth(VoiceMouthEvent.Finished(id)),
+        )
         assertEquals(VoicePhase.LISTENING, played.model.phase)
         assertEquals(true, played.model.window)
         assertTrue(LoopEffect.OpenFollowUpWindow in played.effects, "the ear holds a window again")
@@ -374,7 +378,10 @@ class VoiceLoopMachineTest {
         val windowed = LoopModel(VoiceLoopConfig(), phase = VoicePhase.LISTENING, window = true, followUp = FollowUp.WINDOW)
         val speaking = windowed.then(LoopInput.Unprompted(VoiceText("The reply arrived.")))
         val id = speaking.model.speech.outstanding.keys.single()
-        val played = speaking.model.then(LoopInput.FromMouth(VoiceMouthEvent.Started(id)), LoopInput.FromMouth(VoiceMouthEvent.Finished(id)))
+        val played = speaking.model.then(
+            LoopInput.FromMouth(VoiceMouthEvent.Started(id)),
+            LoopInput.FromMouth(VoiceMouthEvent.Finished(id)),
+        )
         assertEquals(VoicePhase.LISTENING, played.model.phase)
         assertEquals(true, played.model.window)
         assertTrue(LoopEffect.OpenFollowUpWindow !in played.effects)

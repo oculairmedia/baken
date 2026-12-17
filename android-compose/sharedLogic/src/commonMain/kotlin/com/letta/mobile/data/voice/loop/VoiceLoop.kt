@@ -82,7 +82,9 @@ import kotlin.time.Clock
  *   listening and the person is not mid-utterance, or idle after a single shot; otherwise it is
  *   held (bounded) and spoken after the current answer. With the DISCARD policy it is never spoken.
  * - A reply the agent produced that no utterance asked for ([com.letta.mobile.data.voice.engine.VoiceResponder.unprompted]) is spoken
- *   as a late reply; a loop at rest (stopped, call ended) drops it.
+ *   as a late reply. Such replies are followed only while the loop is out of rest: a stop ends the
+ *   collection with whatever it was still deciding, and leaving rest starts it over ([FollowUpFeed]),
+ *   so nothing admitted before a stop is ever spoken after it.
  *
  * Every public method only enqueues; one coroutine on [VoiceLoopRuntime.dispatcher] applies inputs
  * in order.
@@ -104,6 +106,7 @@ class VoiceLoop(
     private var terminated = false
     private var released = false
     private val shutdownLock = Mutex()
+    private val followUps = FollowUpFeed(engines.responder.unprompted, scope, inputs)
     private val processor: Job = scope.launch { for (input in inputs) process(input) }
 
     /** The loop's state, for a page and the avatar. */
@@ -120,10 +123,6 @@ class VoiceLoop(
 
     init {
         scope.launch { inputs.forward(engines.mouth.events, VoicePort.MOUTH) { LoopInput.FromMouth(it) } }
-        // Follow-ups are optional: a feed that fails ends them, never the call.
-        scope.launch {
-            runCatching { engines.responder.unprompted.collect { inputs.send(LoopInput.Unprompted(it)) } }.rethrowCancellation()
-        }
     }
 
     /** Starts listening, or interrupts the answer being awaited or spoken. Ignored once shutdown began. */
@@ -225,6 +224,7 @@ class VoiceLoop(
             }
             val step = VoiceLoopMachine.reduce(model, input)
             model = step.model
+            followUps.follow(model.phase)
             pending += runner.apply(step)
             if (input.isTerminalStop()) pending += runner.releaseAll().also { released = true }
         }
@@ -245,9 +245,9 @@ class VoiceLoop(
         mutableState.publish(model, runtime.clock)
     }
 
-    /** Stale ear events, and everything but stops and faults after the terminal stop, change nothing. */
+    /** Stale ear events and follow-ups, and everything but stops and faults after the terminal stop, change nothing. */
     private fun skips(input: LoopInput): Boolean = when {
-        runner.isStale(input) -> true
+        runner.isStale(input) || followUps.isStale(input) -> true
         !terminated -> false
         else -> input !is LoopInput.Stop && input !is LoopInput.Fault
     }
@@ -266,11 +266,6 @@ private fun MutableStateFlow<VoiceLoopState>.publish(model: LoopModel, clock: Cl
 
 /** The stop [VoiceLoop.shutdown] sends: after it the loop releases every engine and accepts only stops and faults. */
 private fun LoopInput.isTerminalStop(): Boolean = this is LoopInput.Stop && done != null
-
-private fun Result<Unit>.rethrowCancellation() {
-    val error = exceptionOrNull()
-    if (error is CancellationException) throw error
-}
 
 /** Feeds an engine's events to the loop; an event stream that fails becomes a fault for [port]. */
 private suspend fun <T> SendChannel<LoopInput>.forward(events: Flow<T>, port: VoicePort, input: (T) -> LoopInput) {

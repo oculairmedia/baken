@@ -126,9 +126,8 @@ class VoiceLoopUnpromptedTest {
         val session = StaticSession()
         h.responder.unpromptedSource = VoiceChatResponder(session).unprompted
         h.listening()
-        session.rows.value = session.rows.value.copy(
-            rows = listOf(VoiceChatRow(VoiceRowKey("m1"), VoiceRowKind.ASSISTANT_TEXT, VoiceText("Stale result."), runId = VoiceRunId("bg"))),
-        )
+        val stale = VoiceChatRow(VoiceRowKey("m1"), VoiceRowKind.ASSISTANT_TEXT, VoiceText("Stale result."), runId = VoiceRunId("bg"))
+        session.rows.value = session.rows.value.copy(rows = listOf(stale))
         h.settle()
         advanceTimeBy(1.seconds)
         h.loop.stop()

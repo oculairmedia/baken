@@ -64,6 +64,18 @@ internal class ChatReplyTracker(start: VoiceChatState, private val sent: ClientM
         return ended.isNotEmpty()
     }
 
+    /**
+     * What the message's reply may have produced once its run was never attributed in [state]: the
+     * runs of the rows after the message's own row, the runs in flight that no sent message claims,
+     * and the message itself (for every row after it, up to the person's next, now or later).
+     */
+    fun unattributed(state: VoiceChatState): Unattributed {
+        val claimed = state.startedRuns.values.flatten().toSet()
+        val after = state.rows.dropWhile { it.clientMessageId != sent }.drop(1)
+        val runs = after.mapNotNullTo((state.activeRuns - claimed).toMutableSet()) { it.runId }
+        return Unattributed(messages = setOf(sent), runs = runs)
+    }
+
     private fun ownRuns(state: VoiceChatState): Set<VoiceRunId> = state.startedRuns[sent].orEmpty()
 
     private fun ownRows(state: VoiceChatState, runs: Set<VoiceRunId>): List<VoiceChatRow> =

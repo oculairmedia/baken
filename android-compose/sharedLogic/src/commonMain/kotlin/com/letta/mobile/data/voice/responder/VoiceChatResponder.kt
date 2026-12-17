@@ -84,18 +84,20 @@ class VoiceChatResponder(
      * [FollowUpAdmission] from the moment of collection (the call's start). Nothing is decided
      * while a sent utterance's run is not published yet, so its reply is never taken for a
      * follow-up; a row is offered once a later row follows it or the conversation stayed unchanged
-     * for [ChatReplyPolicy.followUpSettle].
+     * for [ChatReplyPolicy.followUpSettle]. A reply whose run was never published leaves what it
+     * may have produced ([Unattributed]) out of the follow-ups for good.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     override val unprompted: Flow<VoiceText> = flow {
         val admission = FollowUpAdmission(session.state.value, clock.now(), session.focusedAgentId)
-        val offers = combine(session.state, context.attributing) { state, waiting -> state.takeIf { waiting.isEmpty() } }
-            .transformLatest { state ->
-                if (state == null) return@transformLatest
-                admission.ready(state, settled = false).forEach { emit(it) }
-                delay(policy.followUpSettle)
-                admission.ready(state, settled = true).forEach { emit(it) }
-            }
+        val offers = combine(session.state, context.attributing, context.unattributed) { state, waiting, unattributed ->
+            state.takeIf { waiting.isEmpty() }?.let { it to unattributed }
+        }.transformLatest { offer ->
+            val (state, unattributed) = offer ?: return@transformLatest
+            admission.ready(state, settled = false, unattributed).forEach { emit(it) }
+            delay(policy.followUpSettle)
+            admission.ready(state, settled = true, unattributed).forEach { emit(it) }
+        }
         emitAll(offers)
     }
 
@@ -117,6 +119,9 @@ private class ReplyContext(
 ) {
     /** Replies sent (or about to be) whose run is not published yet: their rows are not attributable yet. */
     val attributing = MutableStateFlow<Set<VoiceReply>>(emptySet())
+
+    /** What replies whose run was never published may have produced: never offered as a follow-up. */
+    val unattributed = MutableStateFlow(Unattributed())
 }
 
 /** One utterance sent through the session and the run that answers it. */
@@ -128,6 +133,7 @@ private class VoiceChatReply(
     private val session = context.session
     private val policy = context.policy
     private val attributing = context.attributing
+    private val unattributed = context.unattributed
     private val pendingStops = context.pendingStops
     private val stage = MutableStateFlow(ReplyStage.NEW)
     private val sentId = CompletableDeferred<ClientMessageId>()
@@ -216,6 +222,8 @@ private class VoiceChatReply(
                 now == ReplyStage.CANCELLED || tracker.settled(state)
             }
         }
+        // Recorded before the gate opens, so the follow-ups never see the gate open without it.
+        if (delivered == null) unattributed.update { it + tracker.unattributed(last) }
         attributed()
         when {
             delivered == null -> finish(failure(if (tracker.anchored(last)) VoiceErrorCode.UNATTRIBUTED else VoiceErrorCode.NOT_DELIVERED))

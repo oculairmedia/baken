@@ -254,10 +254,12 @@ class VoiceChatFollowUpTest {
         pause()
         session.replace(assistant("m1", "Here is your answer, in full.", run = "r1"))
         session.add(assistant("m1b", "And a second part.", run = "r1"))
+        session.add(assistant("m1c", "Its run only started now.", run = "late-run"))
         pause()
         assertEquals(1, events.size, "the reply failed as unattributed")
         assertEquals(emptyList(), heard, "an unattributed reply may be the answer: never a follow-up")
-        session.add(assistant("m2", "The mailbox reply arrived.", run = "mailbox-run"))
+        val notice = VoiceChatRow(VoiceRowKey("u2"), VoiceRowKind.USER, VoiceText("<system-reminder>Mailbox</system-reminder>"))
+        session.add(notice, assistant("m2", "The mailbox reply arrived.", run = "mailbox-run"))
         pause()
         assertEquals(listOf("The mailbox reply arrived."), heard)
     }
