@@ -9322,10 +9322,6 @@ public final class com/letta/mobile/ui/shell/pages/home/PlaceholderBrandMark : c
 	public fun getAvailable ()Z
 }
 
-public final class com/letta/mobile/ui/shell/pages/home/PlazaAnchorBindingKt {
-	public static final fun ProvidePlazaAnchorStorage (Lcom/letta/mobile/data/storage/SecureSettingsStore;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
-}
-
 public final class com/letta/mobile/ui/shell/pages/memfs/MemfsPageKt {
 	public static final fun MemfsPage (Lcom/letta/mobile/data/memory/memfs/MemfsPageState;Lcom/letta/mobile/data/memory/memfs/MemfsPageActions;Landroidx/compose/ui/Modifier;Lcom/letta/mobile/ui/shell/pages/memfs/MemfsPageOptions;Landroidx/compose/runtime/Composer;II)V
 }

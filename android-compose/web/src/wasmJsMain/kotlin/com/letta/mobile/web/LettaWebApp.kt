@@ -70,7 +70,7 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
     val page = WebPageInputs(chat, connection, app.canvas, settings, WebPagesSession(graph, controllers, app.services, onRosterChanged))
     val header = rememberShellWorkspaceHeader(ShellWorkspaceHeaderBinding(shell.navigator, layout, webSearch(shell, page), chat.list::tab))
     val host = rememberShellWorkspaceHost(page, Triple(shell, chat.owner, chat.list.state)) { webWorkspaceHost(shell, it) }
-    com.letta.mobile.ui.shell.pages.home.ProvidePlazaAnchorStorage(app.storage.settings) { CompositionLocalProvider(LocalHighContrastPreference provides highContrastPreference) {
+    CompositionLocalProvider(LocalHighContrastPreference provides highContrastPreference) {
         HostAppearanceTheme(app.gateway.hostAppearance) {
             ProvideAdaptivePointerHost {
                 // letta-mobile-ckmub.17.6: Rive mascots through the shared frame pipeline.
@@ -86,5 +86,5 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
                 }
             }
         }
-    } }
+    }
 }

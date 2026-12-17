@@ -10,9 +10,12 @@ import com.letta.mobile.ui.shell.pages.home.cast.SettingsPlazaAnchorStorage
 
 internal val LocalPlazaAnchorStorage = staticCompositionLocalOf<PlazaAnchorStorage?> { null }
 
-/** Binds the home plaza's small, device-local placement preference for a shell host. */
+/**
+ * Binds the home plaza's small, device-local placement preference to [settings]. The shared Home
+ * binding calls this with the host's page settings, so no host wraps its shell content for it.
+ */
 @Composable
-fun ProvidePlazaAnchorStorage(settings: SecureSettingsStore, content: @Composable () -> Unit) {
+internal fun ProvidePlazaAnchorStorage(settings: SecureSettingsStore, content: @Composable () -> Unit) {
     val storage = remember(settings) { SettingsPlazaAnchorStorage(settings) }
     CompositionLocalProvider(LocalPlazaAnchorStorage provides storage, content = content)
 }
