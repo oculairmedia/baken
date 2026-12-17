@@ -14,6 +14,9 @@ internal class WebPairedHostStore(
     private val config: MutableState<LettaConfig>,
     private val store: WebSettingsStore,
 ) : PairedHostStore {
+    /** Nothing is written until the returned switch runs: the browser keeps one backend, saved and active together. */
+    override suspend fun saveInactive(host: PairedHost): () -> Unit = stage(host)
+
     override suspend fun saveAndActivate(host: PairedHost) = stage(host).invoke()
 
     /** Commit in one browser turn after the final identity check and before leaving the sign-in page. */

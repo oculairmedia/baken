@@ -43875,6 +43875,11 @@ public final class com/letta/mobile/data/pairing/PairedHost {
 
 public abstract interface class com/letta/mobile/data/pairing/PairedHostStore {
 	public abstract fun saveAndActivate (Lcom/letta/mobile/data/pairing/PairedHost;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun saveInactive (Lcom/letta/mobile/data/pairing/PairedHost;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/pairing/PairedHostStore$DefaultImpls {
+	public static fun saveInactive (Lcom/letta/mobile/data/pairing/PairedHostStore;Lcom/letta/mobile/data/pairing/PairedHost;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/pairing/PairingAdminRepository {
@@ -44092,6 +44097,7 @@ public final class com/letta/mobile/data/pairing/SettingsPairedHostStore : com/l
 	public fun <init> (Lcom/letta/mobile/data/pairing/BackendConfigSink;)V
 	public fun <init> (Lcom/letta/mobile/data/repository/api/ISettingsRepository;)V
 	public fun saveAndActivate (Lcom/letta/mobile/data/pairing/PairedHost;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun saveInactive (Lcom/letta/mobile/data/pairing/PairedHost;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class com/letta/mobile/data/pairing/composition/IrohPairingNetwork : com/letta/mobile/data/pairing/composition/PairingNetwork {

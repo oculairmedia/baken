@@ -73,6 +73,15 @@ fun interface PairingRedeemer {
 /** Platform port: persist the host (secure settings) and make it the active backend. */
 fun interface PairedHostStore {
     suspend fun saveAndActivate(host: PairedHost)
+
+    /**
+     * A fenced store overrides this: persist [host]'s config without making it the active backend and
+     * return the non-suspending switch that does. Pairing runs that switch only while the attempt is
+     * still current, together with its last check, so a cancelled or replaced attempt can leave a saved
+     * config behind but never an active one. Null, the default, marks a single-step store, for which a
+     * started [saveAndActivate] is the commit point.
+     */
+    suspend fun saveInactive(host: PairedHost): (() -> Unit)? = null
 }
 
 /** Human-checkable host ids: first and last six characters, never the whole key in primary UI. */
@@ -144,12 +153,12 @@ class PairingFlow(
     internal var confirmedHosts: ConfirmedHostSession? = null
 
     /**
-     * True while a single-step store saves the accepted host for a flow without [confirmedHosts]. The
-     * host has already recorded this device, and such a save cannot be undone half-way, so for that
-     * flow the save is the commit point: cancelling or changing the nearby selection then must not
-     * show [PairingState.Idle] or let a new code in while the old host still becomes saved, active and
-     * [PairingState.Paired]. With [confirmedHosts], the attempt's receipt is the commit point instead:
-     * a withdrawn attempt never confirms its receipt, so a late save cannot complete a newer attempt.
+     * True from the commit point until the attempt settles. For a single-step store the commit point is
+     * the start of its save, which nothing can withdraw; for a fenced store (see [PairedHostStore.saveInactive]) it is the switch
+     * to the saved host. The host has already recorded this device, so cancelling or changing the nearby
+     * selection then must not show [PairingState.Idle] or let a new code in while the old host still
+     * becomes active and [PairingState.Paired]. Before a fenced switch the attempt can still be
+     * withdrawn: it may leave a saved config, but never an active one.
      */
     private var committing = false
 
@@ -185,8 +194,8 @@ class PairingFlow(
 
     /**
      * Withdraw this attempt before cancelling its work. An already committed write cannot be undone,
-     * so a cancel is ignored while a single-step store saves the accepted host; that attempt ends as
-     * Paired or SAVE_FAILED.
+     * so a cancel is ignored once the attempt has committed; that attempt ends as Paired, Idle or
+     * SAVE_FAILED.
      */
     fun cancel() {
         val work = synchronized(lock) {
@@ -277,30 +286,29 @@ class PairingFlow(
     ): PairingState {
         suspend fun current() = attempt == null || outcome.deviceIsCurrent?.invoke(attempt) == true
         return try {
-            val activated = try {
-                store.saveForAttempt(
-                    outcome.host,
-                    owns = { _state.value === mine && current() && _state.value === mine },
-                    // Without a receipt, a started single-step save is the commit point.
-                    commit = {
-                        synchronized(lock) { (_state.value === mine).also { committing = it && attempt == null } }
-                    },
-                )
-            } finally {
-                synchronized(lock) { committing = false }
-            }
+            val activated = store.saveForAttempt(
+                outcome.host,
+                owns = { _state.value === mine && current() && _state.value === mine },
+                // Checked and committed in one step, so a cancel lands either before the switch or not at all.
+                commit = { switch ->
+                    synchronized(lock) {
+                        val current = _state.value === mine
+                        // Mark the commit before switching: a cancel raised by the switch itself must be ignored.
+                        if (current) {
+                            committing = true
+                            switch()
+                        }
+                        current
+                    }
+                },
+            )
             currentCoroutineContext().ensureActive()
             if (_state.value !== mine) return _state.value
             val sameDevice = activated && current()
             currentCoroutineContext().ensureActive()
             finish(mine) {
                 candidate = null
-                val state = if (sameDevice && (attempt == null || attempt.confirm(checkNotNull(outcome.receipt)))) {
-                    PairingState.Paired(outcome.host, outcome.alreadyPaired, deviceName)
-                } else {
-                    // A replacement identity, later attempt or removal invalidated the write.
-                    PairingState.Idle
-                }
+                val state = settledState(outcome, attempt, sameDevice, deviceName)
                 // Receipt observers can dismiss the card synchronously.
                 if (_state.value === mine) state.also { _state.value = it } else _state.value
             }
@@ -309,6 +317,8 @@ class PairingFlow(
         } catch (_: Exception) {
             currentCoroutineContext().ensureActive()
             finish(mine) { fail(PairingError.SAVE_FAILED) }
+        } finally {
+            synchronized(lock) { committing = false }
         }
     }
 
@@ -333,6 +343,22 @@ class PairingFlow(
         const val VERIFY_TIMEOUT_MS = 15_000L
     }
 }
+
+/**
+ * Paired only when the same device saved the host and the attempt's receipt, if it has one, is confirmed now.
+ * Otherwise a replacement identity, a later attempt or a removal invalidated the write.
+ */
+private fun settledState(
+    outcome: RedeemOutcome.Paired,
+    attempt: Attempt?,
+    sameDevice: Boolean,
+    deviceName: String,
+): PairingState =
+    if (sameDevice && (attempt == null || attempt.confirm(checkNotNull(outcome.receipt)))) {
+        PairingState.Paired(outcome.host, outcome.alreadyPaired, deviceName)
+    } else {
+        PairingState.Idle
+    }
 
 /** Any failure other than cancellation, or no answer within [timeoutMs], means the host was unreachable. */
 private suspend fun PairingRedeemer.redeemSafely(

@@ -6264,6 +6264,7 @@ abstract fun interface com.letta.mobile.data.pairing.nearby.join/NearbyRequester
 
 abstract fun interface com.letta.mobile.data.pairing/PairedHostStore { // com.letta.mobile.data.pairing/PairedHostStore|null[0]
     abstract suspend fun saveAndActivate(com.letta.mobile.data.pairing/PairedHost) // com.letta.mobile.data.pairing/PairedHostStore.saveAndActivate|saveAndActivate(com.letta.mobile.data.pairing.PairedHost){}[0]
+    open suspend fun saveInactive(com.letta.mobile.data.pairing/PairedHost): kotlin/Function0<kotlin/Unit>? // com.letta.mobile.data.pairing/PairedHostStore.saveInactive|saveInactive(com.letta.mobile.data.pairing.PairedHost){}[0]
 }
 
 abstract fun interface com.letta.mobile.data.pairing/PairingRedeemer { // com.letta.mobile.data.pairing/PairingRedeemer|null[0]
