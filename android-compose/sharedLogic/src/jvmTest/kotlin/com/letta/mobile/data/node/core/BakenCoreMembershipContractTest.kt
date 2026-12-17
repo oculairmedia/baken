@@ -311,7 +311,8 @@ class BakenCoreMembershipContractTest {
             node(founder, genesis, network).use { a ->
                 node(joinerKey, genesis, network).use { b ->
                     try {
-                        checkPresence(a, b)
+                        val (peer, presence) = checkPresence(a, b)
+                        assertIs<MemberPresence.LastSeen>(presence, "$peer reads last seen once it disconnected")
                     } finally {
                         a.stop()
                         b.stop()
@@ -321,7 +322,8 @@ class BakenCoreMembershipContractTest {
         }
     }
 
-    private suspend fun checkPresence(a: CoreNodeHandle, b: CoreNodeHandle) {
+    /** Brings [b] online for [a]'s roster, stops it, and returns it with the presence [a]'s roster then gives it. */
+    private suspend fun checkPresence(a: CoreNodeHandle, b: CoreNodeHandle): Pair<CoreNodeId, MemberPresence> {
         val self = CoreNodeId(a.start())
         val peer = CoreNodeId(b.start())
         val members = CoreConstellationMembership(a, FixedIrohSecretKeyStore(founder.seed))
@@ -341,6 +343,7 @@ class BakenCoreMembershipContractTest {
         val seen = assertIs<MemberPresence.LastSeen>(offline.members.single { it.id == peer }.presence)
         assertTrue(seen.at >= before - 1.seconds && seen.at <= Clock.System.now(), "last seen $seen around the stop")
         assertEquals(MemberState.ACTIVE, offline.members.single { it.id == peer }.state)
+        return peer to seen
     }
 
     @Test
