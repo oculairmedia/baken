@@ -101,7 +101,11 @@ class ProviderSignInController(
         _state.value = ProviderSignInState.Starting(provider)
         when (login) {
             is ProviderOAuthLogin.DeviceCode -> launch(provider) { runDeviceCode(provider, login) }
-            is ProviderOAuthLogin.AuthCode -> beginAuthCode(provider, login)
+            is ProviderOAuthLogin.AuthCode -> if (http === defaultProviderOAuthHttp()) {
+                callback = scope.launch { receiveReturn(provider, login) }
+            } else {
+                beginManualCode(provider, login)
+            }
         }
     }
 
@@ -153,20 +157,19 @@ class ProviderSignInController(
         codeLogin = null
     }
 
-    private fun beginAuthCode(provider: ConnectableProvider, login: ProviderOAuthLogin.AuthCode) {
-        if (http === defaultProviderOAuthHttp()) {
-            callback = scope.launch { receiveReturn(provider, login) }
-        } else {
-            val grant = login.begin()
-            codeLogin = login to grant
-            _state.value = ProviderSignInState.AwaitingCode(provider, grant.authorizeUrl)
-        }
+    /** The grant whose code the person pastes back, as before the loopback return existed. */
+    private fun beginManualCode(provider: ConnectableProvider, login: ProviderOAuthLogin.AuthCode) {
+        val grant = login.begin()
+        codeLogin = login to grant
+        _state.value = ProviderSignInState.AwaitingCode(provider, grant.authorizeUrl)
     }
 
     private suspend fun receiveReturn(provider: ConnectableProvider, login: ProviderOAuthLogin.AuthCode) {
         val fixed = if (login is ClaudeCodeLogin) login.begin() else null
+        var published = false
         val code = withTimeoutOrNull(CALLBACK_TIMEOUT_MS) {
             awaitOAuthReturn(fixed?.state) { address ->
+                published = true
                 val grant = when (login) {
                     is ClaudeCodeLogin -> checkNotNull(fixed)
                     is OpenRouterCodeLogin -> login.begin(address)
@@ -176,13 +179,18 @@ class ProviderSignInController(
                 _state.value = ProviderSignInState.AwaitingCode(provider, grant.authorizeUrl)
             }
         }
-        val current = _state.value
-        if (code == null) {
-            _state.compareAndSet(current, ProviderSignInState.Failed(provider, SignInFailure.PROVIDER_ERROR,
+        when {
+            // No listener could bind (port busy or no loopback): keep the paste-the-code path available.
+            !published -> beginManualCode(provider, login)
+            code == null -> _state.compareAndSet(_state.value, ProviderSignInState.Failed(provider, SignInFailure.PROVIDER_ERROR,
                 "The local sign-in window closed. Try again to open a new one."))
-            return
+            else -> exchangeReturned(provider, login, code)
         }
-        if (current !is ProviderSignInState.AwaitingCode) return
+    }
+
+    /** Exchanges a returned [code] only while the attempt that published it is still the one awaiting it. */
+    private fun exchangeReturned(provider: ConnectableProvider, login: ProviderOAuthLogin.AuthCode, code: String) {
+        val current = _state.value as? ProviderSignInState.AwaitingCode ?: return
         val (active, grant) = codeLogin ?: return
         if (active !== login || current.authorizeUrl != grant.authorizeUrl) return
         if (_state.compareAndSet(current, ProviderSignInState.Connecting(provider))) {
