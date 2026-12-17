@@ -1,6 +1,5 @@
 package com.letta.mobile.data.voice.responder
 
-import com.letta.mobile.data.timeline.stripEnvelopeReminders
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.speech.SentenceChunker
 import com.letta.mobile.data.voice.tone.ToneCueStream
@@ -72,7 +71,8 @@ internal class FollowUpAdmission(
         return row.createdAt?.let { it >= callStart - CLOCK_SKEW } ?: true
     }
 
-    private fun plain(text: VoiceText): String = text.value.stripEnvelopeReminders()
+    /** [text] without the software's reminder envelopes (the same envelopes the timeline strips). */
+    private fun plain(text: VoiceText): String = text.value.replace(ENVELOPE, "").trim()
 
     /**
      * Whether [text] is a message already there, spoken or offered under another key: equal to it, or
@@ -104,6 +104,8 @@ internal class FollowUpAdmission(
     private companion object {
         const val DEFAULT_MAX_SENTENCES = 2
         const val DEFAULT_MAX_CHARACTERS = 280
+
+        val ENVELOPE = Regex("<(system|skill)-reminder>[\\s\\S]*?</\\1-reminder>\\s*")
 
         /** How far the server's clock may be behind the device's for a fresh row. */
         val CLOCK_SKEW = 2.minutes
