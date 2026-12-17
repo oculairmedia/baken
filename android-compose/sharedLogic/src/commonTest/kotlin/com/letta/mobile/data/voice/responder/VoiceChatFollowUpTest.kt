@@ -220,6 +220,49 @@ class VoiceChatFollowUpTest {
     }
 
     @Test
+    fun sentencesAreCountedAfterMarkupIsRemoved() = runTest {
+        val session = FollowUpSession()
+        val heard = listen(session)
+        session.add(assistant("m1", "[One. Two. Three.](https://example.com) Four."))
+        pause()
+        assertEquals(listOf("One. Two."), heard)
+    }
+
+    @Test
+    fun anUnclosedReminderIsNeverSpokenAndTheTextBeforeItIs() = runTest {
+        val session = FollowUpSession()
+        val heard = listen(session)
+        session.add(assistant("m1", "Build passed. <system-reminder>Internal note for the agent only."))
+        pause()
+        session.add(assistant("m2", "<skill-reminder>Only the reminder so far"))
+        pause()
+        assertEquals(listOf("Build passed."), heard)
+    }
+
+    @Test
+    fun aReplyWhoseRunWasNeverAttributedIsNotTakenForAFollowUp() = runTest {
+        val session = FollowUpSession()
+        val responder = responder(session)
+        val heard = listen(session, responder)
+        val events = mutableListOf<VoiceReplyEvent>()
+        backgroundScope.launch { responder.respond(VoiceUtterance(VoiceText("check the mail"))).events.collect { events += it } }
+        runCurrent()
+        val own = VoiceChatRow(VoiceRowKey("u1"), VoiceRowKind.USER, VoiceText("check the mail"), clientMessageId = ClientMessageId("f1"))
+        session.add(own, assistant("m1", "Here is your answer.", run = "r1"))
+        advanceTimeBy(ChatReplyPolicy().deliveryTimeout + 1.seconds)
+        runCurrent()
+        pause()
+        session.replace(assistant("m1", "Here is your answer, in full.", run = "r1"))
+        session.add(assistant("m1b", "And a second part.", run = "r1"))
+        pause()
+        assertEquals(1, events.size, "the reply failed as unattributed")
+        assertEquals(emptyList(), heard, "an unattributed reply may be the answer: never a follow-up")
+        session.add(assistant("m2", "The mailbox reply arrived.", run = "mailbox-run"))
+        pause()
+        assertEquals(listOf("The mailbox reply arrived."), heard)
+    }
+
+    @Test
     fun aFollowUpWaitsWhileAVoiceReplyIsInFlight() = runTest {
         val session = FollowUpSession()
         val responder = responder(session)

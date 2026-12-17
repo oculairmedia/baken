@@ -8,11 +8,39 @@ import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.VoiceUtterance
 import com.letta.mobile.data.voice.engine.VoiceEarEvent
 import com.letta.mobile.data.voice.engine.VoiceReplyEvent
+import com.letta.mobile.data.voice.responder.ChatReplyPolicy
+import com.letta.mobile.data.voice.responder.ClientMessageId
+import com.letta.mobile.data.voice.responder.SentUtterance
+import com.letta.mobile.data.voice.responder.VoiceChatResponder
+import com.letta.mobile.data.voice.responder.VoiceChatRow
+import com.letta.mobile.data.voice.responder.VoiceChatSession
+import com.letta.mobile.data.voice.responder.VoiceChatState
+import com.letta.mobile.data.voice.responder.VoiceConversationKey
+import com.letta.mobile.data.voice.responder.VoiceRowKey
+import com.letta.mobile.data.voice.responder.VoiceRowKind
+import com.letta.mobile.data.voice.responder.VoiceRunId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.seconds
+
+/** A chat session whose rows the test sets; nothing is ever sent through it. */
+private class StaticSession : VoiceChatSession {
+    val rows = MutableStateFlow(VoiceChatState(conversation = VoiceConversationKey("conv")))
+
+    override val state: StateFlow<VoiceChatState> = rows
+
+    override suspend fun send(text: VoiceText): SentUtterance = SentUtterance(ClientMessageId("s1"))
+
+    override fun stopRun() = Unit
+}
 
 /** A reply the agent produced without a spoken prompt (a mailbox follow-up) during a call. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class VoiceLoopUnpromptedTest {
     private val continuous = VoiceLoopConfig(mode = VoiceConversationMode.CONTINUOUS)
     private val followUp = VoiceText("The reply arrived: approved.")
@@ -85,6 +113,31 @@ class VoiceLoopUnpromptedTest {
         h.settle()
         assertEquals(VoicePhase.LISTENING, h.state.phase)
         assertEquals(1, h.mouth.stops)
+    }
+
+    /**
+     * A reply admitted before a stop, still waiting out its settle delay, is never spoken after the
+     * loop is activated again: a stop ends follow-up admission, and listening again starts it over
+     * with what is in the conversation then as its baseline.
+     */
+    @Test
+    fun aReplyAdmittedBeforeAStopIsNotSpokenAfterReactivation() = runTest {
+        val h = LoopHarness(this, continuous)
+        val session = StaticSession()
+        h.responder.unpromptedSource = VoiceChatResponder(session).unprompted
+        h.listening()
+        session.rows.value = session.rows.value.copy(
+            rows = listOf(VoiceChatRow(VoiceRowKey("m1"), VoiceRowKind.ASSISTANT_TEXT, VoiceText("Stale result."), runId = VoiceRunId("bg"))),
+        )
+        h.settle()
+        advanceTimeBy(1.seconds)
+        h.loop.stop()
+        h.settle()
+        h.listening()
+        advanceTimeBy(ChatReplyPolicy().followUpSettle + 1.seconds)
+        h.settle()
+        assertEquals(emptyList(), h.mouth.spokenTexts)
+        assertEquals(VoicePhase.LISTENING, h.state.phase)
     }
 
     @Test
