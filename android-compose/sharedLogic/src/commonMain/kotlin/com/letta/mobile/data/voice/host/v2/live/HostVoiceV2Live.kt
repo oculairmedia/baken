@@ -341,6 +341,12 @@ enum class ItemPhase(
     /** No evidence; the agent says so. */
     REFUSED("refused"),
 
+    /**
+     * A streamed piece of a delegated answer (Voice Backend Plugin v1, `tools.answer_progress`): only on a host `tool.progress`
+     * to a plugin, never on a client timeline row.
+     */
+    ANSWER("answer"),
+
     /** A phase this client does not know. */
     UNKNOWN("unknown"),
 }

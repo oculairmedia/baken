@@ -25,9 +25,12 @@ internal enum class DelegationPhase(val wire: String) { CHECKING("checking"), RE
 
 /** How a delegated turn ended: the agent's words, or the host's own code for why there are none. */
 internal sealed interface DelegationResult {
-    /** The agent's reply, capped. */
-    class Text(val text: String) : DelegationResult {
-        override fun toString(): String = "Text(chars=${text.length})"
+    /**
+     * The agent's reply, capped: [full] is the whole reply and [text] the part not yet sent as answer chunks (all of it when the
+     * delegation streamed nothing).
+     */
+    class Text(val text: String, val full: String = text) : DelegationResult {
+        override fun toString(): String = "Text(chars=${text.length}, fullChars=${full.length})"
     }
 
     /** The host code (`voice.busy`, `voice.delegation_timeout`, ...). */
@@ -38,6 +41,12 @@ internal sealed interface DelegationResult {
  * The delegation of a model's tool call to the real agent, in the host's own types: one turn at a time to the originating
  * chat, each call id served once, at most [MAX_CALL_IDS] per call. [deliver] gets each call's [DelegationResult] and [status] its
  * timeline phases. Delegated work is a child of [scope] (the relay), not the node.
+ *
+ * With [chunk] (contract section 7, `tools.answer_progress`), each complete sentence of the agent's reply is offered to [chunk]
+ * as soon as it arrives, as the next non-overlapping piece of the reply; the result then carries only what was not sent. [chunk]
+ * answers false when the piece was not sent (the call was cancelled or interrupted): nothing more is offered for that delegation
+ * and the rest goes in its result. Without [chunk] the whole reply comes in one result, as before. Chunks and result together
+ * stay within [MAX_REPLY] characters.
  */
 internal class Delegations(
     private val scope: CoroutineScope,
@@ -46,6 +55,7 @@ internal class Delegations(
     private val turns: VoiceTurns?,
     private val deliver: suspend (ToolCallId, DelegationResult) -> Unit,
     private val status: suspend (ToolCallId, DelegationPhase) -> Unit,
+    private val chunk: (suspend (ToolCallId, String) -> Boolean)? = null,
 ) {
     private val seen = mutableSetOf<ToolCallId>()
     private var running: Job? = null
@@ -71,34 +81,42 @@ internal class Delegations(
             request.isNullOrBlank() || request.length > MAX_REQUEST -> deliver(id, DelegationResult.Failed(INVALID_REQUEST))
             else -> running = scope.launch {
                 status(id, DelegationPhase.CHECKING)
-                val result = run(request)
+                val result = run(id, request)
                 deliver(id, result)
                 status(id, if (result is DelegationResult.Failed) DelegationPhase.FAILED else DelegationPhase.READY)
             }
         }
     }
 
-    private suspend fun run(text: String): DelegationResult = try {
-        withTimeoutOrNull(TIMEOUT_MS) { collectReply(text) } ?: DelegationResult.Failed("voice.delegation_timeout")
+    private suspend fun run(id: ToolCallId, text: String): DelegationResult = try {
+        withTimeoutOrNull(TIMEOUT_MS) { collectReply(id, text) } ?: DelegationResult.Failed("voice.delegation_timeout")
     } catch (refusal: VoiceV2Refusal) {
         DelegationResult.Failed(refusal.wire)
     }
 
-    private suspend fun collectReply(text: String): DelegationResult {
+    private suspend fun collectReply(id: ToolCallId, text: String): DelegationResult {
         val submitter = turns ?: return DelegationResult.Failed("voice.upstream_unreachable")
         val reply = StringBuilder()
+        var sent = 0
+        var streaming = chunk != null
         var finished: VoiceReply.Finished? = null
         submitter.submit(agent, conversation, VoiceTurnId("voice-delegation-${UUID.randomUUID()}"), text)
             .collect { event ->
                 when (event) {
-                    is VoiceReply.Text -> reply.append(event.text, 0, minOf(event.text.length, MAX_REPLY - reply.length))
+                    is VoiceReply.Text -> {
+                        reply.append(event.text, 0, minOf(event.text.length, MAX_REPLY - reply.length))
+                        val end = if (streaming) AnswerSentences.lastEnd(reply, sent) else -1
+                        if (end > sent) {
+                            if (chunk?.invoke(id, reply.substring(sent, end)) == true) sent = end else streaming = false
+                        }
+                    }
                     is VoiceReply.Finished -> finished = event
                 }
             }
-        // Never cut the final surrogate pair in half when capping the result.
+        // Never cut the final surrogate pair in half when capping the result (a sent chunk always ends in whitespace).
         if (reply.lastOrNull()?.isHighSurrogate() == true) reply.setLength(reply.length - 1)
         if (finished?.failed != false) return DelegationResult.Failed("voice.delegation_failed")
-        return DelegationResult.Text(reply.toString())
+        return DelegationResult.Text(reply.substring(sent), reply.toString())
     }
 
     private companion object {
@@ -108,6 +126,40 @@ internal class Delegations(
         const val MAX_REQUEST = 8_192
         const val MAX_REPLY = 16_384
         const val TIMEOUT_MS = 60_000L
+    }
+}
+
+/** Where complete sentences end in a streamed reply: the answer chunks of contract section 7 (`tools.answer_progress`). */
+internal object AnswerSentences {
+    private const val TERMINATORS = ".!?\u2026\u3002"
+    private const val CLOSERS = "\"')]\u201d\u2019"
+
+    /**
+     * The end (exclusive) of the last complete sentence in [text] after [from], whitespace after it included, or -1 when there is
+     * none yet. A sentence is complete once a terminator (and any closing quote or bracket) is followed by whitespace, so the end
+     * never falls inside a surrogate pair and a reply's unfinished last sentence waits for more text or for the result.
+     */
+    fun lastEnd(text: CharSequence, from: Int): Int {
+        var end = -1
+        var i = from
+        while (i < text.length) {
+            if (text[i] !in TERMINATORS) {
+                i++
+                continue
+            }
+            val closed = skip(text, i + 1) { it in CLOSERS }
+            val after = skip(text, closed) { it.isWhitespace() }
+            if (after > closed) end = after
+            i = closed
+        }
+        return end
+    }
+
+    /** The first index at or after [from] whose character does not match [matches]. */
+    private inline fun skip(text: CharSequence, from: Int, matches: (Char) -> Boolean): Int {
+        var j = from
+        while (j < text.length && matches(text[j])) j++
+        return j
     }
 }
 

@@ -144,6 +144,12 @@ Behaviour notes
   `"progress\n..."` (no `tool_call_frame`), so the model says it is looking and waits for the answer. Each host id's result is
   taken once, only for a user item whose non-empty final was sent; a progress or result outside that (unknown line, missing
   `in_reply_to`, after the result) is a non-fatal `invalid_event`.
+* **Streamed answers** (manifest `tools.answer_progress: true`, contract section 7): the host may send the agent's reply as it
+  arrives, as repeated `tool.progress` `phase: "answer"` chunks for a model call id or a started host id (same `in_reply_to`).
+  Each chunk reaches AmphionLive at once as a `progress` tool note telling the model to say it now; the terminal `tool.result`
+  then carries only the rest and reaches it as a `result done` note that names it as the rest (or, when nothing is left, says the
+  answer is complete), so no part is said twice. Chunks plus result stay within 16 384 characters. The host's lookup-started
+  progress is still taken once; a chunk for a host id that never started, or after its result, is a non-fatal `invalid_event`.
 * **Errors**: AmphionLive's free-text `error {message}` is mapped to a typed code (`server full` -> `busy`, else `backend_error`);
   the text is never forwarded (contract: no free text on an error). AmphionLive's silent voice fallback is defeated twice: the
   voice is validated before contact and `session.ready.voice` is checked against the request.

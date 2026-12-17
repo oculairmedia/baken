@@ -120,7 +120,8 @@
             "tools": {
               "delegation_tool": "delegate_to_chat",
               "accepts_progress": true,
-              "host_delegation": true
+              "host_delegation": true,
+              "answer_progress": true
             },
             "voice_cloning": {
               "sample": {

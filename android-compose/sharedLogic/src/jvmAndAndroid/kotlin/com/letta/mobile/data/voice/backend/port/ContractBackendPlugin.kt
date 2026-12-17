@@ -140,6 +140,7 @@ private class ContractCall(
     manifest: PluginManifest,
     override val extensions: Set<String>,
 ) : BackendCall {
+    override val answerProgress: Boolean = "tools" in extensions && manifest.extensions.tools?.streamsAnswers == true
     private val audioIn = manifest.audioIn.transport
     private val audioOut = manifest.audioOut.transport
     private val writes = Mutex()

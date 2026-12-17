@@ -64,6 +64,12 @@ internal interface BackendCall {
     /** The extensions this call negotiated; the host sends no event of any other extension. */
     val extensions: Set<String>
 
+    /**
+     * Whether the host may stream a delegated reply to this call as `tool.progress` `phase: "answer"` chunks (contract section
+     * 7): the call negotiated `tools` and the plugin's manifest has `tools.answer_progress`. False for every other backend.
+     */
+    val answerProgress: Boolean get() = false
+
     /** Everything the plugin sends, in order. */
     val events: Flow<BackendEvent>
 
