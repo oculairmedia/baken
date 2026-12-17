@@ -12499,6 +12499,7 @@ public final class com/letta/mobile/ui/theme/LettaDimens$Pane {
 	public static final field $stable I
 	public static final field INSTANCE Lcom/letta/mobile/ui/theme/LettaDimens$Pane;
 	public final fun getAgentPanelWidth-D9Ej5fM ()F
+	public final fun getAlertPlacementHeight-D9Ej5fM ()F
 	public final fun getAlertWidth-D9Ej5fM ()F
 	public final fun getCompactCardMinWidth-D9Ej5fM ()F
 	public final fun getContentMaxWidth-D9Ej5fM ()F
