@@ -293,8 +293,11 @@ class PairingFlow(
                 commit = { switch ->
                     synchronized(lock) {
                         val current = _state.value === mine
-                        if (current) committing = true
-                        if (current) switch()
+                        // Mark the commit before switching: a cancel raised by the switch itself must be ignored.
+                        if (current) {
+                            committing = true
+                            switch()
+                        }
                         current
                     }
                 },
@@ -305,12 +308,7 @@ class PairingFlow(
             currentCoroutineContext().ensureActive()
             finish(mine) {
                 candidate = null
-                val state = if (sameDevice && (attempt == null || attempt.confirm(checkNotNull(outcome.receipt)))) {
-                    PairingState.Paired(outcome.host, outcome.alreadyPaired, deviceName)
-                } else {
-                    // A replacement identity, later attempt or removal invalidated the write.
-                    PairingState.Idle
-                }
+                val state = settledState(outcome, attempt, sameDevice, deviceName)
                 // Receipt observers can dismiss the card synchronously.
                 if (_state.value === mine) state.also { _state.value = it } else _state.value
             }
@@ -345,6 +343,22 @@ class PairingFlow(
         const val VERIFY_TIMEOUT_MS = 15_000L
     }
 }
+
+/**
+ * Paired only when the same device saved the host and the attempt's receipt, if it has one, is confirmed now.
+ * Otherwise a replacement identity, a later attempt or a removal invalidated the write.
+ */
+private fun settledState(
+    outcome: RedeemOutcome.Paired,
+    attempt: Attempt?,
+    sameDevice: Boolean,
+    deviceName: String,
+): PairingState =
+    if (sameDevice && (attempt == null || attempt.confirm(checkNotNull(outcome.receipt)))) {
+        PairingState.Paired(outcome.host, outcome.alreadyPaired, deviceName)
+    } else {
+        PairingState.Idle
+    }
 
 /** Any failure other than cancellation, or no answer within [timeoutMs], means the host was unreachable. */
 private suspend fun PairingRedeemer.redeemSafely(
