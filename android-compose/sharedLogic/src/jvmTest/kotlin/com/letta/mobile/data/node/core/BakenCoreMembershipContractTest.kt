@@ -342,11 +342,32 @@ class BakenCoreMembershipContractTest {
         withTimeout(JOIN_TIMEOUT) {
             while (b.placement(agent)?.holderNodeId != source.hex) delay(50.milliseconds)
         }
-        a.moveAgent(agent, target)
-        for (node in listOf(a, b)) {
-            withTimeout(JOIN_TIMEOUT) {
-                while (node.placement(agent)?.holderNodeId != target.hex) delay(50.milliseconds)
+        val opened = a.moveAgent(agent, target)
+        assertEquals(2uL, opened)
+        a.awaitMovedGate(agent, target, opened, "not_holder")
+        b.awaitMovedGate(agent, target, opened, "active")
+    }
+
+    // A signed open can arrive before the receiver has installed the files and started its runtime.
+    // Do not mistake the target named by a seal for a ready writer.
+    private suspend fun CoreNodeHandle.awaitMovedGate(
+        agent: AgentId,
+        target: CoreNodeId,
+        opened: ULong,
+        expectedGate: String,
+    ) = withTimeout(JOIN_TIMEOUT) {
+        while (true) {
+            val status = checkNotNull(placement(agent))
+            assertEquals(agent.value, status.agentId)
+            if (expectedGate == "not_holder") assertNotEquals("active", status.gate)
+            assertTrue(status.epochN <= opened)
+            if (status.epochN == opened) {
+                assertEquals(target.hex, status.holderNodeId)
+                assertEquals(target.hex, status.epochClaimant)
+                if (status.gate == expectedGate) break
+                assertEquals("moving", status.gate)
             }
+            delay(50.milliseconds)
         }
     }
 

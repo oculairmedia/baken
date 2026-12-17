@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "methods": {
+    "pair.join.requests": {
+      "params": {},
+      "result": {
+        "requests": [
+          {
+            "requestId": "6f6b4a2d-0d3e-4f72-9d2f-0b3c73704911",
+            "requesterNodeId": "1111111111111111111111111111111111111111111111111111111111111111",
+            "name": "Nearby Browser",
+            "createdAtSec": 1700000000,
+            "expiresAtSec": 1700000090,
+            "requestedAccess": "desktop",
+            "claimed": false
+          }
+        ]
+      }
+    },
+    "pair.join.claim": {
+      "params": {
+        "requestId": "6f6b4a2d-0d3e-4f72-9d2f-0b3c73704911"
+      },
+      "result": {
+        "requestId": "6f6b4a2d-0d3e-4f72-9d2f-0b3c73704911",
+        "hostNodeId": "2222222222222222222222222222222222222222222222222222222222222222",
+        "hostNonce": "ERITFBUWFxgZGhscHR4fIA",
+        "requesterNonce": "AQIDBAUGBwgJCgsMDQ4PEA",
+        "requesterNodeId": "1111111111111111111111111111111111111111111111111111111111111111",
+        "name": "Nearby Browser",
+        "createdAtSec": 1700000000,
+        "expiresAtSec": 1700000090,
+        "requestedAccess": "desktop"
+      }
+    },
+    "pair.join.confirm": {
+      "params": {
+        "requestId": "6f6b4a2d-0d3e-4f72-9d2f-0b3c73704911",
+        "hostNonce": "ERITFBUWFxgZGhscHR4fIA"
+      },
+      "result": {
+        "node_id": "1111111111111111111111111111111111111111111111111111111111111111",
+        "name": "Nearby Browser",
+        "capabilities": ["chat.read", "chat.send"]
+      }
+    },
+    "pair.join.cancel": {
+      "params": {
+        "requestId": "6f6b4a2d-0d3e-4f72-9d2f-0b3c73704911",
+        "hostNonce": "ERITFBUWFxgZGhscHR4fIA"
+      },
+      "result": {
+        "cancelled": true
+      }
+    }
+  }
+}

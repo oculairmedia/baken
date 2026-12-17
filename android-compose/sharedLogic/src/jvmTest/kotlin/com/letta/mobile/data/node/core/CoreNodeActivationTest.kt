@@ -9,9 +9,11 @@ import com.letta.mobile.core.ffi.NodeEvent
 import com.letta.mobile.core.ffi.NodeInfo
 import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.PlacementStatus
+import com.letta.mobile.data.controller.DefaultAppServerController
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.node.core.runtime.AlwaysOnCore
 import com.letta.mobile.data.node.placement.InputAdmission
+import com.letta.mobile.data.runtime.FakeAppServerClient
 import java.io.File
 import java.lang.reflect.Proxy
 import kotlin.test.Test
@@ -28,9 +30,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
@@ -52,6 +56,43 @@ class CoreNodeActivationTest {
         assertEquals("other", refusal.placement.holderNodeId)
         host.shutdown()
         assertEquals(InputAdmission.Unavailable, host.placement.admission(agent))
+    }
+
+    @Test
+    fun aTimedOutHostStartStopsTheLateNodeAndCanStartAgain() = runTest {
+        val nativeStart = CompletableDeferred<Unit>()
+        val native = FakeNative().apply { startGate = nativeStart }
+        val activation = activation(native)
+        val host = AlwaysOnCore(activation, TurnLedgerRegistry())
+        val controller = DefaultAppServerController(
+            FakeAppServerClient(),
+            parentCoroutineContext = backgroundScope.coroutineContext,
+        )
+        val agent = AgentId("agent-local")
+
+        val first = async { runCatching { host.start(controller) } }
+        runCurrent()
+        advanceTimeBy(30_001)
+        runCurrent()
+        // The native start still holds the node; the failed start waits for it, then stops it.
+        assertFalse(first.isCompleted)
+        nativeStart.complete(Unit)
+        runCurrent()
+
+        assertTrue(first.await().exceptionOrNull() is IllegalStateException)
+        assertNull(activation.node.value)
+        val late = native.created.single()
+        assertTrue(late.stopped && late.closed)
+        assertEquals(InputAdmission.Unavailable, host.placement.admission(agent))
+
+        // The failed start removed its ledger, so a retry is not refused by the installed-ledger check.
+        val retry = async { host.start(controller) }
+        runCurrent()
+        retry.await()
+        assertSame(native.created.last(), activation.node.value)
+        assertEquals(InputAdmission.Admit, host.placement.admission(agent))
+        host.shutdown()
+        controller.close()
     }
 
     @Test
@@ -253,6 +294,9 @@ class CoreNodeActivationTest {
         /** While set, the nodes created from here on hold their stop until it completes. */
         var stopGate: CompletableDeferred<Unit>? = null
 
+        /** While set, the nodes created from here on hold their native start until it completes. */
+        var startGate: CompletableDeferred<Unit>? = null
+
         override fun load(): Boolean = loads
 
         override fun nodeIdOf(secret: ByteArray): String {
@@ -262,7 +306,7 @@ class CoreNodeActivationTest {
 
         override fun create(directory: File, secret: ByteArray, scope: CoroutineScope): CoreNodeHandle {
             directories += directory
-            return FakeHandle(coreId, memberStatus, stopGate).also { created += it }
+            return FakeHandle(coreId, memberStatus, stopGate, startGate).also { created += it }
         }
     }
 
@@ -274,11 +318,15 @@ class CoreNodeActivationTest {
         private val id: String,
         private val status: MemberStatus,
         private val stopGate: CompletableDeferred<Unit>?,
+        private val startGate: CompletableDeferred<Unit>? = null,
     ) : CoreNodeHandle by unusedHandle() {
         var stopped = false
         var closed = false
 
-        override suspend fun start(): String = id
+        override suspend fun start(): String {
+            startGate?.await()
+            return id
+        }
 
         override suspend fun stop() {
             stopped = true

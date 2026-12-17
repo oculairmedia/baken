@@ -30,7 +30,11 @@ internal class TwoClientEndpoint(
     private var collector: Job? = null
 
     private fun newTransport(): IrohChannelTransport =
-        IrohChannelTransport(scope = scope, forcedIrohUrl = irohUrl)
+        IrohChannelTransport(
+            scope = scope,
+            forcedIrohUrl = irohUrl,
+            remoteSessions = com.letta.mobile.data.node.remoteNodeSessions,
+        )
 
     private fun startCollecting() {
         collector?.cancel()

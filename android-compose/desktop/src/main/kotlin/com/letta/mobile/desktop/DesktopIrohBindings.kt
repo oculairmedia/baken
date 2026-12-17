@@ -71,8 +71,8 @@ private fun createIrohTransport(config: LettaConfig, runtime: DesktopChatRuntime
     IrohChannelTransport(
         activeConfigProvider = { desktopIrohConnectConfig(config) },
         agentDefaults = runtime.agentDefaults,
-        // d6e8g.9: reuse the persisted, vault-encrypted desktop identity so this
-        // machine keeps one stable NodeId across reconnects (enables pairing).
+        remoteSessions = com.letta.mobile.data.node.remoteNodeSessions,
+        // Reuse the paired desktop identity across reconnects.
         secretKeyStore = { com.letta.mobile.desktop.security.DesktopIrohIdentity.loadOrCreate() },
         notebookStore = DesktopNotebookCanvasStore.notebooks,
         notebookPeers = {
@@ -141,7 +141,7 @@ private data class DesktopTransportLifecycleRequest<T>(
 
 @Composable
 private fun <T> DesktopTransportLifecycleEffect(request: DesktopTransportLifecycleRequest<T>) {
-    DisposableEffect(request.transport, request.activeConfig) {
+    DisposableEffect(request.transport) {
         val active = request.transport
         // Own the connect job so disposal can cancel an in-flight connect and
         // wait for it to unwind. Otherwise a rapid key change lets connect
@@ -167,8 +167,13 @@ internal fun shouldBindIrohTransport(config: LettaConfig): Boolean =
 
 /** The window's node transport for [activeConfig]: an Iroh node, the desktop's own node, or null for a direct ws:// host. */
 @Composable
-internal fun rememberIrohTransport(activeConfig: LettaConfig, runtime: DesktopChatRuntime): IrohChannelTransport? {
-    val irohTransport = remember(activeConfig, runtime.agentDefaults) {
+internal fun rememberIrohTransport(
+    activeConfig: LettaConfig,
+    generation: Long,
+    runtime: DesktopChatRuntime,
+): IrohChannelTransport? {
+    // A rapid A to B to A switch can skip B's composition. The original channel must still retire.
+    val irohTransport = remember(generation) {
         if (shouldBindIrohTransport(activeConfig)) {
             createIrohTransport(activeConfig, runtime)
         } else {
@@ -190,18 +195,6 @@ internal fun rememberIrohTransport(activeConfig: LettaConfig, runtime: DesktopCh
             ),
         ),
     )
-    return irohTransport
-}
-
-/** Publishes the live channel transport into the session graph slot; a backend with none publishes null. */
-@Composable
-internal fun rememberAndPublishGraphChannelTransport(
-    irohTransport: IrohChannelTransport?,
-    publish: (com.letta.mobile.data.transport.api.IChannelTransport?) -> Unit,
-): com.letta.mobile.data.transport.api.IChannelTransport? {
-    androidx.compose.runtime.LaunchedEffect(irohTransport) {
-        publish(irohTransport)
-    }
     return irohTransport
 }
 

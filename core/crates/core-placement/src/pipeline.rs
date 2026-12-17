@@ -277,7 +277,7 @@ pub enum SourcePhase {
         /// When to resend `commit`.
         resend_at_ms: u64,
     },
-    /// The target opened its epoch.
+    /// The target opened its epoch or a higher epoch superseded the committed transfer.
     Done,
     /// The move ended before the seal; the source keeps the agent unless fenced.
     Aborted(AbortReason),
@@ -299,8 +299,8 @@ pub enum SourceEvent {
     TurnIdle,
     /// The checkpoint entry was appended.
     CheckpointWritten(Pos),
-    /// The checkpoint append failed, or after a stopped turn the runtime host could not confirm the
-    /// agent was settled.
+    /// The host could not settle the turn, the checkpoint failed, or the actor established
+    /// that the verified checkpoint could not be sealed and no seal was committed.
     CheckpointFailed,
     /// The target acked this position of the source's segment.
     Acked(Pos),
@@ -470,9 +470,10 @@ impl MoveSource {
             }
             // Once the seal append is in flight it may already be durable: only its outcome
             // decides the move, so peer refusals and aborts cannot reopen the gate here.
-            (P::Sealing { .. }, SourceEvent::Refused(_) | SourceEvent::PeerAborted(_)) => {
-                Vec::new()
-            }
+            (
+                P::Sealing { .. },
+                SourceEvent::Refused(_) | SourceEvent::PeerAborted(_) | SourceEvent::VerifyFailed,
+            ) => Vec::new(),
             (_, SourceEvent::Refused(reason)) => {
                 self.abort(AbortReason::Refused(reason.clone()), gate_set)
             }
@@ -492,10 +493,11 @@ impl MoveSource {
                 };
                 vec![A::WriteCheckpoint]
             }
-            // Quiescing: the runtime host could not confirm a stopped turn was gone.
-            (P::Quiescing { .. } | P::Checkpointing { .. }, SourceEvent::CheckpointFailed) => {
-                self.abort(AbortReason::CheckpointFailed, gate_set)
-            }
+            // Only a definitive local failure can reopen a source while sealing.
+            (
+                P::Quiescing { .. } | P::Checkpointing { .. } | P::Sealing { .. },
+                SourceEvent::CheckpointFailed,
+            ) => self.abort(AbortReason::CheckpointFailed, gate_set),
             (P::Checkpointing { .. }, SourceEvent::CheckpointWritten(checkpoint)) => {
                 self.phase = P::ToppingUp {
                     checkpoint: *checkpoint,
@@ -523,16 +525,18 @@ impl MoveSource {
                     checkpoint,
                 }]
             }
-            (P::Sealing { .. }, SourceEvent::SealWritten(seal)) => {
-                self.phase = P::Committed {
-                    seal: *seal,
-                    resend_at_ms: now_ms.saturating_add(COMMIT_RESEND_MS),
-                };
-                vec![A::SendCommit { seal: *seal }]
-            }
+            (P::Sealing { .. }, SourceEvent::SealWritten(seal)) => self.commit(*seal, now_ms),
             (_, SourceEvent::Tick) => self.tick(now_ms),
             _ => Vec::new(),
         }
+    }
+
+    fn commit(&mut self, seal: Pos, now_ms: u64) -> Vec<SourceAction> {
+        self.phase = SourcePhase::Committed {
+            seal,
+            resend_at_ms: now_ms.saturating_add(COMMIT_RESEND_MS),
+        };
+        vec![SourceAction::SendCommit { seal }]
     }
 
     fn tick(&mut self, now_ms: u64) -> Vec<SourceAction> {

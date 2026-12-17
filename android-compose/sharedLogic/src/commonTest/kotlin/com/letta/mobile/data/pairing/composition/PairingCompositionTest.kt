@@ -10,6 +10,7 @@ import com.letta.mobile.data.pairing.PairingState
 import com.letta.mobile.data.pairing.QrEncoder
 import com.letta.mobile.data.pairing.QrModules
 import com.letta.mobile.data.pairing.RedeemOutcome
+import com.letta.mobile.data.pairing.confirmed.ConfirmedHostSession
 import com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -31,7 +32,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/** letta-mobile-wisqe.1: every piece of the pairing composition is built from the platform's ports. */
+/** Every piece of the pairing composition is built from the platform's ports. */
 @OptIn(ExperimentalEncodingApi::class)
 class PairingCompositionTest {
     private val nodeId = "ab".repeat(30) + "cdef"
@@ -63,6 +64,7 @@ class PairingCompositionTest {
 
         override val network: PairingNetwork get() = fakeNetwork
         override val hostStore = PairedHostStore { saved += it }
+        override val confirmedHosts = ConfirmedHostSession()
         override val deviceName = "pixel"
         override val adminRpc = AdminRpcInvoker { method, params ->
             calls += method
@@ -136,6 +138,12 @@ class PairingCompositionTest {
         val ports = FakePorts().apply { identityFailure = CancellationException("left") }
         val result = runCatching { PairingComposition(ports).selfNodeId() }
         assertIs<CancellationException>(result.exceptionOrNull())
+    }
+
+    @Test
+    fun nearbyDiscoveryIsAvailableThroughPairingCompositionWithoutChangingQrPairing() = runTest {
+        val discovery = PairingComposition(FakePorts()).nearbyHostDiscovery()
+        assertEquals(com.letta.mobile.data.pairing.nearby.NearbyHostDiscoveryState.Unavailable, discovery.search(100))
     }
 
     @Test

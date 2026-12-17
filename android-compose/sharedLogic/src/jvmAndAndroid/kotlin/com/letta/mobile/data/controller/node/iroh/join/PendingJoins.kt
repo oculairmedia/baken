@@ -24,11 +24,12 @@ import com.letta.mobile.util.attr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * The host's browser sign-ins that a paired device has started and not yet finished.
@@ -60,8 +61,22 @@ class PendingJoins(
         val request: JoinRequest,
         val approver: Approver,
         val channel: JoinChannel,
+        val deadlineMs: Long,
     ) {
         var watcher: Job? = null
+
+        suspend fun finish(frame: JoinFrame) {
+            watcher?.cancel()
+            channel.sendTerminal(frame)
+        }
+
+        fun event(name: String) {
+            Telemetry.event(
+                "IrohJoin", name,
+                "browser" attr request.browser.hex,
+                "approver" attr approver.nodeId.value,
+            )
+        }
     }
 
     /** Why a sign-in ended without the approver, kept briefly so the approver hears why rather than "not found". */
@@ -70,44 +85,100 @@ class PendingJoins(
     private val pending = ConcurrentHashMap<PendingJoinId, Pending>()
     private val usedNonces = ConcurrentHashMap<String, Long>()
     private val endedWith = ConcurrentHashMap<PendingJoinId, Ended>()
+    private val reservationLock = Any()
+    private var reserved = 0
+    private val reservedByApprover = mutableMapOf<TransportPeerId, Int>()
 
     val waiting: Int get() = pending.size
 
     suspend fun admit(link: String, approver: Approver): Started {
-        val request = freshRequest(link)
-        reserve(request, approver)
-        val hostNonce = checkNotNull(HostNonce.of(randomBytes()))
-        val channel = dial(request)
-        val entry = Pending(randomId(), request, approver, channel)
-        val welcomed = runCatching { channel.send(JoinFrame.encode(JoinFrame.Welcome(request.nonce.text, hostNonce.text))) }
-        if (welcomed.isFailure) {
+        val request = freshRequest(link, nowMs() / MS_PER_SEC)
+        return request.start(approver)
+    }
+
+    /** The original inbound channel and its absolute admission deadline travel together. */
+    internal class Inbound(val channel: JoinChannel, val deadlineMs: Long)
+
+    internal suspend fun admitInbound(
+        request: JoinRequest,
+        approver: Approver,
+        inbound: Inbound,
+        onTerminal: suspend () -> Unit = {},
+    ): Started {
+        val channel = inbound.channel
+        if (channel.remote != request.browser) {
             channel.close()
             refuse(JoinRefusalCode.UNREACHABLE)
         }
-        pending[entry.id] = entry
-        entry.watcher = scope.launch { watch(entry) }
-        event("join.welcomed", entry)
-        return Started(entry.id, hostId(), hostNonce, request)
+        // Nearby approval requires an explicit intersection even for an administrator.
+        // Keep the full reviewed identity in the coordinator for authorization rechecks.
+        val limited = approver.copy(capabilities = approver.capabilities - IrohPeerCapabilities.ADMIN_FULL)
+        return request.start(limited, inbound.deadlineMs, onTerminal, channel)
+    }
+
+    private suspend fun JoinRequest.start(
+        approver: Approver,
+        deadlineMs: Long = Long.MAX_VALUE,
+        onTerminal: suspend () -> Unit = {},
+        inbound: JoinChannel? = null,
+    ): Started {
+        val deadline = minOf(deadlineMs, reserve(this, approver))
+        var opened = inbound
+        var welcomed: Pending? = null
+        val hostNonce: HostNonce
+        try {
+            // Capture inside the timeout so a channel returned concurrently with cancellation
+            // is still closed. Sending Welcome consumes only the remaining admission time.
+            val channel = inbound ?: withTimeoutOrNull(deadline - nowMs()) {
+                dial(this@start).also { opened = it }
+            } ?: refuse(JoinRefusalCode.EXPIRED)
+            hostNonce = checkNotNull(HostNonce.of(randomBytes()))
+            val id = PendingJoinId(checkNotNull(JoinRandom.encode(randomBytes())))
+            val frame = JoinFrame.encode(JoinFrame.Welcome(nonce.text, hostNonce.text))
+            sendWelcome(channel, deadline, frame)
+            welcomed = Pending(id, this, approver, channel, deadline)
+        } finally {
+            finishReservation(approver, welcomed)
+            if (welcomed == null) withContext(NonCancellable) { opened?.close() }
+        }
+        val entry = checkNotNull(welcomed)
+        entry.watcher = scope.launch { watch(entry, onTerminal) }
+        entry.event("join.welcomed")
+        return Started(entry.id, hostId(), hostNonce, this)
+    }
+
+    private suspend fun sendWelcome(channel: JoinChannel, deadlineMs: Long, welcome: String) {
+        runCatching {
+            withTimeoutOrNull(deadlineMs - nowMs()) { channel.send(welcome) }
+        }.getOrElse { failure ->
+            if (failure is CancellationException || failure !is Exception) throw failure
+            refuse(JoinRefusalCode.UNREACHABLE)
+        } ?: refuse(JoinRefusalCode.EXPIRED)
     }
 
     suspend fun confirm(pendingId: PendingJoinId, approverId: TransportPeerId, access: JoinAccess): PairedPeer {
         val entry = take(pendingId, approverId)
-        val peer = pairing.peer(entry.request.browser.hex) ?: pairing.admit(
-            nodeId = entry.request.browser,
-            name = entry.request.displayName,
-            capabilities = grantFor(access, entry.approver),
-            agentIds = entry.approver.agentIds,
-        )
-        finish(entry, JoinFrame.Admitted)
-        event("join.admitted", entry)
+        val peer = runCatching {
+            pairing.peer(entry.request.browser.hex) ?: pairing.admit(
+                nodeId = entry.request.browser,
+                name = entry.request.displayName,
+                capabilities = grantFor(access, entry.approver),
+                agentIds = entry.approver.agentIds,
+            )
+        }.getOrElse { failure ->
+            runCatching { entry.finish(JoinFrame.Refused) }.exceptionOrNull()?.let(failure::addSuppressed)
+            throw failure
+        }
+        entry.finish(JoinFrame.Admitted)
+        entry.event("join.admitted")
         return peer
     }
 
     suspend fun cancel(pendingId: PendingJoinId, approverId: TransportPeerId): Boolean {
         val entry = pending[pendingId]?.takeIf { it.approver.nodeId == approverId } ?: return false
         if (!pending.remove(pendingId, entry)) return false
-        finish(entry, JoinFrame.Refused)
-        event("join.cancelled", entry)
+        entry.finish(JoinFrame.Refused)
+        entry.event("join.cancelled")
         return true
     }
 
@@ -119,26 +190,28 @@ class PendingJoins(
         return granted
     }
 
-    private fun freshRequest(link: String): JoinRequest {
-        val parsed = JoinRequestCodec.parse(link) as? ParsedJoin.Valid ?: refuse(JoinRefusalCode.NOT_A_JOIN_CODE)
-        when (JoinPolicy.check(parsed.request, nowMs() / MS_PER_SEC)) {
-            JoinFreshness.FRESH -> Unit
-            JoinFreshness.EXPIRED -> refuse(JoinRefusalCode.EXPIRED)
-            JoinFreshness.FROM_THE_FUTURE -> refuse(JoinRefusalCode.CLOCK_WRONG)
-        }
-        return parsed.request
-    }
-
-    /** Takes the QR's nonce (once only) and a pending slot, or refuses. */
-    private fun reserve(request: JoinRequest, approver: Approver) {
+    /** Atomically takes the QR nonce and global/approver capacity before any dial or welcome can suspend. */
+    private fun reserve(request: JoinRequest, approver: Approver): Long = synchronized(reservationLock) {
         val now = nowMs()
         usedNonces.entries.removeIf { it.value <= now }
-        if (pending.size >= MAX_PENDING || pending.values.count { it.approver.nodeId == approver.nodeId } >= MAX_PER_APPROVER) {
-            refuse(JoinRefusalCode.BUSY)
-        }
+        val approverCount = pending.values.count { it.approver.nodeId == approver.nodeId } +
+            (reservedByApprover[approver.nodeId] ?: 0)
+        if (pending.size + reserved >= MAX_PENDING || approverCount >= MAX_PER_APPROVER) refuse(JoinRefusalCode.BUSY)
         if (usedNonces.size >= MAX_REMEMBERED_NONCES) refuse(JoinRefusalCode.BUSY)
         val forgetAt = now + (JoinPolicy.QR_TTL_SEC + 2 * JoinPolicy.CLOCK_SKEW_SEC) * MS_PER_SEC
         if (usedNonces.putIfAbsent(request.nonce.text, forgetAt) != null) refuse(JoinRefusalCode.REPLAYED)
+        reserved += 1
+        reservedByApprover[approver.nodeId] = (reservedByApprover[approver.nodeId] ?: 0) + 1
+        now + JoinPolicy.PENDING_TTL_SEC * MS_PER_SEC
+    }
+
+    /** A successful welcome transfers its slot to pending. Failure or cancellation simply frees it. */
+    private fun finishReservation(approver: Approver, welcomed: Pending?) = synchronized(reservationLock) {
+        check(reserved > 0) { "join reservation released twice" }
+        reserved -= 1
+        val remaining = checkNotNull(reservedByApprover[approver.nodeId]) - 1
+        if (remaining == 0) reservedByApprover.remove(approver.nodeId) else reservedByApprover[approver.nodeId] = remaining
+        if (welcomed != null) pending[welcomed.id] = welcomed
     }
 
     private suspend fun dial(request: JoinRequest): JoinChannel {
@@ -149,60 +222,53 @@ class PendingJoins(
         }
         // The QUIC handshake proved who answered: only the browser named in the QR may be welcomed.
         if (channel.remote != request.browser) {
-            channel.close()
+            withContext(NonCancellable) { channel.close() }
             refuse(JoinRefusalCode.UNREACHABLE)
         }
         return channel
     }
 
-
     /** Ends [entry] when the browser hangs up or reports a mismatch, or when its time is up. */
-    private suspend fun watch(entry: Pending) {
-        val ended = withTimeoutOrNull(JoinPolicy.PENDING_TTL_SEC.seconds) {
+    private suspend fun watch(entry: Pending, onTerminal: suspend () -> Unit) {
+        val ended = withTimeoutOrNull((entry.deadlineMs - nowMs()).coerceAtLeast(0L)) {
             while (true) {
                 val frame = entry.channel.receive()
                 if (frame == null || JoinFrame.decode(frame) == JoinFrame.Mismatch) break
             }
         }
-        if (!pending.remove(entry.id, entry)) return
         val reason = if (ended == null) JoinRefusalCode.EXPIRED else JoinRefusalCode.REFUSED_BY_BROWSER
-        if (ended == null) entry.channel.runCatching { send(JoinFrame.encode(JoinFrame.Refused)) }
-        ended(entry.id, reason)
-        event(if (ended == null) "join.expired" else "join.refused_by_browser", entry)
-        entry.channel.close()
-    }
-
-    private fun ended(id: PendingJoinId, reason: JoinRefusalCode) {
-        endedWith[id] = Ended(reason, nowMs() + REFUSAL_MEMORY_MS)
-    }
-
-    private fun take(pendingId: PendingJoinId, approverId: TransportPeerId): Pending {
-        val now = nowMs()
-        endedWith.entries.removeIf { it.value.forgetAtMs <= now }
-        val entry = pending[pendingId]?.takeIf { it.approver.nodeId == approverId }
-        if (entry == null || !pending.remove(pendingId, entry)) {
-            refuse(endedWith[pendingId]?.reason ?: JoinRefusalCode.NOT_FOUND)
+        synchronized(reservationLock) {
+            if (!pending.remove(entry.id, entry)) return
+            endedWith[entry.id] = Ended(reason, nowMs() + REFUSAL_MEMORY_MS)
         }
-        return entry
+        entry.event(if (ended == null) "join.expired" else "join.refused_by_browser")
+        try {
+            if (ended == null) entry.channel.sendTerminal(JoinFrame.Refused) else entry.channel.close()
+        } finally {
+            onTerminal()
+        }
     }
 
-    private suspend fun finish(entry: Pending, frame: JoinFrame) {
-        entry.watcher?.cancel()
-        runCatching { entry.channel.send(JoinFrame.encode(frame)) }
-        entry.channel.close()
+    private suspend fun take(pendingId: PendingJoinId, approverId: TransportPeerId): Pending {
+        // A delayed watcher cannot extend a sign-in. Publish the refusal atomically with
+        // removal so a retry sees EXPIRED even while the first refusal is still being sent.
+        val expired = synchronized(reservationLock) {
+            val now = nowMs()
+            endedWith.entries.removeIf { it.value.forgetAtMs <= now }
+            val entry = pending[pendingId]?.takeIf { it.approver.nodeId == approverId }
+            if (entry == null || !pending.remove(pendingId, entry)) {
+                refuse(endedWith[pendingId]?.reason ?: JoinRefusalCode.NOT_FOUND)
+            }
+            if (now < entry.deadlineMs) return entry
+            endedWith[pendingId] = Ended(JoinRefusalCode.EXPIRED, now + REFUSAL_MEMORY_MS)
+            entry
+        }
+        expired.event("join.expired")
+        expired.finish(JoinFrame.Refused)
+        refuse(JoinRefusalCode.EXPIRED)
     }
 
     private fun randomBytes(): ByteArray = ByteArray(JoinRandom.BYTES).also(random::nextBytes)
-
-    private fun randomId(): PendingJoinId = PendingJoinId(checkNotNull(JoinRandom.encode(randomBytes())))
-
-    private fun event(name: String, entry: Pending) {
-        Telemetry.event(
-            "IrohJoin", name,
-            "browser" attr entry.request.browser.hex,
-            "approver" attr entry.approver.nodeId.value,
-        )
-    }
 
     companion object {
         const val MAX_PENDING = 8
@@ -211,6 +277,26 @@ class PendingJoins(
         private const val MS_PER_SEC = 1_000L
         private const val REFUSAL_MEMORY_MS = 60_000L
     }
+}
+
+private const val TERMINAL_SEND_MS = 2_000L
+
+private fun freshRequest(link: String, nowSec: Long): JoinRequest {
+    val parsed = JoinRequestCodec.parse(link) as? ParsedJoin.Valid ?: refuse(JoinRefusalCode.NOT_A_JOIN_CODE)
+    return when (JoinPolicy.check(parsed.request, nowSec)) {
+        JoinFreshness.FRESH -> parsed.request
+        JoinFreshness.EXPIRED -> refuse(JoinRefusalCode.EXPIRED)
+        JoinFreshness.FROM_THE_FUTURE -> refuse(JoinRefusalCode.CLOCK_WRONG)
+    }
+}
+
+internal suspend fun JoinChannel.sendTerminal(frame: JoinFrame) = withContext(NonCancellable) {
+    try {
+        withTimeoutOrNull(TERMINAL_SEND_MS) { runCatching { send(JoinFrame.encode(frame)) } }
+    } finally {
+        close()
+    }
+    Unit
 }
 
 private fun refuse(code: JoinRefusalCode): Nothing = adminError(code.message)

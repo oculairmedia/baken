@@ -9,6 +9,7 @@ import com.letta.mobile.data.model.RequestId
 import com.letta.mobile.data.serialization.LettaJson
 import com.letta.mobile.data.transport.appserver.AppServerRequestIdFactory
 import com.letta.mobile.util.runCatchingCancellable
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -77,9 +79,15 @@ class NodeSession private constructor(
     private val link: NodeLink,
     private val router: NodeControlRouter,
     private val requestIds: () -> String,
-    /** What the node advertised when it accepted this session. */
-    val capabilities: NodeCapabilities,
+    answer: NodeFrame,
 ) {
+    /** What the node advertised when it accepted this session. */
+    val capabilities: NodeCapabilities = capabilitiesOf(answer)
+
+    /** Only a missing list permits the two legacy subagent read probes. */
+    internal val advertisedHostCapabilities: Set<String>? =
+        capabilities.host.takeIf { NodeCarrierWire.CAPABILITIES in answer.json }
+
     /** The node this session reached, as the carrier verified it. */
     val node: NodePeerIdentity get() = link.node
 
@@ -109,16 +117,17 @@ class NodeSession private constructor(
     /**
      * Calls the one-shot `admin_rpc` [method] with [params] on a call lane of its own and returns the
      * `admin_rpc_response` frame, success or not. Throws [NodeCarrierException] with [NodeCarrierFailure.Closed] if the
-     * lane ends without one.
+     * lane ends without one. A malformed or mismatched reply fails the call with [NodeCarrierFailure.Refused].
      *
      * For one-shot methods only. It finishes its send half at once, and the node treats a finished send half as the
      * cancel of a streamed method (one that sends `admin_rpc_stream` frames before its response, such as
      * `voice.speech`), so a streamed method called through this is cancelled and its frames are dropped.
      */
     suspend fun adminRpc(method: String, params: JsonObject?): NodeFrame {
-        val lane = link.openCall(adminRpcFrame(RequestId(requestIds()), method, params))
+        val requestId = RequestId(requestIds())
+        val lane = link.openCall(adminRpcFrame(requestId, method, params))
         lane.finishSending()
-        return lane.incoming.firstOrNull { it.type == NodeCarrierWire.ADMIN_RPC_RESPONSE }
+        return lane.incoming.firstOrNull { it.endsAdminCall(requestId, method) }
             ?: throw NodeCarrierException(NodeCarrierFailure.Closed(link.closure.value ?: NodeLinkClosure.LOST))
     }
 
@@ -128,6 +137,7 @@ class NodeSession private constructor(
      * when the lane ends without one. The send half stays open while collecting. A collection stopped before the final
      * response cancels the call on the node: it writes `admin_rpc_cancel` with the call's `request_id`, then finishes
      * the send half. Throws [NodeCarrierException] with [NodeCarrierFailure.Closed] if the link is already closed.
+     * A malformed or mismatched reply fails the call with [NodeCarrierFailure.Refused] before it is emitted.
      */
     fun adminRpcStream(method: String, params: JsonObject?): Flow<NodeFrame> = flow {
         val requestId = RequestId(requestIds())
@@ -136,15 +146,21 @@ class NodeSession private constructor(
         try {
             lane.incoming
                 .transformWhile { frame ->
+                    answered = frame.endsAdminCall(requestId, method)
                     emit(frame)
-                    answered = frame.type == NodeCarrierWire.ADMIN_RPC_RESPONSE
                     !answered
                 }
                 .collect { emit(it) }
         } finally {
             withContext(NonCancellable) {
-                if (!answered) runCatchingCancellable { lane.send(adminRpcCancelFrame(requestId)) }
-                runCatchingCancellable { lane.finishSending() }
+                try {
+                    // A stalled peer must not hold teardown open. The half-close also cancels a stream.
+                    if (!answered) runCatchingCancellable {
+                        withTimeoutOrNull(1.seconds) { lane.send(adminRpcCancelFrame(requestId)) }
+                    }
+                } finally {
+                    runCatchingCancellable { lane.finishSending() }
+                }
             }
         }
     }
@@ -182,7 +198,7 @@ class NodeSession private constructor(
         /**
          * Dials [request]'s address with [carrier], sends the `auth` frame and returns the accepted session. Its
          * routing runs in [scope] until the link closes. Throws [NodeCarrierException]: [NodeCarrierFailure.Unreachable]
-         * when the dial fails, [NodeCarrierFailure.AuthRejected] when the node refuses the credential, and
+         * when the dial fails, [NodeCarrierFailure.AuthRejected] for a refusal or malformed auth reply, and
          * [NodeCarrierFailure.Closed] when the node closes the link before answering (a rate limit may do either). On
          * every exit that does not return a session, cancellation included, the dialled link is closed first.
          */
@@ -196,12 +212,10 @@ class NodeSession private constructor(
             var session: NodeSession? = null
             try {
                 val router = NodeControlRouter.start(link, scope)
-                val answer = router.request(authFrame(RequestId(requestIds()), request))
-                if (answer.json[NodeCarrierWire.SUCCESS].booleanValue() != true) {
-                    val reason = answer.json[NodeCarrierWire.ERROR].stringValue() ?: "denied"
-                    throw NodeCarrierException(NodeCarrierFailure.AuthRejected(reason))
-                }
-                session = NodeSession(link, router, requestIds, capabilitiesOf(answer))
+                val requestId = RequestId(requestIds())
+                val answer = router.request(authFrame(requestId, request))
+                requireAcceptedAuth(answer, requestId)
+                session = NodeSession(link, router, requestIds, answer)
                 return session
             } finally {
                 // A refusal, a closure or the caller's cancellation: the link has no other owner, so close it here.
@@ -209,6 +223,31 @@ class NodeSession private constructor(
             }
         }
     }
+}
+
+/** Correlate before exposing any payload. A numeric id cannot stand in for a JSON string. */
+private fun NodeFrame.endsAdminCall(requestId: RequestId, method: String): Boolean {
+    val matches = json[NodeCarrierWire.REQUEST_ID] == JsonPrimitive(requestId.value)
+    val kind = json[NodeCarrierWire.TYPE]
+    if (matches && kind == JsonPrimitive("admin_rpc_stream")) return false
+    val success = json[NodeCarrierWire.SUCCESS]
+    val validStatus = success == JsonPrimitive(true) || success == JsonPrimitive(false)
+    if (matches && kind == JsonPrimitive(NodeCarrierWire.ADMIN_RPC_RESPONSE) && validStatus) return true
+    throw NodeCarrierException(NodeCarrierFailure.Refused(method, "malformed_admin_rpc_response"))
+}
+
+private fun requireAcceptedAuth(answer: NodeFrame, requestId: RequestId) {
+    // Compare the JSON values themselves. Text conversion would also accept numeric IDs or a quoted boolean.
+    val matches = answer.json[NodeCarrierWire.TYPE] == JsonPrimitive(NodeCarrierWire.AUTH_RESPONSE) &&
+        answer.json[NodeCarrierWire.REQUEST_ID] == JsonPrimitive(requestId.value)
+    val success = answer.json[NodeCarrierWire.SUCCESS]
+    if (matches && success == JsonPrimitive(true)) return
+    val reason = if (matches && success == JsonPrimitive(false)) {
+        (answer.json[NodeCarrierWire.ERROR] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "denied"
+    } else {
+        "malformed_auth_response"
+    }
+    throw NodeCarrierException(NodeCarrierFailure.AuthRejected(reason))
 }
 
 private fun authFrame(requestId: RequestId, request: NodeOpenRequest): NodeFrame = NodeFrame(

@@ -3,6 +3,9 @@ package com.letta.mobile.desktop.runtime
 import com.letta.mobile.data.runtime.LocalBackendDirectoryValidation
 import com.letta.mobile.data.storage.SecureSettingsStore
 import java.io.File
+import com.letta.mobile.data.desktop.lifecycle.DesktopNodeClaim
+import com.letta.mobile.data.desktop.lifecycle.DesktopNodeClaim.BUSY_MESSAGE
+import com.letta.mobile.data.desktop.lifecycle.DesktopNodeLaunch
 
 /**
  * Live override for [DesktopLocalRuntimeHost.backendDirectory] — the folder
@@ -33,9 +36,9 @@ internal object DesktopLocalBackendDirectorySettings {
     fun readStoredPath(store: SecureSettingsStore): String? =
         store.getString(KEY)?.trim()?.takeIf { it.isNotBlank() }
 
-    /** The directory that will actually be used — the stored override, or the default. */
+    fun defaultDirectory() = File(System.getProperty("user.home"), ".letta-mobile/local-backend")
     fun readEffectiveDirectory(store: SecureSettingsStore): File =
-        readStoredPath(store)?.let(::File) ?: DesktopLocalRuntimeHost.defaultBackendDirectory()
+        readStoredPath(store)?.let(::File) ?: defaultDirectory()
 
     /**
      * Applies the persisted setting (if any) to [DesktopLocalBackendDirectoryPreference]
@@ -44,20 +47,20 @@ internal object DesktopLocalBackendDirectorySettings {
      * path could start the local runtime.
      */
     fun applyStoredOverride(store: SecureSettingsStore) {
-        DesktopLocalBackendDirectoryPreference.override = readStoredPath(store)?.let(::File)
+        val path = readStoredPath(store)?.let(::File)
+        check(DesktopNodeClaim.acquire(path ?: defaultDirectory())) { BUSY_MESSAGE }
+        DesktopLocalBackendDirectoryPreference.override = path
     }
 
     /**
-     * Validates and persists [path], then updates the live override so the
-     * NEXT local runtime spawn picks it up. Does not itself restart the
-     * runtime — callers should follow up the way the local runtime provider
-     * settings card does (`chatController.retryConnection()` when the active
-     * backend is the local runtime).
+     * A live runtime switch must acquire the destination before changing either preference, and route its later
+     * launches to this window before the next launch can read it.
      */
     fun save(store: SecureSettingsStore, path: String): LocalBackendDirectoryValidation.Result {
         val trimmed = path.trim()
         val result = LocalBackendDirectoryValidation.validate(trimmed)
         if (result is LocalBackendDirectoryValidation.Result.Valid) {
+            if (!DesktopNodeLaunch.adopt(File(trimmed))) return LocalBackendDirectoryValidation.Result.Invalid(BUSY_MESSAGE)
             store.putString(KEY, trimmed)
             DesktopLocalBackendDirectoryPreference.override = File(trimmed)
         }
@@ -65,8 +68,10 @@ internal object DesktopLocalBackendDirectorySettings {
     }
 
     /** Clears the override, reverting to the default `~/.letta-mobile/local-backend`. */
-    fun resetToDefault(store: SecureSettingsStore) {
+    fun resetToDefault(store: SecureSettingsStore): LocalBackendDirectoryValidation.Result {
+        if (!DesktopNodeLaunch.adopt(defaultDirectory())) return LocalBackendDirectoryValidation.Result.Invalid(BUSY_MESSAGE)
         store.remove(KEY)
         DesktopLocalBackendDirectoryPreference.override = null
+        return LocalBackendDirectoryValidation.Result.Valid
     }
 }

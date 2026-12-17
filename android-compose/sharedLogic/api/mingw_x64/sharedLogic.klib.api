@@ -2486,6 +2486,7 @@ final enum class com.letta.mobile.data.pairing/PairingError : kotlin/Enum<com.le
     enum entry NOT_A_PAIRING_CODE // com.letta.mobile.data.pairing/PairingError.NOT_A_PAIRING_CODE|null[0]
     enum entry RATE_LIMITED // com.letta.mobile.data.pairing/PairingError.RATE_LIMITED|null[0]
     enum entry SAVE_FAILED // com.letta.mobile.data.pairing/PairingError.SAVE_FAILED|null[0]
+    enum entry SELECTION_MISMATCH // com.letta.mobile.data.pairing/PairingError.SELECTION_MISMATCH|null[0]
     enum entry UNSUPPORTED_VERSION // com.letta.mobile.data.pairing/PairingError.UNSUPPORTED_VERSION|null[0]
 
     final val entries // com.letta.mobile.data.pairing/PairingError.entries|#static{}entries[0]
@@ -6222,6 +6223,10 @@ abstract fun interface com.letta.mobile.data.pairing.join/JoinDialer { // com.le
     abstract suspend fun dial(com.letta.mobile.data.pairing.join/JoinNodeId): com.letta.mobile.data.pairing.join/JoinChannel // com.letta.mobile.data.pairing.join/JoinDialer.dial|dial(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
 }
 
+abstract fun interface com.letta.mobile.data.pairing.nearby.join/NearbyRequesterDialer { // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterDialer|null[0]
+    abstract suspend fun dial(com.letta.mobile.data.pairing.join/JoinNodeId): com.letta.mobile.data.pairing.join/JoinChannel // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterDialer.dial|dial(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+}
+
 abstract fun interface com.letta.mobile.data.pairing/PairedHostStore { // com.letta.mobile.data.pairing/PairedHostStore|null[0]
     abstract suspend fun saveAndActivate(com.letta.mobile.data.pairing/PairedHost) // com.letta.mobile.data.pairing/PairedHostStore.saveAndActivate|saveAndActivate(com.letta.mobile.data.pairing.PairedHost){}[0]
 }
@@ -7549,6 +7554,8 @@ abstract interface com.letta.mobile.data.pairing.composition/PairingNetwork { //
 abstract interface com.letta.mobile.data.pairing.composition/PairingPorts { // com.letta.mobile.data.pairing.composition/PairingPorts|null[0]
     abstract val adminRpc // com.letta.mobile.data.pairing.composition/PairingPorts.adminRpc|{}adminRpc[0]
         abstract fun <get-adminRpc>(): com.letta.mobile.data.repository.modelcontrol/AdminRpcInvoker? // com.letta.mobile.data.pairing.composition/PairingPorts.adminRpc.<get-adminRpc>|<get-adminRpc>(){}[0]
+    abstract val confirmedHosts // com.letta.mobile.data.pairing.composition/PairingPorts.confirmedHosts|{}confirmedHosts[0]
+        abstract fun <get-confirmedHosts>(): com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession // com.letta.mobile.data.pairing.composition/PairingPorts.confirmedHosts.<get-confirmedHosts>|<get-confirmedHosts>(){}[0]
     abstract val deviceName // com.letta.mobile.data.pairing.composition/PairingPorts.deviceName|{}deviceName[0]
         abstract fun <get-deviceName>(): kotlin/String // com.letta.mobile.data.pairing.composition/PairingPorts.deviceName.<get-deviceName>|<get-deviceName>(){}[0]
     abstract val hostStore // com.letta.mobile.data.pairing.composition/PairingPorts.hostStore|{}hostStore[0]
@@ -7557,9 +7564,12 @@ abstract interface com.letta.mobile.data.pairing.composition/PairingPorts { // c
         abstract fun <get-network>(): com.letta.mobile.data.pairing.composition/PairingNetwork // com.letta.mobile.data.pairing.composition/PairingPorts.network.<get-network>|<get-network>(){}[0]
     abstract val qrEncoder // com.letta.mobile.data.pairing.composition/PairingPorts.qrEncoder|{}qrEncoder[0]
         abstract fun <get-qrEncoder>(): com.letta.mobile.data.pairing/QrEncoder // com.letta.mobile.data.pairing.composition/PairingPorts.qrEncoder.<get-qrEncoder>|<get-qrEncoder>(){}[0]
+    open val nearbyHostDiscovery // com.letta.mobile.data.pairing.composition/PairingPorts.nearbyHostDiscovery|{}nearbyHostDiscovery[0]
+        open fun <get-nearbyHostDiscovery>(): com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryPort? // com.letta.mobile.data.pairing.composition/PairingPorts.nearbyHostDiscovery.<get-nearbyHostDiscovery>|<get-nearbyHostDiscovery>(){}[0]
 
     abstract fun nowMs(): kotlin/Long // com.letta.mobile.data.pairing.composition/PairingPorts.nowMs|nowMs(){}[0]
     abstract suspend fun loadIdentityKey(): kotlin/ByteArray // com.letta.mobile.data.pairing.composition/PairingPorts.loadIdentityKey|loadIdentityKey(){}[0]
+    open fun requesterFor(com.letta.mobile.data.pairing.nearby/NearbyHost): com.letta.mobile.data.pairing.nearby.join/NearbyRequester? // com.letta.mobile.data.pairing.composition/PairingPorts.requesterFor|requesterFor(com.letta.mobile.data.pairing.nearby.NearbyHost){}[0]
 }
 
 abstract interface com.letta.mobile.data.pairing.join/JoinChannel { // com.letta.mobile.data.pairing.join/JoinChannel|null[0]
@@ -7577,6 +7587,15 @@ abstract interface com.letta.mobile.data.pairing.join/JoinListener { // com.lett
 
     abstract suspend fun accept(): com.letta.mobile.data.pairing.join/JoinChannel // com.letta.mobile.data.pairing.join/JoinListener.accept|accept(){}[0]
     abstract suspend fun close() // com.letta.mobile.data.pairing.join/JoinListener.close|close(){}[0]
+}
+
+abstract interface com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryPort { // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryPort|null[0]
+    abstract suspend fun startSearch(kotlin/Int): com.letta.mobile.data.pairing.nearby/NearbyHostDiscoverySubscription // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryPort.startSearch|startSearch(kotlin.Int){}[0]
+}
+
+abstract interface com.letta.mobile.data.pairing.nearby/NearbyHostDiscoverySubscription { // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoverySubscription|null[0]
+    abstract suspend fun close() // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoverySubscription.close|close(){}[0]
+    abstract suspend fun next(): com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent? // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoverySubscription.next|next(){}[0]
 }
 
 abstract interface com.letta.mobile.data.pairing/BackendConfigSink { // com.letta.mobile.data.pairing/BackendConfigSink|null[0]
@@ -16227,6 +16246,273 @@ sealed interface com.letta.mobile.data.pairing.join/ParsedJoin { // com.letta.mo
         final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join/ParsedJoin.Valid.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join/ParsedJoin.Valid.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/ParsedJoin.Valid.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState { // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState|null[0]
+    final class Comparing : com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState { // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Comparing|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim) // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Comparing.<init>|<init>(com.letta.mobile.data.pairing.nearby.join.NearbyApprovalClaim){}[0]
+
+        final val claim // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Comparing.claim|{}claim[0]
+            final fun <get-claim>(): com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Comparing.claim.<get-claim>|<get-claim>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Comparing.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim = ...): com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Comparing // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Comparing.copy|copy(com.letta.mobile.data.pairing.nearby.join.NearbyApprovalClaim){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Comparing.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Comparing.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Comparing.toString|toString(){}[0]
+    }
+
+    final class Confirmed : com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState { // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Confirmed|null[0]
+        constructor <init>(kotlin/String) // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Confirmed.<init>|<init>(kotlin.String){}[0]
+
+        final val name // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Confirmed.name|{}name[0]
+            final fun <get-name>(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Confirmed.name.<get-name>|<get-name>(){}[0]
+
+        final fun component1(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Confirmed.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Confirmed // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Confirmed.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Confirmed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Confirmed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Confirmed.toString|toString(){}[0]
+    }
+
+    final class Error : com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState { // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Error|null[0]
+        constructor <init>(kotlin/String) // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Error.<init>|<init>(kotlin.String){}[0]
+
+        final val message // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Error.message|{}message[0]
+            final fun <get-message>(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Error.message.<get-message>|<get-message>(){}[0]
+
+        final fun component1(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Error.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Error // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Error.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Error.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Error.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Error.toString|toString(){}[0]
+    }
+
+    final class Rejected : com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState { // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Rejected|null[0]
+        constructor <init>(kotlin/String) // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Rejected.<init>|<init>(kotlin.String){}[0]
+
+        final val name // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Rejected.name|{}name[0]
+            final fun <get-name>(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Rejected.name.<get-name>|<get-name>(){}[0]
+
+        final fun component1(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Rejected.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Rejected // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Rejected.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Rejected.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Rejected.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Rejected.toString|toString(){}[0]
+    }
+
+    final class Requests : com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState { // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Requests|null[0]
+        constructor <init>(kotlin.collections/List<com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest>) // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Requests.<init>|<init>(kotlin.collections.List<com.letta.mobile.data.pairing.nearby.join.NearbyApprovalRequest>){}[0]
+
+        final val requests // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Requests.requests|{}requests[0]
+            final fun <get-requests>(): kotlin.collections/List<com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest> // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Requests.requests.<get-requests>|<get-requests>(){}[0]
+
+        final fun component1(): kotlin.collections/List<com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest> // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Requests.component1|component1(){}[0]
+        final fun copy(kotlin.collections/List<com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest> = ...): com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Requests // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Requests.copy|copy(kotlin.collections.List<com.letta.mobile.data.pairing.nearby.join.NearbyApprovalRequest>){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Requests.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Requests.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Requests.toString|toString(){}[0]
+    }
+
+    final object Idle : com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState { // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Idle|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Idle.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Idle.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Idle.toString|toString(){}[0]
+    }
+
+    final object Loading : com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState { // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Loading|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Loading.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Loading.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState.Loading.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState { // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState|null[0]
+    final enum class Failure : kotlin/Enum<com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure> { // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure|null[0]
+        enum entry ACK // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure.ACK|null[0]
+        enum entry DIAL // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure.DIAL|null[0]
+        enum entry EXPIRED // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure.EXPIRED|null[0]
+        enum entry IDENTITY // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure.IDENTITY|null[0]
+        enum entry PROTOCOL // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure.PROTOCOL|null[0]
+        enum entry SAVE // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure.SAVE|null[0]
+
+        final val entries // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure> // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure.entries.<get-entries>|<get-entries>#static(){}[0]
+
+        final fun valueOf(kotlin/String): com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure> // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure.values|values#static(){}[0]
+    }
+
+    final class Admitted : com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState { // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Admitted|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinNodeId) // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Admitted.<init>|<init>(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+
+        final val host // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Admitted.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Admitted.host.<get-host>|<get-host>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Admitted.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinNodeId = ...): com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Admitted // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Admitted.copy|copy(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Admitted.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Admitted.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Admitted.toString|toString(){}[0]
+    }
+
+    final class Cancelled : com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState { // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Cancelled|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinNodeId) // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Cancelled.<init>|<init>(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+
+        final val host // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Cancelled.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Cancelled.host.<get-host>|<get-host>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Cancelled.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinNodeId = ...): com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Cancelled // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Cancelled.copy|copy(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Cancelled.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Cancelled.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Cancelled.toString|toString(){}[0]
+    }
+
+    final class Comparing : com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState { // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Comparing|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinNodeId, com.letta.mobile.data.pairing.join/ComparisonCode) // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Comparing.<init>|<init>(com.letta.mobile.data.pairing.join.JoinNodeId;com.letta.mobile.data.pairing.join.ComparisonCode){}[0]
+
+        final val code // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Comparing.code|{}code[0]
+            final fun <get-code>(): com.letta.mobile.data.pairing.join/ComparisonCode // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Comparing.code.<get-code>|<get-code>(){}[0]
+        final val host // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Comparing.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Comparing.host.<get-host>|<get-host>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Comparing.component1|component1(){}[0]
+        final fun component2(): com.letta.mobile.data.pairing.join/ComparisonCode // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Comparing.component2|component2(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinNodeId = ..., com.letta.mobile.data.pairing.join/ComparisonCode = ...): com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Comparing // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Comparing.copy|copy(com.letta.mobile.data.pairing.join.JoinNodeId;com.letta.mobile.data.pairing.join.ComparisonCode){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Comparing.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Comparing.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Comparing.toString|toString(){}[0]
+    }
+
+    final class Failed : com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState { // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failed|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinNodeId, com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure) // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failed.<init>|<init>(com.letta.mobile.data.pairing.join.JoinNodeId;com.letta.mobile.data.pairing.nearby.join.NearbyRequesterState.Failure){}[0]
+
+        final val host // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failed.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failed.host.<get-host>|<get-host>(){}[0]
+        final val reason // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failed.reason|{}reason[0]
+            final fun <get-reason>(): com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failed.reason.<get-reason>|<get-reason>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failed.component1|component1(){}[0]
+        final fun component2(): com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failed.component2|component2(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinNodeId = ..., com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failure = ...): com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failed // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failed.copy|copy(com.letta.mobile.data.pairing.join.JoinNodeId;com.letta.mobile.data.pairing.nearby.join.NearbyRequesterState.Failure){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Failed.toString|toString(){}[0]
+    }
+
+    final class Refused : com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState { // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Refused|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinNodeId) // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Refused.<init>|<init>(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+
+        final val host // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Refused.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Refused.host.<get-host>|<get-host>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Refused.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinNodeId = ...): com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Refused // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Refused.copy|copy(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Refused.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Refused.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Refused.toString|toString(){}[0]
+    }
+
+    final class Requesting : com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState { // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Requesting|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinNodeId) // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Requesting.<init>|<init>(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+
+        final val host // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Requesting.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Requesting.host.<get-host>|<get-host>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Requesting.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinNodeId = ...): com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Requesting // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Requesting.copy|copy(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Requesting.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Requesting.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Requesting.toString|toString(){}[0]
+    }
+
+    final class WaitingForApproval : com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState { // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.WaitingForApproval|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.join/JoinNodeId) // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.WaitingForApproval.<init>|<init>(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+
+        final val host // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.WaitingForApproval.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.WaitingForApproval.host.<get-host>|<get-host>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.WaitingForApproval.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.join/JoinNodeId = ...): com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.WaitingForApproval // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.WaitingForApproval.copy|copy(com.letta.mobile.data.pairing.join.JoinNodeId){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.WaitingForApproval.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.WaitingForApproval.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.WaitingForApproval.toString|toString(){}[0]
+    }
+
+    final object Idle : com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState { // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Idle|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Idle.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Idle.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState.Idle.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent { // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent|null[0]
+    final class Discovered : com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent { // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Discovered|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.nearby/NearbyHost) // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Discovered.<init>|<init>(com.letta.mobile.data.pairing.nearby.NearbyHost){}[0]
+
+        final val host // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Discovered.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.nearby/NearbyHost // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Discovered.host.<get-host>|<get-host>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.nearby/NearbyHost // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Discovered.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.nearby/NearbyHost = ...): com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Discovered // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Discovered.copy|copy(com.letta.mobile.data.pairing.nearby.NearbyHost){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Discovered.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Discovered.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Discovered.toString|toString(){}[0]
+    }
+
+    final class Expired : com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent { // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Expired|null[0]
+        constructor <init>(com.letta.mobile.data.transport.identity/TransportPeerId) // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Expired.<init>|<init>(com.letta.mobile.data.transport.identity.TransportPeerId){}[0]
+
+        final val peer // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Expired.peer|{}peer[0]
+            final fun <get-peer>(): com.letta.mobile.data.transport.identity/TransportPeerId // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Expired.peer.<get-peer>|<get-peer>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.transport.identity/TransportPeerId // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Expired.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.transport.identity/TransportPeerId = ...): com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Expired // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Expired.copy|copy(com.letta.mobile.data.transport.identity.TransportPeerId){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Expired.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Expired.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryEvent.Expired.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState { // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState|null[0]
+    final class Searching : com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState { // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Searching|null[0]
+        constructor <init>(kotlin.collections/List<com.letta.mobile.data.pairing.nearby/NearbyHost>) // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Searching.<init>|<init>(kotlin.collections.List<com.letta.mobile.data.pairing.nearby.NearbyHost>){}[0]
+
+        final val hosts // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Searching.hosts|{}hosts[0]
+            final fun <get-hosts>(): kotlin.collections/List<com.letta.mobile.data.pairing.nearby/NearbyHost> // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Searching.hosts.<get-hosts>|<get-hosts>(){}[0]
+
+        final fun component1(): kotlin.collections/List<com.letta.mobile.data.pairing.nearby/NearbyHost> // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Searching.component1|component1(){}[0]
+        final fun copy(kotlin.collections/List<com.letta.mobile.data.pairing.nearby/NearbyHost> = ...): com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Searching // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Searching.copy|copy(kotlin.collections.List<com.letta.mobile.data.pairing.nearby.NearbyHost>){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Searching.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Searching.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Searching.toString|toString(){}[0]
+    }
+
+    final class Selected : com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState { // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Selected|null[0]
+        constructor <init>(com.letta.mobile.data.pairing.nearby/NearbyHost) // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Selected.<init>|<init>(com.letta.mobile.data.pairing.nearby.NearbyHost){}[0]
+
+        final val host // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Selected.host|{}host[0]
+            final fun <get-host>(): com.letta.mobile.data.pairing.nearby/NearbyHost // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Selected.host.<get-host>|<get-host>(){}[0]
+
+        final fun component1(): com.letta.mobile.data.pairing.nearby/NearbyHost // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Selected.component1|component1(){}[0]
+        final fun copy(com.letta.mobile.data.pairing.nearby/NearbyHost = ...): com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Selected // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Selected.copy|copy(com.letta.mobile.data.pairing.nearby.NearbyHost){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Selected.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Selected.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Selected.toString|toString(){}[0]
+    }
+
+    final object Idle : com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState { // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Idle|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Idle.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Idle.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Idle.toString|toString(){}[0]
+    }
+
+    final object Unavailable : com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState { // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Unavailable|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Unavailable.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Unavailable.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState.Unavailable.toString|toString(){}[0]
     }
 }
 
@@ -44366,6 +44652,10 @@ final class com.letta.mobile.data.controller.node/RemoteNodeHandle { // com.lett
     final suspend fun sync(com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, kotlin/Boolean = ..., kotlin/Boolean = ...): com.letta.mobile.data.transport.appserver/AppServerInboundFrame.SyncResponse // com.letta.mobile.data.controller.node/RemoteNodeHandle.sync|sync(com.letta.mobile.data.transport.appserver.AppServerRuntimeScope;kotlin.Boolean;kotlin.Boolean){}[0]
 }
 
+final class com.letta.mobile.data.controller.reconnect/AppServerAuthenticationException : kotlin/IllegalStateException { // com.letta.mobile.data.controller.reconnect/AppServerAuthenticationException|null[0]
+    constructor <init>(kotlin/String, kotlin/Throwable? = ...) // com.letta.mobile.data.controller.reconnect/AppServerAuthenticationException.<init>|<init>(kotlin.String;kotlin.Throwable?){}[0]
+}
+
 final class com.letta.mobile.data.controller.reconnect/AppServerClientGeneration { // com.letta.mobile.data.controller.reconnect/AppServerClientGeneration|null[0]
     constructor <init>(com.letta.mobile.data.transport.appserver/AppServerClient, kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.transport.appserver/AppServerConnectionState>, kotlin/Function1<kotlin/String?, kotlin/Unit>) // com.letta.mobile.data.controller.reconnect/AppServerClientGeneration.<init>|<init>(com.letta.mobile.data.transport.appserver.AppServerClient;kotlinx.coroutines.flow.StateFlow<com.letta.mobile.data.transport.appserver.AppServerConnectionState>;kotlin.Function1<kotlin.String?,kotlin.Unit>){}[0]
 
@@ -59236,7 +59526,9 @@ final class com.letta.mobile.data.pairing.composition/PairingComposition { // co
     final fun inviteSession(com.letta.mobile.data.repository.modelcontrol/AdminRpcInvoker, kotlinx.coroutines/CoroutineScope): com.letta.mobile.data.pairing/PairInviteSession // com.letta.mobile.data.pairing.composition/PairingComposition.inviteSession|inviteSession(com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker;kotlinx.coroutines.CoroutineScope){}[0]
     final fun joinApproval(com.letta.mobile.data.repository.modelcontrol/AdminRpcInvoker): com.letta.mobile.data.pairing.join.machine/JoinApproval // com.letta.mobile.data.pairing.composition/PairingComposition.joinApproval|joinApproval(com.letta.mobile.data.repository.modelcontrol.AdminRpcInvoker){}[0]
     final fun joinFlow(): com.letta.mobile.data.pairing/PairingFlow // com.letta.mobile.data.pairing.composition/PairingComposition.joinFlow|joinFlow(){}[0]
+    final fun nearbyHostDiscovery(): com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery // com.letta.mobile.data.pairing.composition/PairingComposition.nearbyHostDiscovery|nearbyHostDiscovery(){}[0]
     final fun nowMs(): kotlin/Long // com.letta.mobile.data.pairing.composition/PairingComposition.nowMs|nowMs(){}[0]
+    final suspend fun browserListener(kotlin.coroutines/SuspendFunction0<com.letta.mobile.data.pairing.join/JoinListener>, kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.pairing/PairedHost, kotlin/Function0<kotlin/Unit>>): com.letta.mobile.data.pairing.join/JoinListener // com.letta.mobile.data.pairing.composition/PairingComposition.browserListener|browserListener(kotlin.coroutines.SuspendFunction0<com.letta.mobile.data.pairing.join.JoinListener>;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.pairing.PairedHost,kotlin.Function0<kotlin.Unit>>){}[0]
     final suspend fun selfNodeId(): kotlin/String? // com.letta.mobile.data.pairing.composition/PairingComposition.selfNodeId|selfNodeId(){}[0]
 }
 
@@ -59250,6 +59542,22 @@ final class com.letta.mobile.data.pairing.composition/RelayPairingNetwork : com.
         final const val DEFAULT_TIMEOUT_MS // com.letta.mobile.data.pairing.composition/RelayPairingNetwork.Companion.DEFAULT_TIMEOUT_MS|{}DEFAULT_TIMEOUT_MS[0]
             final fun <get-DEFAULT_TIMEOUT_MS>(): kotlin/Long // com.letta.mobile.data.pairing.composition/RelayPairingNetwork.Companion.DEFAULT_TIMEOUT_MS.<get-DEFAULT_TIMEOUT_MS>|<get-DEFAULT_TIMEOUT_MS>(){}[0]
     }
+}
+
+final class com.letta.mobile.data.pairing.confirmed/ConfirmedHost { // com.letta.mobile.data.pairing.confirmed/ConfirmedHost|null[0]
+    final val dialAddress // com.letta.mobile.data.pairing.confirmed/ConfirmedHost.dialAddress|{}dialAddress[0]
+        final fun <get-dialAddress>(): kotlin/String // com.letta.mobile.data.pairing.confirmed/ConfirmedHost.dialAddress.<get-dialAddress>|<get-dialAddress>(){}[0]
+    final val nodeId // com.letta.mobile.data.pairing.confirmed/ConfirmedHost.nodeId|{}nodeId[0]
+        final fun <get-nodeId>(): com.letta.mobile.data.transport.identity/TransportPeerId // com.letta.mobile.data.pairing.confirmed/ConfirmedHost.nodeId.<get-nodeId>|<get-nodeId>(){}[0]
+}
+
+final class com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession { // com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession|null[0]
+    constructor <init>() // com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession.<init>|<init>(){}[0]
+
+    final fun clear() // com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession.clear|clear(){}[0]
+    final fun forget(com.letta.mobile.data.transport.identity/TransportPeerId) // com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession.forget|forget(com.letta.mobile.data.transport.identity.TransportPeerId){}[0]
+    final fun isCurrent(com.letta.mobile.data.transport.identity/TransportPeerId, com.letta.mobile.data.pairing.confirmed/ConfirmedHost, com.letta.mobile.data.pairing.confirmed/ConfirmedHost): kotlin/Boolean // com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession.isCurrent|isCurrent(com.letta.mobile.data.transport.identity.TransportPeerId;com.letta.mobile.data.pairing.confirmed.ConfirmedHost;com.letta.mobile.data.pairing.confirmed.ConfirmedHost){}[0]
+    final fun observe(com.letta.mobile.data.transport.identity/TransportPeerId): kotlinx.coroutines.flow/Flow<kotlin.collections/Map<com.letta.mobile.data.transport.identity/TransportPeerId, com.letta.mobile.data.pairing.confirmed/ConfirmedHost>> // com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession.observe|observe(com.letta.mobile.data.transport.identity.TransportPeerId){}[0]
 }
 
 final class com.letta.mobile.data.pairing.join.machine/BrowserJoin { // com.letta.mobile.data.pairing.join.machine/BrowserJoin|null[0]
@@ -59306,6 +59614,116 @@ final class com.letta.mobile.data.pairing.join/JoinRequest { // com.letta.mobile
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.join/JoinRequest.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.join/JoinRequest.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/JoinRequest.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.pairing.nearby.join/NearbyApproval { // com.letta.mobile.data.pairing.nearby.join/NearbyApproval|null[0]
+    constructor <init>(kotlin.coroutines/SuspendFunction2<kotlin/String, kotlinx.serialization.json/JsonObject, kotlinx.serialization.json/JsonElement?>) // com.letta.mobile.data.pairing.nearby.join/NearbyApproval.<init>|<init>(kotlin.coroutines.SuspendFunction2<kotlin.String,kotlinx.serialization.json.JsonObject,kotlinx.serialization.json.JsonElement?>){}[0]
+
+    final val state // com.letta.mobile.data.pairing.nearby.join/NearbyApproval.state|{}state[0]
+        final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.pairing.nearby.join/NearbyApprovalState> // com.letta.mobile.data.pairing.nearby.join/NearbyApproval.state.<get-state>|<get-state>(){}[0]
+
+    final fun dismiss() // com.letta.mobile.data.pairing.nearby.join/NearbyApproval.dismiss|dismiss(){}[0]
+    final suspend fun approve() // com.letta.mobile.data.pairing.nearby.join/NearbyApproval.approve|approve(){}[0]
+    final suspend fun claim(com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId) // com.letta.mobile.data.pairing.nearby.join/NearbyApproval.claim|claim(com.letta.mobile.data.pairing.nearby.join.NearbyApprovalId){}[0]
+    final suspend fun load() // com.letta.mobile.data.pairing.nearby.join/NearbyApproval.load|load(){}[0]
+    final suspend fun reject() // com.letta.mobile.data.pairing.nearby.join/NearbyApproval.reject|reject(){}[0]
+}
+
+final class com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim { // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim|null[0]
+    constructor <init>(com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId, com.letta.mobile.data.pairing.join/JoinNodeId, kotlin/String, com.letta.mobile.data.pairing.join/JoinAccess, com.letta.mobile.data.pairing.join/ComparisonCode, com.letta.mobile.data.pairing.join/HostNonce) // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.<init>|<init>(com.letta.mobile.data.pairing.nearby.join.NearbyApprovalId;com.letta.mobile.data.pairing.join.JoinNodeId;kotlin.String;com.letta.mobile.data.pairing.join.JoinAccess;com.letta.mobile.data.pairing.join.ComparisonCode;com.letta.mobile.data.pairing.join.HostNonce){}[0]
+
+    final val access // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.access|{}access[0]
+        final fun <get-access>(): com.letta.mobile.data.pairing.join/JoinAccess // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.access.<get-access>|<get-access>(){}[0]
+    final val comparisonCode // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.comparisonCode|{}comparisonCode[0]
+        final fun <get-comparisonCode>(): com.letta.mobile.data.pairing.join/ComparisonCode // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.comparisonCode.<get-comparisonCode>|<get-comparisonCode>(){}[0]
+    final val hostNonce // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.hostNonce|{}hostNonce[0]
+        final fun <get-hostNonce>(): com.letta.mobile.data.pairing.join/HostNonce // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.hostNonce.<get-hostNonce>|<get-hostNonce>(){}[0]
+    final val id // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.id|{}id[0]
+        final fun <get-id>(): com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.id.<get-id>|<get-id>(){}[0]
+    final val name // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.name|{}name[0]
+        final fun <get-name>(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.name.<get-name>|<get-name>(){}[0]
+    final val requester // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.requester|{}requester[0]
+        final fun <get-requester>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.requester.<get-requester>|<get-requester>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.component1|component1(){}[0]
+    final fun component2(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.component3|component3(){}[0]
+    final fun component4(): com.letta.mobile.data.pairing.join/JoinAccess // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.component4|component4(){}[0]
+    final fun component5(): com.letta.mobile.data.pairing.join/ComparisonCode // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.component5|component5(){}[0]
+    final fun component6(): com.letta.mobile.data.pairing.join/HostNonce // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.component6|component6(){}[0]
+    final fun copy(com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId = ..., com.letta.mobile.data.pairing.join/JoinNodeId = ..., kotlin/String = ..., com.letta.mobile.data.pairing.join/JoinAccess = ..., com.letta.mobile.data.pairing.join/ComparisonCode = ..., com.letta.mobile.data.pairing.join/HostNonce = ...): com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.copy|copy(com.letta.mobile.data.pairing.nearby.join.NearbyApprovalId;com.letta.mobile.data.pairing.join.JoinNodeId;kotlin.String;com.letta.mobile.data.pairing.join.JoinAccess;com.letta.mobile.data.pairing.join.ComparisonCode;com.letta.mobile.data.pairing.join.HostNonce){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalClaim.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest { // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest|null[0]
+    constructor <init>(com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId, com.letta.mobile.data.pairing.join/JoinNodeId, kotlin/String, com.letta.mobile.data.pairing.join/JoinAccess) // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.<init>|<init>(com.letta.mobile.data.pairing.nearby.join.NearbyApprovalId;com.letta.mobile.data.pairing.join.JoinNodeId;kotlin.String;com.letta.mobile.data.pairing.join.JoinAccess){}[0]
+
+    final val access // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.access|{}access[0]
+        final fun <get-access>(): com.letta.mobile.data.pairing.join/JoinAccess // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.access.<get-access>|<get-access>(){}[0]
+    final val id // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.id|{}id[0]
+        final fun <get-id>(): com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.id.<get-id>|<get-id>(){}[0]
+    final val name // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.name|{}name[0]
+        final fun <get-name>(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.name.<get-name>|<get-name>(){}[0]
+    final val requester // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.requester|{}requester[0]
+        final fun <get-requester>(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.requester.<get-requester>|<get-requester>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.component1|component1(){}[0]
+    final fun component2(): com.letta.mobile.data.pairing.join/JoinNodeId // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.component3|component3(){}[0]
+    final fun component4(): com.letta.mobile.data.pairing.join/JoinAccess // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.component4|component4(){}[0]
+    final fun copy(com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId = ..., com.letta.mobile.data.pairing.join/JoinNodeId = ..., kotlin/String = ..., com.letta.mobile.data.pairing.join/JoinAccess = ...): com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.copy|copy(com.letta.mobile.data.pairing.nearby.join.NearbyApprovalId;com.letta.mobile.data.pairing.join.JoinNodeId;kotlin.String;com.letta.mobile.data.pairing.join.JoinAccess){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalRequest.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.pairing.nearby.join/NearbyRequester { // com.letta.mobile.data.pairing.nearby.join/NearbyRequester|null[0]
+    constructor <init>(com.letta.mobile.data.pairing.nearby.join/NearbyRequesterDialer, kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.pairing.join/JoinNodeId, kotlin/Unit>, kotlin.coroutines/SuspendFunction0<com.letta.mobile.data.pairing.join/JoinNodeId>, kotlin/String, kotlin/Function1<kotlin/Int, kotlin/ByteArray>, kotlin/Function0<kotlin/Long>) // com.letta.mobile.data.pairing.nearby.join/NearbyRequester.<init>|<init>(com.letta.mobile.data.pairing.nearby.join.NearbyRequesterDialer;kotlin.coroutines.SuspendFunction1<com.letta.mobile.data.pairing.join.JoinNodeId,kotlin.Unit>;kotlin.coroutines.SuspendFunction0<com.letta.mobile.data.pairing.join.JoinNodeId>;kotlin.String;kotlin.Function1<kotlin.Int,kotlin.ByteArray>;kotlin.Function0<kotlin.Long>){}[0]
+
+    final val state // com.letta.mobile.data.pairing.nearby.join/NearbyRequester.state|{}state[0]
+        final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.pairing.nearby.join/NearbyRequesterState> // com.letta.mobile.data.pairing.nearby.join/NearbyRequester.state.<get-state>|<get-state>(){}[0]
+
+    final suspend fun cancel() // com.letta.mobile.data.pairing.nearby.join/NearbyRequester.cancel|cancel(){}[0]
+    final suspend fun request(com.letta.mobile.data.pairing.join/JoinNodeId, com.letta.mobile.data.pairing.join/JoinAccess) // com.letta.mobile.data.pairing.nearby.join/NearbyRequester.request|request(com.letta.mobile.data.pairing.join.JoinNodeId;com.letta.mobile.data.pairing.join.JoinAccess){}[0]
+}
+
+final class com.letta.mobile.data.pairing.nearby/NearbyHost { // com.letta.mobile.data.pairing.nearby/NearbyHost|null[0]
+    constructor <init>(com.letta.mobile.data.transport.identity/TransportPeerId, kotlin/String) // com.letta.mobile.data.pairing.nearby/NearbyHost.<init>|<init>(com.letta.mobile.data.transport.identity.TransportPeerId;kotlin.String){}[0]
+
+    final val dialAddress // com.letta.mobile.data.pairing.nearby/NearbyHost.dialAddress|{}dialAddress[0]
+        final fun <get-dialAddress>(): kotlin/String // com.letta.mobile.data.pairing.nearby/NearbyHost.dialAddress.<get-dialAddress>|<get-dialAddress>(){}[0]
+    final val peer // com.letta.mobile.data.pairing.nearby/NearbyHost.peer|{}peer[0]
+        final fun <get-peer>(): com.letta.mobile.data.transport.identity/TransportPeerId // com.letta.mobile.data.pairing.nearby/NearbyHost.peer.<get-peer>|<get-peer>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.transport.identity/TransportPeerId // com.letta.mobile.data.pairing.nearby/NearbyHost.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.pairing.nearby/NearbyHost.component2|component2(){}[0]
+    final fun copy(com.letta.mobile.data.transport.identity/TransportPeerId = ..., kotlin/String = ...): com.letta.mobile.data.pairing.nearby/NearbyHost // com.letta.mobile.data.pairing.nearby/NearbyHost.copy|copy(com.letta.mobile.data.transport.identity.TransportPeerId;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby/NearbyHost.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby/NearbyHost.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby/NearbyHost.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery { // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery|null[0]
+    constructor <init>(com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryPort?) // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery.<init>|<init>(com.letta.mobile.data.pairing.nearby.NearbyHostDiscoveryPort?){}[0]
+
+    final val state // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery.state|{}state[0]
+        final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState> // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery.state.<get-state>|<get-state>(){}[0]
+
+    final fun select(com.letta.mobile.data.transport.identity/TransportPeerId): com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery.select|select(com.letta.mobile.data.transport.identity.TransportPeerId){}[0]
+    final suspend fun close() // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery.close|close(){}[0]
+    final suspend fun next(): com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery.next|next(){}[0]
+    final suspend fun search(kotlin/Int): com.letta.mobile.data.pairing.nearby/NearbyHostDiscoveryState // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery.search|search(kotlin.Int){}[0]
+
+    final object Companion { // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery.Companion|null[0]
+        final const val MAX_CANDIDATES // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery.Companion.MAX_CANDIDATES|{}MAX_CANDIDATES[0]
+            final fun <get-MAX_CANDIDATES>(): kotlin/Int // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery.Companion.MAX_CANDIDATES.<get-MAX_CANDIDATES>|<get-MAX_CANDIDATES>(){}[0]
+        final const val MAX_SEARCH_MS // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery.Companion.MAX_SEARCH_MS|{}MAX_SEARCH_MS[0]
+            final fun <get-MAX_SEARCH_MS>(): kotlin/Int // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery.Companion.MAX_SEARCH_MS.<get-MAX_SEARCH_MS>|<get-MAX_SEARCH_MS>(){}[0]
+        final const val MIN_SEARCH_MS // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery.Companion.MIN_SEARCH_MS|{}MIN_SEARCH_MS[0]
+            final fun <get-MIN_SEARCH_MS>(): kotlin/Int // com.letta.mobile.data.pairing.nearby/NearbyHostDiscovery.Companion.MIN_SEARCH_MS.<get-MIN_SEARCH_MS>|<get-MIN_SEARCH_MS>(){}[0]
+    }
 }
 
 final class com.letta.mobile.data.pairing.status/PairEndpoint { // com.letta.mobile.data.pairing.status/PairEndpoint|null[0]
@@ -59582,6 +60000,7 @@ final class com.letta.mobile.data.pairing/PairingFlow { // com.letta.mobile.data
         final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.pairing/PairingState> // com.letta.mobile.data.pairing/PairingFlow.state.<get-state>|<get-state>(){}[0]
 
     final fun cancel() // com.letta.mobile.data.pairing/PairingFlow.cancel|cancel(){}[0]
+    final fun expectNearbyHost(com.letta.mobile.data.transport.identity/TransportPeerId?) // com.letta.mobile.data.pairing/PairingFlow.expectNearbyHost|expectNearbyHost(com.letta.mobile.data.transport.identity.TransportPeerId?){}[0]
     final fun reset() // com.letta.mobile.data.pairing/PairingFlow.reset|reset(){}[0]
     final fun submit(kotlin/String): com.letta.mobile.data.pairing/PairingState // com.letta.mobile.data.pairing/PairingFlow.submit|submit(kotlin.String){}[0]
     final suspend fun confirm(): com.letta.mobile.data.pairing/PairingState // com.letta.mobile.data.pairing/PairingFlow.confirm|confirm(){}[0]
@@ -83176,6 +83595,19 @@ final value class com.letta.mobile.data.pairing.join/PendingJoinId { // com.lett
     final fun toString(): kotlin/String // com.letta.mobile.data.pairing.join/PendingJoinId.toString|toString(){}[0]
 }
 
+final value class com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId { // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId|null[0]
+    final val value // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId.value|{}value[0]
+        final fun <get-value>(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId.value.<get-value>|<get-value>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId.toString|toString(){}[0]
+
+    final object Companion { // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId.Companion|null[0]
+        final fun parse(kotlin/String): com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId? // com.letta.mobile.data.pairing.nearby.join/NearbyApprovalId.Companion.parse|parse(kotlin.String){}[0]
+    }
+}
+
 final value class com.letta.mobile.data.projects/ProjectKey { // com.letta.mobile.data.projects/ProjectKey|null[0]
     constructor <init>(kotlin/String) // com.letta.mobile.data.projects/ProjectKey.<init>|<init>(kotlin.String){}[0]
 
@@ -85079,6 +85511,8 @@ open class com.letta.mobile.data.repository/CachedRunRepository : com.letta.mobi
 open class com.letta.mobile.data.repository/CachedSettingsRepository : com.letta.mobile.data.repository.api/ISettingsRepository { // com.letta.mobile.data.repository/CachedSettingsRepository|null[0]
     constructor <init>(com.letta.mobile.data.storage/SettingsPreferencesStore, com.letta.mobile.data.storage/SecureSettingsStore, com.letta.mobile.data.storage/SettingsPlatformDefaults = ..., com.letta.mobile.data.repository/SettingsBackendCacheClearer = ..., com.letta.mobile.data.shellstate/HostAppearance = ...) // com.letta.mobile.data.repository/CachedSettingsRepository.<init>|<init>(com.letta.mobile.data.storage.SettingsPreferencesStore;com.letta.mobile.data.storage.SecureSettingsStore;com.letta.mobile.data.storage.SettingsPlatformDefaults;com.letta.mobile.data.repository.SettingsBackendCacheClearer;com.letta.mobile.data.shellstate.HostAppearance){}[0]
 
+    final val confirmedHosts // com.letta.mobile.data.repository/CachedSettingsRepository.confirmedHosts|{}confirmedHosts[0]
+        final fun <get-confirmedHosts>(): com.letta.mobile.data.pairing.confirmed/ConfirmedHostSession // com.letta.mobile.data.repository/CachedSettingsRepository.confirmedHosts.<get-confirmedHosts>|<get-confirmedHosts>(){}[0]
     final val objectPins // com.letta.mobile.data.repository/CachedSettingsRepository.objectPins|{}objectPins[0]
         final fun <get-objectPins>(): com.letta.mobile.data.objectverbs.binding/PinBinding // com.letta.mobile.data.repository/CachedSettingsRepository.objectPins.<get-objectPins>|<get-objectPins>(){}[0]
     open val activeConfig // com.letta.mobile.data.repository/CachedSettingsRepository.activeConfig|{}activeConfig[0]
@@ -89035,6 +89469,38 @@ final object com.letta.mobile.data.pairing.join/JoinRequestCodec { // com.letta.
     final fun encode(com.letta.mobile.data.pairing.join/JoinRequest): kotlin/String // com.letta.mobile.data.pairing.join/JoinRequestCodec.encode|encode(com.letta.mobile.data.pairing.join.JoinRequest){}[0]
     final fun isJoinCode(kotlin/String): kotlin/Boolean // com.letta.mobile.data.pairing.join/JoinRequestCodec.isJoinCode|isJoinCode(kotlin.String){}[0]
     final fun parse(kotlin/String): com.letta.mobile.data.pairing.join/ParsedJoin // com.letta.mobile.data.pairing.join/JoinRequestCodec.parse|parse(kotlin.String){}[0]
+}
+
+final object com.letta.mobile.data.pairing.join/NearbyJoinAdminWire { // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire|null[0]
+    final const val CLAIM // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.CLAIM|{}CLAIM[0]
+        final fun <get-CLAIM>(): kotlin/String // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.CLAIM.<get-CLAIM>|<get-CLAIM>(){}[0]
+    final const val CLAIMED // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.CLAIMED|{}CLAIMED[0]
+        final fun <get-CLAIMED>(): kotlin/String // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.CLAIMED.<get-CLAIMED>|<get-CLAIMED>(){}[0]
+    final const val CREATED_AT_SEC // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.CREATED_AT_SEC|{}CREATED_AT_SEC[0]
+        final fun <get-CREATED_AT_SEC>(): kotlin/String // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.CREATED_AT_SEC.<get-CREATED_AT_SEC>|<get-CREATED_AT_SEC>(){}[0]
+    final const val EXPIRES_AT_SEC // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.EXPIRES_AT_SEC|{}EXPIRES_AT_SEC[0]
+        final fun <get-EXPIRES_AT_SEC>(): kotlin/String // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.EXPIRES_AT_SEC.<get-EXPIRES_AT_SEC>|<get-EXPIRES_AT_SEC>(){}[0]
+    final const val HOST_NODE_ID // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.HOST_NODE_ID|{}HOST_NODE_ID[0]
+        final fun <get-HOST_NODE_ID>(): kotlin/String // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.HOST_NODE_ID.<get-HOST_NODE_ID>|<get-HOST_NODE_ID>(){}[0]
+    final const val HOST_NONCE // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.HOST_NONCE|{}HOST_NONCE[0]
+        final fun <get-HOST_NONCE>(): kotlin/String // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.HOST_NONCE.<get-HOST_NONCE>|<get-HOST_NONCE>(){}[0]
+    final const val NAME // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.NAME|{}NAME[0]
+        final fun <get-NAME>(): kotlin/String // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.NAME.<get-NAME>|<get-NAME>(){}[0]
+    final const val REQUESTED_ACCESS // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.REQUESTED_ACCESS|{}REQUESTED_ACCESS[0]
+        final fun <get-REQUESTED_ACCESS>(): kotlin/String // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.REQUESTED_ACCESS.<get-REQUESTED_ACCESS>|<get-REQUESTED_ACCESS>(){}[0]
+    final const val REQUESTER_NODE_ID // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.REQUESTER_NODE_ID|{}REQUESTER_NODE_ID[0]
+        final fun <get-REQUESTER_NODE_ID>(): kotlin/String // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.REQUESTER_NODE_ID.<get-REQUESTER_NODE_ID>|<get-REQUESTER_NODE_ID>(){}[0]
+    final const val REQUESTER_NONCE // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.REQUESTER_NONCE|{}REQUESTER_NONCE[0]
+        final fun <get-REQUESTER_NONCE>(): kotlin/String // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.REQUESTER_NONCE.<get-REQUESTER_NONCE>|<get-REQUESTER_NONCE>(){}[0]
+    final const val REQUESTS // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.REQUESTS|{}REQUESTS[0]
+        final fun <get-REQUESTS>(): kotlin/String // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.REQUESTS.<get-REQUESTS>|<get-REQUESTS>(){}[0]
+    final const val REQUESTS_KEY // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.REQUESTS_KEY|{}REQUESTS_KEY[0]
+        final fun <get-REQUESTS_KEY>(): kotlin/String // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.REQUESTS_KEY.<get-REQUESTS_KEY>|<get-REQUESTS_KEY>(){}[0]
+    final const val REQUEST_ID // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.REQUEST_ID|{}REQUEST_ID[0]
+        final fun <get-REQUEST_ID>(): kotlin/String // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.REQUEST_ID.<get-REQUEST_ID>|<get-REQUEST_ID>(){}[0]
+
+    final val METHODS // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.METHODS|{}METHODS[0]
+        final fun <get-METHODS>(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.data.pairing.join/NearbyJoinAdminWire.METHODS.<get-METHODS>|<get-METHODS>(){}[0]
 }
 
 final object com.letta.mobile.data.pairing/HostIds { // com.letta.mobile.data.pairing/HostIds|null[0]

@@ -5,6 +5,8 @@
 //! canonical line: when a segment is reclassified, `core-feed` rewrites the affected rows in the
 //! same transaction.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use core_proto::ConversationId;
 
 use crate::error::StoreError;
@@ -35,6 +37,18 @@ pub trait FeedJournal {
         after: Option<u64>,
         limit: usize,
     ) -> Result<Vec<FeedRow>, StoreError>;
+
+    /// The unique retained row for each requested log entry. Missing mappings
+    /// are absent from the result. A compacted header still has its entry hash.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Corrupt`] if multiple rows name the same requested entry,
+    /// or a backend [`StoreError`].
+    fn feed_rows_by_entry(
+        &self,
+        entries: &BTreeSet<EntryHash>,
+    ) -> Result<BTreeMap<EntryHash, FeedRow>, StoreError>;
 
     /// The highest indexed feed seq of the conversation.
     ///

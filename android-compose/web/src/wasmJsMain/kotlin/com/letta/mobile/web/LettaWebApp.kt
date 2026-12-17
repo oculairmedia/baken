@@ -35,7 +35,7 @@ import com.letta.mobile.web.data.WebPairedHostStore
 import com.letta.mobile.web.mascot.RiveCanvasRenderer
 import kotlinx.coroutines.launch
 
-/** letta-mobile-ckmub.17.4: bootstrap and browser bindings (gateway, storage, URL) around the shared [LettaShellWorkspace]. */
+/** Bootstrap browser bindings around the shared shell. */
 @Composable
 fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
     val scope = rememberCoroutineScope()
@@ -73,14 +73,12 @@ fun LettaWebApp(telemetry: com.letta.mobile.util.TelemetryRecorder) {
     CompositionLocalProvider(LocalHighContrastPreference provides highContrastPreference) {
         HostAppearanceTheme(app.gateway.hostAppearance) {
             ProvideAdaptivePointerHost {
-                // letta-mobile-ckmub.17.6: Rive mascots through the shared frame pipeline.
                 ProvideFrameMascots(remember { RiveCanvasRenderer() }, rememberMascotRegistry(backend.agents.value)) {
                     ReportCompositionPasses("workspace root", enabled = pagePerfRequested)
-                    BrowserSignInGate(config.serverUrl, hosts, WebSignInBinding) {
+                    BrowserSignInGate(config.serverUrl, hosts, remember(pairing) { WebSignInBinding(pairing) }, shell.navigator) {
                         LettaShellWorkspace(
                             shell.workspaceState(page, header, rememberCoarseNow().value, layout.workspaceLayout()),
-                            host,
-                            mailboxRpc = app.gateway.adminRpc,
+                            host, mailboxRpc = app.gateway.adminRpc,
                         )
                     }
                 }

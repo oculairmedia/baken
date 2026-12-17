@@ -190,7 +190,9 @@ internal fun desktopPairingBindings(context: DesktopShellContext, frame: Desktop
     val title = com.letta.mobile.ui.pairing.PairingStrings.INVITE_TITLE
     val share = com.letta.mobile.ui.share.rememberDesktopInviteShareLauncher(core.chatScope, title)
     return installAndPairBindings(
-        com.letta.mobile.desktop.pairing.DesktopPairingPorts(core.bootstrap.applyConfig, core.bootstrap.bootstrapState.pairingRpc),
+        com.letta.mobile.desktop.pairing.DesktopPairingPorts(
+            core.confirmedHosts, core.bootstrap.applyConfig, core.bootstrap.bootstrapState.pairingRpc,
+        ),
         com.letta.mobile.desktop.pairing.DesktopPairingShell(frame.focus.rosterAgents, context.navigator, share),
     )
 }

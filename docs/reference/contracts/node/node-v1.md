@@ -120,8 +120,13 @@ gate (N-14a) before it admits input (node-protocol-v1 N-4.6a).
 - N-12 **Export.** A watcher burst or an explicit flush scans and appends one batch in one transaction, then publishes it to
   the hub. A checkpoint follows every 500 entries or 10 minutes after the first unchecked entry, at quiesce, and after
   every `epoch_open`. `feed_heads` are the highest feed seq per conversation on the line.
-- N-13 **Feed journal.** The holder appends `feed_append` with `feed_seq = journal head + 1` and indexes the row in the same
-  transaction. Replicas index every canonical `feed_append` when their log changes.
+- N-13 **Feed journal.** The holder appends `feed_append` with `feed_seq = signed head + 1`, where the signed head is the
+  highest feed seq recovered for that conversation from the canonical line (retained `feed_append` entries and
+  checkpoint `feed_heads`), never the journal index alone. A missing journal row therefore never causes a sequence to be
+  reused. If the journal head is ahead of the signed head, the append is refused. The append and its row are indexed in
+  the same transaction. Before writer startup the holder rebuilds the journal from the signed line and removes rows that
+  name a discarded branch of its own log. Replicas do the same reclassification and index every canonical `feed_append`
+  when their log changes.
 - N-14 **Move, source.** `check_request`, then placement's `MoveSource`: `prepare` to the target; on `prepared`, quiesce
   through the runtime host (then `RuntimeHost::checkpoint`, runtime-host-v1 RH-7), flush and write the checkpoint;
   after the idle fence, commit pending root and subagent memory edits before flushing. A failed
@@ -167,6 +172,10 @@ gate (N-14a) before it admits input (node-protocol-v1 N-4.6a).
   is: resume holding, or write `epoch_open {reason: move}` over the seal, materialize the line, install it and become
   holder. Any other restart discards stale staging. A running node with no move in progress that sees a seal naming
   it, stored with its payload, opens the same way.
+  For startup a log peer answers with a matching digest or a complete inventory. An open stream alone counts
+  toward liveness only. While a relevant peer is exchanging its inventory, or its announced placement still
+  needs signed entries, expiry of the window cannot authorize a stale writer. The local log decides placement.
+  An empty peer can answer without sending entries. Revoked peers no longer count.
 
 ## 6. The runtime host and node.info
 

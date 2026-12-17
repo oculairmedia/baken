@@ -53,5 +53,6 @@ class SavedBackendsTest {
         onNodeWithText("Remove").performClick()
 
         assertEquals(listOf(work.id), removed)
+        onNodeWithText("Add another device").assertDoesNotExist()
     }
 }

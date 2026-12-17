@@ -19,17 +19,26 @@ use core_membership::{
     SignedOp,
 };
 use core_node::{
-    AgentRuntime, AppServerEndpoint, Node, NodeConfig, NodeError, Quiesce, RuntimeError,
-    RuntimeHost, RuntimeInfo,
+    AgentRuntime, AppServerEndpoint, MoveOptions, Node, NodeConfig, NodeError, Quiesce,
+    RuntimeError, RuntimeHost, RuntimeInfo,
 };
 use core_placement::{Gate, MembershipJudge, PlacementRecord};
-use core_projection::Gitoxide;
-use core_projection::testing::FixtureStore;
+use core_projection::testing::{FixtureStore, expand, write_file};
+use core_projection::{Gitoxide, layout};
 use core_proto::bcbor::Value as Cbor;
 use core_proto::crypto::NodeKey;
 use core_proto::{AgentId, Epoch, NodeId};
-use core_store::{BindingKey, MemoryStore, PlacementState, Store};
+use core_store::{BindingKey, MemoryStore, Namespace, PayloadState, PlacementState, Store};
 use core_testkit::contract_path;
+
+#[path = "restart_and_quorum/start_retry.rs"]
+mod start_retry;
+
+#[path = "restart_and_quorum/probe_peer.rs"]
+mod probe_peer;
+
+#[path = "restart_and_quorum/seal_delivery.rs"]
+mod seal_delivery;
 
 /// A runtime host that runs nothing and records its calls; while `refuse_start` is set, starting
 /// a runtime fails.
@@ -37,6 +46,11 @@ use core_testkit::contract_path;
 struct FakeHost {
     calls: Mutex<Vec<String>>,
     refuse_start: AtomicBool,
+    /// When armed, signal that quiesce is waiting and never return idle.
+    blocked_drain: std::sync::OnceLock<tokio::sync::Notify>,
+    refuse_stop: AtomicBool,
+    release_refusal: Option<tokio::sync::Notify>,
+    release_success: Option<tokio::sync::Notify>,
     /// Reports no letta-code version and no patch ids: a runtime the host cannot see (I6).
     unknown_runtime: bool,
 }
@@ -76,7 +90,17 @@ impl RuntimeHost for FakeHost {
 
     async fn start(&self, spec: &AgentRuntime) -> Result<AppServerEndpoint, RuntimeError> {
         if self.refuse_start.load(Ordering::SeqCst) {
+            self.note("refused".into());
+            if let Some(release) = &self.release_refusal {
+                release.notified().await;
+            }
             return Err(RuntimeError::Failed("start refused".into()));
+        }
+        if let Some(release) = &self.release_success
+            && !self.started()
+        {
+            self.note("attaching".into());
+            release.notified().await;
         }
         self.note(format!("start {}", spec.agent_id.as_str()));
         Ok(AppServerEndpoint {
@@ -86,14 +110,23 @@ impl RuntimeHost for FakeHost {
 
     async fn stop(&self, agent: &AgentId) -> Result<(), RuntimeError> {
         self.note(format!("stop {}", agent.as_str()));
+        if self.refuse_stop.load(Ordering::SeqCst) {
+            return Err(RuntimeError::Failed("detach uncertain".into()));
+        }
         Ok(())
     }
 
-    async fn quiesce(&self, _agent: &AgentId, _timeout: Duration) -> Result<Quiesce, RuntimeError> {
+    async fn quiesce(&self, agent: &AgentId, _timeout: Duration) -> Result<Quiesce, RuntimeError> {
+        self.note(format!("quiesce {}", agent.as_str()));
+        if let Some(entered) = self.blocked_drain.get() {
+            entered.notify_one();
+            return std::future::pending().await;
+        }
         Ok(Quiesce::Idle)
     }
 
-    async fn checkpoint(&self, _agent: &AgentId) -> Result<(), RuntimeError> {
+    async fn checkpoint(&self, agent: &AgentId) -> Result<(), RuntimeError> {
+        self.note(format!("checkpoint {}", agent.as_str()));
         Ok(())
     }
 
@@ -218,6 +251,7 @@ struct Cluster {
     constellation: OpId,
     ops: Vec<SignedOp>,
     unknown_runtime: bool,
+    startup_probe: Duration,
 }
 
 impl Cluster {
@@ -229,6 +263,7 @@ impl Cluster {
             constellation,
             ops,
             unknown_runtime: false,
+            startup_probe: Duration::from_millis(300),
         }
     }
 
@@ -240,6 +275,30 @@ impl Cluster {
 
     /// Starts node `n` on `store` (a fresh one, or the store of an earlier run: a restart).
     async fn start(&self, n: u8, store: Option<Arc<MemoryStore>>) -> TestNode {
+        let host = Arc::new(FakeHost {
+            unknown_runtime: self.unknown_runtime,
+            ..FakeHost::default()
+        });
+        self.start_with_host(n, store, host).await
+    }
+
+    async fn start_with_host(
+        &self,
+        n: u8,
+        store: Option<Arc<MemoryStore>>,
+        host: Arc<FakeHost>,
+    ) -> TestNode {
+        let carrier = Arc::new(self.network.carrier(VerifiedPeer::Node(id(n))));
+        self.start_with_carrier(n, store, host, carrier).await
+    }
+
+    async fn start_with_carrier(
+        &self,
+        n: u8,
+        store: Option<Arc<MemoryStore>>,
+        host: Arc<FakeHost>,
+        carrier: Arc<dyn core_carrier::Carrier>,
+    ) -> TestNode {
         let backend = self.root.join(format!("node{n}")).join("backend");
         let data = self.root.join(format!("node{n}")).join("data");
         std::fs::create_dir_all(&backend).expect("backend");
@@ -267,12 +326,7 @@ impl Cluster {
             self.ops.clone(),
         );
         config.tick = Duration::from_millis(100);
-        config.startup_probe = Duration::from_millis(300);
-        let host = Arc::new(FakeHost {
-            unknown_runtime: self.unknown_runtime,
-            ..FakeHost::default()
-        });
-        let carrier = Arc::new(self.network.carrier(VerifiedPeer::Node(id(n))));
+        config.startup_probe = self.startup_probe;
         let node = Node::start(
             config,
             Arc::clone(&store),
@@ -358,6 +412,12 @@ async fn a_create_whose_runtime_did_not_start_is_finished_by_creating_again() {
     let genesis = record(&a, &agent).expect("the genesis stays written");
     assert_eq!((genesis.epoch.claimant, genesis.tip.seq), (id(1), 0));
     assert!(!a.host.started());
+    assert!(
+        !a.node
+            .gate(&agent)
+            .expect("gate during failed start")
+            .accepts()
+    );
 
     a.host.refuse_start.store(false, Ordering::SeqCst);
     a.node
@@ -461,6 +521,93 @@ async fn losing_execution_stops_the_only_holder_even_when_placement_disappears()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn losing_execution_interrupts_a_blocked_move_before_checkpoint() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let source = cluster.start(2, None).await;
+    let target = cluster.start(1, None).await;
+    let agent = create_on(&source, &fixture()).await;
+    let before = record(&source, &agent).expect("holder");
+    connect(&source, &target).await;
+    eventually("target to replicate", || {
+        tip(&target, &agent) == Some(before.tip)
+    })
+    .await;
+
+    let entered = source
+        .host
+        .blocked_drain
+        .get_or_init(tokio::sync::Notify::new);
+    let holder = source.node.agent(&agent);
+    let log_id = holder.log_id();
+    let destination = target.node.id();
+    let options = MoveOptions {
+        quiesce_timeout_ms: 30_000,
+        stop_turn: true,
+    };
+    let moving = tokio::spawn(async move { holder.move_to(destination, options).await });
+    tokio::time::timeout(Duration::from_secs(15), entered.notified())
+        .await
+        .expect("host entered quiesce");
+    assert_eq!(source.node.gate(&agent).expect("gate"), Gate::Moving);
+
+    // Direct publication only: neither an actor command nor an idle reply releases this wait.
+    let removal = op(
+        OpPayload::Grant {
+            subject: source.node.id(),
+            caps_add: BTreeSet::new(),
+            caps_remove: BTreeSet::from([
+                Capability::new(Capability::NODE_EXECUTE).expect("capability")
+            ]),
+        },
+        BTreeSet::from([cluster.ops.last().expect("head").id()]),
+        Some(cluster.constellation),
+        4,
+    );
+    assert!(
+        source
+            .node
+            .membership()
+            .insert([removal])
+            .expect("remove execution")
+    );
+    let result = tokio::time::timeout(Duration::from_secs(5), moving)
+        .await
+        .expect("revocation must not wait for the quiesce deadline")
+        .expect("join");
+    assert_eq!(
+        result,
+        Err(NodeError::MoveAborted {
+            reason: "fenced".into(),
+            detail: Vec::new(),
+        })
+    );
+    assert_eq!(source.node.gate(&agent).expect("gate"), Gate::Placeless);
+    assert!(source.node.agent(&agent).flush().await.is_err());
+    assert_eq!(
+        *source.host.calls.lock().expect("calls"),
+        [
+            format!("start {}", agent.as_str()),
+            format!("quiesce {}", agent.as_str()),
+            format!("abort {}", agent.as_str()),
+            format!("stop {}", agent.as_str()),
+        ]
+    );
+    assert!(!target.host.started());
+    let segment = source
+        .store
+        .read(|txn| txn.segment(&log_id, &before.epoch))
+        .expect("segment")
+        .expect("retained log");
+    assert_eq!(
+        (segment.head_seq, segment.head_hash),
+        (before.tip.seq, before.tip.hash)
+    );
+    source.node.shutdown().await;
+    target.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn without_a_quorum_a_restarted_holder_resumes_alone_after_its_probe() {
     let temp = tempfile::tempdir().expect("tempdir");
     let cluster = Cluster::new(temp.path(), None);
@@ -474,6 +621,355 @@ async fn without_a_quorum_a_restarted_holder_resumes_alone_after_its_probe() {
     eventually("A to resume holding", || a.host.started()).await;
     a.node.agent(&agent).flush().await.expect("A writes again");
     a.node.shutdown().await;
+}
+
+mod feed_recovery {
+    use std::sync::{Arc, PoisonError};
+
+    use core_node::FeedEntry;
+    use core_proto::{AgentId, ConversationId};
+    use core_store::{FeedRow, MemoryStore, Store};
+
+    use super::{Cluster, FakeHost, Gate, TestNode, create_on, eventually, fixture};
+
+    fn turn(agent: &AgentId, number: u64) -> FeedEntry {
+        FeedEntry {
+            conversation_id: ConversationId::new(format!("default:{}", agent.as_str())),
+            turn: format!("turn-{number}"),
+            kind: "turn_closed".into(),
+            entry: format!(r#"{{"type":"turn_closed","turn":"turn-{number}"}}"#).into_bytes(),
+            replaces_feed_seq: None,
+        }
+    }
+
+    fn rows(node: &TestNode, conversation: &ConversationId) -> Vec<FeedRow> {
+        node.store
+            .read(|txn| txn.feed_rows(conversation, None, 10))
+            .expect("feed journal")
+    }
+
+    // Reproduce the durable state after a blob commit but before the log notification:
+    // the signed feed entry is intact and only its derived journal row is missing.
+    async fn interrupted_index(
+        cluster: &Cluster,
+        checkpoint: bool,
+    ) -> (AgentId, Arc<MemoryStore>, FeedRow) {
+        let a = cluster.start(1, None).await;
+        let agent = create_on(&a, &fixture()).await;
+        let first = turn(&agent, 1);
+        let conversation = first.conversation_id.clone();
+        let writer = a.node.agent(&agent);
+        assert_eq!(writer.append_feed(first).await.expect("first"), 1);
+        if checkpoint {
+            writer
+                .checkpoint()
+                .await
+                .expect("checkpoint with feed head");
+        }
+        let mut original = rows(&a, &conversation);
+        assert_eq!(original.len(), 1);
+        let store = Arc::clone(&a.store);
+        a.node.shutdown().await;
+        assert!(
+            store
+                .write(|txn| txn.delete_feed_row(&conversation, 1))
+                .expect("drop index")
+        );
+        assert_eq!(
+            store
+                .read(|txn| txn.feed_head(&conversation))
+                .expect("head"),
+            None
+        );
+        (agent, store, original.pop().expect("one row"))
+    }
+
+    async fn append_next(node: &TestNode, agent: &AgentId, conversation: &ConversationId) {
+        eventually("writer active", || {
+            node.node.gate(agent).ok() == Some(Gate::Active)
+        })
+        .await;
+        let writer = node.node.agent(agent);
+        let mut next = turn(agent, 2);
+        next.conversation_id = conversation.clone();
+        assert_eq!(writer.append_feed(next).await.expect("second"), 2);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_signed_gap_from_an_older_writer_keeps_its_high_water_without_fabricating_an_entry() {
+        use core_log::{AgentLog, Payload, StructuralJudge};
+
+        let temp = tempfile::tempdir().expect("tempdir");
+        let cluster = Cluster::new(temp.path(), None);
+        let (agent, store, first) = interrupted_index(&cluster, false).await;
+        let log = AgentLog::for_agent(&agent, &StructuralJudge);
+        // The old allocator counted a row from the losing branch and signed 3.
+        let third = turn(&agent, 3);
+        let payload = Payload::FeedAppend {
+            conversation_id: first.conversation_id.clone(),
+            feed_seq: 3,
+            turn: third.turn,
+            entry_kind: third.kind,
+            entry: third.entry,
+            replaces_feed_seq: None,
+        };
+        store
+            .write(|txn| log.append(txn, &super::key(1), &payload, 1_764_300_000_000))
+            .expect("previously signed sequence");
+        let a = cluster.start(1, Some(store)).await;
+        eventually("writer restored from signed history", || {
+            a.node.gate(&agent).ok() == Some(Gate::Active)
+        })
+        .await;
+        let writer = a.node.agent(&agent);
+        assert_eq!(writer.append_feed(turn(&agent, 4)).await.expect("next"), 4);
+        let journal = rows(&a, &first.conversation_id);
+        assert_eq!(journal[0], first);
+        assert_eq!(
+            journal.iter().map(|row| row.feed_seq).collect::<Vec<_>>(),
+            vec![1, 3, 4]
+        );
+        a.node.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_missing_index_row_is_repaired_before_the_holder_starts() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let cluster = Cluster::new(temp.path(), None);
+        let (agent, store, original) = interrupted_index(&cluster, false).await;
+        let host = Arc::new(FakeHost {
+            release_success: Some(tokio::sync::Notify::new()),
+            ..FakeHost::default()
+        });
+        let a = cluster.start_with_host(1, Some(store), host).await;
+        eventually("before the host returns from start", || {
+            a.host
+                .calls
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .iter()
+                .any(|call| call == "attaching")
+        })
+        .await;
+        assert_eq!(
+            rows(&a, &original.conversation_id).as_slice(),
+            std::slice::from_ref(&original)
+        );
+        assert!(!a.host.started());
+        a.host
+            .release_success
+            .as_ref()
+            .expect("blocked start")
+            .notify_one();
+        append_next(&a, &agent, &original.conversation_id).await;
+        let journal = rows(&a, &original.conversation_id);
+        assert_eq!(journal.len(), 2);
+        assert_eq!(journal[0], original);
+        assert_eq!(journal[1].feed_seq, 2);
+        assert_ne!(journal[1].entry_hash, original.entry_hash);
+        a.node.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_checkpoint_preserves_the_head_after_retention_removes_the_last_feed_payload() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let cluster = Cluster::new(temp.path(), None);
+        let (agent, store, original) = interrupted_index(&cluster, true).await;
+        store
+            .write(|txn| txn.prune_payload(&original.entry_hash))
+            .expect("retention");
+
+        let a = cluster.start(1, Some(store)).await;
+        append_next(&a, &agent, &original.conversation_id).await;
+        let journal = rows(&a, &original.conversation_id);
+        assert_eq!(journal.len(), 1, "no invented payload");
+        assert_eq!(journal[0].feed_seq, 2);
+        a.node.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_retained_mapping_preserves_a_named_conversations_first_pruned_turn() {
+        use core_log::prune::{FeedRetention, prune};
+        use core_log::{AgentLog, StructuralJudge};
+
+        let temp = tempfile::tempdir().expect("tempdir");
+        let cluster = Cluster::new(temp.path(), None);
+        let a = cluster.start(1, None).await;
+        let agent = create_on(&a, &fixture()).await;
+        let mut first = turn(&agent, 1);
+        first.conversation_id = ConversationId::new("conv-first-named");
+        let conversation = first.conversation_id.clone();
+        let writer = a.node.agent(&agent);
+        assert_eq!(writer.append_feed(first).await.expect("first"), 1);
+        let original = rows(&a, &conversation);
+        let store = Arc::clone(&a.store);
+        a.node.shutdown().await;
+
+        // The real retention pass drops the oversized closed turn but keeps its row.
+        let log = AgentLog::for_agent(&agent, &StructuralJudge);
+        let retention = FeedRetention {
+            max_bytes: 1,
+            ..FeedRetention::default()
+        };
+        let pruned = store
+            .write(|txn| prune(&log, txn, retention))
+            .expect("prune");
+        assert!(pruned.contains(&original[0].entry_hash));
+        let a = cluster.start(1, Some(store)).await;
+        append_next(&a, &agent, &conversation).await;
+        let journal = rows(&a, &conversation);
+        assert_eq!(journal.len(), 2);
+        assert_eq!(journal[0], original[0]);
+        assert_eq!(journal[1].feed_seq, 2);
+        a.node.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_reclassified_tail_releases_only_its_own_feed_rows() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let cluster = Cluster::new(temp.path(), None);
+        let a = cluster.start(1, None).await;
+        let agent = create_on(&a, &fixture()).await;
+        let writer = a.node.agent(&agent);
+        let first = turn(&agent, 1);
+        let conversation = first.conversation_id.clone();
+        assert_eq!(writer.append_feed(first).await.expect("first"), 1);
+        let fork = super::record(&a, &agent).expect("shared prefix");
+        assert_eq!(writer.append_feed(turn(&agent, 2)).await.expect("tail"), 2);
+        let original = rows(&a, &conversation);
+
+        // The losing branch also wrote another key. Its slot now points to
+        // a real entry of a different agent log and must survive the repair.
+        let other = AgentId::new("another-agent");
+        a.node.create_agent(&other).await.expect("other agent");
+        let foreign = turn(&other, 1);
+        let shared = foreign.conversation_id.clone();
+        assert_eq!(
+            writer.append_feed(foreign.clone()).await.expect("tail row"),
+            1
+        );
+        assert!(
+            a.store
+                .write(|txn| txn.delete_feed_row(&shared, 1))
+                .expect("drop old index")
+        );
+        let other_writer = a.node.agent(&other);
+        assert_eq!(
+            other_writer
+                .append_feed(foreign)
+                .await
+                .expect("foreign row"),
+            1
+        );
+        let protected = rows(&a, &shared);
+        let store = Arc::clone(&a.store);
+        a.node.shutdown().await;
+
+        // Retention preceded failover. The losing row is still indexed but now only
+        // its signed header can identify it. C will remain a replica throughout.
+        store
+            .write(|txn| txn.prune_payload(&original[1].entry_hash))
+            .expect("prune the previously active tail");
+        let replica = Arc::new(store.backup());
+
+        // B's real claim makes both later A entries divergent, leaving the old index intact.
+        super::probe_peer::NewHolder::claim(&cluster, &agent, &store, &fork);
+        assert_eq!(
+            store
+                .read(|txn| txn.feed_head(&conversation))
+                .expect("stale head"),
+            Some(2)
+        );
+        let b = cluster.start(2, Some(store)).await;
+        append_next(&b, &agent, &conversation).await;
+        let repaired = rows(&b, &conversation);
+        assert_eq!(repaired.len(), 2);
+        assert_eq!(repaired[0], original[0]);
+        assert_ne!(repaired[1].entry_hash, original[1].entry_hash);
+        assert_eq!(rows(&b, &shared), protected);
+        assert!(
+            b.node
+                .agent(&agent)
+                .append_feed(turn(&other, 2))
+                .await
+                .is_err()
+        );
+        assert_eq!(rows(&b, &shared), protected);
+        let c = cluster.start(3, Some(replica)).await;
+        super::connect(&c, &b).await;
+        eventually("replica to replace its losing feed row", || {
+            rows(&c, &conversation) == repaired
+        })
+        .await;
+        assert!(!c.host.started());
+        assert_eq!(rows(&c, &shared), protected);
+        c.node.shutdown().await;
+        b.node.shutdown().await;
+    }
+}
+
+async fn assert_still_probing(node: &TestNode, agent: &AgentId, old: &PlacementRecord) {
+    assert!(matches!(
+        node.node.agent(agent).flush().await,
+        Err(NodeError::Refused(_))
+    ));
+    assert!(!node.host.started(), "the former writer must not start");
+    assert_eq!(record(node, agent).as_ref(), Some(old), "no new checkpoint");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_returning_holder_waits_for_the_advertised_higher_epoch() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let mut cluster = Cluster::new(temp.path(), None);
+    let a = cluster.start(1, None).await;
+    let agent = create_on(&a, &fixture()).await;
+    let old = record(&a, &agent).expect("A holds");
+    let store = Arc::clone(&a.store);
+    a.node.shutdown().await;
+    let peer = probe_peer::NewHolder::claim(&cluster, &agent, &store.backup(), &old);
+
+    // Give the first link time to arrive before the no-answer policy can apply.
+    cluster.startup_probe = Duration::from_secs(1);
+    let a = cluster.start(1, Some(store)).await;
+    assert_still_probing(&a, &agent, &old).await;
+    let mut link = peer.handshake(&cluster).await;
+    // A replied to B's differing digest, but has no inventory to consult yet.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_still_probing(&a, &agent, &old).await;
+
+    peer.advertise(&mut link).await;
+    // A has asked for the new epoch. Outwait the no-answer window with
+    // resume_alone enabled: a pending higher epoch is not silence.
+    tokio::time::sleep(cluster.startup_probe + Duration::from_millis(300)).await;
+    assert_still_probing(&a, &agent, &old).await;
+    peer.deliver(&mut link).await;
+    assert_eq!(record(&a, &agent), Some(peer.placement));
+    assert_eq!(a.node.gate(&agent).expect("gate"), Gate::NotHolder);
+    assert!(a.node.agent(&agent).flush().await.is_err());
+    drop(link);
+    a.node.shutdown().await;
+    assert!(!a.host.started(), "no transient restart before fencing");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_equal_digest_resumes_the_holder_without_any_incoming_entries() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let policy = Cbor::Map(BTreeMap::from([(9, Cbor::Bool(false))]));
+    let cluster = Cluster::new(temp.path(), Some(policy));
+    let a = cluster.start(1, None).await;
+    let agent = create_on(&a, &fixture()).await;
+    let store = Arc::clone(&a.store);
+    a.node.shutdown().await;
+    let b = cluster.start(2, Some(Arc::new(store.backup()))).await;
+    let a = cluster.start(1, Some(store)).await;
+    assert_eq!(tip(&a, &agent), tip(&b, &agent));
+    assert!(a.node.agent(&agent).flush().await.is_err());
+    connect(&b, &a).await;
+    eventually("A to resume on equal logs", || a.host.started()).await;
+    a.node.agent(&agent).flush().await.expect("A holds again");
+    assert!(!b.host.started());
+    a.node.shutdown().await;
+    b.node.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -493,6 +989,7 @@ async fn with_a_quorum_a_restarted_holder_waits_for_a_majority_of_voters() {
         !a.host.started(),
         "no majority answered, so A must not resume"
     );
+    assert!(!a.node.gate(&agent).expect("gate during probe").accepts());
     assert!(
         a.node.agent(&agent).flush().await.is_err(),
         "A must not write before its probe passes"
@@ -556,25 +1053,60 @@ fn seal_in_both(
     }
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_move_interrupted_after_the_seal_finishes_when_both_nodes_restart() {
-    let temp = tempfile::tempdir().expect("tempdir");
-    let cluster = Cluster::new(temp.path(), None);
+struct SealedMove {
+    agent: AgentId,
+    source: Arc<MemoryStore>,
+    target: Arc<MemoryStore>,
+    seal: Pos,
+}
+
+async fn crash_after_seal(cluster: &Cluster) -> SealedMove {
     let a = cluster.start(1, None).await;
     let b = cluster.start(2, None).await;
     let agent = create_on(&a, &fixture()).await;
+    replicate_and_seal(cluster, a, b, agent).await
+}
+
+async fn replicate_and_seal(
+    cluster: &Cluster,
+    a: TestNode,
+    b: TestNode,
+    agent: AgentId,
+) -> SealedMove {
     connect(&a, &b).await;
     eventually("B to replicate A's line", || {
         tip(&b, &agent).is_some() && tip(&b, &agent) == tip(&a, &agent)
     })
     .await;
     let (a_store, b_store) = (Arc::clone(&a.store), Arc::clone(&b.store));
+    // The in-process carrier owns the protocol registrations. A restarted peer
+    // must not dial a handler left behind by either crashed runtime.
+    cluster.network.stop(&a.node.id());
+    cluster.network.stop(&b.node.id());
     a.node.shutdown().await;
     b.node.shutdown().await;
 
     // Both crashed with the seal written and received, and no open yet.
     let view = view(cluster.constellation, &cluster.ops);
     let seal = seal_in_both(&view, &agent, &a_store, &b_store);
+    SealedMove {
+        agent,
+        source: a_store,
+        target: b_store,
+        seal,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_interrupted_after_the_seal_finishes_when_both_nodes_restart() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let SealedMove {
+        agent,
+        source: a_store,
+        target: b_store,
+        seal,
+    } = crash_after_seal(&cluster).await;
     let sealed: SignedEntry = a_store
         .read(|txn| txn.entry(&seal.hash))
         .expect("read")
@@ -613,6 +1145,222 @@ async fn a_move_interrupted_after_the_seal_finishes_when_both_nodes_restart() {
     b.node.agent(&agent).flush().await.expect("B writes");
 
     a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+const PENDING: Namespace = Namespace::new("node.pending-install.v1");
+
+fn pending_install(node: &TestNode, agent: &AgentId) -> Option<Vec<u8>> {
+    let log_id = core_log::hashes::log_id(agent);
+    node.store
+        .read(|txn| txn.kv_get(PENDING, log_id.as_bytes()))
+        .expect("read pending install")
+}
+
+async fn assert_install_blocked(node: &TestNode, agent: &AgentId) {
+    eventually("target committed its open", || {
+        record(node, agent).is_some_and(|r| r.may_append(&node.node.id()))
+    })
+    .await;
+    // Serialized behind the attempted install. A failed install can neither admit turns nor export.
+    assert!(node.node.agent(agent).flush().await.is_err());
+    assert!(!node.host.started());
+    assert!(!node.node.gate(agent).expect("pending gate").accepts());
+    let open = tip(node, agent).expect("opening tip");
+    assert_eq!(
+        pending_install(node, agent).as_deref(),
+        Some(open.hash.as_bytes().as_slice())
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_deleted_file_keeps_installation_pending_across_restarts() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let a = cluster.start(1, None).await;
+    let b = cluster.start(2, None).await;
+    let agent = create_on(&a, &fixture()).await;
+    let relative = expand("reflection-settings/{agent_b64}.json", agent.as_str());
+    let stale = layout::to_native(&b.backend, &relative);
+    let source = layout::to_native(&a.backend, &relative);
+    let original = std::fs::read(&source).expect("initial settings");
+    write_file(&b.backend, &relative, &original).expect("earlier local copy");
+    std::fs::remove_file(&source).expect("source deletion");
+    a.node
+        .agent(&agent)
+        .checkpoint()
+        .await
+        .expect("sign deletion");
+    let SealedMove { agent, target, .. } = replicate_and_seal(&cluster, a, b, agent).await;
+
+    let b = cluster.start(2, Some(Arc::clone(&target))).await;
+    assert_install_blocked(&b, &agent).await;
+    let open = tip(&b, &agent).expect("committed open");
+    assert_eq!(std::fs::read(&stale).expect("preserved settings"), original);
+    assert!(!b.backend.join("agents").exists());
+    b.node.shutdown().await;
+
+    // An existing open cannot tell us whether recovery has actually attempted installation.
+    let staging = temp
+        .path()
+        .join("node2/data/staging")
+        .join(hex::encode(core_log::hashes::log_id(&agent).as_bytes()));
+    let marker = staging.join("previous-attempt.tmp");
+    std::fs::write(&marker, b"old").expect("mark staged attempt");
+    let b = cluster.start(2, Some(Arc::clone(&target))).await;
+    eventually("restart rebuilt the pending stage", || {
+        !marker.try_exists().expect("check stage marker")
+    })
+    .await;
+    assert_install_blocked(&b, &agent).await;
+    assert_eq!(tip(&b, &agent), Some(open));
+    assert_eq!(std::fs::read(&stale).expect("still preserved"), original);
+    assert!(!b.backend.join("agents").exists());
+    b.node.shutdown().await;
+
+    // The test operator moves the retired file outside the disposable backend.
+    let saved = temp.path().join("saved-settings.json");
+    std::fs::rename(&stale, &saved).expect("preserve the old copy");
+    let b = cluster.start(2, Some(target)).await;
+    eventually("resolved installation to serve", || {
+        b.node.gate(&agent).ok() == Some(Gate::Active) && b.host.started()
+    })
+    .await;
+    b.node.agent(&agent).flush().await.expect("holder flush");
+    assert!(pending_install(&b, &agent).is_none());
+    assert!(!stale.try_exists().expect("settings remain deleted"));
+    assert_eq!(std::fs::read(saved).expect("operator copy"), original);
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_committed_open_retries_install_once_and_then_preserves_local_edits() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let SealedMove { agent, target, .. } = crash_after_seal(&cluster).await;
+    // A file where a directory must go stops the real actor after the log commit.
+    let blocker = temp.path().join("node2/backend/agents");
+    std::fs::write(&blocker, b"keep").expect("block installation");
+    let b = cluster.start(2, Some(Arc::clone(&target))).await;
+    assert_install_blocked(&b, &agent).await;
+    assert_eq!(std::fs::read(&blocker).expect("blocker intact"), b"keep");
+    b.node.shutdown().await;
+    std::fs::rename(&blocker, temp.path().join("saved-blocker")).expect("unblock test backend");
+
+    let b = cluster.start(2, Some(Arc::clone(&target))).await;
+    eventually("recovered installation to serve", || {
+        b.node.gate(&agent).ok() == Some(Gate::Active)
+    })
+    .await;
+    assert!(b.host.started());
+    assert!(pending_install(&b, &agent).is_none());
+    let store = fixture();
+    let record_path = layout::agent_record_path(agent.as_str());
+    let installed = std::fs::read_to_string(layout::to_native(&b.backend, &record_path))
+        .expect("agent restored");
+    assert_eq!(installed, store.files[&record_path]);
+    let memory = layout::to_native(&b.backend, &store.repo).join("x0-codeword.md");
+    assert_eq!(
+        std::fs::read_to_string(&memory).expect("memory restored"),
+        "The codeword is HERON.\n"
+    );
+    b.node.shutdown().await;
+
+    std::fs::write(&memory, b"edited between starts").expect("local write");
+    let b = cluster.start(2, Some(target)).await;
+    eventually("normal restart", || {
+        b.node.gate(&agent).ok() == Some(Gate::Active)
+    })
+    .await;
+    assert_eq!(
+        std::fs::read(&memory).expect("read local write"),
+        b"edited between starts"
+    );
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_with_a_missing_canonical_file_keeps_the_open_pending() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let SealedMove {
+        agent,
+        source,
+        target,
+        seal,
+    } = crash_after_seal(&cluster).await;
+    let log_id = core_log::hashes::log_id(&agent);
+    let file = target
+        .read(|txn| {
+            let source_epoch = txn.entry(&seal.hash)?.expect("replicated seal").epoch;
+            txn.segment_entries(&log_id, &source_epoch, 0, usize::MAX)
+        })
+        .expect("source segment")
+        .into_iter()
+        .find(|entry| entry.kind == core_log::payload::kind::FILE_PUT)
+        .expect("replicated file");
+    target
+        .write(|txn| txn.set_payload_state(&file.entry_hash, PayloadState::Missing))
+        .expect("withhold file");
+    let b = cluster.start(2, Some(target)).await;
+    assert_install_blocked(&b, &agent).await;
+    assert!(!b.backend.join("agents").exists());
+    let a = cluster.start(1, Some(source)).await;
+    connect(&a, &b).await;
+    connect(&b, &a).await;
+    eventually(
+        "the delayed file to allow installation without another restart",
+        || b.node.gate(&agent).ok() == Some(Gate::Active) && b.host.started(),
+    )
+    .await;
+    assert!(pending_install(&b, &agent).is_none());
+    assert!(b.backend.join("agents").exists());
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stale_install_intent_cannot_rewrite_a_live_backend() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let a = cluster.start(1, None).await;
+    let store = fixture();
+    let agent = create_on(&a, &store).await;
+    let memory = layout::to_native(&a.backend, &store.repo).join("x0-codeword.md");
+    a.node.shutdown().await;
+    std::fs::write(&memory, b"newer local bytes").expect("local edit");
+    let log_id = core_log::hashes::log_id(&agent);
+    a.store
+        .write(|txn| txn.kv_put(PENDING, log_id.as_bytes(), &[7; 32]))
+        .expect("stale intent");
+    let a = cluster.start(1, Some(a.store)).await;
+    // The no-quorum startup probe lasts 300 ms. Give a normal resume time to finish.
+    tokio::time::sleep(Duration::from_millis(1_500)).await;
+    assert!(!a.node.gate(&agent).expect("gate").accepts());
+    assert!(!a.host.started());
+    assert_eq!(pending_install(&a, &agent), Some(vec![7; 32]));
+    assert_eq!(
+        std::fs::read(&memory).expect("read local bytes"),
+        b"newer local bytes"
+    );
+    a.node.shutdown().await;
+}
+
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_linked_destination_cannot_receive_the_pending_install() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let cluster = Cluster::new(temp.path(), None);
+    let SealedMove { agent, target, .. } = crash_after_seal(&cluster).await;
+    let outside = temp.path().join("other-backend");
+    std::fs::create_dir(&outside).expect("other backend");
+    std::os::unix::fs::symlink(&outside, temp.path().join("node2/backend/agents")).expect("link");
+    let b = cluster.start(2, Some(target)).await;
+    assert_install_blocked(&b, &agent).await;
+    assert_eq!(
+        std::fs::read_dir(&outside).expect("other backend").count(),
+        0
+    );
     b.node.shutdown().await;
 }
 
@@ -661,6 +1409,7 @@ async fn a_quorum_failover_claims_only_with_a_majority_of_votes() {
     })
     .await;
     let claimed = record(&b, &agent).expect("record").epoch;
+    assert!(pending_install(&b, &agent).is_none());
     assert_eq!(
         claimed,
         Epoch {

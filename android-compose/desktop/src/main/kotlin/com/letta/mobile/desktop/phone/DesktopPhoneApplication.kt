@@ -32,8 +32,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * `:desktop:runPhone` (LETTA_DESKTOP_PHONE=1): the real desktop app - its agents, conversations and
  * boards over the configured transport - in a phone-sized window, with the shared chat page in the
  * Touch idiom and the desktop shell folded into a phone's (see LettaDesktopApp's [LocalDesktopPhone]
- * branches). No tray, quick-query window, jump list or single-instance lock: it is a preview, and it
- * runs beside a normal desktop instance. Its window is the one [platform]'s foreground follows.
+ * branches). No tray, quick-query window or jump list: it is a preview. It still holds the launch's backend claim,
+ * so a later launch on that backend brings this window forward. Its window is the one [platform]'s foreground follows.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 internal fun runDesktopPhoneApplication(args: Array<String>, platform: com.letta.mobile.data.node.core.DesktopPlatformSignals) {

@@ -31,6 +31,10 @@ Portable SHA-256 hashing used by shared protocol implementations across the supp
 
 Browser-join request, channel and wire contracts, including comparison-code derivation for paired devices.
 
+# Package com.letta.mobile.data.pairing.nearby.join
+
+Requester and approver state machines for authenticated nearby pairing, including comparison and explicit admission.
+
 # Package com.letta.mobile.data.pairing.join.machine
 
 Browser and approving-device state machines for the explicit browser-join flow.
@@ -578,6 +582,14 @@ The public identity and route of an embedded host offering a pairing code. Never
 # Package com.letta.mobile.data.pairing
 
 Pair-invite parsing, flow state, device access and paired-host storage ports. Scanned data moves through explicit invite/session states before becoming a stored connection. Keep scanners, QR drawing and platform storage outside pairing state; provide effects through [PairingRedeemer](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-pairing-redeemer/index.html), [PairedHostStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-paired-host-store/index.html), [QrEncoder](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-qr-encoder/index.html) and [BackendConfigSink](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.pairing/-backend-config-sink/index.html).
+
+# Package com.letta.mobile.data.pairing.nearby
+
+Explicit, bounded local discovery for pairing. Results are unauthenticated hints, not credentials or permission to connect.
+
+# Package com.letta.mobile.data.pairing.confirmed
+
+Device-scoped, in-memory host confirmations. Only a completed pairing records an endpoint. Forgetting a host, replacing the signing identity or clearing the session retires its receipts.
 
 # Package com.letta.mobile.data.pairing.composition
 

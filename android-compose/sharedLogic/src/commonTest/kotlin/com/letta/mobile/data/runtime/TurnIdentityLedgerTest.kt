@@ -2,6 +2,7 @@ package com.letta.mobile.data.runtime
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -44,7 +45,10 @@ class TurnIdentityLedgerTest {
 
     /** Rows oldest first, served newest first like the App Server. */
     private class Rows(var stored: List<JsonObject>, var gate: CompletableDeferred<Unit>? = null) : ConversationRowsSource {
+        var walks = 0
+
         override suspend fun newestRows(conversationId: String, limit: Int): List<JsonObject> {
+            walks++
             gate?.await()
             return stored.takeLast(limit).reversed()
         }
@@ -218,6 +222,20 @@ class TurnIdentityLedgerTest {
         val enriched = ledger.enrich(conversation, history)
         assertEquals(listOf("cm-a", "cm-a", "cm-b", "cm-b", "cm-b"), enriched.map { it.text("turn_id") })
         assertEquals("ui-msg-5:assistant_message", enriched.last().text("logical_message_id"))
+    }
+
+    @Test
+    fun concurrentFirstListingsShareOneHistoryWalk() = runTest {
+        val history = listOf(user(RowId("ui-msg-1"), Otid("cm-a")), assistant(RowId("ui-msg-2"), Text("A")))
+        val rows = Rows(history, gate = CompletableDeferred())
+        val ledger = ledger(MemoryStore(), rows)
+        val listings = List(3) { async { ledger.enrich(conversation, history.reversed()) } }
+        runCurrent()
+
+        rows.gate?.complete(Unit)
+
+        listings.forEach { assertEquals(listOf("cm-a", "cm-a"), it.await().map { row -> row.text("turn_id") }) }
+        assertEquals(1, rows.walks)
     }
 
     @Test

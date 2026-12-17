@@ -1,5 +1,8 @@
 package com.letta.mobile.data.runtime.host
 
+import com.letta.mobile.data.controller.reconnect.SuspendEvent
+import com.letta.mobile.data.controller.reconnect.WallClockJumpSuspendSignal
+import com.letta.mobile.data.runtime.supervisor.RuntimeCrashPolicy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -7,6 +10,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.currentCoroutineContext
@@ -310,6 +317,79 @@ class LocalAppServerHostTest {
     }
 
     @Test
+    fun aLateResumeDoesNotCancelOrDuplicateTheWakeRestart() = waking { f ->
+        // The process watcher ran first. The replacement is still waiting for its URL at the next tick.
+        advanceTimeBy(4.seconds)
+        f.silentNextStart = true
+        f.latest.crash()
+        runCurrent()
+        assertEquals(2, f.launches.size)
+        assertEquals(0, f.host.health.value.consecutiveCrashes)
+        assertTrue(f.host.health.value.restartPending)
+
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        assertEquals(1, f.resumes)
+        f.latest.say("Listening on ws://127.0.0.1:45000")
+        runCurrent()
+        assertEquals(2, f.launches.size)
+        assertTrue(f.host.health.value.active)
+    }
+
+    @Test
+    fun anExitJustAfterTheWakeTickRestartsImmediatelyWithoutCounting() = waking { f ->
+        advanceTimeBy(WallClockJumpSuspendSignal.DEFAULT_TICK)
+        runCurrent()
+        assertEquals(1, f.resumes)
+        advanceTimeBy(3.seconds)
+        f.latest.crash()
+        runCurrent()
+
+        assertEquals(0, f.host.health.value.consecutiveCrashes)
+        assertEquals(2, f.launches.size)
+        assertTrue(f.host.health.value.active)
+    }
+
+    @Test
+    fun resumeRestartsAWakeReplacementThatExitedCleanly() = waking { f ->
+        advanceTimeBy(4.seconds)
+        f.latest.crash()
+        runCurrent()
+        assertEquals(2, f.launches.size)
+        f.latest.crash(exitCode = 0)
+        runCurrent()
+        assertFalse(f.host.health.value.active)
+        assertFalse(f.host.health.value.restartPending)
+
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        assertEquals(1, f.resumes)
+        assertEquals(3, f.launches.size)
+        assertTrue(f.host.health.value.active)
+        assertEquals(0, f.host.health.value.consecutiveCrashes)
+    }
+
+    @Test
+    fun theSecondExitCountsEvenIfTheResumeTickArrivesDuringBackoff() = waking { f ->
+        advanceTimeBy(4.seconds)
+        f.latest.crash()
+        runCurrent()
+        assertEquals(2, f.launches.size)
+        f.latest.crash()
+        runCurrent()
+
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        assertEquals(1, f.resumes)
+        assertEquals(1, f.host.health.value.consecutiveCrashes)
+        assertTrue(f.host.health.value.restartPending)
+        assertEquals(2, f.launches.size)
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        assertEquals(3, f.launches.size)
+    }
+
+    @Test
     fun supervisedRestartsAreAnnouncedForTheClientToReconnect() = hosted { f ->
         val urls = mutableListOf<String>()
         backgroundScope.launch { f.host.restarted.collect { urls += it } }
@@ -548,6 +628,12 @@ class LocalAppServerHostTest {
     )
 
     private class Fixture(scope: TestScope, singleLaunch: Boolean) {
+        var sleptMs = 0L
+        var resumes = 0
+        private val clock = object : Clock {
+            override fun now(): Instant = Instant.fromEpochMilliseconds(scope.testScheduler.currentTime + sleptMs)
+        }
+        val suspendSignal = WallClockJumpSuspendSignal(clock)
         val starts = mutableListOf<Start>()
         val launches = mutableListOf<FakeProcess>()
         val log = mutableListOf<String>()
@@ -588,7 +674,8 @@ class LocalAppServerHostTest {
             scope = scope.backgroundScope,
             logLine = { log += it },
             readyTimeoutMs = 2_000,
-            clockMs = { scope.testScheduler.currentTime },
+            policy = RuntimeCrashPolicy().apply { wakingFrom = suspendSignal.wakeWindow::at },
+            clockMs = { clock.now().toEpochMilliseconds() },
             newToken = { "token-${++tokens}" },
         )
 
@@ -603,6 +690,25 @@ class LocalAppServerHostTest {
             }
             return FakeProcess(stdoutLines = listOf("booting", "Listening on ws://127.0.0.1:${40_001 + launches.size}"))
         }
+    }
+
+    /** One hour passes on the machine's wall clock without running a coroutine. */
+    private fun waking(block: suspend TestScope.(Fixture) -> Unit) = hosted { f ->
+        backgroundScope.launch {
+            f.suspendSignal.events().collect { event ->
+                when (event) {
+                    SuspendEvent.Suspended -> f.host.onSuspended()
+                    is SuspendEvent.Resumed -> {
+                        f.resumes++
+                        f.host.onResumed()
+                    }
+                }
+            }
+        }
+        runCurrent()
+        f.host.acquire()
+        f.sleptMs += 1.hours.inWholeMilliseconds
+        block(f)
     }
 
     private fun hosted(singleLaunch: Boolean = false, block: suspend TestScope.(Fixture) -> Unit) =

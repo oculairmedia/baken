@@ -3,15 +3,15 @@ package com.letta.mobile.data.session
 import android.util.Log
 import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.repository.api.ISettingsRepository
+import com.letta.mobile.data.repository.usesAppServerChannel
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-
-internal fun defaultSessionManagerScope(): CoroutineScope =
-    CoroutineScope(SupervisorJob() + Dispatchers.IO)
+import kotlinx.coroutines.plus
 
 /**
  * Android session graph provider: shared rebuild semantics from
@@ -28,26 +28,25 @@ class SessionManager internal constructor(
     constructor(
         settingsRepository: ISettingsRepository,
         sessionGraphFactory: DefaultSessionRepositoryGraphFactory,
+        @ProcessScope processScope: CoroutineScope,
     ) : this(
         settingsRepository = settingsRepository,
         sessionGraphFactory = sessionGraphFactory,
-        managerScope = defaultSessionManagerScope(),
+        managerScope = processScope + Dispatchers.IO,
     )
 
     private val keyLock = Any()
 
-    @Volatile
-    private var graphBackendKey: BackendConnectionKey? =
-        settingsRepository.activeConfig.value?.backendConnectionKey()
+    private var graphBackendKey = current.trackedKey(settingsRepository.activeConfig.value)
 
     init {
         managerScope.launch {
-            // letta-mobile-mlyhq: raw activeConfig, not id-distinct
-            // activeConfigChanges — selecting an embedded local model edits the
-            // SAME config id, which the id-distinct flow never emits.
-            settingsRepository.activeConfig.collect { config ->
+            // Same-id credential or local model edits and removal of the last config all matter.
+            settingsRepository.activeConfig.collect {
                 try {
-                    if (config != null) rebuildIfBackendChanged(config)
+                    rebuildTrackingKey(force = false)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (t: Throwable) {
                     Log.e("SessionManager", "Failed to auto-rebuild session graph on config change", t)
                 }
@@ -55,34 +54,33 @@ class SessionManager internal constructor(
         }
     }
 
-    private fun rebuildIfBackendChanged(config: LettaConfig) {
-        val nextKey = config.backendConnectionKey()
-        if (nextKey == synchronized(keyLock) { graphBackendKey }) return
-        rebuildTrackingKey(requestedKey = nextKey, force = false)
+    override fun rebuild(): SessionGraph = rebuildTrackingKey(force = true)
+
+    /** Settings may change while the factory builds. Track the snapshot it actually bound. */
+    private fun rebuildTrackingKey(force: Boolean): SessionGraph = synchronized(keyLock) {
+        val requested = settingsRepository.activeConfig.value
+        if (!force && requested?.backendConnectionKey() == graphBackendKey) return current
+        val next = super.rebuild()
+        graphBackendKey = next.trackedKey(requested)
+        next
     }
 
-    override fun rebuild(): SessionGraph =
-        rebuildTrackingKey(
-            requestedKey = settingsRepository.activeConfig.value?.backendConnectionKey(),
-            force = true,
-        )
+    /** A graph over remote sources without a channel may have no captured configuration. */
+    private fun SessionGraph.trackedKey(requested: LettaConfig?): BackendConnectionKey? =
+        (capturedConfig ?: requested?.takeUnless { it.usesAppServerChannel() })?.backendConnectionKey()
 
-    /**
-     * Serialize [graphBackendKey] with [super.rebuild] so concurrent collector
-     * and public rebuild callers cannot stamp a stale key after a newer swap.
-     * After a successful create, re-read activeConfig so the tracked key matches
-     * the config the factory observed (best-effort under [keyLock]).
-     */
-    private fun rebuildTrackingKey(
-        requestedKey: BackendConnectionKey?,
-        force: Boolean,
-    ): SessionGraph = synchronized(keyLock) {
-        if (!force && requestedKey != null && requestedKey == graphBackendKey) {
-            return current
-        }
-        val next = super.rebuild()
-        graphBackendKey = settingsRepository.activeConfig.value?.backendConnectionKey()
-            ?: requestedKey
-        next
+    /** Settings can change before the collector publishes the replacement graph. */
+    internal fun isBound(graph: SessionGraph): Boolean =
+        graph === current && graph.scope.isActive && settingsRepository.activeBackendFor(graph.capturedConfig) != null
+
+    internal fun requireBound(graph: SessionGraph) {
+        if (!isBound(graph)) throw CancellationException("Session switched during operation")
+    }
+
+    internal suspend fun <T> withBoundSession(block: suspend (SessionGraph) -> T): T = withCurrentSession { graph ->
+        requireBound(graph)
+        val result = block(graph)
+        requireBound(graph)
+        result
     }
 }

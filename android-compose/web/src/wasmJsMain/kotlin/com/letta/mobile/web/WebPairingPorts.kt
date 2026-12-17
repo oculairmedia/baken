@@ -36,6 +36,8 @@ internal class WebPairingPorts(
     override val adminRpc: AdminRpcInvoker?,
     scope: CoroutineScope,
 ) : PairingPorts, PairingShellPorts {
+    override val confirmedHosts = com.letta.mobile.data.pairing.confirmed.ConfirmedHostSession()
+
     // Pairing links go through the Web Share API in [scope], and to the clipboard where the browser
     // has none (Firefox desktop) or the page is not a secure context.
     private val links = LinkShareLauncher(NucleusShareSheet(), scope, PairingStrings.INVITE_TITLE) { link ->

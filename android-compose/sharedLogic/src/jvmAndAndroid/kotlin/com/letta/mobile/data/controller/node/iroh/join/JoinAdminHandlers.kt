@@ -3,9 +3,11 @@ package com.letta.mobile.data.controller.node.iroh.join
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.adminError
+import com.letta.mobile.data.pairing.join.HostNonce
 import com.letta.mobile.data.pairing.join.JoinAccess
 import com.letta.mobile.data.pairing.join.JoinAdminWire
 import com.letta.mobile.data.pairing.join.JoinRefusalCode
+import com.letta.mobile.data.pairing.join.NearbyJoinAdminWire
 import com.letta.mobile.data.pairing.join.PendingJoinId
 import com.letta.mobile.data.transport.identity.TransportPeerId
 import kotlinx.serialization.json.JsonObject
@@ -22,7 +24,9 @@ import kotlinx.serialization.json.put
  * scope from the serving connection, never from parameters.
  */
 object JoinAdminHandlers {
-    fun register(router: AdminRpcRouter, joins: PendingJoins) {
+    fun register(router: AdminRpcRouter, joins: PendingJoins) = register(router, joins, null)
+
+    internal fun register(router: AdminRpcRouter, joins: PendingJoins, nearby: NearbyJoinCoordinator?) {
         router.registerScoped(JoinAdminWire.ADMIT) { params, context ->
             val started = joins.admit(params.requireString(JoinAdminWire.LINK), approverOf(context))
             buildJsonObject {
@@ -34,8 +38,13 @@ object JoinAdminHandlers {
             }
         }
         router.registerScoped(JoinAdminWire.CONFIRM) { params, context ->
-            val access = JoinAccess.of(params?.get(JoinAdminWire.ACCESS)?.jsonPrimitive?.contentOrNull) ?: JoinAccess.CHAT
-            val peer = joins.confirm(PendingJoinId(params.requireString(JoinAdminWire.PENDING_ID)), approverOf(context).nodeId, access)
+            val requestId = params.stringOrNull("requestId")?.let(::NearbyRequestId)
+            val peer = if (requestId != null && nearby != null) {
+                nearby.confirm(requestId, NearbyJoinAdminHandlers.callerOf(context), params.requireHostNonce())
+            } else {
+                val access = JoinAccess.of(params?.get(JoinAdminWire.ACCESS)?.jsonPrimitive?.contentOrNull) ?: JoinAccess.CHAT
+                joins.confirm(PendingJoinId(params.requireString(JoinAdminWire.PENDING_ID)), approverOf(context).nodeId, access)
+            }
             buildJsonObject {
                 put(JoinAdminWire.NODE_ID, peer.nodeId)
                 put(JoinAdminWire.NAME, peer.name)
@@ -43,9 +52,15 @@ object JoinAdminHandlers {
             }
         }
         router.registerScoped(JoinAdminWire.CANCEL) { params, context ->
-            val cancelled = joins.cancel(PendingJoinId(params.requireString(JoinAdminWire.PENDING_ID)), approverOf(context).nodeId)
+            val requestId = params.stringOrNull("requestId")?.let(::NearbyRequestId)
+            val cancelled = if (requestId != null && nearby != null) {
+                nearby.cancelClaim(requestId, NearbyJoinAdminHandlers.callerOf(context), params.requireHostNonce())
+            } else {
+                joins.cancel(PendingJoinId(params.requireString(JoinAdminWire.PENDING_ID)), approverOf(context).nodeId)
+            }
             buildJsonObject { put(JoinAdminWire.CANCELLED, cancelled) }
         }
+        nearby?.let { NearbyJoinAdminHandlers.register(router, it) }
     }
 
     /**
@@ -58,6 +73,13 @@ object JoinAdminHandlers {
         return PendingJoins.Approver(nodeId, context.grantedCapabilities, context.authorizedAgentIds)
     }
 
+    private fun JsonObject?.stringOrNull(key: String): String? =
+        this?.get(key)?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+
+    /** A nearby decision names the live claim it reviewed by the host nonce that claim returned. */
+    private fun JsonObject?.requireHostNonce(): HostNonce =
+        stringOrNull(NearbyJoinAdminWire.HOST_NONCE)?.let(HostNonce::parse) ?: adminError(JoinRefusalCode.NOT_ALLOWED.message)
+
     private fun JsonObject?.requireString(key: String): String =
-        this?.get(key)?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: adminError("$key is required")
+        stringOrNull(key) ?: adminError("$key is required")
 }

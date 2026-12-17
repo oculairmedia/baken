@@ -30,13 +30,23 @@ on:
       - "cursor/**"
       - "codex/**"
     # Tree hygiene must inspect every PR, including changes in previously unlisted paths.
+  # GitHub merge queue: each queue entry (main + the PRs ahead of it + this PR, on a
+  # gh-readonly-queue/main/... ref) must report the required contexts before it lands.
+  # A merge_group run follows pull_request semantics: path gates diff the group head
+  # against github.event.merge_group.base_sha (an unresolvable base runs in full), caches
+  # stay read-only, nothing deploys, signs or uploads to Sentry. The PR-description gate
+  # is skipped: the body was already gated on the PR, and required `test` accepts the skip.
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 concurrency:
-  group: android-apk-${{ github.workflow }}-${{ github.ref }}
+  # Every queue entry has its own head_ref, so entries never share (or cancel) a group.
+  group: android-apk-${{ github.workflow }}-${{ github.event.merge_group.head_ref || github.ref }}
   # A newer push supersedes an older PR run, but a main run is never cancelled mid-flight:
-  # cancelling it left most main commits without any verdict.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # cancelling it left most main commits without any verdict. A merge_group run is never
+  # cancelled either: the queue alone decides when an entry is dropped.
+  cancel-in-progress: ${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}
 
 env:
   # Gradle's launcher JVM loads native-platform before project gradle.properties
@@ -75,12 +85,23 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
+          if [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ github.event_name }}" != "merge_group" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             echo "Windows apiCheck: full run (this is not a pull request)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          base="${{ github.event.pull_request.base.sha }}"
+          base="${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}"
+          if [ "${{ github.event_name }}" = "merge_group" ]; then
+            # Merge queue: diff the group head (HEAD = merge_group.head_sha) against its parent,
+            # merge_group.base_sha. A base that cannot be resolved runs in full, never a guessed skip.
+            git rev-parse --verify -q "${base}^{commit}" >/dev/null 2>&1 \
+              || git fetch --no-tags origin "${base}" 2>/dev/null || true
+            if ! git rev-parse --verify -q "${base}^{commit}" >/dev/null 2>&1; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              echo "Windows apiCheck: full run (merge group base ${base} could not be resolved)." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
           if ! git rev-parse --verify -q "${base}^{commit}" >/dev/null 2>&1; then
             git fetch --no-tags origin "${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}" 2>/dev/null \
               || git fetch --no-tags origin "${{ github.base_ref }}"
@@ -176,11 +197,22 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
+          if [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ github.event_name }}" != "merge_group" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          base="${{ github.event.pull_request.base.sha }}"
+          base="${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}"
+          if [ "${{ github.event_name }}" = "merge_group" ]; then
+            # Merge queue: diff the group head (HEAD = merge_group.head_sha) against its parent,
+            # merge_group.base_sha. A base that cannot be resolved runs in full, never a guessed skip.
+            git rev-parse --verify -q "${base}^{commit}" >/dev/null 2>&1 \
+              || git fetch --no-tags origin "${base}" 2>/dev/null || true
+            if ! git rev-parse --verify -q "${base}^{commit}" >/dev/null 2>&1; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              echo "Windows node tests: full run (merge group base ${base} could not be resolved)." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
           if ! git rev-parse --verify -q "${base}^{commit}" >/dev/null 2>&1; then
             git fetch --no-tags origin "${{ github.base_ref }}"
             base="origin/${{ github.base_ref }}"
@@ -221,6 +253,7 @@ jobs:
           --tests "com.letta.mobile.data.node.host.*"
           --tests "com.letta.mobile.data.meridian.socket.*"
           --tests "com.letta.mobile.data.node.embedded.*"
+          --tests "com.letta.mobile.data.desktop.lifecycle.*"
       - name: Upload Windows node test reports
         if: failure() && steps.win_node.outputs.run == 'true'
         uses: actions/upload-artifact@v4
@@ -268,8 +301,27 @@ jobs:
           cache-cleanup: on-success
 
       - name: Cache project-local Gradle state
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event_name != 'merge_group' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: actions/cache@v4
+        with:
+          # This complements setup-gradle's Gradle User Home cache with the
+          # project-local state it intentionally does not persist. Fork PRs skip
+          # this cache entirely so untrusted builds cannot poison incremental
+          # Kotlin/KSP/AGP state used by trusted branches.
+          path: |
+            android-compose/.gradle
+            android-compose/.kotlin
+            android-compose/**/build/intermediates/ksp
+            android-compose/**/build/intermediates/incremental
+          key: ${{ runner.os }}-gradle-project-v1-${{ hashFiles('android-compose/gradle/wrapper/gradle-wrapper.properties', 'android-compose/settings.gradle.kts', 'android-compose/**/*.gradle.kts', 'android-compose/gradle/libs.versions.toml', 'android-compose/gradle.properties') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-project-v1-${{ hashFiles('android-compose/gradle/wrapper/gradle-wrapper.properties', 'android-compose/settings.gradle.kts', 'android-compose/**/*.gradle.kts', 'android-compose/gradle/libs.versions.toml', 'android-compose/gradle.properties') }}-
+
+      - name: Cache project-local Gradle state (merge queue, restore only)
+        # A merge_group run restores the same state but never saves: its cache scope is a
+        # throwaway gh-readonly-queue ref, so a save would only eat the repository quota.
+        if: github.event_name == 'merge_group'
+        uses: actions/cache/restore@v4
         with:
           # This complements setup-gradle's Gradle User Home cache with the
           # project-local state it intentionally does not persist. Fork PRs skip
@@ -340,7 +392,7 @@ jobs:
           done || true
           exit "$status"
         env:
-          CLEAN_ARCH_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CLEAN_ARCH_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
 
       - name: Enforce API package documentation contract
         working-directory: ${{ github.workspace }}
@@ -389,14 +441,20 @@ jobs:
       # re-run every additive module from lower layers (e.g. designsystem on a
       # conversations-only PR) and let unrelated flakes fail required `test`.
       - name: Ensure PR base for module-diff
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         working-directory: ${{ github.workspace }}
         env:
+          EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           set -euo pipefail
           if git rev-parse --verify -q "${BASE_SHA}^{commit}" >/dev/null; then
+            exit 0
+          fi
+          if [[ "${EVENT_NAME}" == merge_group ]]; then
+            # The group's parent commit; the resolve step runs in full if this fetch fails too.
+            git fetch --no-tags origin "${BASE_SHA}" 2>/dev/null || true
             exit 0
           fi
           git fetch --no-tags origin "${BASE_REF}:refs/remotes/origin/${BASE_REF}" 2>/dev/null \
@@ -407,10 +465,10 @@ jobs:
         run: python3 -m unittest discover -s scripts/ci -p 'test_baseline_ratchet_guard.py' -v
 
       - name: Reject raised parity and detekt baselines
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         working-directory: ${{ github.workspace }}
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: python3 scripts/ci/baseline-ratchet-guard.py --diff-base "$BASE_SHA"
 
       - name: Test tree hygiene and bundle raise guards
@@ -422,10 +480,10 @@ jobs:
         run: python3 -m unittest discover -s scripts/ci -p 'test_gradle_hang_watchdog.py' -v
 
       - name: Enforce tree hygiene
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         working-directory: ${{ github.workspace }}
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: python3 scripts/ci/tree-hygiene.py --diff-base "$BASE_SHA"
 
       - name: Test the test-weakening guard
@@ -442,11 +500,15 @@ jobs:
         working-directory: ${{ github.workspace }}
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          if [[ "${EVENT_NAME}" != pull_request ]]; then
+          # Merge queue: diff vs the group parent (merge_group.base_sha); unresolvable runs in full.
+          if [[ "${EVENT_NAME}" == merge_group ]] && ! git rev-parse --verify -q "${BASE_SHA}^{commit}" >/dev/null; then
+            EVENT_NAME="merge_group (base ${BASE_SHA} unresolvable)"
+          fi
+          if [[ "${EVENT_NAME}" != pull_request && "${EVENT_NAME}" != merge_group ]]; then
             tasks="$(./scripts/ci/changed-gradle-modules.sh --all --group android)"
             echo "tasks=${tasks}" >> "$GITHUB_OUTPUT"
             echo "Full additive Gradle tasks on ${EVENT_NAME}: ${tasks}"
@@ -518,7 +580,7 @@ jobs:
       - name: Enforce structural documentation limits
         working-directory: ${{ github.workspace }}
         env:
-          STRUCTURE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          STRUCTURE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           python3 -m unittest discover -s tools/structure_report/tests -v
           base="${STRUCTURE_BASE:-$(git rev-parse HEAD^)}"
@@ -587,14 +649,20 @@ jobs:
           cache-cleanup: on-success
 
       - name: Ensure PR base for module-diff
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         working-directory: ${{ github.workspace }}
         env:
+          EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
           set -euo pipefail
           if git rev-parse --verify -q "${BASE_SHA}^{commit}" >/dev/null; then
+            exit 0
+          fi
+          if [[ "${EVENT_NAME}" == merge_group ]]; then
+            # The group's parent commit; the resolve step runs in full if this fetch fails too.
+            git fetch --no-tags origin "${BASE_SHA}" 2>/dev/null || true
             exit 0
           fi
           git fetch --no-tags origin "${BASE_REF}:refs/remotes/origin/${BASE_REF}" 2>/dev/null \
@@ -605,11 +673,15 @@ jobs:
         working-directory: ${{ github.workspace }}
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          if [[ "${EVENT_NAME}" != pull_request ]]; then
+          # Merge queue: diff vs the group parent (merge_group.base_sha); unresolvable runs in full.
+          if [[ "${EVENT_NAME}" == merge_group ]] && ! git rev-parse --verify -q "${BASE_SHA}^{commit}" >/dev/null; then
+            EVENT_NAME="merge_group (base ${BASE_SHA} unresolvable)"
+          fi
+          if [[ "${EVENT_NAME}" != pull_request && "${EVENT_NAME}" != merge_group ]]; then
             tasks="$(./scripts/ci/changed-gradle-modules.sh --all --group jvm-ui)"
             echo "tasks=${tasks}" >> "$GITHUB_OUTPUT"
             echo "Shared UI + desktop JVM tests on ${EVENT_NAME}: ${tasks}" >> "$GITHUB_STEP_SUMMARY"
@@ -644,8 +716,22 @@ jobs:
       # dependency bump misses exactly once. desktop.yml's Linux leg relies on
       # the runner's preinstalled cargo; no toolchain step is needed here.
       - name: Restore Cargo build state
-        if: contains(steps.jvm_ui_scope.outputs.tasks, ':desktop:')
+        if: github.event_name != 'merge_group' && (contains(steps.jvm_ui_scope.outputs.tasks, ':desktop:'))
         uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            android-compose/native/mermaid_renderer/target
+          key: ${{ runner.os }}-cargo-desktop-native-v1-${{ hashFiles('android-compose/native/mermaid_renderer/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-desktop-native-v1-
+
+      - name: Restore Cargo build state (merge queue, restore only)
+        # A merge_group run restores the same state but never saves: its cache scope is a
+        # throwaway gh-readonly-queue ref, so a save would only eat the repository quota.
+        if: github.event_name == 'merge_group' && (contains(steps.jvm_ui_scope.outputs.tasks, ':desktop:'))
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -974,6 +1060,8 @@ jobs:
   # They moved out of test-workload so a description edit re-runs pr-body-policy.yml (~1 min)
   # instead of this graph; the same script runs here so the required `test` still blocks merge
   # on a missing line. On an edit, pr-body-policy.yml re-runs this job on the same head.
+  # A merge_group run has no PR body in its payload and skips this job: the body was gated on
+  # the PR before it could enter the queue, and required-test accepts `skipped` off pull_request.
   pr-body-gate:
     name: pr-body-gate
     if: github.event_name == 'pull_request'
@@ -1020,7 +1108,8 @@ jobs:
           test "$WINDOWS_API_RESULT" = success
           test "$WEB_RESULT" = success
           test "$SHARED_UI_DESKTOP_RESULT" = success
-          # The description checks only exist on pull_request; anywhere else the job is skipped.
+          # The description checks only exist on pull_request; anywhere else (push, merge_group,
+          # dispatch) the job is skipped, and anything but `skipped` there fails this check.
           if [ "$EVENT_NAME" = pull_request ]; then
             test "$BODY_RESULT" = success
           else
@@ -1049,12 +1138,23 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
+          if [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ github.event_name }}" != "merge_group" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             echo "Dokka HTML: full run (this is not a pull request)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          base="${{ github.event.pull_request.base.sha }}"
+          base="${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}"
+          if [ "${{ github.event_name }}" = "merge_group" ]; then
+            # Merge queue: diff the group head (HEAD = merge_group.head_sha) against its parent,
+            # merge_group.base_sha. A base that cannot be resolved runs in full, never a guessed skip.
+            git rev-parse --verify -q "${base}^{commit}" >/dev/null 2>&1 \
+              || git fetch --no-tags origin "${base}" 2>/dev/null || true
+            if ! git rev-parse --verify -q "${base}^{commit}" >/dev/null 2>&1; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              echo "Dokka HTML: full run (merge group base ${base} could not be resolved)." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
           if ! git rev-parse --verify -q "${base}^{commit}" >/dev/null 2>&1; then
             git fetch --no-tags origin "${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}" 2>/dev/null \
               || git fetch --no-tags origin "${{ github.base_ref }}"
@@ -1078,7 +1178,7 @@ jobs:
 
       - name: Verify documentation tooling
         env:
-          DOCS_DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
+          DOCS_DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || 'HEAD^' }}
         run: |
           node --test android-compose/web/service-worker.test.cjs
           python3 -m unittest discover -s scripts/tests -p test_api_doc_links.py -v
@@ -1128,12 +1228,12 @@ jobs:
         if: steps.dokka_gate.outputs.run == 'true'
         continue-on-error: true
         env:
-          DOCS_DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
+          DOCS_DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || 'HEAD^' }}
         run: python3 scripts/ci/api-doc-progress.py android-compose/dokka-diagnostics.log --diff-base "$DOCS_DIFF_BASE" --summary "$GITHUB_STEP_SUMMARY" --details android-compose/dokka-changed-file-gaps.txt
       - name: Enforce the shrinking KDoc baseline
         if: steps.dokka_gate.outputs.run == 'true'
         env:
-          DOCS_DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
+          DOCS_DIFF_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || 'HEAD^' }}
         run: python3 scripts/ci/check-api-doc-undocumented.py android-compose/dokka-diagnostics.log --diff-base "$DOCS_DIFF_BASE"
       - name: Preserve Dokka diagnostics
         if: always() && steps.dokka_gate.outputs.run == 'true'
@@ -1190,13 +1290,25 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
+          if [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ github.event_name }}" != "merge_group" ]; then
             echo "rust=true" >> "$GITHUB_OUTPUT"
             echo "heavy=true" >> "$GITHUB_OUTPUT"
             echo "web-wasm: full verification (this is not a pull request)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          base="${{ github.event.pull_request.base.sha }}"
+          base="${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}"
+          if [ "${{ github.event_name }}" = "merge_group" ]; then
+            # Merge queue: diff the group head (HEAD = merge_group.head_sha) against its parent,
+            # merge_group.base_sha. A base that cannot be resolved runs in full, never a guessed skip.
+            git rev-parse --verify -q "${base}^{commit}" >/dev/null 2>&1 \
+              || git fetch --no-tags origin "${base}" 2>/dev/null || true
+            if ! git rev-parse --verify -q "${base}^{commit}" >/dev/null 2>&1; then
+              echo "rust=true" >> "$GITHUB_OUTPUT"
+              echo "heavy=true" >> "$GITHUB_OUTPUT"
+              echo "web-wasm: full run (merge group base ${base} could not be resolved)." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
           if ! git rev-parse --verify -q "${base}^{commit}" >/dev/null 2>&1; then
             git fetch --no-tags origin "${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}" 2>/dev/null \
               || git fetch --no-tags origin "${{ github.base_ref }}"
@@ -1250,8 +1362,22 @@ jobs:
       # scratch every run (and thrown away). Key on Cargo.lock so a dependency bump
       # misses exactly once; saved at job success by the cache action's post step.
       - name: Restore Cargo build state
-        if: steps.wasm_gates.outputs.rust == 'true' || steps.wasm_gates.outputs.heavy == 'true'
+        if: github.event_name != 'merge_group' && (steps.wasm_gates.outputs.rust == 'true' || steps.wasm_gates.outputs.heavy == 'true')
         uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            android-compose/native/iroh-wasm/target
+          key: ${{ runner.os }}-cargo-iroh-wasm-v1-${{ hashFiles('android-compose/native/iroh-wasm/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-iroh-wasm-v1-
+
+      - name: Restore Cargo build state (merge queue, restore only)
+        # A merge_group run restores the same state but never saves: its cache scope is a
+        # throwaway gh-readonly-queue ref, so a save would only eat the repository quota.
+        if: github.event_name == 'merge_group' && (steps.wasm_gates.outputs.rust == 'true' || steps.wasm_gates.outputs.heavy == 'true')
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -1474,22 +1600,24 @@ jobs:
       # play-release builds only on main pushes: PR validation is covered by
       # root-debug (same compile surface); the signed R8 release build + size
       # gate runs post-merge. The matrix leg still reports success on PRs so
-      # the build-apk-pass required aggregator stays satisfied.
+      # the build-apk-pass required aggregator stays satisfied. A merge_group
+      # run is treated as a PR here: no signing secrets, no Sentry uploads for
+      # a queue commit that may never land, and the release build stays post-merge.
       - name: Build the Rust core for the release APK (arm64-v8a, ffi-release)
         # A release APK without libbaken_core.so fails its build (app/build.gradle.kts,
         # verifyBakenCoreJniLibs). root-debug builds without Rust, as a local debug build does.
         id: core
-        if: matrix.variant == 'play-release' && github.event_name != 'pull_request'
+        if: matrix.variant == 'play-release' && github.event_name != 'pull_request' && github.event_name != 'merge_group'
         uses: ./.github/actions/baken-core
         with:
           abi: arm64-v8a
 
       - name: Decode signing keystore
-        if: matrix.variant == 'play-release' && github.event_name != 'pull_request'
+        if: matrix.variant == 'play-release' && github.event_name != 'pull_request' && github.event_name != 'merge_group'
         run: echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 -d > app/letta-release.jks
 
       - name: Build ${{ matrix.variant }} APK
-        if: matrix.variant != 'play-release' || github.event_name != 'pull_request'
+        if: matrix.variant != 'play-release' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')
         env:
           SIGNING_STORE_FILE: ${{ matrix.variant == 'play-release' && 'letta-release.jks' || '' }}
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
@@ -1501,25 +1629,25 @@ jobs:
           # assembles, but they must not depend on remote Sentry uploads or on
           # a non-expired production token. Main-branch builds still receive
           # the secrets and upload mappings/source context.
-          SENTRY_AUTH_TOKEN: ${{ github.event_name != 'pull_request' && secrets.SENTRY_AUTH_TOKEN || '' }}
-          SENTRY_ORG: ${{ github.event_name != 'pull_request' && secrets.SENTRY_ORG || '' }}
-          SENTRY_PROJECT: ${{ github.event_name != 'pull_request' && secrets.SENTRY_PROJECT || '' }}
-          SENTRY_URL: ${{ github.event_name != 'pull_request' && secrets.SENTRY_URL || '' }}
+          SENTRY_AUTH_TOKEN: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.SENTRY_AUTH_TOKEN || '' }}
+          SENTRY_ORG: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.SENTRY_ORG || '' }}
+          SENTRY_PROJECT: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.SENTRY_PROJECT || '' }}
+          SENTRY_URL: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.SENTRY_URL || '' }}
           BAKEN_CORE_JNI_LIBS: ${{ steps.core.outputs.jni-libs }}
         run: ./gradlew ${{ matrix.gradle_task }} ${BAKEN_CORE_JNI_LIBS:+-PbakenCoreJniLibs="$BAKEN_CORE_JNI_LIBS"} --build-cache
 
       - name: Validate play-release APK size and R8 config
-        if: matrix.variant == 'play-release' && github.event_name != 'pull_request'
+        if: matrix.variant == 'play-release' && github.event_name != 'pull_request' && github.event_name != 'merge_group'
         run: bash ../scripts/ci/validate-android-release-apk.sh
 
       - name: Remove signing keystore
         # Same hygiene as the release workflow -- runner is ephemeral but
         # don't leave the decoded keystore on disk longer than needed.
-        if: always() && matrix.variant == 'play-release' && github.event_name != 'pull_request'
+        if: always() && matrix.variant == 'play-release' && github.event_name != 'pull_request' && github.event_name != 'merge_group'
         run: rm -f app/letta-release.jks
 
       - name: Upload ${{ matrix.variant }} APK
-        if: matrix.variant != 'play-release' || github.event_name != 'pull_request'
+        if: matrix.variant != 'play-release' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact_name }}-${{ github.run_number }}
@@ -1554,7 +1682,8 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
+          # A merge_group run skips like a PR: shared-multiplatform builds the wrapper there too.
+          if [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ github.event_name }}" != "merge_group" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             echo "build-iroh-wrapper: full run (this is not a pull request)." >> "$GITHUB_STEP_SUMMARY"
             exit 0

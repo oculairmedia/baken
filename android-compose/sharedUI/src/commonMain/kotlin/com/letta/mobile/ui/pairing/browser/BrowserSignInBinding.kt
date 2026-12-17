@@ -23,11 +23,13 @@ import androidx.compose.runtime.setValue
 import com.letta.mobile.data.model.isIrohBackendUrl
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.letta.mobile.data.pairing.PairedHost
 import com.letta.mobile.data.pairing.PairedHostStore
 import com.letta.mobile.data.pairing.join.BrowserIdentityUnavailable
 import com.letta.mobile.data.pairing.join.browserDisplayName
 import com.letta.mobile.data.pairing.join.machine.BrowserJoin
+import com.letta.mobile.data.shell.ShellDestination
+import com.letta.mobile.data.shell.ShellSettingsSection
+import com.letta.mobile.data.shell.ShellWorkspaceNavigator
 import com.letta.mobile.qr.PortableQrEncoder
 import com.letta.mobile.ui.pairing.BrowserJoinActions
 import com.letta.mobile.ui.pairing.BrowserJoinCard
@@ -46,10 +48,19 @@ interface BrowserSignInBinding {
 
 /** Show browser sign-in before the workspace until a host is paired or a pairing link is requested. */
 @Composable
-fun BrowserSignInGate(serverUrl: String, hosts: PairedHostStore, binding: BrowserSignInBinding, workspace: @Composable () -> Unit) {
+fun BrowserSignInGate(
+    serverUrl: String,
+    hosts: PairedHostStore,
+    binding: BrowserSignInBinding,
+    navigator: ShellWorkspaceNavigator,
+    workspace: @Composable () -> Unit,
+) {
     var pairingByLink by remember { mutableStateOf(false) }
     if (!isIrohBackendUrl(serverUrl) && !pairingByLink) {
-        BrowserSignInPage(hosts, binding, onUseLink = { pairingByLink = true })
+        BrowserSignInPage(hosts, binding, onUseLink = {
+            pairingByLink = true
+            navigator.navigate(ShellDestination.Settings(ShellSettingsSection.Pairing))
+        })
     } else {
         workspace()
     }
@@ -59,19 +70,19 @@ fun BrowserSignInGate(serverUrl: String, hosts: PairedHostStore, binding: Browse
 @Composable
 fun BrowserSignInPage(hosts: PairedHostStore, binding: BrowserSignInBinding, onUseLink: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val join = remember(hosts, binding) {
+    var attempt by remember { mutableIntStateOf(0) }
+    val join = remember(hosts, binding, attempt) {
         BrowserJoin(
             listen = binding::listen,
-            onAdmitted = { host -> hosts.saveAndActivate(PairedHost(host.hex, host.hex)) },
+            // A production listener commits its own verified admission. A raw listener cannot save a backend.
+            onAdmitted = { error("Browser sign-in has no pairing session") },
             displayName = browserDisplayName(binding.userAgent),
             randomBytes = binding::randomBytes,
             nowSec = { Clock.System.now().epochSeconds },
         )
     }
-    var attempt by remember { mutableIntStateOf(0) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(join, attempt) {
-        problem = null
+    var problem by remember(join) { mutableStateOf<String?>(null) }
+    LaunchedEffect(join) {
         try {
             join.run()
         } catch (e: CancellationException) {

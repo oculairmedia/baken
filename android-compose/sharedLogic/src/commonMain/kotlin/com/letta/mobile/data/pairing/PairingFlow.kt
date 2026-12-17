@@ -1,9 +1,20 @@
 package com.letta.mobile.data.pairing
 
+import com.letta.mobile.data.pairing.confirmed.ConfirmedHost
+import com.letta.mobile.data.pairing.confirmed.ConfirmedHostSession
+import com.letta.mobile.data.pairing.confirmed.ConfirmedHostSession.Attempt
+import com.letta.mobile.data.transport.identity.TransportPeerId
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -27,6 +38,9 @@ enum class PairingError {
 
     /** Paired, but the host could not be saved on this device. */
     SAVE_FAILED,
+
+    /** The invite is for a different device than the one selected in the nearby list. */
+    SELECTION_MISMATCH,
 }
 
 /** A host this device is paired with; [serverUrl] is what the session layer dials. */
@@ -37,7 +51,11 @@ data class PairedHost(val nodeId: String, val dialAddress: String) {
 /** Result of presenting an invite to its host. */
 sealed interface RedeemOutcome {
     /** [alreadyPaired]: this device was paired before; the invite was left unused. */
-    data class Paired(val host: PairedHost, val alreadyPaired: Boolean) : RedeemOutcome
+    data class Paired(val host: PairedHost, val alreadyPaired: Boolean) : RedeemOutcome {
+        /** A composition can bind its own fresh receipt to the device that actually authenticated. */
+        internal var deviceIsCurrent: (suspend (Attempt) -> Boolean)? = null
+        internal var receipt: ConfirmedHost? = null
+    }
 
     data class Failed(val error: PairingError) : RedeemOutcome
 }
@@ -97,7 +115,7 @@ sealed interface PairingState {
  * network for a stale or foreign code); the user confirms the host before any
  * dial; the host is persisted only after it accepted the invite; nothing
  * secret is kept — the invite is one-time and the device authenticates by
- * NodeId from then on. Failure never leaves a saved host (fail closed).
+ * NodeId from then on. A cancelled write may leave a saved config but cannot confirm a pairing.
  */
 class PairingFlow(
     private val redeemer: PairingRedeemer,
@@ -111,94 +129,196 @@ class PairingFlow(
 
     /** The parsed invite awaiting confirmation, or kept for a retry after an unreachable host. */
     private var candidate: ScannedInvite? = null
+    private var expectedHost: TransportPeerId? = null
 
-    /** Bumped by every confirm/cancel so a cancelled verification cannot persist late. */
-    private var attempt = 0
+    /** Pin the selected identity independently of the scan. A new selection invalidates a prior prompt or retry. */
+    fun expectNearbyHost(peer: TransportPeerId?) {
+        if (expectedHost != peer) cancel()
+        synchronized(lock) { expectedHost = peer }
+    }
+
+    private val lock = SynchronizedObject()
+    private var verification: Job? = null
+
+    /** Installed by the shared composition. A standalone flow cannot publish host confirmations. */
+    internal var confirmedHosts: ConfirmedHostSession? = null
+
+    /**
+     * True while a single-step store saves the accepted host for a flow without [confirmedHosts]. The
+     * host has already recorded this device, and such a save cannot be undone half-way, so for that
+     * flow the save is the commit point: cancelling or changing the nearby selection then must not
+     * show [PairingState.Idle] or let a new code in while the old host still becomes saved, active and
+     * [PairingState.Paired]. With [confirmedHosts], the attempt's receipt is the commit point instead:
+     * a withdrawn attempt never confirms its receipt, so a late save cannot complete a newer attempt.
+     */
+    private var committing = false
 
     /**
      * Handle one scanned/opened/pasted value: parse and check expiry locally, then
      * stop at [PairingState.ConfirmHost]. Ignored while a code is being confirmed
      * or verified.
      */
-    fun submit(raw: String): PairingState {
+    fun submit(raw: String): PairingState = synchronized(lock) {
         val current = _state.value
-        if (current is PairingState.ConfirmHost || current is PairingState.Pairing) return current
+        if (current is PairingState.ConfirmHost || current is PairingState.Pairing) return@synchronized current
         val invite = when (val parsed = ScannedInviteParser.parse(raw)) {
-            is ParsedInvite.Invalid -> return fail(parsed.error.toPairingError())
+            is ParsedInvite.Invalid -> return@synchronized fail(parsed.error.toPairingError())
             is ParsedInvite.Valid -> parsed.invite
         }
-        if (isExpired(invite)) return fail(PairingError.EXPIRED)
-        candidate = invite
-        return PairingState.ConfirmHost(invite.nodeId, invite.expiresAtMs).also { _state.value = it }
+        val expected = expectedHost
+        when {
+            expected != null && !invite.nodeId.equals(expected.value, ignoreCase = true) ->
+                fail(PairingError.SELECTION_MISMATCH)
+            isExpired(invite) -> fail(PairingError.EXPIRED)
+            else -> {
+                candidate = invite
+                PairingState.ConfirmHost(invite.nodeId, invite.expiresAtMs).also { _state.value = it }
+            }
+        }
     }
 
     /** "Connect": dial the confirmed host and redeem. No-op unless a host is awaiting confirmation. */
-    suspend fun confirm(): PairingState {
-        if (_state.value !is PairingState.ConfirmHost) return _state.value
-        return verify()
-    }
+    suspend fun confirm(): PairingState = verify(retry = false)
 
     /** "Retry" after an unreachable host: dial the same, still unused, code again. */
-    suspend fun retry(): PairingState {
-        val current = _state.value
-        if (current !is PairingState.Failed || !current.retryable) return current
-        return verify()
-    }
+    suspend fun retry(): PairingState = verify(retry = true)
 
-    /** "Cancel" on the trust prompt or while verifying: nothing is saved, the code is dropped. */
+    /**
+     * Withdraw this attempt before cancelling its work. An already committed write cannot be undone,
+     * so a cancel is ignored while a single-step store saves the accepted host; that attempt ends as
+     * Paired or SAVE_FAILED.
+     */
     fun cancel() {
-        attempt++
-        candidate = null
-        _state.value = PairingState.Idle
+        val work = synchronized(lock) {
+            if (committing) return@synchronized null
+            val pending = verification
+            verification = null
+            clear()
+            pending
+        }
+        // Cancellation handlers can run synchronously. Never call them under the state lock.
+        work?.cancel()
     }
 
     /** Back to idle, e.g. "Scan again". */
     fun reset() = cancel()
 
-    private suspend fun verify(): PairingState {
-        val invite = candidate ?: return fail(PairingError.MALFORMED)
-        if (isExpired(invite)) return fail(PairingError.EXPIRED)
-        val mine = ++attempt
-        _state.value = PairingState.Pairing(invite.hostFingerprint)
-        val outcome = redeemSafely(invite)
-        if (mine != attempt) return _state.value // cancelled meanwhile: never persist a late answer
+    private fun clear() {
+        candidate = null
+        _state.value = PairingState.Idle
+    }
+
+    /** The state object's identity distinguishes two attempts even with the same host and fingerprint. */
+    private fun begin(retry: Boolean): Triple<ScannedInvite, PairingState.Pairing, Attempt?>? = synchronized(lock) {
+        val state = _state.value
+        val ready = if (retry) state is PairingState.Failed && state.retryable else state is PairingState.ConfirmHost
+        if (!ready) return@synchronized null
+        val invite = checkNotNull(candidate)
+        if (isExpired(invite)) {
+            fail(PairingError.EXPIRED)
+            return@synchronized null
+        }
+        val attempt = confirmedHosts?.begin(TransportPeerId(invite.nodeId))
+        val mine = PairingState.Pairing(invite.hostFingerprint)
+        _state.value = mine
+        Triple(invite, mine, attempt)
+    }
+
+    private suspend fun verify(retry: Boolean): PairingState {
+        val (invite, mine, attempt) = begin(retry) ?: return _state.value
+        return try {
+            coroutineScope {
+                val work = coroutineContext.job
+                synchronized(lock) { if (_state.value === mine) verification = work }
+                try {
+                    if (_state.value === mine) redeemAndSave(invite, mine, attempt) else _state.value
+                } finally {
+                    synchronized(lock) { if (verification === work) verification = null }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            val dismissed = synchronized(lock) {
+                val stale = _state.value !== mine
+                if (!stale) clear()
+                stale
+            }
+            // Dismissing a pairing cancels only its child. Cancellation of the caller still propagates.
+            currentCoroutineContext().ensureActive()
+            if (!dismissed) throw cancelled
+            _state.value
+        } finally {
+            attempt?.close()
+        }
+    }
+
+    private suspend fun redeemAndSave(
+        invite: ScannedInvite,
+        mine: PairingState.Pairing,
+        attempt: Attempt?,
+    ): PairingState {
+        currentCoroutineContext().ensureActive()
+        val outcome = redeemer.redeemSafely(invite, deviceName, verifyTimeoutMs)
+        currentCoroutineContext().ensureActive()
+        if (_state.value !== mine) return _state.value
         return when (outcome) {
-            is RedeemOutcome.Failed -> fail(outcome.error, retryable = outcome.error == PairingError.HOST_UNREACHABLE)
-            is RedeemOutcome.Paired -> persist(outcome)
+            is RedeemOutcome.Failed -> finish(mine) {
+                fail(outcome.error, retryable = outcome.error == PairingError.HOST_UNREACHABLE)
+            }
+            is RedeemOutcome.Paired -> persist(outcome, mine, attempt)
         }
     }
 
     private fun isExpired(invite: ScannedInvite) = nowMs() >= invite.expiresAtMs + CLOCK_SKEW_ALLOWANCE_MS
 
-    private suspend fun redeemSafely(invite: ScannedInvite): RedeemOutcome = try {
-        withTimeoutOrNull(verifyTimeoutMs) { redeemer.redeem(invite, deviceName) }
-            ?: RedeemOutcome.Failed(PairingError.HOST_UNREACHABLE)
-    } catch (cancelled: CancellationException) {
-        _state.value = PairingState.Idle
-        throw cancelled
-    } catch (_: Exception) {
-        RedeemOutcome.Failed(PairingError.HOST_UNREACHABLE)
+    private suspend fun persist(
+        outcome: RedeemOutcome.Paired,
+        mine: PairingState.Pairing,
+        attempt: Attempt?,
+    ): PairingState {
+        suspend fun current() = attempt == null || outcome.deviceIsCurrent?.invoke(attempt) == true
+        return try {
+            val activated = try {
+                store.saveForAttempt(
+                    outcome.host,
+                    owns = { _state.value === mine && current() && _state.value === mine },
+                    // Without a receipt, a started single-step save is the commit point.
+                    commit = {
+                        synchronized(lock) { (_state.value === mine).also { committing = it && attempt == null } }
+                    },
+                )
+            } finally {
+                synchronized(lock) { committing = false }
+            }
+            currentCoroutineContext().ensureActive()
+            if (_state.value !== mine) return _state.value
+            val sameDevice = activated && current()
+            currentCoroutineContext().ensureActive()
+            finish(mine) {
+                candidate = null
+                val state = if (sameDevice && (attempt == null || attempt.confirm(checkNotNull(outcome.receipt)))) {
+                    PairingState.Paired(outcome.host, outcome.alreadyPaired, deviceName)
+                } else {
+                    // A replacement identity, later attempt or removal invalidated the write.
+                    PairingState.Idle
+                }
+                // Receipt observers can dismiss the card synchronously.
+                if (_state.value === mine) state.also { _state.value = it } else _state.value
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            currentCoroutineContext().ensureActive()
+            finish(mine) { fail(PairingError.SAVE_FAILED) }
+        }
     }
 
-    private suspend fun persist(outcome: RedeemOutcome.Paired): PairingState = try {
-        store.saveAndActivate(outcome.host)
-        candidate = null
-        PairingState.Paired(outcome.host, outcome.alreadyPaired, deviceName).also { _state.value = it }
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (_: Exception) {
-        fail(PairingError.SAVE_FAILED)
+    private fun finish(mine: PairingState.Pairing, settle: () -> PairingState): PairingState = synchronized(lock) {
+        if (_state.value === mine) settle() else _state.value
     }
 
     private fun fail(error: PairingError, retryable: Boolean = false): PairingState {
         if (!retryable) candidate = null
         return PairingState.Failed(error, retryable).also { _state.value = it }
-    }
-
-    private fun InviteFormatError.toPairingError(): PairingError = when (this) {
-        InviteFormatError.NOT_A_PAIRING_CODE -> PairingError.NOT_A_PAIRING_CODE
-        InviteFormatError.UNSUPPORTED_VERSION -> PairingError.UNSUPPORTED_VERSION
-        InviteFormatError.MALFORMED -> PairingError.MALFORMED
     }
 
     companion object {
@@ -212,4 +332,23 @@ class PairingFlow(
         /** Verifying gives up after this long and reports the host unreachable ( design: ~15 s). */
         const val VERIFY_TIMEOUT_MS = 15_000L
     }
+}
+
+/** Any failure other than cancellation, or no answer within [timeoutMs], means the host was unreachable. */
+private suspend fun PairingRedeemer.redeemSafely(
+    invite: ScannedInvite,
+    deviceName: String,
+    timeoutMs: Long,
+): RedeemOutcome = try {
+    withTimeoutOrNull(timeoutMs) { redeem(invite, deviceName) } ?: RedeemOutcome.Failed(PairingError.HOST_UNREACHABLE)
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    RedeemOutcome.Failed(PairingError.HOST_UNREACHABLE)
+}
+
+private fun InviteFormatError.toPairingError(): PairingError = when (this) {
+    InviteFormatError.NOT_A_PAIRING_CODE -> PairingError.NOT_A_PAIRING_CODE
+    InviteFormatError.UNSUPPORTED_VERSION -> PairingError.UNSUPPORTED_VERSION
+    InviteFormatError.MALFORMED -> PairingError.MALFORMED
 }

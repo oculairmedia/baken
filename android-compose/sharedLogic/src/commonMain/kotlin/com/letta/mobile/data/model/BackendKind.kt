@@ -60,6 +60,16 @@ enum class BackendKind {
  */
 fun LettaConfig.isIrohBackend(): Boolean = isIrohBackendUrl(serverUrl)
 
+/** The public endpoint an Iroh config names. A match can invalidate an old receipt, never create one. */
+internal fun LettaConfig.pairedEndpointId(): String? {
+    if (mode != LettaConfig.Mode.SELF_HOSTED || !isIrohBackend()) return null
+    return try {
+        IrohServerAddress.parse(serverUrl).endpointIdHex
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
 /** URL-level form of [isIrohBackend], for call sites that only have a string. */
 fun isIrohBackendUrl(url: String?): Boolean {
     if (url == null) return false

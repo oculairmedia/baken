@@ -505,6 +505,30 @@ impl FeedJournal for MemoryTxn<'_> {
             .collect())
     }
 
+    fn feed_rows_by_entry(
+        &self,
+        entries: &BTreeSet<EntryHash>,
+    ) -> Result<BTreeMap<EntryHash, FeedRow>, StoreError> {
+        let mut found = BTreeMap::new();
+        if entries.is_empty() {
+            return Ok(found);
+        }
+        for ((conversation, seq), hash) in &self.state.feed {
+            if !entries.contains(hash) {
+                continue;
+            }
+            let row = FeedRow {
+                conversation_id: conversation.clone(),
+                feed_seq: *seq,
+                entry_hash: *hash,
+            };
+            if found.insert(*hash, row).is_some() {
+                return Err(StoreError::Corrupt("ambiguous feed entry mapping".into()));
+            }
+        }
+        Ok(found)
+    }
+
     fn feed_head(&self, conversation_id: &ConversationId) -> Result<Option<u64>, StoreError> {
         Ok(self
             .state

@@ -91,7 +91,7 @@ dependencies {
     // irohNativeBindingIsOnTheDistributionRuntimeClasspath test still passes
     // after the removal (it resolves `computer.iroh.Endpoint` through the
     // production `implementation` declaration).
-    implementation(libs.iroh)
+    if (!providers.gradleProperty("irohMdnsKotlinFile").isPresent) implementation(libs.iroh)
 
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotlinx.coroutines.test)

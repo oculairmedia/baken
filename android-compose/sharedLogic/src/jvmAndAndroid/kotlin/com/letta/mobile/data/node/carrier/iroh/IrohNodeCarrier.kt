@@ -28,13 +28,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The Iroh carrier: reaches a node over QUIC from [endpoint], with the ALPN and stream layout the node already serves
@@ -77,30 +79,52 @@ class IrohNodeCarrier(
         throw unreachable("not an Iroh address", error)
     }
 
-    @Suppress("TooGenericExceptionCaught") // The native endpoint throws untyped errors; all of them mean the dial failed.
-    private suspend fun connect(remote: EndpointAddr): Connection = try {
-        withTimeout(connectTimeout) { endpoint.connect(remote, alpn) }
-    } catch (error: TimeoutCancellationException) {
-        throw unreachable("connect timed out", error)
-    } catch (error: CancellationException) {
-        throw error
-    } catch (error: Exception) {
-        throw unreachable("connect failed", error)
+    // Native connection failures are untyped.
+    private suspend fun connect(remote: EndpointAddr): Connection {
+        val attempt = runCatching { connectWithin(connectTimeout, ::abandon) { endpoint.connect(remote, alpn) } }
+        val failure = attempt.exceptionOrNull()
+        // Cancellation and errors propagate as they came; any other failure means the node is unreachable.
+        if (failure is CancellationException || failure is Error) throw failure
+        return attempt.getOrNull()
+            ?: throw unreachable(if (failure == null) "connect timed out" else "connect failed", failure)
     }
 
-    private fun unreachable(detail: String, cause: Throwable): NodeCarrierException {
+    private fun unreachable(detail: String, cause: Throwable?): NodeCarrierException {
+        val kind = cause?.let { it::class.simpleName } ?: TimeoutCancellationException::class.simpleName
         Telemetry.event(
             "IrohNodeCarrier", "dial.unreachable",
             "detail" attr detail,
-            "class" attr cause::class.simpleName,
+            "class" attr kind,
             level = Telemetry.Level.WARN,
         )
-        return NodeCarrierException(NodeCarrierFailure.Unreachable("$detail: ${cause::class.simpleName}"))
+        return NodeCarrierException(NodeCarrierFailure.Unreachable("$detail: $kind"))
     }
 
     companion object {
         /** The default bound on one dial. */
         val DEFAULT_CONNECT_TIMEOUT: Duration = 30.seconds
+    }
+}
+
+/** A late native result still belongs to this dial until the timeout scope hands it back. */
+internal suspend fun connectWithin(
+    timeout: Duration,
+    abandon: (Connection) -> Unit,
+    connect: suspend () -> Connection,
+): Connection? {
+    var pending: Connection? = null
+    try {
+        val opened = withTimeoutOrNull(timeout) {
+            connect().also {
+                pending = it
+                currentCoroutineContext().ensureActive()
+            }
+        } ?: return null
+        currentCoroutineContext().ensureActive()
+        pending = null
+        return opened
+    } finally {
+        pending?.let(abandon)
     }
 }
 
@@ -127,6 +151,7 @@ internal class IrohNodeLink private constructor(
         core.read(control.recv(), controlFrames, { MAX_REASSEMBLED_BYTES }, closeAtEnd = false)
         core.read(push.recv(), pushFrames, { MAX_REASSEMBLED_BYTES }, closeAtEnd = false)
         core.watchConnection()
+        core.observeOutbound(connection)
     }
 
     override val node: NodePeerIdentity = NodePeerIdentity(IrohDiagnostics.endpointIdHex(connection.remoteId()))
@@ -138,7 +163,9 @@ internal class IrohNodeLink private constructor(
 
     override val closure: StateFlow<NodeLinkClosure?> get() = core.closure
 
-    override suspend fun sendControl(frame: NodeFrame) = core.write(controlSend, controlLock, frame, frameParts = true)
+    override suspend fun sendControl(frame: NodeFrame) = core.writeTo(controlLock, permanent = true) {
+        IrohFrameCodec.write(controlSend, frame.encode(), allowFrameParts = true)
+    }
 
     override suspend fun openCall(request: NodeFrame): NodeCallLane {
         if (core.closure.value != null) throw core.closed()
@@ -150,8 +177,7 @@ internal class IrohNodeLink private constructor(
             throw core.closed()
         }
         val lane = IrohCallLane(core, stream, frameParts = { true }, maxReassembledBytes = { MAX_REASSEMBLED_BYTES })
-        lane.send(request)
-        return lane
+        return openShellCall(lane, lane.reader, request)
     }
 
     override suspend fun close(closure: NodeLinkClosure) = core.close(closure)

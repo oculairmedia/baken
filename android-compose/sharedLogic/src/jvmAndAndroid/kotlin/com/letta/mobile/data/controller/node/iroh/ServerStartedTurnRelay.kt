@@ -13,6 +13,7 @@ import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
 import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.util.Telemetry
 import com.letta.mobile.util.attr
+import com.letta.mobile.util.time.SleepGapLedger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -76,6 +77,9 @@ internal class ServerStartedTurnRelay(
     /** The newest App Server connection generation any frame carried. Collector-only. */
     private var newestGeneration: Long? = null
 
+    /** Sleeps this collector was frozen through since the last silence tick, for a tick or a frame. Collector-only. */
+    private val sleepGaps = SleepGapLedger(nowMs, SILENCE_CHECK_MS)
+
     /**
      * Relays [frames] (every runtime-scoped App Server frame) until they end or the collector is cancelled. [ticks]
      * runs the silence check without a frame: each tick closes the turns that are silent, on this same collector.
@@ -84,14 +88,20 @@ internal class ServerStartedTurnRelay(
         try {
             // A null is a silence check: both reach this one collector, so no state is shared with another coroutine.
             merge<AppServerReceivedFrame?>(frames, ticks.map { null }).collect { received ->
-                runCatching { if (received == null) closeSilent() else onFrame(received) }.onFailure(::noteFailure)
+                runCatching {
+                    // A sleep froze this collector, so whatever runs it first afterwards sees the gap.
+                    sleepGaps.noteWake()
+                    if (received == null) closeSilent() else onFrame(received)
+                }.onFailure(::noteFailure)
             }
         } finally {
             open.keys.toList().forEach { close(it, terminalObserved = false, why = "relay_stopped") }
         }
     }
 
+    /** The silence tick counts each sleep as one ordinary interval. Frames received after a wake keep their real timestamps. */
     private fun closeSilent() {
+        sleepGaps.shiftPastSleeps(seenAtMs)
         open.keys.filter(::isSilent).forEach { close(it, terminalObserved = false, why = "silent") }
     }
 
@@ -189,13 +199,16 @@ internal class ServerStartedTurnRelay(
     private fun isSilent(key: AppServerRuntimeScope): Boolean =
         key !in busy && nowMs() - (seenAtMs[key] ?: 0L) >= SERVER_TURN_SILENCE_MS
 
+    /** A loop status naming this turn's run as active speaks for it too, whether it reached the relay before a tick or after. */
     private fun AppServerReceivedFrame.ownRunOf(key: AppServerRuntimeScope): Boolean {
-        val run = when (val f = frame) {
-            is AppServerInboundFrame.StreamDelta -> f.parentRunOrNull()
-            is AppServerInboundFrame.TurnFinished -> f.runId?.takeIf { it.isNotBlank() }?.let(::RunId)
-            else -> null
+        val mine = runs[key].orEmpty()
+        val named = when (val f = frame) {
+            is AppServerInboundFrame.StreamDelta -> listOfNotNull(f.parentRunOrNull())
+            is AppServerInboundFrame.TurnFinished -> listOfNotNull(f.runId?.takeIf { it.isNotBlank() }?.let(::RunId))
+            is AppServerInboundFrame.UpdateLoopStatus -> f.loopStatus.activeRunIds.filter { it.isNotBlank() }.map(::RunId)
+            else -> emptyList()
         }
-        return run != null && run in runs[key].orEmpty()
+        return named.any { it in mine }
     }
 
     private fun openTurn(runtime: AppServerRuntimeScope, generation: Long?): NodeTurn {
@@ -285,7 +298,7 @@ private fun LoopPhase.waitsLong(): Boolean = when (this) {
 private const val MAX_LOGGED_UNKNOWN_STATUSES = 32
 
 /** How often a silent turn is looked for. */
-private const val SILENCE_CHECK_MS = 30_000L
+internal const val SILENCE_CHECK_MS = 30_000L
 
 /** A server-started turn with no frame for this long lost its `turn_finished`: the engine's turn idle bound. */
 internal const val SERVER_TURN_SILENCE_MS = 300_000L

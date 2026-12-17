@@ -666,6 +666,9 @@ async fn failover_takes_over_with_findings_and_reports_them() {
     b.node.shutdown().await;
 }
 
+#[path = "move_end_to_end/catalog.rs"]
+mod catalog;
+
 /// Failover and the returning holder: A is partitioned while it writes a turn; B claims by
 /// failover, materializes and holds; on healing, A sees B's epoch, stops (F4) and reports
 /// `fenced`, and B records A's stranded tail as a divergence.
@@ -688,19 +691,7 @@ async fn failover_then_the_returning_holder_is_fenced_and_its_tail_recorded() {
     let b = start_node(2, temp.path(), &network, constellation, &ops).await;
     store.write(&Gitoxide, &a.backend).expect("fixture store");
     a.node.create_agent(&agent).await.expect("create agent");
-    a.node
-        .connect(NodeAddr::new(b.node.id()))
-        .await
-        .expect("connect");
-    b.node
-        .connect(NodeAddr::new(a.node.id()))
-        .await
-        .expect("connect");
-    eventually("B to replicate A's line", || {
-        tip(&b.node, &agent).is_some() && tip(&b.node, &agent) == tip(&a.node, &agent)
-    })
-    .await;
-
+    let (url, stranded) = catalog::initial_owner(&a, &b, &agent).await;
     let (pa, pb) = (
         VerifiedPeer::Node(a.node.id()),
         VerifiedPeer::Node(b.node.id()),
@@ -739,6 +730,7 @@ async fn failover_then_the_returning_holder_is_fenced_and_its_tail_recorded() {
             .is_ok_and(|records| records.iter().any(|r| r.recorded_entry.is_some()))
     })
     .await;
+    catalog::assert_catalog_branch(&b.node, url, &agent, stranded).await;
     assert!(
         a.node.agent(&agent).flush().await.is_err(),
         "A may not write"
@@ -914,6 +906,76 @@ async fn a_move_onto_another_agents_conversation_is_refused_and_nothing_is_repla
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_return_move_cannot_publish_a_deleted_file_from_the_previous_holder() {
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    options.quiesce_timeout_ms = 10_000;
+    let relative = expand("reflection-settings/{agent_b64}.json", agent.as_str());
+    let old = layout::to_native(&a.backend, &relative);
+    let current = layout::to_native(&b.backend, &relative);
+    let original = std::fs::read(&old).expect("initial settings");
+    a.host.finish_turn();
+    a.node
+        .agent(&agent)
+        .move_to(b.node.id(), options)
+        .await
+        .expect("move to B");
+    gate_reads(&b.node, &agent, Gate::Active, "B serving").await;
+    assert_eq!(std::fs::read(&current).expect("B settings"), original);
+
+    let writer = b.node.agent(&agent);
+    std::fs::remove_file(&current).expect("delete on B");
+    writer.checkpoint().await.expect("checkpoint deletion");
+    eventually("A replicated the deletion", || {
+        tip(&a.node, &agent) == tip(&b.node, &agent)
+    })
+    .await;
+    let before = a
+        .host
+        .calls()
+        .iter()
+        .filter(|call| call.starts_with("start"))
+        .count();
+    let result = writer.move_to(a.node.id(), options).await;
+    assert!(
+        matches!(&result, Err(NodeError::MoveAborted { reason, .. }) if reason == "verify_failed"),
+        "{result:?}"
+    );
+    assert_eq!(
+        a.host
+            .calls()
+            .iter()
+            .filter(|call| call.starts_with("start"))
+            .count(),
+        before
+    );
+    assert_eq!(b.node.gate(&agent).expect("source gate"), Gate::Active);
+    assert_eq!(a.node.gate(&agent).expect("target gate"), Gate::NotHolder);
+    assert_eq!(std::fs::read(&old).expect("retired copy"), original);
+    assert!(!current.exists());
+
+    // A legitimate later put supersedes the delete. No manual change to the receiver is needed.
+    let restored = br#"{"reflection":"restored by B"}"#;
+    std::fs::write(&current, restored).expect("restore on B");
+    writer
+        .checkpoint()
+        .await
+        .expect("checkpoint restored settings");
+    eventually("A replicated the new put", || {
+        tip(&a.node, &agent) == tip(&b.node, &agent)
+    })
+    .await;
+    writer
+        .move_to(a.node.id(), options)
+        .await
+        .expect("move back after later put");
+    gate_reads(&a.node, &agent, Gate::Active, "A serving the restored file").await;
+    assert_eq!(std::fs::read(&old).expect("new settings"), restored);
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_uncommitted_memory_edit_moves() {
     let temp = tempfile::tempdir().expect("tempdir");
     let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
@@ -935,6 +997,56 @@ async fn an_uncommitted_memory_edit_moves() {
         std::fs::read(layout::to_native(&b.backend, &path)).expect("moved edit"),
         b"remember this"
     );
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+/// The target writes its open before installing, so no other node retries that epoch. An install
+/// that fails after the open stays pending, and a later tick rematerializes and finishes it.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_takeover_whose_install_fails_after_the_open_is_retried() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let temp = tempfile::tempdir().expect("tempdir");
+    let (a, b, agent, mut options) = holder_with_a_turn_in_flight(temp.path()).await;
+    options.quiesce_timeout_ms = 10_000;
+    // A stale live repository the target cannot remove: preflight accepts it, install fails.
+    let repo = layout::memfs_repo_of(&a.backend, agent.as_str()).expect("fixture memory");
+    let locked = layout::to_native(&b.backend, &repo).join("locked");
+    std::fs::create_dir_all(&locked).expect("stale repository");
+    std::fs::write(locked.join("stale"), b"stale").expect("stale file");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555)).expect("lock");
+    if std::fs::write(locked.join("probe"), b"").is_ok() {
+        // Permission bits do not bind this user, so the install failure cannot be injected.
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).expect("unlock");
+        a.host.finish_turn();
+        a.node.shutdown().await;
+        b.node.shutdown().await;
+        return;
+    }
+    a.host.finish_turn();
+    let handle = a.node.agent(&agent);
+    let target = b.node.id();
+    let moved = tokio::spawn(async move { handle.move_to(target, options).await });
+    eventually("B to open its epoch", || {
+        tip(&b.node, &agent).is_some_and(|(_, claimant)| claimant == b.node.id())
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(
+        !b.host.calls().iter().any(|call| call.starts_with("start")),
+        "the failed install must not start the runtime"
+    );
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).expect("unlock");
+    eventually("B to retry the install and start its runtime", || {
+        b.host.calls().iter().any(|call| call.starts_with("start"))
+    })
+    .await;
+    assert!(
+        !locked.exists(),
+        "the retried install replaced the stale repository"
+    );
+    let _ = moved.await.expect("join");
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
