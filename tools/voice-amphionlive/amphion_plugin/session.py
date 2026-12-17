@@ -139,6 +139,7 @@ class Session:
         self.tool_calls: dict[str, int | None] = {}   # call_id -> AmphionLive frame of the tool_call
         self.turn_requests: dict[str, str] = {}
         self.turn_answers: set[tuple[str, str]] = set()
+        self.host_answers: set[str] = set()            # whole replies a host lookup handed over in this result scope
         self.host_results: set[str] = set()           # host-originated call ids already answered (each is taken once)
         self.host_progress: dict[str, str] = {}        # started host call id -> exact final user item
         self.answer_parts: dict[str, list[str]] = {}   # call id -> answer chunks already handed to the model, in order
@@ -761,8 +762,17 @@ class Session:
         whole = "".join(self.answer_parts.get(call_id, ())) + text
         request = self.turn_requests.pop(call_id, None)
         if request and (request, whole) in self.turn_answers:
-            self.answer_parts.pop(call_id, None)
+            # The model already has this reply. A call that streamed chunks is still closed (completion only, no text again);
+            # an unstreamed replay stays silent.
+            if self.answer_parts.pop(call_id, None):
+                await self._tool_note(call_id, ANSWER_COMPLETE)
             log.info('suppressed repeated same-turn tool result')
+        elif not self.answer_parts.get(call_id) and whole in self.host_answers:
+            # A call joined to a host lookup gets the whole reply, which the host lookup already handed over: closed, not repeated.
+            if request and len(self.turn_answers) < 32:
+                self.turn_answers.add((request, whole))
+            await self._tool_note(call_id, ANSWER_COMPLETE)
+            log.info('joined tool result already handed over by a host lookup')
         else:
             if request and len(self.turn_answers) < 32:
                 self.turn_answers.add((request, whole))
@@ -799,6 +809,8 @@ class Session:
             return
         self.host_results.add(call_id)
         self.host_progress.pop(call_id, None)
+        if len(self.host_answers) < 32:
+            self.host_answers.add("".join(self.answer_parts.get(call_id, ())) + text)
         log.info("host delegation result for %s", line)
         await self._tool_note(call_id, self._result_note(call_id, text))
 
@@ -1066,6 +1078,7 @@ class Session:
     def _reset_result_scope(self) -> None:
         self.turn_requests.clear()
         self.turn_answers.clear()
+        self.host_answers.clear()
 
     async def _on_tool_call(self, f: dict) -> None:
         if f.get("name") != "delegate" or "tools" not in self.extensions:

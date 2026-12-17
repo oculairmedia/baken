@@ -422,3 +422,60 @@ async def test_a_streamed_joined_result_repeated_in_the_same_turn_is_still_suppr
     await asyncio.sleep(0.05)
     # the second call's full result is the same reply the first streamed: not said again
     assert [i["tool_call_frame"] for i in fake.inputs] == [50, 50]
+
+
+async def test_a_streamed_duplicate_still_gets_a_completion_only_terminal_note(call, fake):
+    """A same-turn duplicate whose chunks already reached the model is closed with a completion note, never its text again;
+    an unstreamed replay of the same reply stays silent."""
+    h = await open_tools(call, fake)
+    for frame, chunk, rest in ((60, "Two meetings. ", "Both online."), (61, "Two meetings. ", "Both online."),
+                               (62, None, "Two meetings. Both online.")):
+        await fake.push({"type": "tool_call", "frame": frame, "name": "delegate", "arguments": {"kind": "task", "text": "Calendar?"}})
+        tc = await h.expect("tool.call")
+        if chunk:
+            await h.send(_answer(tc["call_id"], chunk))
+        await h.send({"type": "tool.result", "call_id": tc["call_id"], "text": rest})
+    await wait_until(lambda: len(fake.inputs) >= 4, what="both streamed calls closed")
+    await asyncio.sleep(0.05)
+    assert [(i["tool_call_frame"], i["text"]) for i in fake.inputs] == [
+        (60, ANSWER_FIRST + "Two meetings. "), (60, ANSWER_REST + "Both online."),
+        (61, ANSWER_FIRST + "Two meetings. "), (61, ANSWER_COMPLETE),
+    ]
+    assert not h.of("error")
+
+
+async def test_a_model_call_joined_to_a_streamed_host_lookup_is_closed_without_repeating_it(call, fake):
+    """The host closes its streamed lookup with the rest, then answers the joined model call with the whole reply: the model
+    hears every sentence once and its own call is closed with a completion note, however early or late it joined."""
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    await h.send({"type": "tool.progress", "call_id": "host_1", "text": LOOKING, "in_reply_to": item})
+    await h.send(_answer("host_1", "Jazz downtown. ", in_reply_to=item))
+    calls = []
+    for frame in (80, 81):
+        await fake.push({"type": "tool_call", "frame": frame, "name": "delegate", "arguments": {"kind": "task", "text": "Toronto?"}})
+        calls.append((await h.expect("tool.call"))["call_id"])
+    await h.send({"type": "tool.result", "call_id": "host_1", "text": "Free entry.", "in_reply_to": item})
+    for call_id in calls:      # an early join and a late join both carry the one full reply
+        await h.send({"type": "tool.result", "call_id": call_id, "text": "Jazz downtown. Free entry."})
+    await wait_until(lambda: len(fake.inputs) >= 4, what="the host close and the joined close")
+    await asyncio.sleep(0.05)
+    texts = [i["text"] for i in fake.inputs]
+    assert texts == ["progress\n" + LOOKING, ANSWER_FIRST + "Jazz downtown. ", ANSWER_REST + "Free entry.", ANSWER_COMPLETE]
+    assert fake.inputs[-1]["tool_call_frame"] == 80
+    assert not h.of("error")
+
+
+async def test_a_joined_model_call_and_its_failed_host_lookup_are_each_closed_once(call, fake):
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    await h.send({"type": "tool.progress", "call_id": "host_1", "text": LOOKING, "in_reply_to": item})
+    await h.send(_answer("host_1", "Partial. ", in_reply_to=item))
+    await fake.push({"type": "tool_call", "frame": 82, "name": "delegate", "arguments": {"kind": "task", "text": "Toronto?"}})
+    tc = await h.expect("tool.call")
+    await h.send({"type": "tool.error", "call_id": "host_1", "code": "delegation_failed", "in_reply_to": item})
+    await h.send({"type": "tool.error", "call_id": tc["call_id"], "code": "delegation_failed"})
+    await wait_until(lambda: len(fake.inputs) == 4, what="both closes")
+    assert fake.inputs[2]["text"].startswith("result failed") and "tool_call_frame" not in fake.inputs[2]
+    assert fake.inputs[3] == {"type": "input.text", "role": "tool", "text": "result failed", "tool_call_frame": 82}
+    assert not h.of("error")

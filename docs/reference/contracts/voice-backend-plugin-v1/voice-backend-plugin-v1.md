@@ -443,11 +443,13 @@ Each event is legal only when its extension (section 2) was offered and named. P
   Rules the host keeps: **one delegation per user line.** A model `tool.call` is attributed to the user item of the latest
   `user.*` event before it. The host does not delegate a line the model already delegated; if the model calls the delegation tool
   for a line the host is already delegating, the host answers the model's `call_id` with that delegation's result (a `tool.result`
-  without `in_reply_to`, or `tool.error`) and sends no host-originated result for it. Answer chunks already sent under the host id
-  belong to that shared reply, so a model id joined before completion receives the remaining suffix; a model id joined after the
-  host result receives the full reply as before. With `answer_progress`, a visibly started host delegation that fails closes with
-  `tool.error` `{call_id, code, in_reply_to}` after any chunks already sent. Without it, a failed host delegation sends nothing, as
-  before. The delegated request is the user's line,
+  without `in_reply_to`, or `tool.error`) and sends no host-originated result for it. With `answer_progress`, a visibly started
+  host delegation is always closed under its own id first, even when model ids joined it: `tool.result` `{call_id, text,
+  in_reply_to}` with the remaining suffix, or on failure `tool.error` `{call_id, code, in_reply_to}` after any chunks already sent;
+  every joined model id is then answered with the full reply (early or late join alike), or the same error, so a plugin that has
+  already handed that full reply over under the host id (the same text, in the same user turn) closes the model's call as
+  complete without repeating it. Without `answer_progress`, a failed host delegation sends nothing and a joined line sends no
+  host result, as before. The delegated request is the user's line,
   preceded by the last few turns of the call when there are any, so references ("that", "same with Vancouver") resolve.
   `answer-progress.json` covers both streamed delegation directions and a streamed host delegation that fails;
   `answer-progress-legacy.json` covers a plugin without the new capability.

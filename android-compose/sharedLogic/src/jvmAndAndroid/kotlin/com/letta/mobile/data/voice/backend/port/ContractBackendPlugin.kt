@@ -20,8 +20,11 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.readBytes
 import io.ktor.websocket.readText
 import kotlinx.coroutines.cancel
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.io.encoding.Base64
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
@@ -189,13 +192,17 @@ private class ContractCall(
         if (audio != null && binary) {
             val bytes = Base64.decode(audio)
             writes.withLock {
+                if (!admitted()) return@withLock
                 session.send(Frame.Text(WireCodec.encode(event.copy(audio = null, bytes = bytes.size))))
                 session.send(Frame.Binary(true, bytes))
             }
             return
         }
-        writes.withLock { session.send(Frame.Text(WireCodec.encode(event))) }
+        writes.withLock { if (admitted()) session.send(Frame.Text(WireCodec.encode(event))) }
     }
+
+    /** Whether the caller's [WriteCondition], if any, still admits its write now that the write's turn came; caller holds the lock. */
+    private suspend fun admitted(): Boolean = currentCoroutineContext()[WriteCondition]?.admits() != false
 
     override suspend fun end(reason: BackendEndReason) {
         if (ended) return
@@ -205,6 +212,20 @@ private class ContractCall(
     override fun close() {
         session.cancel()
     }
+}
+
+/**
+ * A condition a host write must still meet when its turn in the call's write order comes: the backend checks it under its write
+ * lock, right before the frame is enqueued, and drops the write when it no longer holds (a streamed answer chunk a barge-in
+ * overtook while the chunk waited for that turn). [refused] tells the writer afterwards. A backend without a write order ignores it.
+ */
+internal class WriteCondition(private val condition: () -> Boolean) : AbstractCoroutineContextElement(WriteCondition) {
+    @Volatile var refused: Boolean = false
+        private set
+
+    fun admits(): Boolean = condition().also { if (!it) refused = true }
+
+    companion object Key : CoroutineContext.Key<WriteCondition>
 }
 
 /** The one place JSON text becomes a [BackendEvent] and back. A frame that is not a valid event is dropped, never fatal. */

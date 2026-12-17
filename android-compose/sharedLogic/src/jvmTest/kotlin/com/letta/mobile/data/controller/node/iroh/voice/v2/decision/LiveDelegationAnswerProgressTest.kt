@@ -9,6 +9,7 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.voice.backend.port.BackendCall
 import com.letta.mobile.data.voice.backend.port.ToolCallId
+import com.letta.mobile.data.voice.backend.port.WriteCondition
 import com.letta.mobile.data.voice.backend.wire.BackendEndReason
 import com.letta.mobile.data.voice.backend.wire.BackendEvent
 import com.letta.mobile.data.voice.backend.wire.BackendEventType
@@ -65,11 +66,15 @@ class LiveDelegationAnswerProgressTest {
             VoiceJudgement.Answered(request.questions.associate { it.id to VoiceProbability(0.95) })
     }
 
-    private fun TestScope.gate(answerProgress: Boolean, judge: Boolean = false) = LiveDelegationGate(
+    private fun TestScope.gate(
+        answerProgress: Boolean,
+        judge: Boolean = false,
+        send: suspend (BackendEvent) -> Unit = { sent += it },
+    ) = LiveDelegationGate(
         backgroundScope,
         GateTarget(AgentId("a"), ConversationId("c"), turns) { id, phase -> rows += id to phase.wire },
         if (judge) LiveLineJudge(AlwaysDelegate(), VoiceAgentId("a"), "call-1", { true }, testScheduler.timeSource) else null,
-        { sent += it },
+        send,
         answerProgress,
     )
 
@@ -223,18 +228,78 @@ class LiveDelegationAnswerProgressTest {
     }
 
     @Test
-    fun aModelCallJoinedWhileTheHostStreamsGetsOnlyTheRestAndOneJoinedLaterGetsTheWholeReply() = runTest {
+    fun aModelCallJoinedWhileTheHostStreamsClosesTheHostLookupFirstAndGetsTheWholeReplyAsDoesALateJoin() = runTest {
         val gate = hostDelegating(answerProgress = true)
         say("Jazz downtown. ")
         gate.modelCall(ToolCallId("delegate_1"), "toronto")
         say("Free entry", null)
         assertEquals(1, submits)
         assertEquals(listOf("Jazz downtown. "), chunks("host_1").map { it.text })
-        assertTrue(terminal("host_1").isEmpty(), "a joined line sends no host result")
-        assertEquals("Free entry", terminal("delegate_1").single().text)
+        val host = terminal("host_1").single()
+        assertEquals("Free entry", host.text, "the started host lookup is closed with only the rest")
+        assertEquals("item-u1", host.inReplyTo)
+        val joined = terminal("delegate_1").single()
+        assertEquals("Jazz downtown. Free entry", joined.text, "the joined call carries the one canonical full reply")
+        assertNull(joined.inReplyTo)
+        assertTrue(sent.indexOf(host) < sent.indexOf(joined), "the host lookup is closed before the joined call")
         gate.modelCall(ToolCallId("delegate_2"), "toronto again")
         runCurrent()
-        assertEquals("Jazz downtown. Free entry", terminal("delegate_2").single().text, "a late join hears the whole reply")
+        assertEquals(joined.text, terminal("delegate_2").single().text, "a late join carries the same full reply")
+        assertEquals(1, terminal("host_1").size)
+    }
+
+    @Test
+    fun aModelCallJoinedBeforeAnyChunkStillClosesTheStartedHostLookupWithTheWholeReply() = runTest {
+        val gate = hostDelegating(answerProgress = true)
+        gate.modelCall(ToolCallId("delegate_1"), "toronto")
+        say("Free entry", null)
+        assertEquals("Free entry", terminal("host_1").single().text)
+        assertEquals("Free entry", terminal("delegate_1").single().text)
+    }
+
+    @Test
+    fun aJoinedModelCallWhoseHostLookupFailsIsClosedAndSoIsTheHostLookupEachOnce() = runTest {
+        failed = true
+        val gate = hostDelegating(answerProgress = true)
+        say("Partial. ")
+        gate.modelCall(ToolCallId("delegate_1"), "toronto")
+        say(null)
+        val host = terminal("host_1").single()
+        assertEquals(BackendEventType.TOOL_ERROR, host.type)
+        assertEquals("item-u1", host.inReplyTo)
+        val joined = terminal("delegate_1").single()
+        assertEquals(BackendEventType.TOOL_ERROR, joined.type)
+        assertNull(joined.inReplyTo)
+        assertTrue(sent.indexOf(host) < sent.indexOf(joined))
+    }
+
+    @Test
+    fun withoutAnswerProgressAJoinedCallStillGetsTheOnlyAnswerAndTheHostSendsNothingOfItsOwn() = runTest {
+        val gate = hostDelegating(answerProgress = false)
+        gate.modelCall(ToolCallId("delegate_1"), "toronto")
+        say("One. ", "Two", null)
+        assertTrue(terminal("host_1").isEmpty())
+        assertEquals("One. Two", terminal("delegate_1").single().text)
+    }
+
+    @Test
+    fun aChunkStillWaitingForTheBackendsWriteOrderIsDroppedByABargeInAndStaysInTheResult() = runTest {
+        // The backend's send waits for its write order, then enqueues only if the WriteCondition in force still admits it.
+        val writeTurn = Channel<Unit>(Channel.UNLIMITED)
+        lateinit var gate: LiveDelegationGate
+        gate = gate(answerProgress = true) { event ->
+            if (event.phase == ItemPhase.ANSWER) writeTurn.receive()
+            if (kotlin.coroutines.coroutineContext[WriteCondition]?.admits() != false) sent += event
+        }
+        gate.modelCall(ToolCallId("delegate_1"), "toronto")
+        runCurrent()
+        say("Waiting. ")
+        assertTrue(chunks("delegate_1").isEmpty(), "the chunk waits for the write order")
+        gate.observe(BackendEvent(type = BackendEventType.BARGE_IN, tMs = 2))
+        writeTurn.send(Unit)
+        say("Tail", null)
+        assertTrue(chunks("delegate_1").isEmpty(), "a barge-in seen before the write drops the chunk")
+        assertEquals("Waiting. Tail", terminal("delegate_1").single().text, "the dropped chunk stays in the result")
     }
 
     @Test
