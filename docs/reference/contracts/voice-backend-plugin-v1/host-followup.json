@@ -1,0 +1,436 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "host-followup",
+  "description": "An unprompted follow-up on a duplex call (host_followup). The agent answered a mailbox request in the call's own chat after the user asked; no line of the call asked for that answer, so the host hands it over as followup.say (no in_reply_to: it answers no user item). The first arrives while a reply plays: the plugin holds it and speaks it only at the pause after that reply, as a reply whose reply.started echoes followup_id and carries no in_reply_to; the duplex model says it in its own words and adds nothing. The second is cut by the user's barge-in like any reply (barge_in, reply.done incomplete with audio_stopped_ms) and is not said again.",
+  "scope": "call",
+  "manifest_from": "host-followup.json",
+  "steps": [
+    {
+      "from": "host",
+      "frame": {
+        "type": "hello",
+        "contract_versions": [
+          1
+        ],
+        "host": {
+          "name": "baken-host",
+          "version": "1.0.0"
+        }
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "hello.ack",
+        "contract_version": 1,
+        "plugin": {
+          "name": "duplex-followup",
+          "version": "1.0.0"
+        },
+        "manifest": {
+          "revision": "duplex-followup-2026-12-17",
+          "pipeline": "duplex",
+          "mode": "full_duplex",
+          "turn_taking": "native",
+          "barge_in": "native",
+          "user_asr": "partials",
+          "timing": {
+            "clock": "session_open_monotonic_ms",
+            "speech_boundaries": "model"
+          },
+          "context": {
+            "max_tokens": 2000,
+            "tokenizer": {
+              "family": "approximate",
+              "approx_chars_per_token": 4.0,
+              "estimate_margin": 0.2
+            }
+          },
+          "persona": {},
+          "audio_in": {
+            "formats": [
+              {
+                "codec": "pcm16",
+                "sample_rate_hz": 16000,
+                "channels": 1,
+                "native": true
+              }
+            ],
+            "transport": "base64",
+            "max_event_bytes": 65536
+          },
+          "audio_out": {
+            "formats": [
+              {
+                "codec": "pcm16",
+                "sample_rate_hz": 24000,
+                "channels": 1,
+                "frame_samples": 1920,
+                "native": true
+              }
+            ],
+            "transport": "base64",
+            "max_event_bytes": 65536
+          },
+          "voices": {
+            "presets": [
+              {
+                "id": "default"
+              }
+            ],
+            "default": "default"
+          },
+          "locales": [
+            "en"
+          ],
+          "limits": {
+            "max_sessions": 1,
+            "setup_timeout_ms": 5000
+          },
+          "extensions": {
+            "host_followup": {}
+          }
+        }
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "session.open",
+        "manifest_revision": "duplex-followup-2026-12-17",
+        "binding": {
+          "call_id": "call-3f6c1b2e",
+          "agent_id": "agent-0f3a9c",
+          "conversation_id": "conv-71a2",
+          "revision": "r7d2c1"
+        },
+        "agent": {
+          "id": "agent-0f3a9c",
+          "name": "Juniper"
+        },
+        "persona": {
+          "text": "You are the voice of the user's own assistant, speaking on a live call. Speak naturally and briefly. Answer what you know, and ask for help when you need outside information. Do not introduce yourself by name unless the user asks who you are. After relaying an answer, give the user room to respond.",
+          "introduce_by_name": false
+        },
+        "context": {
+          "summary": "The user is planning a trip and has been comparing cities.",
+          "recent_turns": [
+            {
+              "role": "user",
+              "text": "Lisbon or Porto for the first week of May?"
+            },
+            {
+              "role": "assistant",
+              "text": "Lisbon has the better flight times; Porto is quieter. You leaned toward Lisbon."
+            }
+          ],
+          "token_estimate": 144
+        },
+        "voice": {
+          "id": "default"
+        },
+        "locale": "en",
+        "audio_in": {
+          "codec": "pcm16",
+          "sample_rate_hz": 16000,
+          "channels": 1
+        },
+        "audio_out": {
+          "codec": "pcm16",
+          "sample_rate_hz": 24000,
+          "channels": 1
+        },
+        "turn_taking": "native",
+        "barge_in": "native",
+        "extensions": [
+          "host_followup"
+        ]
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "session.ready",
+        "effective": {
+          "audio_in": {
+            "codec": "pcm16",
+            "sample_rate_hz": 16000,
+            "channels": 1
+          },
+          "audio_out": {
+            "codec": "pcm16",
+            "sample_rate_hz": 24000,
+            "channels": 1
+          },
+          "voice_id": "default",
+          "locale": "en",
+          "turn_taking": "native",
+          "barge_in": "native",
+          "tools": [],
+          "extensions": [
+            "host_followup"
+          ]
+        },
+        "t_ms": 700
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "audio.in",
+        "audio": "TUlDLVNZTlRIRVRJQy1NSUMtU1lOVEhFVElDLU1JQy1TWU5USEVUSUMtTUlDLVNZTlRIRVRJQy1NSUMtU1lOVEhFVElDLU1JQy1TWU5USEVUSUMtTUlDLVNZTlRIRVRJ"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_started",
+        "item_id": "item-u1",
+        "audio_start_sample": 0,
+        "t_ms": 1300
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.partial",
+        "item_id": "item-u1",
+        "delta": "can you check",
+        "t_ms": 1700
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_ended",
+        "item_id": "item-u1",
+        "audio_end_sample": 32000,
+        "t_ms": 2900
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.final",
+        "item_id": "item-u1",
+        "text": "Can you check whether the venue replied?",
+        "t_ms": 3350
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.started",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "in_reply_to": "item-u1",
+        "t_ms": 3600
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.text",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "delta": "I've asked them; I'll tell you when they answer.",
+        "t_ms": 3610
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "sample_offset": 0,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 3800
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "followup.say",
+        "followup_id": "fu-1",
+        "text": "The venue replied: Friday's booking is confirmed."
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "sample_offset": 1920,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 3840
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-1",
+        "item_id": "item-a1",
+        "status": "completed",
+        "audio_samples": 3840,
+        "text": "I've asked them; I'll tell you when they answer.",
+        "t_ms": 4000
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.started",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "followup_id": "fu-1",
+        "t_ms": 4300
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.text",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "delta": "The venue got back to us: Friday is confirmed.",
+        "t_ms": 4310
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "sample_offset": 0,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 4500
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-2",
+        "item_id": "item-a2",
+        "status": "completed",
+        "audio_samples": 1920,
+        "text": "The venue got back to us: Friday is confirmed.",
+        "t_ms": 4700
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "followup.say",
+        "followup_id": "fu-2",
+        "text": "They also sent the invoice to your inbox."
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.started",
+        "response_id": "resp-3",
+        "item_id": "item-a3",
+        "followup_id": "fu-2",
+        "t_ms": 5200
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.text",
+        "response_id": "resp-3",
+        "item_id": "item-a3",
+        "delta": "They also sent",
+        "t_ms": 5210
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.audio",
+        "response_id": "resp-3",
+        "item_id": "item-a3",
+        "sample_offset": 0,
+        "samples": 1920,
+        "audio": "UkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMtUkVQTFktU1lOVEhFVElDLVJFUExZLVNZTlRIRVRJQy1SRVBMWS1TWU5USEVUSUMt",
+        "t_ms": 5300
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_started",
+        "item_id": "item-u2",
+        "audio_start_sample": 80000,
+        "t_ms": 5400
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "barge_in",
+        "reply_item_id": "item-a3",
+        "user_item_id": "item-u2",
+        "audio_start_sample": 80000,
+        "source": "plugin",
+        "resumable": false,
+        "t_ms": 5400
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "reply.done",
+        "response_id": "resp-3",
+        "item_id": "item-a3",
+        "status": "incomplete",
+        "audio_samples": 1920,
+        "audio_stopped_ms": 5410,
+        "t_ms": 5420
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_ended",
+        "item_id": "item-u2",
+        "audio_end_sample": 104000,
+        "t_ms": 6000
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.final",
+        "item_id": "item-u2",
+        "text": "Got it, thanks.",
+        "t_ms": 6200
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "end",
+        "reason": "client_end"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "ended",
+        "reason": "client_end",
+        "t_ms": 6500
+      }
+    }
+  ]
+}

@@ -17,7 +17,7 @@ SHAPES: dict[str, tuple[set[str], set[str]]] = {
     "user.speech_ended": ({"item_id"}, {"audio_end_sample"}),
     "user.transcript.partial": ({"item_id", "delta"}, set()),
     "user.transcript.final": ({"item_id", "text"}, set()),
-    "reply.started": ({"response_id", "item_id"}, {"in_reply_to"}),
+    "reply.started": ({"response_id", "item_id"}, {"in_reply_to", "followup_id"}),
     "reply.text": ({"response_id", "item_id", "delta"}, set()),
     "reply.audio": ({"response_id", "item_id", "sample_offset", "samples"}, {"audio", "bytes"}),
     "reply.done": ({"response_id", "item_id", "status", "audio_samples"}, {"text", "audio_stopped_ms"}),

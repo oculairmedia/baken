@@ -72,6 +72,9 @@ internal enum class BackendEventType(val wire: String) {
     /** Host to plugin: reply text for the plugin to speak (the `host_reply` extension). */
     REPLY_SAY("reply.say"),
 
+    /** Host to plugin: an unprompted follow-up of the agent's to say at the next pause (the `host_followup` extension). */
+    FOLLOWUP_SAY("followup.say"),
+
     /** Host to plugin: stop the reply. */
     REPLY_CANCEL("reply.cancel"),
 

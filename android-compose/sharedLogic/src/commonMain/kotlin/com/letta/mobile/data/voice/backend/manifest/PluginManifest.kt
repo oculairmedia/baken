@@ -165,6 +165,7 @@ internal data class PluginExtensions(
     @SerialName("end_proposals") val endProposals: Flag? = null,
     @SerialName("diagnostics") val diagnostics: Flag? = null,
     @SerialName("host_reply") val hostReply: Flag? = null,
+    @SerialName("host_followup") val hostFollowup: Flag? = null,
     @SerialName("paralinguistics") val paralinguistics: Flag? = null,
 ) {
     /** The wire names of the extensions offered, in the order [EXTENSION_NAMES] lists them. */
@@ -180,6 +181,7 @@ internal data class PluginExtensions(
             "end_proposals".takeIf { endProposals != null },
             "diagnostics".takeIf { diagnostics != null },
             "host_reply".takeIf { hostReply != null },
+            "host_followup".takeIf { hostFollowup != null },
             "paralinguistics".takeIf { paralinguistics != null },
         )
 
@@ -193,7 +195,7 @@ internal data class PluginExtensions(
         /** The wire name of every extension v1 defines. */
         val EXTENSION_NAMES: List<String> = listOf(
             "tools", "playback_feedback", "barge_in_resume", "voice_cloning", "resume", "input_control", "session_update",
-            "end_proposals", "diagnostics", "host_reply", "paralinguistics",
+            "end_proposals", "diagnostics", "host_reply", "host_followup", "paralinguistics",
         )
     }
 }

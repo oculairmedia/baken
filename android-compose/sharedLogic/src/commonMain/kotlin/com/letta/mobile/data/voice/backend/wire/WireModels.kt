@@ -164,6 +164,7 @@ internal data class BackendEvent(
     @SerialName("item_id") val itemId: String? = null,
     @SerialName("response_id") val responseId: String? = null,
     @SerialName("in_reply_to") val inReplyTo: String? = null,
+    @SerialName("followup_id") val followupId: String? = null,
     @SerialName("reply_item_id") val replyItemId: String? = null,
     @SerialName("user_item_id") val userItemId: String? = null,
     @SerialName("audio_start_sample") val audioStartSample: CallSample? = null,

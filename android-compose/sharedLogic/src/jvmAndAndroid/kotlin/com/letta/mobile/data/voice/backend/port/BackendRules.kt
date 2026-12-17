@@ -13,7 +13,9 @@ import com.letta.mobile.data.voice.host.v2.base.HostVoiceV2Wire
 
 /** The extensions the host will use when a plugin offers them. */
 internal object HostExtensions {
-    private val wanted = listOf("tools", "playback_feedback", "barge_in_resume", "input_control", "session_update", "end_proposals")
+    private val wanted = listOf(
+        "tools", "playback_feedback", "barge_in_resume", "input_control", "session_update", "end_proposals", "host_followup",
+    )
 
     /** The extensions to name in `session.open`: wanted by the host, offered by [manifest], and (tools) needed by [request]. */
     fun negotiate(manifest: PluginManifest, request: SessionOpen): Set<String> =
