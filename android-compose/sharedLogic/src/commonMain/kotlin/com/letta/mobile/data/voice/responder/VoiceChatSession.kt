@@ -3,6 +3,7 @@ package com.letta.mobile.data.voice.responder
 import com.letta.mobile.data.voice.VoiceText
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.jvm.JvmInline
+import kotlin.time.Instant
 
 /** The client-side identity of one sent message, chosen when it is sent and kept through confirmation. */
 @JvmInline
@@ -59,6 +60,10 @@ data class VoiceChatRow(
     val clientMessageId: ClientMessageId? = null,
     /** The run the row belongs to, provisional or durable; null when unknown. */
     val runId: VoiceRunId? = null,
+    /** The agent that wrote the row; null when unknown. */
+    val agentId: String? = null,
+    /** When the row was created on the server; null when unknown (a row still streaming). */
+    val createdAt: Instant? = null,
 )
 
 /**

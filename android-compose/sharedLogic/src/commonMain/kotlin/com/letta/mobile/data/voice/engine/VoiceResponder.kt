@@ -5,6 +5,7 @@ import com.letta.mobile.data.voice.VoiceError
 import com.letta.mobile.data.voice.VoiceText
 import com.letta.mobile.data.voice.VoiceUtterance
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Who answers an utterance.
@@ -18,6 +19,14 @@ import kotlinx.coroutines.flow.Flow
 interface VoiceResponder {
     /** Starts answering [utterance]. Nothing is sent until [VoiceReply.events] is collected. */
     fun respond(utterance: VoiceUtterance): VoiceReply
+
+    /**
+     * Replies the agent produced during the session that no spoken utterance asked for (the answer
+     * to a request it sent elsewhere landing later), each once and already cut to what is worth
+     * saying aloud. Collecting it marks the start of the session: nothing that existed before is
+     * offered. The loop decides when each is spoken. None by default.
+     */
+    val unprompted: Flow<VoiceText> get() = emptyFlow()
 }
 
 /** One answer in progress. */

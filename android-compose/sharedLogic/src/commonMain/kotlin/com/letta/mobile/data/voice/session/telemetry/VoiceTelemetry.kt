@@ -370,6 +370,9 @@ internal class TelemetryResponder(
     private val session: TelemetryVoiceChatSession? = null,
     private val lastSent: () -> ClientMessageId? = { session?.lastSent },
 ) : VoiceResponder {
+    override val unprompted: Flow<VoiceText> =
+        delegate.unprompted.onEach { telemetry.event("reply.unprompted", "characters" attr it.value.length) }
+
     override fun respond(utterance: VoiceUtterance): VoiceReply {
         val index = session?.sendCount
         val reply = delegate.respond(utterance)

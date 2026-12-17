@@ -22,6 +22,7 @@ internal object VoiceLoopMachine {
             is LoopInput.FromReply -> ReplyRules.on(model, input.turn, input.signal)
             LoopInput.WindowUnbounded -> FollowUps.unbounded(model)
             is LoopInput.InterruptSettled -> ReplyRules.settled(model, input.turn, input.outcome)
+            is LoopInput.Unprompted -> LateReplyRules.unprompted(model, input.text)
             else -> ControlRules.on(model, input)
         }
         return closeMicView(handOff(model, step))

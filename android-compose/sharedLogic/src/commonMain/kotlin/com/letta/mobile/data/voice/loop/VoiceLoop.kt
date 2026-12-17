@@ -81,6 +81,8 @@ import kotlin.time.Clock
  * - A late reply (text from an answer that delegated and went quiet) is spoken when the loop is
  *   listening and the person is not mid-utterance, or idle after a single shot; otherwise it is
  *   held (bounded) and spoken after the current answer. With the DISCARD policy it is never spoken.
+ * - A reply the agent produced that no utterance asked for ([com.letta.mobile.data.voice.engine.VoiceResponder.unprompted]) is spoken
+ *   as a late reply; a loop at rest (stopped, call ended) drops it.
  *
  * Every public method only enqueues; one coroutine on [VoiceLoopRuntime.dispatcher] applies inputs
  * in order.
@@ -118,6 +120,10 @@ class VoiceLoop(
 
     init {
         scope.launch { inputs.forward(engines.mouth.events, VoicePort.MOUTH) { LoopInput.FromMouth(it) } }
+        // Follow-ups are optional: a feed that fails ends them, never the call.
+        scope.launch {
+            runCatching { engines.responder.unprompted.collect { inputs.send(LoopInput.Unprompted(it)) } }.rethrowCancellation()
+        }
     }
 
     /** Starts listening, or interrupts the answer being awaited or spoken. Ignored once shutdown began. */
@@ -260,6 +266,11 @@ private fun MutableStateFlow<VoiceLoopState>.publish(model: LoopModel, clock: Cl
 
 /** The stop [VoiceLoop.shutdown] sends: after it the loop releases every engine and accepts only stops and faults. */
 private fun LoopInput.isTerminalStop(): Boolean = this is LoopInput.Stop && done != null
+
+private fun Result<Unit>.rethrowCancellation() {
+    val error = exceptionOrNull()
+    if (error is CancellationException) throw error
+}
 
 /** Feeds an engine's events to the loop; an event stream that fails becomes a fault for [port]. */
 private suspend fun <T> SendChannel<LoopInput>.forward(events: Flow<T>, port: VoicePort, input: (T) -> LoopInput) {
