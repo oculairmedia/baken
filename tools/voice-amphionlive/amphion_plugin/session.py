@@ -971,7 +971,11 @@ class Session:
         self.reply_n += 1
         # A follow-up is claimed first: its reply answers no user item, so the line that ended stays the real reply's.
         followup_id = self.followups.claim()
-        item = None if followup_id is not None else self._answered_user()
+        item = self.current_user or self.last_ended_user
+        if followup_id is not None:
+            item = None
+        elif item is not None and item == self.last_ended_user:
+            self.last_ended_user = None
         r = self.reply = Reply(self.reply_n, item)
         r.encoder = Pcm48ToOggOpus(self.out_rate)
         self.item_samples[r.item_id] = 0
@@ -980,13 +984,6 @@ class Session:
         if item:
             ev["in_reply_to"] = item
         await self.emit(followup.stamp(ev, followup_id))
-
-    def _answered_user(self) -> str | None:
-        """The user item a reply now starting answers: the one speaking, else the one that ended unanswered (now taken)."""
-        item = self.current_user or self.last_ended_user
-        if item is not None and item == self.last_ended_user:
-            self.last_ended_user = None
-        return item
 
     async def _on_patch(self, pcm: bytes) -> None:
         """A 160 ms patch. AmphionLive tags nothing on the wire, so a patch belongs to the reply the model last started
