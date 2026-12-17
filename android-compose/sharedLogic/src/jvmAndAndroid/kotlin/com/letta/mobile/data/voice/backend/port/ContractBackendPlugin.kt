@@ -187,14 +187,15 @@ private class ContractCall(
         if (ended || !HostExtensions.allows(extensions, event)) return
         val isAudio = event.type == BackendEventType.AUDIO_IN
         if (isAudio && !ready) return
-        val audio = event.audio?.takeIf { isAudio && audioIn == AudioTransport.BINARY }
-        val frames = if (audio == null) {
-            listOf(Frame.Text(WireCodec.encode(event)))
-        } else {
-            val bytes = Base64.decode(audio)
-            listOf(Frame.Text(WireCodec.encode(event.copy(audio = null, bytes = bytes.size))), Frame.Binary(true, bytes))
-        }
+        val frames = frames(event, binaryAudio = isAudio && audioIn == AudioTransport.BINARY)
         writes.withLock { if (admitted()) frames.forEach { session.send(it) } }
+    }
+
+    /** The frames [event] goes out as: one JSON text frame, or with [binaryAudio] a header and then the audio's bytes. */
+    private fun frames(event: BackendEvent, binaryAudio: Boolean): List<Frame> {
+        val audio = event.audio?.takeIf { binaryAudio } ?: return listOf(Frame.Text(WireCodec.encode(event)))
+        val bytes = Base64.decode(audio)
+        return listOf(Frame.Text(WireCodec.encode(event.copy(audio = null, bytes = bytes.size))), Frame.Binary(true, bytes))
     }
 
     /** Whether the caller's [WriteCondition], if any, still admits its write now that the write's turn came; caller holds the lock. */
