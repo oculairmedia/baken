@@ -8620,6 +8620,10 @@ public final class com/letta/mobile/ui/shell/conversations/TimelineConversationP
 	public final fun getPinsLoaded ()Z
 }
 
+public final class com/letta/mobile/ui/shell/execution/ShellExecutionModuleKt {
+	public static final fun getLocalShellExecution ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
 public abstract interface class com/letta/mobile/ui/shell/header/HeaderAction {
 }
 

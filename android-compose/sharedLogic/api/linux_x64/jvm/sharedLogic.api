@@ -41942,6 +41942,141 @@ public final class com/letta/mobile/data/node/carrier/iroh/IrohNodePeerLinkKt {
 	public static final fun serveIrohNodePeer (Lcomputer/iroh/Connection;Lcom/letta/mobile/data/node/carrier/NodePeerAcceptor;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class com/letta/mobile/data/node/control/ExecutionAction : java/lang/Enum {
+	public static final field MOVE_NOW Lcom/letta/mobile/data/node/control/ExecutionAction;
+	public static final field RUN_NEXT_TURN Lcom/letta/mobile/data/node/control/ExecutionAction;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getLabel ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/node/control/ExecutionAction;
+	public static fun values ()[Lcom/letta/mobile/data/node/control/ExecutionAction;
+}
+
+public final class com/letta/mobile/data/node/control/ExecutionActionState {
+	public fun <init> (Lcom/letta/mobile/data/node/control/ExecutionAction;Lcom/letta/mobile/data/node/control/ExecutionBlock;)V
+	public final fun component1 ()Lcom/letta/mobile/data/node/control/ExecutionAction;
+	public final fun component2 ()Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public final fun copy (Lcom/letta/mobile/data/node/control/ExecutionAction;Lcom/letta/mobile/data/node/control/ExecutionBlock;)Lcom/letta/mobile/data/node/control/ExecutionActionState;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/control/ExecutionActionState;Lcom/letta/mobile/data/node/control/ExecutionAction;Lcom/letta/mobile/data/node/control/ExecutionBlock;ILjava/lang/Object;)Lcom/letta/mobile/data/node/control/ExecutionActionState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAction ()Lcom/letta/mobile/data/node/control/ExecutionAction;
+	public final fun getBlockedBy ()Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public final fun getEnabled ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/control/ExecutionBlock : java/lang/Enum {
+	public static final field ALREADY_RUNS_HERE Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public static final field MOVE_FAILED Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public static final field MOVE_NOT_BOUND Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public static final field MOVE_UNSUPPORTED Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public static final field MOVING Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public static final field NO_HOLDER Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public static final field OFFLINE Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public static final field REVOKED Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public static final field ROTATED Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public static final field RUN_FAILED Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public static final field TURN_ROUTING_MISSING Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getText ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public static fun values ()[Lcom/letta/mobile/data/node/control/ExecutionBlock;
+}
+
+public final class com/letta/mobile/data/node/control/ExecutionPicker {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlinx/coroutines/flow/Flow;Lcom/letta/mobile/data/node/control/ExecutionPickerActions;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun choose-T9mLeN4 (Ljava/lang/String;Lcom/letta/mobile/data/node/control/ExecutionAction;)V
+	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+}
+
+public abstract interface class com/letta/mobile/data/node/control/ExecutionPickerActions {
+	public abstract fun moveNow-yiRpiEU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun runNextTurn-yiRpiEU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/node/control/ExecutionPickerInput {
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/node/membership/ConstellationRoster;Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/util/Map;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/node/membership/ConstellationRoster;Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/util/Map;ZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-zqmzO_A ()Ljava/lang/String;
+	public final fun component2 ()Lcom/letta/mobile/data/node/membership/ConstellationRoster;
+	public final fun component3 ()Lcom/letta/mobile/data/node/placement/AgentPlacement;
+	public final fun component4 ()Ljava/util/Map;
+	public final fun component5 ()Z
+	public final fun component6 ()Z
+	public final fun copy-vHmGEkY (Ljava/lang/String;Lcom/letta/mobile/data/node/membership/ConstellationRoster;Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/util/Map;ZZ)Lcom/letta/mobile/data/node/control/ExecutionPickerInput;
+	public static synthetic fun copy-vHmGEkY$default (Lcom/letta/mobile/data/node/control/ExecutionPickerInput;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/ConstellationRoster;Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/util/Map;ZZILjava/lang/Object;)Lcom/letta/mobile/data/node/control/ExecutionPickerInput;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgent-zqmzO_A ()Ljava/lang/String;
+	public final fun getCanMove ()Z
+	public final fun getCanRunNextTurn ()Z
+	public final fun getPlacement ()Lcom/letta/mobile/data/node/placement/AgentPlacement;
+	public final fun getProbes ()Ljava/util/Map;
+	public final fun getRoster ()Lcom/letta/mobile/data/node/membership/ConstellationRoster;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/control/ExecutionPickerInputKt {
+	public static final fun toState (Lcom/letta/mobile/data/node/control/ExecutionPickerInput;Lcom/letta/mobile/data/node/control/ExecutionBlock;)Lcom/letta/mobile/data/node/control/ExecutionPickerState;
+	public static synthetic fun toState$default (Lcom/letta/mobile/data/node/control/ExecutionPickerInput;Lcom/letta/mobile/data/node/control/ExecutionBlock;ILjava/lang/Object;)Lcom/letta/mobile/data/node/control/ExecutionPickerState;
+}
+
+public final class com/letta/mobile/data/node/control/ExecutionPickerState {
+	public synthetic fun <init> (Ljava/lang/String;ZZLjava/util/List;Lcom/letta/mobile/data/node/control/ExecutionBlock;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-zqmzO_A ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun component3 ()Z
+	public final fun component4 ()Ljava/util/List;
+	public final fun component5 ()Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public final fun copy-rotHlCU (Ljava/lang/String;ZZLjava/util/List;Lcom/letta/mobile/data/node/control/ExecutionBlock;)Lcom/letta/mobile/data/node/control/ExecutionPickerState;
+	public static synthetic fun copy-rotHlCU$default (Lcom/letta/mobile/data/node/control/ExecutionPickerState;Ljava/lang/String;ZZLjava/util/List;Lcom/letta/mobile/data/node/control/ExecutionBlock;ILjava/lang/Object;)Lcom/letta/mobile/data/node/control/ExecutionPickerState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgent-zqmzO_A ()Ljava/lang/String;
+	public final fun getFailure ()Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public final fun getLoading ()Z
+	public final fun getMoving ()Z
+	public final fun getTargets ()Ljava/util/List;
+	public fun hashCode ()I
+	public final fun target-xXEtaSA (Ljava/lang/String;)Lcom/letta/mobile/data/node/control/ExecutionTarget;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/control/ExecutionProbe {
+	public fun <init> (ZZ)V
+	public final fun component1 ()Z
+	public final fun component2 ()Z
+	public final fun copy (ZZ)Lcom/letta/mobile/data/node/control/ExecutionProbe;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/control/ExecutionProbe;ZZILjava/lang/Object;)Lcom/letta/mobile/data/node/control/ExecutionProbe;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMoveSupported ()Z
+	public final fun getReachable ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/control/ExecutionTarget {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZZLcom/letta/mobile/data/node/control/ExecutionBlock;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun action (Lcom/letta/mobile/data/node/control/ExecutionAction;)Lcom/letta/mobile/data/node/control/ExecutionActionState;
+	public final fun component1-itlHoXQ ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Z
+	public final fun component4 ()Z
+	public final fun component5 ()Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public final fun component6 ()Ljava/util/List;
+	public final fun copy-SFBSehA (Ljava/lang/String;Ljava/lang/String;ZZLcom/letta/mobile/data/node/control/ExecutionBlock;Ljava/util/List;)Lcom/letta/mobile/data/node/control/ExecutionTarget;
+	public static synthetic fun copy-SFBSehA$default (Lcom/letta/mobile/data/node/control/ExecutionTarget;Ljava/lang/String;Ljava/lang/String;ZZLcom/letta/mobile/data/node/control/ExecutionBlock;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/data/node/control/ExecutionTarget;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getActions ()Ljava/util/List;
+	public final fun getAvailable ()Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getNode-itlHoXQ ()Ljava/lang/String;
+	public final fun getUnavailable ()Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public fun hashCode ()I
+	public final fun isCurrentExecutor ()Z
+	public final fun isThisDevice ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class com/letta/mobile/data/node/core/AppServerTurnLedger {
 	public abstract fun abort-eAxutHE (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun inFlight-qkT7gGE (Ljava/lang/String;)Ljava/util/Set;
@@ -61816,6 +61951,7 @@ public final class com/letta/mobile/data/shell/layout/ShellViews {
 	public final fun getBROWSER-p0dNODo ()Ljava/lang/String;
 	public final fun getCANVAS-p0dNODo ()Ljava/lang/String;
 	public final fun getDOCUMENT-p0dNODo ()Ljava/lang/String;
+	public final fun getEXECUTION-p0dNODo ()Ljava/lang/String;
 	public final fun getHostOwned ()Ljava/util/Set;
 	public final fun getMAILBOX-p0dNODo ()Ljava/lang/String;
 	public final fun getMEMBERS-p0dNODo ()Ljava/lang/String;
