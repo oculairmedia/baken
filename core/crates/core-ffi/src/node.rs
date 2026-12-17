@@ -23,10 +23,12 @@ use crate::hooks::{HostAdapter, PlatformEvents, PlatformHooks, RuntimeHost};
 use crate::ops::{SignedMembershipOp, decode_envelopes};
 use crate::records::{
     CatalogDocument, FeedAppendRequest, LogPosition, MembershipView, NodeEvent, NodeInfo,
-    NodeOptions, PeerAddress, PlacementStatus, parse_hex32, parse_node_id,
+    NodeOptions, PeerAddress, PeerPresence, PlacementStatus, parse_hex32, parse_node_id,
+    presence_view,
 };
 use crate::stream::{
-    CatalogEvent, CatalogEventListener, MembershipListener, NodeEventListener, TaskHandle, forward,
+    CatalogEvent, CatalogEventListener, MembershipListener, NodeEventListener, PresenceListener,
+    TaskHandle, forward, forward_watch,
 };
 use crate::transport::{LateCarrier, Transport};
 
@@ -80,6 +82,14 @@ impl CoreNode {
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
             .ok_or(CoreError::NotRunning)
+    }
+
+    /// Reads the running node's membership through `read`.
+    fn read_membership<T>(
+        &self,
+        read: impl FnOnce(&core_node::membership::Membership) -> T,
+    ) -> Result<T, CoreError> {
+        Ok(read(self.current()?.node.membership()))
     }
 
     fn config(&self, key: Arc<NodeKey>) -> Result<NodeConfig, CoreError> {
@@ -411,6 +421,16 @@ impl CoreNode {
         ))
     }
 
+    /// The peers this node runs a log session with now or had one with since it started, and when
+    /// each last came or went (presence-v1).
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`].
+    pub fn presence(&self) -> Result<Vec<PeerPresence>, CoreError> {
+        Ok(presence_view(&self.current()?.node.presence().view()))
+    }
+
     /// The documents the node's catalog registry lists.
     ///
     /// # Errors
@@ -483,19 +503,36 @@ impl CoreNode {
         listener: Arc<dyn MembershipListener>,
     ) -> Result<Arc<TaskHandle>, CoreError> {
         let running = self.current()?;
-        let mut views = running.node.membership().subscribe();
-        Ok(TaskHandle::spawn(&running.runtime, async move {
-            loop {
-                let view = {
-                    let current = views.borrow_and_update();
-                    MembershipView::from(&**current)
-                };
-                listener.on_view(view);
-                if views.changed().await.is_err() {
-                    break;
-                }
-            }
-        }))
+        Ok(TaskHandle::spawn(
+            &running.runtime,
+            forward_watch(
+                running.node.membership().subscribe(),
+                |view| MembershipView::from(&**view),
+                move |view| listener.on_view(view),
+            ),
+        ))
+    }
+
+    /// Streams the presence view: the current one at once, then the latest view after peers come
+    /// online or go offline; transitions between two deliveries are coalesced (presence-v1 PR-5).
+    /// Runs until the handle is cancelled or the node stops.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`].
+    pub fn subscribe_presence(
+        &self,
+        listener: Arc<dyn PresenceListener>,
+    ) -> Result<Arc<TaskHandle>, CoreError> {
+        let running = self.current()?;
+        Ok(TaskHandle::spawn(
+            &running.runtime,
+            forward_watch(
+                running.node.presence().subscribe(),
+                |view| presence_view(view),
+                move |peers| listener.on_presence(peers),
+            ),
+        ))
     }
 
     /// Streams catalog events until the handle is cancelled or the node stops.
@@ -573,14 +610,13 @@ impl CoreNode {
     ///
     /// [`CoreError::NotRunning`].
     pub fn membership_ops(&self) -> Result<Vec<SignedMembershipOp>, CoreError> {
-        Ok(self
-            .current()?
-            .node
-            .membership()
-            .ops()
-            .iter()
-            .map(SignedMembershipOp::from)
-            .collect())
+        self.read_membership(|membership| {
+            membership
+                .ops()
+                .iter()
+                .map(SignedMembershipOp::from)
+                .collect()
+        })
     }
 
     /// The heads of the node's membership op DAG, hex: the parents of the next op an admin signs.
@@ -589,14 +625,13 @@ impl CoreNode {
     ///
     /// [`CoreError::NotRunning`].
     pub fn membership_heads(&self) -> Result<Vec<String>, CoreError> {
-        Ok(self
-            .current()?
-            .node
-            .membership()
-            .heads()
-            .iter()
-            .map(|head| hex::encode(head.as_bytes()))
-            .collect())
+        self.read_membership(|membership| {
+            membership
+                .heads()
+                .iter()
+                .map(|head| hex::encode(head.as_bytes()))
+                .collect()
+        })
     }
 
     /// Creates `agent_id`'s log with this node as holder (genesis): exports letta-code's files for

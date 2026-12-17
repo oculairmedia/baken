@@ -29,6 +29,7 @@ pub mod host;
 pub mod info;
 pub mod membership;
 mod node;
+pub mod presence;
 mod teleport;
 pub mod wire;
 

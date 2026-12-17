@@ -47,11 +47,12 @@ pub use ops::{
 pub use records::{
     AgentRuntimeSpec, CatalogDocument, EndpointCounters, FeedAppendRequest, LogPosition, Member,
     MemberPreset, MemberStatus, MembershipView, ModelProfileBinding, NodeBindings, NodeClass,
-    NodeEvent, NodeInfo, NodeOptions, PeerAddress, PlacementStatus, QuiesceOutcome, RuntimeInfo,
-    RuntimePatches, StoreFormat, WorkspacePathBinding,
+    NodeEvent, NodeInfo, NodeOptions, PeerAddress, PeerPresence, PlacementStatus, QuiesceOutcome,
+    RuntimeInfo, RuntimePatches, StoreFormat, WorkspacePathBinding,
 };
 pub use stream::{
-    CatalogEvent, CatalogEventListener, MembershipListener, NodeEventListener, TaskHandle,
+    CatalogEvent, CatalogEventListener, MembershipListener, NodeEventListener, PresenceListener,
+    TaskHandle,
 };
 pub use transport::{InProcessNetwork, Transport};
 

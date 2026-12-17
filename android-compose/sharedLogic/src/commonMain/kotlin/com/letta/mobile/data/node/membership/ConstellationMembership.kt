@@ -1,20 +1,38 @@
 package com.letta.mobile.data.node.membership
 
 import com.letta.mobile.data.node.core.CoreNodeId
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 
-/** One node the membership view names, with the capabilities it holds while active. */
+/**
+ * One node the membership view names, with the capabilities it holds while active and whether this
+ * node is in contact with it now ([presence], presence-v1; [MemberPresence.Unknown] when the core
+ * has nothing to say).
+ */
 data class ConstellationMember(
     val id: CoreNodeId,
     val name: String?,
     val state: MemberState,
     val capabilities: Set<String>,
+    val presence: MemberPresence = MemberPresence.Unknown,
 ) {
     /** Whether the member is active and may issue every membership op. */
     val isAdmin: Boolean get() = state == MemberState.ACTIVE && ADMIN_FULL in capabilities
 }
 
 private const val ADMIN_FULL = "admin.full"
+
+/** Whether this node is in contact with a member now, as its core observes it (presence-v1 PR-8). */
+sealed interface MemberPresence {
+    /** A log session with it runs now, or it is this node. */
+    data object Online : MemberPresence
+
+    /** No session runs now; the last one ended [at]. */
+    data class LastSeen(val at: Instant) : MemberPresence
+
+    /** No session since this node started, or the member is not active: nothing to claim. */
+    data object Unknown : MemberPresence
+}
 
 /** The constellation's members as this node's core sees them. */
 data class ConstellationRoster(

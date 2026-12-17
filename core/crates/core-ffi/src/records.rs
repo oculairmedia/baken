@@ -412,6 +412,33 @@ impl From<&core_membership::MembershipView> for MembershipView {
     }
 }
 
+/// One peer's presence as this node observes it (presence-v1): online while a log session with it
+/// runs; `last_seen_ms` is the wall-clock time of its last online/offline transition.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct PeerPresence {
+    /// The peer, hex.
+    pub node_id: String,
+    /// Whether a log session with it runs now.
+    pub online: bool,
+    /// Wall-clock ms (Unix epoch) of its last transition; always set in v1 (PR-7).
+    pub last_seen_ms: Option<u64>,
+}
+
+impl From<&core_node::presence::PeerPresence> for PeerPresence {
+    fn from(peer: &core_node::presence::PeerPresence) -> Self {
+        Self {
+            node_id: peer.node.to_hex(),
+            online: peer.online,
+            last_seen_ms: Some(peer.last_seen_ms),
+        }
+    }
+}
+
+/// The presence view as it crosses the boundary: every peer, ordered by id (PR-6).
+pub(crate) fn presence_view(view: &core_node::presence::PresenceView) -> Vec<PeerPresence> {
+    view.iter().map(PeerPresence::from).collect()
+}
+
 /// Where an agent lives, from this node's copy of its log, and this node's input gate for it.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct PlacementStatus {

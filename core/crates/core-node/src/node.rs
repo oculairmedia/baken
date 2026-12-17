@@ -40,6 +40,7 @@ use crate::clock::NodeClock;
 use crate::host::{RuntimeError, RuntimeHost};
 use crate::info::{NodeInfo, node_info, runtime_parity};
 use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply};
+use crate::presence::{Presence, Present};
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
 mod startup;
@@ -169,6 +170,7 @@ pub(crate) struct Inner<S> {
     activity: crate::LinkActivity,
     heard: Mutex<BTreeMap<NodeId, u64>>,
     pub(crate) startup: startup::Startup,
+    pub(crate) presence: Presence,
     dial_failures: Mutex<BTreeMap<NodeId, u64>>,
     /// Which log a move with a peer is about (replies carry no log id).
     moves: Mutex<BTreeMap<NodeId, LogId>>,
@@ -438,6 +440,8 @@ impl<S: Store + 'static> Inner<S> {
     /// Runs one log session with the peer over the stream until it ends.
     async fn run_log_session(self: &Arc<Self>, peer: NodeId, stream: Box<dyn ByteStream>) {
         let mut opening = self.startup.open(peer);
+        // Online for as long as this session runs, however it ends (presence-v1 PR-1).
+        let _present = Present::new(&self.presence, peer, &self.clock);
         self.heard(peer);
         self.sweep_missing(peer);
         let (reader, writer) = tokio::io::split(stream);
@@ -799,6 +803,7 @@ impl<S: Store + 'static> Node<S> {
             activity: crate::LinkActivity::default(),
             heard: Mutex::new(BTreeMap::new()),
             startup: startup::Startup::default(),
+            presence: Presence::new(id),
             dial_failures: Mutex::new(BTreeMap::new()),
             moves: Mutex::new(BTreeMap::new()),
             moving: Mutex::new(BTreeSet::new()),
@@ -1101,6 +1106,13 @@ impl<S: Store + 'static> Node<S> {
     #[must_use]
     pub fn membership(&self) -> &Membership {
         &self.inner.membership
+    }
+
+    /// Which peers this node runs a log session with now, and when each last changed
+    /// (presence-v1).
+    #[must_use]
+    pub fn presence(&self) -> &Presence {
+        &self.inner.presence
     }
 
     /// A handle to the node's own tokio runtime, for bindings that hop their calls onto it.

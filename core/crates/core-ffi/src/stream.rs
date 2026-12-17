@@ -4,10 +4,10 @@ use std::future::Future;
 use std::sync::Arc;
 
 use tokio::runtime::Handle;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, watch};
 use tokio::task::AbortHandle;
 
-use crate::records::{MembershipView, NodeEvent};
+use crate::records::{MembershipView, NodeEvent, PeerPresence};
 
 /// A running stream (or other long task). `cancel()` ends it; so does dropping the handle (Kotlin
 /// `close()`). Cancelling twice, or after the stream ended, does nothing.
@@ -53,6 +53,14 @@ impl Drop for TaskHandle {
 pub trait MembershipListener: Send + Sync {
     /// The view changed (or this is the first delivery).
     fn on_view(&self, view: MembershipView);
+}
+
+/// Receives presence views (presence-v1): the current one at once, then the latest after changes;
+/// transitions between two deliveries are coalesced (PR-5).
+#[uniffi::export(foreign)]
+pub trait PresenceListener: Send + Sync {
+    /// The view changed (or this is the first delivery).
+    fn on_presence(&self, peers: Vec<PeerPresence>);
 }
 
 /// Something the catalog reports.
@@ -133,6 +141,24 @@ pub(crate) async fn forward<T: Clone + Send>(
             Ok(event) => deliver(event),
             Err(broadcast::error::RecvError::Lagged(missed)) => lagged(missed),
             Err(broadcast::error::RecvError::Closed) => break,
+        }
+    }
+}
+
+/// Delivers a watched value through `deliver`: the current one at once, then the latest one after
+/// each wake-up, until the sender is dropped (the node stopped). Changes made while a delivery runs
+/// are coalesced into the next snapshot, so a listener may skip intermediate values. The snapshot is
+/// converted under the borrow, so the listener never runs while the watch is locked.
+pub(crate) async fn forward_watch<T, V>(
+    mut receiver: watch::Receiver<T>,
+    convert: impl Fn(&T) -> V + Send,
+    deliver: impl Fn(V) + Send,
+) {
+    loop {
+        let value = convert(&receiver.borrow_and_update());
+        deliver(value);
+        if receiver.changed().await.is_err() {
+            break;
         }
     }
 }

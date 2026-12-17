@@ -343,12 +343,14 @@ public class com/letta/mobile/core/ffi/CoreNode : com/letta/mobile/core/ffi/Core
 	public fun moveAgent-qJGtvoU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun nodeId ()Ljava/lang/String;
 	public fun placement (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun presence ()Ljava/util/List;
 	public fun runtimeParity ()Ljava/lang/String;
 	public fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun subscribeCatalogEvents (Lcom/letta/mobile/core/ffi/CatalogEventListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
 	public fun subscribeMembership (Lcom/letta/mobile/core/ffi/MembershipListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
 	public fun subscribeNodeEvents (Lcom/letta/mobile/core/ffi/NodeEventListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
+	public fun subscribePresence (Lcom/letta/mobile/core/ffi/PresenceListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
 	public final fun uniffiCloneHandle ()J
 }
 
@@ -376,12 +378,14 @@ public abstract interface class com/letta/mobile/core/ffi/CoreNodeInterface {
 	public abstract fun moveAgent-qJGtvoU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun nodeId ()Ljava/lang/String;
 	public abstract fun placement (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun presence ()Ljava/util/List;
 	public abstract fun runtimeParity ()Ljava/lang/String;
 	public abstract fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun subscribeCatalogEvents (Lcom/letta/mobile/core/ffi/CatalogEventListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
 	public abstract fun subscribeMembership (Lcom/letta/mobile/core/ffi/MembershipListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
 	public abstract fun subscribeNodeEvents (Lcom/letta/mobile/core/ffi/NodeEventListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
+	public abstract fun subscribePresence (Lcom/letta/mobile/core/ffi/PresenceListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
 }
 
 public final class com/letta/mobile/core/ffi/CoreNodeInterface$Companion {
@@ -786,6 +790,26 @@ public final class com/letta/mobile/core/ffi/FfiConverterSequenceTypeMember : co
 
 public final class com/letta/mobile/core/ffi/FfiConverterSequenceTypeModelProfileBinding : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
 	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterSequenceTypeModelProfileBinding;
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun allocationSize-I7RO_PI (Ljava/util/List;)J
+	public synthetic fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/util/List;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public synthetic fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/util/List;
+	public synthetic fun lower (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lower (Ljava/util/List;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public fun lowerIntoRustBuffer (Ljava/util/List;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun read (Ljava/nio/ByteBuffer;)Ljava/util/List;
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+	public fun write (Ljava/util/List;Ljava/nio/ByteBuffer;)V
+}
+
+public final class com/letta/mobile/core/ffi/FfiConverterSequenceTypePeerPresence : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterSequenceTypePeerPresence;
 	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
 	public fun allocationSize-I7RO_PI (Ljava/util/List;)J
 	public synthetic fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
@@ -1393,6 +1417,26 @@ public final class com/letta/mobile/core/ffi/FfiConverterTypePeerAddress : com/l
 	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
 }
 
+public final class com/letta/mobile/core/ffi/FfiConverterTypePeerPresence : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterTypePeerPresence;
+	public fun allocationSize-I7RO_PI (Lcom/letta/mobile/core/ffi/PeerPresence;)J
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/PeerPresence;
+	public synthetic fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/PeerPresence;
+	public synthetic fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lower (Lcom/letta/mobile/core/ffi/PeerPresence;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lowerIntoRustBuffer (Lcom/letta/mobile/core/ffi/PeerPresence;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public fun read (Ljava/nio/ByteBuffer;)Lcom/letta/mobile/core/ffi/PeerPresence;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun write (Lcom/letta/mobile/core/ffi/PeerPresence;Ljava/nio/ByteBuffer;)V
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+}
+
 public final class com/letta/mobile/core/ffi/FfiConverterTypePlacementStatus : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
 	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterTypePlacementStatus;
 	public fun allocationSize-I7RO_PI (Lcom/letta/mobile/core/ffi/PlacementStatus;)J
@@ -1446,6 +1490,24 @@ public final class com/letta/mobile/core/ffi/FfiConverterTypePlatformHooks : com
 	public fun read (Ljava/nio/ByteBuffer;)Lcom/letta/mobile/core/ffi/PlatformHooks;
 	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
 	public fun write (Lcom/letta/mobile/core/ffi/PlatformHooks;Ljava/nio/ByteBuffer;)V
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+}
+
+public final class com/letta/mobile/core/ffi/FfiConverterTypePresenceListener : com/letta/mobile/core/ffi/FfiConverter {
+	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterTypePresenceListener;
+	public fun allocationSize-I7RO_PI (Lcom/letta/mobile/core/ffi/PresenceListener;)J
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun lift (J)Lcom/letta/mobile/core/ffi/PresenceListener;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/PresenceListener;
+	public synthetic fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lower (Lcom/letta/mobile/core/ffi/PresenceListener;)Ljava/lang/Long;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lowerIntoRustBuffer (Lcom/letta/mobile/core/ffi/PresenceListener;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public fun read (Ljava/nio/ByteBuffer;)Lcom/letta/mobile/core/ffi/PresenceListener;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun write (Lcom/letta/mobile/core/ffi/PresenceListener;Ljava/nio/ByteBuffer;)V
 	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
 }
 
@@ -2169,6 +2231,28 @@ public final class com/letta/mobile/core/ffi/PeerAddress {
 public final class com/letta/mobile/core/ffi/PeerAddress$Companion {
 }
 
+public final class com/letta/mobile/core/ffi/PeerPresence {
+	public static final field Companion Lcom/letta/mobile/core/ffi/PeerPresence$Companion;
+	public synthetic fun <init> (Ljava/lang/String;ZLkotlin/ULong;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun component3-6VbMDqA ()Lkotlin/ULong;
+	public final fun copy-rhs9BDI (Ljava/lang/String;ZLkotlin/ULong;)Lcom/letta/mobile/core/ffi/PeerPresence;
+	public static synthetic fun copy-rhs9BDI$default (Lcom/letta/mobile/core/ffi/PeerPresence;Ljava/lang/String;ZLkotlin/ULong;ILjava/lang/Object;)Lcom/letta/mobile/core/ffi/PeerPresence;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLastSeenMs-6VbMDqA ()Lkotlin/ULong;
+	public final fun getNodeId ()Ljava/lang/String;
+	public final fun getOnline ()Z
+	public fun hashCode ()I
+	public final fun setLastSeenMs-ADd3fzo (Lkotlin/ULong;)V
+	public final fun setNodeId (Ljava/lang/String;)V
+	public final fun setOnline (Z)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/core/ffi/PeerPresence$Companion {
+}
+
 public final class com/letta/mobile/core/ffi/PlacementStatus {
 	public static final field Companion Lcom/letta/mobile/core/ffi/PlacementStatus$Companion;
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;Lkotlin/ULong;Ljava/lang/String;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -2258,6 +2342,30 @@ public class com/letta/mobile/core/ffi/PlatformHooksImpl : com/letta/mobile/core
 }
 
 public final class com/letta/mobile/core/ffi/PlatformHooksImpl$Companion {
+}
+
+public abstract interface class com/letta/mobile/core/ffi/PresenceListener {
+	public static final field Companion Lcom/letta/mobile/core/ffi/PresenceListener$Companion;
+	public abstract fun onPresence (Ljava/util/List;)V
+}
+
+public final class com/letta/mobile/core/ffi/PresenceListener$Companion {
+}
+
+public class com/letta/mobile/core/ffi/PresenceListenerImpl : com/letta/mobile/core/ffi/Disposable, com/letta/mobile/core/ffi/PresenceListener, java/lang/AutoCloseable {
+	public static final field Companion Lcom/letta/mobile/core/ffi/PresenceListenerImpl$Companion;
+	public fun <init> (Lcom/letta/mobile/core/ffi/NoHandle;)V
+	public fun <init> (Lcom/letta/mobile/core/ffi/UniffiWithHandle;J)V
+	public fun close ()V
+	public fun destroy ()V
+	protected final fun getCleanable ()Lcom/letta/mobile/core/ffi/UniffiCleaner$Cleanable;
+	protected final fun getHandle ()J
+	public final fun getUniffiIsDestroyed ()Z
+	public fun onPresence (Ljava/util/List;)V
+	public final fun uniffiCloneHandle ()J
+}
+
+public final class com/letta/mobile/core/ffi/PresenceListenerImpl$Companion {
 }
 
 public final class com/letta/mobile/core/ffi/QuiesceOutcome : java/lang/Enum {
@@ -42167,6 +42275,7 @@ public abstract interface class com/letta/mobile/data/node/core/CoreNodeMembersh
 	public abstract fun membershipHeads (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun membershipOps (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun membershipViews ()Lkotlinx/coroutines/flow/Flow;
+	public abstract fun presenceViews ()Lkotlinx/coroutines/flow/Flow;
 }
 
 public abstract interface class com/letta/mobile/data/node/core/CoreNodeNative {
@@ -42412,6 +42521,7 @@ public final class com/letta/mobile/data/node/core/UniffiCoreNode : com/letta/mo
 	public fun moveAgent-xxtsndk (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun nodeEvents ()Lkotlinx/coroutines/flow/Flow;
 	public fun placement-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun presenceViews ()Lkotlinx/coroutines/flow/Flow;
 	public fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -42945,17 +43055,20 @@ public final class com/letta/mobile/data/node/membership/ConstellationInvite {
 }
 
 public final class com/letta/mobile/data/node/membership/ConstellationMember {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;Lcom/letta/mobile/data/node/membership/MemberPresence;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;Lcom/letta/mobile/data/node/membership/MemberPresence;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-itlHoXQ ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Lcom/letta/mobile/data/node/membership/MemberState;
 	public final fun component4 ()Ljava/util/Set;
-	public final fun copy-NGJ_mKM (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;)Lcom/letta/mobile/data/node/membership/ConstellationMember;
-	public static synthetic fun copy-NGJ_mKM$default (Lcom/letta/mobile/data/node/membership/ConstellationMember;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;ILjava/lang/Object;)Lcom/letta/mobile/data/node/membership/ConstellationMember;
+	public final fun component5 ()Lcom/letta/mobile/data/node/membership/MemberPresence;
+	public final fun copy-QrBAt6o (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;Lcom/letta/mobile/data/node/membership/MemberPresence;)Lcom/letta/mobile/data/node/membership/ConstellationMember;
+	public static synthetic fun copy-QrBAt6o$default (Lcom/letta/mobile/data/node/membership/ConstellationMember;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;Lcom/letta/mobile/data/node/membership/MemberPresence;ILjava/lang/Object;)Lcom/letta/mobile/data/node/membership/ConstellationMember;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCapabilities ()Ljava/util/Set;
 	public final fun getId-itlHoXQ ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
+	public final fun getPresence ()Lcom/letta/mobile/data/node/membership/MemberPresence;
 	public final fun getState ()Lcom/letta/mobile/data/node/membership/MemberState;
 	public fun hashCode ()I
 	public final fun isAdmin ()Z
@@ -42963,7 +43076,8 @@ public final class com/letta/mobile/data/node/membership/ConstellationMember {
 }
 
 public final class com/letta/mobile/data/node/membership/ConstellationMembersSection {
-	public fun <init> (Lcom/letta/mobile/data/node/membership/ConstellationMembership;Lkotlinx/coroutines/CoroutineScope;)V
+	public fun <init> (Lcom/letta/mobile/data/node/membership/ConstellationMembership;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/node/membership/ConstellationMembership;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getContribution ()Lcom/letta/mobile/data/settings/SettingsContribution;
 	public final fun getModel ()Lkotlinx/coroutines/flow/StateFlow;
 }
@@ -43005,6 +43119,34 @@ public final class com/letta/mobile/data/node/membership/CoreConstellationMember
 
 public final class com/letta/mobile/data/node/membership/DesktopMembershipKt {
 	public static final fun memberSections (Lcom/letta/mobile/data/node/core/CoreIdentityProcess;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;)Lkotlinx/coroutines/flow/Flow;
+}
+
+public abstract interface class com/letta/mobile/data/node/membership/MemberPresence {
+}
+
+public final class com/letta/mobile/data/node/membership/MemberPresence$LastSeen : com/letta/mobile/data/node/membership/MemberPresence {
+	public fun <init> (Lkotlin/time/Instant;)V
+	public final fun component1 ()Lkotlin/time/Instant;
+	public final fun copy (Lkotlin/time/Instant;)Lcom/letta/mobile/data/node/membership/MemberPresence$LastSeen;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/membership/MemberPresence$LastSeen;Lkotlin/time/Instant;ILjava/lang/Object;)Lcom/letta/mobile/data/node/membership/MemberPresence$LastSeen;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAt ()Lkotlin/time/Instant;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/membership/MemberPresence$Online : com/letta/mobile/data/node/membership/MemberPresence {
+	public static final field INSTANCE Lcom/letta/mobile/data/node/membership/MemberPresence$Online;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/membership/MemberPresence$Unknown : com/letta/mobile/data/node/membership/MemberPresence {
+	public static final field INSTANCE Lcom/letta/mobile/data/node/membership/MemberPresence$Unknown;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/node/membership/MemberRole : java/lang/Enum {

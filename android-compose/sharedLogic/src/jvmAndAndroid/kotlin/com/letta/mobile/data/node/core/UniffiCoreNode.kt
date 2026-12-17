@@ -11,8 +11,10 @@ import com.letta.mobile.core.ffi.NodeEventListener
 import com.letta.mobile.core.ffi.NodeInfo
 import com.letta.mobile.core.ffi.NodeOptions
 import com.letta.mobile.core.ffi.PeerAddress
+import com.letta.mobile.core.ffi.PeerPresence
 import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.core.ffi.PlatformHooks
+import com.letta.mobile.core.ffi.PresenceListener
 import com.letta.mobile.core.ffi.RuntimeHost
 import com.letta.mobile.core.ffi.SignedMembershipOp
 import com.letta.mobile.core.ffi.TaskHandle
@@ -115,6 +117,16 @@ private class UniffiMembershipControl(
             object : MembershipListener {
                 override fun onView(view: MembershipView) {
                     channel.trySend(view)
+                }
+            },
+        )
+    }.conflate()
+
+    override fun presenceViews(): Flow<List<PeerPresence>> = coreStream<List<PeerPresence>>(blocking) { channel ->
+        node.subscribePresence(
+            object : PresenceListener {
+                override fun onPresence(peers: List<PeerPresence>) {
+                    channel.trySend(peers)
                 }
             },
         )

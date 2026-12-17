@@ -19,6 +19,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConstellationMembersSectionTest {
@@ -55,7 +59,7 @@ class ConstellationMembersSectionTest {
         runCurrent()
         val self = section.row<SettingsRow.Info>(Keys.MEMBER + admin.hex)
         assertEquals("home (this device)", self.title)
-        assertEquals("Admin", self.supporting)
+        assertEquals("Admin · Online", self.supporting)
         assertEquals("laptop", section.row<SettingsRow.Info>(Keys.MEMBER + desktop.hex).title)
         assertFalse(section.hasRow(Keys.REVOKE + admin.hex), "an admin never revokes itself")
         assertTrue(section.row<SettingsRow.Link>(Keys.REVOKE + desktop.hex).destructive)
@@ -151,6 +155,46 @@ class ConstellationMembersSectionTest {
         assertEquals(MemberState.ACTIVE, core.view.value!!.members.single { it.id == desktop }.state)
     }
 
+    @Test
+    fun eachMemberRowSaysWhetherItIsOnlineWhenItWasLastSeenOrNothing() = runTest {
+        val phone = CoreNodeId("d".repeat(HEX))
+        val revoked = CoreNodeId("e".repeat(HEX))
+        val members = listOf(
+            adminRow(admin),
+            member(desktop, "laptop").copy(presence = MemberPresence.LastSeen(NOW - 3.hours)),
+            member(joiner, "tablet").copy(presence = MemberPresence.LastSeen(NOW - 20.seconds)),
+            member(phone, "phone"),
+            member(revoked, "old").copy(state = MemberState.REVOKED, presence = MemberPresence.Unknown),
+        )
+        val section = ConstellationMembersSection(FakeCore(admin, members), backgroundScope) { NOW }
+        section.model.launchIn(backgroundScope)
+        runCurrent()
+
+        assertEquals("Admin · Online", section.row<SettingsRow.Info>(Keys.MEMBER + admin.hex).supporting)
+        assertEquals("Runs agents · Last seen 3h ago", section.row<SettingsRow.Info>(Keys.MEMBER + desktop.hex).supporting)
+        assertEquals("Runs agents · Last seen just now", section.row<SettingsRow.Info>(Keys.MEMBER + joiner.hex).supporting)
+        assertEquals(
+            "Runs agents · Not seen since this device started",
+            section.row<SettingsRow.Info>(Keys.MEMBER + phone.hex).supporting,
+            "unknown is never offline",
+        )
+        assertEquals("Revoked", section.row<SettingsRow.Info>(Keys.MEMBER + revoked.hex).supporting)
+        assertEquals(SettingsTone.Normal, section.row<SettingsRow.Info>(Keys.MEMBER + desktop.hex).tone, "offline is no warning")
+    }
+
+    @Test
+    fun aPeerGoingOfflineUpdatesItsRowFromTheCoresView() = runTest {
+        val core = FakeCore(admin, listOf(adminRow(admin), member(desktop, "laptop").copy(presence = MemberPresence.Online)))
+        val section = ConstellationMembersSection(core, backgroundScope) { NOW }
+        section.model.launchIn(backgroundScope)
+        runCurrent()
+        assertEquals("Runs agents · Online", section.row<SettingsRow.Info>(Keys.MEMBER + desktop.hex).supporting)
+
+        core.presence(desktop, MemberPresence.LastSeen(NOW - 5.minutes))
+        runCurrent()
+        assertEquals("Runs agents · Last seen 5m ago", section.row<SettingsRow.Info>(Keys.MEMBER + desktop.hex).supporting)
+    }
+
     private fun TestScope.observeSection(core: FakeCore) =
         ConstellationMembersSection(core, backgroundScope).also { it.model.launchIn(backgroundScope) }
 
@@ -165,7 +209,8 @@ class ConstellationMembersSectionTest {
 
     private fun ConstellationMembersSection.hasRow(key: String) = model.value.rows.any { it.key == key }
 
-    private fun adminRow(id: CoreNodeId) = ConstellationMember(id, "home", MemberState.ACTIVE, setOf("admin.full", "store"))
+    private fun adminRow(id: CoreNodeId) =
+        ConstellationMember(id, "home", MemberState.ACTIVE, setOf("admin.full", "store"), MemberPresence.Online)
 
     private fun member(id: CoreNodeId, name: String) = ConstellationMember(id, name, MemberState.ACTIVE, setOf("store", "node.execute"))
 
@@ -188,6 +233,12 @@ class ConstellationMembersSectionTest {
 
         fun ready() {
             view.value = pending
+        }
+
+        /** The core's presence view changed for [id]. */
+        fun presence(id: CoreNodeId, presence: MemberPresence) {
+            val current = view.value!!
+            view.value = current.copy(members = current.members.map { if (it.id == id) it.copy(presence = presence) else it })
         }
 
         fun addressOf(id: CoreNodeId) = "baken-peer:v1:${id.hex}@127.0.0.1:4000"
@@ -224,5 +275,6 @@ class ConstellationMembersSectionTest {
         const val HEX = 64
         const val MIN_QR_SIZE = 21
         const val CONSTELLATION = "c0ffee"
+        val NOW = Instant.fromEpochMilliseconds(1_800_000_000_000)
     }
 }

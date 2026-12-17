@@ -1,6 +1,7 @@
 package com.letta.mobile.data.node.core
 
 import com.letta.mobile.data.node.membership.CoreConstellationMembership
+import com.letta.mobile.data.node.membership.MemberPresence
 import com.letta.mobile.data.node.membership.MemberRole
 import com.letta.mobile.data.node.membership.MemberState
 import com.letta.mobile.core.ffi.AddMemberRequest
@@ -43,6 +44,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -295,6 +297,53 @@ class BakenCoreMembershipContractTest {
                 }
             }
         }
+    }
+
+    /**
+     * presence-v1 through the Kotlin roster: N1 and N2 are members on one in-process network. Once
+     * N1 dials N2, N1's roster shows N2 online (and itself online); when N2 stops, N1's roster flips
+     * N2 to last seen, from the core's presence stream alone.
+     */
+    @Test
+    fun theRosterShowsAPeerOnlineAndLastSeenOnceItDisconnects(): Unit = runBlocking {
+        val genesis = initialGenesis()
+        InProcessNetwork().use { network ->
+            node(founder, genesis, network).use { a ->
+                node(joinerKey, genesis, network).use { b ->
+                    try {
+                        val (peer, presence) = checkPresence(a, b)
+                        assertIs<MemberPresence.LastSeen>(presence, "$peer reads last seen once it disconnected")
+                    } finally {
+                        a.stop()
+                        b.stop()
+                    }
+                }
+            }
+        }
+    }
+
+    /** Brings [b] online for [a]'s roster, stops it, and returns it with the presence [a]'s roster then gives it. */
+    private suspend fun checkPresence(a: CoreNodeHandle, b: CoreNodeHandle): Pair<CoreNodeId, MemberPresence> {
+        val self = CoreNodeId(a.start())
+        val peer = CoreNodeId(b.start())
+        val members = CoreConstellationMembership(a, FixedIrohSecretKeyStore(founder.seed))
+        b.connect(a.address())
+        a.connect(b.address())
+        members.admit(peer, "laptop", MemberRole.DESKTOP).getOrThrow()
+        val online = withTimeout(JOIN_TIMEOUT) {
+            members.roster.first { roster -> roster.members.any { it.id == peer && it.presence == MemberPresence.Online } }
+        }
+        assertEquals(MemberPresence.Online, online.members.single { it.id == self }.presence)
+        val before = Clock.System.now()
+
+        b.stop()
+        val offline = withTimeout(JOIN_TIMEOUT) {
+            members.roster.first { roster -> roster.members.single { it.id == peer }.presence is MemberPresence.LastSeen }
+        }
+        val seen = assertIs<MemberPresence.LastSeen>(offline.members.single { it.id == peer }.presence)
+        assertTrue(seen.at >= before - 1.seconds && seen.at <= Clock.System.now(), "last seen $seen around the stop")
+        assertEquals(MemberState.ACTIVE, offline.members.single { it.id == peer }.state)
+        return peer to seen
     }
 
     @Test
