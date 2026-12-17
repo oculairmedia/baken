@@ -1,4 +1,5 @@
 """Desktop packaging regression tests: contracts."""
+import re
 import unittest
 
 from desktop_packaging_fixtures import LinuxPackageFixtures, REPO
@@ -22,6 +23,29 @@ class DesktopPackagingContractTests(LinuxPackageFixtures, unittest.TestCase):
         self.assertNotIn('tasks.matching', build)
         self.assertIn('inputs.files(upstreamHotkey', hotkey)
         self.assertIn('builtBy(checkNotNull(buildDesktopLinuxHotkey))', build)
+
+
+    def test_other_platform_libopus_builds_stay_out_of_the_merged_jar(self):
+        # letta-mobile-3w20c: kopus-jvm is a universal jar (five ~5 MB, barely compressible libopus_jni builds).
+        # Keeping all five pushed the Windows installers 20 MB over the 360 MB ceiling; the loader only opens the
+        # entry for its own os.name/os.arch, so flattenJars keeps the host's build and drops the rest.
+        build = (REPO / 'android-compose/desktop/build.gradle.kts').read_text()
+        flatten = build.split('AbstractJarsFlattenTask::class.java', 1)[1].split('\ntasks.configureEach', 1)[0]
+        self.assertIn('trimOpusNatives && anyOpusNative.matches(it.name) && it.name != hostOpusNative', flatten)
+        # The host's own build is required, so a kopus layout change fails packaging instead of shipping no codec.
+        self.assertIn('check(!trimOpusNatives || zip.getEntry(hostOpusNative) != null)', flatten)
+        self.assertIn('"native/windows/x86_64/libopus_jni.dll" else "native/linux/x86_64/libopus_jni.so"', flatten)
+        pattern = re.search(r'val anyOpusNative = Regex\("(.+)"\)', build).group(1).replace('\\\\', '\\')
+        entry = re.compile(pattern)
+        kopus_entries = ['native/windows/x86_64/libopus_jni.dll', 'native/linux/x86_64/libopus_jni.so',
+                         'native/linux/arm64/libopus_jni.so', 'native/macos/x86_64/libopus_jni.dylib',
+                         'native/macos/arm64/libopus_jni.dylib']
+        for name in kopus_entries:
+            self.assertTrue(entry.fullmatch(name), name)
+        # Other native libraries and the classes that load libopus are never matched.
+        for name in ['eu/buney/kopus/OpusLoader.class', 'native/x86_64-pc-windows-gnu/automerge_jni.dll',
+                     'win32-x86-64/iroh_ffi.dll', 'libletta_mermaid_renderer.so']:
+            self.assertFalse(entry.fullmatch(name), name)
 
 
     def test_host_mapping_and_existing_windows_contract_are_retained(self):

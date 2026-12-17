@@ -1144,18 +1144,39 @@ tasks.configureEach {
  * a module, so strip every module-info.class (root and META-INF/versions/<n>) from it: JPMS
  * consumers then analyze its classes instead of resolving a descriptor that no longer describes
  * anything, and the app itself runs the jar on the classpath, where descriptors are never read.
+ *
+ * letta-mobile-3w20c: the same rewrite drops the libopus JNI builds of every other platform.
+ * kopus-jvm (live-call codec, #3099) is a universal jar: five libopus_jni builds, ~5 MB each and
+ * barely compressible (79-83% of their size once deflated), added ~20 MB to the Windows installers
+ * (EXE 343.2 -> 363.2 MB, MSI 344.9 -> 365.0 MB) and pushed them over the 360 MB ceiling. Its
+ * OpusLoader picks `native/<os>/<arch>/libopus_jni.<ext>` from os.name/os.arch alone, so an x64
+ * host only ever opens its own entry; the other four have no caller on this host and the packaged
+ * app is single-platform (x64). The host's own entry is asserted present, so a kopus layout change
+ * fails packaging instead of shipping an app whose live calls cannot load libopus.
  */
 // withType().configureEach, not tasks.named(): the plugin registers flattenJars lazily, after this
 // script body runs, and the type filter never realizes tasks (like the configureEach blocks above).
 tasks.withType(dev.nucleusframework.desktop.tasks.AbstractJarsFlattenTask::class.java).configureEach {
     val staleModuleDescriptor = Regex("META-INF/versions/\\d+/module-info\\.class")
+    // The libopus JNI the packaged app loads on this host. Everything else under the pattern is dead weight.
+    // Only the Windows and Linux hosts package an installer; any other host (a Mac developer running the
+    // startup pack) keeps every build rather than guess which one it needs.
+    val trimOpusNatives = isDesktopRuntimeHost
+    val hostOpusNative = if (isWindowsHost) "native/windows/x86_64/libopus_jni.dll" else "native/linux/x86_64/libopus_jni.so"
+    val anyOpusNative = Regex("native/(windows|linux|macos)/[^/]+/libopus_jni\\.(dll|so|dylib)")
     doLast {
         val merged = flattenedJar.get().asFile
         val rewritten = File(merged.parentFile, "${merged.name}.without-module-infos")
         // The rename happens after ZipFile is closed: Windows refuses to replace a file that is still open.
         val dropped = ZipFile(merged).use { zip ->
+            check(!trimOpusNatives || zip.getEntry(hostOpusNative) != null) {
+                "flattenJars: $hostOpusNative is missing from the merged jar; live calls could not load libopus on this host."
+            }
             val descriptors = zip.entries().asSequence()
-                .filter { it.name == "module-info.class" || staleModuleDescriptor.matches(it.name) }
+                .filter {
+                    it.name == "module-info.class" || staleModuleDescriptor.matches(it.name) ||
+                        (trimOpusNatives && anyOpusNative.matches(it.name) && it.name != hostOpusNative)
+                }
                 .map { it.name }.toSet()
             if (descriptors.isEmpty()) return@use 0
             ZipOutputStream(BufferedOutputStream(rewritten.outputStream(), 1 shl 16)).use { out ->
@@ -1181,8 +1202,8 @@ tasks.withType(dev.nucleusframework.desktop.tasks.AbstractJarsFlattenTask::class
         if (dropped == 0) return@doLast
         Files.move(rewritten.toPath(), merged.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         logger.lifecycle(
-            "flattenJars: dropped $dropped stale module-info descriptor(s) from the merged jar; " +
-                "a merged classpath jar is not a module.",
+            "flattenJars: dropped $dropped entries from the merged jar (stale module-info descriptors, a merged " +
+                "classpath jar is not a module; libopus JNI builds for other platforms, kept $hostOpusNative).",
         )
     }
 }
