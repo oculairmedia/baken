@@ -46,7 +46,9 @@ class ScriptedMicrophoneSwitchTest {
     }
 
     @After
-    fun tearDown() = arming.disarm()
+    fun tearDown() {
+        arming.disarm()
+    }
 
     private fun receive(vararg extras: Pair<String, Any>) {
         val intent = Intent("scripted-mic")

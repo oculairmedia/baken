@@ -77,6 +77,10 @@ if [[ "$SERIAL" != "711KPAE0914240" ]]; then
   echo "FAIL: DEVICE_SERIAL must be 711KPAE0914240 (the Pixel 2 XL); refusing '$SERIAL'" >&2; exit 2
 fi
 adb_() { adb -s "$SERIAL" "$@"; }
+# An interrupted run must never leave a clip armed: the next real call would play it instead of the room.
+disarm_on_exit() { adb -s "$SERIAL" shell am broadcast -n "$PKG/$MIC_RECEIVER" --ez disarm true >/dev/null 2>&1 || true; }
+trap disarm_on_exit EXIT
+trap 'exit 130' INT TERM
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >&2; }
 [[ -x "$MAESTRO_BIN" ]] || { echo "FAIL: maestro not found at $MAESTRO_BIN" >&2; exit 2; }
 [[ -f "$FLOW" ]] || { echo "FAIL: flow missing: $FLOW" >&2; exit 2; }

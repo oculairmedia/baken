@@ -1,7 +1,6 @@
 package com.letta.mobile.debug.scriptedmic
 
 import android.content.Context
-import androidx.core.content.edit
 
 /**
  * Which clip the next call's microphone plays, kept in the app's own private preferences so it survives the
@@ -11,15 +10,17 @@ import androidx.core.content.edit
 class ScriptedMicrophoneArming(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    /** Arms [name] and returns true, or arms nothing and returns false when [name] is not a bundled clip. */
+    /**
+     * Arms [name] and returns true once it is saved; false when [name] is not a bundled clip or the
+     * preference could not be written (a lost write must not report success the runner relies on).
+     */
     fun arm(name: String?): Boolean {
         if (name == null || name !in ScriptedClips.names) return false
-        prefs.edit(commit = true) { putString(KEY_CLIP, name) }
-        return true
+        return prefs.edit().putString(KEY_CLIP, name).commit()
     }
 
-    /** Forgets whatever is armed. */
-    fun disarm() = prefs.edit(commit = true) { remove(KEY_CLIP) }
+    /** Forgets whatever is armed; false when the removal could not be saved. */
+    fun disarm(): Boolean = prefs.edit().remove(KEY_CLIP).commit()
 
     /** The armed clip name, which is forgotten as it is returned; null when nothing is armed. */
     fun claim(): String? {
