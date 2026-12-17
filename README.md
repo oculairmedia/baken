@@ -175,6 +175,7 @@ modules; `app/` provides the Android host rather than owning the whole product.
 | `core/runtime/` | Portable runtime contracts, IDs, projection and outbox; AppServerTurnEngine/fanout implementations live in sharedLogic |
 | `core/ids/` | Shared identifiers; wire schemas are source packages under `core/schemas/`, not a `:core:schemas` Gradle module |
 | `core/testutil/` | Shared test doubles and harnesses |
+| `voice-test-harness/` | Debug-only scripted microphone for on-device live voice-call tests (`debugImplementation` only; never in release builds) |
 | `plugin-api/` `plugin-api-testkit/` `plugin-view/` | The Kotlin SPI a JVM-runtime canvas plugin implements (its DTOs are the LCP wire shapes), the conformance test kit for plugin authors, and the WebView host that renders a plugin's UI |
 | `avatar/core/` `avatar/renderer-rive/` | Avatar models and Rive rendering |
 | `drawbox/` | Vendored canvas editor used by the shared canvas workspace (`drawbox/VENDORED.md`) |
