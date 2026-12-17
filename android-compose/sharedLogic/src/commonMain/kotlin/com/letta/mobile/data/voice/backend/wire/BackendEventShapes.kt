@@ -56,7 +56,7 @@ internal object BackendEventShapes {
         BackendEventType.USER_SPEECH_ENDED to stamped(setOf("item_id"), setOf("audio_end_sample")),
         BackendEventType.USER_TRANSCRIPT_PARTIAL to stamped(setOf("item_id", "delta")),
         BackendEventType.USER_TRANSCRIPT_FINAL to stamped(setOf("item_id", "text")),
-        BackendEventType.REPLY_STARTED to stamped(setOf("response_id", "item_id"), setOf("in_reply_to")),
+        BackendEventType.REPLY_STARTED to stamped(setOf("response_id", "item_id"), setOf("in_reply_to", "followup_id")),
         BackendEventType.REPLY_TEXT to stamped(setOf("response_id", "item_id", "delta")),
         BackendEventType.REPLY_AUDIO to stamped(
             setOf("response_id", "item_id", "sample_offset", "samples"), setOf("audio", "bytes"),
@@ -85,6 +85,7 @@ internal object BackendEventShapes {
         BackendEventType.INPUT_TEXT to EventShape(host, setOf("role", "text"), extension = "input_control"),
         BackendEventType.INPUT_CLEAR to EventShape(host, emptySet(), extension = "input_control"),
         BackendEventType.REPLY_SAY to EventShape(host, setOf("in_reply_to", "text", "done"), extension = "host_reply"),
+        BackendEventType.FOLLOWUP_SAY to EventShape(host, setOf("followup_id", "text"), extension = "host_followup"),
         BackendEventType.BARGE_IN_DECLINED to EventShape(host, emptySet(), setOf("item_id"), "barge_in_resume"),
         BackendEventType.ITEM_TRUNCATE to EventShape(
             host, setOf("item_id", "played_samples"), extension = "playback_feedback",

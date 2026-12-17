@@ -90,6 +90,8 @@ def build_manifest(cfg: Config, user_asr: str | None = None) -> dict:
             "input_control": {"text_input": True, "seeded_opening": True},
             # The plugin proposes ending after the user's clear goodbye (goodbye.py) once its farewell has finished; the host may cancel.
             "end_proposals": {},
+            # host_followup: an unprompted follow-up of the agent's, said by the model at a pause (followup.py).
+            "host_followup": {},
         },
     }
     digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()[:10]

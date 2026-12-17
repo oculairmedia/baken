@@ -4,6 +4,7 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.GateTarget
 import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveDelegationGate
 import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveLineJudge
 import com.letta.mobile.data.controller.node.iroh.voice.v2.live.DelegationPhase
+import com.letta.mobile.data.controller.node.iroh.voice.v2.live.LiveFollowUps
 import com.letta.mobile.data.controller.node.iroh.voice.v2.live.LiveVoiceBridge
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallJournal
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
@@ -46,8 +47,10 @@ internal class RelayedCallTarget(
  * `tool.error` (its rows timed, [delegationRowStatus]), a final user line is offered to [judge] (the host's own delegation,
  * [LiveDelegationGate]), and every other event becomes the Realtime frames the device reads, each offered to [admit] first (the
  * opening filter and the first-response telemetry the relay always had; a false drops the frame). Delegation rows bypass
- * [admit], as they always did. Not thread-safe: [fromDevice] has one caller and [fromBackend] has one caller.
+ * [admit], as they always did, and so does a reply speaking a host follow-up ([FollowUpReplies]): it is never the opening.
+ * Not thread-safe: [fromDevice] has one caller and [fromBackend] has one caller.
  */
+@Suppress("LongParameterList") // One optional slot per call collaborator (judge, journal, follow-ups, clock); each defaults to none.
 internal class BackendCallRelay(
     private val backend: BackendCall,
     private val target: RelayedCallTarget,
@@ -58,6 +61,8 @@ internal class BackendCallRelay(
     judge: LiveLineJudge? = null,
     /** What the call said, kept for the agent's conversation; only what the device was shown is kept. */
     private val journal: VoiceCallJournal? = null,
+    /** The agent's unprompted follow-ups, handed to the plugin while the call lasts (`host_followup`). */
+    private val followUps: LiveFollowUps? = null,
     /** The relay's clock in milliseconds since the call's stream attached, for the host-side stamps; 0 when the caller keeps none. */
     private val hostMs: () -> Long = { 0L },
 ) {
@@ -71,11 +76,16 @@ internal class BackendCallRelay(
         backend.answerProgress,
     )
 
+    /** The replies that speak a host follow-up, which [admit] never sees. */
+    private val followUpReplies = FollowUpReplies()
+
     /** Whether the one clock anchor of this call has been taken. */
     private var anchored = false
 
     /** When each running delegation's row said `checking`, on the host clock. */
     private val delegationStarted = HashMap<ToolCallId, Long>()
+
+    init { followUps?.start(scope) }
 
     /** Sends the device's [raw] frame to the backend as a contract event, when it has one a device may send. */
     suspend fun fromDevice(raw: String) {
@@ -89,11 +99,14 @@ internal class BackendCallRelay(
         stages.observe(event)
         if (event.type == BackendEventType.TOOL_CALL) return delegate(event)
         delegations.observe(event)
+        followUpReplies.observe(event)
+        // A follow-up's reply is the agent's own words the host asked for, never the opening: the opening filter does not see it.
+        val shown: (String) -> Boolean = if (followUpReplies.covers(event)) { _ -> true } else admit
         var kept = false
         for (live in toClient.translate(event)) {
             val raw = LiveVoiceBridge.encode(live)
             // A hidden opening is not part of the call the person had, so it is not journaled either.
-            if (!admit(raw)) continue
+            if (!shown(raw)) continue
             toDevice(raw)
             // What the event said is the call's once the frame carrying it reached the device: a later frame of the same event
             // that fails to send (the response.done after a reply's words) does not take back words the person was shown.
@@ -153,8 +166,11 @@ internal class BackendCallRelay(
     private fun originOf(id: ToolCallId): String =
         if (id.value.startsWith(LiveDelegationGate.HOST_PREFIX)) "host" else "model"
 
-    /** Stops delegated work: the call is over. */
-    fun cancel() = delegations.cancel()
+    /** Stops delegated work and follow-ups: the call is over. */
+    fun cancel() {
+        followUps?.stop()
+        delegations.cancel()
+    }
 
     private suspend fun delegate(event: BackendEvent) {
         // The `host_` prefix is the host's own (contract section 7): a plugin call id that uses it is not served.
@@ -196,4 +212,23 @@ internal class BackendCallRelay(
         /** Frames that come before an event's words and say nothing of them: a reply's audio. */
         val CARRIES_NO_WORDS = setOf(LiveEventType.RESPONSE_AUDIO_DELTA, LiveEventType.RESPONSE_AUDIO_DONE)
     }
+}
+
+/**
+ * The replies of one call that speak a host follow-up (`reply.started` echoing `followup_id`, contract section 7): their response
+ * and item ids, so every later event of such a reply is known as one too.
+ */
+private class FollowUpReplies {
+    private val responses = mutableSetOf<String>()
+    private val items = mutableSetOf<String>()
+
+    fun observe(event: BackendEvent) {
+        if (event.type != BackendEventType.REPLY_STARTED || event.followupId == null) return
+        event.responseId?.let(responses::add)
+        event.itemId?.let(items::add)
+    }
+
+    fun covers(event: BackendEvent): Boolean = known(event.responseId, responses) || known(event.itemId, items)
+
+    private fun known(id: String?, ids: Set<String>): Boolean = id != null && id in ids
 }

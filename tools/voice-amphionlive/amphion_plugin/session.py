@@ -17,6 +17,7 @@ from .audio import AudioError, OggOpusToPcm16, Pcm48ToOggOpus
 from .config import Config
 from .delegate import normalize_delegate
 from .goodbye import is_goodbye
+from . import followup
 from .context import NEUTRAL_PERSONA, ContextTooLarge, InvalidContext, TokenCounter, prior_turns, render
 from .probe import CaptionsUnavailable, resolve_user_asr
 from .manifest import AUDIO_IN_RATES, AUDIO_OUT_RATES, DEFAULT_VOICE, DELEGATION_TOOL, LOCALES, VOICES, build_manifest
@@ -33,6 +34,7 @@ EXTENSION_EVENTS = {
     "barge_in.declined": "barge_in_resume", "session.resume": "resume",
     "input.text": "input_control", "input.clear": "input_control",
     "session.update": "session_update", "end.cancel": "end_proposals", "reply.say": "host_reply",
+    followup.EVENT: followup.EXTENSION,
 }
 #: AmphionLive reply.done reasons that mean the reply was cut (engine.py / server docstrings).
 CUT_REASONS = {"yield", "next_reply", "context_limit", "tool_rejected", "session_end"}
@@ -155,6 +157,8 @@ class Session:
         self._counted = False
         self.stats = {"unknown_amphion_events": 0, "dropped_audio_chunks": 0, "interrupt_cancel_kinds": 0}
         self.cuts: list[dict] = []                # per cut: signal, reply item, plugin-clock stamps (test and log evidence)
+        # host_followup: unprompted follow-ups, said only at a pause (followup.py)
+        self.followups = followup.FollowUps(self._saying, lambda text: self._tool_note("", text))
 
     # ------------------------------------------------------------------ clock and output
     def start_clock(self) -> None:
@@ -267,6 +271,7 @@ class Session:
 
     async def finish(self, reason: str) -> None:
         """Last event, then close both sockets (host with 1000)."""
+        self.followups.end()
         if reason not in END_REASONS:
             reason = "unknown"
         for h in self._grace:
@@ -408,7 +413,7 @@ class Session:
         # An extension this plugin does not offer: contract 7 says unknown names are ignored on read; a KNOWN extension
         # named without being offered is an inconsistent open.
         known = {"tools", "playback_feedback", "barge_in_resume", "voice_cloning", "resume", "input_control",
-                 "session_update", "end_proposals", "diagnostics", "host_reply", "paralinguistics"}
+                 "session_update", "end_proposals", "diagnostics", "host_reply", "paralinguistics", followup.EXTENSION}
         if any(e in known and e not in offered for e in f["extensions"]):
             raise bad("extensions")
 
@@ -647,9 +652,11 @@ class Session:
                 await self._begin_user(sample)
         elif self.current_user is not None:
             await self._end_user(sample)
+        await self.followups.flush()                    # the user stopping is a pause
 
     def _new_user_item(self, onset16: int | None) -> tuple[str, dict]:
         self._reset_result_scope()
+        self.followups.user_spoke()
         self.user_n += 1
         item = f"item-u{self.user_n}"
         self.current_user = item
@@ -704,6 +711,7 @@ class Session:
             "tool.error": self._on_host_error if host else self._on_model_error,
             "item.truncate": self._on_truncate,
             "input.text": self._on_input_text,
+            followup.EVENT: self._on_followup,
         }
         if t == "end.cancel":
             if self._cancels_proposal(f.get("proposal_id")):
@@ -955,13 +963,18 @@ class Session:
             self.stats["unknown_amphion_events"] += t not in ("stats", "session.continued")   # diagnostics not offered
         else:
             self.stats["unknown_amphion_events"] += 1
+        await self.followups.flush()                    # a reply that just ended is a pause
 
     async def _start_reply(self) -> None:
         if self.reply is not None and not self.reply.closed:
             await self._close_reply(self.reply, "incomplete", stopped=True)
         self.reply_n += 1
+        # A follow-up is claimed first: its reply answers no user item, so the line that ended stays the real reply's.
+        followup_id = self.followups.claim()
         item = self.current_user or self.last_ended_user
-        if item is not None and item == self.last_ended_user:
+        if followup_id is not None:
+            item = None
+        elif item is not None and item == self.last_ended_user:
             self.last_ended_user = None
         r = self.reply = Reply(self.reply_n, item)
         r.encoder = Pcm48ToOggOpus(self.out_rate)
@@ -970,7 +983,7 @@ class Session:
         ev = {"type": "reply.started", "response_id": r.response_id, "item_id": r.item_id}
         if item:
             ev["in_reply_to"] = item
-        await self.emit(ev)
+        await self.emit(followup.stamp(ev, followup_id))
 
     async def _on_patch(self, pcm: bytes) -> None:
         """A 160 ms patch. AmphionLive tags nothing on the wire, so a patch belongs to the reply the model last started
@@ -1184,3 +1197,12 @@ class Session:
 
     def _reset_line(self) -> None:
         self.line_item, self.line_text, self.line_done = None, "", ""
+
+    # ------------------------------------------------------------------ host_followup (followup.py)
+    def _saying(self) -> bool:
+        """Something is being said: the user is speaking, or a reply is playing. A follow-up waits for neither."""
+        return self.current_user is not None or (self.reply is not None and not self.reply.closed)
+
+    async def _on_followup(self, f: dict) -> None:
+        if not await self.followups.offer(f):
+            await self._invalid(followup.EVENT)

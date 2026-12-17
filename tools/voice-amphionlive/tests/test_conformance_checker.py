@@ -69,3 +69,18 @@ def test_two_ended_frames_are_rejected():
 def test_an_event_after_ended_is_rejected():
     frames = [ready(), ended(1), started(2)]
     assert any("after ended" in b for b in check_invariants(frames))
+
+
+# host_followup (section 7): a follow-up reply echoes a contract followup_id and answers no user item
+def test_a_valid_followup_reply_is_accepted():
+    assert check_shapes([ready(), {**started(), "followup_id": "fu-1"}]) == []
+
+
+def test_a_reply_carrying_both_followup_id_and_in_reply_to_is_rejected():
+    frames = [ready(), {**started(), "followup_id": "fu-1", "in_reply_to": "u1"}]
+    assert any("followup_id" in b and "in_reply_to" in b for b in check_shapes(frames))
+
+
+def test_a_malformed_followup_id_is_rejected():
+    for bad in ("bad id!", "", "x" * 129, 7):
+        assert any("followup_id" in b for b in check_shapes([ready(), {**started(), "followup_id": bad}])), bad

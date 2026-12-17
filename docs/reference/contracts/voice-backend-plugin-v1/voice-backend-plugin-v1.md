@@ -123,6 +123,7 @@ from a plugin ignores it and records the plugin's non-conformance in its own log
 | `end_proposals` | The plugin proposes ending (goodbye, idle). | `end.proposed`, `end.cancel` |
 | `diagnostics` | Backend notices and periodic numbers. | `session.notice`, `stats` |
 | `host_reply` | The host supplies the reply text and the plugin only speaks it: a cascade whose language model is the host's agent. | `reply.say` |
+| `host_followup` | The host hands the plugin a short unprompted follow-up of the agent's (a reply in the call's own chat that no line of the call asked for) to say at the next natural pause. | `followup.say` (and `reply.started.followup_id`) |
 | `paralinguistics` | Reserved: laughter, breaths and similar non-lexical output. Named in v1 so a plugin can advertise it; its events are defined in a later revision. | none yet |
 
 Dependencies: an `opening` needs `input_control.seeded_opening`; resumable `barge_in` needs `barge_in_resume`. `turn_taking:
@@ -345,7 +346,8 @@ and ordered, before the turn's `user.transcript.final`. Only when `user_asr` is 
 The authoritative text; it may differ from the deltas. Always sent.
 
 `reply.started` (P→H): `{"type":"reply.started","t_ms":6120,"response_id":"resp-1","item_id":"item-a1","in_reply_to":"item-u1"}`. Required:
-`response_id`, `item_id`, `t_ms`. Optional: `in_reply_to`. The plugin mints ids when its backend does not.
+`response_id`, `item_id`, `t_ms`. Optional: `in_reply_to`, `followup_id` (only with `host_followup`, section 7: the reply speaks
+that follow-up, and then carries no `in_reply_to`). The plugin mints ids when its backend does not.
 `reply.text` (P→H): `{"type":"reply.text","t_ms":6130,"response_id":"resp-1","item_id":"item-a1","delta":"You leaned toward"}`. Display text of what the
 agent is saying; not aligned to audio samples.
 `reply.audio` (P→H): `{"type":"reply.audio","t_ms":6290,"response_id":"resp-1","item_id":"item-a1","sample_offset":0,"samples":1920,"audio":"<base64>"}`
@@ -475,6 +477,22 @@ Each event is legal only when its extension (section 2) was offered and named. P
 - **`host_reply`.** `reply.say` (H→P) `{in_reply_to, text, done}`: after `user.transcript.final` the host streams the reply text for the user
   item `in_reply_to`; `done: true` ends it. The plugin speaks it and reports `reply.started`, `reply.text` and `reply.audio` as for
   any reply; its `reply.text` deltas are the host's text. The language model is the host's agent, so the plugin owns no model.
+- **`host_followup`.** `followup.say` (H→P) `{followup_id, text}`: an unprompted follow-up of the agent's, for the plugin to say at
+  the next natural pause. It answers no user item, so it has no `in_reply_to` (unlike `reply.say` and a host-originated
+  `tool.result`). `followup_id` matches `[A-Za-z0-9_-]{1,128}`; `text` is 1 to 280 characters and is the agent's own words (the
+  first sentence or two of a reply the agent wrote in the call's own conversation that no line of the call asked for, such as the
+  answer to a mailbox request landing later), never system, tool, reminder or mailbox text. The host sends it only to a plugin
+  whose manifest offered `host_followup` and whose call named it, each `followup_id` once, at most **256** follow-ups per call
+  (the one per-call limit: the host sends no more, and a plugin may refuse one past it as a non-fatal `invalid_event`), and
+  nothing after `end`.
+  The plugin speaks it **only at a natural pause**: never while the user is speaking and never while a reply is playing; it holds
+  the follow-up until such a pause (several are said in the order received), and drops every follow-up not yet spoken when the
+  call ends. It speaks it as any reply: `reply.started` (with `followup_id` echoed and no `in_reply_to`), `reply.text`,
+  `reply.audio`, `reply.done`, and a barge-in cuts it like any reply (`barge_in`, `reply.done` `incomplete` with
+  `audio_stopped_ms`); a cut follow-up is not said again. Each `followup_id` is spoken at most once: a repeated id, an empty or
+  over-long `text` or a malformed id is a non-fatal `invalid_event` and is ignored. A plugin whose voice is its own model
+  (AmphionLive) may let the model say the follow-up in its own words, but **must not add content**: no new facts, offers,
+  questions or commentary beyond what `text` says. A cascade speaks `text` as given.
 
 ## 8. Context rules
 
@@ -587,6 +605,7 @@ its language model lives in the plugin**.
 | `end_proposals` | yes: goodbye regex, 120 s idle | no | optional |
 | `diagnostics` | none | `stats`, `session.continued` | per-stage service timings |
 | `host_reply` | no | no | **yes, for the existing path**: the language model is the host's agent |
+| `host_followup` | no | yes: `followup.say` becomes a `result done` tool note (no `tool_call_frame`) the model says in its own words without additions, held by the plugin until the user is quiet and no reply plays; the model's next `reply.started` echoes `followup_id` | not needed on the existing path (the host's voice loop speaks follow-ups itself) |
 | `resume` | no | no (in-place continuation is not a reconnect) | no |
 
 ### Gaps, honestly
@@ -639,6 +658,7 @@ every plugin stage stamp (`speech_start` through `ended`) into its voice telemet
 | `cancel-host-barge-in.json` | Host-detected barge-in on a core-only cascade: `reply.cancel`, `barge_in` `source: host`, `cancelled`. |
 | `delegation.json` | Tool call, progress and result round trip (AmphionLive). |
 | `delegation-failure.json` | Tool call answered by `tool.error`; one dropped by the backend (PersonaPlex). |
+| `host-followup.json` | An unprompted follow-up on a duplex call (`host_followup`): a `followup.say` that arrives while a reply plays is held until it ends, then spoken with `followup_id` echoed and no `in_reply_to`; a second one is cut by a barge-in like any reply. |
 | `host-delegation.json` | Host-originated delegation (AmphionLive, `tools.host_delegation`): the voice answers a lookup line without calling the tool, the host's `tool.progress` (the lookup has started) and then its `tool.result`, both with a `host_` id and `in_reply_to`, arrive, and the model speaks the answer. |
 | `context-too-large.json` | A stale-manifest `session.open` rejected with `context_too_large` and `ended` `setup_failed`. |
 | `unknown-event-tolerance.json` | Unknown event type, field, enum value, error code and end reason: all tolerated. |
