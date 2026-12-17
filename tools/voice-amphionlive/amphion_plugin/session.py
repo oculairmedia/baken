@@ -16,7 +16,7 @@ from . import PLUGIN_NAME, PLUGIN_VERSION
 from .audio import AudioError, OggOpusToPcm16, Pcm48ToOggOpus
 from .config import Config
 from .delegate import normalize_delegate
-from .context import NEUTRAL_PERSONA, ContextTooLarge, InvalidContext, TokenCounter, render
+from .context import NEUTRAL_PERSONA, ContextTooLarge, InvalidContext, TokenCounter, prior_turns, render
 from .probe import CaptionsUnavailable, resolve_user_asr
 from .manifest import AUDIO_IN_RATES, AUDIO_OUT_RATES, DEFAULT_VOICE, DELEGATION_TOOL, LOCALES, VOICES, build_manifest
 from .vad import EnergyVad
@@ -380,16 +380,9 @@ class Session:
         except InvalidContext:
             raise bad("context") from None
 
-        context = f.get("context") if isinstance(f.get("context"), dict) else None
-        turns = (context or {}).get("recent_turns") or []
-        prior_turns = []
-        for t in turns:
-            if isinstance(t, dict) and isinstance(t.get("text"), str):
-                prior_turns.append({"role": "user" if t.get("role") == "user" else "assistant",
-                                    "text": t["text"]})
         return {
             "instructions": rendered.instructions, "voice": voice_id, "locale": locale, "opening": opening,
-            "prior_turns": prior_turns,
+            "prior_turns": prior_turns(f.get("context")),
             "effective": {"audio_in": a_in, "audio_out": a_out, "voice_id": voice_id, "locale": locale,
                           "turn_taking": f["turn_taking"], "barge_in": f["barge_in"], "tools": tool_names,
                           "extensions": list(f["extensions"])},
@@ -612,52 +605,66 @@ class Session:
     async def _on_extension(self, t: str, f: dict) -> None:
         if self.upstream is None or not self.ready:
             return
-        if t == "tool.progress" and str(f.get("call_id")).startswith(HOST_CALL_PREFIX):
-            await self._on_host_progress(f)
-        elif t == "tool.progress":
-            text = f.get("text")
-            if f.get("call_id") not in self.tool_calls or not isinstance(text, str):
-                await self.error("invalid_event", fatal=False, detail={"event": t})
-                return
-            await self._tool_note(f["call_id"], f"progress\n{text}")
-        elif t == "tool.result" and str(f.get("call_id")).startswith(HOST_CALL_PREFIX):
-            await self._on_host_result(f)
-        elif t == "tool.result":
-            text = f.get("text")
-            if f.get("call_id") not in self.tool_calls or not isinstance(text, str) or len(text) > MAX_TOOL_RESULT_CHARS:
-                await self.error("invalid_event", fatal=False, detail={"event": t})
-                return
-            # Joined calls can deliver the same result under distinct IDs.
-            request = self.turn_requests.pop(f["call_id"], None)
-            if not request or (request, text) not in self.turn_answers:
-                if request and len(self.turn_answers) < 32:
-                    self.turn_answers.add((request, text))
-                await self._tool_note(f["call_id"], f"result done\n{text}")
-            else:
-                log.info('suppressed repeated same-turn tool result')
-            self.tool_calls.pop(f["call_id"], None)
-        elif t == "tool.error" and str(f.get("call_id")).startswith(HOST_CALL_PREFIX):
-            await self._on_host_error(f)
-        elif t == "tool.error":
-            if f.get("call_id") not in self.tool_calls:
-                await self.error("invalid_event", fatal=False, detail={"event": t})
-                return
-            await self._tool_note(f["call_id"], "result failed")
-            self.turn_requests.pop(f["call_id"], None)
-            self.tool_calls.pop(f["call_id"], None)
-        elif t == "playback.progress":
+        host = str(f.get("call_id")).startswith(HOST_CALL_PREFIX)
+        handlers = {
+            "tool.progress": self._on_host_progress if host else self._on_model_progress,
+            "tool.result": self._on_host_result if host else self._on_model_result,
+            "tool.error": self._on_host_error if host else self._on_model_error,
+            "item.truncate": self._on_truncate,
+            "input.text": self._on_input_text,
+        }
+        if t == "playback.progress":
             self._on_playback_progress(f)
-        elif t == "item.truncate":
-            await self._on_truncate(f)
-        elif t == "input.text":
-            if f.get("role") not in ("user", "tool") or not isinstance(f.get("text"), str) or not f["text"]:
-                await self.error("invalid_event", fatal=False, detail={"event": t})
-                return
-            if f['role'] == 'user':
-                self._reset_result_scope()
-            await self.upstream.send(json.dumps({"type": "input.text", "role": f["role"], "text": f["text"]}))
+        elif t in handlers:
+            await handlers[t](f)
         else:       # input.clear: AmphionLive has no way to drop typed input
             await self.error("capability_not_supported", fatal=False, detail={"event": t})
+
+    async def _invalid(self, event: str) -> None:
+        await self.error("invalid_event", fatal=False, detail={"event": event})
+
+    async def _on_model_progress(self, f: dict) -> None:
+        text = f.get("text")
+        if f.get("call_id") not in self.tool_calls or not isinstance(text, str):
+            await self._invalid("tool.progress")
+            return
+        await self._tool_note(f["call_id"], f"progress\n{text}")
+
+    def _is_model_result(self, f: dict) -> bool:
+        text = f.get("text")
+        return f.get("call_id") in self.tool_calls and isinstance(text, str) and len(text) <= MAX_TOOL_RESULT_CHARS
+
+    async def _on_model_result(self, f: dict) -> None:
+        if not self._is_model_result(f):
+            await self._invalid("tool.result")
+            return
+        call_id, text = f["call_id"], f["text"]
+        # Joined calls can deliver the same result under distinct IDs.
+        request = self.turn_requests.pop(call_id, None)
+        if request and (request, text) in self.turn_answers:
+            log.info('suppressed repeated same-turn tool result')
+        else:
+            if request and len(self.turn_answers) < 32:
+                self.turn_answers.add((request, text))
+            await self._tool_note(call_id, f"result done\n{text}")
+        self.tool_calls.pop(call_id, None)
+
+    async def _on_model_error(self, f: dict) -> None:
+        if f.get("call_id") not in self.tool_calls:
+            await self._invalid("tool.error")
+            return
+        await self._tool_note(f["call_id"], "result failed")
+        self.turn_requests.pop(f["call_id"], None)
+        self.tool_calls.pop(f["call_id"], None)
+
+    async def _on_input_text(self, f: dict) -> None:
+        text = f.get("text")
+        if f.get("role") not in ("user", "tool") or not isinstance(text, str) or not text:
+            await self._invalid("input.text")
+            return
+        if f['role'] == 'user':
+            self._reset_result_scope()
+        await self.upstream.send(json.dumps({"type": "input.text", "role": f["role"], "text": text}))
 
     async def _on_host_result(self, f: dict) -> None:
         """A host-originated delegation's result (contract section 7): the host judged the user line ``in_reply_to`` to need the
@@ -676,13 +683,18 @@ class Session:
     async def _on_host_error(self, f: dict) -> None:
         """Close a host lookup that visibly started, without exposing its typed backend failure to the model."""
         call_id, line = f["call_id"], f.get("in_reply_to")
-        if not isinstance(line, str) or self.host_progress.get(call_id) != line or call_id in self.host_results:
-            await self.error("invalid_event", fatal=False, detail={"event": "tool.error"})
+        if not self._started_open_host_lookup(call_id, line):
+            await self._invalid("tool.error")
             return
         self.host_results.add(call_id)
         self.host_progress.pop(call_id, None)
         log.info("host delegation failed for %s", line)
         await self._tool_note(call_id, "result failed\nI couldn't finish that lookup.")
+
+    def _started_open_host_lookup(self, call_id: str, line: Any) -> bool:
+        """The host lookup ``call_id`` visibly started for user ``line`` and has not been answered yet."""
+        started = isinstance(line, str) and self.host_progress.get(call_id) == line
+        return started and call_id not in self.host_results
 
     async def _on_host_progress(self, f: dict) -> None:
         """A host-originated delegation has started (contract section 7): the host tells the model the line ``in_reply_to`` is

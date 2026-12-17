@@ -54,6 +54,13 @@ def validate_context(context: Any) -> None:
         raise InvalidContext("recent_turns")
 
 
+def prior_turns(context: Any) -> list[dict]:
+    """The call's recent turns as AmphionLive ``prior_turns``: role user or assistant, text only, malformed turns skipped."""
+    turns = context.get("recent_turns") if isinstance(context, dict) else None
+    return [{"role": "user" if t.get("role") == "user" else "assistant", "text": t["text"]}
+            for t in turns or [] if isinstance(t, dict) and isinstance(t.get("text"), str)]
+
+
 class TokenCounter:
     """Exact when a tokenizer.json is configured, else ceil(chars / 4)."""
 
