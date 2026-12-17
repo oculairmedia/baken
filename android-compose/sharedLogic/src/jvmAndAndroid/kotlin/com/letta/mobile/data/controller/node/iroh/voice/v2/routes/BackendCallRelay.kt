@@ -49,6 +49,7 @@ internal class RelayedCallTarget(
  * opening filter and the first-response telemetry the relay always had; a false drops the frame). Delegation rows bypass
  * [admit], as they always did. Not thread-safe: [fromDevice] has one caller and [fromBackend] has one caller.
  */
+@Suppress("LongParameterList") // One optional slot per call collaborator (judge, journal, follow-ups, clock); each defaults to none.
 internal class BackendCallRelay(
     private val backend: BackendCall,
     private val target: RelayedCallTarget,

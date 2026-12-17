@@ -469,21 +469,7 @@ class VoiceBackendFixtureTest {
     @Test
     fun aFollowUpAnswersNoUserLineIsSpokenOnceAtAPauseAndIsCutLikeAnyReply() {
         for (fixture in fixtures) {
-            val events = fixture.frames.map { BackendFixtures.decode(it.frame!!) }
-            val says = events.filter { it.type == BackendEventType.FOLLOWUP_SAY }
-            says.forEach { say ->
-                assertTrue(ID.matches(say.followupId!!), "${fixture.file}: followup_id")
-                assertTrue(say.text!!.isNotBlank() && say.text.length <= MAX_FOLLOWUP_CHARS, "${fixture.file}: followup text")
-            }
-            assertEquals(says.size, says.map { it.followupId }.toSet().size, "${fixture.file}: each followup_id is sent once")
-            val spoken = events.filter { it.type == BackendEventType.REPLY_STARTED && it.followupId != null }
-            assertEquals(spoken.size, spoken.map { it.followupId }.toSet().size, "${fixture.file}: each follow-up is spoken once")
-            spoken.forEach { started ->
-                assertEquals(null, started.inReplyTo, "${fixture.file}: a follow-up answers no user item")
-                val say = says.single { it.followupId == started.followupId }
-                assertTrue(events.indexOf(say) < events.indexOf(started), "${fixture.file}: spoken after it was handed over")
-                assertTrue(atAPause(events, events.indexOf(started)), "${fixture.file}: a follow-up starts only at a pause")
-            }
+            assertFollowUpsSpokenOnceAtAPause(fixture.file, fixture.frames.map { BackendFixtures.decode(it.frame!!) })
         }
         val events = BackendFixtures.load("host-followup.json").frames.map { BackendFixtures.decode(it.frame!!) }
         val first = events.first { it.type == BackendEventType.FOLLOWUP_SAY }
@@ -497,6 +483,24 @@ class VoiceBackendFixtureTest {
         val done = events.single { it.type == BackendEventType.REPLY_DONE && it.itemId == cut.itemId }
         assertEquals(ResponseStatus.INCOMPLETE, done.status)
         assertTrue(done.audioStoppedMs != null)
+    }
+
+    /** Every `followup.say` in [events] is well formed and sent once; each follow-up is spoken once, after it, at a pause. */
+    private fun assertFollowUpsSpokenOnceAtAPause(file: String, events: List<BackendEvent>) {
+        val says = events.filter { it.type == BackendEventType.FOLLOWUP_SAY }
+        says.forEach { say ->
+            assertTrue(ID.matches(say.followupId!!), "$file: followup_id")
+            assertTrue(say.text!!.isNotBlank() && say.text.length <= MAX_FOLLOWUP_CHARS, "$file: followup text")
+        }
+        assertEquals(says.size, says.map { it.followupId }.toSet().size, "$file: each followup_id is sent once")
+        val spoken = events.filter { it.type == BackendEventType.REPLY_STARTED && it.followupId != null }
+        assertEquals(spoken.size, spoken.map { it.followupId }.toSet().size, "$file: each follow-up is spoken once")
+        spoken.forEach { started ->
+            assertEquals(null, started.inReplyTo, "$file: a follow-up answers no user item")
+            val say = says.single { it.followupId == started.followupId }
+            assertTrue(events.indexOf(say) < events.indexOf(started), "$file: spoken after it was handed over")
+            assertTrue(atAPause(events, events.indexOf(started)), "$file: a follow-up starts only at a pause")
+        }
     }
 
     /** Whether nothing is being said at [index]: no reply is open and the user is not speaking. */
