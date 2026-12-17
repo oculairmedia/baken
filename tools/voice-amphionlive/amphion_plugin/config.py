@@ -40,6 +40,8 @@ class Config:
     #: Plugin-side energy VAD for user.speech_* (AmphionLive emits no user-turn events).
     #: After speech_ended, how long to wait for a caption line before sending an empty user.transcript.final.
     final_grace_ms: int = 2500
+    #: After a goodbye's farewell finished, how long the host may cancel (and the user may come back) before the call ends.
+    goodbye_grace_ms: int = 6000
     vad_rms: float = 0.015           # fraction of full scale
     vad_start_ms: int = 160          # speech must persist this long before speech_started
     vad_end_ms: int = 640            # silence this long ends the user's turn
@@ -66,4 +68,5 @@ class Config:
             user_asr=e.get("AMPHION_USER_ASR", d.user_asr),
             barge_signals=frozenset(x.strip() for x in e.get("AMPHION_BARGE_SIGNALS", ",".join(sorted(d.barge_signals))).split(",") if x.strip()),
             tokenizer_json=e.get("AMPHION_TOKENIZER_JSON") or None,
+            goodbye_grace_ms=int(e.get("AMPHION_GOODBYE_GRACE_MS", d.goodbye_grace_ms)),
         )

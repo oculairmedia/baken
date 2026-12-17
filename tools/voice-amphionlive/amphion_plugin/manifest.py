@@ -86,6 +86,8 @@ def build_manifest(cfg: Config, user_asr: str | None = None) -> dict:
             # AmphionLive has no playback input: the plugin answers item.truncate itself, clamped, with no text.
             "playback_feedback": {},
             "input_control": {"text_input": True, "seeded_opening": True},
+            # The plugin proposes ending after the user's clear goodbye (goodbye.py) once its farewell has finished; the host may cancel.
+            "end_proposals": {},
         },
     }
     digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()[:10]

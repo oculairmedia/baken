@@ -52,8 +52,8 @@ Manifest, and why
 `binary`, because that is the only format the host offers (`BackendRules.kt` `ClientAudio.format`; no relay transcoding);
 voices `serena vivian sohee ono_anna ryan` (AmphionLive's `voices/*_ref_16k.wav`), locales `en zh` (`prompt_language`);
 extensions **`playback_feedback`** (only `item.truncate`, answered by the plugin itself, see below), **`tools`** (AmphionLive's `delegate` `tool_call`, kind `task`) and **`input_control`** (typed text and the seeded
-opening, which AmphionLive takes as `input.text`). Not offered because AmphionLive cannot do them behind this plugin:
-`barge_in_resume` (the yield is not holdable), `resume`, `end_proposals`, `host_reply`; and not offered
+opening, which AmphionLive takes as `input.text`) and **`end_proposals`** (after a final transcript that `goodbye.is_goodbye` judges a clear goodbye, and once the reply to that line has completed, `end.proposed {reason: user_goodbye, grace_ms}`; user speech in the window or the host's `end.cancel` cancels it, otherwise the plugin ends the call with `user_goodbye`). Not offered because AmphionLive cannot do them behind this plugin:
+`barge_in_resume` (the yield is not holdable), `resume`, `host_reply`; and not offered
 because they are not implemented yet: `voice_cloning`, `session_update` and `diagnostics` (all three exist in the model's protocol).
 `revision` is `amphionlive-1.0.0-<sha256 prefix of the manifest>` so it changes with any field.
 

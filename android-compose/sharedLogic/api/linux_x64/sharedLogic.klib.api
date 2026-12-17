@@ -90680,6 +90680,17 @@ final object com.letta.mobile.data.voice.host/HostVoiceWire { // com.letta.mobil
         final fun <get-METHODS>(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.data.voice.host/HostVoiceWire.METHODS.<get-METHODS>|<get-METHODS>(){}[0]
 }
 
+final object com.letta.mobile.data.voice.session.goodbye/GoodbyeIntent { // com.letta.mobile.data.voice.session.goodbye/GoodbyeIntent|null[0]
+    final const val MAX_WORDS // com.letta.mobile.data.voice.session.goodbye/GoodbyeIntent.MAX_WORDS|{}MAX_WORDS[0]
+        final fun <get-MAX_WORDS>(): kotlin/Int // com.letta.mobile.data.voice.session.goodbye/GoodbyeIntent.MAX_WORDS.<get-MAX_WORDS>|<get-MAX_WORDS>(){}[0]
+
+    final val DEFAULT_NAMES // com.letta.mobile.data.voice.session.goodbye/GoodbyeIntent.DEFAULT_NAMES|{}DEFAULT_NAMES[0]
+        final fun <get-DEFAULT_NAMES>(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.data.voice.session.goodbye/GoodbyeIntent.DEFAULT_NAMES.<get-DEFAULT_NAMES>|<get-DEFAULT_NAMES>(){}[0]
+
+    final fun isGoodbye(com.letta.mobile.data.voice/VoiceText, kotlin.collections/Set<kotlin/String> = ...): kotlin/Boolean // com.letta.mobile.data.voice.session.goodbye/GoodbyeIntent.isGoodbye|isGoodbye(com.letta.mobile.data.voice.VoiceText;kotlin.collections.Set<kotlin.String>){}[0]
+    final fun isGoodbye(kotlin/String, kotlin.collections/Set<kotlin/String> = ...): kotlin/Boolean // com.letta.mobile.data.voice.session.goodbye/GoodbyeIntent.isGoodbye|isGoodbye(kotlin.String;kotlin.collections.Set<kotlin.String>){}[0]
+}
+
 final object com.letta.mobile.data.voice.session/ListeningChoice { // com.letta.mobile.data.voice.session/ListeningChoice|null[0]
     final fun resolve(com.letta.mobile.data.voice.session/VoiceListening, com.letta.mobile.data.voice.local/LocalSpeechAvailability): com.letta.mobile.data.voice.session/ListeningRoute // com.letta.mobile.data.voice.session/ListeningChoice.resolve|resolve(com.letta.mobile.data.voice.session.VoiceListening;com.letta.mobile.data.voice.local.LocalSpeechAvailability){}[0]
 }
