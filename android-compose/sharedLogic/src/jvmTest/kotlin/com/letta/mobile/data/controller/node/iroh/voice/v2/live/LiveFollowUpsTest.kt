@@ -98,7 +98,7 @@ class LiveFollowUpsTest {
         MAIL("run-mail"),
         DELEGATION("run-delegation"),
         JOURNAL("run-journal"),
-        UNMAPPED(Run.UNMAPPED),
+        UNMAPPED("run-unmapped"),
     }
 
     private suspend fun delta(row: Row, scope: AppServerRuntimeScope = runtime) = emit(
