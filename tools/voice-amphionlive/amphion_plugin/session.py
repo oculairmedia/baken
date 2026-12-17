@@ -725,16 +725,20 @@ class Session:
             return False
         return self.host_progress.get(call_id, line) == line and isinstance(text, str) and len(text) <= MAX_TOOL_RESULT_CHARS
 
+    def _known_item(self, item: Any) -> bool:
+        """A reply item this call produced. A malformed id (not a string) is unknown, never an error that ends the call."""
+        return isinstance(item, str) and item in self.item_samples
+
     def _on_playback_progress(self, f: dict) -> None:
         item, played = f.get("item_id"), f.get("played_samples")
-        if item not in self.item_samples or not _sample_count(played):
+        if not self._known_item(item) or not _sample_count(played):
             return
         self.played_samples[item] = max(self.played_samples.get(item, 0), min(played, self.item_samples[item]))
 
     async def _on_truncate(self, f: dict) -> None:
         item, played = f.get("item_id"), f.get("played_samples")
         known = self.item_samples
-        if item not in known or not _sample_count(played):
+        if not self._known_item(item) or not _sample_count(played):
             await self.error("invalid_event", fatal=False, detail={"event": "item.truncate"})
             return
         r = self.reply

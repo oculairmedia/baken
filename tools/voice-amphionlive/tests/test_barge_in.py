@@ -212,6 +212,11 @@ async def test_playback_progress_is_accepted_silently_and_unnamed_truncate_is_re
     await h.send({"type": "playback.progress", "item_id": "item-a1", "played_samples": 0, "dropped": [], "buffered_samples": 0})
     await asyncio.sleep(0.1)
     assert not h.of("error")
+    # A malformed (unhashable) item id is ignored, never an exception that ends the call (PR #3107 review).
+    await h.send({"type": "playback.progress", "item_id": [], "played_samples": 0, "dropped": [], "buffered_samples": 0})
+    await h.send({"type": "item.truncate", "item_id": {"x": 1}, "played_samples": 0})
+    await asyncio.sleep(0.1)
+    assert [e["error"]["code"] for e in h.of("error")] == ["invalid_event"] and not h.of("ended")
     await h.send({"type": "end", "reason": "client_end"}); await h.wait_closed()
     fake.active = 0
     h2 = await open_call(call, fake)
