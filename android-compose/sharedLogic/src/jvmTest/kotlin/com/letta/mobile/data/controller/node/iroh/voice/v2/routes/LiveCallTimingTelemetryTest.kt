@@ -79,6 +79,7 @@ import kotlinx.serialization.json.putJsonObject
  * recorded telemetry, never on the log's rendering.
  */
 class LiveCallTimingTelemetryTest {
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @AfterTest
@@ -224,18 +225,18 @@ class LiveCallTimingTelemetryTest {
 
         val attachedLine = events.single { it.name == "live.attached" }
         assertEquals(callId, (attachedLine.attrs.getValue("callId") as TelemetryValue.Text).value)
-        assertTrue(number(attachedLine, "ageMs") >= 0, "the attach is some milliseconds after live.start accepted the call")
+        assertTrue(number(attachedLine, "ageMs") in 0..IN_PROCESS_MS, "the attach follows live.start within an in-process call")
 
         val prepared = events.single { it.name == "live.context.prepared" }
         assertEquals(callId, (prepared.attrs.getValue("callId") as TelemetryValue.Text).value)
-        assertTrue(number(prepared, "prepareMs") >= 0, "the preparation reports how long it itself took")
+        assertTrue(number(prepared, "prepareMs") in 0..IN_PROCESS_MS, "the preparation reports its own time, bounded for fakes")
 
         val anchor = events.single { it.name == "live.clock" }
         assertEquals("test", (anchor.attrs.getValue("backend") as TelemetryValue.Text).value)
         assertEquals(callId, (anchor.attrs.getValue("callId") as TelemetryValue.Text).value)
         assertEquals("session.ready", (anchor.attrs.getValue("event") as TelemetryValue.Text).value)
         assertEquals(42L, number(anchor, "tMs"), "the plugin's own stamp of the event that anchored the clock")
-        assertTrue(number(anchor, "atMs") >= 0, "the host's clock reading at that same event")
+        assertTrue(number(anchor, "atMs") in 0..IN_PROCESS_MS, "the host's clock reading at that same event")
 
         val rows = events.filter { it.name == "live.delegation" }
         assertEquals(listOf("started", "done"), rows.map { (it.attrs.getValue("phase") as TelemetryValue.Text).value })
@@ -248,7 +249,8 @@ class LiveCallTimingTelemetryTest {
         }
         assertEquals("ready", (done.attrs.getValue("outcome") as TelemetryValue.Text).value)
         assertTrue(number(started, "atMs") in 0..number(done, "atMs"), "the line started before it was done")
-        assertTrue(number(done, "latencyMs") >= 0, "the delegated line took some milliseconds, never a negative amount")
+        assertEquals(number(done, "atMs") - number(started, "atMs"), number(done, "latencyMs"), "latency is done minus started")
+        assertTrue(number(done, "latencyMs") in 0..IN_PROCESS_MS, "an in-process fake agent answers within the bound")
     }
 
     /** The plugin's script: ready, one user line, one reply, one delegated tool call, then the reply that answers it. */
@@ -275,6 +277,8 @@ class LiveCallTimingTelemetryTest {
         assertNotNull((event.attrs.getValue(attr) as? TelemetryValue.Numeric)?.value, "$attr on ${event.name}").toLong()
 
     private companion object {
+        /** Real time on an in-process fake: generous, but a stall or a wrong unit (seconds vs ms, ns) still fails. */
+        const val IN_PROCESS_MS = 5_000L
         const val PEER = "peer"
         const val AGENT = "agent"
         const val CHAT = "chat"
