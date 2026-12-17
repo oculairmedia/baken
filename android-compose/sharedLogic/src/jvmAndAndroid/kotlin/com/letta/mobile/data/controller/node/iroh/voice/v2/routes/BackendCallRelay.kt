@@ -64,6 +64,7 @@ internal class BackendCallRelay(
         GateTarget(target.agent, target.conversation, turns) { id, phase -> toDevice(LiveVoiceBridge.encode(delegationRow(id, phase))) },
         judge,
         backend::send,
+        backend.answerProgress,
     )
 
     /** Sends the device's [raw] frame to the backend as a contract event, when it has one a device may send. */
