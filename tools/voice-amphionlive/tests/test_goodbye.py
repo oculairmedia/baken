@@ -10,7 +10,7 @@ from tests.conformance import check_invariants
 from tests.conftest import open_frame, opus_stream, silence_stream
 
 KOTLIN_TEST = (pathlib.Path(__file__).resolve().parents[3]
-               / "android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/voice/session/GoodbyeIntentTest.kt")
+               / "android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/voice/session/goodbye/GoodbyeIntentTest.kt")
 
 
 def _kotlin_cases(name: str) -> list[str]:

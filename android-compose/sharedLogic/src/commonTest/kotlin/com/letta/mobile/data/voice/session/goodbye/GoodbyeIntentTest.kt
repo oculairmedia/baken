@@ -1,4 +1,4 @@
-package com.letta.mobile.data.voice.session
+package com.letta.mobile.data.voice.session.goodbye
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

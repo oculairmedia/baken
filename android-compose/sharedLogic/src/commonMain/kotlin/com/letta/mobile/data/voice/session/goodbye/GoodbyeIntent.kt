@@ -1,4 +1,4 @@
-package com.letta.mobile.data.voice.session
+package com.letta.mobile.data.voice.session.goodbye
 
 import com.letta.mobile.data.voice.VoiceText
 

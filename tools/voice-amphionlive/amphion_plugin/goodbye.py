@@ -1,6 +1,6 @@
 """Whether a FINAL user transcript is clearly a goodbye.
 
-This is the plugin's own copy of the host's cascade rule (android-compose/sharedLogic .../voice/session/GoodbyeIntent.kt):
+This is the plugin's own copy of the host's cascade rule (android-compose/sharedLogic .../voice/session/goodbye/GoodbyeIntent.kt):
 keep the phrase lists and the test cases in step (tests/test_goodbye.py reads the Kotlin test's case lists and fails on drift).
 
 A whole-utterance grammar, not a keyword search: the transcript must consist of nothing but farewell phrases, fillers and the
