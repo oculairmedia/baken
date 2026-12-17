@@ -63,6 +63,16 @@ def map_amphion_error(frame: dict, ready: bool) -> tuple[str, bool]:
     return "backend_error", True
 
 
+def _typed_input(role: Any, text: Any) -> bool:
+    """A host ``input.text`` the model may read: role user or tool, and non-empty text."""
+    return role in ("user", "tool") and isinstance(text, str) and bool(text)
+
+
+def _sample_count(value: Any) -> bool:
+    """A played-sample count: a non-negative int that is not a bool."""
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
 class Reply:
     def __init__(self, n: int, in_reply_to: str | None):
         self.response_id = f"resp-{n}"
@@ -659,7 +669,7 @@ class Session:
 
     async def _on_input_text(self, f: dict) -> None:
         text = f.get("text")
-        if f.get("role") not in ("user", "tool") or not isinstance(text, str) or not text:
+        if not _typed_input(f.get("role"), text):
             await self._invalid("input.text")
             return
         if f['role'] == 'user':
@@ -717,14 +727,14 @@ class Session:
 
     def _on_playback_progress(self, f: dict) -> None:
         item, played = f.get("item_id"), f.get("played_samples")
-        if item not in self.item_samples or not isinstance(played, int) or isinstance(played, bool) or played < 0:
+        if item not in self.item_samples or not _sample_count(played):
             return
         self.played_samples[item] = max(self.played_samples.get(item, 0), min(played, self.item_samples[item]))
 
     async def _on_truncate(self, f: dict) -> None:
         item, played = f.get("item_id"), f.get("played_samples")
         known = self.item_samples
-        if item not in known or not isinstance(played, int) or isinstance(played, bool) or played < 0:
+        if item not in known or not _sample_count(played):
             await self.error("invalid_event", fatal=False, detail={"event": "item.truncate"})
             return
         r = self.reply
