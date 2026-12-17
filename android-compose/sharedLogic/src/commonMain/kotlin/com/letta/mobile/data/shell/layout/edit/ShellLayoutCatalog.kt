@@ -89,6 +89,12 @@ object ShellLayoutCatalog {
         "Devices",
         "The constellation's devices; an admin invites, admits and revokes them here. Shown only where the host runs a core node.",
     )
+    private val execution = ShellLayoutViewSpec(
+        ShellViews.EXECUTION,
+        "Where it runs",
+        "Where the open agent runs: this device and the constellation's nodes, with why one is unavailable, " +
+            "and separate actions to run the next turn there or move the agent now. Shown only where the host runs a core node.",
+    )
     private val pairing = ShellLayoutViewSpec(
         ShellViews.PAIRING,
         "Pair a device",
@@ -133,14 +139,14 @@ object ShellLayoutCatalog {
             ShellLanes.MAIN,
             "Main area",
             "Beside the navigation; its modules share the width in a wide window, a phone shows the page alone.",
-            listOf(page, canvas, note, tasks, document, browser, members, pairing),
+            listOf(page, canvas, note, tasks, document, browser, members, execution, pairing),
             maxSlots = 4,
         ),
         ShellLayoutLaneSpec(
             ShellLanes.SIDE,
             "Side area",
             "After the main area, each module at its own width; a canvas or tasks here shows only in a wide window.",
-            listOf(sidePane, canvas, note, tasks, document, browser, members, pairing),
+            listOf(sidePane, canvas, note, tasks, document, browser, members, execution, pairing),
             maxSlots = 3,
         ),
         ShellLayoutLaneSpec(ShellLanes.HOME, "Home", "The Home page's sections, top to bottom.", homeViews, homeViews.size),

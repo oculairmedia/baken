@@ -34,6 +34,7 @@ import com.letta.mobile.data.shell.layout.ShellLayoutConfig
 import com.letta.mobile.data.shell.layout.ShellViews
 import com.letta.mobile.data.shell.layout.edit.SharedNotesPlacement
 import com.letta.mobile.ui.shell.belowFloatingChrome
+import com.letta.mobile.ui.shell.execution.ShellExecutionModule
 import com.letta.mobile.ui.host.InspectorFrame
 import com.letta.mobile.ui.secrets.SecretRequestModule
 import com.letta.mobile.ui.secrets.SecretRequestMount
@@ -159,7 +160,7 @@ private fun MainLane(slots: List<ModuleSlot>, views: Map<RuntimeViewId, ShellMod
 
 /**
  * The added views with the shell's own bound over them: the page, the side pane, a canvas board,
- * the tasks of the [openConversation], the shared notes, membership, pairing and the pending
+ * the tasks of the [openConversation], the shared notes, membership, execution, pairing and the pending
  * secret request card are never replaced.
  */
 private fun LettaShellWorkspaceHost.moduleViews(
@@ -183,6 +184,7 @@ private fun LettaShellWorkspaceHost.moduleViews(
     ShellViews.PAIRING to { _, modifier -> ShellPairingModule(modifier) },
     ShellViews.DOCUMENT to { _, modifier -> ShellDocumentModule(modifier) },
     ShellViews.MEMBERS to { _, modifier -> ShellMembersModule(modifier) },
+    ShellViews.EXECUTION to { _, modifier -> ShellExecutionModule(modifier) },
     ShellViews.SECRET_REQUEST to { _, modifier -> SecretRequestModule(modifier) },
 )
 

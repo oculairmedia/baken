@@ -1,0 +1,182 @@
+package com.letta.mobile.ui.shell.execution
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.letta.mobile.data.node.core.CoreNodeId
+import com.letta.mobile.data.node.control.ExecutionAction
+import com.letta.mobile.data.node.control.ExecutionBlock
+import com.letta.mobile.data.node.control.ExecutionPicker
+import com.letta.mobile.data.node.control.ExecutionPickerState
+import com.letta.mobile.data.node.control.ExecutionTarget
+import com.letta.mobile.ui.components.foundation.LettaBusyBar
+import com.letta.mobile.ui.components.foundation.LettaInlineNotice
+import com.letta.mobile.ui.components.foundation.LettaNestedCard
+import com.letta.mobile.ui.components.foundation.LettaNotice
+import com.letta.mobile.ui.components.foundation.LettaStatusLabel
+import com.letta.mobile.ui.shell.modules.UnavailableModule
+import com.letta.mobile.ui.theme.LettaDimens
+import com.letta.mobile.ui.theme.tokens.LettaPanelTone
+import com.letta.mobile.ui.theme.tokens.LettaStatusTone
+
+/** Test tags of the execution picker module. */
+internal object ExecutionPickerTags {
+    const val MODULE = "shell-execution-module"
+    const val LOADING = "shell-execution-loading"
+    const val NOTICE = "shell-execution-notice"
+    const val TARGET_PREFIX = "shell-execution-target-"
+    const val STATUS_PREFIX = "shell-execution-status-"
+    const val REASON_PREFIX = "shell-execution-reason-"
+
+    /** The tag of [action] on the target [node]. */
+    fun action(node: CoreNodeId, action: ExecutionAction): String = "shell-execution-action-${action.name}-${node.hex}"
+}
+
+/**
+ * Where an execution picker placed anywhere in the shell reads where the open agent can run: the picker the host
+ * builds over its core node's roster and placement flows. Null (the default) is a host without a core node or without
+ * an open agent, whose execution modules show as unavailable.
+ */
+val LocalShellExecution = staticCompositionLocalOf<ExecutionPicker?> { null }
+
+/**
+ * Where the open agent runs, as a shell module at whatever size its place gives it: this device and the constellation's
+ * nodes from [LocalShellExecution], each with whether it can be used and why not, and two separate actions, "Run the
+ * next turn there" and "Move now". It is an object view the person opens, never fixed chrome; a host without a
+ * picker shows the shell's unavailable module.
+ */
+@Composable
+internal fun ShellExecutionModule(modifier: Modifier) {
+    val picker = LocalShellExecution.current
+    if (picker == null) {
+        UnavailableModule(modifier)
+        return
+    }
+    val state by picker.state.collectAsState()
+    ExecutionPickerContent(state, picker::choose, modifier)
+}
+
+/** The picker's body for [state]; [onChoose] hands one action on one target to the host. */
+@Composable
+internal fun ExecutionPickerContent(
+    state: ExecutionPickerState,
+    onChoose: (CoreNodeId, ExecutionAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .verticalScroll(rememberScrollState())
+            .padding(LettaDimens.Space.lg)
+            .testTag(ExecutionPickerTags.MODULE),
+        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
+    ) {
+        Text(ExecutionCopy.TITLE, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Notices(state)
+        state.targets.forEach { target -> TargetCard(target, onChoose) }
+    }
+}
+
+@Composable
+private fun Notices(state: ExecutionPickerState) {
+    if (state.loading) {
+        LettaBusyBar(Modifier.fillMaxWidth().testTag(ExecutionPickerTags.LOADING))
+        return
+    }
+    if (state.moving) Notice(ExecutionCopy.MOVING, LettaPanelTone.Info)
+    state.failure?.let { Notice(it.text, LettaPanelTone.Error) }
+    if (state.targets.isEmpty()) Notice(ExecutionCopy.EMPTY, LettaPanelTone.Neutral)
+}
+
+@Composable
+private fun Notice(message: String, tone: LettaPanelTone) {
+    LettaInlineNotice(LettaNotice(message, tone, contentTag = ExecutionPickerTags.NOTICE))
+}
+
+@Composable
+private fun TargetCard(target: ExecutionTarget, onChoose: (CoreNodeId, ExecutionAction) -> Unit) {
+    LettaNestedCard(Modifier.fillMaxWidth().testTag(ExecutionPickerTags.TARGET_PREFIX + target.node.hex)) {
+        Column(Modifier.padding(LettaDimens.Space.md), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
+            Text(target.name, style = MaterialTheme.typography.titleSmall)
+            if (target.isThisDevice) ThisDeviceLabel()
+            Status(target)
+            if (target.available) Actions(target, onChoose)
+        }
+    }
+}
+
+@Composable
+private fun ThisDeviceLabel() {
+    Text(ExecutionCopy.THIS_DEVICE, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Status(target: ExecutionTarget) {
+    val block = target.unavailable
+    if (block != null) {
+        LettaStatusLabel(block.text, LettaStatusTone.Warning, Modifier.testTag(ExecutionPickerTags.REASON_PREFIX + target.node.hex))
+        return
+    }
+    val (text, tone) = when {
+        target.isCurrentExecutor -> ExecutionCopy.RUNS_HERE to LettaStatusTone.Success
+        else -> ExecutionCopy.AVAILABLE to LettaStatusTone.Idle
+    }
+    LettaStatusLabel(text, tone, Modifier.testTag(ExecutionPickerTags.STATUS_PREFIX + target.node.hex))
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Actions(target: ExecutionTarget, onChoose: (CoreNodeId, ExecutionAction) -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
+        target.actions.forEach { state ->
+            FilledTonalButton(
+                onClick = { onChoose(target.node, state.action) },
+                enabled = state.enabled,
+                modifier = Modifier.testTag(ExecutionPickerTags.action(target.node, state.action)),
+            ) { Text(state.action.label) }
+        }
+    }
+    target.actions.filter { !it.enabled }.forEach { state ->
+        val block = checkNotNull(state.blockedBy)
+        Text(
+            text = ExecutionCopy.reason(state.action, block, target.actions.all { it.blockedBy == block }),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(ExecutionPickerTags.REASON_PREFIX + state.action.name + "-" + target.node.hex),
+        )
+    }
+}
+
+/** The module's own words; the reasons come from [ExecutionBlock]. */
+internal object ExecutionCopy {
+    const val TITLE = "Where this agent runs"
+    const val THIS_DEVICE = "This device"
+    const val RUNS_HERE = "Running this agent"
+    const val AVAILABLE = "Available"
+    const val MOVING = "A move is in progress. The current device keeps the agent until the move is confirmed."
+    const val EMPTY = "No device in this constellation can run agents yet."
+
+    /** A reason beside a disabled action; it names the action unless every action has the same [block]. */
+    fun reason(action: ExecutionAction, block: ExecutionBlock, sameForAll: Boolean): String =
+        if (sameForAll) block.text else "${action.label}: ${block.text}"
+}

@@ -95,6 +95,14 @@ object ShellViews {
     val MEMBERS = RuntimeViewId("shell.members")
 
     /**
+     * Where the open agent runs: this device and the constellation's nodes with whether each can be used and why not,
+     * and two separate actions, run the next turn there and move the agent now. An object view the person opens, never
+     * fixed chrome. It names no object: it follows the open agent. A host without a core node shows it as unavailable.
+     * Not part of the default layout.
+     */
+    val EXECUTION = RuntimeViewId("shell.execution")
+
+    /**
      * Pair a device: the invite code the host's node mints for another device to scan, and the devices already
      * linked, each revocable, drawn at the size its lane gives it. It names no object. A host that cannot pair devices
      * shows it as unavailable. Not part of the default layout.
