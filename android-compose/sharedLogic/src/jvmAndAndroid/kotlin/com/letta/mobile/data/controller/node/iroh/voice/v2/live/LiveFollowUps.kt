@@ -35,6 +35,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
+import java.nio.charset.CharacterCodingException
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -50,8 +51,9 @@ import kotlin.time.Duration.Companion.seconds
  * the call's journal entry, a typed line). Only a run whose every input is an agent-to-agent delivery (the mailbox notice,
  * [AgentMessageClientId]) is unprompted; a run the server never attributed is not known to be unprompted and is not spoken.
  *
- * Nothing is sent to a call that did not negotiate `host_followup`, while [mayRead] says the peer may not read the chat, or
- * after [stop]. One instance serves one call.
+ * Nothing is sent to a call that did not negotiate `host_followup`, while [mayRead] says the peer may not read the chat, past
+ * the contract's [MAX_PER_CALL], or after [stop]. A follow-up the transport cannot send is dropped and logged: it never ends the
+ * call. One instance serves one call.
  */
 internal class LiveFollowUps(
     private val backend: BackendCall,
@@ -97,12 +99,31 @@ internal class LiveFollowUps(
     }
 
     private suspend fun say(text: VoiceText) {
-        if (stopped || !mayRead()) return
+        if (!mayStillSay()) return
         val words = capped(text.value)
         if (words.isBlank()) return
         sent += 1
         Telemetry.event(TAG, "live.followUp", "n" attr sent, "chars" attr words.length)
-        backend.send(BackendEvent(type = BackendEventType.FOLLOWUP_SAY, followupId = "followup_$sent", text = words))
+        send(BackendEvent(type = BackendEventType.FOLLOWUP_SAY, followupId = "followup_$sent", text = words))
+    }
+
+    /** The call still takes follow-ups: not over, under the contract's per-call limit, and the peer may read the chat. */
+    private fun mayStillSay(): Boolean {
+        if (stopped) return false
+        if (sent >= MAX_PER_CALL) return false
+        return mayRead()
+    }
+
+    /** Sends [event]; one the transport cannot encode is dropped and logged, so a bad follow-up never ends the call. */
+    private suspend fun send(event: BackendEvent) {
+        try {
+            backend.send(event)
+        } catch (failure: CharacterCodingException) {
+            Telemetry.event(
+                TAG, "live.followUpDropped", "n" attr sent, "error" attr failure::class.simpleName.orEmpty(),
+                level = Telemetry.Level.WARN,
+            )
+        }
     }
 
     internal companion object {
@@ -112,6 +133,9 @@ internal class LiveFollowUps(
         /** The contract's longest follow-up. */
         const val MAX_CHARS = 280
 
+        /** The contract's most follow-ups per call (section 7, `host_followup`): the host sends no more. */
+        const val MAX_PER_CALL = 256
+
         const val EXTENSION = "host_followup"
         private const val TAG = "VoiceLive"
 
@@ -119,10 +143,13 @@ internal class LiveFollowUps(
         fun capped(text: String): String {
             val trimmed = text.trim()
             if (trimmed.length <= MAX_CHARS) return trimmed
-            val head = trimmed.take(MAX_CHARS - 1)
+            val head = whole(trimmed.take(MAX_CHARS - 1))
             val cut = head.lastIndexOf(' ').takeIf { it > MAX_CHARS / 2 } ?: head.length
             return head.take(cut).trimEnd(' ', ',', ';', ':') + "…"
         }
+
+        /** [head] without a trailing high surrogate: a cut never splits a pair, whose lone half no transport can encode. */
+        private fun whole(head: String): String = if (head.lastOrNull()?.isHighSurrogate() == true) head.dropLast(1) else head
     }
 }
 
@@ -157,18 +184,18 @@ private class ConversationRows(private val key: VoiceConversationKey) {
         return VoiceChatState(conversation = key, rows = shown, startedRuns = prompted.mapValues { it.value.toSet() })
     }
 
-    private fun attribute(runs: Map<String, List<String>>): Boolean {
-        var changed = false
-        for ((run, ids) in runs) {
-            if (run.isBlank() || ids.isEmpty()) continue
-            val id = VoiceRunId(run)
-            if (ids.all { AgentMessageClientId.decode(it) != null }) {
-                changed = unprompted.add(id) || changed
-            } else {
-                ids.forEach { changed = prompted.getOrPut(ClientMessageId(it)) { mutableSetOf() }.add(id) || changed }
-            }
-        }
-        return changed
+    /** Every run of one loop status is recorded (none skipped once one changed the state); true when any was new. */
+    private fun attribute(runs: Map<String, List<String>>): Boolean = runs.map { (run, ids) -> classify(run, ids) }.contains(true)
+
+    /**
+     * Records which inputs [run] consumed: unprompted when every input is an agent-to-agent delivery, else started by each of
+     * its inputs. True when that was not known yet.
+     */
+    private fun classify(run: String, ids: List<String>): Boolean {
+        if (run.isBlank() || ids.isEmpty()) return false
+        val id = VoiceRunId(run)
+        if (ids.all { AgentMessageClientId.decode(it) != null }) return unprompted.add(id)
+        return ids.map { prompted.getOrPut(ClientMessageId(it)) { mutableSetOf() }.add(id) }.contains(true)
     }
 
     private fun message(delta: JsonElement): Boolean {

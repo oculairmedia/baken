@@ -63,6 +63,8 @@ def check_shapes(frames: list[dict], tolerate_unknown: bool = False, session_ope
         for key in ("item_id", "response_id"):
             if key in f and not ID.match(str(f[key])):
                 bad.append(f"#{i} {t} bad id {key}")
+        if t == "reply.started":
+            bad.extend(f"#{i} {problem}" for problem in followup_problems(f))
         if t == "error":
             e = f["error"]
             if not {"code", "fatal", "retryable"} <= set(e):
@@ -74,6 +76,18 @@ def check_shapes(frames: list[dict], tolerate_unknown: bool = False, session_ope
         if t == "ended" and f.get("reason") not in ENDED_REASONS and not tolerate_unknown:
             bad.append(f"#{i} ended reason {f.get('reason')!r}")
     return bad
+
+
+def followup_problems(f: dict) -> list[str]:
+    """A ``reply.started`` speaking a follow-up (section 7, ``host_followup``): a contract ``followup_id``, and no ``in_reply_to``
+    (a follow-up answers no user item)."""
+    if "followup_id" not in f:
+        return []
+    fid = f["followup_id"]
+    problems = [] if isinstance(fid, str) and ID.fullmatch(fid) else ["reply.started bad id followup_id"]
+    if "in_reply_to" in f:
+        problems.append("reply.started has both followup_id and in_reply_to")
+    return problems
 
 
 def check_invariants(frames: list[dict], session_opened: bool = False) -> list[str]:

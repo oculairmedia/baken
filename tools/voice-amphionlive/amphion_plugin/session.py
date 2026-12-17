@@ -969,9 +969,9 @@ class Session:
         if self.reply is not None and not self.reply.closed:
             await self._close_reply(self.reply, "incomplete", stopped=True)
         self.reply_n += 1
-        item = self.current_user or self.last_ended_user
-        if item is not None and item == self.last_ended_user:
-            self.last_ended_user = None
+        # A follow-up is claimed first: its reply answers no user item, so the line that ended stays the real reply's.
+        followup_id = self.followups.claim()
+        item = None if followup_id is not None else self._answered_user()
         r = self.reply = Reply(self.reply_n, item)
         r.encoder = Pcm48ToOggOpus(self.out_rate)
         self.item_samples[r.item_id] = 0
@@ -979,7 +979,14 @@ class Session:
         ev = {"type": "reply.started", "response_id": r.response_id, "item_id": r.item_id}
         if item:
             ev["in_reply_to"] = item
-        await self.emit(followup.stamp(ev, self.followups.claim()))
+        await self.emit(followup.stamp(ev, followup_id))
+
+    def _answered_user(self) -> str | None:
+        """The user item a reply now starting answers: the one speaking, else the one that ended unanswered (now taken)."""
+        item = self.current_user or self.last_ended_user
+        if item is not None and item == self.last_ended_user:
+            self.last_ended_user = None
+        return item
 
     async def _on_patch(self, pcm: bytes) -> None:
         """A 160 ms patch. AmphionLive tags nothing on the wire, so a patch belongs to the reply the model last started

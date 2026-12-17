@@ -23,7 +23,8 @@ log = logging.getLogger("amphion_plugin")
 EXTENSION = "host_followup"
 EVENT = "followup.say"
 MAX_TEXT_CHARS = 280
-#: Ids the plugin remembers (taken or rejected as repeats): a call never needs more, and a misbehaving host cannot grow it.
+#: The contract's per-call limit on distinct follow-ups (section 7, ``host_followup``): the host sends no more, so the plugin
+#: remembers at most this many ids and a misbehaving host cannot grow the set; one past it is an ``invalid_event``.
 MAX_IDS = 256
 ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 #: What the model reads. "result done" is the tool hold AmphionLive already knows; the rest keeps it to the agent's words.

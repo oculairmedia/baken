@@ -482,7 +482,9 @@ Each event is legal only when its extension (section 2) was offered and named. P
   `tool.result`). `followup_id` matches `[A-Za-z0-9_-]{1,128}`; `text` is 1 to 280 characters and is the agent's own words (the
   first sentence or two of a reply the agent wrote in the call's own conversation that no line of the call asked for, such as the
   answer to a mailbox request landing later), never system, tool, reminder or mailbox text. The host sends it only to a plugin
-  whose manifest offered `host_followup` and whose call named it, each `followup_id` once, and nothing after `end`.
+  whose manifest offered `host_followup` and whose call named it, each `followup_id` once, at most **256** follow-ups per call
+  (the one per-call limit: the host sends no more, and a plugin may refuse one past it as a non-fatal `invalid_event`), and
+  nothing after `end`.
   The plugin speaks it **only at a natural pause**: never while the user is speaking and never while a reply is playing; it holds
   the follow-up until such a pause (several are said in the order received), and drops every follow-up not yet spoken when the
   call ends. It speaks it as any reply: `reply.started` (with `followup_id` echoed and no `in_reply_to`), `reply.text`,
