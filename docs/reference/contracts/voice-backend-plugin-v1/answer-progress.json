@@ -1,0 +1,165 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "answer-progress",
+  "description": "With tools.answer_progress, complete answer sentences arrive as repeated non-overlapping tool.progress phase=answer chunks for host-originated and model-originated delegations. Each terminal tool.result carries only the remaining suffix; a streamed host delegation that then fails is closed once with tool.error carrying its in_reply_to.",
+  "scope": "slice",
+  "manifest_from": "handshake-amphionlive.json",
+  "steps": [
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_started",
+        "item_id": "item-u1",
+        "t_ms": 50
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.final",
+        "item_id": "item-u1",
+        "text": "Give me the three-part answer.",
+        "t_ms": 100
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.progress",
+        "call_id": "host_1",
+        "text": "Looking that up now; the answer will come in a moment.",
+        "in_reply_to": "item-u1"
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.progress",
+        "call_id": "host_1",
+        "phase": "answer",
+        "text": "Host first sentence. ",
+        "in_reply_to": "item-u1"
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.progress",
+        "call_id": "host_1",
+        "phase": "answer",
+        "text": "Host second sentence. ",
+        "in_reply_to": "item-u1"
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.result",
+        "call_id": "host_1",
+        "text": "Host final sentence.",
+        "in_reply_to": "item-u1"
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_started",
+        "item_id": "item-u2",
+        "t_ms": 150
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.final",
+        "item_id": "item-u2",
+        "text": "Now the model asks for the answer.",
+        "t_ms": 200
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "tool.call",
+        "call_id": "delegate_7",
+        "name": "delegate_to_chat",
+        "arguments": {
+          "request": "Give me the three-part answer."
+        },
+        "t_ms": 300
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.progress",
+        "call_id": "delegate_7",
+        "phase": "answer",
+        "text": "Model first sentence. "
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.progress",
+        "call_id": "delegate_7",
+        "phase": "answer",
+        "text": "Model second sentence. "
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.result",
+        "call_id": "delegate_7",
+        "text": "Model final sentence."
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_started",
+        "item_id": "item-u3",
+        "t_ms": 350
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.final",
+        "item_id": "item-u3",
+        "text": "And the long version?",
+        "t_ms": 400
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.progress",
+        "call_id": "host_2",
+        "text": "Looking that up now; the answer will come in a moment.",
+        "in_reply_to": "item-u3"
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.progress",
+        "call_id": "host_2",
+        "phase": "answer",
+        "text": "Partial first sentence. ",
+        "in_reply_to": "item-u3"
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.error",
+        "call_id": "host_2",
+        "code": "delegation_failed",
+        "in_reply_to": "item-u3"
+      }
+    }
+  ]
+}

@@ -7,9 +7,11 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.voice.backend.port.ToolCallId
+import com.letta.mobile.data.voice.backend.port.WriteCondition
 import com.letta.mobile.data.voice.backend.wire.BackendEvent
 import com.letta.mobile.data.voice.backend.wire.BackendEventType
 import com.letta.mobile.data.voice.backend.wire.ToolErrorCode
+import com.letta.mobile.data.voice.host.v2.live.ItemPhase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -17,6 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** What one relayed call delegates to: the agent and chat, the turns that run the work, and where its timeline rows go. */
 internal class GateTarget(
@@ -25,6 +28,12 @@ internal class GateTarget(
     val turns: VoiceTurns?,
     val status: suspend (ToolCallId, DelegationPhase) -> Unit,
 )
+
+/**
+ * Which part of a delegated reply a model call's result carries: what was not already streamed to it as answer chunks (its own
+ * delegation), or the whole reply (a call joined to a host delegation, which never saw the host's chunks under its own id).
+ */
+internal enum class ResultText { UNSENT, WHOLE_REPLY }
 
 /**
  * The delegations of one live call, the model's and the host's own (contract section 7, host-originated delegation). Every
@@ -37,17 +46,30 @@ internal class GateTarget(
  * host is delegating joins it and is answered once with the host's result (or error), never starting another turn; a repeated
  * joined id is answered no further. A host delegation that fails sends nothing of its own. Without a [judge] every model call
  * is delegated exactly as before.
+ *
+ * With [answerProgress] (the plugin's `tools.answer_progress`, contract section 7) the agent's reply streams: each complete
+ * sentence goes to the plugin at once as a `tool.progress` `phase: "answer"` for the delegation's own call id (with the line's
+ * `in_reply_to` for a `host_` one), and the terminal `tool.result` carries only the rest. A host delegation that visibly started
+ * is always closed under its own id, with that rest or a `tool.error` and its `in_reply_to`, even when model ids joined it; each
+ * joined model id is then answered after it, with the whole reply (one identity for every join of the line, early or late) or
+ * the error. A `barge_in`, or the plugin's `tool.cancelled` for the call id, stops further chunks, including one still waiting
+ * for the backend's write order (the rest still comes in the result); [cancel] stops the work. Without [answerProgress]
+ * nothing streams and the frames are exactly the ones above.
  */
 internal class LiveDelegationGate(
     private val scope: CoroutineScope,
     target: GateTarget,
     private val judge: LiveLineJudge?,
     private val send: suspend (BackendEvent) -> Unit,
+    private val answerProgress: Boolean = false,
 ) {
     private class Line(val item: String) {
         var model: ToolCallId? = null
         var host: ToolCallId? = null
         var hostResult: DelegationResult? = null
+
+        /** The host's lookup-started progress went out: the voice knows this line is being looked up. */
+        var started = false
 
         /** Model call ids joined to the host's delegation of this line, each answered once with its result. */
         val joined = mutableListOf<ToolCallId>()
@@ -61,13 +83,19 @@ internal class LiveDelegationGate(
     }
 
     private val rowStatus = target.status
-    private val delegations = Delegations(scope, target.agent, target.conversation, target.turns, ::deliver, ::status)
+    private val delegations = Delegations(
+        scope, target.agent, target.conversation, target.turns, ::deliver, ::status, ::chunk.takeIf { answerProgress },
+    )
     private val starts = Mutex()
     private val lines = LinkedHashMap<String, Line>()
     private val hostLines = HashMap<ToolCallId, Line>()
     private val joinedCalls = HashSet<ToolCallId>()
     private val turns = ArrayDeque<String>()
     private val judging = mutableListOf<Job>()
+
+    /** Delegations under way (between their start and their result), and those that may stream no further chunk. */
+    private val running = HashSet<ToolCallId>()
+    private val quiet = HashSet<ToolCallId>()
     private var speaking: String? = null
     private var lastUser: String? = null
     private var hostCalls = 0
@@ -78,6 +106,8 @@ internal class LiveDelegationGate(
             BackendEventType.USER_SPEECH_STARTED, BackendEventType.USER_SPEECH_ENDED, BackendEventType.USER_TRANSCRIPT_PARTIAL ->
                 event.itemId?.let { item -> synchronized(lines) { lineOf(item) } }
             BackendEventType.USER_TRANSCRIPT_FINAL -> final(event)
+            BackendEventType.BARGE_IN -> synchronized(lines) { quiet += running }
+            BackendEventType.TOOL_CANCELLED -> event.callId?.let { id -> synchronized(lines) { quiet += ToolCallId(id) } }
             BackendEventType.REPLY_STARTED -> synchronized(lines) { speaking = "" }
             BackendEventType.REPLY_TEXT -> synchronized(lines) { speaking = speaking?.plus(event.delta.orEmpty()) }
             BackendEventType.REPLY_DONE -> synchronized(lines) {
@@ -112,7 +142,7 @@ internal class LiveDelegationGate(
             else -> {
                 joinedCalls += id
                 // Still running: answered in deliver; already finished: answered now.
-                line.hostResult?.let { Join.Answer(answer(id, it)) } ?: Join.Answered.also { line.joined += id }
+                line.hostResult?.let { Join.Answer(answer(id, it, ResultText.WHOLE_REPLY)) } ?: Join.Answered.also { line.joined += id }
             }
         }
     }
@@ -171,7 +201,10 @@ internal class LiveDelegationGate(
      */
     private suspend fun status(id: ToolCallId, phase: DelegationPhase) {
         if (phase == DelegationPhase.CHECKING) {
-            val item = synchronized(lines) { hostLines[id]?.item }
+            val item = synchronized(lines) {
+                running += id
+                hostLines[id]?.also { it.started = true }?.item
+            }
             if (item != null) {
                 send(BackendEvent(type = BackendEventType.TOOL_PROGRESS, callId = id.value, text = HOST_LOOKUP_STARTED, inReplyTo = item))
             }
@@ -179,26 +212,66 @@ internal class LiveDelegationGate(
         rowStatus(id, phase)
     }
 
+    /**
+     * One answer chunk of delegation [id] (only with [answerProgress]): sent at once as a `phase: "answer"` progress, unless a
+     * barge-in or the plugin's cancel quieted the delegation; false then, and the rest of the reply goes in its result.
+     */
+    private suspend fun chunk(id: ToolCallId, text: String): Boolean {
+        val item = synchronized(lines) {
+            if (id in quiet) return false
+            hostLines[id]?.item
+        }
+        if (id.value.startsWith(HOST_PREFIX) && item == null) return false
+        // Checked again when the chunk's turn in the backend's write order comes: a barge-in or cancel that arrives while the
+        // chunk waits drops it there, and it stays in the result.
+        val stillLoud = WriteCondition { synchronized(lines) { id !in quiet } }
+        withContext(stillLoud) {
+            send(
+                BackendEvent(
+                    type = BackendEventType.TOOL_PROGRESS, callId = id.value, text = text, phase = ItemPhase.ANSWER, inReplyTo = item,
+                ),
+            )
+        }
+        return !stillLoud.refused
+    }
+
     private suspend fun deliver(id: ToolCallId, result: DelegationResult) {
         val replies = synchronized(lines) {
+            running -= id
+            quiet -= id
             // A host mapping lives until its result is delivered, however many newer lines came since.
             val line = hostLines.remove(id)
                 ?: return@synchronized listOfNotNull(answer(id, result).takeUnless { id.value.startsWith(HOST_PREFIX) })
             line.hostResult = result
             val joined = line.joined.toList().also { line.joined.clear() }
-            when {
-                joined.isNotEmpty() -> joined.map { answer(it, result) }
-                result is DelegationResult.Text -> listOf(
-                    BackendEvent(type = BackendEventType.TOOL_RESULT, callId = id.value, text = result.text, inReplyTo = line.item),
-                )
-                else -> emptyList()
-            }
+            listOfNotNull(hostClose(id, line, result, joined.isNotEmpty())) + joined.map { answer(it, result, ResultText.WHOLE_REPLY) }
         }
         replies.forEach { send(it) }
     }
 
-    private fun answer(id: ToolCallId, result: DelegationResult): BackendEvent = when (result) {
-        is DelegationResult.Text -> BackendEvent(type = BackendEventType.TOOL_RESULT, callId = id.value, text = result.text)
+    /**
+     * The host's own close of its delegation [id] of [line], if it gets one: its result when no model call joined it; with
+     * [answerProgress], always once it visibly started (the voice was told it is looking, and may have had chunks), with only the
+     * unsent rest or the error, before any joined call is answered. Otherwise (a failure, or joined without answer chunks) none.
+     */
+    private fun hostClose(id: ToolCallId, line: Line, result: DelegationResult, joined: Boolean): BackendEvent? = when {
+        answerProgress && line.started || !joined && result is DelegationResult.Text -> when (result) {
+            is DelegationResult.Text ->
+                BackendEvent(type = BackendEventType.TOOL_RESULT, callId = id.value, text = result.text, inReplyTo = line.item)
+            is DelegationResult.Failed ->
+                BackendEvent(type = BackendEventType.TOOL_ERROR, callId = id.value, code = toolError(result.code), inReplyTo = line.item)
+        }
+        else -> null
+    }
+
+    /** The answer to model call [id], carrying the part of the reply [text] picks. */
+    private fun answer(id: ToolCallId, result: DelegationResult, text: ResultText = ResultText.UNSENT): BackendEvent = when (result) {
+        is DelegationResult.Text ->
+            BackendEvent(
+                type = BackendEventType.TOOL_RESULT,
+                callId = id.value,
+                text = if (text == ResultText.WHOLE_REPLY) result.full else result.text,
+            )
         is DelegationResult.Failed -> BackendEvent(type = BackendEventType.TOOL_ERROR, callId = id.value, code = toolError(result.code))
     }
 

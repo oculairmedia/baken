@@ -287,3 +287,195 @@ async def test_a_host_progress_for_an_unknown_line_or_after_its_result_is_a_nonf
     await h.send({"type": "tool.result", "call_id": "host_6", "text": "two", "in_reply_to": item})
     await wait_until(lambda: len(fake.inputs) == 3, what="the later host delegation")
     assert [i["text"] for i in fake.inputs[1:]] == ["progress\n" + LOOKING, "result done\ntwo"]
+
+
+# ---------------------------------------------------------------- streamed answers (tools.answer_progress)
+
+from amphion_plugin.session import ANSWER_COMPLETE, ANSWER_FIRST, ANSWER_NEXT, ANSWER_REST   # noqa: E402
+
+
+def test_manifest_offers_answer_progress_alongside_accepts_progress():
+    from amphion_plugin.config import Config
+    from amphion_plugin.manifest import build_manifest
+    tools = build_manifest(Config())["extensions"]["tools"]
+    assert tools["answer_progress"] is True and tools["accepts_progress"] is True
+
+
+def _answer(call_id, text, **extra):
+    return {"type": "tool.progress", "call_id": call_id, "phase": "answer", "text": text, **extra}
+
+
+async def test_a_model_delegation_streams_each_chunk_to_the_model_and_the_result_is_only_the_rest(call, fake):
+    h = await open_tools(call, fake)
+    await fake.push({"type": "tool_call", "frame": 40, "name": "delegate", "arguments": {"kind": "task", "text": "Toronto?"}})
+    tc = await h.expect("tool.call")
+    await h.send(_answer(tc["call_id"], "Jazz festival downtown. "))
+    await wait_until(lambda: fake.inputs, what="the first chunk at AmphionLive")
+    assert fake.inputs[-1] == {"type": "input.text", "role": "tool", "text": ANSWER_FIRST + "Jazz festival downtown. ",
+                               "tool_call_frame": 40}
+    await h.send(_answer(tc["call_id"], "It starts at eight. "))
+    await h.send({"type": "tool.result", "call_id": tc["call_id"], "text": "Entry is free."})
+    await wait_until(lambda: len(fake.inputs) == 3, what="the second chunk and the rest")
+    texts = [i["text"] for i in fake.inputs]
+    assert texts == [ANSWER_FIRST + "Jazz festival downtown. ", ANSWER_NEXT + "It starts at eight. ", ANSWER_REST + "Entry is free."]
+    assert all(i["tool_call_frame"] == 40 for i in fake.inputs)
+    # every sentence reaches the model exactly once
+    for sentence in ("Jazz festival downtown.", "It starts at eight.", "Entry is free."):
+        assert sum(t.count(sentence) for t in texts) == 1
+    assert not h.of("error")
+
+
+async def test_a_streamed_reply_that_ended_on_a_chunk_tells_the_model_not_to_repeat_it(call, fake):
+    h = await open_tools(call, fake)
+    await fake.push({"type": "tool_call", "frame": 41, "name": "delegate", "arguments": {"kind": "task", "text": "x"}})
+    tc = await h.expect("tool.call")
+    await h.send(_answer(tc["call_id"], "All of it. "))
+    await h.send({"type": "tool.result", "call_id": tc["call_id"], "text": ""})
+    await wait_until(lambda: len(fake.inputs) == 2, what="the chunk and the close")
+    assert fake.inputs[-1]["text"] == ANSWER_COMPLETE and "All of it" not in fake.inputs[-1]["text"]
+
+
+async def test_a_model_delegation_that_fails_after_chunks_is_closed_once(call, fake):
+    h = await open_tools(call, fake)
+    await fake.push({"type": "tool_call", "frame": 42, "name": "delegate", "arguments": {"kind": "task", "text": "x"}})
+    tc = await h.expect("tool.call")
+    await h.send(_answer(tc["call_id"], "Part one. "))
+    await h.send({"type": "tool.error", "call_id": tc["call_id"], "code": "delegation_failed"})
+    await wait_until(lambda: len(fake.inputs) == 2, what="the chunk and the failure")
+    assert fake.inputs[-1]["text"] == "result failed"
+    for late in (_answer(tc["call_id"], "Late. "), {"type": "tool.result", "call_id": tc["call_id"], "text": "late"}):
+        await h.send(late)
+        assert (await h.expect("error"))["error"]["code"] == "invalid_event"
+    assert len(fake.inputs) == 2
+
+
+async def test_a_host_delegation_takes_repeated_answer_chunks_but_still_only_one_lookup_progress(call, fake):
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    await h.send({"type": "tool.progress", "call_id": "host_1", "text": LOOKING, "in_reply_to": item})
+    await h.send(_answer("host_1", "Jazz downtown. ", in_reply_to=item))
+    await h.send(_answer("host_1", "Free entry. ", in_reply_to=item))
+    await wait_until(lambda: len(fake.inputs) == 3, what="the lookup progress and both chunks")
+    assert not h.of("error")
+    # a second lookup-started progress is still refused
+    await h.send({"type": "tool.progress", "call_id": "host_1", "text": LOOKING, "in_reply_to": item})
+    err = await h.expect("error")
+    assert err["error"]["code"] == "invalid_event" and err["error"]["detail"]["event"] == "tool.progress"
+    await h.send({"type": "tool.result", "call_id": "host_1", "text": "Bring a chair.", "in_reply_to": item})
+    await wait_until(lambda: len(fake.inputs) == 4, what="the rest")
+    assert [i["text"] for i in fake.inputs] == [
+        "progress\n" + LOOKING, ANSWER_FIRST + "Jazz downtown. ", ANSWER_NEXT + "Free entry. ", ANSWER_REST + "Bring a chair.",
+    ]
+    assert all("tool_call_frame" not in i for i in fake.inputs)
+
+
+async def test_a_host_answer_chunk_outside_a_started_open_lookup_is_a_nonfatal_invalid_event(call, fake):
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    await h.send({"type": "tool.progress", "call_id": "host_1", "text": LOOKING, "in_reply_to": item})
+    await h.send({"type": "tool.result", "call_id": "host_1", "text": "done", "in_reply_to": item})
+    await wait_until(lambda: len(fake.inputs) == 2, what="the host lookup and its result")
+    for bad in (_answer("host_1", "after the result. ", in_reply_to=item),     # already answered
+                _answer("host_2", "never started. ", in_reply_to=item),        # no lookup-started progress
+                _answer("host_3", "unknown line. ", in_reply_to="item-u99"),
+                _answer("host_4", "no line. ")):
+        await h.send(bad)
+        err = await h.expect("error")
+        assert err["error"]["code"] == "invalid_event" and err["error"]["fatal"] is False, bad
+    assert len(fake.inputs) == 2
+
+
+async def test_a_host_delegation_that_fails_after_chunks_is_closed_once(call, fake):
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    await h.send({"type": "tool.progress", "call_id": "host_1", "text": LOOKING, "in_reply_to": item})
+    await h.send(_answer("host_1", "Part one. ", in_reply_to=item))
+    await h.send({"type": "tool.error", "call_id": "host_1", "code": "delegation_failed", "in_reply_to": item})
+    await wait_until(lambda: len(fake.inputs) == 3, what="the failure note")
+    assert fake.inputs[-1]["text"].startswith("result failed")
+    await h.send({"type": "tool.result", "call_id": "host_1", "text": "late", "in_reply_to": item})
+    assert (await h.expect("error"))["error"]["code"] == "invalid_event"
+    assert len(fake.inputs) == 3
+
+
+async def test_chunks_and_result_together_stay_within_the_aggregate_bound(call, fake):
+    h = await open_tools(call, fake)
+    await fake.push({"type": "tool_call", "frame": 43, "name": "delegate", "arguments": {"kind": "task", "text": "x"}})
+    tc = await h.expect("tool.call")
+    await h.send(_answer(tc["call_id"], "a" * 16_000))
+    await h.send({"type": "tool.result", "call_id": tc["call_id"], "text": "b" * 385})       # 16 385 in all: one too many
+    assert (await h.expect("error"))["error"]["detail"]["event"] == "tool.result"
+    await h.send({"type": "tool.result", "call_id": tc["call_id"], "text": "b" * 384})
+    await wait_until(lambda: len(fake.inputs) == 2, what="the rest within the bound")
+    assert fake.inputs[-1]["text"] == ANSWER_REST + "b" * 384
+
+
+async def test_a_streamed_joined_result_repeated_in_the_same_turn_is_still_suppressed(call, fake):
+    h = await open_tools(call, fake)
+    for frame, chunk, rest in ((50, "Two meetings. ", "Both online."), (51, None, "Two meetings. Both online.")):
+        await fake.push({"type": "tool_call", "frame": frame, "name": "delegate", "arguments": {"kind": "task", "text": "Calendar?"}})
+        tc = await h.expect("tool.call")
+        if chunk:
+            await h.send(_answer(tc["call_id"], chunk))
+        await h.send({"type": "tool.result", "call_id": tc["call_id"], "text": rest})
+    await wait_until(lambda: len(fake.inputs) >= 2, what="the streamed reply")
+    await asyncio.sleep(0.05)
+    # the second call's full result is the same reply the first streamed: not said again
+    assert [i["tool_call_frame"] for i in fake.inputs] == [50, 50]
+
+
+async def test_a_streamed_duplicate_still_gets_a_completion_only_terminal_note(call, fake):
+    """A same-turn duplicate whose chunks already reached the model is closed with a completion note, never its text again;
+    an unstreamed replay of the same reply stays silent."""
+    h = await open_tools(call, fake)
+    for frame, chunk, rest in ((60, "Two meetings. ", "Both online."), (61, "Two meetings. ", "Both online."),
+                               (62, None, "Two meetings. Both online.")):
+        await fake.push({"type": "tool_call", "frame": frame, "name": "delegate", "arguments": {"kind": "task", "text": "Calendar?"}})
+        tc = await h.expect("tool.call")
+        if chunk:
+            await h.send(_answer(tc["call_id"], chunk))
+        await h.send({"type": "tool.result", "call_id": tc["call_id"], "text": rest})
+    await wait_until(lambda: len(fake.inputs) >= 4, what="both streamed calls closed")
+    await asyncio.sleep(0.05)
+    assert [(i["tool_call_frame"], i["text"]) for i in fake.inputs] == [
+        (60, ANSWER_FIRST + "Two meetings. "), (60, ANSWER_REST + "Both online."),
+        (61, ANSWER_FIRST + "Two meetings. "), (61, ANSWER_COMPLETE),
+    ]
+    assert not h.of("error")
+
+
+async def test_a_model_call_joined_to_a_streamed_host_lookup_is_closed_without_repeating_it(call, fake):
+    """The host closes its streamed lookup with the rest, then answers the joined model call with the whole reply: the model
+    hears every sentence once and its own call is closed with a completion note, however early or late it joined."""
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    await h.send({"type": "tool.progress", "call_id": "host_1", "text": LOOKING, "in_reply_to": item})
+    await h.send(_answer("host_1", "Jazz downtown. ", in_reply_to=item))
+    calls = []
+    for frame in (80, 81):
+        await fake.push({"type": "tool_call", "frame": frame, "name": "delegate", "arguments": {"kind": "task", "text": "Toronto?"}})
+        calls.append((await h.expect("tool.call"))["call_id"])
+    await h.send({"type": "tool.result", "call_id": "host_1", "text": "Free entry.", "in_reply_to": item})
+    for call_id in calls:      # an early join and a late join both carry the one full reply
+        await h.send({"type": "tool.result", "call_id": call_id, "text": "Jazz downtown. Free entry."})
+    await wait_until(lambda: len(fake.inputs) >= 4, what="the host close and the joined close")
+    await asyncio.sleep(0.05)
+    texts = [i["text"] for i in fake.inputs]
+    assert texts == ["progress\n" + LOOKING, ANSWER_FIRST + "Jazz downtown. ", ANSWER_REST + "Free entry.", ANSWER_COMPLETE]
+    assert fake.inputs[-1]["tool_call_frame"] == 80
+    assert not h.of("error")
+
+
+async def test_a_joined_model_call_and_its_failed_host_lookup_are_each_closed_once(call, fake):
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    await h.send({"type": "tool.progress", "call_id": "host_1", "text": LOOKING, "in_reply_to": item})
+    await h.send(_answer("host_1", "Partial. ", in_reply_to=item))
+    await fake.push({"type": "tool_call", "frame": 82, "name": "delegate", "arguments": {"kind": "task", "text": "Toronto?"}})
+    tc = await h.expect("tool.call")
+    await h.send({"type": "tool.error", "call_id": "host_1", "code": "delegation_failed", "in_reply_to": item})
+    await h.send({"type": "tool.error", "call_id": tc["call_id"], "code": "delegation_failed"})
+    await wait_until(lambda: len(fake.inputs) == 4, what="both closes")
+    assert fake.inputs[2]["text"].startswith("result failed") and "tool_call_frame" not in fake.inputs[2]
+    assert fake.inputs[3] == {"type": "input.text", "role": "tool", "text": "result failed", "tool_call_frame": 82}
+    assert not h.of("error")

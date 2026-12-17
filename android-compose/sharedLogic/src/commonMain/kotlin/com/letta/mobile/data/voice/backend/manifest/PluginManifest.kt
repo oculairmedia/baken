@@ -90,6 +90,8 @@ internal data class PluginLimits(
 /**
  * The `tools` extension: the model calls host-offered tools; [delegationTool] names the hand-off to the real agent. [hostDelegation]
  * true: the plugin takes a host-originated `tool.result` (a `host_` call id with `in_reply_to`) for a line the host delegated itself.
+ * [answerProgress] true: the plugin takes repeated `tool.progress` `phase: "answer"` chunks of a delegated reply (contract section
+ * 7); only then does the host stream one. `accepts_progress` alone never enables it.
  */
 @Serializable
 internal data class ToolsExtension(
@@ -97,7 +99,11 @@ internal data class ToolsExtension(
     @SerialName("accepts_progress") val acceptsProgress: Boolean,
     @SerialName("max_tools") val maxTools: Int? = null,
     @SerialName("host_delegation") val hostDelegation: Boolean? = null,
-)
+    @SerialName("answer_progress") val answerProgress: Boolean? = null,
+) {
+    /** Whether the host may stream answer chunks to this plugin: it advertises `answer_progress` and takes progress at all. */
+    val streamsAnswers: Boolean get() = answerProgress == true && acceptsProgress
+}
 
 /** The `barge_in_resume` extension: reply audio is held up to [holdMs] after `barge_in` for the host's answer. */
 @Serializable

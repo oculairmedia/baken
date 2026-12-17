@@ -37,6 +37,13 @@ EXTENSION_EVENTS = {
 #: AmphionLive reply.done reasons that mean the reply was cut (engine.py / server docstrings).
 CUT_REASONS = {"yield", "next_reply", "context_limit", "tool_rejected", "session_end"}
 MAX_TOOL_RESULT_CHARS = 16_384
+ANSWER_PHASE = "answer"
+#: How streamed answer chunks and the rest after them reach the model (contract section 7, `tools.answer_progress`). The chunk
+#: notes start with ``progress`` so AmphionLive's tool hold keeps waiting for the result; the result names only what is new.
+ANSWER_FIRST = "progress\nThe first part of the answer is in. Say it now in your own words, then wait for the rest:\n"
+ANSWER_NEXT = "progress\nThe next part of the answer. Say it now, without repeating what you already said, then wait:\n"
+ANSWER_REST = "result done\nThe rest of the answer. You already said the parts before it; do not repeat them:\n"
+ANSWER_COMPLETE = "result done\nThat was the whole answer and you have already said it. Do not repeat it."
 #: The call_id prefix the contract reserves for host-originated delegations (section 7); the plugin's own ids are `delegate_<n>`.
 HOST_CALL_PREFIX = "host_"
 MAX_EVENT_BYTES = 65_536
@@ -132,8 +139,10 @@ class Session:
         self.tool_calls: dict[str, int | None] = {}   # call_id -> AmphionLive frame of the tool_call
         self.turn_requests: dict[str, str] = {}
         self.turn_answers: set[tuple[str, str]] = set()
+        self.host_answers: set[str] = set()            # whole replies a host lookup handed over in this result scope
         self.host_results: set[str] = set()           # host-originated call ids already answered (each is taken once)
         self.host_progress: dict[str, str] = {}        # started host call id -> exact final user item
+        self.answer_parts: dict[str, list[str]] = {}   # call id -> answer chunks already handed to the model, in order
         self.final_users: set[str] = set()            # user items whose user.transcript.final was written
         self.tool_n = 0
         self.goodbye: dict | None = None              # an armed goodbye: {"item", "stage": waiting|proposed, "id", "task"}
@@ -714,32 +723,68 @@ class Session:
         if f.get("call_id") not in self.tool_calls or not isinstance(text, str):
             await self._invalid("tool.progress")
             return
+        if f.get("phase") == ANSWER_PHASE:
+            await self._answer_chunk(f["call_id"], text, "tool.progress")
+            return
         await self._tool_note(f["call_id"], f"progress\n{text}")
 
+    def _fits_answer(self, call_id: str, text: Any) -> bool:
+        """``text`` is a string and, with the answer chunks already taken for ``call_id``, within the contract's 16 384 bound."""
+        taken = sum(len(part) for part in self.answer_parts.get(call_id, ()))
+        return isinstance(text, str) and taken + len(text) <= MAX_TOOL_RESULT_CHARS
+
+    async def _answer_chunk(self, call_id: str, text: str, event: str) -> None:
+        """One streamed answer chunk (contract section 7, ``tools.answer_progress``): the next new piece of the agent's reply,
+        handed to the model at once so it can start saying the answer. An empty chunk or one past the aggregate bound is an
+        ``invalid_event``."""
+        if not text or not self._fits_answer(call_id, text):
+            await self._invalid(event)
+            return
+        parts = self.answer_parts.setdefault(call_id, [])
+        parts.append(text)
+        await self._tool_note(call_id, (ANSWER_FIRST if len(parts) == 1 else ANSWER_NEXT) + text)
+
+    def _result_note(self, call_id: str, text: str) -> str:
+        """The result note: the whole reply, or after streamed chunks only the rest, so nothing is said twice."""
+        if not self.answer_parts.pop(call_id, None):
+            return f"result done\n{text}"
+        return ANSWER_REST + text if text.strip() else ANSWER_COMPLETE
+
     def _is_model_result(self, f: dict) -> bool:
-        text = f.get("text")
-        return f.get("call_id") in self.tool_calls and isinstance(text, str) and len(text) <= MAX_TOOL_RESULT_CHARS
+        return f.get("call_id") in self.tool_calls and self._fits_answer(f["call_id"], f.get("text"))
 
     async def _on_model_result(self, f: dict) -> None:
         if not self._is_model_result(f):
             await self._invalid("tool.result")
             return
         call_id, text = f["call_id"], f["text"]
-        # Joined calls can deliver the same result under distinct IDs.
-        request = self.turn_requests.pop(call_id, None)
-        if request and (request, text) in self.turn_answers:
-            log.info('suppressed repeated same-turn tool result')
-        else:
-            if request and len(self.turn_answers) < 32:
-                self.turn_answers.add((request, text))
-            await self._tool_note(call_id, f"result done\n{text}")
+        note = self._model_result_note(call_id, self.turn_requests.pop(call_id, None), text)
+        if note is not None:
+            await self._tool_note(call_id, note)
         self.tool_calls.pop(call_id, None)
+
+    def _model_result_note(self, call_id: str, request: str | None, text: str) -> str | None:
+        """The note a model call's result becomes, or None for a silent same-turn replay. Joined calls can deliver the same
+        result under distinct IDs, so a reply is compared whole (streamed chunks and the rest). A repeat the model already has
+        closes a call that streamed chunks with a completion note only; a joined call whose whole reply a host lookup already
+        handed over in this turn is closed the same way, never re-spoken."""
+        whole = "".join(self.answer_parts.get(call_id, ())) + text
+        if request and (request, whole) in self.turn_answers:
+            log.info('suppressed repeated same-turn tool result')
+            return ANSWER_COMPLETE if self.answer_parts.pop(call_id, None) else None
+        if request and len(self.turn_answers) < 32:
+            self.turn_answers.add((request, whole))
+        if not self.answer_parts.get(call_id) and whole in self.host_answers:
+            log.info('joined tool result already handed over by a host lookup')
+            return ANSWER_COMPLETE
+        return self._result_note(call_id, text)
 
     async def _on_model_error(self, f: dict) -> None:
         if f.get("call_id") not in self.tool_calls:
             await self._invalid("tool.error")
             return
         await self._tool_note(f["call_id"], "result failed")
+        self.answer_parts.pop(f["call_id"], None)
         self.turn_requests.pop(f["call_id"], None)
         self.tool_calls.pop(f["call_id"], None)
 
@@ -764,8 +809,10 @@ class Session:
             return
         self.host_results.add(call_id)
         self.host_progress.pop(call_id, None)
+        if len(self.host_answers) < 32:
+            self.host_answers.add("".join(self.answer_parts.get(call_id, ())) + text)
         log.info("host delegation result for %s", line)
-        await self._tool_note(call_id, f"result done\n{text}")
+        await self._tool_note(call_id, self._result_note(call_id, text))
 
     async def _on_host_error(self, f: dict) -> None:
         """Close a host lookup that visibly started, without exposing its typed backend failure to the model."""
@@ -775,6 +822,7 @@ class Session:
             return
         self.host_results.add(call_id)
         self.host_progress.pop(call_id, None)
+        self.answer_parts.pop(call_id, None)
         log.info("host delegation failed for %s", line)
         await self._tool_note(call_id, "result failed\nI couldn't finish that lookup.")
 
@@ -787,8 +835,16 @@ class Session:
         """A host-originated delegation has started (contract section 7): the host tells the model the line ``in_reply_to`` is
         being looked up, before its result. It reaches the model as AmphionLive's interim tool note (``progress``, which its
         tool hold already knows), without ``tool_call_frame``, so the model says it is looking and waits for the answer. Taken
-        only for a host id whose result has not been taken yet, for a user line this call finalised."""
+        only for a host id whose result has not been taken yet, for a user line this call finalised. That lookup-started
+        progress is taken once; ``phase: "answer"`` chunks (``tools.answer_progress``) may follow it any number of times for the
+        same id and line."""
         call_id, text, line = f["call_id"], f.get("text"), f.get("in_reply_to")
+        if f.get("phase") == ANSWER_PHASE:
+            if not self._started_open_host_lookup(call_id, line) or not isinstance(text, str):
+                await self._invalid("tool.progress")
+                return
+            await self._answer_chunk(call_id, text, "tool.progress")
+            return
         if not self._takes_host_result(call_id, text, line) or call_id in self.host_progress:
             await self.error("invalid_event", fatal=False, detail={"event": "tool.progress"})
             return
@@ -800,7 +856,7 @@ class Session:
         """A host result is taken once per call id, for a user line (a string) this call finalised, with text within the cap."""
         if call_id in self.host_results or not isinstance(line, str) or line not in self.final_users:
             return False
-        return self.host_progress.get(call_id, line) == line and isinstance(text, str) and len(text) <= MAX_TOOL_RESULT_CHARS
+        return self.host_progress.get(call_id, line) == line and self._fits_answer(call_id, text)
 
     def _known_item(self, item: Any) -> bool:
         """A reply item this call produced. A malformed id (not a string) is unknown, never an error that ends the call."""
@@ -1022,6 +1078,7 @@ class Session:
     def _reset_result_scope(self) -> None:
         self.turn_requests.clear()
         self.turn_answers.clear()
+        self.host_answers.clear()
 
     async def _on_tool_call(self, f: dict) -> None:
         if f.get("name") != "delegate" or "tools" not in self.extensions:
