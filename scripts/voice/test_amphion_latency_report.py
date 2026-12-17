@@ -99,6 +99,73 @@ class ParseTest(unittest.TestCase):
         ))
 
 
+SEEDED_NO_SEED_LINE = [
+    # The excerpt starts after live.seed: the seed line is gone, firstResponse still says seeded=true.
+    "[INFO] Telemetry/VoiceLive: live.seedSent callId=call-d atMs=40 seedChars=30",
+    "[INFO] Telemetry/VoiceBackend: live.stage backend=amphionlive callId=call-d stage=reply_started tMs=1500 itemId=item-a1",
+    "[INFO] Telemetry/VoiceBackend: live.stage backend=amphionlive callId=call-d stage=first_audio_out tMs=2300 itemId=item-a1",
+    "[INFO] Telemetry/VoiceLive: live.firstResponse callId=call-d seeded=true atMs=1600",
+]
+
+
+class FindingsTest(unittest.TestCase):
+    def one(self, lines: list[str]) -> "report.Call":
+        return report.parse_log(lines)[0]
+
+    def testASeededFlagOnFirstResponseSurvivesAMissingSeedLine(self) -> None:
+        call = self.one(["[INFO] Telemetry/VoiceLive: live.firstResponse callId=call-e seeded=true atMs=900"])
+        self.assertTrue(call.seeded)
+
+    def testASeedSentLineInfersSeededWhenTheSeedLineIsMissing(self) -> None:
+        self.assertTrue(self.one(SEEDED_NO_SEED_LINE).seeded)
+        self.assertIn("call-d  seeded", report.report(report.parse_log(SEEDED_NO_SEED_LINE)))
+
+    def testAnExplicitUnseededFlagAndNoSeedEvidenceStaysUnseeded(self) -> None:
+        call = self.one(UNSEEDED_TODAY)
+        self.assertFalse(call.seeded)
+
+    def testOnlyVoiceTelemetryFamiliesCreateCalls(self) -> None:
+        lines = [
+            "[INFO] Telemetry/TimelineToolReturn: inbound.truncated callId=tool-1 chars=90000",
+            "[INFO] Telemetry/VoiceHost: request.answered callId=call-x method=voice.setup.get",
+            "[INFO] Telemetry/VoiceTurn: reply callId=call-y",
+        ]
+        self.assertEqual([], report.parse_log(lines))
+        self.assertEqual(["call-b"], [c.call_id for c in report.parse_log(lines + SEEDED_TODAY)])
+
+    def testAStageDeltaAcrossTwoItemsIsUnattributableNotComputed(self) -> None:
+        lines = [
+            "[INFO] Telemetry/VoiceBackend: live.stage backend=amphionlive callId=call-n stage=speech_start tMs=1000 itemId=item-noise",
+            "[INFO] Telemetry/VoiceBackend: live.stage backend=amphionlive callId=call-n stage=first_partial tMs=9000 itemId=item-u2",
+            "[INFO] Telemetry/VoiceBackend: live.stage backend=amphionlive callId=call-n stage=speech_end tMs=9800 itemId=item-u2",
+        ]
+        call = self.one(lines)
+        self.assertIsNone(call.delta("speech_start", "first_partial"))
+        self.assertIsNone(call.delta("speech_start", "speech_end"))
+        self.assertEqual(800, call.delta("first_partial", "speech_end"))
+        text = report.report([call])
+        self.assertIn("utterance unattributable (stages on different items)", text)
+        self.assertIn("stage intervals for 1 calls", text)
+        self.assertIn("- (n=0, never logged)", next(l for l in text.splitlines() if l.strip().startswith("user: first partial")))
+
+    def testCrossClockIntervalsAreLabelledEstimatesWithTheirUncertainty(self) -> None:
+        text = report.report(report.parse_log(FULLY_INSTRUMENTED))
+        self.assertIn("(estimate, anchor=live.clock)", text)
+        self.assertIn("the offset is an estimate: atMs is when the host collected the event", text)
+        self.assertIn("cross-clock intervals for 1 calls are ESTIMATES, not measurements", text)
+        self.assertIn("transport and collection delay is folded in", text)
+
+    def testFirstResponseIsNeverCalledUsefulWordsAndAudioIsReportedSeparately(self) -> None:
+        text = report.report(report.parse_log(SEEDED_NO_SEED_LINE + FULLY_INSTRUMENTED))
+        self.assertNotIn("useful words", text)
+        self.assertIn("open->first visible response marker 1560ms", text)
+        self.assertIn("open->first audio 2300ms (plugin clock from session.open; separate from the marker)", text)
+
+    def testNoFirstAudioLatencyWhenAudioIsOnADifferentItemThanTheFirstToken(self) -> None:
+        lines = [l.replace("itemId=item-a1", "itemId=item-a2") if "first_audio_out" in l else l for l in SEEDED_NO_SEED_LINE]
+        self.assertIsNone(self.one(lines).first_audio_after_seed_ms())
+
+
 class PercentileTest(unittest.TestCase):
     def testLinearInterpolationBetweenTheTwoSamples(self) -> None:
         self.assertEqual(7550, report.percentile([6100, 9000], 0.5))
@@ -117,11 +184,11 @@ class ReportTest(unittest.TestCase):
     def testTheHeaderSplitsSeededFromUnseededCalls(self) -> None:
         self.assertIn("3 calls (1 seeded, 2 unseeded), backend(s): amphionlive", self.text)
 
-    def testAnAnchoredCallShowsUserFinishedToFirstUsefulWords(self) -> None:
-        self.assertIn("final_transcript(host 5710) -> first useful words 390ms", self.text)
+    def testAnAnchoredCallShowsUserFinishedToTheFirstVisibleResponseMarkerAsAnEstimate(self) -> None:
+        self.assertIn("final_transcript(host 5710, est.) -> first visible response marker ~390ms", self.text)
 
     def testASeededCallTimesTheReplyToItsSeedNotTheUsersLine(self) -> None:
-        self.assertIn("open->answer 2050ms (the reply to the seed)", self.text)
+        self.assertIn("open->first visible response marker 2050ms (the reply to the seed)", self.text)
 
     def testAggregatesCarryTheComputedMediansAndCounts(self) -> None:
         def row(name: str) -> str:
@@ -137,15 +204,15 @@ class ReportTest(unittest.TestCase):
         self.assertIn("- (n=0, never logged)", row("user: first partial (speech_start -> first_partial)"))
         self.assertIn("600 / 600 / 2", row("reply: first token -> first audio (reply_started -> first_audio_out)"))
         self.assertIn("2000 / 2000 / 1", row("reply: model ttfb for the opening (seedSent -> reply_started)"))
-        self.assertIn("2050 / 2050 / 1", row("seeded: open -> device sees the answer (seedSent -> firstResponse)"))
-        self.assertIn("390 / 390 / 1", row("unseeded: user finished -> first useful words (final_transcript -> firstResponse)"))
+        self.assertIn("2050 / 2050 / 1", row("seeded: open -> first visible response marker (seedSent -> firstResponse)"))
+        self.assertIn("390 / 390 / 1", row("unseeded: user finished -> first visible response marker, ESTIMATE (final_transcript -> firstResponse)"))
         self.assertIn("(1 of 2 unseeded calls anchored)", self.text)
-        self.assertIn("7550 / 8710 / 2", row("unseeded: attach -> first useful words (firstResponse atMs)"))
+        self.assertIn("7550 / 8710 / 2", row("unseeded: attach -> first visible response marker (firstResponse atMs)"))
         self.assertIn("175 / 195 / 2", row("jevGate per judged line (latencyMs)"))
         self.assertIn("4000 / 4000 / 1", row("delegation: started -> result (host)"))
 
     def testTheUnattributableSectionNamesTheMissingLines(self) -> None:
-        self.assertIn("user finished -> first useful words for 1 unseeded calls", self.text)
+        self.assertIn("user finished -> first visible response marker for 1 unseeded calls", self.text)
         self.assertIn("live.clock backend=<b> callId=<c> event=session.ready atMs=<host> tMs=<plugin>", self.text)
         self.assertIn("live.start -> attach for 2 calls", self.text)
         self.assertIn("context preparation duration for 1 calls", self.text)

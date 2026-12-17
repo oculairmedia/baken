@@ -128,10 +128,12 @@ internal class BackendCallRelay(
     private suspend fun delegationRowStatus(id: ToolCallId, phase: DelegationPhase) {
         when (phase) {
             DelegationPhase.CHECKING -> {
-                synchronized(delegationStarted) { delegationStarted[id] = hostMs() }
+                // One clock reading serves both the remembered start and the logged one, so done minus started is the latency.
+                val startedAt = hostMs()
+                synchronized(delegationStarted) { delegationStarted[id] = startedAt }
                 Telemetry.event(
                     DELEGATION_TAG, DELEGATION_EVENT, "callId" attr target.call.value, "toolCallId" attr id.value,
-                    "origin" attr originOf(id), "phase" attr "started", "atMs" attr hostMs(),
+                    "origin" attr originOf(id), "phase" attr "started", "atMs" attr startedAt,
                 )
             }
             DelegationPhase.READY, DelegationPhase.FAILED -> {

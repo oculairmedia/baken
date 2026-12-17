@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Where the time goes in an AmphionLive voice call before the first useful words.
+"""Where the time goes in an AmphionLive voice call before the first visible response marker.
 
 Reads a meridian-iroh wrapper log and rebuilds each live call's timeline from the
 voice telemetry events, on the two clocks the events carry:
@@ -16,12 +16,29 @@ clock at the first stamped plugin event) or, for seeded calls only,
 plugin clock's zero on the host clock). Without an anchor the script says so
 instead of guessing.
 
+Every interval that crosses the two clocks is an ESTIMATE, and is labelled so:
+`live.clock`'s atMs is taken when the host collects the event, so transport and
+collection delay is folded into the offset (it makes plugin events look later on
+the host clock, so intervals ending on a host event come out too short); a
+`seedSent` anchor is taken before the plugin has received `session.open` (it makes
+them look earlier, so the same intervals come out too long). Intervals inside one
+clock are exact.
+
+A stage delta is only computed when both stages belong to the same item (`itemId`):
+`live.stage` keeps the first occurrence of each stage, and the first speech_start
+(say a no-caption noise turn) and the first first_partial can be different turns.
+
+`live.firstResponse` fires on the first `response.created` or `response.audio.delta`
+the device is sent, so it can precede any text or audio: it is reported as the
+first visible response marker, never as words heard. Audio is reported separately,
+from `first_audio_out`, where that stage is on the same item as `reply_started`.
+
 Per stage, `live.stage` is logged once per call, the first time the stage
 happened. On an unseeded call the first `reply_started`/`first_audio_out` belong
 to the model's opening, which the device never hears (it is dropped by the
 opening filter, counted in `live.greetingSuppressed`); the reply to the user's
 first line is therefore not in the stage log, and the first device-visible
-response is `live.firstResponse`.
+response marker is `live.firstResponse`.
 
 Usage:
     python3 scripts/voice/amphion_latency_report.py [--log PATH]
@@ -52,6 +69,10 @@ ATTACHED_LINE = "live.attached"
 DELEGATION_LINE = "live.delegation"
 JEV_GATE_LINE = "live.jevGate"
 GREETING_LINE = "live.greetingSuppressed"
+
+# Only the voice telemetry families the report reads may create a call: other
+# `Telemetry/` lines (a tool return's inbound.truncated, say) also carry a callId.
+VOICE_LINE = re.compile(r"Telemetry/(?:VoiceBackend|VoiceLive|VoiceLiveRoutes):")
 
 HOST_STAGE_ORDER = ("speech_start", "first_partial", "speech_end", "final_transcript")
 REPLY_STAGES = ("reply_started", "first_audio_out")
@@ -134,7 +155,9 @@ class Call:
     clock_t_ms: Optional[int] = None
     clock_event: Optional[str] = None
     seed_sent_ms: Optional[int] = None
+    first_response_seeded: Optional[bool] = None
     stages: dict[str, int] = field(default_factory=dict)
+    stage_items: dict[str, Optional[str]] = field(default_factory=dict)
     first_response_ms: Optional[int] = None
     greeting_dropped_frames: Optional[int] = None
     jev_gates: list[tuple[str, int]] = field(default_factory=list)
@@ -142,7 +165,8 @@ class Call:
 
     @property
     def seeded(self) -> bool:
-        return self.seed_state == "accepted"
+        """Seeded on any evidence the excerpt kept: the seed line, firstResponse's own flag, or a seedSent line."""
+        return self.seed_state == "accepted" or self.first_response_seeded is True or self.seed_sent_ms is not None
 
     def has_clock_anchor(self) -> bool:
         return self.clock_at_ms is not None and self.clock_t_ms is not None
@@ -161,9 +185,32 @@ class Call:
         offset = self.plugin_offset_ms()
         return None if offset is None else t_ms + offset
 
+    def anchor_kind(self) -> Optional[str]:
+        if self.has_clock_anchor():
+            return "live.clock"
+        return "seedSent" if self.seed_sent_ms is not None else None
+
+    def same_item(self, before: str, after: str) -> bool:
+        """Whether both stages were stamped on one item (an unknown item matches nothing)."""
+        item = self.stage_items.get(before)
+        return item is not None and item == self.stage_items.get(after)
+
+    def delta_state(self, before: str, after: str) -> str:
+        """"ok", "unlogged" (a stage missing) or "unpaired" (the two stages are on different items)."""
+        if before not in self.stages or after not in self.stages:
+            return "unlogged"
+        return "ok" if self.same_item(before, after) else "unpaired"
+
     def delta(self, before: str, after: str) -> Optional[int]:
-        """Milliseconds from the first [before] stage to the first [after] stage."""
+        """Milliseconds from the first [before] stage to the first [after] stage, when both are on one item."""
+        if self.delta_state(before, after) != "ok":
+            return None
         return _difference(self.stages.get(after), self.stages.get(before))
+
+    def delta_text(self, before: str, after: str) -> str:
+        if self.delta_state(before, after) == "unpaired":
+            return "unattributable (stages on different items)"
+        return _ms_or_unlogged(self.delta(before, after))
 
     def delegation(self, tool_call_id: Optional[str], origin: Optional[str]) -> Delegation:
         """The delegation [tool_call_id] names, started on first sight."""
@@ -178,8 +225,18 @@ class Call:
         return _difference(self.first_response_ms, self.seed_sent_ms)
 
     def first_response_after_final_ms(self) -> Optional[int]:
-        """User finished -> first useful words, when the plugin's final transcript is on the host clock."""
+        """User finished -> first visible response marker (an estimate: the final transcript crosses clocks)."""
         return _difference(self.first_response_ms, self.host_ms_of(self.stages.get("final_transcript")))
+
+    def first_audio_after_seed_ms(self) -> Optional[int]:
+        """The seeded opening's first audio, counted on the plugin's own clock from its session.open.
+
+        Only when the audio is on the same item as the opening's first token. An unseeded call's first audio is the
+        suppressed greeting, never what the device hears, so it has no audio latency here.
+        """
+        if not self.seeded or not self.same_item("reply_started", "first_audio_out"):
+            return None
+        return self.stages.get("first_audio_out")
 
     def opening_first_token_ms(self) -> Optional[int]:
         """The plugin's first reply token, counted from session.open, for calls whose open the host logged."""
@@ -211,6 +268,7 @@ def _on_stage(call: Call, attrs: dict[str, str]) -> None:
     stage, t_ms = attrs.get("stage"), _int(attrs.get("tMs"))
     if _is_first_stamp(call, stage, t_ms):
         call.stages[stage] = t_ms
+        call.stage_items[stage] = attrs.get("itemId")
 
 
 def _on_seed_sent(call: Call, attrs: dict[str, str]) -> None:
@@ -219,6 +277,7 @@ def _on_seed_sent(call: Call, attrs: dict[str, str]) -> None:
 
 def _on_first_response(call: Call, attrs: dict[str, str]) -> None:
     call.first_response_ms = _int(attrs.get("atMs"))
+    call.first_response_seeded = {"true": True, "false": False}.get(attrs.get("seeded", ""))
 
 
 def _on_clock(call: Call, attrs: dict[str, str]) -> None:
@@ -281,7 +340,7 @@ def _handler_for(line: str) -> Callable[[Call, dict[str, str]], None]:
 
 def parse_line(line: str) -> Optional[tuple[str, Callable[[Call, dict[str, str]], None], dict[str, str]]]:
     """A telemetry line as (call id, its handler, its attributes), None when it names no call."""
-    if "Telemetry/" not in line:
+    if VOICE_LINE.search(line) is None:
         return None
     attrs = dict(ATTR.findall(line))
     call_id = attrs.get("callId")
@@ -339,10 +398,11 @@ def _anchor_text(call: Call) -> str:
     if call.has_clock_anchor():
         return (
             f"attach->first stamp atMs={call.clock_at_ms} tMs={call.clock_t_ms}"
-            f" (event={call.clock_event or '?'}, plugin setup {call.clock_t_ms})"
+            f" (event={call.clock_event or '?'}, plugin setup {call.clock_t_ms};"
+            " the offset is an estimate: atMs is when the host collected the event)"
         )
     if call.seed_sent_ms is not None:
-        return f"attach->open written seedSent atMs={call.seed_sent_ms}"
+        return f"attach->open written seedSent atMs={call.seed_sent_ms} (anchor estimate: written before the plugin got session.open)"
     return "attach->backend open unlogged"
 
 
@@ -358,8 +418,8 @@ def _user_lines(call: Call) -> list[str]:
     return [
         "  plugin(user): " + _stamps(call, HOST_STAGE_ORDER),
         "  plugin(user): utterance {} | asr finalize (speech_end->final) {}".format(
-            _ms_or_unlogged(call.delta("speech_start", "speech_end")),
-            _ms_or_unlogged(call.delta("speech_end", "final_transcript")),
+            call.delta_text("speech_start", "speech_end"),
+            call.delta_text("speech_end", "final_transcript"),
         ),
     ]
 
@@ -372,14 +432,14 @@ def _reply_line(call: Call) -> str:
     return "  plugin(reply, first of the call = {}): {} | ->first_audio {}".format(
         _first_reply_kind(call),
         _stamps(call, REPLY_STAGES),
-        _ms_or_unlogged(call.delta("reply_started", "first_audio_out")),
+        call.delta_text("reply_started", "first_audio_out"),
     )
 
 
 def _seeded_answer_text(call: Call) -> Optional[str]:
     """The seeded call's first visible answer is the reply to the seed, before any user transcript."""
     after_seed = call.first_response_after_seed_ms()
-    return None if after_seed is None else f"open->answer {after_seed}ms (the reply to the seed)"
+    return None if after_seed is None else f"open->first visible response marker {after_seed}ms (the reply to the seed)"
 
 
 def _unseeded_answer_text(call: Call) -> Optional[str]:
@@ -387,16 +447,23 @@ def _unseeded_answer_text(call: Call) -> Optional[str]:
         return None
     after_final = call.first_response_after_final_ms()
     if after_final is None:
-        return "final_transcript->first useful words UNATTRIBUTABLE (no clock anchor for this call)"
+        return "final_transcript->first visible response marker UNATTRIBUTABLE (no clock anchor for this call)"
     final_host = call.host_ms_of(call.stages.get("final_transcript"))
-    return f"final_transcript(host {final_host}) -> first useful words {after_final}ms"
+    return (
+        f"final_transcript(host {final_host}, est.) -> first visible response marker ~{after_final}ms"
+        f" (estimate, anchor={call.anchor_kind()})"
+    )
+
+
+def _audio_text(call: Call) -> Optional[str]:
+    audio = call.first_audio_after_seed_ms()
+    return None if audio is None else f"open->first audio {audio}ms (plugin clock from session.open; separate from the marker)"
 
 
 def _host_line(call: Call) -> str:
     visible = [f"firstResponse atMs={_unknown(call.first_response_ms)}"]
     answer = _seeded_answer_text(call) if call.seeded else _unseeded_answer_text(call)
-    if answer is not None:
-        visible.append(answer)
+    visible += [text for text in (answer, _audio_text(call)) if text is not None]
     return "  host: " + "; ".join(visible)
 
 
@@ -528,16 +595,21 @@ FIXED_ROWS: tuple[Row, ...] = (
         "(seeded calls only; plugin clock from session.open)",
     ),
     Row(
-        "seeded: open -> device sees the answer (seedSent -> firstResponse)",
+        "seeded: open -> first visible response marker (seedSent -> firstResponse)",
         _take(_seeded, Call.first_response_after_seed_ms),
     ),
-    Row("seeded: attach -> device sees the answer (firstResponse atMs)", _take(_seeded, _first_response)),
     Row(
-        "unseeded: user finished -> first useful words (final_transcript -> firstResponse)",
+        "seeded: open -> first audio (session.open -> first_audio_out)",
+        _take(_seeded, Call.first_audio_after_seed_ms),
+        "(plugin clock from session.open; the opening's own item only)",
+    ),
+    Row("seeded: attach -> first visible response marker (firstResponse atMs)", _take(_seeded, _first_response)),
+    Row(
+        "unseeded: user finished -> first visible response marker, ESTIMATE (final_transcript -> firstResponse)",
         _take(_anchored_unseeded, Call.first_response_after_final_ms),
         _anchored_note,
     ),
-    Row("unseeded: attach -> first useful words (firstResponse atMs)", _take(_unseeded, _first_response)),
+    Row("unseeded: attach -> first visible response marker (firstResponse atMs)", _take(_unseeded, _first_response)),
     Row("jevGate per judged line (latencyMs)", _jev_latencies),
 )
 
@@ -578,7 +650,7 @@ def _gap_anchor(calls: Calls) -> Optional[str]:
     if not count:
         return None
     return (
-        f"  - user finished -> first useful words for {count} unseeded calls with a final"
+        f"  - user finished -> first visible response marker for {count} unseeded calls with a final"
         " transcript: the stages are on the plugin clock and firstResponse on the host clock,"
         " and no live.clock anchor relates them. Needs:"
         "  Telemetry/VoiceBackend: live.clock backend=<b> callId=<c> event=session.ready atMs=<host> tMs=<plugin>"
@@ -617,13 +689,55 @@ def _gap_delegation(calls: Calls) -> Optional[str]:
     )
 
 
-GAPS = (_gap_anchor, _gap_attach, _gap_prepare, _gap_delegation)
+UNPAIRED_STAGES = (
+    ("speech_start", "speech_end"),
+    ("speech_end", "final_transcript"),
+    ("speech_start", "first_partial"),
+    ("reply_started", "first_audio_out"),
+)
+
+
+def _is_unpaired(call: Call) -> bool:
+    return any(call.delta_state(before, after) == "unpaired" for before, after in UNPAIRED_STAGES)
+
+
+def _gap_unpaired(calls: Calls) -> Optional[str]:
+    count = _count(calls, _is_unpaired)
+    if not count:
+        return None
+    return (
+        f"  - stage intervals for {count} calls: live.stage keeps only the first stamp of each stage, and the two"
+        " stages of an interval were stamped on different items (for example a no-caption noise turn's speech_start"
+        " and a later turn's first_partial). Those intervals are not computed. Needs: every occurrence of a stage"
+        " logged, or the first stamp per item"
+    )
+
+
+def _gap_estimate(calls: Calls) -> Optional[str]:
+    count = _count(calls, lambda c: c.plugin_offset_ms() is not None)
+    if not count:
+        return None
+    return (
+        f"  - cross-clock intervals for {count} calls are ESTIMATES, not measurements: the plugin->host offset"
+        " (live.clock atMs minus tMs) takes atMs when the host collected the event, so transport and collection"
+        " delay is folded in (plugin events look later on the host clock; intervals ending on a host event read"
+        " too short). A seedSent anchor is written before the plugin has the open, which errs the other way."
+        " The uncertainty is the plugin->host delay, which this log cannot bound."
+    )
+
+
+GAPS = (_gap_anchor, _gap_unpaired, _gap_attach, _gap_prepare, _gap_delegation)
 
 
 def unattributable(calls: Calls) -> list[str]:
     """Which segments this log cannot attribute, and the telemetry line each needs."""
     found = [message for message in (gap(calls) for gap in GAPS) if message is not None]
-    return ["Unattributable from this log:", *(found or ["  none: every segment in scope is attributed"])]
+    estimate = _gap_estimate(calls)
+    return [
+        "Unattributable from this log:",
+        *(found or ["  none: every segment in scope is attributed"]),
+        *([estimate] if estimate is not None else []),
+    ]
 
 
 def _header(calls: Calls) -> str:

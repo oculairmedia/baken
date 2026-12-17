@@ -183,6 +183,25 @@ class BackendCallRelayTimingTest {
         assertEquals(TelemetryValue.Numeric(AGENT_MS), done.attrs.getValue("latencyMs"))
     }
 
+    @Test
+    fun aDelegatedLinesLatencyIsExactlyItsDoneStampMinusItsStartedStampOnAClockThatAdvancesEveryRead() = runTest {
+        var reads = 0L
+        val ticking = BackendCallRelay(backend, target, backgroundScope, turns, { out += it }, { true }, null) { reads++ }
+        val recorder = TelemetryRecorder()
+        Telemetry.installRecorder(recorder).use {
+            ticking.fromBackend(toolCall("delegate_1"))
+            runCurrent()
+            advanceTimeBy(AGENT_MS)
+            runCurrent()
+        }
+        val rows = recorder.snapshot().filter { it.name == DELEGATION }.reversed()
+        assertEquals(listOf("started", "done"), rows.map { phase(it) })
+        assertEquals(
+            number(rows[1].attrs, "atMs") - number(rows[0].attrs, "atMs"), number(rows[1].attrs, "latencyMs"),
+            "the started stamp that is logged is the one the latency counts from",
+        )
+    }
+
     private fun number(attrs: Map<String, TelemetryValue>, name: String): Long =
         (attrs.getValue(name) as TelemetryValue.Numeric).value.toLong()
 
