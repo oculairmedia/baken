@@ -139,7 +139,8 @@ private fun CompactDocumentLayer(
     }
     val browser = tabs?.selected(browsers) ?: browsers.lastOrNull()
     val slot = browser ?: config.overCompactPageView()
-    LaunchedEffect(slot != null) { if (slot != null) host.drawer.open = false }
+    // Keyed by the slot, so a view that replaces another over the page closes the drawer again.
+    LaunchedEffect(slot) { if (slot != null) host.drawer.open = false }
     if (slot == null) return
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
         key(slot) { ShellModuleSlot(slot, views, Modifier.fillMaxSize().belowFloatingChrome()) }

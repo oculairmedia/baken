@@ -140,29 +140,42 @@ class ShellExecutionOpenPathTest {
         events = ShellWorkspaceEvents(),
     )
 
-    private fun window(
-        width: Dp,
+    /** The window a test opens: how wide it is, what the host binds, the drawer it starts with and the layout it starts from. */
+    private class Setup(
+        val width: Dp,
+        val source: ExecutionPickerSource?,
+        val drawer: ShellWorkspaceDrawer = ShellWorkspaceDrawer(),
+        val agent: String? = OpenAgent,
+        val layout: ShellLayoutConfig = ShellLayoutConfig.Default,
+    )
+
+    private fun wide(source: ExecutionPickerSource?, agent: String? = OpenAgent) = Setup(1200.dp, source, agent = agent)
+
+    private fun phone(
         source: ExecutionPickerSource?,
         drawerOpen: Boolean = false,
-        agent: String? = OpenAgent,
-        block: ComposeUiTest.(ShellLayoutConfigStore) -> Unit,
-    ) = runDesktopComposeUiTest(width = width.value.toInt(), height = WindowHeight.value.toInt()) {
-        val store = ShellLayoutConfigStore(InMemorySecureSettingsStore(), "shell.execution.lanes")
-        store.commit(ShellLayoutConfig.Default)
-        val drawer = ShellWorkspaceDrawer().apply { open = drawerOpen }
-        setContent {
-            ProvideLettaHost(if (width < LettaDimens.Pane.wideBreakpoint) LettaHost(input = LettaInput.Touch) else LettaHost.Pointer) {
-                SharedMaterialTheme(darkTheme = true) {
-                    CompositionLocalProvider(LocalExecutionPickers provides source) {
-                        val layout = ShellWorkspaceLayout(lanes = store.config.collectAsState().value, lanesStore = store)
-                        LettaShellWorkspace(state(layout, agent), shellHost(drawer), Modifier.size(width, WindowHeight))
+        layout: ShellLayoutConfig = ShellLayoutConfig.Default,
+    ) = Setup(360.dp, source, ShellWorkspaceDrawer().apply { open = drawerOpen }, layout = layout)
+
+    private fun window(setup: Setup, block: ComposeUiTest.(ShellLayoutConfigStore) -> Unit) =
+        runDesktopComposeUiTest(width = setup.width.value.toInt(), height = WindowHeight.value.toInt()) {
+            val store = ShellLayoutConfigStore(InMemorySecureSettingsStore(), "shell.execution.lanes")
+            store.commit(setup.layout)
+            setContent {
+                val input = if (setup.width < LettaDimens.Pane.wideBreakpoint) LettaHost(input = LettaInput.Touch) else LettaHost.Pointer
+                ProvideLettaHost(input) {
+                    SharedMaterialTheme(darkTheme = true) {
+                        CompositionLocalProvider(LocalExecutionPickers provides setup.source) {
+                            val layout = ShellWorkspaceLayout(lanes = store.config.collectAsState().value, lanesStore = store)
+                            val size = Modifier.size(setup.width, WindowHeight)
+                            LettaShellWorkspace(state(layout, setup.agent), shellHost(setup.drawer), size)
+                        }
                     }
                 }
             }
+            waitForIdle()
+            block(store)
         }
-        waitForIdle()
-        block(store)
-    }
 
     private fun sourceOf(factory: Flow<ExecutionPickerFactory?>) = ExecutionPickerSource(factory)
 
@@ -178,7 +191,7 @@ class ShellExecutionOpenPathTest {
 
     @Test
     fun theAgentMenuShowsTheModuleBesideThePageForTheOpenAgentAndTheModulesCloseHidesIt() =
-        window(1200.dp, sourceOf(flowOf(host))) { store ->
+        window(wide(sourceOf(flowOf(host)))) { store ->
             assertTrue(!exists(ExecutionPickerTags.MODULE), "nothing is mounted until the person asks")
             assertTrue(host.created.isEmpty() || host.created.all { it == AgentId(OpenAgent) })
 
@@ -197,7 +210,7 @@ class ShellExecutionOpenPathTest {
 
     @Test
     fun onAPhoneTheDrawersAgentMenuShowsTheModuleOverThePageAndClosesTheDrawer() =
-        window(360.dp, sourceOf(flowOf(host)), drawerOpen = true) {
+        window(phone(sourceOf(flowOf(host)), drawerOpen = true)) {
             openFromTheAgentMenu()
             val module = onNodeWithTag(ExecutionPickerTags.MODULE, useUnmergedTree = true).getUnclippedBoundsInRoot()
             assertEquals(360f, (module.right - module.left).value, absoluteTolerance = 1f, message = "the module spans the phone")
@@ -207,7 +220,7 @@ class ShellExecutionOpenPathTest {
 
     @Test
     fun moveNowFromTheMountedModuleReachesTheHostsMoveOnceWithTheOpenAgentAndTheTarget() =
-        window(1200.dp, sourceOf(flowOf(host))) {
+        window(wide(sourceOf(flowOf(host)))) {
             openFromTheAgentMenu()
             val move = ExecutionPickerTags.action(Server, ExecutionAction.MOVE_NOW)
             waitUntil(timeoutMillis = TimeoutMillis) { exists(move) }
@@ -220,7 +233,7 @@ class ShellExecutionOpenPathTest {
     @Test
     fun aMoveTheHostRefusesShowsAsTheModulesFailure() {
         host.moveResult = Result.failure(IllegalStateException("refused"))
-        window(1200.dp, sourceOf(flowOf(host))) {
+        window(wide(sourceOf(flowOf(host)))) {
             openFromTheAgentMenu()
             val move = ExecutionPickerTags.action(Server, ExecutionAction.MOVE_NOW)
             waitUntil(timeoutMillis = TimeoutMillis) { exists(move) }
@@ -234,18 +247,18 @@ class ShellExecutionOpenPathTest {
 
     @Test
     fun aHostWithoutACoreNodeOffersNoWayInAndAHostWhoseNodeIsNotRunningYetOffersNoneEither() {
-        window(1200.dp, source = null) { assertTrue(!menuOpens()) }
-        window(1200.dp, sourceOf(MutableStateFlow(null))) { assertTrue(!menuOpens()) }
+        window(wide(source = null)) { assertTrue(!menuOpens()) }
+        window(wide(sourceOf(MutableStateFlow(null)))) { assertTrue(!menuOpens()) }
     }
 
     @Test
-    fun noOpenAgentOffersNoWayIn() = window(1200.dp, sourceOf(flowOf(host)), agent = null) {
+    fun noOpenAgentOffersNoWayIn() = window(wide(sourceOf(flowOf(host)), agent = null)) {
         assertTrue(!menuOpens())
         assertTrue(host.created.isEmpty())
     }
 
     @Test
-    fun aLayoutThatPlacesTheModuleWhereNoNodeRunsShowsTheUnavailableModule() = window(1200.dp, source = null) { store ->
+    fun aLayoutThatPlacesTheModuleWhereNoNodeRunsShowsTheUnavailableModule() = window(wide(source = null)) { store ->
         val lanes = mapOf(
             ShellLanes.MAIN to listOf(ModuleSlot(ShellViews.PAGE)),
             ShellLanes.SIDE to listOf(ModuleSlot(ShellViews.EXECUTION)),
@@ -254,6 +267,36 @@ class ShellExecutionOpenPathTest {
         waitForIdle()
         onNodeWithTag(ShellModuleTags.UNAVAILABLE).assertExists()
         assertNotNull(store.config.value)
+    }
+
+    @Test
+    fun whenTheCoreStopsWhileTheViewIsShownTheViewStaysDismissible() {
+        val factories = MutableStateFlow<ExecutionPickerFactory?>(host)
+        window(phone(sourceOf(factories), drawerOpen = true)) { store ->
+            openFromTheAgentMenu()
+            factories.value = null
+            waitUntil(timeoutMillis = TimeoutMillis) { exists(ShellModuleTags.UNAVAILABLE) && !exists(ExecutionPickerTags.MODULE) }
+            assertTrue(exists(ExecutionPickerTags.CLOSE), "the unavailable view still carries its way back")
+            onNodeWithTag(ExecutionPickerTags.CLOSE, useUnmergedTree = true).performClick()
+            waitUntil(timeoutMillis = TimeoutMillis) { !exists(ShellModuleTags.UNAVAILABLE) }
+            assertTrue(ModuleSlot(ShellViews.EXECUTION) !in store.config.value.lane(ShellLanes.SIDE))
+        }
+    }
+
+    @Test
+    fun aViewThatReplacesAnotherOverThePageClosesTheDrawerAgain() {
+        val notes = ShellLayoutConfig.Default.copy(
+            lanes = ShellLayoutConfig.Default.lanes + (ShellLanes.SIDE to listOf(ModuleSlot(ShellViews.DOCUMENT))),
+        )
+        val setup = phone(sourceOf(flowOf(host)), layout = notes)
+        window(setup) {
+            assertTrue(!setup.drawer.open, "the first view over the page closed the drawer")
+            runOnIdle { setup.drawer.open = true }
+            waitForIdle()
+            openFromTheAgentMenu()
+            waitUntil(timeoutMillis = TimeoutMillis) { !setup.drawer.open }
+            assertTrue(exists(ExecutionPickerTags.MODULE), "the execution view replaced the notes over the page")
+        }
     }
 
     /** Whether the agent menu offers the way in: opens the menu and looks for its entry. */

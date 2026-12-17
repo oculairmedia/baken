@@ -74,6 +74,20 @@ class ExecutionPickerStateTest {
     }
 
     @Test
+    fun anUnknownPlacementIsNotNoHolderShowsNoExecutorAndOffersNoMove() {
+        val state = input(placement = held(phone), canMove = true).copy(placementUnknown = true).toState()
+        assertTrue(state.placementUnknown)
+        assertTrue(state.targets.none { it.isCurrentExecutor }, "the stale holder is not shown")
+        listOf(phone, laptop, server).forEach { node ->
+            assertEquals(ExecutionBlock.PLACEMENT_UNKNOWN, state.of(node).action(ExecutionAction.MOVE_NOW).blockedBy, "$node")
+        }
+        val none = input(placement = null).toState()
+        val noHolder = none.of(server).action(ExecutionAction.MOVE_NOW).blockedBy
+        assertEquals(ExecutionBlock.NO_HOLDER, noHolder, "no placement is still no holder")
+        assertFalse(none.placementUnknown)
+    }
+
+    @Test
     fun theRosterIsNotReadYetSoThePickerLoadsWithNoTargets() {
         val state = ExecutionPickerInput(agent, roster = null, placement = null).toState()
         assertTrue(state.loading)

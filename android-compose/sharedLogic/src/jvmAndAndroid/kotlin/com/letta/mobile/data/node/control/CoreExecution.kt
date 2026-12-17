@@ -50,8 +50,10 @@ fun lazyExecutionPickerSource(activation: () -> CoreNodeActivation, reachesPeers
 
 /**
  * One core node's pickers. The roster is the node's own membership stream. The placement is read when a picker starts
- * to be observed, again after each membership change and once after each move ends (the core pushes no placement
- * stream, and nothing here polls). Move now is [CoreNodeHandle.moveAgent]. Nothing asks any member anything.
+ * to be observed, again after each membership change, once after each move ends and when the person retries a read
+ * that failed (the core pushes no placement stream, and nothing here polls). A read that fails is an unknown
+ * placement, never "no holder": no move is offered until a read succeeds. Move now is [CoreNodeHandle.moveAgent].
+ * Nothing asks any member anything.
  */
 internal class CoreExecution(
     private val node: CoreNodeHandle,
@@ -59,14 +61,17 @@ internal class CoreExecution(
     private val probes: Flow<Map<CoreNodeId, ExecutionProbe>>,
 ) : ExecutionPickerFactory, ExecutionPickerActions {
     private val moves = MutableStateFlow<Set<AgentId>>(emptySet())
+    private val retries = MutableStateFlow(0)
 
-    /** What the core said straight after a move ended, shown until the next membership change reads placement again. */
-    private val afterMove = MutableStateFlow<Map<AgentId, AgentPlacement?>>(emptyMap())
+    /** What the core said straight after a move ended, shown until the next read of placement replaces it. */
+    private val afterMove = MutableStateFlow<Map<AgentId, Result<AgentPlacement?>>>(emptyMap())
 
     override fun create(agent: AgentId, scope: CoroutineScope): ExecutionPicker = ExecutionPicker(agent, input(agent), this, scope)
 
     override suspend fun runNextTurn(agent: AgentId, target: CoreNodeId): Result<Unit> =
         Result.failure(UnsupportedOperationException("No seam runs one turn on a node that does not hold the agent"))
+
+    override fun refresh(agent: AgentId) = retries.update { it + 1 }
 
     /**
      * Starts the move and waits for it; the core keeps waiting for an unreachable target after the seal. A second
@@ -77,10 +82,11 @@ internal class CoreExecution(
         try {
             return runCatchingCancellable { node.moveAgent(agent, target) }.map { }
         } finally {
-            // The picker keeps reading "moving" until it holds what the core says now, so it never offers the old holder's move again.
+            // The picker keeps reading "moving" until it holds what the core says now, so it never offers the old holder's
+            // move again. A failed read is kept as such: the placement stays unknown until a read succeeds.
             withContext(NonCancellable) {
-                // A failed read leaves the stream's last answer; the next membership change reads again.
-                readPlacement(agent).onSuccess { fresh -> afterMove.update { it + (agent to fresh) } }
+                val fresh = readPlacement(agent)
+                afterMove.update { it + (agent to fresh) }
                 moves.update { it - agent }
             }
         }
@@ -96,9 +102,14 @@ internal class CoreExecution(
 
     private fun input(agent: AgentId): Flow<ExecutionPickerInput> =
         combine(rosterAndPlacement(agent), afterMove, probes, moves) { (roster, streamed), settled, known, running ->
-            val placement = if (agent in settled) settled[agent] else streamed
+            val read = settled[agent] ?: streamed
+            val placement = read.getOrNull()
             val shown = placement?.takeIf { agent in running }?.copy(state = MOVING) ?: placement
-            ExecutionPickerInput(agent, roster, shown, known, canMove = canMove(roster, placement))
+            val unknown = read.isFailure
+            ExecutionPickerInput(
+                agent, roster, shown, known,
+                canMove = !unknown && canMove(roster, placement), placementUnknown = unknown,
+            )
         }
 
     /** A move starts from the holder: this node runs, listens beyond loopback and holds the agent itself. */
@@ -106,12 +117,12 @@ internal class CoreExecution(
         reachesPeers && node.isRunning && placement?.state == ACTIVE && placement.holderNodeId == roster.self.hex
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun rosterAndPlacement(agent: AgentId): Flow<Pair<ConstellationRoster, AgentPlacement?>> =
+    private fun rosterAndPlacement(agent: AgentId): Flow<Pair<ConstellationRoster, Result<AgentPlacement?>>> =
         // A stopped node ends its stream and leaves the picker as it was; the host then publishes null and the shell drops it.
-        node.rosterViews().catch { }.mapLatest { roster ->
-            val placement = readPlacement(agent).getOrNull()
+        combine(node.rosterViews().catch { }, retries) { roster, _ -> roster }.mapLatest { roster ->
+            val read = readPlacement(agent)
             afterMove.update { it - agent }
-            roster to placement
+            roster to read
         }
 
     /** The core's placement of [agent]: null when the core keeps none; a failure when it could not answer. */

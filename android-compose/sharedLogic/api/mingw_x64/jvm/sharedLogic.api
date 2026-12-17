@@ -42091,6 +42091,7 @@ public final class com/letta/mobile/data/node/control/ExecutionBlock : java/lang
 	public static final field MOVING Lcom/letta/mobile/data/node/control/ExecutionBlock;
 	public static final field NO_HOLDER Lcom/letta/mobile/data/node/control/ExecutionBlock;
 	public static final field OFFLINE Lcom/letta/mobile/data/node/control/ExecutionBlock;
+	public static final field PLACEMENT_UNKNOWN Lcom/letta/mobile/data/node/control/ExecutionBlock;
 	public static final field REVOKED Lcom/letta/mobile/data/node/control/ExecutionBlock;
 	public static final field ROTATED Lcom/letta/mobile/data/node/control/ExecutionBlock;
 	public static final field RUN_FAILED Lcom/letta/mobile/data/node/control/ExecutionBlock;
@@ -42105,11 +42106,17 @@ public final class com/letta/mobile/data/node/control/ExecutionPicker {
 	public synthetic fun <init> (Ljava/lang/String;Lkotlinx/coroutines/flow/Flow;Lcom/letta/mobile/data/node/control/ExecutionPickerActions;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun choose-T9mLeN4 (Ljava/lang/String;Lcom/letta/mobile/data/node/control/ExecutionAction;)V
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun retryPlacement ()V
 }
 
 public abstract interface class com/letta/mobile/data/node/control/ExecutionPickerActions {
 	public abstract fun moveNow-yiRpiEU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun refresh-qkT7gGE (Ljava/lang/String;)V
 	public abstract fun runNextTurn-yiRpiEU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/node/control/ExecutionPickerActions$DefaultImpls {
+	public static fun refresh-qkT7gGE (Lcom/letta/mobile/data/node/control/ExecutionPickerActions;Ljava/lang/String;)V
 }
 
 public abstract interface class com/letta/mobile/data/node/control/ExecutionPickerFactory {
@@ -42117,21 +42124,23 @@ public abstract interface class com/letta/mobile/data/node/control/ExecutionPick
 }
 
 public final class com/letta/mobile/data/node/control/ExecutionPickerInput {
-	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/node/membership/ConstellationRoster;Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/util/Map;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/node/membership/ConstellationRoster;Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/util/Map;ZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/node/membership/ConstellationRoster;Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/util/Map;ZZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/node/membership/ConstellationRoster;Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/util/Map;ZZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-zqmzO_A ()Ljava/lang/String;
 	public final fun component2 ()Lcom/letta/mobile/data/node/membership/ConstellationRoster;
 	public final fun component3 ()Lcom/letta/mobile/data/node/placement/AgentPlacement;
 	public final fun component4 ()Ljava/util/Map;
 	public final fun component5 ()Z
 	public final fun component6 ()Z
-	public final fun copy-vHmGEkY (Ljava/lang/String;Lcom/letta/mobile/data/node/membership/ConstellationRoster;Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/util/Map;ZZ)Lcom/letta/mobile/data/node/control/ExecutionPickerInput;
-	public static synthetic fun copy-vHmGEkY$default (Lcom/letta/mobile/data/node/control/ExecutionPickerInput;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/ConstellationRoster;Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/util/Map;ZZILjava/lang/Object;)Lcom/letta/mobile/data/node/control/ExecutionPickerInput;
+	public final fun component7 ()Z
+	public final fun copy-1u6Nb-4 (Ljava/lang/String;Lcom/letta/mobile/data/node/membership/ConstellationRoster;Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/util/Map;ZZZ)Lcom/letta/mobile/data/node/control/ExecutionPickerInput;
+	public static synthetic fun copy-1u6Nb-4$default (Lcom/letta/mobile/data/node/control/ExecutionPickerInput;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/ConstellationRoster;Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/util/Map;ZZZILjava/lang/Object;)Lcom/letta/mobile/data/node/control/ExecutionPickerInput;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgent-zqmzO_A ()Ljava/lang/String;
 	public final fun getCanMove ()Z
 	public final fun getCanRunNextTurn ()Z
 	public final fun getPlacement ()Lcom/letta/mobile/data/node/placement/AgentPlacement;
+	public final fun getPlacementUnknown ()Z
 	public final fun getProbes ()Ljava/util/Map;
 	public final fun getRoster ()Lcom/letta/mobile/data/node/membership/ConstellationRoster;
 	public fun hashCode ()I
@@ -42149,19 +42158,22 @@ public final class com/letta/mobile/data/node/control/ExecutionPickerSource {
 }
 
 public final class com/letta/mobile/data/node/control/ExecutionPickerState {
-	public synthetic fun <init> (Ljava/lang/String;ZZLjava/util/List;Lcom/letta/mobile/data/node/control/ExecutionBlock;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;ZZLjava/util/List;Lcom/letta/mobile/data/node/control/ExecutionBlock;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;ZZLjava/util/List;Lcom/letta/mobile/data/node/control/ExecutionBlock;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-zqmzO_A ()Ljava/lang/String;
 	public final fun component2 ()Z
 	public final fun component3 ()Z
 	public final fun component4 ()Ljava/util/List;
 	public final fun component5 ()Lcom/letta/mobile/data/node/control/ExecutionBlock;
-	public final fun copy-rotHlCU (Ljava/lang/String;ZZLjava/util/List;Lcom/letta/mobile/data/node/control/ExecutionBlock;)Lcom/letta/mobile/data/node/control/ExecutionPickerState;
-	public static synthetic fun copy-rotHlCU$default (Lcom/letta/mobile/data/node/control/ExecutionPickerState;Ljava/lang/String;ZZLjava/util/List;Lcom/letta/mobile/data/node/control/ExecutionBlock;ILjava/lang/Object;)Lcom/letta/mobile/data/node/control/ExecutionPickerState;
+	public final fun component6 ()Z
+	public final fun copy-vHmGEkY (Ljava/lang/String;ZZLjava/util/List;Lcom/letta/mobile/data/node/control/ExecutionBlock;Z)Lcom/letta/mobile/data/node/control/ExecutionPickerState;
+	public static synthetic fun copy-vHmGEkY$default (Lcom/letta/mobile/data/node/control/ExecutionPickerState;Ljava/lang/String;ZZLjava/util/List;Lcom/letta/mobile/data/node/control/ExecutionBlock;ZILjava/lang/Object;)Lcom/letta/mobile/data/node/control/ExecutionPickerState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAgent-zqmzO_A ()Ljava/lang/String;
 	public final fun getFailure ()Lcom/letta/mobile/data/node/control/ExecutionBlock;
 	public final fun getLoading ()Z
 	public final fun getMoving ()Z
+	public final fun getPlacementUnknown ()Z
 	public final fun getTargets ()Ljava/util/List;
 	public fun hashCode ()I
 	public final fun target-xXEtaSA (Ljava/lang/String;)Lcom/letta/mobile/data/node/control/ExecutionTarget;
@@ -62534,7 +62546,10 @@ public class com/letta/mobile/data/shell/layout/edit/SideViewPlacement {
 	public final fun getSlot ()Lcom/letta/mobile/data/shell/layout/ModuleSlot;
 	public final fun overCompactPage (Lcom/letta/mobile/data/shell/layout/ShellLayoutConfig;)Z
 	public final fun shown (Lcom/letta/mobile/data/shell/layout/ShellLayoutConfig;)Z
-	public final fun toggled (Lcom/letta/mobile/data/shell/layout/ShellLayoutConfig;)Lcom/letta/mobile/data/shell/layout/edit/ShellLayoutEditResult;
+	public final fun shownFor (Lcom/letta/mobile/data/shell/layout/ShellLayoutConfig;Z)Z
+	public final fun toggled (Lcom/letta/mobile/data/shell/layout/ShellLayoutConfig;Z)Lcom/letta/mobile/data/shell/layout/edit/ShellLayoutEditResult;
+	public static synthetic fun toggled$default (Lcom/letta/mobile/data/shell/layout/edit/SideViewPlacement;Lcom/letta/mobile/data/shell/layout/ShellLayoutConfig;ZILjava/lang/Object;)Lcom/letta/mobile/data/shell/layout/edit/ShellLayoutEditResult;
+	public final fun visibleOverCompactPage (Lcom/letta/mobile/data/shell/layout/ShellLayoutConfig;)Z
 }
 
 public final class com/letta/mobile/data/shell/layout/edit/SideViewPlacementKt {

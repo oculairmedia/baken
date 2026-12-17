@@ -23,6 +23,9 @@ interface ExecutionPickerActions {
 
     /** Starts the epoch-fenced move of [agent] to [target]; the target becomes its holder once the host confirms it. */
     suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit>
+
+    /** Reads where [agent] lives again, after a read that failed. A host that can always answer has nothing to do. */
+    fun refresh(agent: AgentId) {}
 }
 
 /**
@@ -41,6 +44,9 @@ class ExecutionPicker(
     /** The picker as it is now. */
     val state: StateFlow<ExecutionPickerState> = combine(input, failure) { read, failed -> read.toState(failed) }
         .stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), loading())
+
+    /** Asks the host for where the agent lives again; the way out of an unknown placement. */
+    fun retryPlacement() = actions.refresh(agent)
 
     /**
      * Runs [action] on [node] when the current state offers it. A click on an action the state no longer offers does

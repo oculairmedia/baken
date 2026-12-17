@@ -1,5 +1,6 @@
 package com.letta.mobile.ui.canvas
 
+import com.letta.mobile.data.node.control.ExecutionPickerSource
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,7 +66,7 @@ class AndroidCanvasLifecycleTest {
         lazySecureSettingsStore = mockk(), lazyConversationRunRegistry = mockk(), lazyAttentionPrefs = mockk(),
         lazyAgentDefaults = mockk(), lazyCanvasBoards = Lazy { retained },
         lazyCanvasViewers = Lazy { CanvasDocumentViewerRegistry() }, lazySubagentRepository = mockk(),
-        lazySharedNotebooks = mockk(),
+        lazySharedNotebooks = mockk(), executionPickers = ExecutionPickerSource(kotlinx.coroutines.flow.flowOf(null)),
     )
 
     @Test

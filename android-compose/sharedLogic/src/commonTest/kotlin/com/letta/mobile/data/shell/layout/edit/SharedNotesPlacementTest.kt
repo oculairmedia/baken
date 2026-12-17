@@ -104,6 +104,24 @@ class ExecutionPlacementTest {
     }
 
     @Test
+    fun aPhoneTogglesWhatItShowsNotAViewAnotherCoversAndAWideWindowTogglesWhatTheLayoutHolds() {
+        val notes = assertIs<ShellLayoutEditResult.Applied>(SharedNotesPlacement.toggled(ShellLayoutConfig.Default)).after
+        // Execution is shown last, so it is first in the side lane and covers the notes on a phone.
+        val both = applied(notes)
+        assertTrue(ExecutionPlacement.shownFor(both, compact = true) && !SharedNotesPlacement.shownFor(both, compact = true))
+        assertTrue(SharedNotesPlacement.shownFor(both, compact = false), "a wide window shows both beside the page")
+
+        val front = assertIs<ShellLayoutEditResult.Applied>(SharedNotesPlacement.toggled(both, compact = true)).after
+        assertTrue(SharedNotesPlacement.shownFor(front, compact = true), "the covered view comes to the front instead of being removed")
+        assertFalse(ExecutionPlacement.shownFor(front, compact = true))
+        assertTrue(ExecutionPlacement.shown(front), "the view that was covered is still held")
+
+        val hidden = assertIs<ShellLayoutEditResult.Applied>(SharedNotesPlacement.toggled(front, compact = true)).after
+        assertFalse(SharedNotesPlacement.shown(hidden), "toggling the visible view hides it")
+        assertEquals(ExecutionPlacement.slot, hidden.overCompactPageView())
+    }
+
+    @Test
     fun aPhoneDrawsTheFirstSideViewOverThePageWhateverIsShown() {
         val notes = assertIs<ShellLayoutEditResult.Applied>(SharedNotesPlacement.toggled(ShellLayoutConfig.Default)).after
         val both = applied(notes)

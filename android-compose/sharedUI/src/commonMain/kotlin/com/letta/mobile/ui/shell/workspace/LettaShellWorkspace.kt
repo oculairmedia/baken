@@ -164,10 +164,12 @@ private fun WorkspaceSurface(
                                 LocalShellSharedNotes provides sharedNotes,
                                 LocalBrowserLayout provides state.layout.lanesStore,
                                 LocalPlacementTabs provides placementTabs.takeUnless { fit.compact },
-                                LocalSharedNotesToggle provides rememberSharedNotesToggle(sharedNotes, state.layout.lanesStore),
+                                LocalSharedNotesToggle provides
+                                    rememberSharedNotesToggle(sharedNotes, state.layout.lanesStore, fit.compact),
                             ) {
                                 ProvideCanvasDocumentViewerRegistry(viewers) {
-                                    ProvideShellExecution(state.navigation.panel.agent.agentId?.let(::AgentId), state.layout.lanesStore) {
+                                    val openAgent = state.navigation.panel.agent.agentId?.let(::AgentId)
+                                    ProvideShellExecution(openAgent, state.layout.lanesStore, fit.compact) {
                                         ProvideObjectVerbs(host.objectPins, shellObjectVerbFeedback()) {
                                             val rail = rememberPinnedRailState(state.navigation.rail, host.objectPins)
                                             val pinnedState = state.copy(navigation = state.navigation.copy(rail = rail))

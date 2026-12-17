@@ -35,6 +35,7 @@ import com.letta.mobile.data.node.control.ExecutionBlock
 import com.letta.mobile.data.node.control.ExecutionPicker
 import com.letta.mobile.data.node.control.ExecutionPickerActions
 import com.letta.mobile.data.node.control.ExecutionPickerInput
+import com.letta.mobile.data.node.control.toState
 import com.letta.mobile.data.node.control.ExecutionProbe
 import com.letta.mobile.data.shell.layout.ModuleSlot
 import com.letta.mobile.data.shell.layout.ShellLanes
@@ -217,6 +218,24 @@ class ShellExecutionModuleTest {
         waitForIdle()
         assertEquals(listOf(Server), host.moves)
         assertTrue(host.turns.isEmpty(), "Move now is not a one-turn run")
+    }
+
+    @Test
+    fun anUnknownPlacementSaysSoAndTheRetryAsksTheHostAgain() {
+        var retries = 0
+        val unknown = input().copy(placementUnknown = true)
+        runDesktopComposeUiTest(width = 700, height = WindowHeight.value.toInt()) {
+            setContent {
+                Frame(700.dp) {
+                    val state = unknown.toState()
+                    ExecutionPickerContent(state, ExecutionPickerControls(choose = { _, _ -> }, retry = { retries++ }))
+                }
+            }
+            waitForIdle()
+            onNodeWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).performClick()
+            assertEquals(1, retries)
+            onNodeWithTag(ExecutionPickerTags.action(Server, ExecutionAction.MOVE_NOW)).assertIsNotEnabled()
+        }
     }
 
     @Test

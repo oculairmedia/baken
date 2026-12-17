@@ -44,6 +44,12 @@ class ExecutionPickerTest {
             moves += target
             return moved
         }
+
+        var refreshes = 0
+
+        override fun refresh(agent: AgentId) {
+            refreshes++
+        }
     }
 
     private fun input(canRun: Boolean = false) =
@@ -101,6 +107,13 @@ class ExecutionPickerTest {
         picker.choose(CoreNodeId("9".repeat(HEX)), ExecutionAction.MOVE_NOW)
         runCurrent()
         assertTrue(host.turns.isEmpty() && host.moves.isEmpty())
+    }
+
+    @Test
+    fun retryingAFailedPlacementReadAsksTheHostOnce() = runTest {
+        val host = Host()
+        ExecutionPicker(agent, MutableStateFlow(input()), host, backgroundScope).retryPlacement()
+        assertEquals(1, host.refreshes)
     }
 
     @Test

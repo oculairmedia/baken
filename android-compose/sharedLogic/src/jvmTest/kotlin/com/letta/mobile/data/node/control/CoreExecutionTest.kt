@@ -117,6 +117,59 @@ class CoreExecutionTest {
     }
 
     @Test
+    fun aPlacementReadThatFailsIsAnUnknownPlacementNotNoHolderAndNoMoveIsOffered() = runTest {
+        core.placementFailure = CoreException.Refused("store unavailable")
+        val picker = picker()
+        runCurrent()
+
+        val state = picker.state.value
+        assertTrue(state.placementUnknown, "the failed read is surfaced")
+        assertEquals(ExecutionBlock.PLACEMENT_UNKNOWN, state.target(CoreNodeId(SERVER))!!.action(ExecutionAction.MOVE_NOW).blockedBy)
+        assertTrue(state.targets.none { it.isCurrentExecutor }, "nobody is shown as the holder")
+        picker.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertTrue(core.moves.isEmpty())
+    }
+
+    @Test
+    fun retryingAFailedReadReadsAgainWithoutAnotherRosterChangeAndRestoresTheMove() = runTest {
+        core.placementFailure = CoreException.Refused("store unavailable")
+        val picker = picker()
+        runCurrent()
+        assertTrue(picker.state.value.placementUnknown)
+        val reads = core.placementReads
+
+        core.placementFailure = null
+        picker.retryPlacement()
+        runCurrent()
+        assertEquals(reads + 1, core.placementReads, "one read per retry")
+        assertTrue(!picker.state.value.placementUnknown)
+        assertNull(picker.state.value.target(CoreNodeId(SERVER))!!.action(ExecutionAction.MOVE_NOW).blockedBy)
+    }
+
+    @Test
+    fun aMoveThatSucceedsButWhoseFinalReadFailsKeepsThePlacementUnknownNotTheOldHolder() = runTest {
+        val picker = picker()
+        runCurrent()
+        core.afterMoveRead = { core.placementFailure = CoreException.Refused("store unavailable") }
+
+        picker.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertEquals(1, core.moves.size)
+        val state = picker.state.value
+        assertTrue(state.placementUnknown && !state.moving)
+        assertTrue(state.targets.none { it.isCurrentExecutor }, "the stale holder is not shown")
+        picker.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertEquals(1, core.moves.size, "no second move is offered on a stale holder")
+
+        core.placementFailure = null
+        picker.retryPlacement()
+        runCurrent()
+        assertTrue(picker.state.value.target(CoreNodeId(SERVER))!!.isCurrentExecutor)
+    }
+
+    @Test
     fun withoutAProbeAMemberReadsAsNotReachableSoItsMoveStaysOff() = runTest {
         val picker = picker(probes = emptyMap())
         runCurrent()
@@ -173,6 +226,8 @@ class CoreExecutionTest {
         var placement: PlacementStatus? = status(SELF)
         var holdMove: CompletableDeferred<Unit>? = null
         var moveFailure: Throwable? = null
+        var placementFailure: Throwable? = null
+        var afterMoveRead: () -> Unit = {}
         val moves = mutableListOf<Pair<AgentId, CoreNodeId>>()
         var addressReads = 0
         var membershipSubscriptions = 0
@@ -207,22 +262,35 @@ class CoreExecutionTest {
 
         override suspend fun placement(agent: AgentId): PlacementStatus? {
             placementReads++
+            placementFailure?.let { throw it }
             return placement?.takeIf { it.agentId == agent.value }
         }
 
         override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong {
-            if (!isRunning) throw CoreException.NotRunning()
-            val current = placement ?: throw CoreException.Refused("no placement")
-            val holds = current.agentId == agent.value && current.holderNodeId == SELF && current.gate == "active"
-            if (!holds) throw CoreException.Refused("this node does not hold the agent")
-            val active = view.value.members.any { it.nodeId == target.hex && it.status == MemberStatus.ACTIVE }
-            if (!active || target.hex == SELF) throw CoreException.Refused("target is not another active member")
+            requireMovable(agent, target)
             moves += agent to target
             holdMove?.await()
             moveFailure?.let { throw it }
             placement = status(target.hex)
+            afterMoveRead()
             return 2uL
         }
+
+        /** What the real core refuses: a stopped node, a move not started by the holder, a target that is not another active member. */
+        private fun requireMovable(agent: AgentId, target: CoreNodeId) {
+            if (!isRunning) throw CoreException.NotRunning()
+            val refusal = when {
+                placement?.heldBySelf(agent) != true -> "this node does not hold the agent"
+                !isAnotherActiveMember(target) -> "target is not another active member"
+                else -> null
+            }
+            refusal?.let { throw CoreException.Refused(it) }
+        }
+
+        private fun PlacementStatus.heldBySelf(agent: AgentId) = agentId == agent.value && holderNodeId == SELF && gate == "active"
+
+        private fun isAnotherActiveMember(target: CoreNodeId) =
+            target.hex != SELF && view.value.members.any { it.nodeId == target.hex && it.status == MemberStatus.ACTIVE }
     }
 
     private companion object {

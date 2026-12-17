@@ -1,5 +1,6 @@
 package com.letta.mobile
 
+import com.letta.mobile.data.node.control.ExecutionPickerSource
 import com.letta.mobile.crash.CrashReporter
 import com.letta.mobile.data.canvas.library.CanvasBoardSessions
 import com.letta.mobile.data.canvas.workspace.SharedNotebooks
@@ -49,6 +50,7 @@ class MainActivityDependenciesTest {
         lazyCanvasViewers = canvasViewers,
         lazySubagentRepository = subagentRepository,
         lazySharedNotebooks = sharedNotebooks,
+        executionPickers = ExecutionPickerSource(kotlinx.coroutines.flow.flowOf(null)),
     )
 
     @Test

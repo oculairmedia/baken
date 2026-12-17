@@ -46,6 +46,9 @@ enum class ExecutionBlock(val text: String) {
     /** Placement names no holder, so there is nobody to start a move from. */
     NO_HOLDER("No device holds this agent yet"),
 
+    /** The core could not say where the agent lives (a store or log error), so nothing is known about its holder. */
+    PLACEMENT_UNKNOWN("Can't tell where this agent runs right now. Try again"),
+
     /**
      * No seam runs one turn on a node that does not hold the agent: the placement gate refuses an `input`
      * with `not_holder`, and the turn engine retries only against the client that refused it.
@@ -107,6 +110,8 @@ data class ExecutionTarget(
  * @property moving whether placement reads `moving`: every action waits for the host's answer.
  * @property targets this device and the constellation's nodes, the current executor first.
  * @property failure why the last action did not start, or null.
+ * @property placementUnknown true when the core could not answer where the agent lives: no holder is shown and no move
+ *   is offered until a read succeeds, which is not the same as the core keeping no placement.
  */
 data class ExecutionPickerState(
     val agent: AgentId,
@@ -114,6 +119,7 @@ data class ExecutionPickerState(
     val moving: Boolean,
     val targets: List<ExecutionTarget>,
     val failure: ExecutionBlock?,
+    val placementUnknown: Boolean = false,
 ) {
     /** The target for [node], or null when it is not listed. */
     fun target(node: CoreNodeId): ExecutionTarget? = targets.firstOrNull { it.node == node }

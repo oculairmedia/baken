@@ -15,6 +15,10 @@ open class SideViewPlacement(val slot: ModuleSlot) {
     /** True when [config] already shows the view in the main or side lane. */
     fun shown(config: ShellLayoutConfig): Boolean = lanesHolding(config).isNotEmpty()
 
+    /** What the toggle reads: in a [compact] window the view the person sees, else the view the layout holds. */
+    fun shownFor(config: ShellLayoutConfig, compact: Boolean): Boolean =
+        if (compact) visibleOverCompactPage(config) else shown(config)
+
     /**
      * True when a compact window draws the view over the page: [config] shows it in either lane, and the compact main
      * lane (room for one module, the page first) does not draw it itself. The menu's shown state and a phone's view
@@ -22,13 +26,24 @@ open class SideViewPlacement(val slot: ModuleSlot) {
      */
     fun overCompactPage(config: ShellLayoutConfig): Boolean = shown(config) && slot !in config.mainLane(room = 1)
 
-    /** [config] with the view shown or hidden, or why it cannot be (a full side lane). */
-    fun toggled(config: ShellLayoutConfig): ShellLayoutEditResult {
+    /**
+     * Whether a compact window draws this view now: of the side views a layout holds, a compact window draws only the
+     * first ([overCompactPageView]), so another may cover this one while the layout still holds it.
+     */
+    fun visibleOverCompactPage(config: ShellLayoutConfig): Boolean = config.overCompactPageView() == slot
+
+    /**
+     * [config] with the view shown or hidden, or why it cannot be (a full side lane). In a [compact] window a view the
+     * layout holds but another covers is brought to the front rather than hidden, so the toggle does what its label
+     * says: it hides only what the person sees.
+     */
+    fun toggled(config: ShellLayoutConfig, compact: Boolean = false): ShellLayoutEditResult {
         val holding = lanesHolding(config)
-        val ops = if (holding.isEmpty()) {
-            listOf(ShellLayoutOp.Add(ShellLanes.SIDE, slot, index = 0))
-        } else {
-            holding.map { lane -> ShellLayoutOp.Remove(lane, slot) }
+        val covered = compact && holding.isNotEmpty() && !visibleOverCompactPage(config)
+        val ops = when {
+            holding.isEmpty() -> listOf(ShellLayoutOp.Add(ShellLanes.SIDE, slot, index = 0))
+            covered -> holding.map { lane -> ShellLayoutOp.Remove(lane, slot) } + ShellLayoutOp.Add(ShellLanes.SIDE, slot, index = 0)
+            else -> holding.map { lane -> ShellLayoutOp.Remove(lane, slot) }
         }
         return ShellLayoutEdits.apply(config, ops)
     }

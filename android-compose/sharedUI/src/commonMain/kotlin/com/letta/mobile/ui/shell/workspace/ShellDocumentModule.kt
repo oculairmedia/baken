@@ -116,9 +116,9 @@ fun ProvideShellSharedNotes(notebooks: SharedNotebooks?, content: @Composable ()
  * toggle the layout rules refuse tells the person why, in the window's notice line.
  */
 @Composable
-internal fun rememberSharedNotesToggle(browser: SharedNoteBrowser?, store: ShellLayoutConfigStore?): SharedNotesToggle? {
+internal fun rememberSharedNotesToggle(browser: SharedNoteBrowser?, store: ShellLayoutConfigStore?, compact: Boolean): SharedNotesToggle? {
     val tell = rememberSharedNotesRefusalNotice()
-    val toggle = rememberSideViewToggle(store, SharedNotesPlacement, tell)
+    val toggle = rememberSideViewToggle(store, SharedNotesPlacement, compact, tell)
     return remember(browser, toggle) { if (browser == null || toggle == null) null else SharedNotesToggle(toggle.shown, toggle.toggle) }
 }
 

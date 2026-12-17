@@ -24,9 +24,9 @@ internal enum class SideViewRefusal {
 }
 
 /** Shows or hides [placement]'s view in [store]'s layout; why not when the edit is refused or stale, else null. */
-internal fun toggleSideView(store: ShellLayoutConfigStore, placement: SideViewPlacement): SideViewRefusal? {
+internal fun toggleSideView(store: ShellLayoutConfigStore, placement: SideViewPlacement, compact: Boolean = false): SideViewRefusal? {
     val before = store.config.value
-    return when (val result = placement.toggled(before)) {
+    return when (val result = placement.toggled(before, compact)) {
         is ShellLayoutEditResult.Applied -> SideViewRefusal.NOT_APPLIED.takeIf { store.commit(result.after, expected = before) == null }
         is ShellLayoutEditResult.Rejected -> refusal(result)
     }
@@ -58,17 +58,19 @@ internal fun sideLaneSlots(): Int = ShellLayoutCatalog.lane(ShellLanes.SIDE)?.ma
 /**
  * The person's toggle of [placement]'s view over this workspace's own layout [store]; null while there is no store. The
  * person's own toggle is kept in the layout history but raises no "layout changed" notice. A toggle the layout rules
- * refuse tells the person why through [tell].
+ * refuse tells the person why through [tell]. In a [compact] window the toggle reads and acts on the view the person
+ * sees, not one another side view covers.
  */
 @Composable
 internal fun rememberSideViewToggle(
     store: ShellLayoutConfigStore?,
     placement: SideViewPlacement,
+    compact: Boolean,
     tell: (SideViewRefusal) -> Unit,
 ): SideViewToggle? {
     val layout = store?.config?.collectAsState()?.value
-    return remember(store, layout, placement, tell) {
-        val shown = layout?.let(placement::shown) == true
-        store?.let { SideViewToggle(shown) { toggleSideView(it, placement)?.let(tell) } }
+    return remember(store, layout, placement, compact, tell) {
+        val shown = layout?.let { placement.shownFor(it, compact) } == true
+        store?.let { SideViewToggle(shown) { toggleSideView(it, placement, compact)?.let(tell) } }
     }
 }

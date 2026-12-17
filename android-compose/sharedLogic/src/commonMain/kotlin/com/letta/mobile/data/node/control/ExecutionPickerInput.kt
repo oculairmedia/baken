@@ -16,6 +16,8 @@ import com.letta.mobile.data.node.placement.AgentPlacement
  * @property probes the teleport probe answer of each member as the holder saw it; a member missing here has no
  *   confirmed authenticated session, so it reads as not reachable unless the roster says the core is in contact with it now.
  * @property canMove whether the host bound a way to start a move from this device.
+ * @property placementUnknown whether the core could not answer where the agent lives; [placement] is then meaningless
+ *   and no move is offered. A core that keeps no placement is [placement] null with this false.
  * @property canRunNextTurn whether the host bound a way to run one turn on a node that does not hold the agent.
  *   No such seam exists yet (see [ExecutionBlock.TURN_ROUTING_MISSING]), so hosts pass false.
  */
@@ -26,6 +28,7 @@ data class ExecutionPickerInput(
     val probes: Map<CoreNodeId, ExecutionProbe> = emptyMap(),
     val canMove: Boolean = false,
     val canRunNextTurn: Boolean = false,
+    val placementUnknown: Boolean = false,
 )
 
 /**
@@ -35,7 +38,10 @@ data class ExecutionPickerInput(
 fun ExecutionPickerInput.toState(failure: ExecutionBlock? = null): ExecutionPickerState {
     val roster = roster ?: return ExecutionPickerState(agent, loading = true, moving = false, targets = emptyList(), failure = failure)
     val evaluation = Evaluation(this, roster)
-    return ExecutionPickerState(agent, loading = false, moving = evaluation.moving, targets = evaluation.targets(), failure = failure)
+    return ExecutionPickerState(
+        agent, loading = false, moving = evaluation.moving, targets = evaluation.targets(), failure = failure,
+        placementUnknown = placementUnknown,
+    )
 }
 
 private const val ACTIVE = "active"
@@ -54,7 +60,7 @@ private val ORDER = compareBy<ExecutionTarget>(
 )
 
 private class Evaluation(private val input: ExecutionPickerInput, private val roster: ConstellationRoster) {
-    private val placement = input.placement
+    private val placement = input.placement.takeUnless { input.placementUnknown }
     val moving: Boolean = placement?.state == MOVING
 
     /** The node that holds the agent now. While a move is running the holder is not certain, so there is none. */
@@ -76,7 +82,9 @@ private class Evaluation(private val input: ExecutionPickerInput, private val ro
         val self = member.id == roster.self
         val unavailable = unavailable(member, self)
         val holds = member.id.hex == holder
-        val move = listOfNotNull(unavailable, inFlight(), alreadyHere(holds), noHolder(), moveUnbound(), moveUnsupported(member, self))
+        val move = listOfNotNull(
+            unavailable, inFlight(), alreadyHere(holds), placementUnknown(), noHolder(), moveUnbound(), moveUnsupported(member, self),
+        )
         val run = listOfNotNull(unavailable, inFlight(), alreadyHere(holds), turnRoutingMissing())
         return ExecutionTarget(
             node = member.id,
@@ -109,7 +117,9 @@ private class Evaluation(private val input: ExecutionPickerInput, private val ro
 
     private fun alreadyHere(holds: Boolean): ExecutionBlock? = ExecutionBlock.ALREADY_RUNS_HERE.takeIf { holds }
 
-    private fun noHolder(): ExecutionBlock? = ExecutionBlock.NO_HOLDER.takeIf { holder == null }
+    private fun placementUnknown(): ExecutionBlock? = ExecutionBlock.PLACEMENT_UNKNOWN.takeIf { input.placementUnknown }
+
+    private fun noHolder(): ExecutionBlock? = ExecutionBlock.NO_HOLDER.takeIf { holder == null && !input.placementUnknown }
 
     private fun moveUnbound(): ExecutionBlock? = ExecutionBlock.MOVE_NOT_BOUND.takeIf { !input.canMove }
 

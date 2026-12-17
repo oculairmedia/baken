@@ -2,10 +2,12 @@ package com.letta.mobile.ui.shell.execution
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +38,7 @@ import com.letta.mobile.ui.components.foundation.LettaBusyBar
 import com.letta.mobile.ui.components.foundation.LettaInlineNotice
 import com.letta.mobile.ui.components.foundation.LettaNestedCard
 import com.letta.mobile.ui.components.foundation.LettaNotice
+import com.letta.mobile.ui.components.foundation.LettaNoticeAction
 import com.letta.mobile.ui.components.foundation.LettaStatusLabel
 import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.shell.modules.UnavailableModule
@@ -50,6 +53,7 @@ internal object ExecutionPickerTags {
     const val MODULE = "shell-execution-module"
     const val LOADING = "shell-execution-loading"
     const val CLOSE = "shell-execution-close"
+    const val RETRY = "shell-execution-retry"
     const val NOTICE = "shell-execution-notice"
     const val TARGET_PREFIX = "shell-execution-target-"
     const val STATUS_PREFIX = "shell-execution-status-"
@@ -75,23 +79,35 @@ val LocalShellExecution = staticCompositionLocalOf<ExecutionPicker?> { null }
 @Composable
 internal fun ShellExecutionModule(modifier: Modifier) {
     val picker = LocalShellExecution.current
+    // Over a phone's page the module has no menu beside it, so it carries its own way back, picker or not.
+    val close = LocalExecutionToggle.current?.takeIf { it.shown }?.toggle
     if (picker == null) {
-        UnavailableModule(modifier)
+        Box(modifier) {
+            UnavailableModule(Modifier.fillMaxSize())
+            close?.let { CloseButton(it, Modifier.align(Alignment.TopEnd)) }
+        }
         return
     }
     val state by picker.state.collectAsState()
-    // Over a phone's page the module has no menu beside it, so it carries its own way back.
-    val close = LocalExecutionToggle.current?.takeIf { it.shown }?.toggle
-    ExecutionPickerContent(state, picker::choose, modifier, close)
+    ExecutionPickerContent(state, ExecutionPickerControls(picker::choose, picker::retryPlacement, close), modifier)
 }
 
-/** The picker's body for [state]; [onChoose] hands one action on one target to the host, [onClose] hides the view. */
+/**
+ * What the person can do in the module: [choose] one action on one target, [retry] a failed read of where the agent
+ * lives, and [close] the view (null where the host offers no way to hide it).
+ */
+internal class ExecutionPickerControls(
+    val choose: (CoreNodeId, ExecutionAction) -> Unit,
+    val retry: () -> Unit = {},
+    val close: (() -> Unit)? = null,
+)
+
+/** The picker's body for [state]. */
 @Composable
 internal fun ExecutionPickerContent(
     state: ExecutionPickerState,
-    onChoose: (CoreNodeId, ExecutionAction) -> Unit,
+    controls: ExecutionPickerControls,
     modifier: Modifier = Modifier,
-    onClose: (() -> Unit)? = null,
 ) {
     Column(
         modifier
@@ -101,9 +117,9 @@ internal fun ExecutionPickerContent(
             .testTag(ExecutionPickerTags.MODULE),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
     ) {
-        Header(onClose)
-        Notices(state)
-        state.targets.forEach { target -> TargetCard(target, onChoose) }
+        Header(controls.close)
+        Notices(state, controls.retry)
+        state.targets.forEach { target -> TargetCard(target, controls.choose) }
     }
 }
 
@@ -115,22 +131,30 @@ private fun Header(onClose: (() -> Unit)?) {
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
-        onClose?.let { close ->
-            IconButton(onClick = close, modifier = Modifier.testTag(ExecutionPickerTags.CLOSE)) {
-                Icon(LettaIcons.Close, contentDescription = stringResource(Res.string.shell_execution_close_view))
-            }
-        }
+        onClose?.let { close -> CloseButton(close) }
     }
 }
 
 @Composable
-private fun Notices(state: ExecutionPickerState) {
+private fun CloseButton(onClose: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onClose, modifier = modifier.testTag(ExecutionPickerTags.CLOSE)) {
+        Icon(LettaIcons.Close, contentDescription = stringResource(Res.string.shell_execution_close_view))
+    }
+}
+
+@Composable
+private fun Notices(state: ExecutionPickerState, onRetry: () -> Unit) {
     if (state.loading) {
         LettaBusyBar(Modifier.fillMaxWidth().testTag(ExecutionPickerTags.LOADING))
         return
     }
     if (state.moving) Notice(ExecutionCopy.MOVING, LettaPanelTone.Info)
     state.failure?.let { Notice(it.text, LettaPanelTone.Error) }
+    if (state.placementUnknown) {
+        val retry = LettaNoticeAction(ExecutionCopy.RETRY, onRetry, ExecutionPickerTags.RETRY)
+        val notice = LettaNotice(ExecutionBlock.PLACEMENT_UNKNOWN.text, LettaPanelTone.Warning, contentTag = ExecutionPickerTags.NOTICE)
+        LettaInlineNotice(notice, action = retry)
+    }
     if (state.targets.isEmpty()) Notice(ExecutionCopy.EMPTY, LettaPanelTone.Neutral)
 }
 
@@ -203,6 +227,7 @@ internal object ExecutionCopy {
     const val RUNS_HERE = "Running this agent"
     const val AVAILABLE = "Available"
     const val MOVING = "A move is in progress. The current device keeps the agent until the move is confirmed."
+    const val RETRY = "Try again"
     const val EMPTY = "No device in this constellation can run agents yet."
 
     /** A reason beside a disabled action; it names the action unless every action has the same [block]. */
