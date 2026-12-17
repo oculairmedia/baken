@@ -84423,6 +84423,7 @@ public final class com/letta/mobile/data/voice/host/v2/live/ClientEndReasonSeria
 }
 
 public final class com/letta/mobile/data/voice/host/v2/live/ItemPhase : java/lang/Enum {
+	public static final field ANSWER Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
 	public static final field CANCELLED Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
 	public static final field CHECKING Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase;
 	public static final field Companion Lcom/letta/mobile/data/voice/host/v2/live/ItemPhase$Companion;

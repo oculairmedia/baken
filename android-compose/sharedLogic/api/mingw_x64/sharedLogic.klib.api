@@ -4821,6 +4821,7 @@ final enum class com.letta.mobile.data.voice.host.v2.live/ClientEndReason : kotl
 }
 
 final enum class com.letta.mobile.data.voice.host.v2.live/ItemPhase : kotlin/Enum<com.letta.mobile.data.voice.host.v2.live/ItemPhase> { // com.letta.mobile.data.voice.host.v2.live/ItemPhase|null[0]
+    enum entry ANSWER // com.letta.mobile.data.voice.host.v2.live/ItemPhase.ANSWER|null[0]
     enum entry CANCELLED // com.letta.mobile.data.voice.host.v2.live/ItemPhase.CANCELLED|null[0]
     enum entry CHECKING // com.letta.mobile.data.voice.host.v2.live/ItemPhase.CHECKING|null[0]
     enum entry DROPPED // com.letta.mobile.data.voice.host.v2.live/ItemPhase.DROPPED|null[0]
