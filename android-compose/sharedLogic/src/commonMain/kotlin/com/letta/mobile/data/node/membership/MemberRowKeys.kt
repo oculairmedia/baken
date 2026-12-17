@@ -47,9 +47,14 @@ internal object MemberCopy {
     const val REVOKE_MESSAGE = "It is refused from its next connect and can never rejoin with this key. This can't be undone."
     const val REVOKE_CONFIRM = "Revoke"
     const val REVOKE_FAILED = "Couldn't revoke the device. Try again."
+    const val ONLINE = "Online"
+    const val SEEN_JUST_NOW = "Last seen just now"
+    const val NOT_SEEN = "Not seen since this device started"
+    const val SEPARATOR = " · "
 
     fun revoke(label: String) = "Revoke $label"
     fun revokeTitle(label: String) = "Revoke $label?"
     fun admitted(label: String) = "Admitted $label"
     fun revoked(label: String) = "Revoked $label"
+    fun lastSeen(age: String) = "Last seen $age ago"
 }

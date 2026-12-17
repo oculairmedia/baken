@@ -15,6 +15,10 @@ import com.letta.mobile.data.settings.SettingsStatus
 import com.letta.mobile.data.settings.SettingsTone
 import com.letta.mobile.qr.PortableQrEncoder
 import com.letta.mobile.qr.QrContentTooLongException
+import com.letta.mobile.util.time.TimeLabels
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,13 +32,16 @@ import kotlinx.coroutines.launch
 
 /**
  * The join flow as one Settings section, which the shell's members view mounts too: the roster
- * with revoke, this node's invite (its address line, the code to scan, its ids) and admitting a
- * device by the address or node id it shows. Only an admin is offered the invite, admit and revoke;
- * every change goes through [membership], and the roster follows the core's view.
+ * with each member's presence and revoke, this node's invite (its address line, the code to scan,
+ * its ids) and admitting a device by the address or node id it shows. Only an admin is offered the
+ * invite, admit and revoke; every change goes through [membership], and the roster follows the
+ * core's view. A last-seen age is read from [now] when the roster or the section changes; no timer
+ * refreshes it (presence-v1 PR-10).
  */
 class ConstellationMembersSection(
     private val membership: ConstellationMembership,
     private val scope: CoroutineScope,
+    private val now: () -> Instant = { Clock.System.now() },
 ) {
     private val flow = MutableStateFlow(JoinFlowState())
     private val state: JoinFlowState get() = flow.value
@@ -74,7 +81,7 @@ class ConstellationMembersSection(
             title = label,
             value = member.id.hex,
             tone = if (member.state == MemberState.ACTIVE) SettingsTone.Normal else SettingsTone.Warning,
-            supporting = describe(member),
+            supporting = describe(member, now()),
         )
         if (!roster.canRevoke(member)) return listOf(info)
         val revoke = SettingsRow.Link(
@@ -202,13 +209,23 @@ private fun qrOf(text: String): SettingsRow.Qr? = try {
     null
 }
 
-private fun describe(member: ConstellationMember): String = when (member.state) {
+private fun describe(member: ConstellationMember, now: Instant): String = when (member.state) {
     MemberState.REVOKED -> "Revoked"
     MemberState.ROTATED -> "Moved to a new key"
-    MemberState.ACTIVE -> when {
-        member.isAdmin -> "Admin"
-        "node.execute" in member.capabilities -> "Runs agents"
-        "store" in member.capabilities -> "Keeps a replica"
-        else -> "Read-only"
-    }
+    MemberState.ACTIVE -> roleOf(member) + Copy.SEPARATOR + presenceLabel(member.presence, now)
+}
+
+private fun roleOf(member: ConstellationMember): String = when {
+    member.isAdmin -> "Admin"
+    "node.execute" in member.capabilities -> "Runs agents"
+    "store" in member.capabilities -> "Keeps a replica"
+    else -> "Read-only"
+}
+
+/** What an active member's row says of [presence] at [now]; unknown is never offline (presence-v1 PR-9, PR-10). */
+internal fun presenceLabel(presence: MemberPresence, now: Instant): String = when (presence) {
+    MemberPresence.Online -> Copy.ONLINE
+    MemberPresence.Unknown -> Copy.NOT_SEEN
+    is MemberPresence.LastSeen ->
+        if (now - presence.at < 1.minutes) Copy.SEEN_JUST_NOW else Copy.lastSeen(TimeLabels.age(presence.at, now))
 }

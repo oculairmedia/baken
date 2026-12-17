@@ -10,6 +10,7 @@ import com.letta.mobile.core.ffi.CoreException
 import com.letta.mobile.core.ffi.MemberPreset
 import com.letta.mobile.core.ffi.MemberStatus
 import com.letta.mobile.core.ffi.MembershipView
+import com.letta.mobile.core.ffi.PeerPresence
 import com.letta.mobile.core.ffi.RevokeRequest
 import com.letta.mobile.core.ffi.SignedMembershipOp
 import com.letta.mobile.core.ffi.nodeIdOfSecretKey
@@ -17,14 +18,16 @@ import com.letta.mobile.core.ffi.signAddMemberOp
 import com.letta.mobile.core.ffi.signRevoke
 import com.letta.mobile.data.controller.node.iroh.IrohSecretKeyStore
 import java.io.IOException
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 
 /**
- * [ConstellationMembership] over a running core [node]: the roster is the core's membership view,
- * the invite is the node's own address, and admit and revoke sign their op with the node's key from
+ * [ConstellationMembership] over a running core [node]: the roster is the core's membership view
+ * with each member's presence from the core's presence view (two streams, whatever the roster's
+ * size; presence-v1 PR-8), the invite is the node's own address, and admit and revoke sign their op with the node's key from
  * [keys] (which must be the key the node runs with) over the node's current heads, then hand it to
  * the node. The core evaluates each op; one it does not apply (this node is no admin, the last
  * admin's revoke) changes nothing, and the call fails `CoreException.Refused`.
@@ -36,7 +39,7 @@ class CoreConstellationMembership(
 ) : ConstellationMembership {
     override val roster: Flow<ConstellationRoster> = flow {
         val self = CoreNodeId(node.address().nodeId)
-        emitAll(node.membershipViews().map { it.toRoster(self) })
+        emitAll(combine(node.membershipViews(), node.presenceViews()) { view, peers -> view.toRoster(self, peers) })
     }
 
     override suspend fun invite(): Result<ConstellationInvite> = attempt {
@@ -108,14 +111,36 @@ class CoreConstellationMembership(
     }
 }
 
-/** The core's view as the join flow's roster, with [self] as this node. */
-internal fun MembershipView.toRoster(self: CoreNodeId): ConstellationRoster = ConstellationRoster(
-    constellation = constellation,
-    self = self,
-    members = members.map { member ->
-        ConstellationMember(CoreNodeId(member.nodeId), member.name, member.status.toState(), member.capabilities.toSet())
-    },
-)
+/** The core's view as the join flow's roster, with [self] as this node and each member's presence from [peers]. */
+internal fun MembershipView.toRoster(self: CoreNodeId, peers: List<PeerPresence> = emptyList()): ConstellationRoster {
+    val seen = peers.associateBy { it.nodeId }
+    return ConstellationRoster(
+        constellation = constellation,
+        self = self,
+        members = members.map { member ->
+            val id = CoreNodeId(member.nodeId)
+            val state = member.status.toState()
+            // PR-9: only an active member has a presence; this node is always in contact with itself.
+            val presence = when {
+                state != MemberState.ACTIVE -> MemberPresence.Unknown
+                id == self -> MemberPresence.Online
+                else -> seen[member.nodeId].toPresence()
+            }
+            ConstellationMember(id, member.name, state, member.capabilities.toSet(), presence)
+        },
+    )
+}
+
+/** presence-v1 PR-8: online, offline since a time, or nothing known. */
+private fun PeerPresence?.toPresence(): MemberPresence {
+    val lastSeen = this?.lastSeenMs
+    return when {
+        this == null -> MemberPresence.Unknown
+        online -> MemberPresence.Online
+        lastSeen != null -> MemberPresence.LastSeen(Instant.fromEpochMilliseconds(lastSeen.toLong()))
+        else -> MemberPresence.Unknown
+    }
+}
 
 /** Fails `Refused` unless [node] has [status]: the core evaluated the op and did not apply it. */
 private fun MembershipView.requireStatus(node: CoreNodeId, status: MemberStatus) {

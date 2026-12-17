@@ -72,6 +72,7 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
 | `async create_agent(agent_id)` | `suspend createAgent` | `Node::create_agent`: genesis with this node as holder, export, runtime start, first checkpoint. The agent's actor decides: `Refused` when the log already exists (held, moving, or another node's); when an earlier create here wrote the genesis but the runtime did not start (`RuntimeHost`), creating again finishes it |
 | `async move_agent(agent_id, target) -> u64` | `suspend moveAgent` | `AgentHandle::move_to_epoch` with a 30 s quiesce timeout; returns the number of the epoch this transfer opened, `MoveAborted` when the move aborted before the seal. After the seal it can stay pending (F-17) |
 | `subscribe_membership(listener)` | `callbackFlow` | current view at once, then one per change |
+| `presence()`, `subscribe_presence(listener)` | `presenceViews()` (`callbackFlow`, conflated) | which peers the node runs a log session with and when each last came or went ([presence-v1](../presence/presence-v1.md)): current view at once, then one per transition |
 | `subscribe_catalog_events(listener)` | `callbackFlow` | `Violation`, `LinkClosed`, `Lagged` |
 | `subscribe_node_events(listener)` | `callbackFlow` | `Stopping`, `ForegroundChanged`, `NetworkChanged` |
 | `InProcessNetwork::new()` | constructor | nodes in one process sharing a network (tests, multi-node processes) |

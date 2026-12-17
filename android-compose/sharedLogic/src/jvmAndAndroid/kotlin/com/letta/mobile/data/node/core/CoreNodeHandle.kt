@@ -5,6 +5,7 @@ import com.letta.mobile.core.ffi.CatalogEvent
 import com.letta.mobile.core.ffi.MembershipView
 import com.letta.mobile.core.ffi.NodeEvent
 import com.letta.mobile.core.ffi.NodeInfo
+import com.letta.mobile.core.ffi.PeerPresence
 import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.core.ffi.SignedMembershipOp
@@ -72,6 +73,12 @@ interface CoreNodeMembershipControl {
 
     /** The membership view now, then one per change; conflated, so a slow collector sees the latest. */
     fun membershipViews(): Flow<MembershipView>
+
+    /**
+     * The peers this node runs a log session with or had one with since it started (presence-v1):
+     * the view now, then one per peer coming online or going offline; conflated like [membershipViews].
+     */
+    fun presenceViews(): Flow<List<PeerPresence>>
 }
 
 /** The agent side of a [CoreNodeHandle]: where an agent lives, creating one, moving one. */

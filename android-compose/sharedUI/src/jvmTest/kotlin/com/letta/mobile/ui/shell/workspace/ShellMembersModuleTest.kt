@@ -2,6 +2,7 @@
 
 package com.letta.mobile.ui.shell.workspace
 
+import com.letta.mobile.data.node.membership.MemberPresence
 import com.letta.mobile.data.node.membership.MemberRole
 import com.letta.mobile.data.node.membership.MemberRowKeys as Keys
 import com.letta.mobile.data.node.membership.MemberState
@@ -73,6 +74,8 @@ import kotlin.test.assertTrue
 private val Admin = CoreNodeId("a".repeat(64))
 private val Laptop = CoreNodeId("b".repeat(64))
 private val Joiner = CoreNodeId("c".repeat(64))
+private val Kiosk = CoreNodeId("d".repeat(64))
+private val Now = kotlin.time.Instant.fromEpochMilliseconds(1_800_000_000_000)
 private const val Page = "members-module-page"
 private const val TimeoutMillis = 10_000L
 private val WindowHeight = 1000.dp
@@ -90,7 +93,7 @@ private val MembersSlot = ModuleSlot(ShellViews.MEMBERS)
 class ShellMembersModuleTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val core = RosterCore()
-    private val section = ConstellationMembersSection(core, scope)
+    private val section = ConstellationMembersSection(core, scope) { Now }
 
     @AfterTest
     fun tearDown() = scope.cancel()
@@ -180,6 +183,18 @@ class ShellMembersModuleTest {
         assertEquals(listOf(Joiner), core.revoked)
         val joinerRow = hasAnyAncestor(row(Keys.MEMBER + Joiner.hex))
         onNode(hasText("Revoked") and joinerRow, useUnmergedTree = true).assertExists()
+    }
+
+    /** presence-v1 PR-10: each member row in the module reads its presence after its role. */
+    @Test
+    fun eachMemberRowShowsItsPresence() = module(1200.dp, section.model) {
+        mapOf(
+            Admin to "Admin · Online",
+            Laptop to "Runs agents · Last seen 2h ago",
+            Kiosk to "Read-only · Not seen since this device started",
+        ).forEach { (id, text) ->
+            onNode(hasText(text) and hasAnyAncestor(row(Keys.MEMBER + id.hex)), useUnmergedTree = true).assertExists()
+        }
     }
 
     @Test
@@ -282,8 +297,15 @@ class ShellMembersModuleTest {
                 "c0ffee",
                 Admin,
                 listOf(
-                    ConstellationMember(Admin, "studio", MemberState.ACTIVE, setOf("admin.full")),
-                    ConstellationMember(Laptop, "laptop", MemberState.ACTIVE, setOf("store", "node.execute")),
+                    ConstellationMember(Admin, "studio", MemberState.ACTIVE, setOf("admin.full"), MemberPresence.Online),
+                    ConstellationMember(
+                        Laptop,
+                        "laptop",
+                        MemberState.ACTIVE,
+                        setOf("store", "node.execute"),
+                        MemberPresence.LastSeen(Now - kotlin.time.Duration.parse("2h")),
+                    ),
+                    ConstellationMember(Kiosk, "kiosk", MemberState.ACTIVE, setOf("ui")),
                 ),
             ),
         )

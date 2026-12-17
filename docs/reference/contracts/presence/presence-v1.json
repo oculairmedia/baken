@@ -1,0 +1,268 @@
+{
+  "contract": "presence/presence-v1.md",
+  "version": 1,
+  "notes": "Node ids are the aliases' lowercase hex. tracker: each step is one log session opening or closing with peer at at_ms (wall ms); publishes says whether the step changes the view (PR-5), view is the whole view after it, ordered by id (PR-6). roster: self, now_ms, the membership states and the presence view a node holds; expect is each member's MemberPresence (PR-8, PR-9) and label the text the members section shows for it after the role (PR-10), null when the member is not active and shows no presence.",
+  "ids": {
+    "A": "0101010101010101010101010101010101010101010101010101010101010101",
+    "B": "0202020202020202020202020202020202020202020202020202020202020202",
+    "C": "0303030303030303030303030303030303030303030303030303030303030303",
+    "D": "0404040404040404040404040404040404040404040404040404040404040404",
+    "E": "0505050505050505050505050505050505050505050505050505050505050505"
+  },
+  "tracker": [
+    {
+      "name": "a first session brings a peer online at the time it opened",
+      "steps": [
+        {
+          "peer": "A",
+          "event": "open",
+          "at_ms": 1000,
+          "publishes": true,
+          "view": [
+            {
+              "peer": "A",
+              "online": true,
+              "last_seen_ms": 1000
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a second session changes nothing; the peer goes offline when the last one ends",
+      "steps": [
+        {
+          "peer": "A",
+          "event": "open",
+          "at_ms": 1000,
+          "publishes": true,
+          "view": [
+            {
+              "peer": "A",
+              "online": true,
+              "last_seen_ms": 1000
+            }
+          ]
+        },
+        {
+          "peer": "A",
+          "event": "open",
+          "at_ms": 1500,
+          "publishes": false,
+          "view": [
+            {
+              "peer": "A",
+              "online": true,
+              "last_seen_ms": 1000
+            }
+          ]
+        },
+        {
+          "peer": "A",
+          "event": "close",
+          "at_ms": 2000,
+          "publishes": false,
+          "view": [
+            {
+              "peer": "A",
+              "online": true,
+              "last_seen_ms": 1000
+            }
+          ]
+        },
+        {
+          "peer": "A",
+          "event": "close",
+          "at_ms": 3000,
+          "publishes": true,
+          "view": [
+            {
+              "peer": "A",
+              "online": false,
+              "last_seen_ms": 3000
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a peer that reconnects is online again from the new session",
+      "steps": [
+        {
+          "peer": "A",
+          "event": "open",
+          "at_ms": 1000,
+          "publishes": true,
+          "view": [
+            {
+              "peer": "A",
+              "online": true,
+              "last_seen_ms": 1000
+            }
+          ]
+        },
+        {
+          "peer": "A",
+          "event": "close",
+          "at_ms": 2000,
+          "publishes": true,
+          "view": [
+            {
+              "peer": "A",
+              "online": false,
+              "last_seen_ms": 2000
+            }
+          ]
+        },
+        {
+          "peer": "A",
+          "event": "open",
+          "at_ms": 5000,
+          "publishes": true,
+          "view": [
+            {
+              "peer": "A",
+              "online": true,
+              "last_seen_ms": 5000
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "peers are tracked independently and listed by id",
+      "steps": [
+        {
+          "peer": "B",
+          "event": "open",
+          "at_ms": 10,
+          "publishes": true,
+          "view": [
+            {
+              "peer": "B",
+              "online": true,
+              "last_seen_ms": 10
+            }
+          ]
+        },
+        {
+          "peer": "A",
+          "event": "open",
+          "at_ms": 20,
+          "publishes": true,
+          "view": [
+            {
+              "peer": "A",
+              "online": true,
+              "last_seen_ms": 20
+            },
+            {
+              "peer": "B",
+              "online": true,
+              "last_seen_ms": 10
+            }
+          ]
+        },
+        {
+          "peer": "B",
+          "event": "close",
+          "at_ms": 30,
+          "publishes": true,
+          "view": [
+            {
+              "peer": "A",
+              "online": true,
+              "last_seen_ms": 20
+            },
+            {
+              "peer": "B",
+              "online": false,
+              "last_seen_ms": 30
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "roster": [
+    {
+      "name": "online, last seen and unknown",
+      "self": "A",
+      "now_ms": 1800000,
+      "members": {
+        "A": "active",
+        "B": "active",
+        "C": "active",
+        "D": "active",
+        "E": "revoked"
+      },
+      "presence": [
+        {
+          "peer": "B",
+          "online": true,
+          "last_seen_ms": 1000
+        },
+        {
+          "peer": "C",
+          "online": false,
+          "last_seen_ms": 1500000
+        },
+        {
+          "peer": "E",
+          "online": true,
+          "last_seen_ms": 1700000
+        }
+      ],
+      "expect": {
+        "A": {
+          "kind": "online",
+          "label": "Online"
+        },
+        "B": {
+          "kind": "online",
+          "label": "Online"
+        },
+        "C": {
+          "kind": "last_seen",
+          "at_ms": 1500000,
+          "label": "Last seen 5m ago"
+        },
+        "D": {
+          "kind": "unknown",
+          "label": "Not seen since this device started"
+        },
+        "E": {
+          "kind": "unknown",
+          "label": null
+        }
+      }
+    },
+    {
+      "name": "a peer that left under a minute ago was seen just now",
+      "self": "A",
+      "now_ms": 100000,
+      "members": {
+        "A": "active",
+        "B": "active"
+      },
+      "presence": [
+        {
+          "peer": "B",
+          "online": false,
+          "last_seen_ms": 70000
+        }
+      ],
+      "expect": {
+        "A": {
+          "kind": "online",
+          "label": "Online"
+        },
+        "B": {
+          "kind": "last_seen",
+          "at_ms": 70000,
+          "label": "Last seen just now"
+        }
+      }
+    }
+  ]
+}
