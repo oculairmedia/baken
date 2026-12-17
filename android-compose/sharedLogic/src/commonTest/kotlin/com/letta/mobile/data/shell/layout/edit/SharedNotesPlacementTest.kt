@@ -121,6 +121,37 @@ class ExecutionPlacementTest {
         assertEquals(ExecutionPlacement.slot, hidden.overCompactPageView())
     }
 
+    private fun held(inMain: ModuleSlot) = ShellLayoutConfig.Default.copy(
+        lanes = ShellLayoutConfig.Default.lanes + (ShellLanes.MAIN to listOf(page, inMain)),
+    )
+
+    @Test
+    fun executionShownWhileNotesIsHeldInTheMainLaneIsTheViewAPhoneDrawsAndShowingItAgainHidesIt() {
+        val config = held(inMain = SharedNotesPlacement.SLOT)
+        assertEquals(SharedNotesPlacement.SLOT, config.overCompactPageView(), "before: the held notes view is drawn")
+
+        val shown = assertIs<ShellLayoutEditResult.Applied>(ExecutionPlacement.toggled(config, compact = true)).after
+        assertEquals(ExecutionPlacement.slot, shown.overCompactPageView(), "the view shown last wins over one held in main")
+        assertTrue(ExecutionPlacement.shownFor(shown, compact = true) && !SharedNotesPlacement.shownFor(shown, compact = true))
+        assertEquals(listOf(page, SharedNotesPlacement.SLOT), shown.mainLane(), "the page and the other held view are kept")
+
+        val hidden = assertIs<ShellLayoutEditResult.Applied>(ExecutionPlacement.toggled(shown, compact = true)).after
+        assertFalse(ExecutionPlacement.shown(hidden))
+        assertEquals(SharedNotesPlacement.SLOT, hidden.overCompactPageView(), "the held notes view is drawn again")
+    }
+
+    @Test
+    fun notesShownWhileExecutionIsHeldInTheMainLaneIsTheViewAPhoneDraws() {
+        val config = held(inMain = ExecutionPlacement.slot)
+        assertEquals(ExecutionPlacement.slot, config.overCompactPageView())
+
+        val shown = assertIs<ShellLayoutEditResult.Applied>(SharedNotesPlacement.toggled(config, compact = true)).after
+        assertEquals(SharedNotesPlacement.SLOT, shown.overCompactPageView())
+        assertTrue(SharedNotesPlacement.shownFor(shown, compact = true) && !ExecutionPlacement.shownFor(shown, compact = true))
+        assertEquals(listOf(page, ExecutionPlacement.slot), shown.mainLane())
+        assertTrue(ExecutionPlacement.shown(shown), "the covered view is still held")
+    }
+
     @Test
     fun aPhoneDrawsTheFirstSideViewOverThePageWhateverIsShown() {
         val notes = assertIs<ShellLayoutEditResult.Applied>(SharedNotesPlacement.toggled(ShellLayoutConfig.Default)).after

@@ -64,10 +64,12 @@ object SharedNotesPlacement : SideViewPlacement(ModuleSlot(ShellViews.DOCUMENT))
 object ExecutionPlacement : SideViewPlacement(ModuleSlot(ShellViews.EXECUTION))
 
 /**
- * The views a compact window draws over the page when a layout holds them: the first in lane order (main, then side;
- * a view the person showed last is first in the side lane), so two of them never fight for the one overlay.
+ * The view a compact window draws over the page when a layout holds several: the one the person showed last. Showing
+ * a view puts it first in the side lane ([SideViewPlacement.toggled]), so the side lane is read before the main lane
+ * (where an agent may have placed a view); within a lane the first wins. One order for Show and for the selector means
+ * a Show always brings its view to the front, and a view another covers is still held, not lost.
  */
 fun ShellLayoutConfig.overCompactPageView(): ModuleSlot? {
     val shownOver = listOf(SharedNotesPlacement, ExecutionPlacement).filter { it.overCompactPage(this) }.map { it.slot }
-    return (mainLane() + sideLane()).firstOrNull { it in shownOver }
+    return (sideLane() + mainLane()).firstOrNull { it in shownOver }
 }
