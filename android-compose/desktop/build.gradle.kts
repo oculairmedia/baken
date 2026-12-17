@@ -1208,6 +1208,21 @@ tasks.withType(dev.nucleusframework.desktop.tasks.AbstractJarsFlattenTask::class
     }
 }
 
+/*
+ * letta-mobile-u4u8q: :desktop:packageUberJarForCurrentOS (the Nucleus plugin's Jar task that re-packs
+ * flattened.jar for the GraalVM native build) failed with "Archive contains more than 65535 entries.
+ * To build this archive, please enable the zip64 extension." once the merged runtime classpath
+ * crossed the classic zip entry limit (main was green at 19418f1887 and red from the kitchen-sink
+ * merge #3113 on: the merged jar was already close to the limit, and the jar holds every dependency's
+ * classes, so any growth tips it over). Gradle's Zip tasks default to zip64 off; the JDK's
+ * ZipFile/JarFile and GraalVM's native-image classpath reader both read zip64 archives, so
+ * enabling it on this one task is all that is needed. Matched by name so no other Jar task
+ * changes, and withType().configureEach so the lazily registered task is never realized early.
+ */
+tasks.withType(org.gradle.jvm.tasks.Jar::class.java).configureEach {
+    if (name == "packageUberJarForCurrentOS") isZip64 = true
+}
+
 tasks.configureEach {
     if (name == "checkRuntime" || name == "checkReleaseRuntime") dependsOn(extractDesktopJbr)
 }

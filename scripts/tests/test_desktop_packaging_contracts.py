@@ -48,6 +48,17 @@ class DesktopPackagingContractTests(LinuxPackageFixtures, unittest.TestCase):
             self.assertFalse(entry.fullmatch(name), name)
 
 
+    def test_uber_jar_task_enables_zip64(self):
+        # letta-mobile-u4u8q: the merged runtime classpath exceeds 65535 entries, so the Nucleus Jar task that
+        # re-packs flattened.jar fails with "Archive contains more than 65535 entries" unless zip64 is on.
+        build = (REPO / 'android-compose/desktop/build.gradle.kts').read_text()
+        block = build.split('tasks.withType(org.gradle.jvm.tasks.Jar::class.java).configureEach {', 1)[1].split('\n}\n', 1)[0]
+        self.assertIn('if (name == "packageUberJarForCurrentOS") isZip64 = true', block)
+        # Never realize tasks eagerly: the plugin registers the Jar lazily after this script body runs.
+        self.assertNotIn('tasks.named("packageUberJarForCurrentOS")', build)
+        self.assertNotIn('tasks.matching', build)
+
+
     def test_host_mapping_and_existing_windows_contract_are_retained(self):
         build = (REPO / 'android-compose/desktop/build.gradle.kts').read_text()
         for expected in ['if (isWindowsHost) "win-x64" else "linux-x64"',
