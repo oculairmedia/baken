@@ -41,6 +41,7 @@ import kotlinx.coroutines.delay
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import com.letta.mobile.ui.shell.pages.home.ProvidePlazaAnchorStorage
 
 /** The connection hero Home waits behind until the backend is there; [wordmark] is the product's on every client. */
 class ShellHomeConnection(
@@ -138,7 +139,7 @@ internal fun shellHomeBinding(
         // A window header that already names the page (the compact desktop title bar) leaves Home untitled.
         val options = host.home.options.withPromptBar().withGreeting()
             .let { if (LocalHostTitlesPage.current) it.copy(showTitle = false) else it }
-        shellHomePage(state, callbacks, options).Content(destination, modifier)
+        ProvidePlazaAnchorStorage(host.settings) { shellHomePage(state, callbacks, options).Content(destination, modifier) }
     }
 }
 
