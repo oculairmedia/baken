@@ -40,8 +40,8 @@ internal suspend fun <T : Any> IrohChannelTransport.whilePaired(
     agent: String,
     block: suspend (() -> Boolean, JsonObject, suspend () -> Boolean) -> T?,
 ): T? {
-    val borrow = PairedBorrow(this, states, handle, primary, identity)
-    if (!borrow.isCurrent() || !handle.matchesPrimary(primary)) return null
+    val borrowed = pairedBorrow(states, handle, primary, identity)
+    if (!borrowed() || !handle.matchesPrimary(primary)) return null
     return try {
         coroutineScope {
             val lease = coroutineContext.job
@@ -56,12 +56,12 @@ internal suspend fun <T : Any> IrohChannelTransport.whilePaired(
             }
             try {
                 lease.ensureActive()
-                fun valid() = lease.isActive && borrow.isCurrent()
+                fun valid() = lease.isActive && borrowed()
                 if (!valid()) return@coroutineScope null
                 val result = pairedPlacement(agent, handle::adminRpc) ?: return@coroutineScope null
                 suspend fun reaffirm(): Boolean =
                     valid() && pairedPlacement(agent, handle::adminRpc) == result && valid()
-                if (valid()) block(::valid, result, ::reaffirm).takeIf { borrow.isCurrent() } else null
+                if (valid()) block(::valid, result, ::reaffirm).takeIf { borrowed() } else null
             } finally {
                 closed.dispose()
                 replaced.cancel()
@@ -70,7 +70,7 @@ internal suspend fun <T : Any> IrohChannelTransport.whilePaired(
         }
     } catch (cancelled: CancellationException) {
         currentCoroutineContext().ensureActive()
-        if (borrow.isCurrent()) throw cancelled
+        if (borrowed()) throw cancelled
         null
     }
 }
@@ -79,20 +79,20 @@ internal suspend fun <T : Any> IrohChannelTransport.whilePaired(
  * Whether a borrow of [handle]'s paired endpoint still holds: the transport is open, [primary] is still the paired
  * identity, and [handle] is still the ready dial of the connection generation the borrow started on.
  */
-private class PairedBorrow(
-    private val transport: IrohChannelTransport,
-    private val states: StateFlow<IrohConnectionState>,
-    private val handle: IrohConnectionHandle,
-    private val primary: String,
-    private val identity: StateFlow<(() -> String?)?>,
-) {
-    private val generation = transport.frameCollectorConnectionGeneration
-
-    fun isCurrent(): Boolean = transport.transportJob.isActive && identity.value?.invoke() == primary &&
-        sameConnection() && handle.isConnectionAlive
-
-    private fun sameConnection(): Boolean = (states.value as? IrohConnectionState.Ready)?.handle === handle &&
-        transport.frameCollectorConnectionGeneration == generation && transport.hostNodeId == primary
+private fun IrohChannelTransport.pairedBorrow(
+    states: StateFlow<IrohConnectionState>,
+    handle: IrohConnectionHandle,
+    primary: String,
+    identity: StateFlow<(() -> String?)?>,
+): () -> Boolean {
+    val generation = frameCollectorConnectionGeneration
+    val sameConnection = {
+        (states.value as? IrohConnectionState.Ready)?.handle === handle &&
+            frameCollectorConnectionGeneration == generation && hostNodeId == primary
+    }
+    return {
+        transportJob.isActive && identity.value?.invoke() == primary && sameConnection() && handle.isConnectionAlive
+    }
 }
 
 private fun IrohConnectionHandle.matchesPrimary(primary: String): Boolean = try {
