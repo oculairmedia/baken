@@ -65,14 +65,19 @@ object GoodbyeIntent {
         val kinds = mutableSetOf<Kind>()
         var at = 0
         while (at < words.size) {
-            val hit = all.firstOrNull { (_, phrase) -> matches(words, at, phrase) }
-            at += when {
-                hit != null -> hit.second.size.also { kinds += hit.first }
-                words[at] in names -> 1
-                else -> return null
-            }
+            at += step(words, at, names, kinds) ?: return null
         }
         return kinds
+    }
+
+    /** How many words the phrase or name at [at] covers, recording its kind in [kinds]; null when it is neither. */
+    private fun step(words: List<String>, at: Int, names: Set<String>, kinds: MutableSet<Kind>): Int? {
+        val hit = all.firstOrNull { (_, phrase) -> matches(words, at, phrase) }
+        if (hit != null) {
+            kinds += hit.first
+            return hit.second.size
+        }
+        return if (words[at] in names) 1 else null
     }
 
     /** [isGoodbye] for a transcript value. */

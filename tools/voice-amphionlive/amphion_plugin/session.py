@@ -218,8 +218,22 @@ class Session:
             return
         self.farewelled.add(r.in_reply_to)
         g = self.goodbye
-        if g is not None and g["stage"] == "waiting" and g["item"] == r.in_reply_to and not self.ended:
+        if self._awaiting_farewell(g, r.in_reply_to):
             self._start_proposal(g)
+
+    def _awaiting_farewell(self, g: dict | None, item: str) -> bool:
+        """The goodbye ``g`` is still waiting for the reply to its own line ``item``, and the call is not over."""
+        waiting = g is not None and g["stage"] == "waiting"
+        return waiting and g["item"] == item and not self.ended
+
+    def _cancels_proposal(self, proposal_id: Any) -> bool:
+        """``proposal_id`` names the end this call has proposed and not yet carried out."""
+        g = self.goodbye
+        return g is not None and g["stage"] == "proposed" and proposal_id == g["id"]
+
+    def _reply_playing(self) -> bool:
+        """A reply is still open and the call has not ended."""
+        return self.reply is not None and not self.reply.closed and not self.ended
 
     async def _propose_and_end(self, g: dict) -> None:
         """end.proposed, then end the call with ``user_goodbye`` once ``goodbye_grace_ms`` pass without the user coming back."""
@@ -230,7 +244,7 @@ class Session:
                                guard=lambda: self.goodbye is g):
             return
         await asyncio.sleep(grace / 1000)
-        while self.reply is not None and not self.reply.closed and not self.ended:    # never cut a reply that is still playing
+        while self._reply_playing():    # never cut a reply that is still playing
             await asyncio.sleep(0.05)
         if self.goodbye is g and not self.ended:
             self.goodbye = None
@@ -683,8 +697,7 @@ class Session:
             "input.text": self._on_input_text,
         }
         if t == "end.cancel":
-            g = self.goodbye
-            if g is not None and g["stage"] == "proposed" and f.get("proposal_id") == g["id"]:
+            if self._cancels_proposal(f.get("proposal_id")):
                 self._cancel_goodbye()                 # a stale or unknown proposal id is ignored
         elif t == "playback.progress":
             self._on_playback_progress(f)

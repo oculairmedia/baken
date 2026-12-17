@@ -51,6 +51,15 @@ def is_goodbye(text: str, names=DEFAULT_NAMES) -> bool:
     words = _words(text or "")
     if not words or len(words) > MAX_WORDS:
         return False
+    seen = _kinds_of(words, names)
+    if seen is None:
+        return False
+    return "strong" in seen or ("weak" in seen and "thanks" in seen)
+
+
+def _kinds_of(words: list[str], names) -> set[str] | None:
+    """The phrase kinds ``words`` is made of (longest phrase first at each position, names allowed between), or None as soon
+    as a word is neither part of a known phrase nor a name."""
     seen: set[str] = set()
     at = 0
     while at < len(words):
@@ -61,5 +70,5 @@ def is_goodbye(text: str, names=DEFAULT_NAMES) -> bool:
         elif words[at] in names:
             at += 1
         else:
-            return False
-    return "strong" in seen or ("weak" in seen and "thanks" in seen)
+            return None
+    return seen
