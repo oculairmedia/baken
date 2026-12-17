@@ -147,12 +147,6 @@ internal class NearbyJoinQueue(
     private fun admissionDeadlineMs(request: Request): Long =
         minOf(request.expiresAtSec * MS_PER_SEC, nowMs() + JoinPolicy.PENDING_TTL_SEC * MS_PER_SEC)
 
-    private fun replayDeadlineMs(request: Request, admissionDeadlineMs: Long): Long =
-        maxOf(
-            admissionDeadlineMs,
-            (request.createdAtSec + JoinPolicy.QR_TTL_SEC + JoinPolicy.CLOCK_SKEW_SEC) * MS_PER_SEC,
-        )
-
     private fun reap() {
         val now = nowMs()
         entries.values.filter { it.deadlineMs <= now }.forEach(::remove)
@@ -192,5 +186,11 @@ internal class NearbyJoinQueue(
         private const val MS_PER_SEC = 1_000L
         private const val MAX_SECONDS = Long.MAX_VALUE / MS_PER_SEC
         private const val MAX_CREATION_SEC = MAX_SECONDS - JoinPolicy.QR_TTL_SEC - JoinPolicy.CLOCK_SKEW_SEC
+
+        private fun replayDeadlineMs(request: Request, admissionDeadlineMs: Long): Long =
+            maxOf(
+                admissionDeadlineMs,
+                (request.createdAtSec + JoinPolicy.QR_TTL_SEC + JoinPolicy.CLOCK_SKEW_SEC) * MS_PER_SEC,
+            )
     }
 }

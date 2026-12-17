@@ -255,7 +255,7 @@ class PairingFlow(
         attempt: Attempt?,
     ): PairingState {
         currentCoroutineContext().ensureActive()
-        val outcome = redeemSafely(invite)
+        val outcome = redeemer.redeemSafely(invite, deviceName, verifyTimeoutMs)
         currentCoroutineContext().ensureActive()
         if (_state.value !== mine) return _state.value
         return when (outcome) {
@@ -267,15 +267,6 @@ class PairingFlow(
     }
 
     private fun isExpired(invite: ScannedInvite) = nowMs() >= invite.expiresAtMs + CLOCK_SKEW_ALLOWANCE_MS
-
-    private suspend fun redeemSafely(invite: ScannedInvite): RedeemOutcome = try {
-        withTimeoutOrNull(verifyTimeoutMs) { redeemer.redeem(invite, deviceName) }
-            ?: RedeemOutcome.Failed(PairingError.HOST_UNREACHABLE)
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (_: Exception) {
-        RedeemOutcome.Failed(PairingError.HOST_UNREACHABLE)
-    }
 
     private suspend fun persist(
         outcome: RedeemOutcome.Paired,
@@ -336,6 +327,19 @@ class PairingFlow(
         /** Verifying gives up after this long and reports the host unreachable ( design: ~15 s). */
         const val VERIFY_TIMEOUT_MS = 15_000L
     }
+}
+
+/** Any failure other than cancellation, or no answer within [timeoutMs], means the host was unreachable. */
+private suspend fun PairingRedeemer.redeemSafely(
+    invite: ScannedInvite,
+    deviceName: String,
+    timeoutMs: Long,
+): RedeemOutcome = try {
+    withTimeoutOrNull(timeoutMs) { redeem(invite, deviceName) } ?: RedeemOutcome.Failed(PairingError.HOST_UNREACHABLE)
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    RedeemOutcome.Failed(PairingError.HOST_UNREACHABLE)
 }
 
 private fun InviteFormatError.toPairingError(): PairingError = when (this) {

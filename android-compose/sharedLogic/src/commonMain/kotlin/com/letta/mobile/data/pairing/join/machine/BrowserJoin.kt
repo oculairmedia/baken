@@ -114,11 +114,11 @@ class BrowserJoin(
 
     private suspend fun readDecision(channel: JoinChannel, owner: BrowserAdmissionListener?): BrowserJoinState.Admitted? {
         while (!isFinal()) {
-            val text = channel.receive() ?: break
-            val event = eventOf(channel.remote, text) ?: continue
-            val current = _state.value ?: break
-            val next = BrowserJoinMachine.next(current, event)
-            if (next === current) continue
+            val text = channel.receive() ?: return null
+            val event = eventOf(channel.remote, text)
+            val current = _state.value ?: return null
+            val next = event?.let { BrowserJoinMachine.next(current, it) }
+            if (next == null || next === current) continue
             if (next is BrowserJoinState.Waiting) owner?.begin(next)
             if (next is BrowserJoinState.Admitted) {
                 // Reserve the decision while persisting. The UI must not report success before storage.

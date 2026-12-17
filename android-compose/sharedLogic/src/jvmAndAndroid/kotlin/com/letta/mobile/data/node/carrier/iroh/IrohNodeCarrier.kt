@@ -79,15 +79,14 @@ class IrohNodeCarrier(
         throw unreachable("not an Iroh address", error)
     }
 
-    @Suppress("TooGenericExceptionCaught") // Native connection failures are untyped.
+    // Native connection failures are untyped.
     private suspend fun connect(remote: EndpointAddr): Connection {
-        val connection = try {
-            connectWithin(connectTimeout, ::abandon) { endpoint.connect(remote, alpn) }
-        } catch (error: Exception) {
-            // Cancellation propagates as it came; any other failure means the node is unreachable.
-            throw if (error is CancellationException) error else unreachable("connect failed", error)
-        }
-        return connection ?: throw unreachable("connect timed out", null)
+        val attempt = runCatching { connectWithin(connectTimeout, ::abandon) { endpoint.connect(remote, alpn) } }
+        val failure = attempt.exceptionOrNull()
+        // Cancellation and errors propagate as they came; any other failure means the node is unreachable.
+        if (failure is CancellationException || failure is Error) throw failure
+        return attempt.getOrNull()
+            ?: throw unreachable(if (failure == null) "connect timed out" else "connect failed", failure)
     }
 
     private fun unreachable(detail: String, cause: Throwable?): NodeCarrierException {
