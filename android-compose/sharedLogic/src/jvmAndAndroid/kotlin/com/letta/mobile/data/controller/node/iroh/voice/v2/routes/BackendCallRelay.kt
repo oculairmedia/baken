@@ -4,6 +4,7 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.GateTarget
 import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveDelegationGate
 import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveLineJudge
 import com.letta.mobile.data.controller.node.iroh.voice.v2.live.DelegationPhase
+import com.letta.mobile.data.controller.node.iroh.voice.v2.live.LiveFollowUps
 import com.letta.mobile.data.controller.node.iroh.voice.v2.live.LiveVoiceBridge
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallJournal
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
@@ -58,6 +59,8 @@ internal class BackendCallRelay(
     judge: LiveLineJudge? = null,
     /** What the call said, kept for the agent's conversation; only what the device was shown is kept. */
     private val journal: VoiceCallJournal? = null,
+    /** The agent's unprompted follow-ups, handed to the plugin while the call lasts (`host_followup`). */
+    private val followUps: LiveFollowUps? = null,
     /** The relay's clock in milliseconds since the call's stream attached, for the host-side stamps; 0 when the caller keeps none. */
     private val hostMs: () -> Long = { 0L },
 ) {
@@ -76,6 +79,8 @@ internal class BackendCallRelay(
 
     /** When each running delegation's row said `checking`, on the host clock. */
     private val delegationStarted = HashMap<ToolCallId, Long>()
+
+    init { followUps?.start(scope) }
 
     /** Sends the device's [raw] frame to the backend as a contract event, when it has one a device may send. */
     suspend fun fromDevice(raw: String) {
@@ -153,8 +158,11 @@ internal class BackendCallRelay(
     private fun originOf(id: ToolCallId): String =
         if (id.value.startsWith(LiveDelegationGate.HOST_PREFIX)) "host" else "model"
 
-    /** Stops delegated work: the call is over. */
-    fun cancel() = delegations.cancel()
+    /** Stops delegated work and follow-ups: the call is over. */
+    fun cancel() {
+        followUps?.stop()
+        delegations.cancel()
+    }
 
     private suspend fun delegate(event: BackendEvent) {
         // The `host_` prefix is the host's own (contract section 7): a plugin call id that uses it is not served.

@@ -9,6 +9,9 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveLineJudg
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.DeviceStand
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
+import com.letta.mobile.data.controller.node.iroh.voice.v2.live.LiveFollowUps
+import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
+import kotlinx.coroutines.flow.Flow
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.LiveMeta
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.NAME_CHARS
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.PERSONA_CHARS
@@ -94,6 +97,8 @@ internal class VoiceLiveAppServer(
     val lineDecision: VoiceDecisionModel? = null,
     /** Where an ended call's record is filed: the call's own conversation, so the agent remembers it as its own. */
     val journal: VoiceCallJournalWriter? = null,
+    /** The App Server's frames, where a call reads its own conversation for the agent's unprompted follow-ups; null reads none. */
+    val frames: Flow<AppServerReceivedFrame>? = null,
 )
 
 /**
@@ -138,6 +143,7 @@ internal class VoiceLiveRoutes(
     private var turns: VoiceTurns? = null
     private var lineDecision: VoiceDecisionModel? = null
     private var journal: VoiceCallJournalWriter? = null
+    private var frames: Flow<AppServerReceivedFrame>? = null
     private lateinit var arbiter: AtomicBoolean
     override val alpn = HostVoiceV2Wire.LIVE_ALPN.encodeToByteArray()
 
@@ -158,6 +164,7 @@ internal class VoiceLiveRoutes(
         turns = appServer.turns
         lineDecision = appServer.lineDecision
         journal = appServer.journal
+        frames = appServer.frames
         devices = registry
         arbiter = busy
         devices.onStopped { peer, epoch -> current.get()?.takeIf { it.peer == peer && it.epoch == epoch }?.let(::end) }
@@ -441,7 +448,10 @@ internal class VoiceLiveRoutes(
                 lineDecision, call.agent.toVoiceAgentId(), call.id.value, call.readsChat, backendCall.extensions, call.manifest,
             )
             val heard = VoiceCallJournal(call.id)
-            val relay = BackendCallRelay(backendCall, target, this, turns, ::toDevice, outgoing::admit, judge, heard) {
+            val followUps = followUpsFor(frames, call.readsChat) { feed, mayRead ->
+                LiveFollowUps(backendCall, call.agent, conversation, feed, mayRead)
+            }
+            val relay = BackendCallRelay(backendCall, target, this, turns, ::toDevice, outgoing::admit, judge, heard, followUps) {
                 started.elapsedNow().inWholeMilliseconds
             }
             val upload = launch { uploadAudio(stream, relay, backendCall) }
@@ -460,6 +470,13 @@ internal class VoiceLiveRoutes(
 }
 
 private fun LiveContextSlot.fail() { publish(null) }
+
+/** A call's follow-ups: only with the App Server's [frames] and a peer that may read the chat ([mayRead], asked per follow-up). */
+private fun followUpsFor(
+    frames: Flow<AppServerReceivedFrame>?,
+    mayRead: (() -> Boolean)?,
+    build: (Flow<AppServerReceivedFrame>, () -> Boolean) -> LiveFollowUps,
+): LiveFollowUps? = if (frames == null || mayRead == null) null else build(frames, mayRead)
 
 /**
  * Whether a call's record may be filed in [request]'s conversation: the chat-context rule (the peer may read that conversation)

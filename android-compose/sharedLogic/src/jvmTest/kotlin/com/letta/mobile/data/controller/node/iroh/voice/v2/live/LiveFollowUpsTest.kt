@@ -1,5 +1,7 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.live
 
+import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.BackendCallRelay
+import com.letta.mobile.data.controller.node.iroh.voice.v2.routes.RelayedCallTarget
 import com.letta.mobile.data.messaging.AgentMessageClientId
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
@@ -11,6 +13,7 @@ import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.data.voice.backend.legacy.FakeBackendCall
 import com.letta.mobile.data.voice.backend.wire.BackendEvent
 import com.letta.mobile.data.voice.backend.wire.BackendEventType
+import com.letta.mobile.data.voice.host.v2.base.VoiceCallId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -182,6 +185,23 @@ class LiveFollowUpsTest {
         said("later", MAIL_RUN, "And one more thing.")
         settle()
         assertEquals(emptyList(), backend.sent)
+    }
+
+    @Test
+    fun theRelayStartsFollowUpsWithTheCallAndStopsThemWhenItEnds() = runTest {
+        val backend = FakeBackendCall(setOf("host_followup"))
+        val target = RelayedCallTarget(VoiceCallId("call-1"), AgentId(AGENT), ConversationId(CHAT), "amphionlive")
+        val followUps = LiveFollowUps(backend, AgentId(AGENT), ConversationId(CHAT), frames, { true }, SETTLE)
+        val relay = BackendCallRelay(backend, target, backgroundScope, null, {}, { true }, followUps = followUps)
+        runCurrent()
+        runs(MAIL_RUN, MAILBOX_NOTICE)
+        said("answer", MAIL_RUN, "The venue replied.")
+        settle()
+        assertEquals(listOf("The venue replied."), backend.followUps().map { it.text })
+        relay.cancel()
+        said("later", MAIL_RUN, "One more thing.")
+        settle()
+        assertEquals(1, backend.followUps().size, "nothing after the call ended")
     }
 
     private companion object {
