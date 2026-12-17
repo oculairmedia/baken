@@ -116,7 +116,7 @@ private class ReplyContext(
     val pendingStops: PendingStops,
 ) {
     /** Replies sent (or about to be) whose run is not published yet: their rows are not attributable yet. */
-    val attributing = MutableStateFlow<Set<Any>>(emptySet())
+    val attributing = MutableStateFlow<Set<VoiceReply>>(emptySet())
 }
 
 /** One utterance sent through the session and the run that answers it. */

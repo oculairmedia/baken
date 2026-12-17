@@ -47,29 +47,48 @@ internal class FollowUpAdmission(
      */
     fun ready(state: VoiceChatState, settled: Boolean): List<VoiceText> {
         if (conversation != null && state.conversation != conversation) return emptyList()
+        val prompted = notePrompted(state)
+        val last = state.rows.lastIndex
+        return state.rows.mapIndexedNotNull { index, row -> decide(row, prompted, complete = settled || index < last) }
+    }
+
+    /** The runs a message of this client started; the plain text of their assistant rows is remembered. */
+    private fun notePrompted(state: VoiceChatState): Set<VoiceRunId> {
         val prompted = state.startedRuns.values.flatten().toSet()
         state.rows
             .filter { it.kind == VoiceRowKind.ASSISTANT_TEXT && it.runId in prompted }
             .forEach { promptedText[it.key] = plain(it.text) }
-        val last = state.rows.lastIndex
-        return state.rows.mapIndexedNotNull { index, row ->
-            if (row.key in decided) return@mapIndexedNotNull null
-            val complete = settled || index < last
-            when {
-                !candidate(row) || row.runId in prompted -> null.also { decided += row.key }
-                !complete -> null
-                repeats(plain(row.text)) -> null.also { decided += row.key }
-                else -> concise(row.text).also { decided += row.key }
-            }
-        }
+        return prompted
+    }
+
+    /** What [row] is offered as, once: null while it is not complete, and for a row ruled out. */
+    private fun decide(row: VoiceChatRow, prompted: Set<VoiceRunId>, complete: Boolean): VoiceText? = when {
+        row.key in decided -> null
+        !candidate(row) || row.runId in prompted -> ruleOut(row)
+        !complete -> null
+        repeats(plain(row.text)) -> ruleOut(row)
+        else -> concise(row.text).also { decided += row.key }
+    }
+
+    private fun ruleOut(row: VoiceChatRow): VoiceText? {
+        decided += row.key
+        return null
     }
 
     /** Assistant text of this conversation's agent, written during the call. */
     private fun candidate(row: VoiceChatRow): Boolean {
         if (row.kind != VoiceRowKind.ASSISTANT_TEXT) return false
-        if (agentId != null && row.agentId != null && row.agentId != agentId) return false
-        return row.createdAt?.let { it >= callStart - CLOCK_SKEW } ?: true
+        return !otherAgent(row) && !beforeCall(row)
     }
+
+    /** Whether [row] names an agent, and it is not the call's. */
+    private fun otherAgent(row: VoiceChatRow): Boolean {
+        val author = row.agentId ?: return false
+        return agentId != null && author != agentId
+    }
+
+    /** Whether [row] was created before the call started (allowing for the server's clock). */
+    private fun beforeCall(row: VoiceChatRow): Boolean = row.createdAt?.let { it < callStart - CLOCK_SKEW } ?: false
 
     /** [text] without the software's reminder envelopes (the same envelopes the timeline strips). */
     private fun plain(text: VoiceText): String = text.value.replace(ENVELOPE, "").trim()
@@ -80,25 +99,41 @@ internal class FollowUpAdmission(
      * Records [text] as offered when it is not.
      */
     private fun repeats(text: String): Boolean {
-        val known = said + promptedText.values
-        if (text.isNotBlank() && known.any { it.isNotBlank() && (it.startsWith(text) || text.startsWith(it)) }) return true
+        if (text.isNotBlank() && (said + promptedText.values).any { overlaps(it, text) }) return true
         said += text
         return false
     }
+
+    private fun overlaps(known: String, text: String): Boolean =
+        known.isNotBlank() && (known.startsWith(text) || text.startsWith(known))
 
     /** The first sentences of [text], envelopes removed; null when nothing speakable is left. */
     private fun concise(text: VoiceText): VoiceText? {
         val words = plain(text)
         if (words.isBlank()) return null
+        return firstSentences(sentencesOf(words)).joinToString(" ").takeIf { it.isNotBlank() }?.let(::VoiceText)
+    }
+
+    /** The sentences of [words] once the tone cues are taken out. */
+    private fun sentencesOf(words: String): List<String> {
         val spoken = ToneCueStream().run { push(words) + finish() }.filterIsInstance<TonePiece.Words>().joinToString("") { it.text }
-        val sentences = SentenceChunker().run { push(VoiceText(spoken)) + flush() }
+        return SentenceChunker().run { push(VoiceText(spoken)) + flush() }.map { it.value.trim() }.filter { it.isNotEmpty() }
+    }
+
+    /** The leading [sentences] that fit the sentence and character budgets (at least one when there is any). */
+    private fun firstSentences(sentences: List<String>): List<String> {
         val kept = mutableListOf<String>()
-        for (sentence in sentences.map { it.value.trim() }.filter { it.isNotEmpty() }) {
-            val length = kept.sumOf { it.length + 1 } + sentence.length
-            if (kept.size == maxSentences || (kept.isNotEmpty() && length > maxCharacters)) break
+        for (sentence in sentences) {
+            if (full(kept, sentence)) break
             kept += sentence
         }
-        return kept.joinToString(" ").takeIf { it.isNotBlank() }?.let(::VoiceText)
+        return kept
+    }
+
+    /** Whether adding [next] to [kept] would exceed a budget. */
+    private fun full(kept: List<String>, next: String): Boolean {
+        if (kept.size == maxSentences) return true
+        return kept.isNotEmpty() && kept.sumOf { it.length + 1 } + next.length > maxCharacters
     }
 
     private companion object {

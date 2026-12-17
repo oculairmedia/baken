@@ -48,15 +48,15 @@ private fun assistant(
     words: String,
     run: String? = "bg-$key",
     agent: String? = FollowUpSession.AGENT,
-    createdAt: Instant? = null,
 ) = VoiceChatRow(
     VoiceRowKey(key),
     VoiceRowKind.ASSISTANT_TEXT,
     VoiceText(words),
     runId = run?.let(::VoiceRunId),
     agentId = agent,
-    createdAt = createdAt,
 )
+
+private fun assistantAt(key: String, words: String, createdAt: Instant) = assistant(key, words).copy(createdAt = createdAt)
 
 private fun row(key: String, kind: VoiceRowKind, words: String = "x", run: String? = null) =
     VoiceChatRow(VoiceRowKey(key), kind, VoiceText(words), runId = run?.let(::VoiceRunId))
@@ -144,10 +144,10 @@ class VoiceChatFollowUpTest {
     fun historyHydratedDuringTheCallIsNotSpoken() = runTest {
         val session = FollowUpSession()
         val heard = listen(session)
-        session.add(assistant("h1", "Yesterday's answer.", createdAt = CALL_START - 3600.seconds))
+        session.add(assistantAt("h1", "Yesterday's answer.", CALL_START - 3600.seconds))
         pause()
         assertEquals(emptyList(), heard)
-        session.add(assistant("m2", "Fresh answer.", createdAt = CALL_START + 5.seconds))
+        session.add(assistantAt("m2", "Fresh answer.", CALL_START + 5.seconds))
         pause()
         assertEquals(listOf("Fresh answer."), heard)
     }

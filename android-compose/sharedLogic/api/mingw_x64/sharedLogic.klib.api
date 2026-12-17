@@ -9012,6 +9012,9 @@ abstract interface com.letta.mobile.data.voice.engine/VoiceReply { // com.letta.
 }
 
 abstract interface com.letta.mobile.data.voice.engine/VoiceResponder { // com.letta.mobile.data.voice.engine/VoiceResponder|null[0]
+    open val unprompted // com.letta.mobile.data.voice.engine/VoiceResponder.unprompted|{}unprompted[0]
+        open fun <get-unprompted>(): kotlinx.coroutines.flow/Flow<com.letta.mobile.data.voice/VoiceText> // com.letta.mobile.data.voice.engine/VoiceResponder.unprompted.<get-unprompted>|<get-unprompted>(){}[0]
+
     abstract fun respond(com.letta.mobile.data.voice/VoiceUtterance): com.letta.mobile.data.voice.engine/VoiceReply // com.letta.mobile.data.voice.engine/VoiceResponder.respond|respond(com.letta.mobile.data.voice.VoiceUtterance){}[0]
 }
 
@@ -78925,16 +78928,19 @@ final class com.letta.mobile.data.voice.responder.chat/ChatVoiceChatSession : co
 }
 
 final class com.letta.mobile.data.voice.responder/ChatReplyPolicy { // com.letta.mobile.data.voice.responder/ChatReplyPolicy|null[0]
-    constructor <init>(kotlin.time/Duration = ..., kotlin.time/Duration = ...) // com.letta.mobile.data.voice.responder/ChatReplyPolicy.<init>|<init>(kotlin.time.Duration;kotlin.time.Duration){}[0]
+    constructor <init>(kotlin.time/Duration = ..., kotlin.time/Duration = ..., kotlin.time/Duration = ...) // com.letta.mobile.data.voice.responder/ChatReplyPolicy.<init>|<init>(kotlin.time.Duration;kotlin.time.Duration;kotlin.time.Duration){}[0]
 
     final val deliveryTimeout // com.letta.mobile.data.voice.responder/ChatReplyPolicy.deliveryTimeout|{}deliveryTimeout[0]
         final fun <get-deliveryTimeout>(): kotlin.time/Duration // com.letta.mobile.data.voice.responder/ChatReplyPolicy.deliveryTimeout.<get-deliveryTimeout>|<get-deliveryTimeout>(){}[0]
+    final val followUpSettle // com.letta.mobile.data.voice.responder/ChatReplyPolicy.followUpSettle|{}followUpSettle[0]
+        final fun <get-followUpSettle>(): kotlin.time/Duration // com.letta.mobile.data.voice.responder/ChatReplyPolicy.followUpSettle.<get-followUpSettle>|<get-followUpSettle>(){}[0]
     final val stopTimeout // com.letta.mobile.data.voice.responder/ChatReplyPolicy.stopTimeout|{}stopTimeout[0]
         final fun <get-stopTimeout>(): kotlin.time/Duration // com.letta.mobile.data.voice.responder/ChatReplyPolicy.stopTimeout.<get-stopTimeout>|<get-stopTimeout>(){}[0]
 
     final fun component1(): kotlin.time/Duration // com.letta.mobile.data.voice.responder/ChatReplyPolicy.component1|component1(){}[0]
     final fun component2(): kotlin.time/Duration // com.letta.mobile.data.voice.responder/ChatReplyPolicy.component2|component2(){}[0]
-    final fun copy(kotlin.time/Duration = ..., kotlin.time/Duration = ...): com.letta.mobile.data.voice.responder/ChatReplyPolicy // com.letta.mobile.data.voice.responder/ChatReplyPolicy.copy|copy(kotlin.time.Duration;kotlin.time.Duration){}[0]
+    final fun component3(): kotlin.time/Duration // com.letta.mobile.data.voice.responder/ChatReplyPolicy.component3|component3(){}[0]
+    final fun copy(kotlin.time/Duration = ..., kotlin.time/Duration = ..., kotlin.time/Duration = ...): com.letta.mobile.data.voice.responder/ChatReplyPolicy // com.letta.mobile.data.voice.responder/ChatReplyPolicy.copy|copy(kotlin.time.Duration;kotlin.time.Duration;kotlin.time.Duration){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.responder/ChatReplyPolicy.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.responder/ChatReplyPolicy.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.voice.responder/ChatReplyPolicy.toString|toString(){}[0]
@@ -78954,16 +78960,23 @@ final class com.letta.mobile.data.voice.responder/SentUtterance { // com.letta.m
 }
 
 final class com.letta.mobile.data.voice.responder/VoiceChatResponder : com.letta.mobile.data.voice.engine/VoiceResponder { // com.letta.mobile.data.voice.responder/VoiceChatResponder|null[0]
-    constructor <init>(com.letta.mobile.data.voice.responder/VoiceChatSession, com.letta.mobile.data.voice.responder/ChatReplyPolicy = ...) // com.letta.mobile.data.voice.responder/VoiceChatResponder.<init>|<init>(com.letta.mobile.data.voice.responder.VoiceChatSession;com.letta.mobile.data.voice.responder.ChatReplyPolicy){}[0]
+    constructor <init>(com.letta.mobile.data.voice.responder/VoiceChatSession, com.letta.mobile.data.voice.responder/ChatReplyPolicy = ..., kotlin.time/Clock = ...) // com.letta.mobile.data.voice.responder/VoiceChatResponder.<init>|<init>(com.letta.mobile.data.voice.responder.VoiceChatSession;com.letta.mobile.data.voice.responder.ChatReplyPolicy;kotlin.time.Clock){}[0]
+
+    final val unprompted // com.letta.mobile.data.voice.responder/VoiceChatResponder.unprompted|{}unprompted[0]
+        final fun <get-unprompted>(): kotlinx.coroutines.flow/Flow<com.letta.mobile.data.voice/VoiceText> // com.letta.mobile.data.voice.responder/VoiceChatResponder.unprompted.<get-unprompted>|<get-unprompted>(){}[0]
 
     final fun respond(com.letta.mobile.data.voice/VoiceUtterance): com.letta.mobile.data.voice.engine/VoiceReply // com.letta.mobile.data.voice.responder/VoiceChatResponder.respond|respond(com.letta.mobile.data.voice.VoiceUtterance){}[0]
 }
 
 final class com.letta.mobile.data.voice.responder/VoiceChatRow { // com.letta.mobile.data.voice.responder/VoiceChatRow|null[0]
-    constructor <init>(com.letta.mobile.data.voice.responder/VoiceRowKey, com.letta.mobile.data.voice.responder/VoiceRowKind, com.letta.mobile.data.voice/VoiceText, com.letta.mobile.data.voice.responder/ClientMessageId? = ..., com.letta.mobile.data.voice.responder/VoiceRunId? = ...) // com.letta.mobile.data.voice.responder/VoiceChatRow.<init>|<init>(com.letta.mobile.data.voice.responder.VoiceRowKey;com.letta.mobile.data.voice.responder.VoiceRowKind;com.letta.mobile.data.voice.VoiceText;com.letta.mobile.data.voice.responder.ClientMessageId?;com.letta.mobile.data.voice.responder.VoiceRunId?){}[0]
+    constructor <init>(com.letta.mobile.data.voice.responder/VoiceRowKey, com.letta.mobile.data.voice.responder/VoiceRowKind, com.letta.mobile.data.voice/VoiceText, com.letta.mobile.data.voice.responder/ClientMessageId? = ..., com.letta.mobile.data.voice.responder/VoiceRunId? = ..., kotlin/String? = ..., kotlin.time/Instant? = ...) // com.letta.mobile.data.voice.responder/VoiceChatRow.<init>|<init>(com.letta.mobile.data.voice.responder.VoiceRowKey;com.letta.mobile.data.voice.responder.VoiceRowKind;com.letta.mobile.data.voice.VoiceText;com.letta.mobile.data.voice.responder.ClientMessageId?;com.letta.mobile.data.voice.responder.VoiceRunId?;kotlin.String?;kotlin.time.Instant?){}[0]
 
+    final val agentId // com.letta.mobile.data.voice.responder/VoiceChatRow.agentId|{}agentId[0]
+        final fun <get-agentId>(): kotlin/String? // com.letta.mobile.data.voice.responder/VoiceChatRow.agentId.<get-agentId>|<get-agentId>(){}[0]
     final val clientMessageId // com.letta.mobile.data.voice.responder/VoiceChatRow.clientMessageId|{}clientMessageId[0]
         final fun <get-clientMessageId>(): com.letta.mobile.data.voice.responder/ClientMessageId? // com.letta.mobile.data.voice.responder/VoiceChatRow.clientMessageId.<get-clientMessageId>|<get-clientMessageId>(){}[0]
+    final val createdAt // com.letta.mobile.data.voice.responder/VoiceChatRow.createdAt|{}createdAt[0]
+        final fun <get-createdAt>(): kotlin.time/Instant? // com.letta.mobile.data.voice.responder/VoiceChatRow.createdAt.<get-createdAt>|<get-createdAt>(){}[0]
     final val key // com.letta.mobile.data.voice.responder/VoiceChatRow.key|{}key[0]
         final fun <get-key>(): com.letta.mobile.data.voice.responder/VoiceRowKey // com.letta.mobile.data.voice.responder/VoiceChatRow.key.<get-key>|<get-key>(){}[0]
     final val kind // com.letta.mobile.data.voice.responder/VoiceChatRow.kind|{}kind[0]
@@ -78978,7 +78991,9 @@ final class com.letta.mobile.data.voice.responder/VoiceChatRow { // com.letta.mo
     final fun component3(): com.letta.mobile.data.voice/VoiceText // com.letta.mobile.data.voice.responder/VoiceChatRow.component3|component3(){}[0]
     final fun component4(): com.letta.mobile.data.voice.responder/ClientMessageId? // com.letta.mobile.data.voice.responder/VoiceChatRow.component4|component4(){}[0]
     final fun component5(): com.letta.mobile.data.voice.responder/VoiceRunId? // com.letta.mobile.data.voice.responder/VoiceChatRow.component5|component5(){}[0]
-    final fun copy(com.letta.mobile.data.voice.responder/VoiceRowKey = ..., com.letta.mobile.data.voice.responder/VoiceRowKind = ..., com.letta.mobile.data.voice/VoiceText = ..., com.letta.mobile.data.voice.responder/ClientMessageId? = ..., com.letta.mobile.data.voice.responder/VoiceRunId? = ...): com.letta.mobile.data.voice.responder/VoiceChatRow // com.letta.mobile.data.voice.responder/VoiceChatRow.copy|copy(com.letta.mobile.data.voice.responder.VoiceRowKey;com.letta.mobile.data.voice.responder.VoiceRowKind;com.letta.mobile.data.voice.VoiceText;com.letta.mobile.data.voice.responder.ClientMessageId?;com.letta.mobile.data.voice.responder.VoiceRunId?){}[0]
+    final fun component6(): kotlin/String? // com.letta.mobile.data.voice.responder/VoiceChatRow.component6|component6(){}[0]
+    final fun component7(): kotlin.time/Instant? // com.letta.mobile.data.voice.responder/VoiceChatRow.component7|component7(){}[0]
+    final fun copy(com.letta.mobile.data.voice.responder/VoiceRowKey = ..., com.letta.mobile.data.voice.responder/VoiceRowKind = ..., com.letta.mobile.data.voice/VoiceText = ..., com.letta.mobile.data.voice.responder/ClientMessageId? = ..., com.letta.mobile.data.voice.responder/VoiceRunId? = ..., kotlin/String? = ..., kotlin.time/Instant? = ...): com.letta.mobile.data.voice.responder/VoiceChatRow // com.letta.mobile.data.voice.responder/VoiceChatRow.copy|copy(com.letta.mobile.data.voice.responder.VoiceRowKey;com.letta.mobile.data.voice.responder.VoiceRowKind;com.letta.mobile.data.voice.VoiceText;com.letta.mobile.data.voice.responder.ClientMessageId?;com.letta.mobile.data.voice.responder.VoiceRunId?;kotlin.String?;kotlin.time.Instant?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.voice.responder/VoiceChatRow.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.voice.responder/VoiceChatRow.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.voice.responder/VoiceChatRow.toString|toString(){}[0]
