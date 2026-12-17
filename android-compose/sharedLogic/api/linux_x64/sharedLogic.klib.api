@@ -6264,6 +6264,7 @@ abstract fun interface com.letta.mobile.data.pairing.nearby.join/NearbyRequester
 
 abstract fun interface com.letta.mobile.data.pairing/PairedHostStore { // com.letta.mobile.data.pairing/PairedHostStore|null[0]
     abstract suspend fun saveAndActivate(com.letta.mobile.data.pairing/PairedHost) // com.letta.mobile.data.pairing/PairedHostStore.saveAndActivate|saveAndActivate(com.letta.mobile.data.pairing.PairedHost){}[0]
+    open suspend fun saveInactive(com.letta.mobile.data.pairing/PairedHost): kotlin/Function0<kotlin/Unit>? // com.letta.mobile.data.pairing/PairedHostStore.saveInactive|saveInactive(com.letta.mobile.data.pairing.PairedHost){}[0]
 }
 
 abstract fun interface com.letta.mobile.data.pairing/PairingRedeemer { // com.letta.mobile.data.pairing/PairingRedeemer|null[0]
@@ -7642,11 +7643,6 @@ abstract interface com.letta.mobile.data.pairing/BackendConfigSink { // com.lett
     abstract fun currentConfigs(): kotlin.collections/List<com.letta.mobile.data.model/LettaConfig> // com.letta.mobile.data.pairing/BackendConfigSink.currentConfigs|currentConfigs(){}[0]
     abstract suspend fun activate(kotlin/String) // com.letta.mobile.data.pairing/BackendConfigSink.activate|activate(kotlin.String){}[0]
     abstract suspend fun save(com.letta.mobile.data.model/LettaConfig) // com.letta.mobile.data.pairing/BackendConfigSink.save|save(com.letta.mobile.data.model.LettaConfig){}[0]
-}
-
-abstract interface com.letta.mobile.data.pairing/FencedPairedHostStore : com.letta.mobile.data.pairing/PairedHostStore { // com.letta.mobile.data.pairing/FencedPairedHostStore|null[0]
-    abstract suspend fun saveInactive(com.letta.mobile.data.pairing/PairedHost): kotlin/Function0<kotlin/Unit> // com.letta.mobile.data.pairing/FencedPairedHostStore.saveInactive|saveInactive(com.letta.mobile.data.pairing.PairedHost){}[0]
-    open suspend fun saveAndActivate(com.letta.mobile.data.pairing/PairedHost) // com.letta.mobile.data.pairing/FencedPairedHostStore.saveAndActivate|saveAndActivate(com.letta.mobile.data.pairing.PairedHost){}[0]
 }
 
 abstract interface com.letta.mobile.data.pins.shared/AgentPinsLink { // com.letta.mobile.data.pins.shared/AgentPinsLink|null[0]

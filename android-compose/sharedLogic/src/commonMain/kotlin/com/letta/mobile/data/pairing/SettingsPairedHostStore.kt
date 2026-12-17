@@ -103,18 +103,14 @@ internal suspend fun PairedHostStore.saveForAttempt(
     host: PairedHost,
     owns: suspend () -> Boolean,
     commit: (switch: () -> Unit) -> Boolean,
-): Boolean = when (this) {
-    is SettingsPairedHostStore -> saveAndActivateIfCurrent(host, owns)
-    is FencedPairedHostStore -> {
-        check(canWrite(owns))
-        val switch = saveInactive(host)
-        canWrite(owns) && commit(switch)
-    }
-    else -> {
-        check(canWrite(owns) && commit {})
-        saveAndActivate(host)
-        true
-    }
+): Boolean {
+    if (this is SettingsPairedHostStore) return saveAndActivateIfCurrent(host, owns)
+    check(canWrite(owns))
+    val switch = saveInactive(host)
+    if (switch != null) return canWrite(owns) && commit(switch)
+    check(commit {})
+    saveAndActivate(host)
+    return true
 }
 
 private suspend fun canWrite(owns: suspend () -> Boolean): Boolean {

@@ -3,7 +3,6 @@ package com.letta.mobile.data.pairing.composition
 import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.objectverbs.binding.withDevicePins
 import com.letta.mobile.data.pairing.BackendConfigSink
-import com.letta.mobile.data.pairing.FencedPairedHostStore
 import com.letta.mobile.data.pairing.PairLink
 import com.letta.mobile.data.pairing.PairedHost
 import com.letta.mobile.data.pairing.PairedHostStore
@@ -501,7 +500,9 @@ class ConfirmedPairingTest {
         var onSwitch: () -> Unit = {}
 
         /** Shaped like the desktop and web stores: the save can be withdrawn, only the switch commits. */
-        override val hostStore = store ?: object : FencedPairedHostStore {
+        override val hostStore = store ?: object : PairedHostStore {
+            override suspend fun saveAndActivate(host: PairedHost) = saveInactive(host).invoke()
+
             override suspend fun saveInactive(host: PairedHost): () -> Unit {
                 onSave()
                 saved += host

@@ -73,18 +73,15 @@ fun interface PairingRedeemer {
 /** Platform port: persist the host (secure settings) and make it the active backend. */
 fun interface PairedHostStore {
     suspend fun saveAndActivate(host: PairedHost)
-}
 
-/**
- * A host store whose switch to the paired host is its own step. [saveInactive] may persist the host's
- * config but must not make it the active backend; the step it returns does that and must not suspend.
- * Pairing runs that step only while the attempt is still current, together with its last check, so a
- * cancelled or replaced attempt can leave a saved config behind but never an active one.
- */
-interface FencedPairedHostStore : PairedHostStore {
-    suspend fun saveInactive(host: PairedHost): () -> Unit
-
-    override suspend fun saveAndActivate(host: PairedHost) = saveInactive(host).invoke()
+    /**
+     * A fenced store overrides this: persist [host]'s config without making it the active backend and
+     * return the non-suspending switch that does. Pairing runs that switch only while the attempt is
+     * still current, together with its last check, so a cancelled or replaced attempt can leave a saved
+     * config behind but never an active one. Null, the default, marks a single-step store, for which a
+     * started [saveAndActivate] is the commit point.
+     */
+    suspend fun saveInactive(host: PairedHost): (() -> Unit)? = null
 }
 
 /** Human-checkable host ids: first and last six characters, never the whole key in primary UI. */
@@ -157,7 +154,7 @@ class PairingFlow(
 
     /**
      * True from the commit point until the attempt settles. For a single-step store the commit point is
-     * the start of its save, which nothing can withdraw; for a [FencedPairedHostStore] it is the switch
+     * the start of its save, which nothing can withdraw; for a fenced store (see [PairedHostStore.saveInactive]) it is the switch
      * to the saved host. The host has already recorded this device, so cancelling or changing the nearby
      * selection then must not show [PairingState.Idle] or let a new code in while the old host still
      * becomes active and [PairingState.Paired]. Before a fenced switch the attempt can still be

@@ -2,7 +2,6 @@ package com.letta.mobile.web.data
 
 import androidx.compose.runtime.MutableState
 import com.letta.mobile.data.model.LettaConfig
-import com.letta.mobile.data.pairing.FencedPairedHostStore
 import com.letta.mobile.data.pairing.PairedHost
 import com.letta.mobile.data.pairing.PairedHostStore
 
@@ -14,9 +13,11 @@ import com.letta.mobile.data.pairing.PairedHostStore
 internal class WebPairedHostStore(
     private val config: MutableState<LettaConfig>,
     private val store: WebSettingsStore,
-) : FencedPairedHostStore, PairedHostStore {
+) : PairedHostStore {
     /** Nothing is written until the returned switch runs: the browser keeps one backend, saved and active together. */
     override suspend fun saveInactive(host: PairedHost): () -> Unit = stage(host)
+
+    override suspend fun saveAndActivate(host: PairedHost) = stage(host).invoke()
 
     /** Commit in one browser turn after the final identity check and before leaving the sign-in page. */
     fun stage(host: PairedHost): () -> Unit {
