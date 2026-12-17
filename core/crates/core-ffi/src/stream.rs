@@ -4,7 +4,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use tokio::runtime::Handle;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, watch};
 use tokio::task::AbortHandle;
 
 use crate::records::{MembershipView, NodeEvent, PeerPresence};
@@ -140,6 +140,23 @@ pub(crate) async fn forward<T: Clone + Send>(
             Ok(event) => deliver(event),
             Err(broadcast::error::RecvError::Lagged(missed)) => lagged(missed),
             Err(broadcast::error::RecvError::Closed) => break,
+        }
+    }
+}
+
+/// Delivers a watched value through `deliver`: the current one at once, then one per change, until
+/// the sender is dropped (the node stopped). The snapshot is converted under the borrow, so the
+/// listener never runs while the watch is locked.
+pub(crate) async fn forward_watch<T, V>(
+    mut receiver: watch::Receiver<T>,
+    convert: impl Fn(&T) -> V + Send,
+    deliver: impl Fn(V) + Send,
+) {
+    loop {
+        let value = convert(&receiver.borrow_and_update());
+        deliver(value);
+        if receiver.changed().await.is_err() {
+            break;
         }
     }
 }

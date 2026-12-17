@@ -11,14 +11,17 @@ use std::time::Duration;
 use crate::{
     AddMemberRequest, AgentRuntimeSpec, CoreError, CoreNode, GenesisRequest, HostError,
     InProcessNetwork, MemberPreset, MemberStatus, MembershipListener, MembershipView, NodeClass,
-    NodeEvent, NodeEventListener, NodeOptions, PeerPresence, PlatformEvents, PlatformHooks,
-    PresenceListener, QuiesceOutcome, RevokeRequest, RuntimeHost, RuntimeInfo, SignedMembershipOp,
-    Transport, node_id_of_secret_key, sign_add_member_op, sign_genesis_op, sign_revoke,
+    NodeEvent, NodeEventListener, NodeOptions, PlatformEvents, PlatformHooks, QuiesceOutcome,
+    RevokeRequest, RuntimeHost, RuntimeInfo, SignedMembershipOp, Transport, node_id_of_secret_key,
+    sign_add_member_op, sign_genesis_op, sign_revoke,
 };
 use crate::{ModelProfileBinding, NodeBindings, WorkspacePathBinding};
 use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use core_store::BindingKey;
+
+#[path = "bridge_presence_tests.rs"]
+mod presence;
 
 struct IdleHost;
 
@@ -165,18 +168,6 @@ impl NodeEventListener for Events {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .send(event);
-    }
-}
-
-struct Presences(Mutex<Sender<Vec<PeerPresence>>>);
-
-impl PresenceListener for Presences {
-    fn on_presence(&self, peers: Vec<PeerPresence>) {
-        let _ = self
-            .0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .send(peers);
     }
 }
 
@@ -597,90 +588,6 @@ async fn two_iroh_nodes_on_loopback_connect_and_replicate_membership() {
         relays: Vec::new(),
     })
     .await;
-}
-
-/// The first presence view on `views` that `accept` takes.
-fn await_presence(
-    views: &Receiver<Vec<PeerPresence>>,
-    accept: impl Fn(&[PeerPresence]) -> bool,
-) -> Vec<PeerPresence> {
-    loop {
-        let view = views
-            .recv_timeout(Duration::from_secs(20))
-            .expect("a presence view in time");
-        if accept(&view) {
-            return view;
-        }
-    }
-}
-
-/// presence-v1: two members on one in-process network. Before they connect neither lists the
-/// other; once A dials B both list each other online; when B stops, A's view flips B offline with
-/// a last-seen time no earlier than when it came online, in one update per transition.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn presence_flips_online_on_connect_and_offline_when_the_peer_stops() {
-    let constellation = constellation();
-    let dir = tempfile::tempdir().expect("tempdir");
-    let network = InProcessNetwork::new();
-    let node = |name: &str, seed: u8| {
-        CoreNode::new(
-            options(
-                &dir.path().join(name),
-                &constellation.id,
-                vec![constellation.genesis.clone(), constellation.add.clone()],
-            ),
-            Transport::InProcess {
-                network: Arc::clone(&network),
-            },
-            Arc::new(IdleHost),
-            Hooks::new(seed) as Arc<dyn PlatformHooks>,
-        )
-        .expect("node")
-    };
-    let a = node("a", 1);
-    let b = node("b", 2);
-    assert!(matches!(a.presence(), Err(CoreError::NotRunning)));
-    let id_a = a.start().await.expect("start a");
-    let id_b = b.start().await.expect("start b");
-    assert!(a.presence().expect("presence").is_empty(), "no session yet");
-
-    let (sender, views) = channel();
-    let stream = a
-        .subscribe_presence(Arc::new(Presences(Mutex::new(sender))))
-        .expect("subscribe");
-    assert!(await_presence(&views, |_| true).is_empty());
-
-    a.connect(b.address().expect("address"))
-        .await
-        .expect("connect");
-    let online = await_presence(&views, |view| !view.is_empty());
-    assert_eq!(online.len(), 1, "{online:?}");
-    assert_eq!(online[0].node_id, id_b);
-    assert!(online[0].online);
-    let came = online[0].last_seen_ms.expect("a time");
-    let b_peer = id_a.clone();
-    eventually("B lists A online", || {
-        let view = b.presence().expect("presence");
-        let expected = b_peer.clone();
-        async move {
-            view.iter()
-                .any(|peer| peer.node_id == expected && peer.online)
-        }
-    })
-    .await;
-
-    b.stop().await.expect("stop b");
-    let offline = tokio::task::spawn_blocking(move || {
-        await_presence(&views, |view| view.iter().any(|peer| !peer.online))
-    })
-    .await
-    .expect("views");
-    assert_eq!(offline.len(), 1);
-    assert_eq!(offline[0].node_id, id_b);
-    assert!(offline[0].last_seen_ms.expect("a time") >= came);
-    assert_eq!(a.presence().expect("presence"), offline);
-    stream.cancel();
-    a.stop().await.expect("stop a");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
