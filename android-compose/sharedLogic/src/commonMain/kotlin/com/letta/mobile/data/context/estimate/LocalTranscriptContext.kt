@@ -1,6 +1,8 @@
 package com.letta.mobile.data.context.estimate
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -225,7 +227,7 @@ data class LocalTranscriptContext(
                 compact(message, firstKeptEntryId = null)
                 return
             }
-            entries += entryId to message
+            entries += entryId to message.withoutImageBytes()
         }
 
         private fun compact(summaryMessage: JsonObject, firstKeptEntryId: String?) {
@@ -233,7 +235,7 @@ data class LocalTranscriptContext(
             val kept = keptFrom?.let { entries.subList(it, entries.size).toList() }.orEmpty()
             entries.clear()
             entries += kept
-            summary = summaryMessage
+            summary = summaryMessage.withoutImageBytes()
             firstPostCompaction = kept.size
         }
 
@@ -245,6 +247,25 @@ data class LocalTranscriptContext(
 }
 
 private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+
+/**
+ * [this] without the bytes of its image blocks. An image counts a flat estimate
+ * ([LocalMessageTokens.IMAGE_TOKENS]), so its base64 never matters here, while a transcript of
+ * screenshots kept whole held hundreds of MB of the Iroh wrapper's heap until it ran out.
+ */
+private fun JsonObject.withoutImageBytes(): JsonObject {
+    val key = BLOCK_KEYS.firstOrNull { this[it] is JsonArray } ?: return this
+    val blocks = this[key] as JsonArray
+    if (blocks.none { it.isImageWithBytes() }) return this
+    val kept = blocks.map { block -> if (block.isImageWithBytes()) JsonObject((block as JsonObject) - IMAGE_BYTE_KEYS) else block }
+    return JsonObject(this + (key to JsonArray(kept)))
+}
+
+private fun JsonElement.isImageWithBytes(): Boolean =
+    this is JsonObject && text("type") == "image" && IMAGE_BYTE_KEYS.any { it in this }
+
+private val BLOCK_KEYS = listOf("content", "parts")
+private val IMAGE_BYTE_KEYS = setOf("data", "source")
 
 private fun JsonObject.number(key: String): Long? {
     val primitive = this[key] as? JsonPrimitive ?: return null

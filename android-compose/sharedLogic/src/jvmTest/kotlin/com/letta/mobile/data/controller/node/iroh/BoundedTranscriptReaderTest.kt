@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -140,7 +141,7 @@ class BoundedTranscriptReaderTest {
     }
 
     @Test
-    fun `context read of an 8MB image part holds the marker, not the base64`() {
+    fun `context read of an 8MB image part keeps no image bytes`() {
         val imageChars = 9 * 1024 * 1024 // past the ~8MB default cap
         val file = tempFolder.newFile("messages.jsonl")
         // Written in chunks so the test itself never holds the whole line.
@@ -158,8 +159,8 @@ class BoundedTranscriptReaderTest {
         assertEquals(2, context.messages.size)
         val image = (context.messages[0]["content"] as JsonArray)[1] as JsonObject
         assertEquals("image", image["type"]!!.jsonPrimitive.content)
-        val data = image["data"]!!.jsonPrimitive.content
-        assertTrue(BoundedTranscriptReader.extractOversizedLength(data)!! >= imageChars)
+        // The context keeps no image bytes at all, not even the reader's length marker.
+        assertNull(image["data"])
         assertFalse(context.toString().contains("AAAA"))
         // The collapsed image still counts as one image toward the context estimate.
         val smallImage = json.parseToJsonElement(
