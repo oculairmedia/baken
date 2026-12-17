@@ -34,6 +34,7 @@ import com.letta.mobile.data.voice.session.telemetry.VoiceTelemetry
 import com.letta.mobile.data.voice.session.telemetry.VoiceTelemetrySink
 import com.letta.mobile.data.voice.session.telemetry.attr
 import com.letta.mobile.data.voice.session.telemetry.diagnosticKey
+import com.letta.mobile.data.voice.session.goodbye.GoodbyeHangup
 import com.letta.mobile.data.voice.session.words.LiveCallWords
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -57,6 +58,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /** What a press of the voice button did. */
@@ -129,6 +132,9 @@ class VoiceModeController(
     telemetrySink: VoiceTelemetrySink = VoiceTelemetrySink.None,
     private val shared: SharedVoiceSetup? = null,
 ) {
+    /** How long the loop stays quiet after the farewell it answered to a clear goodbye before voice mode ends. */
+    internal var goodbyeGrace: Duration = GOODBYE_GRACE
+
     private val telemetry = VoiceTelemetry(timeSource, telemetrySink)
     private val routing = SessionRouting(store, engines, shared)
     private val callSupport = CallSupport()
@@ -412,7 +418,9 @@ class VoiceModeController(
         }
         deviceSession.begin(request.ownership.takeIf { set.usesHostDevice })
         val loopConfig = config.copy(voiceInterrupts = config.voiceInterrupts && set.bargeInByVoice)
-        val (ear, mouth) = controls.engines(set.engines.ear, set.engines.mouth)
+        val hangUp = GoodbyeHangup(scope, goodbyeGrace) { offer(Command.Stop(USER_GOODBYE)) }
+        val (heard, mouth) = controls.engines(set.engines.ear, set.engines.mouth)
+        val ear = hangUp.watching(heard)
         val loop = VoiceLoop(set.engines.copy(ear = ear, mouth = mouth), loopConfig, runtime.copy(scope = scope, observer = telemetry.loop))
         val follower = HostDeviceFollow(
             usesHostDevice = set.usesHostDevice,
@@ -423,6 +431,7 @@ class VoiceModeController(
                 offer(Command.Live { callSupport.leaveDevice(loop, current) })
             },
         ).launch(scope, loop)
+        val goodbye = scope.launch { loop.state.collect(hangUp::follow) }
         val tracer = scope.launch { loop.state.distinctUntilChangedBy { it.diagnosticKey() }.collect(telemetry::loopState) }
         val watcher = scope.launch { session.awaitMove { commands.send(Command.Stop(CONVERSATION_CHANGED)) } }
         // Half-duplex, the ear ignores the microphone while the reply plays: the level reads 0 at
@@ -450,7 +459,7 @@ class VoiceModeController(
                 })
             }
         }
-        val watchers = listOf(follower, tracer, watcher, hearing, playing, words, handedOver, controlled, called)
+        val watchers = listOf(follower, goodbye, tracer, watcher, hearing, playing, words, handedOver, controlled, called)
         return LiveVoice(loop, set, job, watchers, session, request)
     }
 
@@ -545,7 +554,7 @@ class VoiceModeController(
          */
         suspend fun escalateNow(seed: LiveVoiceSeed, opened: VoiceChatSession?, intent: DeviceIntent) {
             val factory = engines.liveCalls
-            if (call != null || factory == null) return
+            if (call != null || factory == null) return handleUnavailableCall(seed)
             val running = live
             val setup = store.setup.value
             val route = routing.resolve(setup)
@@ -681,8 +690,14 @@ class VoiceModeController(
             return handle
         }
 
-        /** The chat bar's state for a call phase; the ended phase is settled by [liveEnded] instead. */
-        private fun project(phase: LiveVoicePhase): VoiceModeState? = when (phase) {
+        private suspend fun handleUnavailableCall(seed: LiveVoiceSeed) {
+            if (call == null && seed.turn != null) end(VoiceModeState.Error(VoiceErrorCode.UNAVAILABLE), "live_unavailable")
+        }
+    }
+
+    private companion object {
+        /** A finished call is settled separately by the call owner. */
+        fun project(phase: LiveVoicePhase): VoiceModeState? = when (phase) {
             LiveVoicePhase.CONNECTING -> VoiceModeState.Connecting
             LiveVoicePhase.LISTENING -> VoiceModeState.Listening
             LiveVoicePhase.HEARING -> VoiceModeState.Hearing
@@ -691,14 +706,15 @@ class VoiceModeController(
             LiveVoicePhase.ENDED -> null
         }
 
-    }
-
-    private companion object {
         const val STOP_REQUESTED = "stopRequested"
         const val CONVERSATION_CHANGED = "conversationChanged"
         const val RESTARTED = "restarted"
         const val SHUTDOWN = "shutdown"
         const val DISPLACED = "displaced"
+        const val USER_GOODBYE = "userGoodbye"
+
+        /** The quiet after the farewell has played before a clear goodbye ends voice mode. */
+        val GOODBYE_GRACE: Duration = 6.seconds
 
         /** Where a call that failed with [code] leaves voice mode: a refused device selection (the device is another one's) is no error. */
         fun callFailureState(code: VoiceErrorCode): VoiceModeState =

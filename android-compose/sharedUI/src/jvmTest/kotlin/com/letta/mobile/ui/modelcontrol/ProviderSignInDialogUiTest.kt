@@ -142,6 +142,21 @@ class ProviderSignInDialogUiTest {
     }
 
     @Test
+    fun openRouterConfirmationNamesTheSavedProviderAndHasOneAction() = runComposeUiTest {
+        val provider = xai.copy(id = "openrouter-oauth", displayName = "OpenRouter OAuth", oauthProviderId = "openrouter")
+        val recorder = Recorder()
+        var state: ProviderSignInState by mutableStateOf(ProviderSignInState.Connecting(provider))
+        setContent { Frame(recorder) { ProviderSignInDialog(state, recorder.actions) } }
+        onNodeWithText(ModelControlStrings.SIGN_IN_CONNECTING).assertIsDisplayed()
+        state = ProviderSignInState.Connected(provider)
+        onNodeWithText("OpenRouter OAuth is connected").assertIsDisplayed()
+        onNodeWithText("Your host saved the connection under OpenRouter.", substring = true).assertIsDisplayed()
+        onNodeWithTag(ProviderSignInTags.CLOSE).assertDoesNotExist()
+        onNodeWithText(ModelControlStrings.SIGN_IN_DONE).performClick()
+        assertEquals(1, recorder.closes)
+    }
+
+    @Test
     fun idleShowsNothing() = runComposeUiTest {
         val recorder = Recorder()
         setContent { Frame(recorder) { ProviderSignInDialog(ProviderSignInState.Idle, recorder.actions) } }

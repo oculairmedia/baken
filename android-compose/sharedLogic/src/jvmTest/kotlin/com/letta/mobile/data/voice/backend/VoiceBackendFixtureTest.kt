@@ -7,16 +7,19 @@ import com.letta.mobile.data.voice.backend.manifest.Pipeline
 import com.letta.mobile.data.voice.backend.manifest.SpeechBoundaries
 import com.letta.mobile.data.voice.backend.manifest.TurnTaking
 import com.letta.mobile.data.voice.backend.manifest.PluginManifest
+import com.letta.mobile.data.voice.backend.manifest.ToolsExtension
 import com.letta.mobile.data.voice.backend.wire.BackendEvent
 import com.letta.mobile.data.voice.backend.wire.BackendEventShapes
 import com.letta.mobile.data.voice.backend.timing.Stage
 import com.letta.mobile.data.voice.backend.timing.StageTrace
 import com.letta.mobile.data.voice.backend.timing.ViolationKind
+import com.letta.mobile.data.voice.host.v2.live.ItemPhase
 import com.letta.mobile.data.voice.host.v2.live.LiveItemId
 import com.letta.mobile.data.voice.backend.wire.BackendErrorCode
 import com.letta.mobile.data.voice.backend.wire.BackendEventType
 import com.letta.mobile.data.voice.backend.wire.BargeInSource
 import com.letta.mobile.data.voice.backend.wire.OpeningKind
+import com.letta.mobile.data.voice.host.v2.live.ResponseStatus
 import com.letta.mobile.data.voice.backend.wire.EventSender
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -409,6 +412,113 @@ class VoiceBackendFixtureTest {
         assertEquals(result.inReplyTo, progress.inReplyTo)
     }
 
+    @Test
+    fun answerChunksNeedTheManifestsAnswerProgressAndStayInsideTheAggregateBound() {
+        for (fixture in fixtures) {
+            val events = fixture.frames.map { BackendFixtures.decode(it.frame!!) }
+            val chunks = events.filter { it.type == BackendEventType.TOOL_PROGRESS && it.phase == ItemPhase.ANSWER }
+            if (chunks.isNotEmpty()) {
+                assertEquals(true, fixture.manifest().extensions.tools?.streamsAnswers, "${fixture.file}: needs tools.answer_progress")
+            }
+            for ((id, mine) in chunks.groupBy { it.callId!! }) {
+                val terminal = events.filter { it.callId == id && it.type in TERMINAL }
+                assertEquals(1, terminal.size, "${fixture.file}: $id is closed exactly once")
+                assertTrue(events.indexOf(mine.last()) < events.indexOf(terminal.single()), "${fixture.file}: chunks precede the close")
+                val total = mine.sumOf { it.text!!.length } + (terminal.single().text?.length ?: 0)
+                assertTrue(total <= MAX_RESULT_CHARS, "${fixture.file}: $id within the aggregate bound")
+                mine.forEach { assertEquals(it.inReplyTo, terminal.single().inReplyTo, "${fixture.file}: same in_reply_to") }
+            }
+        }
+    }
+
+    @Test
+    fun theAnswerProgressFixtureStreamsSuffixesForBothDirections() {
+        val events = BackendFixtures.load("answer-progress.json").frames.map { BackendFixtures.decode(it.frame!!) }
+        val lookup = events.filter { it.type == BackendEventType.TOOL_PROGRESS && it.phase == null }
+        assertEquals(listOf("host_1", "host_2"), lookup.map { it.callId }, "the lookup-started progress is sent once per host id")
+        listOf("host_1", "delegate_7").forEach { assertStreamedSuffixes(events, it) }
+        assertEquals(BackendEventType.TOOL_ERROR, events.last { it.callId == "host_2" }.type, "a failed streamed host lookup is closed")
+    }
+
+    @Test
+    fun aPluginWithoutAnswerProgressGetsTheWholeReplyInOneResult() {
+        val legacy = BackendFixtures.load("answer-progress-legacy.json")
+        val legacyEvents = legacy.frames.map { BackendFixtures.decode(it.frame!!) }
+        assertTrue(legacyEvents.none { it.type == BackendEventType.TOOL_PROGRESS })
+        assertEquals("First sentence. Final sentence.", legacyEvents.single { it.type == BackendEventType.TOOL_RESULT }.text)
+        assertTrue(legacy.manifest().extensions.tools?.streamsAnswers != true)
+    }
+
+    @Test
+    fun onlyTheAnswerProgressParameterStreamsAnswers() {
+        val amphion = BackendFixtures.load("handshake-amphionlive.json").manifest().extensions.tools!!
+        assertTrue(amphion.acceptsProgress && amphion.answerProgress == true && amphion.streamsAnswers)
+        assertTrue(!ToolsExtension(acceptsProgress = true).streamsAnswers, "accepts_progress alone never streams")
+    }
+
+    /** Call [id] streamed two answer chunks, then a result that is only what was not streamed: no piece repeats or contains another. */
+    private fun assertStreamedSuffixes(events: List<BackendEvent>, id: String) {
+        val streamed = events.filter { it.callId == id && it.type == BackendEventType.TOOL_PROGRESS && it.phase == ItemPhase.ANSWER }
+        val result = events.single { it.callId == id && it.type == BackendEventType.TOOL_RESULT }
+        val pieces = streamed.map { it.text!! } + result.text!!
+        assertEquals(2, streamed.size, id)
+        assertEquals(pieces.size, pieces.toSet().size, id)
+        assertTrue(pieces.zipWithNext().none { (a, b) -> b.startsWith(a) || a.contains(b) }, id)
+    }
+
+    @Test
+    fun aFollowUpAnswersNoUserLineIsSpokenOnceAtAPauseAndIsCutLikeAnyReply() {
+        for (fixture in fixtures) {
+            assertFollowUpsSpokenOnceAtAPause(fixture.file, fixture.frames.map { BackendFixtures.decode(it.frame!!) })
+        }
+        val events = BackendFixtures.load("host-followup.json").frames.map { BackendFixtures.decode(it.frame!!) }
+        val first = events.first { it.type == BackendEventType.FOLLOWUP_SAY }
+        val playing = events.subList(0, events.indexOf(first)).last { it.type == BackendEventType.REPLY_STARTED }
+        val playingDone = events.indexOfFirst { it.type == BackendEventType.REPLY_DONE && it.itemId == playing.itemId }
+        val spoken = events.first { it.type == BackendEventType.REPLY_STARTED && it.followupId == first.followupId }
+        assertTrue(events.indexOf(first) < playingDone && playingDone < events.indexOf(spoken), "held while a reply played")
+        val cut = events.last { it.type == BackendEventType.REPLY_STARTED && it.followupId != null }
+        val barge = events.single { it.type == BackendEventType.BARGE_IN }
+        assertEquals(cut.itemId, barge.replyItemId, "a barge-in cuts a follow-up like any reply")
+        val done = events.single { it.type == BackendEventType.REPLY_DONE && it.itemId == cut.itemId }
+        assertEquals(ResponseStatus.INCOMPLETE, done.status)
+        assertTrue(done.audioStoppedMs != null)
+    }
+
+    /** Every `followup.say` in [events] is well formed and sent once; each follow-up is spoken once, after it, at a pause. */
+    private fun assertFollowUpsSpokenOnceAtAPause(file: String, events: List<BackendEvent>) {
+        val says = events.filter { it.type == BackendEventType.FOLLOWUP_SAY }
+        says.forEach { say ->
+            assertTrue(ID.matches(say.followupId!!), "$file: followup_id")
+            assertTrue(say.text!!.isNotBlank() && say.text.length <= MAX_FOLLOWUP_CHARS, "$file: followup text")
+        }
+        assertEquals(says.size, says.map { it.followupId }.toSet().size, "$file: each followup_id is sent once")
+        val spoken = events.filter { it.type == BackendEventType.REPLY_STARTED && it.followupId != null }
+        assertEquals(spoken.size, spoken.map { it.followupId }.toSet().size, "$file: each follow-up is spoken once")
+        spoken.forEach { started ->
+            assertEquals(null, started.inReplyTo, "$file: a follow-up answers no user item")
+            val say = says.single { it.followupId == started.followupId }
+            assertTrue(events.indexOf(say) < events.indexOf(started), "$file: spoken after it was handed over")
+            assertTrue(atAPause(events, events.indexOf(started)), "$file: a follow-up starts only at a pause")
+        }
+    }
+
+    /** Whether nothing is being said at [index]: no reply is open and the user is not speaking. */
+    private fun atAPause(events: List<BackendEvent>, index: Int): Boolean {
+        var replyOpen = false
+        var userSpeaking = false
+        for (event in events.subList(0, index)) {
+            when (event.type) {
+                BackendEventType.REPLY_STARTED -> replyOpen = true
+                BackendEventType.REPLY_DONE -> replyOpen = false
+                BackendEventType.USER_SPEECH_STARTED -> userSpeaking = true
+                BackendEventType.USER_SPEECH_ENDED -> userSpeaking = false
+                else -> Unit
+            }
+        }
+        return !replyOpen && !userSpeaking
+    }
+
     private fun assertBoundedRequest(file: String, event: BackendEvent) {
         val arguments: JsonObject = event.arguments!!
         val value = arguments.getValue("request") as? JsonPrimitive
@@ -426,13 +536,16 @@ class VoiceBackendFixtureTest {
         const val MAX_DECISION_LAG_MS = 1_000L
         const val MAX_REQUEST_UNITS = 8_192
         const val MAX_RESULT_CHARS = 16_384
+        const val MAX_FOLLOWUP_CHARS = 280
         const val HOST_PREFIX = "host_"
         val ID = Regex("[A-Za-z0-9_-]{1,128}")
+        val TERMINAL = setOf(BackendEventType.TOOL_RESULT, BackendEventType.TOOL_ERROR)
         val EXPECTED_FIXTURES = setOf(
             "handshake-personaplex.json", "handshake-amphionlive.json", "handshake-cascade.json", "host-reply.json",
             "core-only-call.json", "happy-call.json", "latency-trace.json", "barge-in.json", "barge-in-declined.json",
             "barge-in-model-yield.json",
             "cancel-host-barge-in.json", "delegation.json", "delegation-failure.json", "host-delegation.json", "context-too-large.json",
+            "answer-progress.json", "answer-progress-legacy.json", "host-followup.json",
             TOLERANCE,
         )
     }

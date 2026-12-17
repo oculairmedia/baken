@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -113,7 +114,7 @@ internal fun TouchComposerBar(
     val baseItems = touchSheetItems(model, onAttachImage, onPermissionMode = { modePicker.open = true })
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val voiceInSlot = touchVoiceModeInSlot(maxWidth, otherControls = listOf(leading != null, baseItems.isNotEmpty()).count { it })
-        val sheetItems = baseItems + listOfNotNull(touchVoiceModeSheetItem().takeUnless { voiceInSlot })
+        val sheetItems = if (voiceInSlot || !hasVoiceMode()) baseItems else baseItems + listOfNotNull(touchVoiceModeSheetItem())
         Column(Modifier.fillMaxWidth().then(touchBarSwipe(model))) {
             TouchAttachments(model)
             LettaAttachedStatusFrame(statuses, shape = chatBottomBarShape(TouchComposerDimens.cornerReach)) {
@@ -233,17 +234,9 @@ private fun TouchBarSurface(model: ComposerModel, content: @Composable androidx.
         contentColor = scheme.onSurface,
         tonalElevation = look.elevation,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(
-                start = TouchComposerDimens.horizontalPadding,
-                end = TouchComposerDimens.horizontalPadding,
-                top = padding.first,
-                bottom = padding.second,
-            ),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(TouchComposerDimens.itemSpacing),
-            content = content,
-        )
+        Column(Modifier.fillMaxWidth().padding(horizontal = TouchComposerDimens.horizontalPadding)) {
+            TouchBarContent(model, padding, content)
+        }
     }
 }
 
@@ -406,3 +399,24 @@ private fun touchSlotExit(): ExitTransition {
 }
 
 private const val EXIT_SCALE = 0.76f
+
+/** The call strip while voice mode runs; otherwise the prompt's own row. */
+@Composable
+private fun TouchBarContent(
+    model: ComposerModel,
+    padding: Pair<Dp, Dp>,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    val voice = LocalVoiceMode.current
+    val state = voice?.state?.collectAsState()?.value
+    if (voice != null && state?.active == true) {
+        val reply = remember(model.uiState.messages) { latestReplyText(model.uiState) }
+        return TouchVoiceStrip(voice, state, reply, content)
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = padding.first, bottom = padding.second),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(TouchComposerDimens.itemSpacing),
+        content = content,
+    )
+}

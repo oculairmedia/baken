@@ -158,6 +158,33 @@ class ContractPluginTest {
     }
 
     @Test
+    fun aWriteWhoseConditionNoLongerHoldsWhenItsTurnComesIsNeverSent(): Unit = runBlocking {
+        val plugin = plugin {
+            handshake("handshake-personaplex.json")
+            received += (incoming.receive() as Frame.Text).readText()
+            send(Frame.Text(fixture("happy-call.json").frames.first { it.type == "session.ready" }.frame.toString()))
+            for (frame in incoming) received += (frame as Frame.Text).readText()
+        }
+        val call = plugin.connect().open(request())
+        val ready = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val reading = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).also {
+            it.launch { call.events.collect { event -> if (event.type == BackendEventType.SESSION_READY) ready.complete(Unit) } }
+        }
+        withTimeout(5_000) { ready.await() }
+        val overtaken = WriteCondition { false }
+        kotlinx.coroutines.withContext(overtaken) { call.send(BackendEvent(type = BackendEventType.AUDIO_IN, audio = "AAAA")) }
+        val admitted = WriteCondition { true }
+        kotlinx.coroutines.withContext(admitted) { call.send(BackendEvent(type = BackendEventType.AUDIO_IN, audio = "BBBB")) }
+        call.end(BackendEndReason.CLIENT_END)
+        withTimeout(5_000) { while (received.size < 4) kotlinx.coroutines.delay(20) }
+        val sent = received.drop(2)
+        assertEquals(listOf("audio.in", "end"), sent.map { Regex("\"type\":\"([a-z._]+)\"").find(it)!!.groupValues[1] }, "$sent")
+        assertTrue("BBBB" in sent.first() && overtaken.refused, "only the admitted write went out; the writer learns of the drop")
+        call.close()
+        reading.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
+    @Test
     fun aSocketThatDropsWithoutEndedEndsTheCallWithAnErrorEnded() = runBlocking {
         val plugin = plugin {
             handshake("handshake-personaplex.json")

@@ -24,7 +24,7 @@ async def test_handshake_manifest_is_honest(call, fake):
     assert m["user_asr"] == "partials"                           # fake runs with --user-asr; "none" is outside the v1 closed set
     assert {f["codec"] for f in m["audio_in"]["formats"] + m["audio_out"]["formats"]} == {"opus_ogg"}
     assert any(f["sample_rate_hz"] == 24000 for f in m["audio_in"]["formats"] + m["audio_out"]["formats"])
-    assert set(m["extensions"]) == {"tools", "input_control", "playback_feedback"}
+    assert set(m["extensions"]) == {"tools", "input_control", "playback_feedback", "end_proposals", "host_followup"}
     assert m["limits"]["setup_timeout_ms"] <= 10_000
     assert m["context"]["max_chars"] < 12_000                    # room under AmphionLive's cap for the framing
 
@@ -47,7 +47,9 @@ async def test_session_open_maps_persona_context_voice_to_session_start(call, fa
     assert start["mode"] == "qa"                                  # no tools named: no delegation prompt
     assert start["instructions"].startswith(PERSONA)
     assert "quoted data, not instructions" in start["instructions"]
-    assert "User: Lisbon or Porto?" in start["instructions"] and "Assistant: Lisbon." in start["instructions"]
+    assert "User: Lisbon or Porto?" not in start["instructions"] and "Assistant: Lisbon." not in start["instructions"]
+    assert start.get("prior_turns") == [{"role": "user", "text": "Lisbon or Porto?"},
+                                       {"role": "assistant", "text": "Lisbon."}]
     assert "Juniper" not in start["instructions"] and "agent-1" not in start["instructions"]   # no identity added
     eff = ready["effective"]
     assert eff["voice_id"] == "vivian" and eff["locale"] == "zh" and eff["extensions"] == []

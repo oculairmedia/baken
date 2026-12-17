@@ -113,7 +113,7 @@ from a plugin ignores it and records the plugin's non-conformance in its own log
 
 | Extension | Adds | Events |
 | --- | --- | --- |
-| `tools` | The model calls host-offered tools; delegation to the real agent. Parameters: `delegation_tool`, `accepts_progress`, `max_tools`, `host_delegation` (optional, default `false`: the plugin takes host-originated results, section 7). | `tool.call`, `tool.status`, `tool.progress`, `tool.result`, `tool.error`, `tool.cancelled` (and `session.open.tools`) |
+| `tools` | The model calls host-offered tools; delegation to the real agent. Parameters: `delegation_tool`, `accepts_progress`, `max_tools`, `host_delegation` (optional, default `false`: the plugin takes host-originated results, section 7), `answer_progress` (optional, default `false`; requires `accepts_progress`: the plugin takes streamed answer chunks, section 7). | `tool.call`, `tool.status`, `tool.progress`, `tool.result`, `tool.error`, `tool.cancelled` (and `session.open.tools`) |
 | `playback_feedback` | The honest playback ledger and truncation: what the user actually heard. | `playback.progress`, `item.truncate`, `item.truncated` |
 | `barge_in_resume` | A tentative barge-in the host can decline; the plugin holds reply audio up to `hold_ms`. | `barge_in.declined` (and `barge_in.resumable`) |
 | `voice_cloning` | `session.open.voice.clone_sample`; `sample` states the accepted sample. | none |
@@ -123,6 +123,7 @@ from a plugin ignores it and records the plugin's non-conformance in its own log
 | `end_proposals` | The plugin proposes ending (goodbye, idle). | `end.proposed`, `end.cancel` |
 | `diagnostics` | Backend notices and periodic numbers. | `session.notice`, `stats` |
 | `host_reply` | The host supplies the reply text and the plugin only speaks it: a cascade whose language model is the host's agent. | `reply.say` |
+| `host_followup` | The host hands the plugin a short unprompted follow-up of the agent's (a reply in the call's own chat that no line of the call asked for) to say at the next natural pause. | `followup.say` (and `reply.started.followup_id`) |
 | `paralinguistics` | Reserved: laughter, breaths and similar non-lexical output. Named in v1 so a plugin can advertise it; its events are defined in a later revision. | none yet |
 
 Dependencies: an `opening` needs `input_control.seeded_opening`; resumable `barge_in` needs `barge_in_resume`. `turn_taking:
@@ -345,7 +346,8 @@ and ordered, before the turn's `user.transcript.final`. Only when `user_asr` is 
 The authoritative text; it may differ from the deltas. Always sent.
 
 `reply.started` (P→H): `{"type":"reply.started","t_ms":6120,"response_id":"resp-1","item_id":"item-a1","in_reply_to":"item-u1"}`. Required:
-`response_id`, `item_id`, `t_ms`. Optional: `in_reply_to`. The plugin mints ids when its backend does not.
+`response_id`, `item_id`, `t_ms`. Optional: `in_reply_to`, `followup_id` (only with `host_followup`, section 7: the reply speaks
+that follow-up, and then carries no `in_reply_to`). The plugin mints ids when its backend does not.
 `reply.text` (P→H): `{"type":"reply.text","t_ms":6130,"response_id":"resp-1","item_id":"item-a1","delta":"You leaned toward"}`. Display text of what the
 agent is saying; not aligned to audio samples.
 `reply.audio` (P→H): `{"type":"reply.audio","t_ms":6290,"response_id":"resp-1","item_id":"item-a1","sample_offset":0,"samples":1920,"audio":"<base64>"}`
@@ -414,9 +416,15 @@ Each event is legal only when its extension (section 2) was offered and named. P
   256 per call. `tool.status` (P→H) `{call_id, name, phase, text?}`: a timeline row for backend-internal helper work; `phase` is the
   client's `ItemPhase` closed set; `text` (the answer) only on `ready`/`spoken`, at most 300 characters. `tool.progress` (H→P)
   `{call_id, text, phase?, in_reply_to?}`: only when `accepts_progress`, else ignored; `in_reply_to` only on a host-originated
-  one. `tool.result` (H→P) `{call_id, text}`, capped at 16 384 characters. `tool.error` (H→P) `{call_id, code}` with `code` in `invalid_request`, `busy`, `upstream_unreachable`,
+  one. When the manifest also has `answer_progress: true`, `phase: "answer"` marks an answer chunk. The host may send any number
+  of answer chunks before the terminal event; each is the next non-overlapping suffix of the agent's reply, never a cumulative
+  prefix, and the aggregate of answer chunks plus the final result is capped at 16 384 UTF-16 code units. A successful
+  `tool.result` then carries only the remaining suffix; with no answer chunks it carries the whole reply as before. A plugin
+  without `answer_progress` receives no answer chunks and gets exactly that legacy behaviour. `tool.result` (H→P) `{call_id, text}`
+  and `tool.error` (H→P) `{call_id, code}` with `code` in `invalid_request`, `busy`, `upstream_unreachable`,
   `delegation_timeout`, `delegation_failed`, `unknown`; never free text. Exactly one of `tool.result`/`tool.error` answers a
-  `call_id`; the host times a delegation out after 60 000 ms. `tool.cancelled` (P→H) `{call_id, cause}` (`upstream_timeout` |
+  `call_id`, including after answer chunks; an error closes the call id without withdrawing chunks already delivered. The host
+  times a delegation out after 60 000 ms. `tool.cancelled` (P→H) `{call_id, cause}` (`upstream_timeout` |
   `dropped` | `superseded`): the backend stopped waiting; a later result for that id is ignored. The delegated work runs on in the
   chat: v1 has no per-delegation cancel.
 - **`tools`, host-originated delegation** (only when the manifest's `tools.host_delegation` is `true` and the call named `tools`).
@@ -427,18 +435,26 @@ Each event is legal only when its extension (section 2) was offered and named. P
   up now; the answer will come in a moment."), and names no other party. It answers with
   `tool.result` `{call_id, text, in_reply_to}`: `call_id` starts with `host_` (the prefix is reserved for the host: a plugin never
   issues a `call_id` that starts with `host_`), and `in_reply_to` is the `item_id` of the user line (its `user.transcript.final`)
-  the result answers. `in_reply_to` rides only on a host-originated progress or result. The plugin hands the progress to its
+  the result answers. `in_reply_to` rides only on a host-originated progress, result or error. The plugin hands the progress to its
   model as an interim tool note and the result as the tool output for that line, exactly as it hands over the progress and
-  result of the model's own call, and the model speaks it (`reply.*` as for any reply). The progress is sent once, before the
-  result; a plugin whose `accepts_progress` is `false` ignores it, as it ignores any progress. Each host `call_id` is
-  answered once; a repeated or malformed result, or a progress for an unknown line or after its result, is a non-fatal `invalid_event` and is ignored.
+  result of the model's own call, and the model speaks it (`reply.*` as for any reply). The lookup-started progress is sent once,
+  before any answer chunk or terminal event. With `answer_progress`, repeated `phase: "answer"` chunks may follow it with the same
+  host `call_id` and `in_reply_to`; the terminal result carries the remaining suffix. Without it, the single lookup progress and
+  full result behave exactly as before. Each host `call_id` is answered once; a repeated or malformed result or lookup-started
+  progress, or an answer chunk for an unknown line or after its result, is a non-fatal `invalid_event` and is ignored.
   Rules the host keeps: **one delegation per user line.** A model `tool.call` is attributed to the user item of the latest
   `user.*` event before it. The host does not delegate a line the model already delegated; if the model calls the delegation tool
   for a line the host is already delegating, the host answers the model's `call_id` with that delegation's result (a `tool.result`
-  without `in_reply_to`, or `tool.error`) and sends no host-originated result for it; if the host result was already sent, the
-  model's call gets the same text. A host-originated delegation that fails sends nothing (there is no `tool.error` with a `host_`
-  id: the voice's own judgement stands). The delegated request is the user's line,
+  without `in_reply_to`, or `tool.error`) and sends no host-originated result for it. With `answer_progress`, a visibly started
+  host delegation is always closed under its own id first, even when model ids joined it: `tool.result` `{call_id, text,
+  in_reply_to}` with the remaining suffix, or on failure `tool.error` `{call_id, code, in_reply_to}` after any chunks already sent;
+  every joined model id is then answered with the full reply (early or late join alike), or the same error, so a plugin that has
+  already handed that full reply over under the host id (the same text, in the same user turn) closes the model's call as
+  complete without repeating it. Without `answer_progress`, a failed host delegation sends nothing and a joined line sends no
+  host result, as before. The delegated request is the user's line,
   preceded by the last few turns of the call when there are any, so references ("that", "same with Vancouver") resolve.
+  `answer-progress.json` covers both streamed delegation directions and a streamed host delegation that fails;
+  `answer-progress-legacy.json` covers a plugin without the new capability.
 - **`playback_feedback`.** `playback.progress` (H→P) `{item_id, played_samples, dropped, buffered_samples}`: `played_samples` is
   cumulative, `dropped` is half-open `[from, to)` ranges of the item since the previous report (cleared audio counts as
   dropped). `item.truncate` (H→P) `{item_id, played_samples}`: how much the user heard; the rest is discarded; idempotent, clamps to
@@ -461,6 +477,22 @@ Each event is legal only when its extension (section 2) was offered and named. P
 - **`host_reply`.** `reply.say` (H→P) `{in_reply_to, text, done}`: after `user.transcript.final` the host streams the reply text for the user
   item `in_reply_to`; `done: true` ends it. The plugin speaks it and reports `reply.started`, `reply.text` and `reply.audio` as for
   any reply; its `reply.text` deltas are the host's text. The language model is the host's agent, so the plugin owns no model.
+- **`host_followup`.** `followup.say` (H→P) `{followup_id, text}`: an unprompted follow-up of the agent's, for the plugin to say at
+  the next natural pause. It answers no user item, so it has no `in_reply_to` (unlike `reply.say` and a host-originated
+  `tool.result`). `followup_id` matches `[A-Za-z0-9_-]{1,128}`; `text` is 1 to 280 characters and is the agent's own words (the
+  first sentence or two of a reply the agent wrote in the call's own conversation that no line of the call asked for, such as the
+  answer to a mailbox request landing later), never system, tool, reminder or mailbox text. The host sends it only to a plugin
+  whose manifest offered `host_followup` and whose call named it, each `followup_id` once, at most **256** follow-ups per call
+  (the one per-call limit: the host sends no more, and a plugin may refuse one past it as a non-fatal `invalid_event`), and
+  nothing after `end`.
+  The plugin speaks it **only at a natural pause**: never while the user is speaking and never while a reply is playing; it holds
+  the follow-up until such a pause (several are said in the order received), and drops every follow-up not yet spoken when the
+  call ends. It speaks it as any reply: `reply.started` (with `followup_id` echoed and no `in_reply_to`), `reply.text`,
+  `reply.audio`, `reply.done`, and a barge-in cuts it like any reply (`barge_in`, `reply.done` `incomplete` with
+  `audio_stopped_ms`); a cut follow-up is not said again. Each `followup_id` is spoken at most once: a repeated id, an empty or
+  over-long `text` or a malformed id is a non-fatal `invalid_event` and is ignored. A plugin whose voice is its own model
+  (AmphionLive) may let the model say the follow-up in its own words, but **must not add content**: no new facts, offers,
+  questions or commentary beyond what `text` says. A cascade speaks `text` as given.
 
 ## 8. Context rules
 
@@ -573,6 +605,7 @@ its language model lives in the plugin**.
 | `end_proposals` | yes: goodbye regex, 120 s idle | no | optional |
 | `diagnostics` | none | `stats`, `session.continued` | per-stage service timings |
 | `host_reply` | no | no | **yes, for the existing path**: the language model is the host's agent |
+| `host_followup` | no | yes: `followup.say` becomes a `result done` tool note (no `tool_call_frame`) the model says in its own words without additions, held by the plugin until the user is quiet and no reply plays; the model's next `reply.started` echoes `followup_id` | not needed on the existing path (the host's voice loop speaks follow-ups itself) |
 | `resume` | no | no (in-place continuation is not a reconnect) | no |
 
 ### Gaps, honestly
@@ -625,6 +658,7 @@ every plugin stage stamp (`speech_start` through `ended`) into its voice telemet
 | `cancel-host-barge-in.json` | Host-detected barge-in on a core-only cascade: `reply.cancel`, `barge_in` `source: host`, `cancelled`. |
 | `delegation.json` | Tool call, progress and result round trip (AmphionLive). |
 | `delegation-failure.json` | Tool call answered by `tool.error`; one dropped by the backend (PersonaPlex). |
+| `host-followup.json` | An unprompted follow-up on a duplex call (`host_followup`): a `followup.say` that arrives while a reply plays is held until it ends, then spoken with `followup_id` echoed and no `in_reply_to`; a second one is cut by a barge-in like any reply. |
 | `host-delegation.json` | Host-originated delegation (AmphionLive, `tools.host_delegation`): the voice answers a lookup line without calling the tool, the host's `tool.progress` (the lookup has started) and then its `tool.result`, both with a `host_` id and `in_reply_to`, arrive, and the model speaks the answer. |
 | `context-too-large.json` | A stale-manifest `session.open` rejected with `context_too_large` and `ended` `setup_failed`. |
 | `unknown-event-tolerance.json` | Unknown event type, field, enum value, error code and end reason: all tolerated. |

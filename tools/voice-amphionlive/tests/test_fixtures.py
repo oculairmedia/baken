@@ -43,6 +43,7 @@ SKIPPED = {
     "cancel-host-barge-in": "barge_in: host (cascade); AmphionLive is barge_in: native and the host refuses a host-barge plugin",
     "happy-call": "PersonaPlex call: user.transcript.partial and playback_feedback, neither offered here",
     "delegation-failure": "slice with a backend-dropped tool.cancelled (PersonaPlex); checker layer only",
+    "answer-progress-legacy": "a plugin without answer_progress (PersonaPlex manifest); this plugin advertises it",
 }
 CHECKED_ONLY_FRAMES = ["core-only-call", "barge-in-model-yield", "context-too-large", "delegation", "happy-call",
                        "latency-trace", "barge-in", "barge-in-declined", "cancel-host-barge-in", "handshake-cascade",
@@ -105,7 +106,7 @@ async def test_manifest_matches_handshake_amphionlive_fixture_where_the_host_all
     assert {f["codec"] for f in fixture["audio_in"]["formats"]} == {"pcm16"} and {f["codec"] for f in mine["audio_in"]["formats"]} == {"opus_ogg"}
     assert mine["limits"]["max_sessions"] == 1 and fixture["limits"]["max_sessions"] == 32
     assert set(fixture["extensions"]) - set(mine["extensions"]) == {"voice_cloning", "session_update", "diagnostics"}
-    assert set(mine["extensions"]) - set(fixture["extensions"]) == {"playback_feedback"}
+    assert set(mine["extensions"]) - set(fixture["extensions"]) == {"playback_feedback", "end_proposals", "host_followup"}
     assert mine["extensions"]["tools"] == fixture["extensions"]["tools"]
     assert mine["extensions"]["input_control"] == fixture["extensions"]["input_control"]
 
@@ -280,3 +281,34 @@ async def test_replay_host_delegation(call, fake):
     got = [f["type"] for f in h.frames if f["type"].startswith("reply.")]
     assert _runs(got) == _runs(want)
     assert check_shapes(h.frames[1:]) == [] and check_invariants(h.frames) == []
+
+
+async def test_replay_answer_progress(call, fake):
+    """answer-progress.json: a streamed host delegation, a streamed model delegation and a streamed host delegation that
+    fails; every frame is taken and every chunk reaches the model once."""
+    from tests.test_tools import TOOLS
+    from amphion_plugin.session import ANSWER_FIRST, ANSWER_NEXT, ANSWER_REST
+    h = await open_call(call, fake, extensions=["tools", "input_control"], tools=TOOLS)
+    items, call_ids = {}, {}
+    for step in load("answer-progress")["steps"]:
+        f = step["frame"]
+        if step["from"] == "plugin" and f["type"] == "user.transcript.final":
+            await fake.caption(f["text"]); await fake.caption_final(f["text"])
+            items[f["item_id"]] = (await h.expect("user.transcript.final"))["item_id"]
+        elif step["from"] == "plugin" and f["type"] == "tool.call":
+            await fake.push({"type": "tool_call", "frame": 70, "name": "delegate",
+                             "arguments": {"kind": "task", "text": f["arguments"]["request"]}})
+            call_ids[f["call_id"]] = (await h.expect("tool.call"))["call_id"]
+        elif step["from"] == "host":
+            frame = {**f, "call_id": call_ids.get(f["call_id"], f["call_id"])}
+            if "in_reply_to" in f:
+                frame["in_reply_to"] = items[f["in_reply_to"]]
+            await h.send(frame)
+    await wait_until(lambda: len(fake.inputs) == 10, what="every streamed note")
+    assert not h.of("error")
+    texts = [i["text"] for i in fake.inputs]
+    assert texts[1:4] == [ANSWER_FIRST + "Host first sentence. ", ANSWER_NEXT + "Host second sentence. ",
+                          ANSWER_REST + "Host final sentence."]
+    assert texts[4:7] == [ANSWER_FIRST + "Model first sentence. ", ANSWER_NEXT + "Model second sentence. ",
+                          ANSWER_REST + "Model final sentence."]
+    assert texts[8] == ANSWER_FIRST + "Partial first sentence. " and texts[9].startswith("result failed")

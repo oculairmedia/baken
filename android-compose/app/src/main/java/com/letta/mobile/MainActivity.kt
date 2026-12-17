@@ -33,6 +33,7 @@ import com.letta.mobile.data.model.ThemePreset
 import com.letta.mobile.data.push.activePushHost
 import com.letta.mobile.data.runtime.forBackend
 import com.letta.mobile.debug.AutomationAuthBootstrap
+import com.letta.mobile.debug.ScriptedMicrophoneHook
 import com.letta.mobile.debug.TouchDispatchDiagnostics
 import com.letta.mobile.debug.debugRootPointerObserver
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -107,6 +108,7 @@ class MainActivity : ComponentActivity() {
                 LocalAttentionPrefs provides deps.attentionPrefs,
                 com.letta.mobile.ui.host.LocalPaneWindowSemantics provides rootDebugSemantics(),
                 LocalAgentDefaults provides remember(canvasOwner) { deps.agentDefaults.forBackend(canvasOwner) },
+                com.letta.mobile.ui.chat.voice.LocalMicrophoneDecorator provides ScriptedMicrophoneHook.decorator,
                 LocalShellTaskRegistry provides deps.subagentRepository,
                 com.letta.mobile.ui.shell.workspace.LocalSharedNotebooks provides deps.sharedNotebooks,
             ) {

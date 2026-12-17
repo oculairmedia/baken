@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -45,7 +46,6 @@ import com.letta.mobile.sharedui.resources.voice_action_setup
 import com.letta.mobile.sharedui.resources.voice_card_status_speaking
 import com.letta.mobile.sharedui.resources.voice_status_hearing
 import com.letta.mobile.sharedui.resources.voice_status_transcribing
-import com.letta.mobile.sharedui.resources.voice_status_listening
 import com.letta.mobile.sharedui.resources.voice_status_thinking
 import com.letta.mobile.ui.chat.voice.VoiceCardTiming
 import com.letta.mobile.ui.chat.voice.VoiceModeHandle
@@ -96,11 +96,16 @@ internal fun VoiceCardBody(handle: VoiceModeHandle, state: VoiceModeState, reply
             if (heard.isEmpty()) return Caption(Res.string.voice_status_thinking)
             FollowingText(spokenAnnotated(heard, 0, ink, dim), follow = heard.length)
         }
-        else -> {
-            val waiting = if (state == VoiceModeState.Hearing) Res.string.voice_status_hearing else Res.string.voice_status_listening
-            val heard = words?.value?.takeIf { it.isNotBlank() } ?: return Caption(waiting)
-            FollowingText(spokenAnnotated(heard, heard.length, ink, dim), follow = heard.length)
-        }
+        else -> HeardWords(words?.value.orEmpty(), hearing = state == VoiceModeState.Hearing, ink = ink, dim = dim)
+    }
+}
+
+/** The person's words so far; before any arrive, "Hearing you…" while they speak and nothing otherwise. */
+@Composable
+private fun HeardWords(heard: String, hearing: Boolean, ink: Color, dim: Color) {
+    when {
+        heard.isNotBlank() -> FollowingText(spokenAnnotated(heard, heard.length, ink, dim), follow = heard.length)
+        hearing -> Caption(Res.string.voice_status_hearing)
     }
 }
 
@@ -129,7 +134,7 @@ private fun SpokenReply(handle: VoiceModeHandle, reply: String?, timing: VoiceCa
 
 /** What went wrong with the last utterance, in the error colour, and Retry or Set up where one helps. */
 @Composable
-private fun FailedTurn(handle: VoiceModeHandle, state: VoiceModeState.TurnFailed) {
+internal fun FailedTurn(handle: VoiceModeHandle, state: VoiceModeState.TurnFailed) {
     Column(verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
         Text(
             text = stringResource(voiceErrorText(state.code)),

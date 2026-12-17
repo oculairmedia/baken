@@ -1,0 +1,47 @@
+{
+  "contract": "voice-backend-plugin",
+  "version": 1,
+  "case": "answer-progress-legacy",
+  "description": "A tools plugin without answer_progress receives no answer chunks: its model-originated delegation gets exactly one full tool.result, preserving the pre-answer-progress behaviour.",
+  "scope": "slice",
+  "manifest_from": "handshake-personaplex.json",
+  "steps": [
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.speech_started",
+        "item_id": "item-u1",
+        "t_ms": 50
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "user.transcript.final",
+        "item_id": "item-u1",
+        "text": "Give me the two-part answer.",
+        "t_ms": 100
+      }
+    },
+    {
+      "from": "plugin",
+      "frame": {
+        "type": "tool.call",
+        "call_id": "delegate_1",
+        "name": "delegate_to_chat",
+        "arguments": {
+          "request": "Give me the two-part answer."
+        },
+        "t_ms": 200
+      }
+    },
+    {
+      "from": "host",
+      "frame": {
+        "type": "tool.result",
+        "call_id": "delegate_1",
+        "text": "First sentence. Final sentence."
+      }
+    }
+  ]
+}

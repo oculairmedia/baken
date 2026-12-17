@@ -178,11 +178,17 @@ internal object FollowUps {
         return rest(model.copy(window = false, followUp = FollowUp.LOOP_MODE))
     }
 
-    /** The ear's window closed with nothing said: the loop is done listening, unless the person is mid-turn or answers are pending. */
+    /**
+     * The ear's window closed with nothing said: the loop is done listening, unless the person is
+     * mid-turn or answers are pending. Closed while the loop speaks (a late or unprompted reply
+     * started in the window, the ear still recognising over echo-cancelled playback), the loop no
+     * longer counts on it: once the speech has played it asks the ear for a fresh one ([rest]).
+     */
     fun windowClosed(model: LoopModel): Step {
+        if (!model.window) return Step(model)
+        if (model.phase != VoicePhase.LISTENING) return Step(model.copy(window = false))
         val quiet = model.turn.replies.isEmpty() && !model.turn.userSpeaking && model.turn.transcribing == 0
-        val windowOpen = model.window && model.phase == VoicePhase.LISTENING
-        if (!windowOpen || !quiet) return Step(model)
+        if (!quiet) return Step(model)
         return Step(model.copy(phase = VoicePhase.IDLE, window = false, followUp = FollowUp.LOOP_MODE))
     }
 }

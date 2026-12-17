@@ -52,7 +52,7 @@ internal class VoiceV2Routes(
         turns.register(router)
         live.register(
             router, devices, arbiter,
-            VoiceLiveAppServer(conversations, appServerTurns, excerptDecision, decision, AppServerVoiceCallJournal(client)),
+            VoiceLiveAppServer(conversations, appServerTurns, excerptDecision, decision, AppServerVoiceCallJournal(client), client.events),
             turns::liveSeed, configuration::settings, grants,
         )
         router.featureCapabilities += HostVoiceV2Wire.CAPABILITY

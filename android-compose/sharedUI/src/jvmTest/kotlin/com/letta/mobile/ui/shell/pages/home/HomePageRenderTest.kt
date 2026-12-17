@@ -5,6 +5,8 @@ package com.letta.mobile.ui.shell.pages.home
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
@@ -39,6 +41,17 @@ import kotlinx.datetime.TimeZone
  * plus the Today / Yesterday / Previous 7 days / Earlier bucketing of the recents list.
  */
 class HomePageRenderTest {
+    @Test
+    fun plazaRemovesWarmTintFromLightAndDarkThemes() {
+        // Warm, cool and green themes, light and dark: each becomes a grey of the same brightness.
+        for (base in listOf(Color(0xFFFFF1DA), Color(0xFF241A12), Color(0xFFDDE8FF), Color(0xFF102418))) {
+            val neutral = plazaBackground(base)
+            assertEquals(neutral.red, neutral.green, "no red or green cast in $base")
+            assertEquals(neutral.green, neutral.blue, "no blue cast in $base")
+            assertEquals(base.luminance(), neutral.luminance(), 0.01f, "the brightness is kept for $base")
+        }
+    }
+
     private val now = Clock.System.now()
 
     @Test
@@ -69,7 +82,11 @@ class HomePageRenderTest {
             SharedMaterialTheme(darkTheme = true) {
                 ProvideLettaHost(LettaHost.Pointer) {
                     Surface(Modifier.fillMaxSize()) {
-                        HomePage(state = state(), callbacks = InertHomeCallbacks)
+                        HomePage(
+                            state = state(),
+                            callbacks = InertHomeCallbacks,
+                            options = HomePageOptions(greeting = HomeGreetingOptions(hour = if (width == COMPACT_PX) 9 else 21)),
+                        )
                     }
                 }
             }

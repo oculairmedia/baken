@@ -24,7 +24,8 @@ def test_closing_is_the_last_part_of_the_instructions_after_the_prior_chat():
         assert text.endswith("\n\n" + CLOSING), text[-200:]
         assert text.startswith(PERSONA)
         assert text.index(CONVERSATION_STYLE) < text.index(CONTEXT_HEADER) < text.rindex(CLOSING)
-        assert text.index("Lisbon, for the trams.") < text.rindex(CLOSING)
+        # Recent turns travel as structured prior_turns, never as instruction text (deployed 2026-12-16).
+        assert "Lisbon, for the trams." not in text
         if delegate:
             assert text.index(DELEGATION_RULE) < text.rindex(CLOSING)
     # without any prior chat the closing still comes last
@@ -64,7 +65,9 @@ async def test_a_session_open_with_a_closing_sends_it_last_to_amphionlive(call, 
     await h.send(open_frame(persona={"text": PERSONA, "introduce_by_name": False, "closing": CLOSING}, context=CONTEXT))
     await h.expect("session.ready")
     ins = fake.start_frames[0]["instructions"]
-    assert ins.endswith("\n\n" + CLOSING) and ins.index("Lisbon, for the trams.") < ins.rindex(CLOSING)
+    assert ins.endswith("\n\n" + CLOSING) and "Lisbon, for the trams." not in ins
+    assert fake.start_frames[0]["prior_turns"] == [{"role": "user", "text": "Lisbon or Porto?"},
+                                                   {"role": "assistant", "text": "Lisbon, for the trams."}]
 
 
 async def test_a_session_open_without_a_closing_is_unchanged(call, fake):
@@ -97,4 +100,5 @@ async def test_replay_handshake_amphionlive_open_with_its_closing(call, fake):
     await h.expect("session.ready")
     ins = fake.start_frames[0]["instructions"]
     assert ins.startswith(fx["persona"]["text"]) and ins.endswith("\n\n" + closing)
-    assert ins.index(fx["context"]["recent_turns"][-1]["text"]) < ins.rindex(closing)
+    last = fx["context"]["recent_turns"][-1]["text"]
+    assert last not in ins and fake.start_frames[0]["prior_turns"][-1]["text"] == last

@@ -44,7 +44,7 @@ async def test_unknown_host_event_and_fields_are_tolerated(call, fake):
 
 
 async def test_context_over_budget_is_context_too_large_never_truncated(call, fake):
-    big = {"recent_turns": [{"role": "user", "text": "x" * 4000}] * 3}
+    big = {"summary": "x" * 12000}
     h = await failed_open(call, context=big)
     assert_setup_failed(h, "context_too_large")
     d = h.of("error")[0]["error"]["detail"]
@@ -63,7 +63,7 @@ async def test_context_chars_bound_is_checked_even_when_tokens_fit(call, fake, p
     sess.TokenCounter = lambda _: FewTokens()
     try:
         h = await call(url)
-        await h.send(open_frame(context={"recent_turns": [{"role": "user", "text": "y" * 11_000}]}))
+        await h.send(open_frame(context={"summary": "y" * 11_000}))
         await h.wait_closed()
     finally:
         sess.TokenCounter = orig
@@ -78,8 +78,9 @@ async def test_persona_too_large(call, fake):
 
 
 async def test_context_exactly_at_budget_is_accepted(call, fake):
+    from amphion_plugin.manifest import BUDGET_CHARS
     h = await call()
-    await h.send(open_frame(persona={"text": "p" * 9_999, "introduce_by_name": False}))
+    await h.send(open_frame(persona={"text": "p" * (BUDGET_CHARS - 1), "introduce_by_name": False}))
     await h.expect("session.ready")
     assert len(fake.start_frames[0]["instructions"]) <= 12_000
 

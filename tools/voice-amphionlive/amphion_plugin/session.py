@@ -16,7 +16,9 @@ from . import PLUGIN_NAME, PLUGIN_VERSION
 from .audio import AudioError, OggOpusToPcm16, Pcm48ToOggOpus
 from .config import Config
 from .delegate import normalize_delegate
-from .context import NEUTRAL_PERSONA, ContextTooLarge, InvalidContext, TokenCounter, render
+from .goodbye import is_goodbye
+from . import followup
+from .context import NEUTRAL_PERSONA, ContextTooLarge, InvalidContext, TokenCounter, prior_turns, render
 from .probe import CaptionsUnavailable, resolve_user_asr
 from .manifest import AUDIO_IN_RATES, AUDIO_OUT_RATES, DEFAULT_VOICE, DELEGATION_TOOL, LOCALES, VOICES, build_manifest
 from .vad import EnergyVad
@@ -32,10 +34,18 @@ EXTENSION_EVENTS = {
     "barge_in.declined": "barge_in_resume", "session.resume": "resume",
     "input.text": "input_control", "input.clear": "input_control",
     "session.update": "session_update", "end.cancel": "end_proposals", "reply.say": "host_reply",
+    followup.EVENT: followup.EXTENSION,
 }
 #: AmphionLive reply.done reasons that mean the reply was cut (engine.py / server docstrings).
 CUT_REASONS = {"yield", "next_reply", "context_limit", "tool_rejected", "session_end"}
 MAX_TOOL_RESULT_CHARS = 16_384
+ANSWER_PHASE = "answer"
+#: How streamed answer chunks and the rest after them reach the model (contract section 7, `tools.answer_progress`). The chunk
+#: notes start with ``progress`` so AmphionLive's tool hold keeps waiting for the result; the result names only what is new.
+ANSWER_FIRST = "progress\nThe first part of the answer is in. Say it now in your own words, then wait for the rest:\n"
+ANSWER_NEXT = "progress\nThe next part of the answer. Say it now, without repeating what you already said, then wait:\n"
+ANSWER_REST = "result done\nThe rest of the answer. You already said the parts before it; do not repeat them:\n"
+ANSWER_COMPLETE = "result done\nThat was the whole answer and you have already said it. Do not repeat it."
 #: The call_id prefix the contract reserves for host-originated delegations (section 7); the plugin's own ids are `delegate_<n>`.
 HOST_CALL_PREFIX = "host_"
 MAX_EVENT_BYTES = 65_536
@@ -61,6 +71,16 @@ def map_amphion_error(frame: dict, ready: bool) -> tuple[str, bool]:
     if code == "recording_unavailable":
         return "backend_unavailable", True
     return "backend_error", True
+
+
+def _typed_input(role: Any, text: Any) -> bool:
+    """A host ``input.text`` the model may read: role user or tool, and non-empty text."""
+    return role in ("user", "tool") and isinstance(text, str) and bool(text)
+
+
+def _sample_count(value: Any) -> bool:
+    """A played-sample count: a non-negative int that is not a bool."""
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
 class Reply:
@@ -117,10 +137,19 @@ class Session:
         self.line_done = ""                        # words of the same line already finalised on earlier items
         self.ended_users: set[str] = set()
         self.item_samples: dict[str, int] = {}    # reply item -> samples sent (for item.truncate clamping)
+        self.played_samples: dict[str, int] = {}  # reply item -> greatest host-confirmed played prefix
         self.tool_calls: dict[str, int | None] = {}   # call_id -> AmphionLive frame of the tool_call
+        self.turn_requests: dict[str, str] = {}
+        self.turn_answers: set[tuple[str, str]] = set()
+        self.host_answers: set[str] = set()            # whole replies a host lookup handed over in this result scope
         self.host_results: set[str] = set()           # host-originated call ids already answered (each is taken once)
+        self.host_progress: dict[str, str] = {}        # started host call id -> exact final user item
+        self.answer_parts: dict[str, list[str]] = {}   # call id -> answer chunks already handed to the model, in order
         self.final_users: set[str] = set()            # user items whose user.transcript.final was written
         self.tool_n = 0
+        self.goodbye: dict | None = None              # an armed goodbye: {"item", "stage": waiting|proposed, "id", "task"}
+        self.farewelled: set[str] = set()             # user items whose reply was completed
+        self.proposal_n = 0
         self._up_task: asyncio.Task | None = None
         self._setup_task: asyncio.Task | None = None
         self._ready_evt = asyncio.Event()
@@ -128,6 +157,8 @@ class Session:
         self._counted = False
         self.stats = {"unknown_amphion_events": 0, "dropped_audio_chunks": 0, "interrupt_cancel_kinds": 0}
         self.cuts: list[dict] = []                # per cut: signal, reply item, plugin-clock stamps (test and log evidence)
+        # host_followup: unprompted follow-ups, said only at a pause (followup.py)
+        self.followups = followup.FollowUps(self._saying, lambda text: self._tool_note("", text))
 
     # ------------------------------------------------------------------ clock and output
     def start_clock(self) -> None:
@@ -162,7 +193,75 @@ class Session:
             self.ended = True
         elif event["type"] == "user.transcript.final" and event.get("text"):
             self.final_users.add(event["item_id"])      # a line the host may answer with a host-originated tool.result
+        self._note_goodbye(event)
         return True
+
+    # ------------------------------------------------------------------ goodbye (contract section 7, end_proposals)
+    def _note_goodbye(self, event: dict) -> None:
+        """Read what the plugin just wrote to the host: a final goodbye arms an end proposal; any later user speech, partial
+        or other final cancels it. Synchronous: the proposal itself runs in its own task."""
+        kind = event["type"]
+        if kind in ("user.speech_started", "user.transcript.partial"):
+            self._cancel_goodbye()
+        elif kind == "user.transcript.final" and event.get("text"):
+            if "end_proposals" in self.extensions and is_goodbye(event["text"]):
+                self._arm_goodbye(event["item_id"])
+            else:
+                self._cancel_goodbye()
+
+    def _arm_goodbye(self, item: str) -> None:
+        self._cancel_goodbye()
+        self.goodbye = {"item": item, "stage": "waiting", "id": None, "task": None}
+        if item in self.farewelled:                     # the reply to this line finished before its final reached us
+            self._start_proposal(self.goodbye)
+
+    def _cancel_goodbye(self) -> None:
+        g, self.goodbye = self.goodbye, None
+        task = g.get("task") if g else None
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
+
+    def _start_proposal(self, g: dict) -> None:
+        g["stage"] = "proposed"
+        g["task"] = asyncio.ensure_future(self._propose_and_end(g))
+
+    def _farewell_done(self, r: "Reply") -> None:
+        """A reply was completed: when it answered the goodbye line, the call may now be proposed for ending."""
+        if r.in_reply_to is None:
+            return
+        self.farewelled.add(r.in_reply_to)
+        g = self.goodbye
+        if self._awaiting_farewell(g, r.in_reply_to):
+            self._start_proposal(g)
+
+    def _awaiting_farewell(self, g: dict | None, item: str) -> bool:
+        """The goodbye ``g`` is still waiting for the reply to its own line ``item``, and the call is not over."""
+        waiting = g is not None and g["stage"] == "waiting"
+        return waiting and g["item"] == item and not self.ended
+
+    def _cancels_proposal(self, proposal_id: Any) -> bool:
+        """``proposal_id`` names the end this call has proposed and not yet carried out."""
+        g = self.goodbye
+        return g is not None and g["stage"] == "proposed" and proposal_id == g["id"]
+
+    def _reply_playing(self) -> bool:
+        """A reply is still open and the call has not ended."""
+        return self.reply is not None and not self.reply.closed and not self.ended
+
+    async def _propose_and_end(self, g: dict) -> None:
+        """end.proposed, then end the call with ``user_goodbye`` once ``goodbye_grace_ms`` pass without the user coming back."""
+        self.proposal_n += 1
+        g["id"] = f"end-{self.proposal_n}"
+        grace = self.cfg.goodbye_grace_ms
+        if not await self.emit({"type": "end.proposed", "proposal_id": g["id"], "reason": "user_goodbye", "grace_ms": grace},
+                               guard=lambda: self.goodbye is g):
+            return
+        await asyncio.sleep(grace / 1000)
+        while self._reply_playing():    # never cut a reply that is still playing
+            await asyncio.sleep(0.05)
+        if self.goodbye is g and not self.ended:
+            self.goodbye = None
+            await self.finish("user_goodbye")
 
     async def error(self, code: str, *, fatal: bool, retryable: bool = False, detail: dict | None = None) -> None:
         body: dict[str, Any] = {"code": code, "fatal": fatal, "retryable": retryable}
@@ -172,10 +271,12 @@ class Session:
 
     async def finish(self, reason: str) -> None:
         """Last event, then close both sockets (host with 1000)."""
+        self.followups.end()
         if reason not in END_REASONS:
             reason = "unknown"
         for h in self._grace:
             h.cancel()
+        self._cancel_goodbye()
         if not self.ended and self.ready and self.promised_asr == "partials":
             async with self._send_lock:                 # every ended user turn gets its final before `ended`
                 if self.line_item in self.awaiting_final or (self.line_item is not None and self.line_item in self.ended_users):
@@ -312,7 +413,7 @@ class Session:
         # An extension this plugin does not offer: contract 7 says unknown names are ignored on read; a KNOWN extension
         # named without being offered is an inconsistent open.
         known = {"tools", "playback_feedback", "barge_in_resume", "voice_cloning", "resume", "input_control",
-                 "session_update", "end_proposals", "diagnostics", "host_reply", "paralinguistics"}
+                 "session_update", "end_proposals", "diagnostics", "host_reply", "paralinguistics", followup.EXTENSION}
         if any(e in known and e not in offered for e in f["extensions"]):
             raise bad("extensions")
 
@@ -378,6 +479,7 @@ class Session:
 
         return {
             "instructions": rendered.instructions, "voice": voice_id, "locale": locale, "opening": opening,
+            "prior_turns": prior_turns(f.get("context")),
             "effective": {"audio_in": a_in, "audio_out": a_out, "voice_id": voice_id, "locale": locale,
                           "turn_taking": f["turn_taking"], "barge_in": f["barge_in"], "tools": tool_names,
                           "extensions": list(f["extensions"])},
@@ -404,6 +506,7 @@ class Session:
             "base_prompt": False,
             "voice": plan["voice"],
             "prompt_language": plan["locale"],
+            "prior_turns": plan.get("prior_turns", []),
         }
         try:
             await self.upstream.send(json.dumps(start, ensure_ascii=False))
@@ -549,8 +652,11 @@ class Session:
                 await self._begin_user(sample)
         elif self.current_user is not None:
             await self._end_user(sample)
+        await self.followups.flush()                    # the user stopping is a pause
 
     def _new_user_item(self, onset16: int | None) -> tuple[str, dict]:
+        self._reset_result_scope()
+        self.followups.user_spoke()
         self.user_n += 1
         item = f"item-u{self.user_n}"
         self.current_user = item
@@ -598,40 +704,107 @@ class Session:
     async def _on_extension(self, t: str, f: dict) -> None:
         if self.upstream is None or not self.ready:
             return
-        if t == "tool.progress" and str(f.get("call_id")).startswith(HOST_CALL_PREFIX):
-            await self._on_host_progress(f)
-        elif t == "tool.progress":
-            text = f.get("text")
-            if f.get("call_id") not in self.tool_calls or not isinstance(text, str):
-                await self.error("invalid_event", fatal=False, detail={"event": t})
-                return
-            await self._tool_note(f["call_id"], f"progress\n{text}")
-        elif t == "tool.result" and str(f.get("call_id")).startswith(HOST_CALL_PREFIX):
-            await self._on_host_result(f)
-        elif t == "tool.result":
-            text = f.get("text")
-            if f.get("call_id") not in self.tool_calls or not isinstance(text, str) or len(text) > MAX_TOOL_RESULT_CHARS:
-                await self.error("invalid_event", fatal=False, detail={"event": t})
-                return
-            await self._tool_note(f["call_id"], f"result done\n{text}")
-            self.tool_calls.pop(f["call_id"], None)
-        elif t == "tool.error":
-            if f.get("call_id") not in self.tool_calls:
-                await self.error("invalid_event", fatal=False, detail={"event": t})
-                return
-            await self._tool_note(f["call_id"], "result failed")
-            self.tool_calls.pop(f["call_id"], None)
+        host = str(f.get("call_id")).startswith(HOST_CALL_PREFIX)
+        handlers = {
+            "tool.progress": self._on_host_progress if host else self._on_model_progress,
+            "tool.result": self._on_host_result if host else self._on_model_result,
+            "tool.error": self._on_host_error if host else self._on_model_error,
+            "item.truncate": self._on_truncate,
+            "input.text": self._on_input_text,
+            followup.EVENT: self._on_followup,
+        }
+        if t == "end.cancel":
+            if self._cancels_proposal(f.get("proposal_id")):
+                self._cancel_goodbye()                 # a stale or unknown proposal id is ignored
         elif t == "playback.progress":
-            return                                    # AmphionLive has no playback input; accepted, nothing to do
-        elif t == "item.truncate":
-            await self._on_truncate(f)
-        elif t == "input.text":
-            if f.get("role") not in ("user", "tool") or not isinstance(f.get("text"), str) or not f["text"]:
-                await self.error("invalid_event", fatal=False, detail={"event": t})
-                return
-            await self.upstream.send(json.dumps({"type": "input.text", "role": f["role"], "text": f["text"]}))
+            self._on_playback_progress(f)
+        elif t in handlers:
+            await handlers[t](f)
         else:       # input.clear: AmphionLive has no way to drop typed input
             await self.error("capability_not_supported", fatal=False, detail={"event": t})
+
+    async def _invalid(self, event: str) -> None:
+        await self.error("invalid_event", fatal=False, detail={"event": event})
+
+    async def _on_model_progress(self, f: dict) -> None:
+        text = f.get("text")
+        if f.get("call_id") not in self.tool_calls or not isinstance(text, str):
+            await self._invalid("tool.progress")
+            return
+        if f.get("phase") == ANSWER_PHASE:
+            await self._answer_chunk(f["call_id"], text, "tool.progress")
+            return
+        await self._tool_note(f["call_id"], f"progress\n{text}")
+
+    def _fits_answer(self, call_id: str, text: Any) -> bool:
+        """``text`` is a string and, with the answer chunks already taken for ``call_id``, within the contract's 16 384 bound."""
+        taken = sum(len(part) for part in self.answer_parts.get(call_id, ()))
+        return isinstance(text, str) and taken + len(text) <= MAX_TOOL_RESULT_CHARS
+
+    async def _answer_chunk(self, call_id: str, text: str, event: str) -> None:
+        """One streamed answer chunk (contract section 7, ``tools.answer_progress``): the next new piece of the agent's reply,
+        handed to the model at once so it can start saying the answer. An empty chunk or one past the aggregate bound is an
+        ``invalid_event``."""
+        if not text or not self._fits_answer(call_id, text):
+            await self._invalid(event)
+            return
+        parts = self.answer_parts.setdefault(call_id, [])
+        parts.append(text)
+        await self._tool_note(call_id, (ANSWER_FIRST if len(parts) == 1 else ANSWER_NEXT) + text)
+
+    def _result_note(self, call_id: str, text: str) -> str:
+        """The result note: the whole reply, or after streamed chunks only the rest, so nothing is said twice."""
+        if not self.answer_parts.pop(call_id, None):
+            return f"result done\n{text}"
+        return ANSWER_REST + text if text.strip() else ANSWER_COMPLETE
+
+    def _is_model_result(self, f: dict) -> bool:
+        return f.get("call_id") in self.tool_calls and self._fits_answer(f["call_id"], f.get("text"))
+
+    async def _on_model_result(self, f: dict) -> None:
+        if not self._is_model_result(f):
+            await self._invalid("tool.result")
+            return
+        call_id, text = f["call_id"], f["text"]
+        note = self._model_result_note(call_id, self.turn_requests.pop(call_id, None), text)
+        if note is not None:
+            await self._tool_note(call_id, note)
+        self.tool_calls.pop(call_id, None)
+
+    def _model_result_note(self, call_id: str, request: str | None, text: str) -> str | None:
+        """The note a model call's result becomes, or None for a silent same-turn replay. Joined calls can deliver the same
+        result under distinct IDs, so a reply is compared whole (streamed chunks and the rest). A repeat the model already has
+        closes a call that streamed chunks with a completion note only; a joined call whose whole reply a host lookup already
+        handed over in this turn is closed the same way, never re-spoken."""
+        whole = "".join(self.answer_parts.get(call_id, ())) + text
+        if request and (request, whole) in self.turn_answers:
+            log.info('suppressed repeated same-turn tool result')
+            return ANSWER_COMPLETE if self.answer_parts.pop(call_id, None) else None
+        if request and len(self.turn_answers) < 32:
+            self.turn_answers.add((request, whole))
+        if not self.answer_parts.get(call_id) and whole in self.host_answers:
+            log.info('joined tool result already handed over by a host lookup')
+            return ANSWER_COMPLETE
+        return self._result_note(call_id, text)
+
+    async def _on_model_error(self, f: dict) -> None:
+        if f.get("call_id") not in self.tool_calls:
+            await self._invalid("tool.error")
+            return
+        await self._tool_note(f["call_id"], "result failed")
+        self.answer_parts.pop(f["call_id"], None)
+        self.turn_requests.pop(f["call_id"], None)
+        self.tool_calls.pop(f["call_id"], None)
+
+    async def _on_input_text(self, f: dict) -> None:
+        text = f.get("text")
+        if not _typed_input(f.get("role"), text):
+            await self._invalid("input.text")
+            return
+        if f['role'] == 'user':
+            self._reset_result_scope()
+            self._cancel_goodbye()
+        await self.upstream.send(json.dumps({"type": "input.text", "role": f["role"], "text": text}))
 
     async def _on_host_result(self, f: dict) -> None:
         """A host-originated delegation's result (contract section 7): the host judged the user line ``in_reply_to`` to need the
@@ -643,18 +816,47 @@ class Session:
             await self.error("invalid_event", fatal=False, detail={"event": "tool.result"})
             return
         self.host_results.add(call_id)
+        self.host_progress.pop(call_id, None)
+        if len(self.host_answers) < 32:
+            self.host_answers.add("".join(self.answer_parts.get(call_id, ())) + text)
         log.info("host delegation result for %s", line)
-        await self._tool_note(call_id, f"result done\n{text}")
+        await self._tool_note(call_id, self._result_note(call_id, text))
+
+    async def _on_host_error(self, f: dict) -> None:
+        """Close a host lookup that visibly started, without exposing its typed backend failure to the model."""
+        call_id, line = f["call_id"], f.get("in_reply_to")
+        if not self._started_open_host_lookup(call_id, line):
+            await self._invalid("tool.error")
+            return
+        self.host_results.add(call_id)
+        self.host_progress.pop(call_id, None)
+        self.answer_parts.pop(call_id, None)
+        log.info("host delegation failed for %s", line)
+        await self._tool_note(call_id, "result failed\nI couldn't finish that lookup.")
+
+    def _started_open_host_lookup(self, call_id: str, line: Any) -> bool:
+        """The host lookup ``call_id`` visibly started for user ``line`` and has not been answered yet."""
+        started = isinstance(line, str) and self.host_progress.get(call_id) == line
+        return started and call_id not in self.host_results
 
     async def _on_host_progress(self, f: dict) -> None:
         """A host-originated delegation has started (contract section 7): the host tells the model the line ``in_reply_to`` is
         being looked up, before its result. It reaches the model as AmphionLive's interim tool note (``progress``, which its
         tool hold already knows), without ``tool_call_frame``, so the model says it is looking and waits for the answer. Taken
-        only for a host id whose result has not been taken yet, for a user line this call finalised."""
+        only for a host id whose result has not been taken yet, for a user line this call finalised. That lookup-started
+        progress is taken once; ``phase: "answer"`` chunks (``tools.answer_progress``) may follow it any number of times for the
+        same id and line."""
         call_id, text, line = f["call_id"], f.get("text"), f.get("in_reply_to")
-        if not self._takes_host_result(call_id, text, line):
+        if f.get("phase") == ANSWER_PHASE:
+            if not self._started_open_host_lookup(call_id, line) or not isinstance(text, str):
+                await self._invalid("tool.progress")
+                return
+            await self._answer_chunk(call_id, text, "tool.progress")
+            return
+        if not self._takes_host_result(call_id, text, line) or call_id in self.host_progress:
             await self.error("invalid_event", fatal=False, detail={"event": "tool.progress"})
             return
+        self.host_progress[call_id] = line
         log.info("host delegation started for %s", line)
         await self._tool_note(call_id, f"progress\n{text}")
 
@@ -662,19 +864,32 @@ class Session:
         """A host result is taken once per call id, for a user line (a string) this call finalised, with text within the cap."""
         if call_id in self.host_results or not isinstance(line, str) or line not in self.final_users:
             return False
-        return isinstance(text, str) and len(text) <= MAX_TOOL_RESULT_CHARS
+        return self.host_progress.get(call_id, line) == line and self._fits_answer(call_id, text)
+
+    def _known_item(self, item: Any) -> bool:
+        """A reply item this call produced. A malformed id (not a string) is unknown, never an error that ends the call."""
+        return isinstance(item, str) and item in self.item_samples
+
+    def _on_playback_progress(self, f: dict) -> None:
+        item, played = f.get("item_id"), f.get("played_samples")
+        if not self._known_item(item) or not _sample_count(played):
+            return
+        self.played_samples[item] = max(self.played_samples.get(item, 0), min(played, self.item_samples[item]))
 
     async def _on_truncate(self, f: dict) -> None:
         item, played = f.get("item_id"), f.get("played_samples")
         known = self.item_samples
-        if item not in known or not isinstance(played, int) or isinstance(played, bool) or played < 0:
+        if not self._known_item(item) or not _sample_count(played):
             await self.error("invalid_event", fatal=False, detail={"event": "item.truncate"})
             return
         r = self.reply
         if r is not None and r.item_id == item and not r.closed:
             await self._cut(r, "host_truncate", "incomplete", truncate=played)    # item.truncated, then reply.done
         else:
-            await self.emit({"type": "item.truncated", "item_id": item, "played_samples": min(played, known[item])})
+            heard = min(played, known[item])
+            self.played_samples[item] = max(self.played_samples.get(item, 0), heard)
+            event = {"type": "item.truncated", "item_id": item, "played_samples": heard}
+            await self.emit(event)
 
     async def _tool_note(self, call_id: str, text: str) -> None:
         frame: dict[str, Any] = {"type": "input.text", "role": "tool", "text": text}
@@ -748,21 +963,27 @@ class Session:
             self.stats["unknown_amphion_events"] += t not in ("stats", "session.continued")   # diagnostics not offered
         else:
             self.stats["unknown_amphion_events"] += 1
+        await self.followups.flush()                    # a reply that just ended is a pause
 
     async def _start_reply(self) -> None:
         if self.reply is not None and not self.reply.closed:
             await self._close_reply(self.reply, "incomplete", stopped=True)
         self.reply_n += 1
+        # A follow-up is claimed first: its reply answers no user item, so the line that ended stays the real reply's.
+        followup_id = self.followups.claim()
         item = self.current_user or self.last_ended_user
-        if item is not None and item == self.last_ended_user:
+        if followup_id is not None:
+            item = None
+        elif item is not None and item == self.last_ended_user:
             self.last_ended_user = None
         r = self.reply = Reply(self.reply_n, item)
         r.encoder = Pcm48ToOggOpus(self.out_rate)
         self.item_samples[r.item_id] = 0
+        self.played_samples[r.item_id] = 0
         ev = {"type": "reply.started", "response_id": r.response_id, "item_id": r.item_id}
         if item:
             ev["in_reply_to"] = item
-        await self.emit(ev)
+        await self.emit(followup.stamp(ev, followup_id))
 
     async def _on_patch(self, pcm: bytes) -> None:
         """A 160 ms patch. AmphionLive tags nothing on the wire, so a patch belongs to the reply the model last started
@@ -808,11 +1029,13 @@ class Session:
                 return
             r.closed = r.muted = True
             await self._write(self._done_event(r, status, stopped))
+        if status == "completed":
+            self._farewell_done(r)
 
     def _done_event(self, r: Reply, status: str, stopped: bool) -> dict:
         done: dict[str, Any] = {"type": "reply.done", "response_id": r.response_id, "item_id": r.item_id,
                                 "status": status, "audio_samples": r.samples}
-        if r.text:
+        if r.text and not stopped:
             done["text"] = r.text
         if stopped:
             done["audio_stopped_ms"] = self.stamp()     # nothing of this item is written after this instant (r.muted)
@@ -848,8 +1071,10 @@ class Session:
                 await self._write(ev)
                 record["barge_ms"] = ev["t_ms"]
             if truncate is not None:
-                await self._write({"type": "item.truncated", "item_id": r.item_id,
-                                   "played_samples": min(truncate, r.samples)})
+                heard = min(truncate, r.samples)
+                self.played_samples[r.item_id] = max(self.played_samples.get(r.item_id, 0), heard)
+                truncated = {"type": "item.truncated", "item_id": r.item_id, "played_samples": heard}
+                await self._write(truncated)
             done = self._done_event(r, status, True)
             await self._write(done)
             record["stopped_ms"] = done["audio_stopped_ms"]
@@ -862,6 +1087,11 @@ class Session:
             return                                      # already cut by an earlier signal, or nothing playing
         # The model has stopped. A yield also tells us the user is speaking now (AmphionLive has no user-turn events).
         await self._cut(r, "yield", "incomplete", barge=True)
+
+    def _reset_result_scope(self) -> None:
+        self.turn_requests.clear()
+        self.turn_answers.clear()
+        self.host_answers.clear()
 
     async def _on_tool_call(self, f: dict) -> None:
         if f.get("name") != "delegate" or "tools" not in self.extensions:
@@ -881,6 +1111,7 @@ class Session:
         text = d.text
         self.tool_n += 1
         call_id = f"delegate_{self.tool_n}"
+        self.turn_requests[call_id] = text
         self.tool_calls[call_id] = f["frame"] if isinstance(f.get("frame"), int) else None
         await self.emit({"type": "tool.call", "call_id": call_id, "name": DELEGATION_TOOL,
                          "arguments": {"request": text[:8192]}})
@@ -966,3 +1197,12 @@ class Session:
 
     def _reset_line(self) -> None:
         self.line_item, self.line_text, self.line_done = None, "", ""
+
+    # ------------------------------------------------------------------ host_followup (followup.py)
+    def _saying(self) -> bool:
+        """Something is being said: the user is speaking, or a reply is playing. A follow-up waits for neither."""
+        return self.current_user is not None or (self.reply is not None and not self.reply.closed)
+
+    async def _on_followup(self, f: dict) -> None:
+        if not await self.followups.offer(f):
+            await self._invalid(followup.EVENT)

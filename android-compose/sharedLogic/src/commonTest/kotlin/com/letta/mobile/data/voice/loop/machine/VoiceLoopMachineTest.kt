@@ -1,6 +1,7 @@
 package com.letta.mobile.data.voice.loop.machine
 
 import com.letta.mobile.data.voice.CapturedAudioHandle
+import com.letta.mobile.data.voice.FollowUp
 import com.letta.mobile.data.voice.SpeechSkipReason
 import com.letta.mobile.data.voice.SpeechStopReason
 import com.letta.mobile.data.voice.VoiceActionDecision
@@ -347,5 +348,42 @@ class VoiceLoopMachineTest {
         val step = single.then(activate, heard, closed)
         assertEquals(VoicePhase.LISTENING, step.model.phase)
         assertTrue(step.model.micWanted)
+    }
+
+    /**
+     * An unprompted reply spoken while a bounded follow-up window is open: the ear (still recognising
+     * over echo-cancelled playback) may close the window meanwhile. The loop must not come back to
+     * listening on a window the ear no longer holds: once the reply has played it asks the ear for
+     * a fresh window, which the ear closes on silence as before.
+     */
+    @Test
+    fun aWindowTheEarClosedDuringAnUnpromptedReplyIsAskedForAgainAfterIt() {
+        val windowed = LoopModel(VoiceLoopConfig(), phase = VoicePhase.LISTENING, window = true, followUp = FollowUp.WINDOW)
+        val offered = LoopInput.Unprompted(VoiceText("The reply arrived."))
+        val speaking = windowed.then(offered, LoopInput.FromEar(VoiceEarEvent.FollowUpClosed))
+        assertEquals(VoicePhase.SPEAKING, speaking.model.phase)
+        val id = speaking.model.speech.outstanding.keys.single()
+        val played = speaking.model.then(
+            LoopInput.FromMouth(VoiceMouthEvent.Started(id)),
+            LoopInput.FromMouth(VoiceMouthEvent.Finished(id)),
+        )
+        assertEquals(VoicePhase.LISTENING, played.model.phase)
+        assertEquals(true, played.model.window)
+        assertTrue(LoopEffect.OpenFollowUpWindow in played.effects, "the ear holds a window again")
+    }
+
+    /** A window still open when the unprompted reply has played goes on: the ear still holds it. */
+    @Test
+    fun aWindowStillOpenAfterAnUnpromptedReplyIsListenedOn() {
+        val windowed = LoopModel(VoiceLoopConfig(), phase = VoicePhase.LISTENING, window = true, followUp = FollowUp.WINDOW)
+        val speaking = windowed.then(LoopInput.Unprompted(VoiceText("The reply arrived.")))
+        val id = speaking.model.speech.outstanding.keys.single()
+        val played = speaking.model.then(
+            LoopInput.FromMouth(VoiceMouthEvent.Started(id)),
+            LoopInput.FromMouth(VoiceMouthEvent.Finished(id)),
+        )
+        assertEquals(VoicePhase.LISTENING, played.model.phase)
+        assertEquals(true, played.model.window)
+        assertTrue(LoopEffect.OpenFollowUpWindow !in played.effects)
     }
 }

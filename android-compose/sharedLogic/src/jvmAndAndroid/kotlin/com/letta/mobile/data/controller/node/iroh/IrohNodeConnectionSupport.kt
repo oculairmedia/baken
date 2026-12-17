@@ -58,6 +58,11 @@ class ProcessScopedClientMessageDedupe(
         true
     }
 
+    /** Releases [turn] after a definite refusal, so a retry with the same client message id is admitted again. */
+    internal fun forget(agent: AgentId, conversation: ModelConversationId, turn: String): Unit = synchronized(lock) {
+        ids.remove(Triple(agent, conversation, turn))
+    }
+
     /** Whether turn [turn] of [conversation], owned by [agent], is currently remembered as handled. */
     fun contains(agent: AgentId, conversation: ModelConversationId, turn: String): Boolean =
         synchronized(lock) { ids.contains(Triple(agent, conversation, turn)) }

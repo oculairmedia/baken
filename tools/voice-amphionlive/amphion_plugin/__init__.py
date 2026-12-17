@@ -52,8 +52,9 @@ Manifest, and why
 `binary`, because that is the only format the host offers (`BackendRules.kt` `ClientAudio.format`; no relay transcoding);
 voices `serena vivian sohee ono_anna ryan` (AmphionLive's `voices/*_ref_16k.wav`), locales `en zh` (`prompt_language`);
 extensions **`playback_feedback`** (only `item.truncate`, answered by the plugin itself, see below), **`tools`** (AmphionLive's `delegate` `tool_call`, kind `task`) and **`input_control`** (typed text and the seeded
-opening, which AmphionLive takes as `input.text`). Not offered because AmphionLive cannot do them behind this plugin:
-`barge_in_resume` (the yield is not holdable), `resume`, `end_proposals`, `host_reply`; and not offered
+opening, which AmphionLive takes as `input.text`), **`end_proposals`** (after a final transcript that `goodbye.is_goodbye` judges a clear goodbye, and once the reply to that line has completed, `end.proposed {reason: user_goodbye, grace_ms}`; user speech in the window or the host's `end.cancel` cancels it, otherwise the plugin ends the call with `user_goodbye`) and **`host_followup`** (the agent's unprompted follow-up, said by the model
+in its own words at a pause; `followup.py`). Not offered because AmphionLive cannot do them behind this plugin:
+`barge_in_resume` (the yield is not holdable), `resume`, `host_reply`; and not offered
 because they are not implemented yet: `voice_cloning`, `session_update` and `diagnostics` (all three exist in the model's protocol).
 `revision` is `amphionlive-1.0.0-<sha256 prefix of the manifest>` so it changes with any field.
 
@@ -144,6 +145,12 @@ Behaviour notes
   `"progress\n..."` (no `tool_call_frame`), so the model says it is looking and waits for the answer. Each host id's result is
   taken once, only for a user item whose non-empty final was sent; a progress or result outside that (unknown line, missing
   `in_reply_to`, after the result) is a non-fatal `invalid_event`.
+* **Streamed answers** (manifest `tools.answer_progress: true`, contract section 7): the host may send the agent's reply as it
+  arrives, as repeated `tool.progress` `phase: "answer"` chunks for a model call id or a started host id (same `in_reply_to`).
+  Each chunk reaches AmphionLive at once as a `progress` tool note telling the model to say it now; the terminal `tool.result`
+  then carries only the rest and reaches it as a `result done` note that names it as the rest (or, when nothing is left, says the
+  answer is complete), so no part is said twice. Chunks plus result stay within 16 384 characters. The host's lookup-started
+  progress is still taken once; a chunk for a host id that never started, or after its result, is a non-fatal `invalid_event`.
 * **Errors**: AmphionLive's free-text `error {message}` is mapped to a typed code (`server full` -> `busy`, else `backend_error`);
   the text is never forwarded (contract: no free text on an error). AmphionLive's silent voice fallback is defeated twice: the
   voice is validated before contact and `session.ready.voice` is checked against the request.

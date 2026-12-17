@@ -9,6 +9,9 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveLineJudg
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.DeviceStand
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceTurns
+import com.letta.mobile.data.controller.node.iroh.voice.v2.live.LiveFollowUps
+import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame
+import kotlinx.coroutines.flow.Flow
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.LiveMeta
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.NAME_CHARS
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.PERSONA_CHARS
@@ -94,6 +97,8 @@ internal class VoiceLiveAppServer(
     val lineDecision: VoiceDecisionModel? = null,
     /** Where an ended call's record is filed: the call's own conversation, so the agent remembers it as its own. */
     val journal: VoiceCallJournalWriter? = null,
+    /** The App Server's frames, where a call reads its own conversation for the agent's unprompted follow-ups; null reads none. */
+    val frames: Flow<AppServerReceivedFrame>? = null,
 )
 
 /**
@@ -112,6 +117,8 @@ internal class VoiceLiveRoutes(
         this(ActiveVoiceBackend.legacy(url), scope, contextBudget)
 
     private class Call(val peer: String, val epoch: Long, val id: VoiceCallId, val seed: String?, val agent: AgentId) {
+        /** When `live.start` accepted the call, so the device's attach and the backend's readiness are timed from it. */
+        val born = TimeSource.Monotonic.markNow()
         val conversation = CompletableDeferred<ConversationId>()
         val attached = AtomicBoolean(false)
         @Volatile var context: LiveContextSlot? = null
@@ -136,6 +143,7 @@ internal class VoiceLiveRoutes(
     private var turns: VoiceTurns? = null
     private var lineDecision: VoiceDecisionModel? = null
     private var journal: VoiceCallJournalWriter? = null
+    private var frames: Flow<AppServerReceivedFrame>? = null
     private lateinit var arbiter: AtomicBoolean
     override val alpn = HostVoiceV2Wire.LIVE_ALPN.encodeToByteArray()
 
@@ -156,6 +164,7 @@ internal class VoiceLiveRoutes(
         turns = appServer.turns
         lineDecision = appServer.lineDecision
         journal = appServer.journal
+        frames = appServer.frames
         devices = registry
         arbiter = busy
         devices.onStopped { peer, epoch -> current.get()?.takeIf { it.peer == peer && it.epoch == epoch }?.let(::end) }
@@ -269,6 +278,8 @@ internal class VoiceLiveRoutes(
             selection = appServer.excerptDecision.evidenceSelection(call.agent),
         )
         val prepare = scope.launch {
+            // The preparation's own duration, from its start to its publication: what `live.context.prepared` reports.
+            val began = TimeSource.Monotonic.markNow()
             // A contract plugin takes what its own manifest budgets; the legacy adapter what the host is configured for.
             val manifest = if (backend.isLegacyRealtime) null else readManifest(backend, call.id)
             call.manifest = manifest
@@ -280,7 +291,7 @@ internal class VoiceLiveRoutes(
                 budgetFor = { meta -> manifest?.let { contractBudget(it, meta) } ?: budget ?: contextBudget },
             )
             val releasable = preparation.prepare(sources, seedFollows = call.seed != null)?.takeIf { it.canRelease() }
-            if (slot.publish(releasable)) releasable?.observe("prepared")
+            if (slot.publish(releasable)) releasable?.observe("prepared", began.elapsedNow().inWholeMilliseconds)
         }
         call.job.invokeOnCompletion { prepare.cancel() }
     }
@@ -309,6 +320,8 @@ internal class VoiceLiveRoutes(
     override suspend fun accept(connection: Connection, remoteEndpointId: TransportPeerId) {
         val call = current.get()?.takeIf { it.peer == remoteEndpointId.value && devices.isActive(it.peer, it.epoch) } ?: return
         if (!call.attached.compareAndSet(false, true)) return
+        // The device's stream arrived: how long after `live.start` accepted the call is the connect segment's first half.
+        Telemetry.event(TAG, "live.attached", "callId" attr call.id.value, "ageMs" attr call.born.elapsedNow().inWholeMilliseconds)
         try {
             coroutineScope {
                 val relay = launch { relay(connection, call) }
@@ -435,7 +448,12 @@ internal class VoiceLiveRoutes(
                 lineDecision, call.agent.toVoiceAgentId(), call.id.value, call.readsChat, backendCall.extensions, call.manifest,
             )
             val heard = VoiceCallJournal(call.id)
-            val relay = BackendCallRelay(backendCall, target, this, turns, ::toDevice, outgoing::admit, judge, heard)
+            val followUps = followUpsFor(frames, call.readsChat) { feed, mayRead ->
+                LiveFollowUps(backendCall, call.agent, conversation, feed, mayRead)
+            }
+            val relay = BackendCallRelay(backendCall, target, this, turns, ::toDevice, outgoing::admit, judge, heard, followUps) {
+                started.elapsedNow().inWholeMilliseconds
+            }
             val upload = launch { uploadAudio(stream, relay, backendCall) }
             try {
                 backendCall.events.collect { relay.fromBackend(it) }
@@ -452,6 +470,13 @@ internal class VoiceLiveRoutes(
 }
 
 private fun LiveContextSlot.fail() { publish(null) }
+
+/** A call's follow-ups: only with the App Server's [frames] and a peer that may read the chat ([mayRead], asked per follow-up). */
+private fun followUpsFor(
+    frames: Flow<AppServerReceivedFrame>?,
+    mayRead: (() -> Boolean)?,
+    build: (Flow<AppServerReceivedFrame>, () -> Boolean) -> LiveFollowUps,
+): LiveFollowUps? = if (frames == null || mayRead == null) null else build(frames, mayRead)
 
 /**
  * Whether a call's record may be filed in [request]'s conversation: the chat-context rule (the peer may read that conversation)

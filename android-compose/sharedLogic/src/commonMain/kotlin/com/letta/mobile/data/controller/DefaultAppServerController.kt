@@ -599,6 +599,12 @@ class DefaultAppServerController(
     override fun runTurn(command: TurnCommand): Flow<RuntimeEventDraft> =
         turnEngine.runTurn(command)
 
+    internal val activeInputs = ActiveTurnInputController { command, ownerMessage ->
+        turnEngine.captureActiveTurnInputTarget(command, ownerMessage)?.let { target ->
+            turnEngine.submitInputToActiveTurn(command, target)
+        } ?: com.letta.mobile.data.runtime.delivery.ActiveTurnInputSubmission.NotActive("engine_has_no_active_turn")
+    }
+
     override suspend fun submitApproval(
         agentId: AgentId,
         conversationId: ConversationId?,

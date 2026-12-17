@@ -2625,6 +2625,31 @@
         },
         {
             "glob": "icudtl.dat"
+        },
+        {
+            "glob": "native/windows/x86_64/libopus_jni.dll"
+        },
+        {
+            "glob": "native/linux/x86_64/libopus_jni.so"
+        },
+        {
+            "glob": "native/linux/arm64/libopus_jni.so"
+        },
+        {
+            "glob": "native/macos/arm64/libopus_jni.dylib"
+        },
+        {
+            "glob": "native/macos/x86_64/libopus_jni.dylib"
+        }
+    ],
+    "jni": [
+        {
+            "type": "eu.buney.kopus.OpusEncoder",
+            "allDeclaredMethods": true
+        },
+        {
+            "type": "eu.buney.kopus.OpusDecoder",
+            "allDeclaredMethods": true
         }
     ]
 }

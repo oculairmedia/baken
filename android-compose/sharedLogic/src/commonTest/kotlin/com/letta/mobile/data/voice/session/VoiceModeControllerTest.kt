@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -45,10 +46,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** Long enough for a smoothed level to settle on a steady reading. */
 private const val LEVEL_SETTLE_MILLIS = 600L
+
+/** The quiet the tests give a goodbye before voice mode ends. */
+private val GRACE = 6.seconds
 
 /** A chat session whose conversation the test moves. */
 private class FakeChatSession : VoiceChatSession {
@@ -122,7 +127,21 @@ private class ControllerHarness(
         },
         microphone = microphone,
         runtime = VoiceLoopRuntime(test.backgroundScope, StandardTestDispatcher(test.testScheduler), clock),
-    )
+    ).also { it.goodbyeGrace = GRACE }
+
+    /** A turn the person says, answered with [farewell] and played to its end. */
+    suspend fun converse(said: String, farewell: String = "Bye for now. ") {
+        ear.say(VoiceText(said))
+        settle()
+        responder.last.send(VoiceReplyEvent.Text(VoiceText(farewell)))
+        responder.last.send(VoiceReplyEvent.Completed)
+        settle()
+    }
+
+    suspend fun finishSpeaking() {
+        mouth.finishAll()
+        settle()
+    }
 
     val state: VoiceModeState get() = controller.state.value
 
@@ -518,5 +537,103 @@ class VoiceModeControllerTest {
         h.settle()
 
         assertEquals(null, h.controller.partialTranscript.value)
+    }
+
+    @Test
+    fun aClearGoodbyeEndsVoiceModeOnlyAfterTheFarewellHasPlayed() = runTest {
+        val h = ControllerHarness(this)
+        h.configure()
+        h.press()
+        h.converse("That's all, bye Meri")
+        assertEquals(VoiceModeState.Speaking, h.state)
+        advanceTimeBy(GRACE * 3)
+        runCurrent()
+        assertEquals(VoiceModeState.Speaking, h.state, "never while the farewell is still playing")
+        h.finishSpeaking()
+        assertEquals(VoiceModeState.Listening, h.state)
+        advanceTimeBy(GRACE - 1.seconds)
+        runCurrent()
+        assertEquals(VoiceModeState.Listening, h.state, "the grace has not elapsed")
+        advanceTimeBy(2.seconds)
+        runCurrent()
+        assertEquals(VoiceModeState.Off, h.state)
+        assertFalse(h.ear.listening)
+        assertEquals(1, h.releases)
+        assertEquals(1, h.responder.replies.size, "exactly one farewell was asked for")
+        assertEquals(listOf("Bye for now."), h.mouth.spokenTexts)
+    }
+
+    @Test
+    fun speakingAgainDuringTheGraceCancelsTheHangUp() = runTest {
+        val h = ControllerHarness(this)
+        h.configure()
+        h.press()
+        h.converse("goodbye")
+        h.finishSpeaking()
+        advanceTimeBy(GRACE - 1.seconds)
+        h.ear.hear(VoiceEarEvent.SpeechStarted)
+        runCurrent()
+        advanceTimeBy(GRACE * 3)
+        runCurrent()
+        assertTrue(h.state.active, "the person came back, so the call goes on")
+        assertEquals(0, h.releases, "nothing was released")
+    }
+
+    @Test
+    fun aPartialGoodbyeInTheGraceAlsoCancelsIt() = runTest {
+        val h = ControllerHarness(this)
+        h.configure()
+        h.press()
+        h.converse("bye")
+        h.finishSpeaking()
+        advanceTimeBy(GRACE - 1.seconds)
+        h.ear.hear(VoiceEarEvent.PartialTranscript(VoiceText("actually")))
+        runCurrent()
+        advanceTimeBy(GRACE * 3)
+        runCurrent()
+        assertTrue(h.state.active)
+    }
+
+    @Test
+    fun aTurnAfterTheGoodbyeThatIsNotOneKeepsTheCallGoing() = runTest {
+        val h = ControllerHarness(this)
+        h.configure()
+        h.press()
+        h.converse("bye")
+        h.finishSpeaking()
+        advanceTimeBy(GRACE - 1.seconds)
+        h.converse("wait, what time is it", "It is noon. ")
+        h.finishSpeaking()
+        advanceTimeBy(GRACE * 3)
+        runCurrent()
+        assertTrue(h.state.active)
+    }
+
+    @Test
+    fun thanksAQuotedGoodbyeAndAGoodbyeFollowedByMoreNeverEndTheCall() = runTest {
+        val h = ControllerHarness(this)
+        h.configure()
+        h.press()
+        for (said in listOf("thanks", "she said goodbye to me", "bye, and what is on my calendar")) {
+            h.converse(said, "Okay. ")
+            h.finishSpeaking()
+            advanceTimeBy(GRACE * 3)
+            runCurrent()
+            assertTrue(h.state.active, "must not end on: $said")
+        }
+    }
+
+    @Test
+    fun aGoodbyeStillBeingTranscribedAsAPartialNeverEndsTheCall() = runTest {
+        val h = ControllerHarness(this)
+        h.configure()
+        h.press()
+        h.ear.hear(VoiceEarEvent.SpeechStarted)
+        h.ear.hear(VoiceEarEvent.PartialTranscript(VoiceText("goodbye")))
+        runCurrent()
+        advanceTimeBy(GRACE * 3)
+        runCurrent()
+        assertTrue(h.state.active)
+        assertEquals(0, h.responder.replies.size)
     }
 }

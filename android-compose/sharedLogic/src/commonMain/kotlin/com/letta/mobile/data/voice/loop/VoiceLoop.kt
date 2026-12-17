@@ -81,6 +81,10 @@ import kotlin.time.Clock
  * - A late reply (text from an answer that delegated and went quiet) is spoken when the loop is
  *   listening and the person is not mid-utterance, or idle after a single shot; otherwise it is
  *   held (bounded) and spoken after the current answer. With the DISCARD policy it is never spoken.
+ * - A reply the agent produced that no utterance asked for ([com.letta.mobile.data.voice.engine.VoiceResponder.unprompted]) is spoken
+ *   as a late reply. Such replies are followed only while the loop is out of rest: a stop ends the
+ *   collection with whatever it was still deciding, and leaving rest starts it over ([FollowUpFeed]),
+ *   so nothing admitted before a stop is ever spoken after it.
  *
  * Every public method only enqueues; one coroutine on [VoiceLoopRuntime.dispatcher] applies inputs
  * in order.
@@ -102,6 +106,7 @@ class VoiceLoop(
     private var terminated = false
     private var released = false
     private val shutdownLock = Mutex()
+    private val followUps = FollowUpFeed(engines.responder.unprompted, scope, inputs)
     private val processor: Job = scope.launch { for (input in inputs) process(input) }
 
     /** The loop's state, for a page and the avatar. */
@@ -219,6 +224,7 @@ class VoiceLoop(
             }
             val step = VoiceLoopMachine.reduce(model, input)
             model = step.model
+            followUps.follow(model.phase)
             pending += runner.apply(step)
             if (input.isTerminalStop()) pending += runner.releaseAll().also { released = true }
         }
@@ -239,9 +245,9 @@ class VoiceLoop(
         mutableState.publish(model, runtime.clock)
     }
 
-    /** Stale ear events, and everything but stops and faults after the terminal stop, change nothing. */
+    /** Stale ear events and follow-ups, and everything but stops and faults after the terminal stop, change nothing. */
     private fun skips(input: LoopInput): Boolean = when {
-        runner.isStale(input) -> true
+        runner.isStale(input) || followUps.isStale(input) -> true
         !terminated -> false
         else -> input !is LoopInput.Stop && input !is LoopInput.Fault
     }
