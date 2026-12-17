@@ -47,6 +47,12 @@ internal class GateTarget(
  * the call id, stops further chunks (the rest still comes in the result); [cancel] stops the work. Without [answerProgress]
  * nothing streams and the frames are exactly the ones above.
  */
+/**
+ * Which part of a delegated reply a model call's result carries: what was not already streamed to it as answer chunks, or the whole
+ * reply when the call joined a host delegation that had already finished (it never saw the chunks).
+ */
+internal enum class ResultText { UNSENT, WHOLE_REPLY }
+
 internal class LiveDelegationGate(
     private val scope: CoroutineScope,
     target: GateTarget,
@@ -133,7 +139,7 @@ internal class LiveDelegationGate(
             else -> {
                 joinedCalls += id
                 // Still running: answered in deliver; already finished: answered now.
-                line.hostResult?.let { Join.Answer(answer(id, it, late = true)) } ?: Join.Answered.also { line.joined += id }
+                line.hostResult?.let { Join.Answer(answer(id, it, ResultText.WHOLE_REPLY)) } ?: Join.Answered.also { line.joined += id }
             }
         }
     }
@@ -245,10 +251,14 @@ internal class LiveDelegationGate(
         replies.forEach { send(it) }
     }
 
-    /** The answer to model call [id]; [late]: the shared host reply already finished, so the call gets all of it. */
-    private fun answer(id: ToolCallId, result: DelegationResult, late: Boolean = false): BackendEvent = when (result) {
+    /** The answer to model call [id], carrying the part of the reply [text] picks. */
+    private fun answer(id: ToolCallId, result: DelegationResult, text: ResultText = ResultText.UNSENT): BackendEvent = when (result) {
         is DelegationResult.Text ->
-            BackendEvent(type = BackendEventType.TOOL_RESULT, callId = id.value, text = if (late) result.full else result.text)
+            BackendEvent(
+                type = BackendEventType.TOOL_RESULT,
+                callId = id.value,
+                text = if (text == ResultText.WHOLE_REPLY) result.full else result.text,
+            )
         is DelegationResult.Failed -> BackendEvent(type = BackendEventType.TOOL_ERROR, callId = id.value, code = toolError(result.code))
     }
 
