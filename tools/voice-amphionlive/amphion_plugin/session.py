@@ -758,26 +758,26 @@ class Session:
             await self._invalid("tool.result")
             return
         call_id, text = f["call_id"], f["text"]
-        # Joined calls can deliver the same result under distinct IDs. A streamed reply is compared whole.
-        whole = "".join(self.answer_parts.get(call_id, ())) + text
-        request = self.turn_requests.pop(call_id, None)
-        if request and (request, whole) in self.turn_answers:
-            # The model already has this reply. A call that streamed chunks is still closed (completion only, no text again);
-            # an unstreamed replay stays silent.
-            if self.answer_parts.pop(call_id, None):
-                await self._tool_note(call_id, ANSWER_COMPLETE)
-            log.info('suppressed repeated same-turn tool result')
-        elif not self.answer_parts.get(call_id) and whole in self.host_answers:
-            # A call joined to a host lookup gets the whole reply, which the host lookup already handed over: closed, not repeated.
-            if request and len(self.turn_answers) < 32:
-                self.turn_answers.add((request, whole))
-            await self._tool_note(call_id, ANSWER_COMPLETE)
-            log.info('joined tool result already handed over by a host lookup')
-        else:
-            if request and len(self.turn_answers) < 32:
-                self.turn_answers.add((request, whole))
-            await self._tool_note(call_id, self._result_note(call_id, text))
+        note = self._model_result_note(call_id, self.turn_requests.pop(call_id, None), text)
+        if note is not None:
+            await self._tool_note(call_id, note)
         self.tool_calls.pop(call_id, None)
+
+    def _model_result_note(self, call_id: str, request: str | None, text: str) -> str | None:
+        """The note a model call's result becomes, or None for a silent same-turn replay. Joined calls can deliver the same
+        result under distinct IDs, so a reply is compared whole (streamed chunks and the rest). A repeat the model already has
+        closes a call that streamed chunks with a completion note only; a joined call whose whole reply a host lookup already
+        handed over in this turn is closed the same way, never re-spoken."""
+        whole = "".join(self.answer_parts.get(call_id, ())) + text
+        if request and (request, whole) in self.turn_answers:
+            log.info('suppressed repeated same-turn tool result')
+            return ANSWER_COMPLETE if self.answer_parts.pop(call_id, None) else None
+        if request and len(self.turn_answers) < 32:
+            self.turn_answers.add((request, whole))
+        if not self.answer_parts.get(call_id) and whole in self.host_answers:
+            log.info('joined tool result already handed over by a host lookup')
+            return ANSWER_COMPLETE
+        return self._result_note(call_id, text)
 
     async def _on_model_error(self, f: dict) -> None:
         if f.get("call_id") not in self.tool_calls:
