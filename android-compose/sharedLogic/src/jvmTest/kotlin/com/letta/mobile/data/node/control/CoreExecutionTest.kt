@@ -5,6 +5,7 @@ import com.letta.mobile.core.ffi.Member
 import com.letta.mobile.core.ffi.MemberStatus
 import com.letta.mobile.core.ffi.MembershipView
 import com.letta.mobile.core.ffi.PeerAddress
+import com.letta.mobile.core.ffi.PeerPresence
 import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.node.core.CoreNodeHandle
@@ -201,6 +202,8 @@ class CoreExecutionTest {
             membershipSubscriptions++
             return view
         }
+
+        override fun presenceViews(): Flow<List<PeerPresence>> = flowOf(emptyList())
 
         override suspend fun placement(agent: AgentId): PlacementStatus? {
             placementReads++
