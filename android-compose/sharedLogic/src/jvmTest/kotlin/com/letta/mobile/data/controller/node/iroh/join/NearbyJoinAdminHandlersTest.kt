@@ -82,7 +82,10 @@ class NearbyJoinAdminHandlersTest {
         val confirmed = router.call(
             JoinAdminWire.CONFIRM,
             claimant,
-            buildJsonObject { put(NearbyJoinAdminWire.REQUEST_ID, "request-1") },
+            buildJsonObject {
+                put(NearbyJoinAdminWire.REQUEST_ID, "request-1")
+                put(NearbyJoinAdminWire.HOST_NONCE, result.getValue(NearbyJoinAdminWire.HOST_NONCE).jsonPrimitive.content)
+            },
         )
         assertTrue(confirmed.getValue("success").jsonPrimitive.boolean, confirmed.toString())
         assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(requesterChannel.receive())))

@@ -97,10 +97,10 @@ class NearbyJoinProtocolTest {
         assertTrue(writes.isEmpty())
         release.complete(Unit)
         handling.await()
-        claim.await()
+        val claimed = claim.await()
         assertEquals("nearby-1", NearbyJoinWire.decodeAcknowledgement(writes.first())?.requestId)
         assertTrue(JoinFrame.decode(writes.last()) is JoinFrame.Welcome)
-        world.coordinator.cancelClaim(id, peer(approver))
+        world.coordinator.cancelClaim(id, peer(approver), claimed.started.hostNonce)
     }
 
     @Test

@@ -35,7 +35,8 @@
     },
     "pair.join.confirm": {
       "params": {
-        "requestId": "6f6b4a2d-0d3e-4f72-9d2f-0b3c73704911"
+        "requestId": "6f6b4a2d-0d3e-4f72-9d2f-0b3c73704911",
+        "hostNonce": "ERITFBUWFxgZGhscHR4fIA"
       },
       "result": {
         "node_id": "1111111111111111111111111111111111111111111111111111111111111111",
@@ -45,7 +46,8 @@
     },
     "pair.join.cancel": {
       "params": {
-        "requestId": "6f6b4a2d-0d3e-4f72-9d2f-0b3c73704911"
+        "requestId": "6f6b4a2d-0d3e-4f72-9d2f-0b3c73704911",
+        "hostNonce": "ERITFBUWFxgZGhscHR4fIA"
       },
       "result": {
         "cancelled": true

@@ -49,10 +49,10 @@ internal class NearbyJoinProtocol(
                     NearbyJoinWire.encodeAcknowledgement(NearbyJoinWire.Acknowledgement(wire.requestId)),
                 )
                 val ordered = AcknowledgedChannel(channel)
-                coordinator.enqueue(wire.toQueueRequest(), ordered)
+                val admission = coordinator.enqueue(wire.toQueueRequest(), ordered)
                 retained = true
                 runCatching { ordered.acknowledge(acknowledgement) }.onFailure { error ->
-                    withContext(NonCancellable) { coordinator.cancelRequester(NearbyRequestId(wire.requestId), wire.requester) }
+                    withContext(NonCancellable) { coordinator.cancelRequester(admission, wire.requester) }
                     throw error
                 }
             }

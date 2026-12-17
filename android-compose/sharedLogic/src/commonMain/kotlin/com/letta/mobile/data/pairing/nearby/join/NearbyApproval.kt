@@ -44,6 +44,8 @@ data class NearbyApprovalClaim(
     val name: String,
     val access: JoinAccess,
     val comparisonCode: ComparisonCode,
+    /** The host's nonce for this claim. Confirm and cancel echo it so a decision binds to this one approval. */
+    val hostNonce: HostNonce,
 )
 
 sealed interface NearbyApprovalState {
@@ -91,7 +93,7 @@ class NearbyApproval(private val rpc: suspend (method: String, params: JsonObjec
         val claim = (_state.value as? NearbyApprovalState.Comparing)?.claim ?: return
         _state.value = NearbyApprovalState.Loading
         apply(runCatching {
-            val result = call(JoinAdminWire.CONFIRM, requestIdParams(claim.id))
+            val result = call(JoinAdminWire.CONFIRM, decisionParams(claim))
             check(result.text(JoinAdminWire.NODE_ID) == claim.requester.hex) { CONFIRM_FAILED }
             NearbyApprovalState.Confirmed(claim.name)
         })
@@ -102,7 +104,7 @@ class NearbyApproval(private val rpc: suspend (method: String, params: JsonObjec
         val claim = (_state.value as? NearbyApprovalState.Comparing)?.claim ?: return
         _state.value = NearbyApprovalState.Loading
         apply(runCatching {
-            val result = call(JoinAdminWire.CANCEL, requestIdParams(claim.id))
+            val result = call(JoinAdminWire.CANCEL, decisionParams(claim))
             check(result[JoinAdminWire.CANCELLED]?.jsonPrimitive?.contentOrNull == "true") { CANCEL_FAILED }
             NearbyApprovalState.Rejected(claim.name)
         })
@@ -166,6 +168,7 @@ class NearbyApproval(private val rpc: suspend (method: String, params: JsonObjec
             request.displayName,
             access,
             ComparisonCode.of(host, request, hostNonce),
+            hostNonce,
         )
     }.getOrNull()
 
@@ -190,6 +193,11 @@ class NearbyApproval(private val rpc: suspend (method: String, params: JsonObjec
         val EMPTY_PARAMS = buildJsonObject { }
         fun requestIdParams(id: NearbyApprovalId) = buildJsonObject {
             put(NearbyJoinAdminWire.REQUEST_ID, id.value)
+        }
+
+        fun decisionParams(claim: NearbyApprovalClaim) = buildJsonObject {
+            put(NearbyJoinAdminWire.REQUEST_ID, claim.id.value)
+            put(NearbyJoinAdminWire.HOST_NONCE, claim.hostNonce.text)
         }
     }
 }
