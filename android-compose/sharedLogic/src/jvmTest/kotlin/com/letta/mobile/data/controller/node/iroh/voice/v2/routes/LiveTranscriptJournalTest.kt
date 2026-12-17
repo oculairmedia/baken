@@ -8,14 +8,17 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * A journaled call comes back into the next call's context as what the person said on it, never as what the voice said: the
- * small voice model copies its own recent lines, so feeding them back would make a bad habit reinforce itself call after call.
+ * A journaled call comes back into the next call's context as one historical line in the summary, never as turns: not what the
+ * voice said (the small voice model copies its own recent lines, so feeding them back would make a bad habit reinforce itself
+ * call after call), and not the person's own questions on it (quoted as turns, the newest read as a live, unanswered request:
+ * letta-mobile-sxhpv, call-35549814).
  */
 class LiveTranscriptJournalTest {
     /** Rows newest first, as the App Server returns them. */
@@ -34,20 +37,21 @@ class LiveTranscriptJournalTest {
     ).render()
 
     @Test
-    fun aJournaledCallKeepsTheUsersLinesAndLeavesOutTheVoicesOwn() {
+    fun aJournaledCallIsOneHistoricalSummaryLineAndNeverATurn() {
         val entry = call(
             VoiceSpeaker.USER to "What's your name?",
             VoiceSpeaker.VOICE to "I don't have a name, I'm just the agent here.",
             VoiceSpeaker.USER to "Remind me about the dentist on Friday.",
         )
         val transcript = assertNotNull(parseTranscript(rows("u1" to ("user" to entry))))
-        assertEquals(
-            listOf(TranscriptRole.User to "What's your name?", TranscriptRole.User to "Remind me about the dentist on Friday."),
-            transcript.spans.map { it.role to it.text },
-        )
-        val evidence = composeHandoff(transcript, null).evidence.orEmpty()
-        assertFalse("I don't have a name" in evidence, evidence)
-        assertTrue("User: Remind me about the dentist on Friday." in evidence, evidence)
+        assertEquals(emptyList(), transcript.spans, "no turn from the call: ${transcript.spans}")
+        val handoff = composeHandoff(transcript, null)
+        val said = listOfNotNull(handoff.summary, handoff.evidence).joinToString("\n")
+        assertFalse("I don't have a name" in said, said)
+        assertFalse("User: " in said, "no line of the call reads as the person's turn: $said")
+        assertTrue(handoff.summary.orEmpty().startsWith("Earlier voice call"), "${handoff.summary}")
+        assertTrue("dentist" in handoff.summary.orEmpty(), "what it was about survives: ${handoff.summary}")
+        assertNull(handoff.evidence, "nothing is quoted: $handoff")
     }
 
     @Test
@@ -67,7 +71,6 @@ class LiveTranscriptJournalTest {
         assertEquals(
             listOf(
                 TranscriptRole.Assistant to "Earlier answer.",
-                TranscriptRole.User to "Hi.",
                 TranscriptRole.User to "When is my dentist?",
                 TranscriptRole.Assistant to "Your dentist is at 3pm.",
             ),
@@ -82,5 +85,33 @@ class LiveTranscriptJournalTest {
         assertEquals(emptyList(), transcript.spans, "${transcript.spans}")
         val handoff = composeHandoff(transcript, null)
         assertTrue(handoff.isEmpty, "no empty block is left behind: $handoff")
+    }
+
+    /**
+     * The incident's shape: a typed question and its answer, a call and its "Noted.", then a second call not yet acknowledged.
+     * The turns are the typed exchange as it was, ending on the answer; the calls are history; a typed follow-up after them
+     * ("same with Vancouver") still has the exchange it refers to right before it.
+     */
+    @Test
+    fun theIncidentsShapeKeepsTheTypedExchangeAndEndsOnItsAnswer() {
+        val toronto = "Can you tell me what's happening in Toronto this weekend?"
+        val answer = "There is a jazz festival downtown and a night market on Saturday."
+        val first = call(VoiceSpeaker.USER to "What about Lisbon?", VoiceSpeaker.VOICE to "Alfama, for the viewpoints.")
+        val second = call(VoiceSpeaker.USER to "And Georgetown?", VoiceSpeaker.VOICE to "Georgetown has a jazz night.")
+        val history = arrayOf(
+            "u2" to ("user" to second), "a1" to ("assistant" to "Noted."), "u1" to ("user" to first),
+            "a0" to ("assistant" to answer), "u0" to ("user" to toronto),
+        )
+        val handoff = composeHandoff(assertNotNull(parseTranscript(rows(*history))), null)
+        assertEquals("User: $toronto\nAssistant: $answer", handoff.evidence, "the typed exchange, ending on its answer")
+        val summary = handoff.summary.orEmpty()
+        assertTrue(listOf("Alfama", "jazz night").none { it in summary }, "nothing the voice said: $summary")
+        assertTrue("Earlier voice call" in summary, summary)
+        val followUp = composeHandoff(assertNotNull(parseTranscript(rows("u3" to ("user" to "same with Vancouver"), *history))), null)
+        assertEquals(
+            listOf("User: $toronto", "Assistant: $answer", "User: same with Vancouver"),
+            followUp.evidence.orEmpty().lines(),
+            "the follow-up resolves against the exchange right before it",
+        )
     }
 }

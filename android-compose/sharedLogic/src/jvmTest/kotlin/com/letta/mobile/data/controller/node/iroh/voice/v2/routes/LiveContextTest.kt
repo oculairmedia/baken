@@ -358,4 +358,55 @@ class LiveContextTest {
         assertEquals(1, judgements)
         assertEquals(1, reads)
     }
+
+    /**
+     * Invariant ANSWERED_QUESTION_IS_NEVER_THE_LAST_TURN (letta-mobile-sxhpv): the recent turns a call is told never end on a user
+     * turn the chat has moved past (anything after it: a reply, or a voice call). A question the chat has not answered yet, the
+     * newest turn, still ends them. Checked over the shapes that broke it: a call after a typed question, the incident's
+     * [question][answer][call]["Noted."][call], and a pending typed follow-up.
+     */
+    @Test fun recentTurnsNeverEndOnAUserQuestionTheChatAlreadyMovedPast() = runTest {
+        val ask = "Can you tell me what's happening in Toronto this weekend?"
+        val answer = "There is a jazz festival downtown."
+        val call = journal("What about Georgetown?", "Georgetown has a jazz night.")
+        val shapes = mapOf(
+            listOf("user" to ask, "user" to call) to null,
+            listOf("user" to ask, "assistant" to answer, "user" to call, "assistant" to "Noted.", "user" to call) to "Assistant: $answer",
+            listOf("user" to ask, "assistant" to answer, "user" to call, "user" to "same with Vancouver") to "User: same with Vancouver",
+        )
+        for ((shape, last) in shapes) {
+            val evidence = evidenceOf(shape)
+            val turns = evidence?.lines().orEmpty()
+            assertTrue(turns.none { "Georgetown" in it }, "no line of a past call is a turn: $turns")
+            assertFalse(turns.lastOrNull() == "User: $ask", "the answered question is not the last turn: $turns")
+            last?.let { assertEquals(it, turns.lastOrNull(), "$shape") }
+        }
+    }
+
+    private fun journal(user: String, voice: String) = com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallRecord(
+        VoiceCallId("call-1"), 0, 60_000,
+        listOf(
+            com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallLine(
+                com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceSpeaker.USER, 0, user,
+            ),
+            com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallLine(
+                com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceSpeaker.VOICE, 1_000, voice,
+            ),
+        ),
+    ).render()
+
+    /** The evidence prepared for a chat of [turns], oldest first (sent newest first, as the App Server lists them). */
+    private suspend fun evidenceOf(turns: List<Pair<String, String>>): String? {
+        val rows = kotlinx.serialization.json.JsonArray(
+            turns.mapIndexed { index, (role, text) ->
+                kotlinx.serialization.json.buildJsonObject {
+                    put("id", kotlinx.serialization.json.JsonPrimitive("r$index"))
+                    put("role", kotlinx.serialization.json.JsonPrimitive(role))
+                    put("content", kotlinx.serialization.json.JsonPrimitive(text))
+                }
+            }.asReversed(),
+        )
+        val context = assertNotNull(LiveContextPreparation(request, { true }).prepare { rows })
+        return Json.parseToJsonElement(context.frame()).jsonObject["evidence"]?.jsonPrimitive?.content
+    }
 }

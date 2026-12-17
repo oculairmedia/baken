@@ -12,6 +12,7 @@ import com.letta.mobile.data.controller.node.iroh.voice.v2.decision.LiveLineJudg
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceCallJournal
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallNote
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallRecord
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceReply
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceSpeaker
@@ -99,7 +100,15 @@ class VoiceCallJournalTest {
         override val events = MutableSharedFlow<AppServerReceivedFrame>(replay = 1)
         val inputs = CopyOnWriteArrayList<AppServerCommand.Input>()
         val runtimeStarts = AtomicInteger()
+        /** Whether the agent's "Noted." follows the next journal entry (the newest entry may not have been acknowledged yet). */
+        val acknowledges = AtomicBoolean(true)
         private val rows = CopyOnWriteArrayList<JsonObject>()
+
+        /** A typed exchange already in the chat: the person's [question] and the agent's [answer]. */
+        fun typed(question: String, answer: String) {
+            rows += row("u${rows.size}", "user", question)
+            rows += row("a${rows.size}", "assistant", answer)
+        }
 
         override suspend fun inputAwaitingAcceptance(command: AppServerCommand.Input): AppServerInboundFrame.InputAccepted {
             val requestId = requireNotNull(command.requestId) { "input requires request_id to await input_accepted." }
@@ -108,7 +117,7 @@ class VoiceCallJournalTest {
                 inputs += command
                 val message = (command.payload as AppServerInputPayload.CreateMessage).messages.single()
                 rows += row("u${rows.size}", message.role, (message.content as JsonPrimitive).content)
-                rows += row("a${rows.size}", "assistant", "Noted.")
+                if (acknowledges.get()) rows += row("a${rows.size}", "assistant", "Noted.")
             }
             return AppServerInboundFrame.InputAccepted(requestId, command.runtime, owned, if (owned) "queued" else null)
         }
@@ -351,26 +360,37 @@ class VoiceCallJournalTest {
         assertTrue(lines.last().interrupted, "a reply the drop cut off is marked so: $lines")
     }
 
-    /** The next call is told what the person said on the last one, never what the voice said (it would copy its own lines). */
+    /**
+     * letta-mobile-sxhpv (call-35549814): the next call is told that earlier calls happened, as one historical line each in the
+     * summary, never as turns. Neither what the voice said (it would copy its own lines) nor the person's past-call questions (the
+     * newest would read as a live, unanswered request) is quoted; the typed exchange before the calls stays quoted as it was.
+     * Replays the incident's shape: [typed question] [answer] [journal] ["Noted."] [journal, not yet acknowledged].
+     */
     @Test
-    fun theNextCallsLiveContextIncludesTheJournaledUserTurnsButNotTheVoicesOwn() = runBlocking {
+    fun theNextCallsLiveContextTellsOfEarlierCallsAsHistoryNeverAsTurns() = runBlocking {
         val server = Server()
         val plugin = Plugin()
         val host = host(server, plugin, readAndSend)
+        server.typed(TORONTO, TORONTO_ANSWER)
         call(host, plugin, ::twoTurns, LAST_WORDS, ::hangUp)
         awaitInputs(server, 1)
-        call(host, plugin, { it.userSays("item-u9", "Thanks.", 10) }, "Thanks.", ::hangUp)
-        val context = assertNotNull(plugin.opened.last().context, "the second call is told the chat")
+        server.acknowledges.set(false)
+        val georgetown = { backend: FakeBackendCall ->
+            backend.userSays("item-u5", "What about Georgetown?", 10)
+            backend.voiceSays("resp-5", "item-a5", listOf("Georgetown has ", "a jazz night."), 20)
+        }
+        call(host, plugin, georgetown, "a jazz night.", ::hangUp)
+        awaitInputs(server, 2)
+        call(host, plugin, { it.userSays("item-u9", "Hey what's up", 10) }, "Hey what's up", ::hangUp)
+        val context = assertNotNull(plugin.opened.last().context, "the third call is told the chat")
         val turns = context.recentTurns.map { it.role.name to it.text }
-        assertEquals(
-            listOf("USER" to "What did we decide about Lisbon?", "USER" to "And the dates?"),
-            turns.take(2),
-            "the first call's user turns, as turns: $turns",
-        )
-        assertTrue(
-            turns.none { "Alfama" in it.second || "second week" in it.second },
-            "the voice's own lines from the first call are left out: $turns",
-        )
+        val voiceLines = listOf("Alfama", "second week", "jazz night")
+        assertTrue(turns.none { turn -> voiceLines.any { it in turn.second } }, "(a) no line the voice spoke: $turns")
+        assertTrue(voiceLines.none { it in context.summary.orEmpty() }, "(a) nor in the summary: ${context.summary}")
+        assertTrue(turns.none { "Lisbon" in it.second || "Georgetown" in it.second }, "no past-call line as a turn: $turns")
+        assertEquals("ASSISTANT", turns.last().first, "(b) the turns never end on an answered user question: $turns")
+        assertEquals(listOf("USER" to TORONTO, "ASSISTANT" to TORONTO_ANSWER), turns, "(c) the typed exchange, as turns")
+        assertTrue("Earlier voice call" in context.summary.orEmpty(), "the calls are told as history: ${context.summary}")
         assertTrue(turns.none { "voice_call" in it.second || it.second == "Noted." }, "no journal markup or acknowledgement: $turns")
     }
 
@@ -455,9 +475,9 @@ class VoiceCallJournalTest {
         assertTrue(record.lines.none { "Jazz downtown." == it.text || "Toronto events" in it.text }, "${record.lines}")
     }
 
-    /** The journal keeps the voice's words; the next call's context reads back only the person's (see LiveTranscriptJournalTest). */
+    /** The journal keeps the voice's words; the next call's context reads back only a note of the call (see LiveTranscriptJournalTest). */
     @Test
-    fun aJournalEntryReadsBackAsTheUsersTurnsAndTheAgentsBareAcknowledgementIsNotATurn() {
+    fun aJournalEntryReadsBackAsACallNoteAndTheAgentsBareAcknowledgementIsNotATurn() {
         val record = VoiceCallRecord(
             com.letta.mobile.data.voice.host.v2.base.VoiceCallId("call-7"), 0, 65_000,
             listOf(
@@ -479,14 +499,9 @@ class VoiceCallJournalTest {
                     }
                 },
         )
-        val spans = assertNotNull(parseTranscript(rows)).spans.map { it.role to it.text }
-        assertEquals(
-            listOf(
-                TranscriptRole.Assistant to "Earlier answer.",
-                TranscriptRole.User to "Hi there.",
-            ),
-            spans,
-        )
+        val transcript = assertNotNull(parseTranscript(rows))
+        assertEquals(listOf(TranscriptRole.Assistant to "Earlier answer."), transcript.spans.map { it.role to it.text })
+        assertEquals(listOf(VoiceCallNote(1, listOf("Hi there."))), transcript.calls, "the call is history after the answer, not a turn")
     }
 
     /**
@@ -702,5 +717,7 @@ class VoiceCallJournalTest {
         const val SETTLE_MS = 300L
         /** The last words of [twoTurns]: the second reply's completed transcript. */
         const val LAST_WORDS = "The second week of May."
+        const val TORONTO = "Can you tell me what's happening in Toronto this weekend?"
+        const val TORONTO_ANSWER = "There is a jazz festival downtown and a night market on Saturday."
     }
 }

@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 
+import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.VoiceCallNote
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.firstSentence
 import com.letta.mobile.data.model.MessageId
 
@@ -53,8 +54,25 @@ internal value class GistScore(val points: Int) : Comparable<GistScore> {
     }
 }
 
-/** The readable turns of a snapshot, oldest first, and the newest compaction summary if the window holds one. */
-internal data class LiveTranscript(val spans: List<TranscriptSpan>, val compaction: String? = null)
+/**
+ * The readable turns of a snapshot, oldest first, the newest compaction summary if the window holds one, and the journaled
+ * voice [calls] between the turns.
+ */
+internal data class LiveTranscript(
+    val spans: List<TranscriptSpan>,
+    val compaction: String? = null,
+    val calls: List<VoiceCallNote> = emptyList(),
+) {
+    /**
+     * Invariant ANSWERED_QUESTION_IS_NEVER_THE_LAST_TURN: the quoted turns never end on a user turn the chat has moved past. A
+     * typed question the chat answered is followed by its answer, which is newer and always quoted; one followed only by a voice
+     * call (the newest thing in the chat) was taken up there, so the person's trailing turns before that call are not quoted
+     * (they may still be summarised). Only the turns before this position may be quoted.
+     */
+    val quotable: Int get() = if (calls.none { it.after == spans.size }) spans.size else spans.size - trailingUserTurns()
+
+    private fun trailingUserTurns() = spans.asReversed().takeWhile { it.role == TranscriptRole.User }.size
+}
 
 /**
  * What a voice call is told about the chat: a running [summary] of what is no longer quoted, and the most recent
@@ -76,8 +94,8 @@ internal fun composeHandoff(
     budget: HandoffBudget = HandoffBudget.DEFAULT,
     pinned: TurnSet = TurnSet.NONE,
 ): LiveHandoff {
-    val evidence = RecentTurns(transcript.spans, budget)
-    evidence.keepPinned(pinned)
+    val evidence = RecentTurns(transcript.spans.subList(0, transcript.quotable), budget)
+    evidence.keepPinned(TurnSet(pinned.turns.filter { it.position < transcript.quotable }.toSet()))
     evidence.fillNewestFirst()
     val older = TurnSet(transcript.spans.indices.filter { it !in evidence.chosen })
     return LiveHandoff(Summary(transcript, budget).of(title, older), evidence.text().ifEmpty { null })
@@ -143,8 +161,18 @@ private class Summary(private val transcript: LiveTranscript, private val budget
     fun of(title: Title?, older: TurnSet): String? {
         title?.let { add("Topic: ${it.text.trimEnd('.')}.") }
         transcript.compaction?.let { add("Earlier summary: ${firstSentence(it.oneLine()).clipHead(budget.compaction)}") }
+        parts += calls()
         gists(older).forEach { parts += it }
         return parts.joinToString(" ").ifEmpty { null }
+    }
+
+    /** The voice calls that fit, the newest first to be kept, in chat order. */
+    private fun calls(): List<String> {
+        val kept = mutableListOf<String>()
+        for (note in transcript.calls.asReversed().mapNotNull { noteLine(it, budget) }) {
+            if (fits(listOf(note) + kept)) kept.add(0, note)
+        }
+        return kept
     }
 
     /** The highest-scoring older turns that fit, taken in rank order and each re-checked with those already taken, then in chat order. */
@@ -162,6 +190,13 @@ private class Summary(private val transcript: LiveTranscript, private val budget
 
     private fun gistsOf(turns: List<TurnIndex>) =
         TurnSet(turns.toSet()).inChatOrder().map { gistOf(transcript.spans[it.position], budget) }
+}
+
+/** A past call as one line that reads as over and settled; null when the person said nothing on it. */
+private fun noteLine(note: VoiceCallNote, budget: HandoffBudget): String? {
+    if (note.raised.isEmpty()) return null
+    val topics = note.raised.joinToString("; ") { it.oneLine().telegraphic().trimEnd('.', '?', '!') }
+    return "Earlier voice call, over and nothing pending: the user raised $topics.".clipHead(budget.gist)
 }
 
 private fun gistScore(span: TranscriptSpan, budget: HandoffBudget): GistScore {
