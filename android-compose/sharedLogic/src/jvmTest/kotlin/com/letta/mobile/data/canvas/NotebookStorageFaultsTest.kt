@@ -110,7 +110,14 @@ class NotebookStorageFaultsTest {
             assertTrue(fault.isError)
             // The process and the store carry on; the board is still readable and writable.
             val session = CanvasSession(canvasId, store)
-            assertEquals(listOf(fault), session.storageFaults.value.affecting(canvasId).filter { it.kind == fault.kind })
+            // One save writes several chunks, and a later chunk's failure replaces the document's recorded fault while
+            // this runs. So the session is compared with what the store holds once both reads agree, not with the
+            // first fault seen: still exactly one save fault, for the same board and document.
+            fun saveFaults(faults: List<CanvasStorageFault>) = faults.affecting(canvasId).filter { it.kind == fault.kind }
+            waitFor { saveFaults(session.storageFaults.value) == saveFaults(store.storageFaults.value) }
+            val seen = saveFaults(session.storageFaults.value).single()
+            assertEquals(fault.canvasId, seen.canvasId)
+            assertEquals(fault.documentId, seen.documentId)
             store.upsert(CanvasDocument(canvasId, title = "Failing", revision = 2, sceneJson = """{"elements":[{"id":"b"}]}"""))
             assertTrue(store.get(canvasId)!!.sceneJson.contains("\"b\""))
         }
