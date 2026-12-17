@@ -31,6 +31,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
@@ -275,6 +277,31 @@ class ChatComposerPanelUiTest {
             assertEquals(1, actions.composerErrors.size)
         }
         onNodeWithTag(ComposerTestTags.INPUT).assertTextEquals("draft")
+    }
+
+    /**
+     * Right-click Paste reads the window's clipboard through the field's own text menu. Compose
+     * enables the item only when that clipboard is backed by an AWT clipboard holding text.
+     */
+    @Test
+    fun rightClickPastePutsClipboardTextInTheField() = runComposeUiTest {
+        var text by mutableStateOf("")
+        val actions = RecordingChatActions(onText = { text = it })
+        val system = java.awt.datatransfer.Clipboard("test").apply { setContents(StringSelection("pasted"), null) }
+        val clipboard = object : Clipboard {
+            override suspend fun getClipEntry(): ClipEntry = ClipEntry(system.getContents(null))
+            override suspend fun setClipEntry(clipEntry: ClipEntry?) = Unit
+            override val nativeClipboard get() = system
+        }
+        setPointerContent {
+            CompositionLocalProvider(LocalClipboard provides clipboard) {
+                Panel(ComposerInputs(composer = ready(text), actions = actions))
+            }
+        }
+        onNodeWithTag(ComposerTestTags.INPUT).requestFocus().performMouseInput { rightClick() }
+        onNodeWithText("Paste").assertIsEnabled().performClick()
+        waitUntil(timeoutMillis = CLIPBOARD_READ_TIMEOUT_MS) { text == "pasted" }
+        onNodeWithTag(ComposerTestTags.INPUT).assertTextEquals("pasted")
     }
 
     @Test

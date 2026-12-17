@@ -215,6 +215,12 @@ object LettaDimens {
         /** A confirmation (LettaPane Alert): narrower than a modal, one message and two actions. */
         val alertWidth: Dp = 420.dp
 
+        /**
+         * The height a pop-out alert window is centred for before its content has been measured; the
+         * window then fits its height to the content.
+         */
+        val alertPlacementHeight: Dp = 200.dp
+
         /** A pairing QR code: big enough to scan across a desk, no bigger. */
         val qrCodeMaxWidth: Dp = 320.dp
 
