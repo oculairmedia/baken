@@ -144,10 +144,12 @@ class PairingFlow(
     internal var confirmedHosts: ConfirmedHostSession? = null
 
     /**
-     * True while a single-step store saves the accepted host. The host has already recorded this
-     * device, and such a save cannot be undone half-way, so the save is the commit point: cancelling or changing the
-     * nearby selection then must not show [PairingState.Idle] or let a new code in while the old
-     * host still becomes saved, active and [PairingState.Paired].
+     * True while a single-step store saves the accepted host for a flow without [confirmedHosts]. The
+     * host has already recorded this device, and such a save cannot be undone half-way, so for that
+     * flow the save is the commit point: cancelling or changing the nearby selection then must not
+     * show [PairingState.Idle] or let a new code in while the old host still becomes saved, active and
+     * [PairingState.Paired]. With [confirmedHosts], the attempt's receipt is the commit point instead:
+     * a withdrawn attempt never confirms its receipt, so a late save cannot complete a newer attempt.
      */
     private var committing = false
 
@@ -279,7 +281,10 @@ class PairingFlow(
                 store.saveForAttempt(
                     outcome.host,
                     owns = { _state.value === mine && current() && _state.value === mine },
-                    commit = { synchronized(lock) { (_state.value === mine).also { committing = it } } },
+                    // Without a receipt, a started single-step save is the commit point.
+                    commit = {
+                        synchronized(lock) { (_state.value === mine).also { committing = it && attempt == null } }
+                    },
                 )
             } finally {
                 synchronized(lock) { committing = false }
