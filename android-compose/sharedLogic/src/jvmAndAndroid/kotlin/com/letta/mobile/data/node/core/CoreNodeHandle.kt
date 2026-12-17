@@ -76,7 +76,10 @@ interface CoreNodeMembershipControl {
 
     /**
      * The peers this node runs a log session with or had one with since it started (presence-v1):
-     * the view now, then one per peer coming online or going offline; conflated like [membershipViews].
+     * the view now, then the latest view after peers come or go. Conflated like [membershipViews], so
+     * intermediate transitions may be skipped; every value is a whole view. Like [membershipViews] it
+     * lives until its collector is cancelled (it does not complete when the node stops); the node's
+     * owner cancels the collectors when it stops the node.
      */
     fun presenceViews(): Flow<List<PeerPresence>>
 }

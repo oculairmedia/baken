@@ -1476,7 +1476,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_subscribe_node_events() and 0xFFFF) != 25047) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_baken_core_checksum_method_corenode_subscribe_presence() and 0xFFFF) != 5241) {
+    if ((lib.uniffi_baken_core_checksum_method_corenode_subscribe_presence() and 0xFFFF) != 3109) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_catalogeventlistener_on_event() and 0xFFFF) != 53239) {
@@ -2695,8 +2695,9 @@ public interface CoreNodeInterface {
     fun `subscribeNodeEvents`(`listener`: NodeEventListener): TaskHandle
     
     /**
-     * Streams the presence view: the current one at once, then one per peer coming online or
-     * going offline (presence-v1 PR-5), until the handle is cancelled or the node stops.
+     * Streams the presence view: the current one at once, then the latest view after peers come
+     * online or go offline; transitions between two deliveries are coalesced (presence-v1 PR-5).
+     * Runs until the handle is cancelled or the node stops.
      *
      * # Errors
      *
@@ -3540,8 +3541,9 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
 
     
     /**
-     * Streams the presence view: the current one at once, then one per peer coming online or
-     * going offline (presence-v1 PR-5), until the handle is cancelled or the node stops.
+     * Streams the presence view: the current one at once, then the latest view after peers come
+     * online or go offline; transitions between two deliveries are coalesced (presence-v1 PR-5).
+     * Runs until the handle is cancelled or the node stops.
      *
      * # Errors
      *
@@ -5345,7 +5347,8 @@ public object FfiConverterTypePlatformHooks: FfiConverter<PlatformHooks, Long> {
 
 
 /**
- * Receives presence views (presence-v1): the current one at once, then one per transition.
+ * Receives presence views (presence-v1): the current one at once, then the latest after changes;
+ * transitions between two deliveries are coalesced (PR-5).
  */
 public interface PresenceListener {
     
@@ -5358,7 +5361,8 @@ public interface PresenceListener {
 }
 
 /**
- * Receives presence views (presence-v1): the current one at once, then one per transition.
+ * Receives presence views (presence-v1): the current one at once, then the latest after changes;
+ * transitions between two deliveries are coalesced (PR-5).
  */
 open class PresenceListenerImpl: Disposable, AutoCloseable, PresenceListener
 {

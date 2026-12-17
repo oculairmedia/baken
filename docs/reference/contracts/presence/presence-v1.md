@@ -25,8 +25,11 @@ alive, and a lost peer ends it).
 
 ## 2. Publication
 
-- PR-5 The view changes only on an online/offline transition (PR-1). Frames on a live session do not change it, so a
-  subscriber sees one update per connect and one per disconnect, never one per frame.
+- PR-5 The view changes only on an online/offline transition (PR-1); frames on a live session never change it. A
+  subscriber is delivered the latest view, not every transition: transitions that happen before it reads the previous
+  delivery are coalesced into one snapshot (watch semantics), so it may skip intermediate states (a peer that went
+  offline and came back between two deliveries is simply online). Every delivery is a complete view; nothing may count
+  deliveries to infer connects or disconnects.
 - PR-6 The view is ordered by node id (lowercase hex), like the membership view.
 
 ## 3. FFI
@@ -34,8 +37,12 @@ alive, and a lost peer ends it).
 | Rust | Kotlin | What |
 |---|---|---|
 | `presence() -> [PeerPresence]` | via `CoreNodeHandle.presenceViews()` | the view now; `NotRunning` when stopped |
-| `subscribe_presence(listener) -> TaskHandle` | `callbackFlow`, conflated | the current view at once, then one per change (PR-5); ends when the node stops (ffi-v1 F-16) |
+| `subscribe_presence(listener) -> TaskHandle` | `presenceViews()`: `callbackFlow`, conflated | the current view at once, then the latest view after changes (PR-5) |
 
+- PR-7a Lifetime, as for `membershipViews()`: the Kotlin flow lives until its collector is cancelled, and whoever stops
+  the node cancels the collectors it started for it. The flow does not complete on its own when the node stops (the
+  native task ends, but no completion signal crosses the boundary in v1); a shared completion signal for every core
+  stream is separate work.
 - PR-7 `PeerPresence` is `{node_id: hex, online: bool, last_seen_ms: u64?}`. `last_seen_ms` is always present in v1
   (PR-2 sets it at the first transition); it is optional so a later version can list a peer it has only heard of.
 

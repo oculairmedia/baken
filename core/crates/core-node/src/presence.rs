@@ -54,7 +54,8 @@ impl Presence {
         Arc::clone(&self.view.borrow())
     }
 
-    /// Changes of the view: one per online/offline transition (PR-5).
+    /// Changes of the view (PR-5). A watch: a receiver sees the latest view, and transitions made
+    /// before it reads are coalesced into that one snapshot.
     #[must_use]
     pub fn subscribe(&self) -> watch::Receiver<Arc<PresenceView>> {
         self.view.subscribe()
@@ -186,7 +187,7 @@ mod tests {
                 assert_eq!(
                     updates.has_changed().expect("open"),
                     publishes,
-                    "{name} step {index}: one update per transition"
+                    "{name} step {index}: the view changes exactly on a transition"
                 );
                 updates.mark_unchanged();
                 assert_eq!(
@@ -196,6 +197,25 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn transitions_before_a_read_are_coalesced_into_the_latest_view() {
+        let peer = NodeId::from_bytes([2; 32]);
+        let presence = Presence::new(NodeId::from_bytes([1; 32]));
+        let mut updates = presence.subscribe();
+        assert!(presence.open(peer, 10));
+        assert!(presence.close(peer, 20));
+        assert!(presence.open(peer, 30));
+        // Three transitions, one pending wake-up: the subscriber reads only the latest view.
+        assert!(updates.has_changed().expect("open"));
+        let latest = vec![PeerPresence {
+            node: peer,
+            online: true,
+            last_seen_ms: 30,
+        }];
+        assert_eq!(**updates.borrow_and_update(), latest);
+        assert!(!updates.has_changed().expect("open"));
     }
 
     #[test]

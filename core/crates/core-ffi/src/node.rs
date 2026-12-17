@@ -513,8 +513,9 @@ impl CoreNode {
         ))
     }
 
-    /// Streams the presence view: the current one at once, then one per peer coming online or
-    /// going offline (presence-v1 PR-5), until the handle is cancelled or the node stops.
+    /// Streams the presence view: the current one at once, then the latest view after peers come
+    /// online or go offline; transitions between two deliveries are coalesced (presence-v1 PR-5).
+    /// Runs until the handle is cancelled or the node stops.
     ///
     /// # Errors
     ///

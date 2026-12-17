@@ -55,7 +55,8 @@ pub trait MembershipListener: Send + Sync {
     fn on_view(&self, view: MembershipView);
 }
 
-/// Receives presence views (presence-v1): the current one at once, then one per transition.
+/// Receives presence views (presence-v1): the current one at once, then the latest after changes;
+/// transitions between two deliveries are coalesced (PR-5).
 #[uniffi::export(foreign)]
 pub trait PresenceListener: Send + Sync {
     /// The view changed (or this is the first delivery).
@@ -144,9 +145,10 @@ pub(crate) async fn forward<T: Clone + Send>(
     }
 }
 
-/// Delivers a watched value through `deliver`: the current one at once, then one per change, until
-/// the sender is dropped (the node stopped). The snapshot is converted under the borrow, so the
-/// listener never runs while the watch is locked.
+/// Delivers a watched value through `deliver`: the current one at once, then the latest one after
+/// each wake-up, until the sender is dropped (the node stopped). Changes made while a delivery runs
+/// are coalesced into the next snapshot, so a listener may skip intermediate values. The snapshot is
+/// converted under the borrow, so the listener never runs while the watch is locked.
 pub(crate) async fn forward_watch<T, V>(
     mut receiver: watch::Receiver<T>,
     convert: impl Fn(&T) -> V + Send,
