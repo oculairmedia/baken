@@ -248,11 +248,18 @@ shared_ui_job="$(
     in_job { print }
   ' "$android_workflow"
 )"
+# letta-mobile-viidn: the nightly schedule run builds only the play-release APK, so every other
+# android.yml job carries exactly this one job-level gate. It is not a green-skip hole: required-test
+# is gated the same way, and on every other event (PR, merge_group, push, dispatch) the job still
+# runs and is judged by required-test. Any other job-level `if:` stays forbidden by the asserts below.
+SCHEDULE_SKIP_LINE=$'\n    if: github.event_name != \'schedule\''
+without_schedule_skip() { printf '%s' "${1//"$SCHEDULE_SKIP_LINE"/}"; }
 # ci-speedup-pr2: the additive :sharedUI:jvmTest / :desktop:test suites run in a
 # parallel job, not serially on the Android test runner. It is part of required
 # `test`: green-skip semantics only, never a job-level `if:`.
 assert_contains "$shared_ui_job" 'name: shared-ui-desktop-tests'
-assert_not_contains "$shared_ui_job" $'\n    if:'
+assert_contains "$shared_ui_job" "$SCHEDULE_SKIP_LINE"
+assert_not_contains "$(without_schedule_skip "$shared_ui_job")" $'\n    if:'
 assert_contains "$shared_ui_job" $'\n    timeout-minutes: '
 assert_contains "$shared_ui_job" 'java-version: 26'
 # Every heavy step rides the resolve step's output; a PR that touches neither
@@ -499,7 +506,13 @@ assert_contains "$core_workflow_text" 'group: core-${{ github.event.pull_request
 assert_contains "$core_workflow_text" "cancel-in-progress: \${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}"
 assert_contains "$core_workflow_text" 'base="${{ github.event.merge_group.base_sha }}"'
 # A queue commit may never land: no signing secrets, Sentry uploads or release build in merge_group.
-assert_contains "$build_apk_job" "if: matrix.variant == 'play-release' && github.event_name != 'pull_request' && github.event_name != 'merge_group'"
+# letta-mobile-viidn: signing, the build, size/R8 validation, keystore removal and upload run only for
+# the nightly schedule and workflow_dispatch -- never on main pushes, PRs or merge_group -- while the
+# matrix leg itself still runs and succeeds everywhere (build-apk-pass rejects anything but success).
+assert_contains "$build_apk_job" "if: matrix.variant == 'play-release' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')"
+assert_contains "$build_apk_job" "if: always() && matrix.variant == 'play-release' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')"
+assert_contains "$build_apk_job" "if: matrix.variant != 'play-release' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
+assert_not_contains "$build_apk_job" "matrix.variant == 'play-release' && github.event_name != 'pull_request'"
 assert_contains "$build_apk_job" "SENTRY_AUTH_TOKEN: \${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && secrets.SENTRY_AUTH_TOKEN || '' }}"
 # Path gates diff a queue entry against its parent, merge_group.base_sha.
 assert_eq "$(grep -c 'github.event.pull_request.base.sha || github.event.merge_group.base_sha }}"' "$android_workflow")" '4'
@@ -642,7 +655,8 @@ assert_contains "$win_api_job" "- name: Check Windows public API contracts
 "
 # The job itself must stay unconditional: required-test reads its result and
 # rejects `skipped`, so the skip rides green steps, never a skipped job.
-assert_not_contains "$win_api_job" $'\n    if:'
+assert_contains "$win_api_job" "$SCHEDULE_SKIP_LINE"
+assert_not_contains "$(without_schedule_skip "$win_api_job")" $'\n    if:'
 
 # ci-speedup-pr1: web-wasm splits in two scopes. cargo fmt/test/clippy on
 # native/iroh-wasm run on non-PR events or when the crate changed; the heavy
@@ -668,7 +682,8 @@ assert_contains "$web_wasm_job" "grep -Eq '^android-compose/(web|sharedUI|shared
 assert_contains "$web_wasm_job" 'cargo-iroh-wasm-v1-${{ hashFiles('
 assert_not_contains "$web_wasm_job" $'- name: Test browser Iroh identity store\n        if:'
 assert_not_contains "$web_wasm_job" $'- name: Build and test Compose web client\n        timeout-minutes:'
-assert_not_contains "$web_wasm_job" $'\n    if:'
+assert_contains "$web_wasm_job" "$SCHEDULE_SKIP_LINE"
+assert_not_contains "$(without_schedule_skip "$web_wasm_job")" $'\n    if:'
 
 # One Pages deployment must contain both the app and generated API reference.
 # Uploading each site independently would let one replace the other.
