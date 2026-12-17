@@ -264,6 +264,25 @@ class VoiceChatFollowUpTest {
         assertEquals(listOf("The mailbox reply arrived."), heard)
     }
 
+    /**
+     * The answer row and a later row are both present when attribution times out, so the very first snapshot with the
+     * gate open is already one the follow-ups act on. The exclusion must arrive in that same snapshot.
+     */
+    @Test
+    fun theTimedOutReplysAnswerIsNeverOfferedEvenWhenALaterRowIsAlreadyThere() = runTest {
+        val session = FollowUpSession()
+        val responder = responder(session)
+        val heard = listen(session, responder)
+        backgroundScope.launch { responder.respond(VoiceUtterance(VoiceText("check the mail"))).events.collect {} }
+        runCurrent()
+        val own = VoiceChatRow(VoiceRowKey("u1"), VoiceRowKind.USER, VoiceText("check the mail"), clientMessageId = ClientMessageId("f1"))
+        session.add(own, assistant("m1", "Here is your answer.", run = "r1"), assistant("m1b", "And more.", run = "r1"))
+        advanceTimeBy(ChatReplyPolicy().deliveryTimeout + 1.seconds)
+        runCurrent()
+        pause()
+        assertEquals(emptyList(), heard, "the gate opened and the exclusion landed in one update")
+    }
+
     @Test
     fun aFollowUpWaitsWhileAVoiceReplyIsInFlight() = runTest {
         val session = FollowUpSession()

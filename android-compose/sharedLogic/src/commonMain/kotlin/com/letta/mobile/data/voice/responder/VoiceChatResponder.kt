@@ -90,8 +90,8 @@ class VoiceChatResponder(
     @OptIn(ExperimentalCoroutinesApi::class)
     override val unprompted: Flow<VoiceText> = flow {
         val admission = FollowUpAdmission(session.state.value, clock.now(), session.focusedAgentId)
-        val offers = combine(session.state, context.attributing, context.unattributed) { state, waiting, unattributed ->
-            state.takeIf { waiting.isEmpty() }?.let { it to unattributed }
+        val offers = combine(session.state, context.gate) { state, gate ->
+            state.takeIf { gate.waiting.isEmpty() }?.let { it to gate.unattributed }
         }.transformLatest { offer ->
             val (state, unattributed) = offer ?: return@transformLatest
             admission.ready(state, settled = false, unattributed).forEach { emit(it) }
@@ -108,6 +108,9 @@ class VoiceChatResponder(
     }
 }
 
+/** Which replies still wait for their run, and what replies whose run was never published may have produced. */
+private data class FollowUpGate(val waiting: Set<VoiceReply> = emptySet(), val unattributed: Unattributed = Unattributed())
+
 /** Where one reply is in its life. */
 private enum class ReplyStage { NEW, PREPARING, SENDING, SENT, FINISHED, CANCELLED }
 
@@ -117,11 +120,11 @@ private class ReplyContext(
     val policy: ChatReplyPolicy,
     val pendingStops: PendingStops,
 ) {
-    /** Replies sent (or about to be) whose run is not published yet: their rows are not attributable yet. */
-    val attributing = MutableStateFlow<Set<VoiceReply>>(emptySet())
-
-    /** What replies whose run was never published may have produced: never offered as a follow-up. */
-    val unattributed = MutableStateFlow(Unattributed())
+    /**
+     * The follow-up gate, held as ONE state so a reply whose attribution times out records what it may have produced and
+     * leaves the waiting set in the same update: the follow-ups can never see the gate open without that exclusion.
+     */
+    val gate = MutableStateFlow(FollowUpGate())
 }
 
 /** One utterance sent through the session and the run that answers it. */
@@ -132,8 +135,7 @@ private class VoiceChatReply(
 ) : VoiceReply {
     private val session = context.session
     private val policy = context.policy
-    private val attributing = context.attributing
-    private val unattributed = context.unattributed
+    private val gate = context.gate
     private val pendingStops = context.pendingStops
     private val stage = MutableStateFlow(ReplyStage.NEW)
     private val sentId = CompletableDeferred<ClientMessageId>()
@@ -146,7 +148,7 @@ private class VoiceChatReply(
 
     override val events: Flow<VoiceReplyEvent> = flow {
         if (!stage.compareAndSet(ReplyStage.NEW, ReplyStage.PREPARING)) return@flow
-        attributing.update { it + this@VoiceChatReply }
+        gate.update { it.copy(waiting = it.waiting + this@VoiceChatReply) }
         try {
             pendingStops.applyTo(session, session.state.value)
             if (!stage.compareAndSet(ReplyStage.PREPARING, ReplyStage.SENDING)) return@flow
@@ -164,7 +166,7 @@ private class VoiceChatReply(
         }
     }
 
-    private fun attributed() = attributing.update { it - this@VoiceChatReply }
+    private fun attributed() = gate.update { it.copy(waiting = it.waiting - this@VoiceChatReply) }
 
     override suspend fun cancel(): VoiceCancelOutcome {
         val before = stage.getAndUpdate { if (it == ReplyStage.FINISHED) it else ReplyStage.CANCELLED }
@@ -222,9 +224,9 @@ private class VoiceChatReply(
                 now == ReplyStage.CANCELLED || tracker.settled(state)
             }
         }
-        // Recorded before the gate opens, so the follow-ups never see the gate open without it.
-        if (delivered == null) unattributed.update { it + tracker.unattributed(last) }
-        attributed()
+        // The exclusion and the gate opening are one atomic update: no snapshot shows the gate open without it.
+        val excluded = if (delivered == null) tracker.unattributed(last) else Unattributed()
+        gate.update { it.copy(waiting = it.waiting - this@VoiceChatReply, unattributed = it.unattributed + excluded) }
         when {
             delivered == null -> finish(failure(if (tracker.anchored(last)) VoiceErrorCode.UNATTRIBUTED else VoiceErrorCode.NOT_DELIVERED))
             delivered.second == ReplyStage.CANCELLED -> Unit
