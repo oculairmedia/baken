@@ -80360,7 +80360,12 @@ public final class com/letta/mobile/data/voice/engine/VoiceReplyEvent$Text : com
 }
 
 public abstract interface class com/letta/mobile/data/voice/engine/VoiceResponder {
+	public fun getUnprompted ()Lkotlinx/coroutines/flow/Flow;
 	public abstract fun respond (Lcom/letta/mobile/data/voice/VoiceUtterance;)Lcom/letta/mobile/data/voice/engine/VoiceReply;
+}
+
+public final class com/letta/mobile/data/voice/engine/VoiceResponder$DefaultImpls {
+	public static fun getUnprompted (Lcom/letta/mobile/data/voice/engine/VoiceResponder;)Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class com/letta/mobile/data/voice/host/HostSpeechSetup {
@@ -84399,6 +84404,7 @@ public final class com/letta/mobile/data/voice/pipeline/TriageContext$Companion 
 public final class com/letta/mobile/data/voice/pipeline/TriageResponder : com/letta/mobile/data/voice/engine/VoiceResponder {
 	public fun <init> (Lcom/letta/mobile/data/voice/pipeline/HostTurns;Lcom/letta/mobile/data/voice/pipeline/TriageContext;Lcom/letta/mobile/data/voice/pipeline/TurnIds;)V
 	public synthetic fun <init> (Lcom/letta/mobile/data/voice/pipeline/HostTurns;Lcom/letta/mobile/data/voice/pipeline/TriageContext;Lcom/letta/mobile/data/voice/pipeline/TurnIds;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getUnprompted ()Lkotlinx/coroutines/flow/Flow;
 	public fun respond (Lcom/letta/mobile/data/voice/VoiceUtterance;)Lcom/letta/mobile/data/voice/engine/VoiceReply;
 }
 
@@ -84546,14 +84552,16 @@ public final class com/letta/mobile/data/voice/pipeline/wake/WakeStandbyKt {
 
 public final class com/letta/mobile/data/voice/responder/ChatReplyPolicy {
 	public fun <init> ()V
-	public synthetic fun <init> (JJILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (JJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-UwyO8pc ()J
 	public final fun component2-UwyO8pc ()J
-	public final fun copy-QTBD994 (JJ)Lcom/letta/mobile/data/voice/responder/ChatReplyPolicy;
-	public static synthetic fun copy-QTBD994$default (Lcom/letta/mobile/data/voice/responder/ChatReplyPolicy;JJILjava/lang/Object;)Lcom/letta/mobile/data/voice/responder/ChatReplyPolicy;
+	public final fun component3-UwyO8pc ()J
+	public final fun copy-WzaCiaA (JJJ)Lcom/letta/mobile/data/voice/responder/ChatReplyPolicy;
+	public static synthetic fun copy-WzaCiaA$default (Lcom/letta/mobile/data/voice/responder/ChatReplyPolicy;JJJILjava/lang/Object;)Lcom/letta/mobile/data/voice/responder/ChatReplyPolicy;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDeliveryTimeout-UwyO8pc ()J
+	public final fun getFollowUpSettle-UwyO8pc ()J
 	public final fun getStopTimeout-UwyO8pc ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -84585,23 +84593,28 @@ public final class com/letta/mobile/data/voice/responder/SentUtterance {
 }
 
 public final class com/letta/mobile/data/voice/responder/VoiceChatResponder : com/letta/mobile/data/voice/engine/VoiceResponder {
-	public fun <init> (Lcom/letta/mobile/data/voice/responder/VoiceChatSession;Lcom/letta/mobile/data/voice/responder/ChatReplyPolicy;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/voice/responder/VoiceChatSession;Lcom/letta/mobile/data/voice/responder/ChatReplyPolicy;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/voice/responder/VoiceChatSession;Lcom/letta/mobile/data/voice/responder/ChatReplyPolicy;Lkotlin/time/Clock;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/voice/responder/VoiceChatSession;Lcom/letta/mobile/data/voice/responder/ChatReplyPolicy;Lkotlin/time/Clock;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getUnprompted ()Lkotlinx/coroutines/flow/Flow;
 	public fun respond (Lcom/letta/mobile/data/voice/VoiceUtterance;)Lcom/letta/mobile/data/voice/engine/VoiceReply;
 }
 
 public final class com/letta/mobile/data/voice/responder/VoiceChatRow {
-	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/responder/VoiceRowKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/responder/VoiceRowKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/responder/VoiceRowKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Instant;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/voice/responder/VoiceRowKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Instant;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-S6PfSEs ()Ljava/lang/String;
 	public final fun component2 ()Lcom/letta/mobile/data/voice/responder/VoiceRowKind;
 	public final fun component3-WHRWuv8 ()Ljava/lang/String;
 	public final fun component4-XLRj9Ro ()Ljava/lang/String;
 	public final fun component5-QkQMI6A ()Ljava/lang/String;
-	public final fun copy-BxLJEW8 (Ljava/lang/String;Lcom/letta/mobile/data/voice/responder/VoiceRowKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/voice/responder/VoiceChatRow;
-	public static synthetic fun copy-BxLJEW8$default (Lcom/letta/mobile/data/voice/responder/VoiceChatRow;Ljava/lang/String;Lcom/letta/mobile/data/voice/responder/VoiceRowKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/responder/VoiceChatRow;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Lkotlin/time/Instant;
+	public final fun copy-KBm7AYU (Ljava/lang/String;Lcom/letta/mobile/data/voice/responder/VoiceRowKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Instant;)Lcom/letta/mobile/data/voice/responder/VoiceChatRow;
+	public static synthetic fun copy-KBm7AYU$default (Lcom/letta/mobile/data/voice/responder/VoiceChatRow;Ljava/lang/String;Lcom/letta/mobile/data/voice/responder/VoiceRowKind;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Instant;ILjava/lang/Object;)Lcom/letta/mobile/data/voice/responder/VoiceChatRow;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId ()Ljava/lang/String;
 	public final fun getClientMessageId-XLRj9Ro ()Ljava/lang/String;
+	public final fun getCreatedAt ()Lkotlin/time/Instant;
 	public final fun getKey-S6PfSEs ()Ljava/lang/String;
 	public final fun getKind ()Lcom/letta/mobile/data/voice/responder/VoiceRowKind;
 	public final fun getRunId-QkQMI6A ()Ljava/lang/String;

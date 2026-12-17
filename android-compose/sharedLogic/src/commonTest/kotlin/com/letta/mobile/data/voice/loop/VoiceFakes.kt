@@ -181,5 +181,13 @@ internal class FakeResponder : VoiceResponder {
 
     val last: FakeReply get() = replies.last()
 
+    /** Replies the agent produced that nobody asked for by voice; the test emits them. */
+    val followUps = MutableSharedFlow<VoiceText>(extraBufferCapacity = 8)
+
+    /** Where each collection of [unprompted] reads from: [followUps] unless a test plugs in a real feed. */
+    var unpromptedSource: Flow<VoiceText> = followUps
+
+    override val unprompted: Flow<VoiceText> = flow { emitAll(unpromptedSource) }
+
     override fun respond(utterance: VoiceUtterance): VoiceReply = FakeReply(utterance).also { replies += it }
 }

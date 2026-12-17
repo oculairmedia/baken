@@ -180,6 +180,17 @@ internal object LateReplyRules {
         else -> Step(model)
     }
 
+    /**
+     * A reply nobody asked for by voice (a follow-up the agent produced later) is a late reply of
+     * the call: spoken when the person is quiet and nothing else is answered or played, held
+     * otherwise and spoken at the next pause. A loop at rest (the call ended or was stopped) drops it.
+     */
+    fun unprompted(model: LoopModel, text: VoiceText): Step = when {
+        text.isBlank -> Step(model)
+        model.phase == VoicePhase.IDLE || model.phase == VoicePhase.FAILED -> Step(model)
+        else -> lateSegment(model, text)
+    }
+
     private fun lateSegment(model: LoopModel, text: VoiceText): Step = when {
         model.config.lateReplies == LateReplyPolicy.DISCARD -> Step(model)
         canSpeakLate(model) -> Transitions.speakAll(model, listOf(text))

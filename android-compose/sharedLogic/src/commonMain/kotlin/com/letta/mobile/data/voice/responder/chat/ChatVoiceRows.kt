@@ -13,6 +13,7 @@ import com.letta.mobile.data.voice.responder.VoiceConversationKey
 import com.letta.mobile.data.voice.responder.VoiceRowKey
 import com.letta.mobile.data.voice.responder.VoiceRowKind
 import com.letta.mobile.data.voice.responder.VoiceRunId
+import kotlin.time.Instant
 
 /**
  * The chat page's rows and send queue, the session's sent-message runs and its conversation, as the
@@ -49,6 +50,8 @@ internal fun voiceChatRow(message: UiMessage): VoiceChatRow {
         text = VoiceText(message.content),
         clientMessageId = sentAs?.let(::ClientMessageId),
         runId = message.runId?.takeIf { it.isNotBlank() }?.let(::VoiceRunId),
+        agentId = message.agentId?.takeIf { it.isNotBlank() },
+        createdAt = runCatching { Instant.parse(message.timestamp) }.getOrNull(),
     )
 }
 
