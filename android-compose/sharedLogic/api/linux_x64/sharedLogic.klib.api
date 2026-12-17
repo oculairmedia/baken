@@ -6219,6 +6219,10 @@ abstract fun interface com.letta.mobile.data.node.carrier/NodePeerAcceptor { // 
     abstract suspend fun serve(com.letta.mobile.data.node.carrier/NodePeerLink) // com.letta.mobile.data.node.carrier/NodePeerAcceptor.serve|serve(com.letta.mobile.data.node.carrier.NodePeerLink){}[0]
 }
 
+abstract fun interface com.letta.mobile.data.node.control/ExecutionPickerFactory { // com.letta.mobile.data.node.control/ExecutionPickerFactory|null[0]
+    abstract fun create(com.letta.mobile.data.model/AgentId, kotlinx.coroutines/CoroutineScope): com.letta.mobile.data.node.control/ExecutionPicker // com.letta.mobile.data.node.control/ExecutionPickerFactory.create|create(com.letta.mobile.data.model.AgentId;kotlinx.coroutines.CoroutineScope){}[0]
+}
+
 abstract fun interface com.letta.mobile.data.node.diagnostics/CoreDiagnosticsSource { // com.letta.mobile.data.node.diagnostics/CoreDiagnosticsSource|null[0]
     abstract suspend fun read(): com.letta.mobile.data.node.diagnostics/CoreDiagnostics // com.letta.mobile.data.node.diagnostics/CoreDiagnosticsSource.read|read(){}[0]
 }
@@ -58859,6 +58863,13 @@ final class com.letta.mobile.data.node.control/ExecutionPickerInput { // com.let
     final fun toString(): kotlin/String // com.letta.mobile.data.node.control/ExecutionPickerInput.toString|toString(){}[0]
 }
 
+final class com.letta.mobile.data.node.control/ExecutionPickerSource { // com.letta.mobile.data.node.control/ExecutionPickerSource|null[0]
+    constructor <init>(kotlinx.coroutines.flow/Flow<com.letta.mobile.data.node.control/ExecutionPickerFactory?>) // com.letta.mobile.data.node.control/ExecutionPickerSource.<init>|<init>(kotlinx.coroutines.flow.Flow<com.letta.mobile.data.node.control.ExecutionPickerFactory?>){}[0]
+
+    final val factories // com.letta.mobile.data.node.control/ExecutionPickerSource.factories|{}factories[0]
+        final fun <get-factories>(): kotlinx.coroutines.flow/Flow<com.letta.mobile.data.node.control/ExecutionPickerFactory?> // com.letta.mobile.data.node.control/ExecutionPickerSource.factories.<get-factories>|<get-factories>(){}[0]
+}
+
 final class com.letta.mobile.data.node.control/ExecutionPickerState { // com.letta.mobile.data.node.control/ExecutionPickerState|null[0]
     constructor <init>(com.letta.mobile.data.model/AgentId, kotlin/Boolean, kotlin/Boolean, kotlin.collections/List<com.letta.mobile.data.node.control/ExecutionTarget>, com.letta.mobile.data.node.control/ExecutionBlock?) // com.letta.mobile.data.node.control/ExecutionPickerState.<init>|<init>(com.letta.mobile.data.model.AgentId;kotlin.Boolean;kotlin.Boolean;kotlin.collections.List<com.letta.mobile.data.node.control.ExecutionTarget>;com.letta.mobile.data.node.control.ExecutionBlock?){}[0]
 
@@ -85888,6 +85899,17 @@ open class com.letta.mobile.data.runtime/TurnReleaseCancellation : kotlin.corout
     constructor <init>(kotlin/String) // com.letta.mobile.data.runtime/TurnReleaseCancellation.<init>|<init>(kotlin.String){}[0]
 }
 
+open class com.letta.mobile.data.shell.layout.edit/SideViewPlacement { // com.letta.mobile.data.shell.layout.edit/SideViewPlacement|null[0]
+    constructor <init>(com.letta.mobile.data.shell.layout/ModuleSlot) // com.letta.mobile.data.shell.layout.edit/SideViewPlacement.<init>|<init>(com.letta.mobile.data.shell.layout.ModuleSlot){}[0]
+
+    final val slot // com.letta.mobile.data.shell.layout.edit/SideViewPlacement.slot|{}slot[0]
+        final fun <get-slot>(): com.letta.mobile.data.shell.layout/ModuleSlot // com.letta.mobile.data.shell.layout.edit/SideViewPlacement.slot.<get-slot>|<get-slot>(){}[0]
+
+    final fun overCompactPage(com.letta.mobile.data.shell.layout/ShellLayoutConfig): kotlin/Boolean // com.letta.mobile.data.shell.layout.edit/SideViewPlacement.overCompactPage|overCompactPage(com.letta.mobile.data.shell.layout.ShellLayoutConfig){}[0]
+    final fun shown(com.letta.mobile.data.shell.layout/ShellLayoutConfig): kotlin/Boolean // com.letta.mobile.data.shell.layout.edit/SideViewPlacement.shown|shown(com.letta.mobile.data.shell.layout.ShellLayoutConfig){}[0]
+    final fun toggled(com.letta.mobile.data.shell.layout/ShellLayoutConfig): com.letta.mobile.data.shell.layout.edit/ShellLayoutEditResult // com.letta.mobile.data.shell.layout.edit/SideViewPlacement.toggled|toggled(com.letta.mobile.data.shell.layout.ShellLayoutConfig){}[0]
+}
+
 open class com.letta.mobile.data.timeline/TimelineRepository : com.letta.mobile.data.session/BackendScopedCache, com.letta.mobile.data.timeline.api/TimelineExternalTransportWriter { // com.letta.mobile.data.timeline/TimelineRepository|null[0]
     constructor <init>(com.letta.mobile.data.timeline/TimelineTransport, com.letta.mobile.data.timeline/PendingLocalStore, com.letta.mobile.data.timeline.snapshot/ConfirmedTimelineStore = ..., kotlin/Function0<kotlin/String> = ..., kotlinx.coroutines/CoroutineScope, kotlin/Boolean = ..., com.letta.mobile.data.timeline/AcquisitionIdGenerator = ...) // com.letta.mobile.data.timeline/TimelineRepository.<init>|<init>(com.letta.mobile.data.timeline.TimelineTransport;com.letta.mobile.data.timeline.PendingLocalStore;com.letta.mobile.data.timeline.snapshot.ConfirmedTimelineStore;kotlin.Function0<kotlin.String>;kotlinx.coroutines.CoroutineScope;kotlin.Boolean;com.letta.mobile.data.timeline.AcquisitionIdGenerator){}[0]
     constructor <init>(com.letta.mobile.data.timeline/TimelineTransport, com.letta.mobile.data.timeline/PendingLocalStore, kotlin/Int, kotlinx.coroutines/CoroutineScope) // com.letta.mobile.data.timeline/TimelineRepository.<init>|<init>(com.letta.mobile.data.timeline.TimelineTransport;com.letta.mobile.data.timeline.PendingLocalStore;kotlin.Int;kotlinx.coroutines.CoroutineScope){}[0]
@@ -90662,13 +90684,11 @@ final object com.letta.mobile.data.session.graph/SharedSessionGraph { // com.let
     final fun transportBound(com.letta.mobile.data.transport.api/IChannelTransport, kotlinx.coroutines/CoroutineScope, com.letta.mobile.data.context/ContextReadingSnapshots? = ..., com.letta.mobile.data.session.graph/SubagentListing = ..., kotlin.coroutines/SuspendFunction0<com.letta.mobile.data.transport.appserver/AppServerClient>? = ...): com.letta.mobile.data.session.graph/TransportBoundSessionRepositories // com.letta.mobile.data.session.graph/SharedSessionGraph.transportBound|transportBound(com.letta.mobile.data.transport.api.IChannelTransport;kotlinx.coroutines.CoroutineScope;com.letta.mobile.data.context.ContextReadingSnapshots?;com.letta.mobile.data.session.graph.SubagentListing;kotlin.coroutines.SuspendFunction0<com.letta.mobile.data.transport.appserver.AppServerClient>?){}[0]
 }
 
-final object com.letta.mobile.data.shell.layout.edit/SharedNotesPlacement { // com.letta.mobile.data.shell.layout.edit/SharedNotesPlacement|null[0]
+final object com.letta.mobile.data.shell.layout.edit/ExecutionPlacement : com.letta.mobile.data.shell.layout.edit/SideViewPlacement // com.letta.mobile.data.shell.layout.edit/ExecutionPlacement|null[0]
+
+final object com.letta.mobile.data.shell.layout.edit/SharedNotesPlacement : com.letta.mobile.data.shell.layout.edit/SideViewPlacement { // com.letta.mobile.data.shell.layout.edit/SharedNotesPlacement|null[0]
     final val SLOT // com.letta.mobile.data.shell.layout.edit/SharedNotesPlacement.SLOT|{}SLOT[0]
         final fun <get-SLOT>(): com.letta.mobile.data.shell.layout/ModuleSlot // com.letta.mobile.data.shell.layout.edit/SharedNotesPlacement.SLOT.<get-SLOT>|<get-SLOT>(){}[0]
-
-    final fun overCompactPage(com.letta.mobile.data.shell.layout/ShellLayoutConfig): kotlin/Boolean // com.letta.mobile.data.shell.layout.edit/SharedNotesPlacement.overCompactPage|overCompactPage(com.letta.mobile.data.shell.layout.ShellLayoutConfig){}[0]
-    final fun shown(com.letta.mobile.data.shell.layout/ShellLayoutConfig): kotlin/Boolean // com.letta.mobile.data.shell.layout.edit/SharedNotesPlacement.shown|shown(com.letta.mobile.data.shell.layout.ShellLayoutConfig){}[0]
-    final fun toggled(com.letta.mobile.data.shell.layout/ShellLayoutConfig): com.letta.mobile.data.shell.layout.edit/ShellLayoutEditResult // com.letta.mobile.data.shell.layout.edit/SharedNotesPlacement.toggled|toggled(com.letta.mobile.data.shell.layout.ShellLayoutConfig){}[0]
 }
 
 final object com.letta.mobile.data.shell.layout.edit/ShellLayoutCatalog { // com.letta.mobile.data.shell.layout.edit/ShellLayoutCatalog|null[0]
@@ -92433,6 +92453,7 @@ final fun (com.letta.mobile.data.session/SessionRepositoryGraph).com.letta.mobil
 final fun (com.letta.mobile.data.session/SessionRepositoryGraph).com.letta.mobile.data.session/llmModelsOrEmpty(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<com.letta.mobile.data.model/LlmModel>> // com.letta.mobile.data.session/llmModelsOrEmpty|llmModelsOrEmpty@com.letta.mobile.data.session.SessionRepositoryGraph(){}[0]
 final fun (com.letta.mobile.data.session/SessionRepositoryGraphProvider<out com.letta.mobile.data.session/SessionRepositoryGraph>).com.letta.mobile.data.session.pins/pinSource(): kotlinx.coroutines.flow/StateFlow<kotlin/String?> // com.letta.mobile.data.session.pins/pinSource|pinSource@com.letta.mobile.data.session.SessionRepositoryGraphProvider<out|com.letta.mobile.data.session.SessionRepositoryGraph>(){}[0]
 final fun (com.letta.mobile.data.session/SessionRepositoryGraphProvider<out com.letta.mobile.data.session/SessionRepositoryGraph>).com.letta.mobile.data.session/channelTransports(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.transport.api/IChannelTransport> // com.letta.mobile.data.session/channelTransports|channelTransports@com.letta.mobile.data.session.SessionRepositoryGraphProvider<out|com.letta.mobile.data.session.SessionRepositoryGraph>(){}[0]
+final fun (com.letta.mobile.data.shell.layout/ShellLayoutConfig).com.letta.mobile.data.shell.layout.edit/overCompactPageView(): com.letta.mobile.data.shell.layout/ModuleSlot? // com.letta.mobile.data.shell.layout.edit/overCompactPageView|overCompactPageView@com.letta.mobile.data.shell.layout.ShellLayoutConfig(){}[0]
 final fun (com.letta.mobile.data.shell/ShellDestination).com.letta.mobile.data.shell/entrySnapshot(kotlin/String): com.letta.mobile.data.shell/CurrentFocusSnapshot? // com.letta.mobile.data.shell/entrySnapshot|entrySnapshot@com.letta.mobile.data.shell.ShellDestination(kotlin.String){}[0]
 final fun (com.letta.mobile.data.shell/ShellWorkspaceNavigator).com.letta.mobile.data.shell/pinConversationTab(com.letta.mobile.data.model/ConversationId) // com.letta.mobile.data.shell/pinConversationTab|pinConversationTab@com.letta.mobile.data.shell.ShellWorkspaceNavigator(com.letta.mobile.data.model.ConversationId){}[0]
 final fun (com.letta.mobile.data.shell/ShellWorkspaceNavigator).com.letta.mobile.data.shell/reorderConversationTab(com.letta.mobile.data.model/ConversationId, kotlin/Int) // com.letta.mobile.data.shell/reorderConversationTab|reorderConversationTab@com.letta.mobile.data.shell.ShellWorkspaceNavigator(com.letta.mobile.data.model.ConversationId;kotlin.Int){}[0]

@@ -63,3 +63,56 @@ class SharedNotesPlacementTest {
         assertEquals(ShellLayoutEditRule.OBJECT_NOT_ALLOWED, refused.errors.single().rule)
     }
 }
+
+/** The "Where it runs" toggle is the same checked edit as the shared-notes one, for the execution view. */
+class ExecutionPlacementTest {
+    private val page = ModuleSlot(ShellViews.PAGE)
+    private val sidePane = ModuleSlot(ShellViews.SIDE_PANE)
+
+    private fun applied(config: ShellLayoutConfig) = assertIs<ShellLayoutEditResult.Applied>(ExecutionPlacement.toggled(config)).after
+
+    @Test
+    fun showingPutsTheExecutionViewFirstInTheSideLaneAndHidingTakesItOut() {
+        val shown = applied(ShellLayoutConfig.Default)
+        assertEquals(listOf(ExecutionPlacement.slot, sidePane), shown.sideLane())
+        assertEquals(listOf(page), shown.mainLane())
+        assertEquals(ShellViews.EXECUTION, ExecutionPlacement.slot.view)
+        assertTrue(ExecutionPlacement.shown(shown) && ExecutionPlacement.overCompactPage(shown))
+        assertFalse(SharedNotesPlacement.shown(shown), "the two views are separate toggles")
+
+        val hidden = applied(shown)
+        assertFalse(ExecutionPlacement.shown(hidden))
+        assertEquals(ShellLayoutConfig.Default.sideLane(), hidden.sideLane())
+    }
+
+    @Test
+    fun aFullSideLaneRefusesRatherThanDroppingAModule() {
+        val full = ShellLayoutConfig.Default.copy(
+            lanes = ShellLayoutConfig.Default.lanes + (
+                ShellLanes.SIDE to listOf(sidePane, ModuleSlot(ShellViews.TASKS), ModuleSlot(ShellViews.CANVAS, "board"))
+            ),
+        )
+        assertIs<ShellLayoutEditResult.Rejected>(ExecutionPlacement.toggled(full))
+    }
+
+    @Test
+    fun theCatalogLetsAnAgentPlaceTheViewWithoutAnObjectInTheMainAndSideLanes() {
+        listOf(ShellLanes.MAIN, ShellLanes.SIDE).forEach { lane ->
+            val spec = ShellLayoutCatalog.lane(lane)!!.view(ShellViews.EXECUTION)
+            assertFalse(spec!!.needsObject)
+        }
+    }
+
+    @Test
+    fun aPhoneDrawsTheFirstSideViewOverThePageWhateverIsShown() {
+        val notes = assertIs<ShellLayoutEditResult.Applied>(SharedNotesPlacement.toggled(ShellLayoutConfig.Default)).after
+        val both = applied(notes)
+        assertEquals(setOf(ExecutionPlacement.slot, SharedNotesPlacement.SLOT), both.sideLane().toSet() - sidePane)
+        assertEquals(both.sideLane().first { it != sidePane }, both.overCompactPageView())
+        assertEquals(null, ShellLayoutConfig.Default.overCompactPageView())
+        val main = ShellLayoutConfig.Default.copy(
+            lanes = ShellLayoutConfig.Default.lanes + (ShellLanes.MAIN to listOf(page, ExecutionPlacement.slot)),
+        )
+        assertEquals(ExecutionPlacement.slot, main.overCompactPageView(), "a phone's main lane draws only the page")
+    }
+}

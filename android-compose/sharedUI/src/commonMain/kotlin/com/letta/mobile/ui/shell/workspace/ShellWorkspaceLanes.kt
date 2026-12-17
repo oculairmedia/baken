@@ -32,7 +32,7 @@ import com.letta.mobile.data.shell.layout.ShellLanes
 import com.letta.mobile.data.shell.layout.edit.ShellLayoutOp
 import com.letta.mobile.data.shell.layout.ShellLayoutConfig
 import com.letta.mobile.data.shell.layout.ShellViews
-import com.letta.mobile.data.shell.layout.edit.SharedNotesPlacement
+import com.letta.mobile.data.shell.layout.edit.overCompactPageView
 import com.letta.mobile.ui.shell.belowFloatingChrome
 import com.letta.mobile.ui.shell.execution.ShellExecutionModule
 import com.letta.mobile.ui.host.InspectorFrame
@@ -138,11 +138,10 @@ private fun CompactDocumentLayer(
         it.view == ShellViews.BROWSER && tabs?.hidden(it) != true
     }
     val browser = tabs?.selected(browsers) ?: browsers.lastOrNull()
-    val shown = browser != null || SharedNotesPlacement.overCompactPage(config)
-    LaunchedEffect(shown) { if (shown) host.drawer.open = false }
-    if (!shown) return
+    val slot = browser ?: config.overCompactPageView()
+    LaunchedEffect(slot != null) { if (slot != null) host.drawer.open = false }
+    if (slot == null) return
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-        val slot = browser ?: SharedNotesPlacement.SLOT
         key(slot) { ShellModuleSlot(slot, views, Modifier.fillMaxSize().belowFloatingChrome()) }
     }
 }

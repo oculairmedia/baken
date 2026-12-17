@@ -341,7 +341,11 @@ A TimelineConversations owner bound to the shared shell: its list in the navigat
 
 # Package com.letta.mobile.ui.shell.execution
 
-The shell's execution picker module (`shell.execution`): where the open agent runs, as an object view the person opens. It draws the `ExecutionPicker` the host provides through `LocalShellExecution` (this device and the constellation's nodes, each with whether it can be used and why not, and two separate actions: run the next turn there, move now); it decides nothing itself. A host without a core node provides none and the module shows as unavailable. It is never fixed chrome.
+The shell's execution picker module (`shell.execution`): where the open agent runs, as an object view the person opens. It draws the `ExecutionPicker` the host provides through `LocalShellExecution` (this device and the constellation's nodes, each with whether it can be used and why not, and two separate actions: run the next turn there, move now); it decides nothing itself. A host without a core node provides none and the module shows as unavailable. It is never fixed chrome. The host binds `LocalShellExecutionSource` (the pickers over its core node, null without one); the workspace builds the open agent's picker from it while the agent is open, and the agent menu's "Where it runs" shows the module beside the page (over it on a phone), the module's own close hides it.
+
+# Package com.letta.mobile.ui.shell.sideview
+
+The person's own show/hide toggle of a side view of the shell (shared notes, where an agent runs) as a checked layout edit over the workspace's layout store: it is kept in the layout history, raises no "layout changed" notice, and tells the person in the window's notice line why a refused toggle did nothing (a full side lane). One implementation serves every such view.
 
 # Package com.letta.mobile.ui.shell.header
 

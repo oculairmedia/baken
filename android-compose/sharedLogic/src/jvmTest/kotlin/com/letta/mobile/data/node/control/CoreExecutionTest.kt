@@ -1,0 +1,235 @@
+package com.letta.mobile.data.node.control
+
+import com.letta.mobile.core.ffi.CoreException
+import com.letta.mobile.core.ffi.Member
+import com.letta.mobile.core.ffi.MemberStatus
+import com.letta.mobile.core.ffi.MembershipView
+import com.letta.mobile.core.ffi.PeerAddress
+import com.letta.mobile.core.ffi.PlacementStatus
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.core.CoreNodeHandle
+import com.letta.mobile.data.node.core.CoreNodeId
+import java.lang.reflect.Proxy
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+
+/**
+ * A host's execution picker over a core node: what the node holds feeds the picker, Move now is the node's own move,
+ * and nothing is read that the node did not already hold. The node here refuses what the real core refuses: a move not
+ * started by the holder, to a node that is not an active member, to itself, or by a node that is not running.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class CoreExecutionTest {
+    private val agent = AgentId("agent-1")
+    private val core = FakeCore()
+    private val live = mapOf(CoreNodeId(SERVER) to ExecutionProbe(reachable = true, moveSupported = true))
+
+    private fun TestScope.picker(networked: Boolean = true, probes: Map<CoreNodeId, ExecutionProbe> = live): ExecutionPicker {
+        val factory = CoreExecution(core, networked, flowOf(probes))
+        return factory.create(agent, backgroundScope).also { it.state.launchIn(backgroundScope) }
+    }
+
+    @Test
+    fun theRosterPlacementAndProbesFeedThePickerAndOnlyTheHolderOffersAMove() = runTest {
+        val picker = picker()
+        runCurrent()
+
+        val state = picker.state.value
+        assertEquals(listOf(CoreNodeId(SELF), CoreNodeId(SERVER)), state.targets.map { it.node })
+        assertTrue(state.target(CoreNodeId(SELF))!!.isCurrentExecutor && state.target(CoreNodeId(SELF))!!.isThisDevice)
+        assertNull(state.target(CoreNodeId(SERVER))!!.action(ExecutionAction.MOVE_NOW).blockedBy)
+        val run = state.target(CoreNodeId(SERVER))!!.action(ExecutionAction.RUN_NEXT_TURN)
+        assertEquals(ExecutionBlock.TURN_ROUTING_MISSING, run.blockedBy)
+        assertNull(state.target(CoreNodeId(BROWSER)), "a member without node.execute is not a target")
+    }
+
+    @Test
+    fun moveNowCallsMoveAgentOnceWithTheAgentAndTheTargetAndTheMoveShowsAsInFlightUntilItEnds() = runTest {
+        val picker = picker()
+        runCurrent()
+        core.holdMove = CompletableDeferred()
+
+        picker.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
+        picker.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertEquals(listOf(agent to CoreNodeId(SERVER)), core.moves, "exactly one move, with this agent and target")
+        assertTrue(picker.state.value.moving, "the picker reads the move as in progress while the core waits")
+        assertEquals(
+            ExecutionBlock.MOVING,
+            picker.state.value.target(CoreNodeId(SERVER))!!.action(ExecutionAction.MOVE_NOW).blockedBy,
+        )
+
+        core.holdMove!!.complete(Unit)
+        runCurrent()
+        assertEquals(1, core.moves.size)
+        val after = picker.state.value
+        assertTrue(!after.moving && after.failure == null)
+        assertTrue(after.target(CoreNodeId(SERVER))!!.isCurrentExecutor, "the target is the holder once the core says so")
+    }
+
+    @Test
+    fun aMoveTheCoreAbortsOrRefusesIsShownAsTheModulesFailureAndTheAgentStaysWhereItWas() = runTest {
+        val picker = picker()
+        runCurrent()
+        core.moveFailure = CoreException.MoveAborted("refused", listOf("U:mystery.db"))
+
+        picker.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertEquals(ExecutionBlock.MOVE_FAILED, picker.state.value.failure)
+        assertEquals(1, core.moves.size)
+        assertTrue(picker.state.value.target(CoreNodeId(SELF))!!.isCurrentExecutor, "the holder is unchanged")
+        val again = picker.state.value.target(CoreNodeId(SERVER))!!.action(ExecutionAction.MOVE_NOW)
+        assertNull(again.blockedBy, "the move can be tried again")
+    }
+
+    @Test
+    fun aLoopbackNodeAndANodeThatDoesNotHoldTheAgentOfferNoMoveAndNeverCallMoveAgent() = runTest {
+        val loopback = picker(networked = false)
+        runCurrent()
+        assertEquals(
+            ExecutionBlock.MOVE_NOT_BOUND,
+            loopback.state.value.target(CoreNodeId(SERVER))!!.action(ExecutionAction.MOVE_NOW).blockedBy,
+        )
+        loopback.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
+
+        core.placement = status(holder = SERVER)
+        val remoteHolder = picker()
+        runCurrent()
+        assertTrue(remoteHolder.state.value.target(CoreNodeId(SERVER))!!.isCurrentExecutor)
+        assertNotNull(remoteHolder.state.value.target(CoreNodeId(SELF))!!.action(ExecutionAction.MOVE_NOW).blockedBy)
+        remoteHolder.choose(CoreNodeId(SELF), ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertTrue(core.moves.isEmpty())
+    }
+
+    @Test
+    fun withoutAProbeAMemberReadsAsNotReachableSoItsMoveStaysOff() = runTest {
+        val picker = picker(probes = emptyMap())
+        runCurrent()
+        val server = picker.state.value.target(CoreNodeId(SERVER))!!
+        assertEquals(ExecutionBlock.OFFLINE, server.unavailable)
+        picker.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertTrue(core.moves.isEmpty())
+    }
+
+    @Test
+    fun theNodeIsReadOnlyWhileTheModuleIsObservedAndOncePerMembershipChangeNeverPolled() = runTest {
+        val unobserved = CoreExecution(core, true, flowOf(live)).create(agent, backgroundScope)
+        runCurrent()
+        assertEquals(0, core.reads, "a picker nobody observes reads nothing")
+        assertTrue(unobserved.state.value.loading)
+
+        val observed = unobserved.state.launchIn(backgroundScope)
+        runCurrent()
+        assertEquals(Reads(address = 1, membership = 1, placement = 1), core.counts())
+
+        core.view.value = core.view.value.copy(heads = listOf("next"))
+        runCurrent()
+        assertEquals(Reads(address = 1, membership = 1, placement = 2), core.counts(), "one placement read per membership change")
+
+        observed.cancel()
+        runCurrent()
+        core.view.value = core.view.value.copy(heads = listOf("later"))
+        runCurrent()
+        assertEquals(2, core.counts().placement, "nothing is read once the module is gone")
+    }
+
+    @Test
+    fun theSourceHandsOutAFactoryOnlyWhileTheHostRunsACoreNode() = runTest {
+        val handles = MutableStateFlow<CoreNodeHandle?>(null)
+        val source = handles.executionPickerSource(reachesPeers = true)
+        assertNull(source.factories.first())
+        handles.value = core
+        assertNotNull(source.factories.first())
+        handles.value = null
+        assertNull(source.factories.first())
+    }
+
+    private fun status(holder: String, state: String = "active") =
+        PlacementStatus(agent.value, holder, 1uL, holder, state, null, "active", 1uL)
+
+    private data class Reads(val address: Int, val membership: Int, val placement: Int)
+
+    private fun FakeCore.counts() = Reads(addressReads, membershipSubscriptions, placementReads)
+
+    /** A core node that refuses what the real one refuses. */
+    private inner class FakeCore : CoreNodeHandle by unused() {
+        override val isRunning = true
+        var placement: PlacementStatus? = status(SELF)
+        var holdMove: CompletableDeferred<Unit>? = null
+        var moveFailure: Throwable? = null
+        val moves = mutableListOf<Pair<AgentId, CoreNodeId>>()
+        var addressReads = 0
+        var membershipSubscriptions = 0
+        var placementReads = 0
+        val reads get() = addressReads + membershipSubscriptions + placementReads
+
+        val view = MutableStateFlow(
+            MembershipView(
+                "home",
+                null,
+                false,
+                listOf("head"),
+                listOf(
+                    Member(SELF, MemberStatus.ACTIVE, null, "phone", listOf("node.execute", "store")),
+                    Member(SERVER, MemberStatus.ACTIVE, null, "server", listOf("node.execute", "store")),
+                    Member(BROWSER, MemberStatus.ACTIVE, null, "browser", listOf("ui")),
+                ),
+            ),
+        )
+
+        override suspend fun address(): PeerAddress {
+            addressReads++
+            return PeerAddress(SELF, emptyList(), null)
+        }
+
+        override fun membershipViews(): Flow<MembershipView> {
+            membershipSubscriptions++
+            return view
+        }
+
+        override suspend fun placement(agent: AgentId): PlacementStatus? {
+            placementReads++
+            return placement?.takeIf { it.agentId == agent.value }
+        }
+
+        override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong {
+            if (!isRunning) throw CoreException.NotRunning()
+            val current = placement ?: throw CoreException.Refused("no placement")
+            val holds = current.agentId == agent.value && current.holderNodeId == SELF && current.gate == "active"
+            if (!holds) throw CoreException.Refused("this node does not hold the agent")
+            val active = view.value.members.any { it.nodeId == target.hex && it.status == MemberStatus.ACTIVE }
+            if (!active || target.hex == SELF) throw CoreException.Refused("target is not another active member")
+            moves += agent to target
+            holdMove?.await()
+            moveFailure?.let { throw it }
+            placement = status(target.hex)
+            return 2uL
+        }
+    }
+
+    private companion object {
+        val SELF = "01".repeat(32)
+        val SERVER = "02".repeat(32)
+        val BROWSER = "03".repeat(32)
+
+        fun unused(): CoreNodeHandle = Proxy.newProxyInstance(
+            CoreNodeHandle::class.java.classLoader,
+            arrayOf(CoreNodeHandle::class.java),
+        ) { _, method, _ -> error(method.name) } as CoreNodeHandle
+    }
+}

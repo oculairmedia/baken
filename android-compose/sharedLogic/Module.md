@@ -527,6 +527,8 @@ The node carrier SPI and the one client stack on top of it. A carrier (`NodeCarr
 
 Shared requests, responses and failure details for the admin-only placement, adoption and move methods in `docs/reference/contracts/node/move-check-v1.md`. Treat a future gate or state as unknown. Never derive local execution permission from it.
 
+The execution picker's host binding (`ExecutionPickerSource`, `executionPickerSource`): a host publishes its core node and gets the picker factory of the open agent. The roster is the node's own membership stream, placement is read when a picker starts being observed, after each membership change and once after each move, and Move now is `CoreNodeHandle.moveAgent`; nothing polls and no member is asked. A loopback node offers no move.
+
 # Package com.letta.mobile.data.node.host
 
 Per-OS bindings of a node's ports on JVM hosts: App Server process identity that survives PID reuse, the local tools endpoint's transport, and how `agent_message_send` is sent (a `meridian` subprocess on Linux, in-process on Windows). Hosts pick one set by OS and compose through [NodeHostBindings](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.node.host/-node-host-bindings/index.html), never naming a platform's implementation.
@@ -797,7 +799,7 @@ What the shell's lanes hold, as data: a slot names a view and the object it show
 
 # Package com.letta.mobile.data.shell.layout.edit
 
-How an agent changes the shell layout, as data. `ShellLayoutOp`s (set a lane, add, remove, move, reset) are checked by `ShellLayoutEdits` against `ShellLayoutCatalog`, which lists each lane, the views it may hold with a line on each, and its cap: the page never leaves the main lane, Settings never leaves the side menu, Home never leaves the agent rail, a slot appears once, and an edit with any invalid op applies nothing and reports every problem. `ShellLayoutTool` is the `shell_layout` host tool (get, apply with an optional dry run, undo, reset) with strict JSON input and JSON receipts. It reaches the shell on screen through `ShellLayoutAgentPort`, which a shell attaches its backend's layout store to while it is shown; every change goes through the store's bounded history, so the person can undo it, and is published so the shell can say who made it.
+How an agent changes the shell layout, as data. `ShellLayoutOp`s (set a lane, add, remove, move, reset) are checked by `ShellLayoutEdits` against `ShellLayoutCatalog`, which lists each lane, the views it may hold with a line on each, and its cap: the page never leaves the main lane, Settings never leaves the side menu, Home never leaves the agent rail, a slot appears once, and an edit with any invalid op applies nothing and reports every problem. `ShellLayoutTool` is the `shell_layout` host tool (get, apply with an optional dry run, undo, reset) with strict JSON input and JSON receipts. It reaches the shell on screen through `ShellLayoutAgentPort`, which a shell attaches its backend's layout store to while it is shown; every change goes through the store's bounded history, so the person can undo it, and is published so the shell can say who made it. The person's own show/hide of a side view (shared notes, where an agent runs) is the same checked edit through `SideViewPlacement`.
 
 # Package com.letta.mobile.data.shell.sidemenu
 

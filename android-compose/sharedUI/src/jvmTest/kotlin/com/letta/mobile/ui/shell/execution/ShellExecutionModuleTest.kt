@@ -225,9 +225,9 @@ class ShellExecutionModuleTest {
         assertTrue(!exists(ExecutionPickerTags.MODULE))
     }
 
-    /** The side lane docks beside the page in wide windows and stays out of a phone's drawer. */
+    /** The side lane docks beside the page in wide windows; a phone draws the view over the page, which stays mounted. */
     @Test
-    fun aLayoutPlacesTheModuleBesideThePageInAWideWindowAndAPhoneKeepsThePage() = Widths.forEach { width ->
+    fun aLayoutPlacesTheModuleBesideThePageInAWideWindowAndOverThePageOnAPhone() = Widths.forEach { width ->
         runDesktopComposeUiTest(width = width.value.toInt(), height = WindowHeight.value.toInt()) {
             setContent {
                 Frame(width) {
@@ -238,7 +238,9 @@ class ShellExecutionModuleTest {
             }
             waitForIdle()
             if (width < TouchBelow) {
-                assertTrue(!exists(ExecutionPickerTags.MODULE), "a phone leaves the side lane out at $width")
+                val module = bounds(ExecutionPickerTags.MODULE)
+                assertEquals(width.value, module.width.value, absoluteTolerance = 1f, message = "the view spans a phone at $width")
+                assertTrue(exists(PageTag), "the page stays mounted beneath at $width")
             } else {
                 val page = bounds(PageTag)
                 val module = bounds(ExecutionPickerTags.MODULE)

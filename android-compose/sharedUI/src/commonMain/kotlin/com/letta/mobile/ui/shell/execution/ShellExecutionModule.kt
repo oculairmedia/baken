@@ -5,17 +5,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -26,20 +30,26 @@ import com.letta.mobile.data.node.control.ExecutionBlock
 import com.letta.mobile.data.node.control.ExecutionPicker
 import com.letta.mobile.data.node.control.ExecutionPickerState
 import com.letta.mobile.data.node.control.ExecutionTarget
+import com.letta.mobile.sharedui.resources.Res
+import com.letta.mobile.sharedui.resources.shell_execution_close_view
 import com.letta.mobile.ui.components.foundation.LettaBusyBar
 import com.letta.mobile.ui.components.foundation.LettaInlineNotice
 import com.letta.mobile.ui.components.foundation.LettaNestedCard
 import com.letta.mobile.ui.components.foundation.LettaNotice
 import com.letta.mobile.ui.components.foundation.LettaStatusLabel
+import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.shell.modules.UnavailableModule
+import com.letta.mobile.ui.shell.sidebar.LocalExecutionToggle
 import com.letta.mobile.ui.theme.LettaDimens
 import com.letta.mobile.ui.theme.tokens.LettaPanelTone
 import com.letta.mobile.ui.theme.tokens.LettaStatusTone
+import org.jetbrains.compose.resources.stringResource
 
 /** Test tags of the execution picker module. */
 internal object ExecutionPickerTags {
     const val MODULE = "shell-execution-module"
     const val LOADING = "shell-execution-loading"
+    const val CLOSE = "shell-execution-close"
     const val NOTICE = "shell-execution-notice"
     const val TARGET_PREFIX = "shell-execution-target-"
     const val STATUS_PREFIX = "shell-execution-status-"
@@ -70,15 +80,18 @@ internal fun ShellExecutionModule(modifier: Modifier) {
         return
     }
     val state by picker.state.collectAsState()
-    ExecutionPickerContent(state, picker::choose, modifier)
+    // Over a phone's page the module has no menu beside it, so it carries its own way back.
+    val close = LocalExecutionToggle.current?.takeIf { it.shown }?.toggle
+    ExecutionPickerContent(state, picker::choose, modifier, close)
 }
 
-/** The picker's body for [state]; [onChoose] hands one action on one target to the host. */
+/** The picker's body for [state]; [onChoose] hands one action on one target to the host, [onClose] hides the view. */
 @Composable
 internal fun ExecutionPickerContent(
     state: ExecutionPickerState,
     onChoose: (CoreNodeId, ExecutionAction) -> Unit,
     modifier: Modifier = Modifier,
+    onClose: (() -> Unit)? = null,
 ) {
     Column(
         modifier
@@ -88,9 +101,25 @@ internal fun ExecutionPickerContent(
             .testTag(ExecutionPickerTags.MODULE),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
     ) {
-        Text(ExecutionCopy.TITLE, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Header(onClose)
         Notices(state)
         state.targets.forEach { target -> TargetCard(target, onChoose) }
+    }
+}
+
+@Composable
+private fun Header(onClose: (() -> Unit)?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            ExecutionCopy.TITLE,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        onClose?.let { close ->
+            IconButton(onClick = close, modifier = Modifier.testTag(ExecutionPickerTags.CLOSE)) {
+                Icon(LettaIcons.Close, contentDescription = stringResource(Res.string.shell_execution_close_view))
+            }
+        }
     }
 }
 

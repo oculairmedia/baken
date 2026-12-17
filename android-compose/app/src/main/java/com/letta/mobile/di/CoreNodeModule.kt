@@ -3,6 +3,8 @@ package com.letta.mobile.di
 import android.content.Context
 import ca.oculair.meridian.BuildConfig
 import com.letta.mobile.core.ffi.NodeClass
+import com.letta.mobile.data.node.control.ExecutionPickerSource
+import com.letta.mobile.data.node.control.lazyExecutionPickerSource
 import com.letta.mobile.data.node.core.AndroidCoreNodeDirs
 import com.letta.mobile.data.node.core.BakenCoreNative
 import com.letta.mobile.data.node.core.CoreNodeActivation
@@ -14,6 +16,7 @@ import com.letta.mobile.data.repository.api.ISettingsRepository
 import com.letta.mobile.data.security.KeystoreIrohIdentityStore
 import com.letta.mobile.data.session.ProcessScope
 import com.letta.mobile.data.settings.CoreNodeSettings
+import dagger.Lazy
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -50,6 +53,15 @@ object CoreNodeModule {
         val config = CoreNodeActivationConfig(AndroidCoreNodeDirs.lightNode(context), BakenCoreNative(spec), TAG)
         return CoreNodeActivation(scope, KeystoreIrohIdentityStore.forApp(context), config)
     }
+
+    /**
+     * Where the shell reads where an agent runs: the phone's core node, built only once something first reads it. It
+     * is a loopback light node, so it reads placement but starts no move to another device.
+     */
+    @Provides
+    @Singleton
+    fun provideExecutionPickers(activation: Lazy<CoreNodeActivation>): ExecutionPickerSource =
+        lazyExecutionPickerSource({ activation.get() }, reachesPeers = false)
 
     @Provides
     @Singleton

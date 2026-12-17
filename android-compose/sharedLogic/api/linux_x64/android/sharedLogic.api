@@ -41779,6 +41779,12 @@ public final class com/letta/mobile/data/node/carrier/iroh/IrohNodePeerLinkKt {
 	public static final fun serveIrohNodePeer (Lcomputer/iroh/Connection;Lcom/letta/mobile/data/node/carrier/NodePeerAcceptor;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class com/letta/mobile/data/node/control/CoreExecutionKt {
+	public static final fun executionPickerSource (Lkotlinx/coroutines/flow/Flow;ZLkotlinx/coroutines/flow/Flow;)Lcom/letta/mobile/data/node/control/ExecutionPickerSource;
+	public static synthetic fun executionPickerSource$default (Lkotlinx/coroutines/flow/Flow;ZLkotlinx/coroutines/flow/Flow;ILjava/lang/Object;)Lcom/letta/mobile/data/node/control/ExecutionPickerSource;
+	public static final fun lazyExecutionPickerSource (Lkotlin/jvm/functions/Function0;Z)Lcom/letta/mobile/data/node/control/ExecutionPickerSource;
+}
+
 public final class com/letta/mobile/data/node/control/ExecutionAction : java/lang/Enum {
 	public static final field MOVE_NOW Lcom/letta/mobile/data/node/control/ExecutionAction;
 	public static final field RUN_NEXT_TURN Lcom/letta/mobile/data/node/control/ExecutionAction;
@@ -41831,6 +41837,10 @@ public abstract interface class com/letta/mobile/data/node/control/ExecutionPick
 	public abstract fun runNextTurn-yiRpiEU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public abstract interface class com/letta/mobile/data/node/control/ExecutionPickerFactory {
+	public abstract fun create-gfLNG5k (Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/node/control/ExecutionPicker;
+}
+
 public final class com/letta/mobile/data/node/control/ExecutionPickerInput {
 	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/node/membership/ConstellationRoster;Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/util/Map;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (Ljava/lang/String;Lcom/letta/mobile/data/node/membership/ConstellationRoster;Lcom/letta/mobile/data/node/placement/AgentPlacement;Ljava/util/Map;ZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -41856,6 +41866,11 @@ public final class com/letta/mobile/data/node/control/ExecutionPickerInput {
 public final class com/letta/mobile/data/node/control/ExecutionPickerInputKt {
 	public static final fun toState (Lcom/letta/mobile/data/node/control/ExecutionPickerInput;Lcom/letta/mobile/data/node/control/ExecutionBlock;)Lcom/letta/mobile/data/node/control/ExecutionPickerState;
 	public static synthetic fun toState$default (Lcom/letta/mobile/data/node/control/ExecutionPickerInput;Lcom/letta/mobile/data/node/control/ExecutionBlock;ILjava/lang/Object;)Lcom/letta/mobile/data/node/control/ExecutionPickerState;
+}
+
+public final class com/letta/mobile/data/node/control/ExecutionPickerSource {
+	public fun <init> (Lkotlinx/coroutines/flow/Flow;)V
+	public final fun getFactories ()Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class com/letta/mobile/data/node/control/ExecutionPickerState {
@@ -59931,12 +59946,13 @@ public final class com/letta/mobile/data/shell/layout/ShellViews {
 	public final fun getTASKS-p0dNODo ()Ljava/lang/String;
 }
 
-public final class com/letta/mobile/data/shell/layout/edit/SharedNotesPlacement {
+public final class com/letta/mobile/data/shell/layout/edit/ExecutionPlacement : com/letta/mobile/data/shell/layout/edit/SideViewPlacement {
+	public static final field INSTANCE Lcom/letta/mobile/data/shell/layout/edit/ExecutionPlacement;
+}
+
+public final class com/letta/mobile/data/shell/layout/edit/SharedNotesPlacement : com/letta/mobile/data/shell/layout/edit/SideViewPlacement {
 	public static final field INSTANCE Lcom/letta/mobile/data/shell/layout/edit/SharedNotesPlacement;
 	public final fun getSLOT ()Lcom/letta/mobile/data/shell/layout/ModuleSlot;
-	public final fun overCompactPage (Lcom/letta/mobile/data/shell/layout/ShellLayoutConfig;)Z
-	public final fun shown (Lcom/letta/mobile/data/shell/layout/ShellLayoutConfig;)Z
-	public final fun toggled (Lcom/letta/mobile/data/shell/layout/ShellLayoutConfig;)Lcom/letta/mobile/data/shell/layout/edit/ShellLayoutEditResult;
 }
 
 public final class com/letta/mobile/data/shell/layout/edit/ShellLayoutAction : java/lang/Enum {
@@ -60326,6 +60342,18 @@ public final class com/letta/mobile/data/shell/layout/edit/ShellLayoutViewSpec {
 	public final fun getView-p0dNODo ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public class com/letta/mobile/data/shell/layout/edit/SideViewPlacement {
+	public fun <init> (Lcom/letta/mobile/data/shell/layout/ModuleSlot;)V
+	public final fun getSlot ()Lcom/letta/mobile/data/shell/layout/ModuleSlot;
+	public final fun overCompactPage (Lcom/letta/mobile/data/shell/layout/ShellLayoutConfig;)Z
+	public final fun shown (Lcom/letta/mobile/data/shell/layout/ShellLayoutConfig;)Z
+	public final fun toggled (Lcom/letta/mobile/data/shell/layout/ShellLayoutConfig;)Lcom/letta/mobile/data/shell/layout/edit/ShellLayoutEditResult;
+}
+
+public final class com/letta/mobile/data/shell/layout/edit/SideViewPlacementKt {
+	public static final fun overCompactPageView (Lcom/letta/mobile/data/shell/layout/ShellLayoutConfig;)Lcom/letta/mobile/data/shell/layout/ModuleSlot;
 }
 
 public final class com/letta/mobile/data/shell/sidemenu/PanelViews {

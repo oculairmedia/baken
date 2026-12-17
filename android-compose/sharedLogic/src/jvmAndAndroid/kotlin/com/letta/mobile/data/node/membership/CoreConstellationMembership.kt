@@ -37,10 +37,7 @@ class CoreConstellationMembership(
     private val keys: IrohSecretKeyStore,
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) : ConstellationMembership {
-    override val roster: Flow<ConstellationRoster> = flow {
-        val self = CoreNodeId(node.address().nodeId)
-        emitAll(combine(node.membershipViews(), node.presenceViews()) { view, peers -> view.toRoster(self, peers) })
-    }
+    override val roster: Flow<ConstellationRoster> = node.rosterViews()
 
     override suspend fun invite(): Result<ConstellationInvite> = attempt {
         val address = node.address()
@@ -109,6 +106,12 @@ class CoreConstellationMembership(
         val NODE_ID = Regex("[0-9a-fA-F]{64}")
         const val ADDRESS_PREFIX = "baken-peer:"
     }
+}
+
+/** The roster this node's core holds now with each member's presence, then one per change of either view. */
+internal fun CoreNodeHandle.rosterViews(): Flow<ConstellationRoster> = flow {
+    val self = CoreNodeId(address().nodeId)
+    emitAll(combine(membershipViews(), presenceViews()) { view, peers -> view.toRoster(self, peers) })
 }
 
 /** The core's view as the join flow's roster, with [self] as this node and each member's presence from [peers]. */
