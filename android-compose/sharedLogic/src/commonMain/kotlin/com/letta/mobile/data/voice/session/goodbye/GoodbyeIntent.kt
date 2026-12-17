@@ -53,27 +53,26 @@ object GoodbyeIntent {
     fun isGoodbye(text: String, names: Set<String> = DEFAULT_NAMES): Boolean {
         val words = words(text)
         if (words.isEmpty() || words.size > MAX_WORDS) return false
-        var strongSeen = false
-        var weakSeen = false
-        var thanksSeen = false
+        val kinds = kindsOf(words, names) ?: return false
+        return Kind.STRONG in kinds || (Kind.WEAK in kinds && Kind.THANKS in kinds)
+    }
+
+    /**
+     * The kinds of phrase [words] is made of, longest phrase first at each position, with [names] allowed between them; null
+     * as soon as a word is neither part of a known phrase nor a name.
+     */
+    private fun kindsOf(words: List<String>, names: Set<String>): Set<Kind>? {
+        val kinds = mutableSetOf<Kind>()
         var at = 0
         while (at < words.size) {
             val hit = all.firstOrNull { (_, phrase) -> matches(words, at, phrase) }
-            if (hit != null) {
-                when (hit.first) {
-                    Kind.STRONG -> strongSeen = true
-                    Kind.WEAK -> weakSeen = true
-                    Kind.THANKS -> thanksSeen = true
-                    Kind.FILLER -> Unit
-                }
-                at += hit.second.size
-            } else if (words[at] in names) {
-                at++
-            } else {
-                return false
+            at += when {
+                hit != null -> hit.second.size.also { kinds += hit.first }
+                words[at] in names -> 1
+                else -> return null
             }
         }
-        return strongSeen || (weakSeen && thanksSeen)
+        return kinds
     }
 
     /** [isGoodbye] for a transcript value. */

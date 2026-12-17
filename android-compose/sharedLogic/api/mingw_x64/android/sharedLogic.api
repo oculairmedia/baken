@@ -85198,6 +85198,16 @@ public abstract interface class com/letta/mobile/data/voice/session/choice/WakeW
 	public abstract fun prepare (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class com/letta/mobile/data/voice/session/goodbye/GoodbyeIntent {
+	public static final field INSTANCE Lcom/letta/mobile/data/voice/session/goodbye/GoodbyeIntent;
+	public static final field MAX_WORDS I
+	public final fun getDEFAULT_NAMES ()Ljava/util/Set;
+	public final fun isGoodbye (Ljava/lang/String;Ljava/util/Set;)Z
+	public static synthetic fun isGoodbye$default (Lcom/letta/mobile/data/voice/session/goodbye/GoodbyeIntent;Ljava/lang/String;Ljava/util/Set;ILjava/lang/Object;)Z
+	public final fun isGoodbye-iyX4eW4 (Ljava/lang/String;Ljava/util/Set;)Z
+	public static synthetic fun isGoodbye-iyX4eW4$default (Lcom/letta/mobile/data/voice/session/goodbye/GoodbyeIntent;Ljava/lang/String;Ljava/util/Set;ILjava/lang/Object;)Z
+}
+
 public final class com/letta/mobile/data/voice/session/migration/VoiceSetupMigration {
 	public fun <init> (Lcom/letta/mobile/data/voice/session/VoiceSetupStore;Lcom/letta/mobile/data/voice/host/client/SharedVoiceSetup;)V
 	public final fun getHasKey ()Z

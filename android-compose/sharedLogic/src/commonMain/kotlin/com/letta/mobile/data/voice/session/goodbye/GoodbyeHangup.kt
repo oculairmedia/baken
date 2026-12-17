@@ -35,6 +35,9 @@ internal class GoodbyeHangup(
 
     private enum class Stage { NONE, ANSWERING, GRACE }
 
+    // A dropped Spoke or Loop state could hang up on a person still talking, so nothing is ever dropped. The producers are
+    // one call's ear events and loop states, read on the same scope, so the backlog stays small.
+    // overflow: losing an input could end a call the person is still in; one call's events, drained continuously.
     private val inputs = Channel<Input>(Channel.UNLIMITED)
     private var stage = Stage.NONE
     private var answerSeen = false
@@ -92,13 +95,16 @@ internal class GoodbyeHangup(
     private fun loopMoved(state: VoiceLoopState, scope: CoroutineScope) {
         when (stage) {
             Stage.NONE -> Unit
-            Stage.ANSWERING -> {
-                if (state.phase == VoicePhase.FAILED) return cancel()
-                if (state.busy()) answerSeen = true
-                if (answerSeen && state.atRest()) startGrace(scope)
-            }
+            Stage.ANSWERING -> answering(state, scope)
             Stage.GRACE -> if (state.userSpeaking || state.busy()) cancel()
         }
+    }
+
+    /** The farewell is being answered: the grace starts once that answer has been seen and the loop is at rest again. */
+    private fun answering(state: VoiceLoopState, scope: CoroutineScope) {
+        if (state.phase == VoicePhase.FAILED) return cancel()
+        if (state.busy()) answerSeen = true
+        if (answerSeen && state.atRest()) startGrace(scope)
     }
 
     /** An answer is awaited, pending or playing. */
