@@ -4,6 +4,7 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.membership.ConstellationMember
 import com.letta.mobile.data.node.membership.ConstellationRoster
+import com.letta.mobile.data.node.membership.MemberPresence
 import com.letta.mobile.data.node.membership.MemberState
 import com.letta.mobile.data.node.placement.AgentPlacement
 
@@ -13,7 +14,7 @@ import com.letta.mobile.data.node.placement.AgentPlacement
  * @property roster the roster the core node holds; null until it is read.
  * @property placement where the agent lives by the core's log; null when the core keeps none.
  * @property probes the teleport probe answer of each member as the holder saw it; a member missing here has no
- *   confirmed authenticated session, so it reads as not reachable.
+ *   confirmed authenticated session, so it reads as not reachable unless the roster says the core is in contact with it now.
  * @property canMove whether the host bound a way to start a move from this device.
  * @property canRunNextTurn whether the host bound a way to run one turn on a node that does not hold the agent.
  *   No such seam exists yet (see [ExecutionBlock.TURN_ROUTING_MISSING]), so hosts pass false.
@@ -96,7 +97,13 @@ private class Evaluation(private val input: ExecutionPickerInput, private val ro
         MemberState.ACTIVE -> ExecutionBlock.OFFLINE.takeIf { !self && !reachable(member) }
     }
 
-    private fun reachable(member: ConstellationMember): Boolean = input.probes[member.id]?.reachable == true
+    /**
+     * Reachable when the core is in contact with the member now ([MemberPresence.Online]) or a probe confirmed an
+     * authenticated session. A member last seen earlier, or with no presence yet ([MemberPresence.Unknown], which is
+     * no evidence of being offline), is reachable only by the probe.
+     */
+    private fun reachable(member: ConstellationMember): Boolean =
+        member.presence == MemberPresence.Online || input.probes[member.id]?.reachable == true
 
     private fun inFlight(): ExecutionBlock? = ExecutionBlock.MOVING.takeIf { moving }
 
