@@ -16,7 +16,7 @@ import websockets
 from . import PLUGIN_NAME, PLUGIN_VERSION
 from .audio import AudioError, OggOpusToPcm16, Pcm48ToOggOpus
 from .config import Config
-from .delegate import normalize_delegate
+from .delegate import Delegation, normalize_delegate
 from .goodbye import is_goodbye
 from . import followup
 from .context import NEUTRAL_PERSONA, ContextTooLarge, InvalidContext, TokenCounter, prior_turns, render
@@ -1060,9 +1060,19 @@ class Session:
             r.closed = r.muted = True
             await self._write(self._done_event(r, status, stopped))
         if status == "completed":
-            if r.after_answer and self.unvoiced is not None and said_answer(r.text, self.unvoiced):
-                self.unvoiced = None
-            self._farewell_done(r)
+            self._reply_completed(r)
+
+    def _reply_completed(self, r: Reply) -> None:
+        """A reply the model finished: it may have voiced the owed answer, and it may be a goodbye's farewell."""
+        if self._reply_voiced_answer(r):
+            self.unvoiced = None
+        self._farewell_done(r)
+
+    def _reply_voiced_answer(self, r: Reply) -> bool:
+        """``r`` started after the owed answer reached the model and says it."""
+        if not r.after_answer or self.unvoiced is None:
+            return False
+        return said_answer(r.text, self.unvoiced)
 
     def _done_event(self, r: Reply, status: str, stopped: bool) -> dict:
         done: dict[str, Any] = {"type": "reply.done", "response_id": r.response_id, "item_id": r.item_id,
@@ -1129,13 +1139,8 @@ class Session:
         if f.get("name") != "delegate" or "tools" not in self.extensions:
             return
         d = normalize_delegate(f)
-        if d.kind in ("cancel", "interrupt") and (self._lookup_running() or self.unvoiced is not None):
-            # The model reads a patience remark ("I'll be patient", "take your time") as a cancel. There is no cancel in v1 and the
-            # user asked for none, so `result failed` would be a lie it then voices ("I stopped before I could check"): a lookup
-            # still running is reported as running; an answer already handed over but not yet spoken is handed over again.
-            log.info("delegate %s while a lookup is %s", d.kind, "running" if self._lookup_running() else "unvoiced")
-            self.stats["interrupt_cancel_kinds"] += 1
-            await self._tool_note_for_frame(f, LOOKUP_RUNNING if self._lookup_running() else answer_unvoiced(self.unvoiced or ""))
+        if self._cancel_while_owed(d):
+            await self._answer_cancel_while_owed(f, d)
             return
         if not d.runnable:
             # `interrupt` and `cancel` have no v1 counterpart (contract section 10 gaps); an unknown kind or an empty request is not runnable either.
@@ -1152,6 +1157,21 @@ class Session:
         self.tool_calls[call_id] = f["frame"] if isinstance(f.get("frame"), int) else None
         await self.emit({"type": "tool.call", "call_id": call_id, "name": DELEGATION_TOOL,
                          "arguments": {"request": text[:8192]}})
+
+    async def _answer_cancel_while_owed(self, f: dict, d: Delegation) -> None:
+        """The model reads a patience remark ("I'll be patient", "take your time") as a cancel. There is no cancel in v1 and the
+        user asked for none, so `result failed` would be a lie it then voices ("I stopped before I could check"): a lookup still
+        running is reported as running; an answer already handed over but not yet spoken is handed over again."""
+        running = self._lookup_running()
+        log.info("delegate %s while a lookup is %s", d.kind, "running" if running else "unvoiced")
+        self.stats["interrupt_cancel_kinds"] += 1
+        await self._tool_note_for_frame(f, LOOKUP_RUNNING if running else answer_unvoiced(self.unvoiced or ""))
+
+    def _cancel_while_owed(self, d: Delegation) -> bool:
+        """``d`` is a cancel/interrupt call made while a lookup runs or its answer is still owed to the user."""
+        if d.kind not in ("cancel", "interrupt"):
+            return False
+        return self._lookup_running() or self.unvoiced is not None
 
     def _lookup_running(self) -> bool:
         """A delegation is in flight: a model call without its result or error yet, or a host lookup that visibly started and has
