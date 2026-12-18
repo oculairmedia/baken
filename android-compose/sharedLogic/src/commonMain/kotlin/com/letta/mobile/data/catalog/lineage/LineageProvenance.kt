@@ -65,4 +65,5 @@ data class DivergenceBranch(val continuedId: String, val branchId: String, val d
 
 /** Every divergence among these parents (by conversation id, as [ConversationParent]s), ordered by branch. */
 fun Map<String, ConversationParent>.divergenceBranches(): List<DivergenceBranch> =
-    mapNotNull { (id, parent) -> parent.divergence?.let { DivergenceBranch(parent.conversationId, id, it) } }.sortedBy(DivergenceBranch::branchId)
+    mapNotNull { (id, parent) -> parent.divergence?.let { DivergenceBranch(parent.conversationId, id, it) } }
+        .sortedBy(DivergenceBranch::branchId)

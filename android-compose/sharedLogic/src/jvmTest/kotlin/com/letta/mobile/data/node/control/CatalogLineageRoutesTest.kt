@@ -84,7 +84,8 @@ class CatalogLineageRoutesTest {
         val view = contract(divergence.getValue("view").jsonPrimitive.content)
         core.view = Json.parseToJsonElement(view).jsonObject.getValue("expectedView").toString()
         core.members = divergence.getValue("members").jsonArray.map { it.jsonObject }.map { member ->
-            Member(member.getValue("node_id").jsonPrimitive.content, MemberStatus.ACTIVE, null, member.getValue("name").jsonPrimitive.content, emptyList())
+            val name = member.getValue("name").jsonPrimitive.content
+            Member(member.getValue("node_id").jsonPrimitive.content, MemberStatus.ACTIVE, null, name, emptyList())
         }
 
         val reply = call(CatalogLineageWire.GET, buildJsonObject { put("agent_id", "agent-a") })

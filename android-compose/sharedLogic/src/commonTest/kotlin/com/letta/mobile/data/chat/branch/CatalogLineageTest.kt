@@ -133,7 +133,8 @@ class CatalogLineageTest {
     @Test
     fun aDivergenceSaysWhichNodeWroteItAndWhenInOneQuietLine() {
         val zone = TimeZone.UTC
-        val named = LineageDivergence("local-conv-d", "aa11bb22cc33", "Laptop", "ff", Instant.parse("2026-12-18T20:07:00Z").toEpochMilliseconds())
+        val at = Instant.parse("2026-12-18T20:07:00Z").toEpochMilliseconds()
+        val named = LineageDivergence("local-conv-d", "aa11bb22cc33", "Laptop", "ff", at)
         assertEquals("Diverged on Laptop at 8:07 PM", LineageProvenance.line(named, Instant.parse("2026-12-18T22:00:00Z"), zone))
         assertEquals("Diverged on Laptop at Dec 18, 8:07 PM", LineageProvenance.line(named, Instant.parse("2026-12-20T09:00:00Z"), zone))
         val unnamed = named.copy(strandedHolderName = null)

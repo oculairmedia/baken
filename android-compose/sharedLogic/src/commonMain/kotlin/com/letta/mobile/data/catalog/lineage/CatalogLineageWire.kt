@@ -154,7 +154,8 @@ fun lineageEdgesOfAgentView(viewJson: String, nodeNames: Map<String, String> = e
         val fields = node as? JsonObject ?: return@mapNotNull null
         val parent = (fields["parentId"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
         val kind = fields["kind"]?.jsonPrimitive?.contentOrNull ?: LineageKind.Unknown.wire
-        val divergence = (fields["detail"] as? JsonObject)?.takeIf { kind == LineageKind.Divergence.wire }?.let { divergenceOf(id, it, nodeNames) }
+        val detail = (fields["detail"] as? JsonObject)?.takeIf { kind == LineageKind.Divergence.wire }
+        val divergence = detail?.let { divergenceOf(id, it, nodeNames) }
         LineageEdge(id, parent, kind, divergence)
     }.sortedBy(LineageEdge::conversationId)
 }
