@@ -136,7 +136,10 @@ Behaviour notes
 * **Delegation**: `delegate` `tool_call` kind `task` -> `tool.call delegate_to_chat {request}`; `tool.progress` ->
   `input.text role tool "progress\\n..."`, `tool.result` -> `"result done\\n..."`, `tool.error` -> `"result failed"`, each with
   `tool_call_frame` so AmphionLive can drop a result the user has moved past. `interrupt`/`cancel` kinds have no v1
-  counterpart: the model is told `result failed` and nothing is emitted.
+  counterpart and nothing is emitted: the model is told `result failed`, except while a lookup is running (a model call or a
+  started host lookup without its result) or its answer was handed over and no reply that says it has been spoken yet. Then the
+  user's "I'll be patient" was read as a cancel, so it is told `progress ... still running` (or is handed the answer again) rather
+  than a failure it would voice as "I stopped before I could check" (letta-mobile-ji6kd, call-baf87801).
 * **Host-originated delegation** (manifest `tools.host_delegation: true`, contract section 7): the host may delegate a user line
   itself (its decision model judged the line to need the agent and the model did not call `delegate`). Its `tool.result` carries a
   `host_` call id and `in_reply_to` (the user item); it reaches AmphionLive as `input.text role tool "result done\n..."` with no
