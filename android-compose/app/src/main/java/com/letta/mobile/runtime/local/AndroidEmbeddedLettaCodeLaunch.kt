@@ -91,6 +91,7 @@ private fun PreparedLettaCodeProject.embeddedRuntimeEnvironment(
         put("LETTA_ANDROID_NETWORK_BRIDGE_URL", networkBridge.baseUrl)
         put("LETTA_ANDROID_NETWORK_BRIDGE_TOKEN", networkBridge.token)
         put("NODE_OPTIONS", heap.flags.joinToString(" "))
+        putAll(compatTraceEnvironment(storageDirectory.parentFile))
     }
 }
 

@@ -8,17 +8,22 @@ import androidx.test.platform.app.InstrumentationRegistry
 import ca.oculair.meridian.BuildConfig
 import com.letta.mobile.appserver.AppServerSmokeSpec
 import com.letta.mobile.appserver.runAppServerSmokeTurn
+import com.letta.mobile.data.model.AssistantMessage
+import com.letta.mobile.data.model.LettaMessage
 import com.letta.mobile.data.model.MessageContentPart
+import com.letta.mobile.data.model.UserMessage
 import com.letta.mobile.data.runtime.host.LocalAppServerLease
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerDiscovery
 import com.letta.mobile.data.transport.appserver.DefaultAppServerClient
+import com.letta.mobile.data.transport.appserver.AppServerProtocol
 import com.letta.mobile.data.transport.appserver.KtorAppServerWebSocketTransport
 import com.letta.mobile.data.transport.appserver.LettaCodeContract
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.websocket.WebSockets
+import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +31,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -59,6 +65,13 @@ import org.junit.Test
  * letta-mobile-by4vm.121.12: letta-code prepares every image in a child node it starts with
  * `process.execPath`, the app process here; the image turn fails ("Image worker exited from signal
  * SIGABRT") unless child-node.cjs relaunches it on the packaged node CLI.
+ * letta-mobile-by4vm.110.7.3: after the tool turn the test reads the conversation back through the same
+ * lease (`conversation_messages_list`) and asserts that the user message and the assistant reply were
+ * persisted, then asserts that the prepared project's `local-backend/conversations/<id>/messages.jsonl`
+ * on disk holds both (the file is the App Server's own transcript; the check greps it, so it does not
+ * depend on the row format). Against the in-process fake model the reply is [FakeOpenAiServer.REPLY];
+ * against a real endpoint the reply is whatever the model said, so only its presence is asserted. Like
+ * the rest of this class it runs by hand on a device (see the adb command above), never in CI.
  * letta-mobile-by4vm.121.2: every `device-smoke-*` agent (this run's and any a crashed run left)
  * is deleted through `agent_delete` before the lease closes, and the test fails if one remains:
  * they would otherwise be listed as the user's agents.
@@ -89,7 +102,7 @@ class LocalAppServerDeviceSmokeTest {
             assertTrue(lease.serverUrl, lease.serverUrl.matches(Regex("""ws://127\.0\.0\.1:\d+""")))
 
             deletingSmokeAgentsAfter(http, lease) {
-                runToolTurn(http, lease, modelHandle, fake)
+                runToolTurn(http, lease, ToolTurn(modelHandle, fake, project.storageDirectory))
                 assertTrue("the host is still serving", host.health.value.active)
             }
             lease.close()
@@ -116,14 +129,15 @@ class LocalAppServerDeviceSmokeTest {
         scope = scope,
     )
 
-    private suspend fun runToolTurn(
-        http: HttpClient,
-        lease: LocalAppServerLease,
-        modelHandle: String,
-        fake: FakeOpenAiServer?,
-    ) {
+    /** The model, the fake model server (null for a real endpoint) and the runtime's storage directory of one tool turn. */
+    private class ToolTurn(val modelHandle: String, val fake: FakeOpenAiServer?, val storageDirectory: File)
+
+    private suspend fun runToolTurn(http: HttpClient, lease: LocalAppServerLease, turn: ToolTurn) {
+        val fake = turn.fake
         assertServesThisContract(http, lease)
-        val (agentId, conversationId) = createAgentAndConversation(http, lease, modelHandle)
+        val (agentId, conversationId) = createAgentAndConversation(http, lease, turn.modelHandle)
+        val toolTurnMessage = "Run `${FakeOpenAiServer.TOOL_COMMAND}` with your shell tool and tell me what it printed. " +
+            "(transcript-marker ${UUID.randomUUID()})"
         val lines = mutableListOf<String>()
         runAppServerSmokeTurn(
             // CIO: the smoke sets a WebSocket maxFrameSize, which Ktor's OkHttp engine refuses.
@@ -134,7 +148,7 @@ class LocalAppServerDeviceSmokeTest {
                 token = lease.bearerToken,
                 agentId = agentId,
                 conversationId = conversationId,
-                message = "Run `${FakeOpenAiServer.TOOL_COMMAND}` with your shell tool and tell me what it printed.",
+                message = toolTurnMessage,
                 timeoutMs = TURN_TIMEOUT_MS,
             ),
             newToken = { UUID.randomUUID().toString() },
@@ -147,7 +161,68 @@ class LocalAppServerDeviceSmokeTest {
             assertTrue("tool return: $lines", lines.any { it.startsWith("[tool-return]") })
             assertTrue("the shell tool must succeed: $lines", lines.none { it.startsWith("[tool-return] Failed") })
         }
+        val check = TranscriptCheck(agentId, conversationId, toolTurnMessage, fake != null, turn.storageDirectory)
+        assertTranscriptPersisted(http, lease, check)
         assertImageTurnCompletes(lease, agentId, conversationId)
+    }
+
+    /** What the persisted transcript of one turn must show (letta-mobile-by4vm.110.7.3). */
+    private class TranscriptCheck(
+        val agentId: String,
+        val conversationId: String,
+        val userText: String,
+        val replyIsKnown: Boolean,
+        val storageDirectory: File,
+    )
+
+    /**
+     * The turn's user message and assistant reply were persisted: first as the conversation reads back through
+     * [lease] (the path the app uses), then as bytes under the prepared project's storage directory.
+     */
+    private suspend fun assertTranscriptPersisted(http: HttpClient, lease: LocalAppServerLease, check: TranscriptCheck) {
+        val rows = readConversation(http, lease, check.agentId, check.conversationId)
+        val users = rows.filterIsInstance<UserMessage>().map { it.content }
+        val replies = rows.filterIsInstance<AssistantMessage>().map { it.content }.filter { it.isNotBlank() }
+        assertTrue("the user message is not in the conversation read back: $users", users.any { check.userText in it })
+        assertTrue("no assistant reply in the conversation read back: ${rows.map { it.messageType }}", replies.isNotEmpty())
+        if (check.replyIsKnown) {
+            assertTrue("reply ${FakeOpenAiServer.REPLY} not in $replies", replies.any { FakeOpenAiServer.REPLY in it })
+        }
+        val transcripts = File(check.storageDirectory, "conversations").walkTopDown()
+            .filter { it.isFile && it.name == TRANSCRIPT_FILE && it.length() > 0 }
+            .toList()
+        log("transcripts on disk: ${transcripts.map { it.relativeTo(check.storageDirectory).path }}")
+        assertTrue("no $TRANSCRIPT_FILE under ${check.storageDirectory}/conversations", transcripts.isNotEmpty())
+        val onDisk = transcripts.joinToString("\n") { it.readText() }
+        assertTrue("the user message was not written to disk", MARKER_PATTERN.find(check.userText)!!.value in onDisk)
+        if (check.replyIsKnown) assertTrue("the reply was not written to disk", FakeOpenAiServer.REPLY in onDisk)
+    }
+
+    private suspend fun readConversation(
+        http: HttpClient,
+        lease: LocalAppServerLease,
+        agentId: String,
+        conversationId: String,
+    ): List<LettaMessage> = coroutineScope {
+        val transport = KtorAppServerWebSocketTransport(http, lease.serverUrl, this, lease.bearerToken)
+        try {
+            val client = DefaultAppServerClient(transport, requestTimeoutMs = SETUP_TIMEOUT_MS)
+            val page = client.conversationMessagesList(
+                AppServerCommand.ConversationMessagesList(
+                    requestId = "device-messages-${UUID.randomUUID()}",
+                    conversationId = conversationId,
+                    query = buildJsonObject {
+                        put("agent_id", agentId)
+                        put("limit", MESSAGE_LIST_LIMIT)
+                        put("order", "asc")
+                    },
+                ),
+            )
+            assertTrue("conversation_messages_list: ${page.error}", page.success)
+            AppServerProtocol.json.decodeFromJsonElement(ListSerializer(LettaMessage.serializer()), requireNotNull(page.messages))
+        } finally {
+            transport.close()
+        }
     }
 
     private suspend fun assertImageTurnCompletes(lease: LocalAppServerLease, agentId: String, conversationId: String) {
@@ -280,6 +355,9 @@ class LocalAppServerDeviceSmokeTest {
         const val SMOKE_AGENT_PREFIX = "device-smoke-"
         const val SMOKE_API_KEY = "lm-studio"
         const val AGENT_LIST_LIMIT = 1_000
+        const val MESSAGE_LIST_LIMIT = 100
+        const val TRANSCRIPT_FILE = "messages.jsonl"
+        val MARKER_PATTERN = Regex("""transcript-marker [0-9a-f-]{36}""")
 
         /** A 4x4 PNG, sent the way the app sends a photo. */
         const val SMOKE_PNG_BASE64 =

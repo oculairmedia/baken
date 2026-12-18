@@ -58,6 +58,7 @@ internal fun androidSettingsPage(
         onImportModel = { importModel.launch(arrayOf("application/octet-stream", "*/*")) },
         onSaveModel = { viewModel.saveConfig(onSuccess = { snackbar.dispatch(CONFIG_SAVED) }, onError = snackbar::dispatch) },
         onCopyRuntimeLog = { snackbar.dispatch(copyRuntimeLifecycleLog(context)) },
+        onStopRuntime = viewModel::stopLocalRuntime,
     )
     val services = SettingsPageServices(
         backend = BackendSettingsActions(

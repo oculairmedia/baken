@@ -631,6 +631,13 @@ class ConfigViewModel @Inject constructor(
         }
     }
 
+    /**
+     * letta-mobile-by4vm.110.7.1: ends the on-device runtime, for the debug Developer action only. Nothing else on
+     * Android can end node, so this is how the W7 "forceRestart -> gaveUp" item runs: the single-launch host gives up
+     * with RESTART_THE_APP and Settings shows it.
+     */
+    fun stopLocalRuntime() = localAppServerHost.stopByUser()
+
     fun saveConfig(
         onSuccess: () -> Unit,
         onError: ((String) -> Unit)? = null,
