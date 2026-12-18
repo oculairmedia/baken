@@ -298,6 +298,7 @@ private fun ShellAgentOverflowMenu(frame: ShellPanelFrame) {
     val actions = frame.actions
     var menuOpen by remember { mutableStateOf(false) }
     val sharedNotes = sharedNotesMenuItem()
+    val execution = executionMenuItem()
     Box {
         LettaIconButton(
             icon = LettaButtonIcon(
@@ -319,6 +320,7 @@ private fun ShellAgentOverflowMenu(frame: ShellPanelFrame) {
                 LettaMenuItem(label = "Archived chats") { frame.onOpenDialog(ShellPanelDialog.Archived) },
                 state.chatOptions?.let { LettaMenuItem(label = "Chat options") { frame.onOpenDialog(ShellPanelDialog.ChatOptions) } },
                 sharedNotes,
+                execution,
                 LettaMenuItem(label = "Settings", onClick = actions.onOpenSettings),
             ),
         )

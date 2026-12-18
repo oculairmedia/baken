@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
 
     private val settingsRepository get() = deps.settingsRepository
     private val crashReporter get() = deps.crashReporter
-
+    private val rootModifier get() = debugRootPointerObserver().then(rootDebugSemantics())
     private val launchTarget = mutableStateOf<AppLaunchTarget?>(null)
 
     init {
@@ -111,6 +111,7 @@ class MainActivity : ComponentActivity() {
                 com.letta.mobile.ui.chat.voice.LocalMicrophoneDecorator provides ScriptedMicrophoneHook.decorator,
                 LocalShellTaskRegistry provides deps.subagentRepository,
                 com.letta.mobile.ui.shell.workspace.LocalSharedNotebooks provides deps.sharedNotebooks,
+                com.letta.mobile.ui.shell.execution.LocalExecutionPickers provides deps.executionPickers,
             ) {
                 LettaTheme(
                     appTheme = appThemeState.value,
@@ -122,7 +123,6 @@ class MainActivity : ComponentActivity() {
                         settings = deps.secureSettingsStore,
                         runs = deps.conversationRunRegistry,
                     ) {
-                        val rootModifier = debugRootPointerObserver().then(rootDebugSemantics())
                         Surface(modifier = rootModifier, color = MaterialTheme.colorScheme.background) {
                             OverlayHostRoot(overlays) {
                                 MascotTransportLayer {

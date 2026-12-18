@@ -4,6 +4,7 @@ import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.membership.ConstellationMember
 import com.letta.mobile.data.node.membership.ConstellationRoster
+import com.letta.mobile.data.node.membership.MemberPresence
 import com.letta.mobile.data.node.membership.MemberState
 import com.letta.mobile.data.node.placement.AgentPlacement
 import kotlin.test.Test
@@ -12,6 +13,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class ExecutionPickerStateTest {
     private val agent = AgentId("agent-1")
@@ -48,6 +50,42 @@ class ExecutionPickerStateTest {
     ) = ExecutionPickerInput(agent, roster.copy(members = members), placement, probes, canMove, canRunNextTurn)
 
     private fun ExecutionPickerState.of(node: CoreNodeId) = checkNotNull(target(node)) { "$node is not listed" }
+
+    private fun withPresence(node: CoreNodeId, presence: MemberPresence) =
+        everyone.map { if (it.id == node) it.copy(presence = presence) else it }
+
+    @Test
+    fun aMemberTheCoreIsInContactWithNowIsReachableWithoutAProbeButCannotBeMovedToUnconfirmed() {
+        val state = input(probes = emptyMap(), members = withPresence(server, MemberPresence.Online)).toState()
+        assertNull(state.of(server).unavailable, "presence says the core is in contact with it")
+        val move = state.of(server).action(ExecutionAction.MOVE_NOW)
+        assertEquals(ExecutionBlock.MOVE_UNSUPPORTED, move.blockedBy, "no probe confirmed a takeover")
+        assertEquals(ExecutionBlock.OFFLINE, state.of(laptop).unavailable, "no presence and no probe")
+    }
+
+    @Test
+    fun noPresenceIsNotEvidenceOfOfflineAndALastSeenMemberNeedsAProbe() {
+        val unknown = input(members = withPresence(server, MemberPresence.Unknown)).toState()
+        assertNull(unknown.of(server).unavailable, "the probe still confirms it")
+        val seen = MemberPresence.LastSeen(Instant.fromEpochMilliseconds(1))
+        val earlier = input(probes = emptyMap(), members = withPresence(server, seen)).toState()
+        assertEquals(ExecutionBlock.OFFLINE, earlier.of(server).unavailable)
+        assertNull(input(members = withPresence(server, seen)).toState().of(server).unavailable, "an authenticated probe session wins")
+    }
+
+    @Test
+    fun anUnknownPlacementIsNotNoHolderShowsNoExecutorAndOffersNoMove() {
+        val state = input(placement = held(phone), canMove = true).copy(placementUnknown = true).toState()
+        assertTrue(state.placementUnknown)
+        assertTrue(state.targets.none { it.isCurrentExecutor }, "the stale holder is not shown")
+        listOf(phone, laptop, server).forEach { node ->
+            assertEquals(ExecutionBlock.PLACEMENT_UNKNOWN, state.of(node).action(ExecutionAction.MOVE_NOW).blockedBy, "$node")
+        }
+        val none = input(placement = null).toState()
+        val noHolder = none.of(server).action(ExecutionAction.MOVE_NOW).blockedBy
+        assertEquals(ExecutionBlock.NO_HOLDER, noHolder, "no placement is still no holder")
+        assertFalse(none.placementUnknown)
+    }
 
     @Test
     fun theRosterIsNotReadYetSoThePickerLoadsWithNoTargets() {

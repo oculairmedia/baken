@@ -35,6 +35,7 @@ import com.letta.mobile.data.node.control.ExecutionBlock
 import com.letta.mobile.data.node.control.ExecutionPicker
 import com.letta.mobile.data.node.control.ExecutionPickerActions
 import com.letta.mobile.data.node.control.ExecutionPickerInput
+import com.letta.mobile.data.node.control.toState
 import com.letta.mobile.data.node.control.ExecutionProbe
 import com.letta.mobile.data.shell.layout.ModuleSlot
 import com.letta.mobile.data.shell.layout.ShellLanes
@@ -220,14 +221,32 @@ class ShellExecutionModuleTest {
     }
 
     @Test
+    fun anUnknownPlacementSaysSoAndTheRetryAsksTheHostAgain() {
+        var retries = 0
+        val unknown = input().copy(placementUnknown = true)
+        runDesktopComposeUiTest(width = 700, height = WindowHeight.value.toInt()) {
+            setContent {
+                Frame(700.dp) {
+                    val state = unknown.toState()
+                    ExecutionPickerContent(state, ExecutionPickerControls(choose = { _, _ -> }, retry = { retries++ }))
+                }
+            }
+            waitForIdle()
+            onNodeWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).performClick()
+            assertEquals(1, retries)
+            onNodeWithTag(ExecutionPickerTags.action(Server, ExecutionAction.MOVE_NOW)).assertIsNotEnabled()
+        }
+    }
+
+    @Test
     fun aHostWithoutAPickerShowsTheModuleAsUnavailable() = module(1200.dp, picker = null) {
         onNodeWithTag(ShellModuleTags.UNAVAILABLE).assertExists()
         assertTrue(!exists(ExecutionPickerTags.MODULE))
     }
 
-    /** The side lane docks beside the page in wide windows and stays out of a phone's drawer. */
+    /** The side lane docks beside the page in wide windows; a phone draws the view over the page, which stays mounted. */
     @Test
-    fun aLayoutPlacesTheModuleBesideThePageInAWideWindowAndAPhoneKeepsThePage() = Widths.forEach { width ->
+    fun aLayoutPlacesTheModuleBesideThePageInAWideWindowAndOverThePageOnAPhone() = Widths.forEach { width ->
         runDesktopComposeUiTest(width = width.value.toInt(), height = WindowHeight.value.toInt()) {
             setContent {
                 Frame(width) {
@@ -238,7 +257,9 @@ class ShellExecutionModuleTest {
             }
             waitForIdle()
             if (width < TouchBelow) {
-                assertTrue(!exists(ExecutionPickerTags.MODULE), "a phone leaves the side lane out at $width")
+                val module = bounds(ExecutionPickerTags.MODULE)
+                assertEquals(width.value, module.width.value, absoluteTolerance = 1f, message = "the view spans a phone at $width")
+                assertTrue(exists(PageTag), "the page stays mounted beneath at $width")
             } else {
                 val page = bounds(PageTag)
                 val module = bounds(ExecutionPickerTags.MODULE)

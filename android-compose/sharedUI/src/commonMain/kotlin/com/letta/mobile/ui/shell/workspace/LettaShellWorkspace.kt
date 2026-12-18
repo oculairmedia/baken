@@ -65,6 +65,7 @@ import com.letta.mobile.ui.host.rememberOverlayHost
 import com.letta.mobile.ui.mascot.DriveMascotStage
 import com.letta.mobile.ui.mascot.MascotTransportLayer
 import com.letta.mobile.ui.shell.LocalShellFloatingChromeInset
+import com.letta.mobile.ui.shell.execution.ProvideShellExecution
 import com.letta.mobile.ui.shell.ShellNavDrawerSheet
 import com.letta.mobile.ui.shell.rail.LocalRailLane
 import com.letta.mobile.ui.shell.rail.ShellLibraryRail
@@ -163,16 +164,20 @@ private fun WorkspaceSurface(
                                 LocalShellSharedNotes provides sharedNotes,
                                 LocalBrowserLayout provides state.layout.lanesStore,
                                 LocalPlacementTabs provides placementTabs.takeUnless { fit.compact },
-                                LocalSharedNotesToggle provides rememberSharedNotesToggle(sharedNotes, state.layout.lanesStore),
+                                LocalSharedNotesToggle provides
+                                    rememberSharedNotesToggle(sharedNotes, state.layout.lanesStore, fit.compact),
                             ) {
                                 ProvideCanvasDocumentViewerRegistry(viewers) {
-                                    ProvideObjectVerbs(host.objectPins, shellObjectVerbFeedback()) {
-                                        val rail = rememberPinnedRailState(state.navigation.rail, host.objectPins)
-                                        val pinnedState = state.copy(navigation = state.navigation.copy(rail = rail))
-                                        ProvideShowOnCanvas(host.actions.panel) {
-                                            WorkspaceColumn(WorkspaceFrame(pinnedState, host, host.drawer, fit))
+                                    val openAgent = state.navigation.panel.agent.agentId?.let(::AgentId)
+                                    ProvideShellExecution(openAgent, state.layout.lanesStore, fit.compact) {
+                                        ProvideObjectVerbs(host.objectPins, shellObjectVerbFeedback()) {
+                                            val rail = rememberPinnedRailState(state.navigation.rail, host.objectPins)
+                                            val pinnedState = state.copy(navigation = state.navigation.copy(rail = rail))
+                                            ProvideShowOnCanvas(host.actions.panel) {
+                                                WorkspaceColumn(WorkspaceFrame(pinnedState, host, host.drawer, fit))
+                                            }
+                                            host.slots.overlays()
                                         }
-                                        host.slots.overlays()
                                     }
                                 }
                             }

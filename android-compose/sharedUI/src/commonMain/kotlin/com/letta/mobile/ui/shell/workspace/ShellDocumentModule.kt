@@ -36,11 +36,7 @@ import com.letta.mobile.data.canvas.workspace.SharedNoteBrowser
 import com.letta.mobile.data.canvas.workspace.SharedNoteBrowserState
 import com.letta.mobile.data.canvas.workspace.SharedNoteListing
 import com.letta.mobile.data.canvas.workspace.SharedNotebooks
-import com.letta.mobile.data.shell.layout.ShellLanes
 import com.letta.mobile.data.shell.layout.ShellLayoutConfigStore
-import com.letta.mobile.data.shell.layout.edit.ShellLayoutCatalog
-import com.letta.mobile.data.shell.layout.edit.ShellLayoutEditResult
-import com.letta.mobile.data.shell.layout.edit.ShellLayoutEditRule
 import com.letta.mobile.data.shell.layout.edit.SharedNotesPlacement
 import com.letta.mobile.sharedui.resources.Res
 import com.letta.mobile.sharedui.resources.shared_notes_back_to_list
@@ -67,12 +63,14 @@ import com.letta.mobile.ui.components.isPointerHost
 import com.letta.mobile.ui.components.row.LettaListRow
 import com.letta.mobile.ui.components.row.LettaListRowSpec
 import com.letta.mobile.ui.document.workspace.DocumentWorkspace
-import com.letta.mobile.ui.host.LocalOverlayHost
-import com.letta.mobile.ui.host.Overlay
 import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.shell.sidebar.LocalSharedNotesToggle
 import com.letta.mobile.ui.shell.sidebar.SharedNotesToggle
 import com.letta.mobile.ui.shell.modules.UnavailableModule
+import com.letta.mobile.ui.shell.sideview.SideViewRefusal
+import com.letta.mobile.ui.shell.sideview.rememberSideViewRefusalNotice
+import com.letta.mobile.ui.shell.sideview.rememberSideViewToggle
+import com.letta.mobile.ui.shell.sideview.sideLaneSlots
 import com.letta.mobile.ui.components.foundation.LettaBusyBar
 import com.letta.mobile.ui.theme.LettaDimens
 import kotlinx.coroutines.CoroutineScope
@@ -118,50 +116,17 @@ fun ProvideShellSharedNotes(notebooks: SharedNotebooks?, content: @Composable ()
  * toggle the layout rules refuse tells the person why, in the window's notice line.
  */
 @Composable
-internal fun rememberSharedNotesToggle(browser: SharedNoteBrowser?, store: ShellLayoutConfigStore?): SharedNotesToggle? {
-    val layout = store?.config?.collectAsState()?.value
+internal fun rememberSharedNotesToggle(browser: SharedNoteBrowser?, store: ShellLayoutConfigStore?, compact: Boolean): SharedNotesToggle? {
     val tell = rememberSharedNotesRefusalNotice()
-    return remember(browser, store, layout, tell) {
-        val shown = layout?.let(SharedNotesPlacement::shown) == true
-        if (browser == null || store == null) null else SharedNotesToggle(shown) { toggleSharedNotes(store)?.let(tell) }
-    }
-}
-
-/** Why the person's shared-notes toggle left the layout as it was. */
-internal enum class SharedNotesRefusal {
-    /** The side lane already holds as many views as it may; the person must close one first. */
-    SIDE_LANE_FULL,
-
-    /** Any other refusal, or the layout changed under the toggle. */
-    NOT_APPLIED,
-}
-
-/** Shows or hides the shared-notes view in [store]'s layout; why not when the edit is refused or stale, else null. */
-internal fun toggleSharedNotes(store: ShellLayoutConfigStore): SharedNotesRefusal? {
-    val before = store.config.value
-    return when (val result = SharedNotesPlacement.toggled(before)) {
-        is ShellLayoutEditResult.Applied -> SharedNotesRefusal.NOT_APPLIED.takeIf { store.commit(result.after, expected = before) == null }
-        is ShellLayoutEditResult.Rejected -> refusal(result)
-    }
-}
-
-private fun refusal(rejected: ShellLayoutEditResult.Rejected): SharedNotesRefusal {
-    val full = rejected.errors.any { it.rule == ShellLayoutEditRule.LANE_FULL }
-    return if (full) SharedNotesRefusal.SIDE_LANE_FULL else SharedNotesRefusal.NOT_APPLIED
+    val toggle = rememberSideViewToggle(store, SharedNotesPlacement, compact, tell)
+    return remember(browser, toggle) { if (browser == null || toggle == null) null else SharedNotesToggle(toggle.shown, toggle.toggle) }
 }
 
 /** Tells the person, in the window's notice line, why the toggle did nothing and how to make room. */
 @Composable
-private fun rememberSharedNotesRefusalNotice(): (SharedNotesRefusal) -> Unit {
-    val overlays = LocalOverlayHost.current
-    val full = stringResource(Res.string.shared_notes_side_lane_full, ShellLayoutCatalog.lane(ShellLanes.SIDE)?.maxSlots ?: 0)
-    val notApplied = stringResource(Res.string.shared_notes_not_shown)
-    return remember(overlays, full, notApplied) {
-        { refusal ->
-            val message = if (refusal == SharedNotesRefusal.SIDE_LANE_FULL) full else notApplied
-            overlays?.show(Overlay.Snackbar(message, key = SHARED_NOTES_REFUSAL_KEY))
-        }
-    }
+private fun rememberSharedNotesRefusalNotice(): (SideViewRefusal) -> Unit {
+    val full = stringResource(Res.string.shared_notes_side_lane_full, sideLaneSlots())
+    return rememberSideViewRefusalNotice(full, stringResource(Res.string.shared_notes_not_shown), SHARED_NOTES_REFUSAL_KEY)
 }
 
 private const val SHARED_NOTES_REFUSAL_KEY = "shared-notes-refused"

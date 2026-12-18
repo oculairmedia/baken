@@ -8620,6 +8620,10 @@ public final class com/letta/mobile/ui/shell/conversations/TimelineConversationP
 	public final fun getPinsLoaded ()Z
 }
 
+public final class com/letta/mobile/ui/shell/execution/ShellExecutionBindingKt {
+	public static final fun getLocalExecutionPickers ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
 public final class com/letta/mobile/ui/shell/execution/ShellExecutionModuleKt {
 	public static final fun getLocalShellExecution ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
@@ -11509,6 +11513,17 @@ public final class com/letta/mobile/ui/shell/sidebar/ShellSidebarMapping {
 	public final fun cleanPreview (Ljava/lang/String;)Ljava/lang/String;
 	public final fun conversationRows (Ljava/util/List;Lcom/letta/mobile/ui/shell/sidebar/ShellConversationMarks;Lkotlin/jvm/functions/Function1;)Ljava/util/List;
 	public final fun panelState (Lcom/letta/mobile/ui/shell/sidebar/ShellSidebarInput;Lkotlin/time/Instant;)Lcom/letta/mobile/ui/shell/sidebar/ShellAgentPanelState;
+}
+
+public final class com/letta/mobile/ui/shell/sidebar/SideViewToggle {
+	public static final field $stable I
+	public fun <init> (ZLkotlin/jvm/functions/Function0;)V
+	public final fun getShown ()Z
+	public final fun getToggle ()Lkotlin/jvm/functions/Function0;
+}
+
+public final class com/letta/mobile/ui/shell/sidebar/SideViewToggleKt {
+	public static final fun getLocalExecutionToggle ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
 public final class com/letta/mobile/ui/shell/workspace/LettaShellWorkspaceHost {

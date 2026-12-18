@@ -28,6 +28,7 @@ import com.letta.mobile.data.memory.graph.MemoryGraphTunings
 import com.letta.mobile.data.node.core.CoreIdentityProcess
 import com.letta.mobile.data.node.core.DesktopPlatformSignals
 import com.letta.mobile.data.node.core.withCoreIdentity
+import com.letta.mobile.data.node.control.executionPickers
 import com.letta.mobile.data.node.membership.memberSections
 import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
 import com.letta.mobile.desktop.security.DesktopIrohIdentity
@@ -59,7 +60,6 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.time.Duration.Companion.seconds
 import com.letta.mobile.ui.theme.tokens.desktop.DesktopWindowTokens
-
 /** Scale shared UI for desktop. The letta.desktop.density property accepts values from 0.5 to 1.0. */
 private val DESKTOP_DENSITY_SCALE: Float =
     System.getProperty("letta.desktop.density")?.toFloatOrNull()?.takeIf { it in 0.5f..1.0f } ?: 0.8f
@@ -202,6 +202,7 @@ private fun DesktopWindowContent(
             LocalDensity provides rememberDesktopDensity(),
             LocalDesktopCoreIdentity provides coreIdentity,
             LocalShellMembers provides members?.collectAsState(initial = null)?.value,
+            com.letta.mobile.ui.shell.execution.LocalExecutionPickers provides remember(coreIdentity) { coreIdentity?.executionPickers() },
             LocalMemoryGraphTunings provides graphTunings,
             LocalWindowExceptionHandlerFactory provides CrashReportingExceptionHandlerFactory,
             LocalMermaidDiagramRenderer provides DesktopMermaidDiagramRenderer,
