@@ -69,12 +69,16 @@ class CoreIdentityProcess internal constructor(
         if (networked) gate.runningNode = { node.value }
     }
 
-    /** The cron fence is announced before the App Server can fire an occurrence (runtime-host-v1 RH-3b.1). */
-    private val cronFence: AutoCloseable?
-
     init {
         runtime.bindPlacement(placementGate)
-        cronFence = runCatching { runtime.serveCronFence(processScope, ProcessHandle.current().pid()) }
+    }
+
+    /**
+     * The cron fence (runtime-host-v1 RH-3b.1), served only once the node is asked to run: building this process
+     * opens no socket and writes nothing. Until the node runs, its gate admits, as an ungoverned backend does.
+     */
+    private val cronFence = lazy {
+        runCatching { runtime.serveCronFence(processScope, ProcessHandle.current().pid()) }
             .onFailure { System.err.println("[$TAG] cron fence unavailable (${it.javaClass.simpleName})") }
             .getOrNull()
     }
@@ -83,11 +87,14 @@ class CoreIdentityProcess internal constructor(
     val diagnostics: Flow<CoreDiagnosticsSource?> = activation.diagnostics
 
     /** Starts after the desktop prewarm without waiting for disk or native code on the UI thread. */
-    fun start() = activation.start()
+    fun start() {
+        cronFence.value
+        activation.start()
+    }
 
     /** Withdraws the binding and finishes native shutdown before process exit. */
     suspend fun shutdown() {
-        cronFence?.close()
+        if (cronFence.isInitialized()) cronFence.value?.close()
         activation.shutdown()
     }
 

@@ -5,9 +5,11 @@ import com.letta.mobile.data.node.placement.AgentPlacementGate
 import com.letta.mobile.data.node.placement.InputAdmission
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Why the cron fence skips an occurrence (runtime-host-v1 RH-3b.2), with its wire value. */
 enum class CronSkipReason(val wire: String) {
@@ -130,8 +132,9 @@ class CronPlacementFence(
         running.values.removeAll { it.session != next }
     }
 
+    /** The gate read, bounded so a slow core never stalls the scheduler past its own 2 s wait; late reads as none. */
     private suspend fun read(agent: AgentId): InputAdmission? = try {
-        gate?.admission(agent)
+        withTimeoutOrNull(GATE_READ_TIMEOUT) { gate?.admission(agent) }
     } catch (e: CancellationException) {
         throw e
     } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
@@ -142,5 +145,8 @@ class CronPlacementFence(
     private companion object {
         /** RH-3b.4: an occurrence never settled stops counting after this long. */
         val DEFAULT_TTL = 30.minutes
+
+        /** Shorter than the scheduler's 2 s wait for an answer, so it gets a real one. */
+        val GATE_READ_TIMEOUT = 1500.milliseconds
     }
 }
