@@ -344,6 +344,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [health.check: Controller Status v1](reference/contracts/health.check/status-v1.md)
 
+### reference/contracts/held-agents
+
+- [Held agents v1: which agents each member holds, from the catalog \(core-node, core-ffi\)](reference/contracts/held-agents/held-agents-v1.md)
+
 ### reference/contracts/lease.list
 
 - [lease.list v1](reference/contracts/lease.list/wrapper-records-v1.md)

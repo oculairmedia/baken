@@ -458,6 +458,35 @@ pub(crate) fn presence_view(view: &core_node::presence::PresenceView) -> Vec<Pee
     view.iter().map(PeerPresence::from).collect()
 }
 
+/// One agent the catalog directory lists, and the member that holds it (held-agents-v1 HA-9).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct CatalogHolding {
+    /// The agent.
+    pub agent_id: String,
+    /// The directory's name for it, or its id when blank.
+    pub name: String,
+    /// The claimant of its effective epoch, hex; none while nothing verified names one.
+    pub holder_node_id: Option<String>,
+    /// That epoch's number.
+    pub epoch_n: Option<u64>,
+}
+
+impl From<&core_node::Holding> for CatalogHolding {
+    fn from(holding: &core_node::Holding) -> Self {
+        Self {
+            agent_id: holding.agent_id.as_str().to_owned(),
+            name: holding.name.clone(),
+            holder_node_id: holding.holder.map(|node| node.to_hex()),
+            epoch_n: holding.epoch_n,
+        }
+    }
+}
+
+/// The held-agents view as it crosses the boundary, ordered by agent id (HA-1).
+pub(crate) fn held_view(view: &[core_node::Holding]) -> Vec<CatalogHolding> {
+    view.iter().map(CatalogHolding::from).collect()
+}
+
 /// Where an agent lives, from this node's copy of its log, and this node's input gate for it.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct PlacementStatus {

@@ -3,8 +3,10 @@ package com.letta.mobile.data.node.core
 import com.letta.mobile.core.ffi.CatalogDocument
 import com.letta.mobile.core.ffi.CatalogEvent
 import com.letta.mobile.core.ffi.CatalogEventListener
+import com.letta.mobile.core.ffi.CatalogHolding
 import com.letta.mobile.core.ffi.CoreBinding
 import com.letta.mobile.core.ffi.CoreNode
+import com.letta.mobile.core.ffi.HeldAgentsListener
 import com.letta.mobile.core.ffi.MembershipListener
 import com.letta.mobile.core.ffi.MembershipView
 import com.letta.mobile.core.ffi.NodeEvent
@@ -152,6 +154,16 @@ private class UniffiMembershipControl(
             object : PresenceListener {
                 override fun onPresence(peers: List<PeerPresence>) {
                     channel.trySend(peers)
+                }
+            },
+        )
+    }.conflate()
+
+    override fun heldAgentViews(): Flow<List<CatalogHolding>> = coreStream<List<CatalogHolding>>(blocking) { channel ->
+        node.subscribeHeldAgents(
+            object : HeldAgentsListener {
+                override fun onHeldAgents(holdings: List<CatalogHolding>) {
+                    channel.trySend(holdings)
                 }
             },
         )

@@ -7,12 +7,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import com.letta.mobile.data.settings.SettingsSectionModel
+import com.letta.mobile.ui.settings.LocalSettingsChipOpener
 import com.letta.mobile.ui.settings.SettingsModelSection
 import com.letta.mobile.ui.shell.modules.UnavailableModule
 import com.letta.mobile.ui.theme.LettaDimens
@@ -31,11 +33,12 @@ val LocalShellMembers = staticCompositionLocalOf<StateFlow<SettingsSectionModel>
 
 /**
  * The constellation's devices as a shell module, at whatever size its place gives it: the host's
- * [LocalShellMembers] section, scrolling inside the module. A host without one shows the shell's
- * unavailable module.
+ * [LocalShellMembers] section, scrolling inside the module. Each device's held agents are chips that
+ * [onOpenAgent] opens by agent id (held-agents-v1 HA-12); Settings draws the same chips plain. A host
+ * without a section shows the shell's unavailable module.
  */
 @Composable
-internal fun ShellMembersModule(modifier: Modifier) {
+internal fun ShellMembersModule(modifier: Modifier, onOpenAgent: (String) -> Unit = {}) {
     val members = LocalShellMembers.current
     if (members == null) {
         UnavailableModule(modifier)
@@ -49,6 +52,8 @@ internal fun ShellMembersModule(modifier: Modifier) {
             .padding(LettaDimens.Space.lg)
             .testTag(SHELL_MEMBERS_MODULE_TAG),
     ) {
-        SettingsModelSection(model)
+        CompositionLocalProvider(LocalSettingsChipOpener provides onOpenAgent) {
+            SettingsModelSection(model)
+        }
     }
 }

@@ -4,6 +4,7 @@ import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.membership.MemberCopy as Copy
 import com.letta.mobile.data.node.membership.MemberRowKeys as Keys
 import com.letta.mobile.data.settings.SettingsAction
+import com.letta.mobile.data.settings.SettingsChip
 import com.letta.mobile.data.settings.SettingsConfirmText
 import com.letta.mobile.data.settings.SettingsContribution
 import com.letta.mobile.data.settings.SettingsDrafts
@@ -83,7 +84,8 @@ class ConstellationMembersSection(
             tone = if (member.state == MemberState.ACTIVE) SettingsTone.Normal else SettingsTone.Warning,
             supporting = describe(member, now()),
         )
-        if (!roster.canRevoke(member)) return listOf(info)
+        val held = heldRow(member)
+        if (!roster.canRevoke(member)) return listOfNotNull(info, held)
         val revoke = SettingsRow.Link(
             key = Keys.REVOKE + member.id.hex,
             title = Copy.revoke(labelOf(member)),
@@ -93,7 +95,7 @@ class ConstellationMembersSection(
             confirm = SettingsConfirmText(Copy.revokeTitle(labelOf(member)), Copy.REVOKE_MESSAGE, Copy.REVOKE_CONFIRM),
             onClick = { revoke(member) },
         )
-        return listOf(info, revoke)
+        return listOfNotNull(info, held, revoke)
     }
 
     private fun inviteRows(state: JoinFlowState): List<SettingsRow> {
@@ -207,6 +209,21 @@ private fun qrOf(text: String): SettingsRow.Qr? = try {
     SettingsRow.Qr(Keys.INVITE_QR, modules.size, Copy.INVITE_QR, modules::isDark)
 } catch (expected: QrContentTooLongException) {
     null
+}
+
+/**
+ * The agents [member] holds as a chips row (held-agents-v1 HA-12): how many, then their names, the
+ * first [HELD_AGENTS_SHOWN] shown and the rest folded; each chip targets its agent's id. Null when it
+ * holds none.
+ */
+internal fun heldRow(member: ConstellationMember): SettingsRow.Chips? {
+    if (member.held.isEmpty()) return null
+    return SettingsRow.Chips(
+        key = Keys.HELD + member.id.hex,
+        title = Copy.holds(member.held.size),
+        chips = member.held.map { SettingsChip(Keys.HELD_AGENT + member.id.hex + "-" + it.id, it.name, target = it.id) },
+        visible = HELD_AGENTS_SHOWN,
+    )
 }
 
 private fun describe(member: ConstellationMember, now: Instant): String = when (member.state) {

@@ -8,6 +8,12 @@ object MemberRowKeys {
     const val STATUS = "members-status"
     const val MEMBER = "member-"
     const val REVOKE = "member-revoke-"
+
+    /** A member's held-agents row: this prefix and the member's id. */
+    const val HELD = "member-held-"
+
+    /** One held agent's chip: this prefix, the member's id, a dash and the agent's id. */
+    const val HELD_AGENT = "member-held-agent-"
     const val INVITE = "members-invite"
     const val INVITE_ADDRESS = "members-invite-address"
     const val INVITE_QR = "members-invite-qr"
@@ -57,4 +63,5 @@ internal object MemberCopy {
     fun admitted(label: String) = "Admitted $label"
     fun revoked(label: String) = "Revoked $label"
     fun lastSeen(age: String) = "Last seen $age ago"
+    fun holds(count: Int) = if (count == 1) "Holds 1 agent" else "Holds $count agents"
 }

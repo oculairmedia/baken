@@ -5,9 +5,10 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 /**
- * One node the membership view names, with the capabilities it holds while active and whether this
+ * One node the membership view names, with the capabilities it holds while active, whether this
  * node is in contact with it now ([presence], presence-v1; [MemberPresence.Unknown] when the core
- * has nothing to say).
+ * has nothing to say) and the agents it holds by the catalog's placement copies ([held],
+ * held-agents-v1, ordered by name).
  */
 data class ConstellationMember(
     val id: CoreNodeId,
@@ -15,6 +16,7 @@ data class ConstellationMember(
     val state: MemberState,
     val capabilities: Set<String>,
     val presence: MemberPresence = MemberPresence.Unknown,
+    val held: List<HeldAgent> = emptyList(),
 ) {
     /** Whether the member is active and may issue every membership op. */
     val isAdmin: Boolean get() = state == MemberState.ACTIVE && ADMIN_FULL in capabilities

@@ -34,9 +34,11 @@ use core_store::{DocId, LogId, PayloadState, Store, StoredEntry, Txn};
 use crate::node::{Inner, Node, NodeError};
 
 mod divergence;
+mod held;
 mod lineage;
 mod shell;
 
+pub use held::{HeldView, Holding};
 pub use shell::{ShellRequest, ShellWrite};
 
 const MAX_COPY_DELAY: Duration = Duration::from_secs(5);

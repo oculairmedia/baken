@@ -135,6 +135,21 @@ sealed interface SettingsRow {
         val onClick: () -> Unit,
     ) : SettingsRow
 
+    /**
+     * A labelled set of [chips] (the agents a device holds): the first [visible] show, the rest fold
+     * behind a "+N more" chip that shows them. A chip with a target opens it where the host gives
+     * the section an opener; elsewhere chips are plain.
+     */
+    data class Chips(
+        override val key: String,
+        val title: String,
+        val chips: List<SettingsChip>,
+        val visible: Int = chips.size,
+    ) : SettingsRow {
+        /** How many chips fold behind the "+N more" chip. */
+        val folded: Int get() = (chips.size - visible).coerceAtLeast(0)
+    }
+
     /** A line of explanation or status. */
     data class Note(override val key: String, val status: SettingsStatus) : SettingsRow
 
@@ -156,6 +171,9 @@ sealed interface SettingsRow {
         val isDark: (row: Int, col: Int) -> Boolean,
     ) : SettingsRow
 }
+
+/** One chip of a [SettingsRow.Chips] row: its words and what it opens ([target], an id the host's opener reads), if anything. */
+data class SettingsChip(val key: String, val label: String, val target: String? = null)
 
 /** What a destructive row asks before it acts: the consequence, and whether it can be undone. */
 data class SettingsConfirmText(val title: String, val message: String, val confirmLabel: String)

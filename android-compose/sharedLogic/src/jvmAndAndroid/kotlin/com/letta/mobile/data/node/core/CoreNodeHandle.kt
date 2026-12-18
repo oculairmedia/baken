@@ -2,6 +2,7 @@ package com.letta.mobile.data.node.core
 
 import com.letta.mobile.core.ffi.CatalogDocument
 import com.letta.mobile.core.ffi.CatalogEvent
+import com.letta.mobile.core.ffi.CatalogHolding
 import com.letta.mobile.core.ffi.CoreBinding
 import com.letta.mobile.core.ffi.FailoverSetting
 import com.letta.mobile.core.ffi.MembershipView
@@ -102,6 +103,15 @@ interface CoreNodeMembershipControl {
      * owner cancels the collectors when it stops the node.
      */
     fun presenceViews(): Flow<List<PeerPresence>>
+
+    /**
+     * Every agent the catalog directory lists and the member that holds it, from this node's replica
+     * (held-agents-v1): the core's first read, then the latest view after a listed catalog document,
+     * the membership or the presence view changes. One subscription whatever the directory's size;
+     * the core reads on change, never on a timer here. Conflated and with the same lifetime as
+     * [presenceViews].
+     */
+    fun heldAgentViews(): Flow<List<CatalogHolding>>
 }
 
 /** The agent side of a [CoreNodeHandle]: where an agent lives, creating one, moving one. */

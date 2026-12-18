@@ -1,0 +1,279 @@
+{
+  "contract": "held-agents/held-agents-v1.md",
+  "version": 1,
+  "notes": "Node ids are the aliases' lowercase hex. holdings (core-node, HA-2..HA-4): copy is the best placement copy among the agent's listed documents as the reader sees it (holder/epoch_n are its plain fields, verified whether its signature verified, effective the epoch the reader computed: max(verified copies, local log), null when nothing verified), local is this node's own copy of the agent's log (null when it has none); expect is the row. roster (Kotlin, HA-11, HA-12): members are the membership view's node ids in order, holdings the core's view; expect maps each member to the agent ids it holds in display order (agents), its held-agents row's title (null: the member shows no row), the names shown before the fold (shown) and how many fold behind the +N more chip (more). move: the same roster before and after one agent's holder changes.",
+  "ids": {
+    "A": "0101010101010101010101010101010101010101010101010101010101010101",
+    "B": "0202020202020202020202020202020202020202020202020202020202020202",
+    "C": "0303030303030303030303030303030303030303030303030303030303030303",
+    "FF": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  "holdings": [
+    {
+      "name": "a verified copy names its claimant",
+      "agent_id": "agent-1",
+      "directory_name": "Ada",
+      "copy": {
+        "holder": "A",
+        "epoch_n": 1,
+        "verified": true,
+        "effective": {
+          "n": 1,
+          "claimant": "A"
+        }
+      },
+      "local": null,
+      "expect": {
+        "name": "Ada",
+        "holder": "A",
+        "epoch_n": 1
+      }
+    },
+    {
+      "name": "a local log ahead of the copy wins",
+      "agent_id": "agent-2",
+      "directory_name": "Bea",
+      "copy": {
+        "holder": "A",
+        "epoch_n": 1,
+        "verified": true,
+        "effective": {
+          "n": 2,
+          "claimant": "B"
+        }
+      },
+      "local": {
+        "n": 2,
+        "claimant": "B"
+      },
+      "expect": {
+        "name": "Bea",
+        "holder": "B",
+        "epoch_n": 2
+      }
+    },
+    {
+      "name": "an unverified copy alone names no holder",
+      "agent_id": "agent-3",
+      "directory_name": "Cy",
+      "copy": {
+        "holder": "C",
+        "epoch_n": 4,
+        "verified": false,
+        "effective": null
+      },
+      "local": null,
+      "expect": {
+        "name": "Cy",
+        "holder": null,
+        "epoch_n": null
+      }
+    },
+    {
+      "name": "no copy here: this node's log names the holder",
+      "agent_id": "agent-4",
+      "directory_name": "Dee",
+      "copy": null,
+      "local": {
+        "n": 3,
+        "claimant": "C"
+      },
+      "expect": {
+        "name": "Dee",
+        "holder": "C",
+        "epoch_n": 3
+      }
+    },
+    {
+      "name": "no copy and no log: no holder",
+      "agent_id": "agent-5",
+      "directory_name": "Eve",
+      "copy": null,
+      "local": null,
+      "expect": {
+        "name": "Eve",
+        "holder": null,
+        "epoch_n": null
+      }
+    },
+    {
+      "name": "a blank directory name reads as the agent id",
+      "agent_id": "agent-6",
+      "directory_name": "  ",
+      "copy": {
+        "holder": "A",
+        "epoch_n": 1,
+        "verified": true,
+        "effective": {
+          "n": 1,
+          "claimant": "A"
+        }
+      },
+      "local": null,
+      "expect": {
+        "name": "agent-6",
+        "holder": "A",
+        "epoch_n": 1
+      }
+    }
+  ],
+  "roster": [
+    {
+      "name": "each member lists the agents it holds, by name then id; past three, the rest overflow",
+      "members": [
+        "A",
+        "B",
+        "C"
+      ],
+      "holdings": [
+        {
+          "agent_id": "agent-z",
+          "name": "Zed",
+          "holder": "A",
+          "epoch_n": 1
+        },
+        {
+          "agent_id": "agent-b",
+          "name": "Bo",
+          "holder": "A",
+          "epoch_n": 2
+        },
+        {
+          "agent_id": "agent-a2",
+          "name": "Al",
+          "holder": "A",
+          "epoch_n": 1
+        },
+        {
+          "agent_id": "agent-a1",
+          "name": "Al",
+          "holder": "A",
+          "epoch_n": 1
+        },
+        {
+          "agent_id": "agent-m",
+          "name": "Mo",
+          "holder": "A",
+          "epoch_n": 1
+        },
+        {
+          "agent_id": "agent-n",
+          "name": "Nia",
+          "holder": "B",
+          "epoch_n": 3
+        },
+        {
+          "agent_id": "agent-lost",
+          "name": "Lost",
+          "holder": null,
+          "epoch_n": null
+        },
+        {
+          "agent_id": "agent-gone",
+          "name": "Gone",
+          "holder": "FF",
+          "epoch_n": 1
+        }
+      ],
+      "expect": {
+        "A": {
+          "agents": [
+            "agent-a1",
+            "agent-a2",
+            "agent-b",
+            "agent-m",
+            "agent-z"
+          ],
+          "title": "Holds 5 agents",
+          "shown": [
+            "Al",
+            "Al",
+            "Bo"
+          ],
+          "more": 2
+        },
+        "B": {
+          "agents": [
+            "agent-n"
+          ],
+          "title": "Holds 1 agent",
+          "shown": [
+            "Nia"
+          ],
+          "more": 0
+        },
+        "C": {
+          "agents": [],
+          "title": null,
+          "shown": [],
+          "more": 0
+        }
+      }
+    }
+  ],
+  "move": {
+    "name": "two nodes: moving one agent from A to B moves its row",
+    "members": [
+      "A",
+      "B"
+    ],
+    "before": [
+      {
+        "agent_id": "agent-1",
+        "name": "Ada",
+        "holder": "A",
+        "epoch_n": 1
+      },
+      {
+        "agent_id": "agent-2",
+        "name": "Bea",
+        "holder": "A",
+        "epoch_n": 1
+      },
+      {
+        "agent_id": "agent-3",
+        "name": "Cy",
+        "holder": "B",
+        "epoch_n": 1
+      }
+    ],
+    "after": [
+      {
+        "agent_id": "agent-1",
+        "name": "Ada",
+        "holder": "A",
+        "epoch_n": 1
+      },
+      {
+        "agent_id": "agent-2",
+        "name": "Bea",
+        "holder": "B",
+        "epoch_n": 2
+      },
+      {
+        "agent_id": "agent-3",
+        "name": "Cy",
+        "holder": "B",
+        "epoch_n": 1
+      }
+    ],
+    "expect_before": {
+      "A": [
+        "agent-1",
+        "agent-2"
+      ],
+      "B": [
+        "agent-3"
+      ]
+    },
+    "expect_after": {
+      "A": [
+        "agent-1"
+      ],
+      "B": [
+        "agent-2",
+        "agent-3"
+      ]
+    }
+  }
+}

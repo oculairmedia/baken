@@ -7837,6 +7837,11 @@ public final class com/letta/mobile/ui/settings/SavedBackendsTags {
 	public static final field SAVED Ljava/lang/String;
 }
 
+public final class com/letta/mobile/ui/settings/SettingsChipsRowKt {
+	public static final field SETTINGS_CHIPS_MORE_SUFFIX Ljava/lang/String;
+	public static final fun getLocalSettingsChipOpener ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
 public final class com/letta/mobile/ui/settings/SettingsConnectionContext {
 	public static final field $stable I
 	public fun <init> (Lcom/letta/mobile/data/model/LettaConfig;Ljava/util/List;)V
