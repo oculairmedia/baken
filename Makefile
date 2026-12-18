@@ -28,7 +28,7 @@ help:
 	@echo "  verify-unit-tests   Run debug unit tests."
 	@echo "  verify-device-ready Bootstrap a fresh device to an authenticated conversation."
 	@echo "                      Required: DEVICE=<serial> APK=<path> BASE_URL=<url> API_KEY=<token> AGENT=<id> CONV=<id>"
-	@echo "  seed-iroh-address-book  Populate ~/.letta/iroh/ (identities dir + kv + seed-done"
+	@echo "  seed-iroh-address-book  Populate ~/.baken/iroh/ (identities dir + kv + seed-done"
 	@echo "                          marker) from matrix_letta.identities + the checked-in"
 	@echo "                          manifest. Default is --dry-run for release checklists."
 	@echo "                          Set SEED_ADDRESS_BOOK_DRY_RUN=0 to perform a real seed."
@@ -75,15 +75,15 @@ verify-device-ready:
 		--agent "$(AGENT)" \
 		--conv "$(CONV)"
 
-# letta-mobile-bn008.7 — populate ~/.letta/iroh/ from matrix_letta + manifest.
+# letta-mobile-bn008.7 — populate ~/.baken/iroh/ from matrix_letta + manifest.
 # Default mode is --dry-run so release checklists don't accidentally write to
 # the host's HOME. Pass SEED_ADDRESS_BOOK_DRY_RUN=0 for a real seed; pass
 # FORCE=1 to bypass the .seedDone idempotency guard.
 #
 # Artifacts:
-#   ~/.letta/iroh/identities/          (mode 0700; per-agent JSON populated by wrapper on first dial)
-#   ~/.letta/iroh/agent-addresses.kv   (mode 0644; FileIrohAgentAddressStore)
-#   ~/.letta/iroh/.seedDone            (mode 0600; iroh.addressbook.seedDone marker)
+#   ~/.baken/iroh/identities/          (mode 0700; per-agent JSON populated by wrapper on first dial)
+#   ~/.baken/iroh/agent-addresses.kv   (mode 0644; FileIrohAgentAddressStore)
+#   ~/.baken/iroh/.seedDone            (mode 0600; iroh.addressbook.seedDone marker)
 #
 # AC #5 (roundtrip proof via meridian agent-message send --probe) is
 # deferred until bn008.6 lands the receiver wire — see the bead description

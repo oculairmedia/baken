@@ -267,7 +267,7 @@ Re-run `installDist` after pulling changes.
    (default `orchestrator-cli`).
 
 The device key, the paired host and the outbox live in `%APPDATA%\Meridian\cli` (or
-`~/.letta/meridian-cli`; override with `--profile-dir` / `MERIDIAN_CLI_HOME`), readable by the
+`~/.baken/meridian-cli`; override with `--profile-dir` / `MERIDIAN_CLI_HOME`), readable by the
 current user only (owner-only ACL on Windows, 0600/0700 elsewhere). The key is never printed.
 `meridian.cmd unpair` deletes them and prints the device node id: revoke it on the host too
 (app paired-devices screen, or `meridian peer revoke --node-id <id> --ticket <host>`).

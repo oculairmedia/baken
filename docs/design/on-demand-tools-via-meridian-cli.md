@@ -214,7 +214,7 @@ with its stdout as the return.
   - Spike: whether the wrapper sees tool-call frames for every runtime, including runtimes the app
     started (Q2).
   - Honest baseline: on this host the agent's Bash already runs as the user that owns
-    `~/.letta/canvas-relay`, so canvas ACLs are not a hard boundary against a hostile agent today.
+    `~/.baken/canvas-relay`, so canvas ACLs are not a hard boundary against a hostile agent today.
     The CLI keeps parity. It does not create a new hole.
 - **Capability boundary.** The socket exposes only the router's commands: canvas, agents, plugins.
   No REST passthrough, no admin and no profile commands from the developer CLI.

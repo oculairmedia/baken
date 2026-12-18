@@ -183,8 +183,8 @@ Consent for install-time capabilities and the allowlist is recorded on the host 
 
 ### 3.4 Secrets and settings
 
-- Settings: validated against the manifest schema, stored on the host in `~/.letta/plugins/<id>/settings.json`, editable from the UI (`plugins.settings.set`), delivered to the plugin at activation and on change (`host.settingsChanged`).
-- Secrets: entered in the settings UI, sent over the Iroh channel (QUIC/TLS) with `plugins.secrets.set`, stored on the host in `~/.letta/plugins/secrets/<id>.json` (mode 600; the same discipline as the Iroh secret-key file), never returned (the API answers only "set"/"unset"), injected through `PluginHost.secret`, `process` env or `service` headers; the host scrubs every plugin output (results, logs, emits) for secret values and fails closed. Never in URLs. Never to clients. Pages get no secrets; a page acts through actions.
+- Settings: validated against the manifest schema, stored on the host in `~/.baken/plugins/<id>/settings.json`, editable from the UI (`plugins.settings.set`), delivered to the plugin at activation and on change (`host.settingsChanged`).
+- Secrets: entered in the settings UI, sent over the Iroh channel (QUIC/TLS) with `plugins.secrets.set`, stored on the host in `~/.baken/plugins/secrets/<id>.json` (mode 600; the same discipline as the Iroh secret-key file), never returned (the API answers only "set"/"unset"), injected through `PluginHost.secret`, `process` env or `service` headers; the host scrubs every plugin output (results, logs, emits) for secret values and fails closed. Never in URLs. Never to clients. Pages get no secrets; a page acts through actions.
 
 ---
 
@@ -226,7 +226,7 @@ The protocol is documented for third parties in `docs/reference/canvas-plugin-wi
 
 ### 6.1 Registry (`sharedLogic/commonMain/data/plugin/`)
 
-`PluginRegistry` is a live model: `StateFlow<List<InstalledPlugin>>` where `InstalledPlugin(manifest, version, state: Installed|Enabled|Active|Faulted(reason)|Updating, consent, settingsSummary, secretsSet, health, installedAt, packageSha256)`. Persistence `~/.letta/plugins/plugins.json` + `~/.letta/plugins/<id>/<version>/` (package contents) + settings + secrets as in 3.4. Pure transitions (install, update with rollback on failure, enable, disable, remove) are commonMain functions with tests; file I/O is jvmMain.
+`PluginRegistry` is a live model: `StateFlow<List<InstalledPlugin>>` where `InstalledPlugin(manifest, version, state: Installed|Enabled|Active|Faulted(reason)|Updating, consent, settingsSummary, secretsSet, health, installedAt, packageSha256)`. Persistence `~/.baken/plugins/plugins.json` + `~/.baken/plugins/<id>/<version>/` (package contents) + settings + secrets as in 3.4. Pure transitions (install, update with rollback on failure, enable, disable, remove) are commonMain functions with tests; file I/O is jvmMain.
 
 ### 6.2 Drivers (`sharedLogic/jvmMain/data/plugin/runtime/`)
 

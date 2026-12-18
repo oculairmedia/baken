@@ -19,8 +19,8 @@ Phase P3.1 promotes canvas collaboration from in-process loopback to live multi-
 - **Peer Presence Transport**: `IrohCanvasPresenceTransport` over dedicated ALPN `meridian/canvas-presence/1`.
 - **Durable Operation Logs**:
   - Android: SQLite/Room table `canvas_ops` in `letta_database` (Schema v16).
-  - Desktop: Append-only JSONL files in `~/.letta/canvas/ops/{canvasId_sha256}.jsonl`.
-- **Document Snapshot Store**: `CanvasDocumentStore` (`canvas_documents` in Room / `~/.letta/canvas/{id}.json`).
+  - Desktop: Append-only JSONL files in `~/.baken/canvas/ops/{canvasId_sha256}.jsonl`.
+- **Document Snapshot Store**: `CanvasDocumentStore` (`canvas_documents` in Room / `~/.baken/canvas/{id}.json`).
 - **Wire Isolation**: App Server chat WebSocket framing is completely untouched; canvas sync operates on dedicated bi-directional QUIC streams.
 
 ---

@@ -123,7 +123,7 @@ A2A and cannot prove this producer path; cutover must use the A2A sender.
 ### Reservation and restart semantics
 
 The wrapper owns `a2a-receipts.json` beside its configured A2A address book (default
-`~/.letta/iroh/`), separate from the App Server's read-only backend. A reservation is atomically
+`~/.baken/iroh/`), separate from the App Server's read-only backend. A reservation is atomically
 saved **before** application dispatch. Its explicit states are RESERVED, ACCEPTED, AMBIGUOUS and
 PERSISTED. Definite correlated input rejection or failure before input dispatch releases the
 reservation; a timeout, cancellation, mismatched receipt or dispatch exception retains it.

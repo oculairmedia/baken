@@ -2,7 +2,7 @@
 
 **Current source contract (audited 2026-10-18):** the wrapper uses
 `HostEndpointAddressStore`, not the removed `FileIrohAgentAddressStore`.
-The file `~/.letta/iroh/agent-addresses.kv` contains one host record:
+The file `~/.baken/iroh/agent-addresses.kv` contains one host record:
 
 ```text
 host:<first-eight-node-id-hex>=<node-id>@<direct-addresses>
@@ -24,7 +24,7 @@ identities; they are separate from the host endpoint's published reachability.
 For read-only inspection on the host:
 
 ```bash
-cat ~/.letta/iroh/agent-addresses.kv
+cat ~/.baken/iroh/agent-addresses.kv
 # Expect one host: row, not one row per agent.
 ```
 
@@ -97,9 +97,9 @@ The receiver never creates an identity while checking one.
 
 | Path                                       | Mode  | Writer                                 | Consumer (at boot)                         |
 | ------------------------------------------ | ----- | -------------------------------------- | ------------------------------------------ |
-| `~/.letta/iroh/identities/`                | 0700  | seed + wrapper (per-agent on first dial) | `IrohAgentIdentity.loadOrCreate` (Kotlin) |
-| `~/.letta/iroh/agent-addresses.kv`         | 0644  | seed                                   | `FileIrohAgentAddressStore` (Kotlin)       |
-| `~/.letta/iroh/.seedDone`                  | 0600  | seed                                   | short-circuits re-runs (`--force` to bypass) |
+| `~/.baken/iroh/identities/`                | 0700  | seed + wrapper (per-agent on first dial) | `IrohAgentIdentity.loadOrCreate` (Kotlin) |
+| `~/.baken/iroh/agent-addresses.kv`         | 0644  | seed                                   | `FileIrohAgentAddressStore` (Kotlin)       |
+| `~/.baken/iroh/.seedDone`                  | 0600  | seed                                   | short-circuits re-runs (`--force` to bypass) |
 
 ### Why the identities dir is empty at seed time
 
@@ -144,7 +144,7 @@ The merged set is written to `agent-addresses.kv` (LF-only,
 | `--from-manifest` | Add manifest entries (PM-letta-mobile lives here).        |
 | `--stub-sql`      | Skip the docker exec psql pull (emit zero SQL rows).      |
 | `--force`         | Ignore `.seedDone` and re-seed.                           |
-| `--iroh-home`     | Override `~/.letta/iroh/` (default; envvar also honored). |
+| `--iroh-home`     | Override `~/.baken/iroh/` (default; envvar also honored). |
 
 ### Hard rules (recon failure modes — embedded as code comments)
 
@@ -182,7 +182,7 @@ python3 scripts/deploy/seed-agent-address-book.py --dry-run \
 # 3. Real seed.
 python3 scripts/deploy/seed-agent-address-book.py \
   --from-manifest scripts/deploy/agent-address-book.manifest.json
-# Expect: writes ~/.letta/iroh/{identities, agent-addresses.kv, .seedDone}.
+# Expect: writes ~/.baken/iroh/{identities, agent-addresses.kv, .seedDone}.
 # Exit code: 0.
 ```
 
@@ -217,16 +217,16 @@ note pointing at the upstream work (e.g. `bn008.8`). Re-run with `--force`.
 
 ```bash
 # File modes on the seeded dirs.
-stat -c '%a %n' ~/.letta/iroh ~/.letta/iroh/identities
+stat -c '%a %n' ~/.baken/iroh ~/.baken/iroh/identities
 # Expect: 700 .../iroh / 700 .../identities
 
 # kv is LF-only.
-od -c ~/.letta/iroh/agent-addresses.kv | head -3
-file ~/.letta/iroh/agent-addresses.kv
+od -c ~/.baken/iroh/agent-addresses.kv | head -3
+file ~/.baken/iroh/agent-addresses.kv
 # Expect: ASCII text (no "with CRLF line terminators")
 
 # Spot-check Meridian + PM-letta-mobile entries are in the kv.
-grep -E "letta_agent-(597b5756|c356b54a)" ~/.letta/iroh/agent-addresses.kv
+grep -E "letta_agent-(597b5756|c356b54a)" ~/.baken/iroh/agent-addresses.kv
 # Expect:
 #   letta_agent-597b5756-2915-4560-ba6b-91005f085166=
 #   letta_agent-c356b54a-8b37-4d53-b9d0-b43164749b6f=
@@ -247,7 +247,7 @@ python3 scripts/deploy/seed-agent-address-book.py \
 # Expect: writes dirs + kv + marker; exit 0.
 
 # .seedDone marker format.
-cat ~/.letta/iroh/.seedDone
+cat ~/.baken/iroh/.seedDone
 # Expect: entries=N+1 / source=... lines.
 
 # Pytest for the script's invariants.
