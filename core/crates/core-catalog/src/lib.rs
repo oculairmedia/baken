@@ -38,6 +38,7 @@ mod replay;
 pub mod rollover;
 mod runtime;
 pub mod secrets;
+pub mod shell_v1;
 pub mod storage;
 pub mod view;
 pub mod wire;

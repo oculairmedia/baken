@@ -432,6 +432,7 @@ impl Evaluator<'_, '_> {
                     }
                     state.label.clone_from(label);
                     state.genesis_root = Some(*catalog_root);
+                    state.genesis_issuer = Some(issuer);
                 }
                 OpPayload::Add {
                     subject,
@@ -501,6 +502,7 @@ struct State {
     label: Option<String>,
     policy: Option<(OpId, FailoverPolicy)>,
     genesis_root: Option<CatalogRoot>,
+    genesis_issuer: Option<NodeId>,
     catalog_root: Option<CatalogRoot>,
     all_roots: BTreeSet<CatalogRoot>,
 }
@@ -686,6 +688,7 @@ impl State {
             policy,
             policy_op,
             catalog_root: current,
+            genesis_issuer: self.genesis_issuer,
             superseded_roots: self
                 .all_roots
                 .into_iter()

@@ -216,6 +216,14 @@ impl DocPolicy for CatalogPolicy {
         };
         match self.standing(principal) {
             Standing::Refused => Access::None,
+            // The shell document has one writer, the genesis node (§4), so the shell-state and pins
+            // compare-and-set of v1 hold exactly; every other member reads it.
+            Standing::Member(true)
+                if class == DocClass::Shell
+                    && self.membership.genesis_issuer() != Some(*principal) =>
+            {
+                Access::Read
+            }
             Standing::Member(write) => {
                 if write {
                     Access::Write

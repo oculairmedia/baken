@@ -976,6 +976,14 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_catalog_session_tree_json(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_catalog_shell_pins_json(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_catalog_shell_propose(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_catalog_shell_set_pins(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_catalog_shell_state_json(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_catalog_view_json(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_catalog_write_shell(
@@ -1128,6 +1136,14 @@ internal object UniffiLib {
     external fun uniffi_baken_core_fn_method_corenode_catalog_record_branch(`ptr`: Long,`requestJson`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_catalog_session_tree_json(`ptr`: Long,`agentId`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_baken_core_fn_method_corenode_catalog_shell_pins_json(`ptr`: Long,
+    ): Long
+    external fun uniffi_baken_core_fn_method_corenode_catalog_shell_propose(`ptr`: Long,`paramsJson`: RustBuffer.ByValue,`clientId`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_baken_core_fn_method_corenode_catalog_shell_set_pins(`ptr`: Long,`paramsJson`: RustBuffer.ByValue,`clientId`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_baken_core_fn_method_corenode_catalog_shell_state_json(`ptr`: Long,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_catalog_view_json(`ptr`: Long,`url`: RustBuffer.ByValue,
     ): Long
@@ -1444,6 +1460,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_session_tree_json() and 0xFFFF) != 8762) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_shell_pins_json() and 0xFFFF) != 4066) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_shell_propose() and 0xFFFF) != 14639) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_shell_set_pins() and 0xFFFF) != 30139) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_shell_state_json() and 0xFFFF) != 39931) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_view_json() and 0xFFFF) != 3191) {
@@ -2542,6 +2570,45 @@ public interface CoreNodeInterface {
     suspend fun `catalogSessionTreeJson`(`agentId`: kotlin.String): kotlin.String?
     
     /**
+     * The pins v1 list (catalog-v1 §6.5) from this node's replica of the shell, as JSON.
+     *
+     * # Errors
+     *
+     * As [`CoreNode::catalog_shell_state_json`].
+     */
+    suspend fun `catalogShellPinsJson`(): kotlin.String
+    
+    /**
+     * Apply shell-state v1 `shell.state.propose` params (JSON) for `client_id` on the shell's only
+     * writer. Answers `{"document", "changed"}`, or `{"refusal"}` with a v1 code.
+     *
+     * # Errors
+     *
+     * [`CoreError::Refused`] off the shell's writer or before the shell exists; [`CoreError::Catalog`]
+     * for a value the catalog refuses.
+     */
+    suspend fun `catalogShellPropose`(`paramsJson`: kotlin.String, `clientId`: kotlin.String): kotlin.String
+    
+    /**
+     * Apply pins v1 `pins.set` params (JSON) for `client_id` on the shell's only writer. Answers as
+     * [`CoreNode::catalog_shell_propose`].
+     *
+     * # Errors
+     *
+     * As [`CoreNode::catalog_shell_propose`].
+     */
+    suspend fun `catalogShellSetPins`(`paramsJson`: kotlin.String, `clientId`: kotlin.String): kotlin.String
+    
+    /**
+     * The shell-state v1 document (catalog-v1 §6.5) from this node's replica of the shell, as JSON.
+     *
+     * # Errors
+     *
+     * [`CoreError::Refused`] before the shell document exists here; a stopped node.
+     */
+    suspend fun `catalogShellStateJson`(): kotlin.String
+    
+    /**
      * The typed view of a registered catalog document (catalog-v1 §3.7: the constellation, shell
      * or agent view, with its violations), as JSON, checked against this node's membership.
      *
@@ -3147,6 +3214,125 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
         { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterOptionalString.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * The pins v1 list (catalog-v1 §6.5) from this node's replica of the shell, as JSON.
+     *
+     * # Errors
+     *
+     * As [`CoreNode::catalog_shell_state_json`].
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `catalogShellPinsJson`() : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_catalog_shell_pins_json(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Apply shell-state v1 `shell.state.propose` params (JSON) for `client_id` on the shell's only
+     * writer. Answers `{"document", "changed"}`, or `{"refusal"}` with a v1 code.
+     *
+     * # Errors
+     *
+     * [`CoreError::Refused`] off the shell's writer or before the shell exists; [`CoreError::Catalog`]
+     * for a value the catalog refuses.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `catalogShellPropose`(`paramsJson`: kotlin.String, `clientId`: kotlin.String) : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_catalog_shell_propose(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`paramsJson`),
+        FfiConverterString.lower(`clientId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Apply pins v1 `pins.set` params (JSON) for `client_id` on the shell's only writer. Answers as
+     * [`CoreNode::catalog_shell_propose`].
+     *
+     * # Errors
+     *
+     * As [`CoreNode::catalog_shell_propose`].
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `catalogShellSetPins`(`paramsJson`: kotlin.String, `clientId`: kotlin.String) : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_catalog_shell_set_pins(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`paramsJson`),
+        FfiConverterString.lower(`clientId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * The shell-state v1 document (catalog-v1 §6.5) from this node's replica of the shell, as JSON.
+     *
+     * # Errors
+     *
+     * [`CoreError::Refused`] before the shell document exists here; a stopped node.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `catalogShellStateJson`() : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_catalog_shell_state_json(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
         // Error FFI converter
         CoreException.ErrorHandler,
     )

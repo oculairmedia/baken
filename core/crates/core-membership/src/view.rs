@@ -60,6 +60,7 @@ pub struct MembershipView {
     pub(crate) policy: FailoverPolicy,
     pub(crate) policy_op: Option<OpId>,
     pub(crate) catalog_root: Option<CatalogRoot>,
+    pub(crate) genesis_issuer: Option<NodeId>,
     pub(crate) superseded_roots: BTreeSet<CatalogRoot>,
     pub(crate) heads: BTreeSet<OpId>,
 }
@@ -165,6 +166,13 @@ impl MembershipView {
     #[must_use]
     pub const fn catalog_root(&self) -> Option<CatalogRoot> {
         self.catalog_root
+    }
+
+    /// The node that issued the genesis op, which holds the constellation's shell document
+    /// (catalog-v1 §4), or `None` before the genesis is held.
+    #[must_use]
+    pub const fn genesis_issuer(&self) -> Option<NodeId> {
+        self.genesis_issuer
     }
 
     /// Every earlier or losing catalog root, which C2 reads once and retires.

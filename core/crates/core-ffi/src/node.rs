@@ -817,6 +817,61 @@ impl CoreNode {
         Ok(self.current()?.node.write_shell(key, value_json).await?)
     }
 
+    /// The shell-state v1 document (catalog-v1 §6.5) from this node's replica of the shell, as JSON.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::Refused`] before the shell document exists here; a stopped node.
+    pub async fn catalog_shell_state_json(&self) -> Result<String, CoreError> {
+        Ok(self.current()?.node.shell_state().await?.to_string())
+    }
+
+    /// The pins v1 list (catalog-v1 §6.5) from this node's replica of the shell, as JSON.
+    ///
+    /// # Errors
+    ///
+    /// As [`CoreNode::catalog_shell_state_json`].
+    pub async fn catalog_shell_pins_json(&self) -> Result<String, CoreError> {
+        Ok(self.current()?.node.shell_pins().await?.to_string())
+    }
+
+    /// Apply shell-state v1 `shell.state.propose` params (JSON) for `client_id` on the shell's only
+    /// writer. Answers `{"document", "changed"}`, or `{"refusal"}` with a v1 code.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::Refused`] off the shell's writer or before the shell exists; [`CoreError::Catalog`]
+    /// for a value the catalog refuses.
+    pub async fn catalog_shell_propose(
+        &self,
+        params_json: String,
+        client_id: String,
+    ) -> Result<String, CoreError> {
+        let Ok(proposal) = serde_json::from_str(&params_json) else {
+            return Ok(refusal(core_catalog::shell_v1::Refusal::InvalidRequest));
+        };
+        let node = &self.current()?.node;
+        shell_answer(node.propose_shell(proposal, client_id).await)
+    }
+
+    /// Apply pins v1 `pins.set` params (JSON) for `client_id` on the shell's only writer. Answers as
+    /// [`CoreNode::catalog_shell_propose`].
+    ///
+    /// # Errors
+    ///
+    /// As [`CoreNode::catalog_shell_propose`].
+    pub async fn catalog_shell_set_pins(
+        &self,
+        params_json: String,
+        client_id: String,
+    ) -> Result<String, CoreError> {
+        let Ok(request) = serde_json::from_str(&params_json) else {
+            return Ok(refusal(core_catalog::shell_v1::Refusal::InvalidRequest));
+        };
+        let node = &self.current()?.node;
+        shell_answer(node.set_pins(request, client_id).await)
+    }
+
     /// Record a client branch (fork, edit, rerun or aside) in the agent's session tree. The
     /// request is catalog-v1 §6.4's `BranchRequest` as JSON. Returns false when the tree already
     /// holds that exact branch.
@@ -854,4 +909,21 @@ impl CoreNode {
                 detail: error.to_string(),
             })
     }
+}
+
+/// A v1 refusal as the answer JSON.
+fn refusal(refusal: core_catalog::shell_v1::Refusal) -> String {
+    serde_json::json!({ "refusal": refusal.code() }).to_string()
+}
+
+/// A shell write's answer JSON: the document and whether it changed, or its v1 refusal.
+fn shell_answer(
+    result: Result<core_node::ShellWrite, core_node::NodeError>,
+) -> Result<String, CoreError> {
+    Ok(match result? {
+        core_node::ShellWrite::Applied { document, changed } => {
+            serde_json::json!({ "document": document, "changed": changed }).to_string()
+        }
+        core_node::ShellWrite::Refused(code) => refusal(code),
+    })
 }

@@ -157,7 +157,8 @@ the registry and the notebook grants:
 
 | Class | read | write |
 |---|---|---|
-| constellation, shell, agent | active member | active member with `catalog.write` |
+| constellation, agent | active member | active member with `catalog.write` |
+| shell | active member | the genesis node (C1's genesis issuer) with `catalog.write`: its only writer (§6.5) |
 | notebook | active member, or a guest with `mayRead` for that doc | member with `catalog.write`, or a guest with `mayEdit` |
 | unregistered or retired | nobody | nobody |
 
@@ -281,6 +282,32 @@ Fixture: `lineage/branches.json` lists each request with its outcome (`recorded`
 host's `catalog.lineage.record` contract maps its `params` to the same requests, and
 `CatalogLineageRoutesTest` (sharedLogic jvmTest) replays every step's `params` through the host route
 against the expected `request`. Clients read an agent's parents through `catalog.lineage.get`.
+
+### 6.5 The shell-state v1 and pins v1 wire over the shell
+
+The shell document has exactly one writer, the constellation's genesis node, so the host whose core is that
+node serves shell-state v1 (`shell.state.get`/`.propose`) and pins v1 (`pins.get`/`.set`) from it with those
+contracts' semantics unchanged: every other member reads its replica and is refused writes (§4, local API and
+gate alike). Hosts without a core keep serving both contracts from their own files.
+
+- `docRev` is shell-state v1 `document_revision` and `pinsRev` is pins v1 `revision`. An entry's `rev` is its v1
+  `revision`; `valueJson` is the v1 `value`, encoded; `updatedBy` is `{t: user, clientId}` (the serving connection's
+  endpoint, or `host-local`) and `updatedAtMs` the writer's clock.
+- A proposal is checked whole before anything is written: 1 to 64 changes, each key 1 to 128 characters of
+  `[a-z0-9._-]` starting with a letter or digit and inside the allowed namespaces (`appearance.`, `composer_draft.`),
+  no repeated key, `expected_revision >= 0` (`invalid_request`); each value at most 8192 encoded bytes, and the
+  resulting v1 document at most 512 entries and 262144 encoded bytes (`too_large`); every change's
+  `expected_revision` equal to its entry's `rev`, 0 when absent (`revision_conflict`). Values also pass §6.2.
+- An accepted proposal that changes something increments `docRev` once, and every entry it writes takes that value
+  as `rev`; a change that leaves an entry's value as it is writes nothing, and a proposal of only such changes
+  writes nothing.
+- `pins.set` replaces the whole list when `expected_revision` equals `pinsRev` (`revision_conflict` otherwise):
+  ids are trimmed, de-duplicated in order, 1 to 256 characters, at most 200 (`invalid_request`). An unchanged list
+  writes nothing; otherwise `pinsRev` increments once, the dropped pins are deleted and each kept pin is rewritten
+  with `pos` its zero-padded index, so `(pos, agentId)` order is the list's order.
+- Fixture: `shell/v1_wire.json`, a script of proposals and pin writes with their answers. core-catalog's
+  `tests/shell_v1.rs` runs it against the writer; the Kotlin host runs it against both of its backends (the files
+  and this document).
 
 ## 7. Rollover
 

@@ -35,6 +35,9 @@ use crate::node::{Inner, Node, NodeError};
 
 mod divergence;
 mod lineage;
+mod shell;
+
+pub use shell::ShellWrite;
 
 const MAX_COPY_DELAY: Duration = Duration::from_secs(5);
 
@@ -198,7 +201,8 @@ impl<S: Store + 'static> Inner<S> {
         Ok(shell)
     }
 
-    async fn write_shell(&self, key: String, value: Option<String>) -> Result<i64, NodeError> {
+    /// The current shell document, checked writable and of this constellation.
+    async fn shell_url(&self) -> Result<DocUrl, NodeError> {
         let root = self.writable_root()?;
         let directory = self.shell_directory(&root).await?;
         let url: DocUrl = directory
@@ -216,6 +220,11 @@ impl<S: Store + 'static> Inner<S> {
         {
             return Err(NodeError::Refused("incompatible shell".into()));
         }
+        Ok(url)
+    }
+
+    async fn write_shell(&self, key: String, value: Option<String>) -> Result<i64, NodeError> {
+        let url = self.shell_url().await?;
         let by = ActorRef::node(self.id.to_hex());
         let now = i64::try_from(self.clock.wall_ms()).unwrap_or(i64::MAX);
         Ok(self

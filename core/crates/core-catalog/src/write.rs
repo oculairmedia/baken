@@ -141,7 +141,7 @@ pub fn ensure_live<D: ReadDoc>(doc: &D) -> Result<(), CatalogError> {
     }
 }
 
-fn refuse_findings(path: &str, value: &Value) -> Result<(), CatalogError> {
+pub(crate) fn refuse_findings(path: &str, value: &Value) -> Result<(), CatalogError> {
     // Scan the actual fields. An entry key is data and must never act as a canonical type tag.
     if let Some(finding) = scan(value).into_iter().next() {
         return Err(CatalogError::Refused {
@@ -152,14 +152,14 @@ fn refuse_findings(path: &str, value: &Value) -> Result<(), CatalogError> {
     Ok(())
 }
 
-fn to_map<T: Serialize>(value: &T) -> Map<String, Value> {
+pub(crate) fn to_map<T: Serialize>(value: &T) -> Map<String, Value> {
     match serde_json::to_value(value).expect("catalog values serialize") {
         Value::Object(map) => map,
         _ => unreachable!("catalog values are maps"),
     }
 }
 
-fn check_key(path: &str, key: &str) -> Result<(), CatalogError> {
+pub(crate) fn check_key(path: &str, key: &str) -> Result<(), CatalogError> {
     if let Some(reason) = check_str(key, crate::secrets::FieldKind::Id) {
         return Err(CatalogError::Refused {
             path: format!("{path}/<key>"),
@@ -183,7 +183,7 @@ fn put_atomic<T: Transactable>(
 }
 
 /// Inserts the map after the writer has checked its key and fields.
-fn write_checked_map<T: Transactable>(
+pub(crate) fn write_checked_map<T: Transactable>(
     doc: &mut T,
     obj: &ObjId,
     key: &str,
@@ -370,7 +370,7 @@ pub fn remove_entry<T: Transactable>(doc: &mut T, key: &str) -> Result<i64, Cata
 }
 
 /// Increments a root counter by one and returns the value this replica then sees.
-fn bump<T: Transactable>(doc: &mut T, key: &str) -> Result<i64, CatalogError> {
+pub(crate) fn bump<T: Transactable>(doc: &mut T, key: &str) -> Result<i64, CatalogError> {
     doc.increment(automerge::ROOT, key, 1)?;
     match doc.get(automerge::ROOT, key)? {
         Some((AmValue::Scalar(scalar), _)) => match scalar.as_ref() {

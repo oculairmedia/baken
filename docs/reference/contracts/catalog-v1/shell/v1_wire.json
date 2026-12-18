@@ -1,0 +1,525 @@
+{
+  "about": "catalog-v1 \u00a73.3/\u00a76.5: the shell-state v1 and pins v1 wire over the catalog shell document, whose only writer is the constellation's genesis node. Each step runs on the state the previous steps left. Documents compare without updated_at_ms (each backend's clock). Rust core-catalog tests/shell_v1.rs and Kotlin CatalogShellBackendsTest (file store and catalog backend alike) run every step.",
+  "limits": {
+    "maxEntries": 512,
+    "maxDocumentBytes": 262144,
+    "maxValueBytes": 8192,
+    "maxChanges": 64,
+    "maxKeyChars": 128,
+    "maxPins": 200,
+    "maxAgentIdChars": 256
+  },
+  "keyNamespaces": [
+    "appearance.",
+    "composer_draft."
+  ],
+  "steps": [
+    {
+      "name": "first write",
+      "op": "propose",
+      "client_id": "endpoint-b",
+      "params": {
+        "changes": [
+          {
+            "key": "appearance.theme",
+            "expected_revision": 0,
+            "value": {
+              "mode": "dark"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "changed": true,
+        "document": {
+          "schema_version": 1,
+          "document_revision": 1,
+          "entries": {
+            "appearance.theme": {
+              "value": {
+                "mode": "dark"
+              },
+              "revision": 1,
+              "updated_by": {
+                "type": "user",
+                "client_id": "endpoint-b"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a second entry leaves the first",
+      "op": "propose",
+      "client_id": "endpoint-b",
+      "params": {
+        "changes": [
+          {
+            "key": "appearance.dynamic_color",
+            "expected_revision": 0,
+            "value": true
+          }
+        ]
+      },
+      "expect": {
+        "changed": true,
+        "document": {
+          "schema_version": 1,
+          "document_revision": 2,
+          "entries": {
+            "appearance.theme": {
+              "value": {
+                "mode": "dark"
+              },
+              "revision": 1,
+              "updated_by": {
+                "type": "user",
+                "client_id": "endpoint-b"
+              }
+            },
+            "appearance.dynamic_color": {
+              "value": true,
+              "revision": 2,
+              "updated_by": {
+                "type": "user",
+                "client_id": "endpoint-b"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "change one entry and keep the other",
+      "op": "propose",
+      "client_id": "endpoint-a",
+      "params": {
+        "changes": [
+          {
+            "key": "appearance.theme",
+            "expected_revision": 1,
+            "value": {
+              "mode": "light"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "changed": true,
+        "document": {
+          "schema_version": 1,
+          "document_revision": 3,
+          "entries": {
+            "appearance.theme": {
+              "value": {
+                "mode": "light"
+              },
+              "revision": 3,
+              "updated_by": {
+                "type": "user",
+                "client_id": "endpoint-a"
+              }
+            },
+            "appearance.dynamic_color": {
+              "value": true,
+              "revision": 2,
+              "updated_by": {
+                "type": "user",
+                "client_id": "endpoint-b"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "unchanged value keeps the revision",
+      "op": "propose",
+      "client_id": "endpoint-a",
+      "params": {
+        "changes": [
+          {
+            "key": "appearance.theme",
+            "expected_revision": 3,
+            "value": {
+              "mode": "light"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "changed": false,
+        "document": {
+          "schema_version": 1,
+          "document_revision": 3,
+          "entries": {
+            "appearance.theme": {
+              "value": {
+                "mode": "light"
+              },
+              "revision": 3,
+              "updated_by": {
+                "type": "user",
+                "client_id": "endpoint-a"
+              }
+            },
+            "appearance.dynamic_color": {
+              "value": true,
+              "revision": 2,
+              "updated_by": {
+                "type": "user",
+                "client_id": "endpoint-b"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "stale entry revision",
+      "op": "propose",
+      "client_id": "endpoint-a",
+      "params": {
+        "changes": [
+          {
+            "key": "appearance.theme",
+            "expected_revision": 1,
+            "value": {
+              "mode": "dark"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "error": "revision_conflict"
+      }
+    },
+    {
+      "name": "one stale change refuses the whole proposal",
+      "op": "propose",
+      "client_id": "endpoint-a",
+      "params": {
+        "changes": [
+          {
+            "key": "appearance.dynamic_color",
+            "expected_revision": 2,
+            "value": false
+          },
+          {
+            "key": "appearance.theme",
+            "expected_revision": 1,
+            "value": {
+              "mode": "dark"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "error": "revision_conflict"
+      }
+    },
+    {
+      "name": "key outside the allowed namespaces",
+      "op": "propose",
+      "client_id": "endpoint-a",
+      "params": {
+        "changes": [
+          {
+            "key": "api.key",
+            "expected_revision": 0,
+            "value": true
+          }
+        ]
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "secret-like key is refused like any other outside key",
+      "op": "propose",
+      "client_id": "endpoint-a",
+      "params": {
+        "changes": [
+          {
+            "key": "secrets.openai_api_key",
+            "expected_revision": 0,
+            "value": "x"
+          }
+        ]
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "key with upper case",
+      "op": "propose",
+      "client_id": "endpoint-a",
+      "params": {
+        "changes": [
+          {
+            "key": "appearance.Theme",
+            "expected_revision": 0,
+            "value": true
+          }
+        ]
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "repeated key",
+      "op": "propose",
+      "client_id": "endpoint-a",
+      "params": {
+        "changes": [
+          {
+            "key": "appearance.theme",
+            "expected_revision": 3,
+            "value": 1
+          },
+          {
+            "key": "appearance.theme",
+            "expected_revision": 3,
+            "value": 2
+          }
+        ]
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "negative expected revision",
+      "op": "propose",
+      "client_id": "endpoint-a",
+      "params": {
+        "changes": [
+          {
+            "key": "appearance.theme",
+            "expected_revision": -1,
+            "value": 1
+          }
+        ]
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "empty changes",
+      "op": "propose",
+      "client_id": "endpoint-a",
+      "params": {
+        "changes": []
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "value over the entry cap",
+      "op": "propose",
+      "client_id": "endpoint-a",
+      "params": {
+        "changes": [
+          {
+            "key": "composer_draft.c1",
+            "expected_revision": 0,
+            "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        ]
+      },
+      "expect": {
+        "error": "too_large"
+      }
+    },
+    {
+      "name": "remove one entry and add two in one proposal",
+      "op": "propose",
+      "client_id": "endpoint-a",
+      "params": {
+        "changes": [
+          {
+            "key": "appearance.dynamic_color",
+            "expected_revision": 2
+          },
+          {
+            "key": "composer_draft.c1",
+            "expected_revision": 0,
+            "value": "hello"
+          },
+          {
+            "key": "composer_draft.c2",
+            "expected_revision": 0,
+            "value": "bye"
+          }
+        ]
+      },
+      "expect": {
+        "changed": true,
+        "document": {
+          "schema_version": 1,
+          "document_revision": 4,
+          "entries": {
+            "appearance.theme": {
+              "value": {
+                "mode": "light"
+              },
+              "revision": 3,
+              "updated_by": {
+                "type": "user",
+                "client_id": "endpoint-a"
+              }
+            },
+            "composer_draft.c1": {
+              "value": "hello",
+              "revision": 4,
+              "updated_by": {
+                "type": "user",
+                "client_id": "endpoint-a"
+              }
+            },
+            "composer_draft.c2": {
+              "value": "bye",
+              "revision": 4,
+              "updated_by": {
+                "type": "user",
+                "client_id": "endpoint-a"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "pins first write",
+      "op": "set_pins",
+      "params": {
+        "agent_ids": [
+          "agent-b",
+          "agent-a"
+        ],
+        "expected_revision": 0
+      },
+      "expect": {
+        "changed": true,
+        "document": {
+          "revision": 1,
+          "agent_ids": [
+            "agent-b",
+            "agent-a"
+          ]
+        }
+      }
+    },
+    {
+      "name": "pins reorder and add",
+      "op": "set_pins",
+      "params": {
+        "agent_ids": [
+          "agent-a",
+          "agent-c",
+          "agent-b"
+        ],
+        "expected_revision": 1
+      },
+      "expect": {
+        "changed": true,
+        "document": {
+          "revision": 2,
+          "agent_ids": [
+            "agent-a",
+            "agent-c",
+            "agent-b"
+          ]
+        }
+      }
+    },
+    {
+      "name": "pins unchanged list keeps the revision",
+      "op": "set_pins",
+      "params": {
+        "agent_ids": [
+          "agent-a",
+          "agent-c",
+          "agent-b"
+        ],
+        "expected_revision": 2
+      },
+      "expect": {
+        "changed": false,
+        "document": {
+          "revision": 2,
+          "agent_ids": [
+            "agent-a",
+            "agent-c",
+            "agent-b"
+          ]
+        }
+      }
+    },
+    {
+      "name": "pins stale revision",
+      "op": "set_pins",
+      "params": {
+        "agent_ids": [
+          "agent-a"
+        ],
+        "expected_revision": 1
+      },
+      "expect": {
+        "error": "revision_conflict"
+      }
+    },
+    {
+      "name": "pins blank agent id",
+      "op": "set_pins",
+      "params": {
+        "agent_ids": [
+          "agent-a",
+          " "
+        ],
+        "expected_revision": 2
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "pins negative expected revision",
+      "op": "set_pins",
+      "params": {
+        "agent_ids": [
+          "agent-a"
+        ],
+        "expected_revision": -1
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "pins unpin at the current revision",
+      "op": "set_pins",
+      "params": {
+        "agent_ids": [
+          "agent-c"
+        ],
+        "expected_revision": 2
+      },
+      "expect": {
+        "changed": true,
+        "document": {
+          "revision": 3,
+          "agent_ids": [
+            "agent-c"
+          ]
+        }
+      }
+    }
+  ]
+}
