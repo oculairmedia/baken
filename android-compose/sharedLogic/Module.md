@@ -531,9 +531,13 @@ The node carrier SPI and the one client stack on top of it. A carrier (`NodeCarr
 
 Shared requests, responses and failure details for the admin-only placement, adoption and move methods in `docs/reference/contracts/node/move-check-v1.md`. Treat a future gate or state as unknown. Never derive local execution permission from it.
 
-The execution picker's host binding (`ExecutionPickerSource`, `executionPickerSource`): a host publishes its core node and gets the picker factory of the open agent. The roster is the node's own membership stream, placement is read when a picker starts being observed, after each membership change and once after each move, and Move now is `CoreNodeHandle.moveAgent`; nothing polls and no member is asked. A loopback node offers no move.
+The execution picker's host binding (`ExecutionPickerSource`, `executionPickerSource`): a host publishes its core node and gets the picker factory of the open agent. The roster is the node's own membership stream with its own presence, placement is read when a picker starts being observed, after each membership or presence change and once after each move, and Move now is `CoreNodeHandle.moveAgent`, the placement-v1 §5 move; nothing polls and no member is asked. The holder's move targets (`MoveTargets`, the `node.move.targets` answer) decide who Move now is offered to: active members with `node.execute` and `store`, reachable by the holder's own presence; teleport probes are not read. A refused move keeps its code (`MoveRefusedException`) and blocks only that row until the epoch, membership heads or that member's presence change (`MoveRefusals`). A loopback node offers no move.
 
 Manual takeover and the failover setting (`node.agent.takeover`, `docs/reference/contracts/placement/placement-v1.md` P-45 and P-46): `CoreNodeHandle.takeOverAgent` takes an agent over by hand and lists the tool calls the old holder left unfinished, `failoverSetting` reads whether another device takes over by itself or only on request, and `TakeoverText` is the one set of plain words for both, so every host says the same thing. Strings and a model only; no screen is built here.
+
+# Package com.letta.mobile.data.node.control.teleport
+
+The holder's `node.teleport.targets` discovery (`docs/reference/contracts/node.teleport.targets/targets-v1.md`): eligible members from the verified core view, each probed over an existing authenticated session only (`TeleportProbeSessions`, never a dialled route), with stale or mismatched answers dropped. It keeps its teleport meaning; the execution picker's Move now reads `node.move.targets` instead.
 
 # Package com.letta.mobile.data.node.host
 

@@ -65,6 +65,8 @@ pub enum NodeError {
     MoveAborted {
         /// The placement abort name.
         reason: String,
+        /// The target's P-31 code when `reason` is `refused` (move-check-v1 NC-4).
+        refusal: Option<String>,
         /// A target refusal's bounded, host-neutral findings.
         detail: Vec<String>,
     },

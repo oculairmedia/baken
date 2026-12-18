@@ -7,6 +7,7 @@ import com.letta.mobile.core.ffi.MemberStatus
 import com.letta.mobile.core.ffi.MembershipView
 import com.letta.mobile.core.ffi.NodeInfo
 import com.letta.mobile.core.ffi.PeerAddress
+import com.letta.mobile.core.ffi.PeerPresence
 import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.core.ffi.RuntimePatches
 import com.letta.mobile.core.ffi.StoreFormat
@@ -28,6 +29,9 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -278,7 +282,7 @@ class NodeControlMethodsTest {
         val refusal = fixture.getValue(MOVE).jsonObject.getValue("errors").jsonArray
             .first { it.jsonObject["reason"] == JsonPrimitive("refused") }
         assertEquals(JsonPrimitive(false), reply["success"])
-        assertEquals(refusal, JsonObject(reply.filterKeys { it in setOf("error", "reason", "detail") }))
+        assertEquals(refusal, JsonObject(reply.filterKeys { it in setOf("error", "reason", "refusal", "detail") }))
         core.abort = false
         assertEquals(expected(MOVE), call(MOVE)["result"])
         assertEquals(2, core.moves)
@@ -322,6 +326,80 @@ class NodeControlMethodsTest {
     private fun expected(method: String, index: Int) =
         fixture.getValue(method).jsonObject.getValue("response").jsonArray[index]
 
+    @Test
+    fun `move targets is served only by the holder and dials nothing`() = host.runTest {
+        assertEquals(JsonPrimitive("not_holder"), call(TARGETS)["error"], "a node without the agent is not its holder")
+        core.status = PlacementStatus("agent-move-check", TARGET, 1uL, TARGET, "active", null, "not_holder", 1uL)
+        assertEquals(JsonPrimitive("not_holder"), call(TARGETS)["error"], "a replica is not the holder")
+        core.status = PlacementStatus("agent-move-check", SOURCE, 1uL, SOURCE, "active", null, "active", 1uL)
+        core.heads = listOf("0a".repeat(32))
+        core.presence = listOf(PeerPresence(TARGET, true, null))
+        core.extraMembers = listOf(
+            Member("04".repeat(32), MemberStatus.ACTIVE, null, null, listOf("node.execute", "store")),
+            Member("05".repeat(32), MemberStatus.ACTIVE, null, "phone", listOf("node.execute")),
+            Member("06".repeat(32), MemberStatus.REVOKED, null, "gone", listOf("node.execute", "store")),
+        )
+        core.targetName = "desktop"
+        core.targetCapabilities = listOf("node.execute", "store")
+        assertEquals(expected(TARGETS), call(TARGETS)["result"])
+        assertEquals(0, core.moves)
+        assertEquals(0, core.connects, "nothing is dialled")
+    }
+
+    @Test
+    fun aHolderThatChangesBetweenTheTwoReadsIsScopeChangedNotNotHolder() = host.runTest {
+        core.status = PlacementStatus("agent-move-check", SOURCE, 1uL, SOURCE, "active", null, "active", 1uL)
+        core.targetCapabilities = listOf("node.execute", "store")
+        core.duringPresence = {
+            core.status = PlacementStatus("agent-move-check", TARGET, 2uL, TARGET, "active", null, "not_holder", 2uL)
+        }
+        assertEquals(JsonPrimitive("scope_changed"), call(TARGETS)["error"], "MT-7")
+    }
+
+    @Test
+    fun aRouteMoveToTheTargetOfAPickerMoveJoinsItAndAnotherTargetIsBusy() = host.runTest {
+        assertEquals(expected(ADOPT), call(ADOPT)["result"])
+        val picker = CoreExecution(core, reachesPeers = true, moveScope = host.backgroundScope)
+        val local = async(start = CoroutineStart.UNDISPATCHED) { picker.moveNow(AgentId("agent-move-check"), CoreNodeId(TARGET)) }
+        core.preparing.await()
+        core.status = core.status!!.copy(gate = "moving")
+        val joined = async(start = CoroutineStart.UNDISPATCHED) { call(MOVE) }
+        val other = request(MOVE).toMutableMap().apply { put("target_node_id", JsonPrimitive(OTHER)) }
+        assertEquals(JsonPrimitive("busy"), call(MOVE, params = JsonObject(other))["error"], "NC-5: another target")
+        core.finish.complete(Unit)
+        assertEquals(expected(MOVE), joined.await()["result"], "NC-2: the same target joins the picker's move")
+        assertTrue(local.await().isSuccess)
+        assertEquals(1, core.moves)
+    }
+
+    @Test
+    fun aPresenceViewThatNeverAnswersEndsInPresenceUnavailable() = host.runTest {
+        core.status = PlacementStatus("agent-move-check", SOURCE, 1uL, SOURCE, "active", null, "active", 1uL)
+        core.presenceNeverAnswers = true
+        assertEquals(JsonPrimitive("presence_unavailable"), call(TARGETS)["error"])
+    }
+
+    @Test
+    fun aSecondMoveToAnotherTargetWhileOneWaitsIsBusy() = host.runTest {
+        core.status = PlacementStatus("agent-move-check", SOURCE, 1uL, SOURCE, "active", null, "moving", 1uL)
+        assertEquals(JsonPrimitive("busy"), call(MOVE)["error"], "NC-5: the holder is moving the agent")
+        core.status = PlacementStatus("agent-move-check", TARGET, 2uL, TARGET, "active", null, "not_holder", 2uL)
+        assertEquals(JsonPrimitive("not_holder"), call(MOVE)["error"])
+        assertEquals(0, core.moves)
+    }
+
+    @Test
+    fun aRefusedMoveNamesItsCauseInsteadOfNotHolder() = host.runTest {
+        assertEquals(expected(ADOPT), call(ADOPT)["result"])
+        core.finish.complete(Unit)
+        for (code in listOf("busy", "target_ineligible")) {
+            core.refusal = code
+            assertEquals(JsonPrimitive(code), call(MOVE)["error"])
+        }
+        core.refusal = "not_holder"
+        assertEquals(JsonPrimitive("not_holder"), call(MOVE)["error"])
+    }
+
     private fun expected(method: String) = fixture.getValue(method).jsonObject.getValue("response").jsonArray.first()
 
     private fun assertRefusal(method: String, error: String, reply: JsonObject) {
@@ -357,6 +435,13 @@ class NodeControlMethodsTest {
         var moves = 0
         var movedAgain = false
         var status: PlacementStatus? = null
+        var heads: List<String> = emptyList()
+        var presence: List<PeerPresence> = emptyList()
+        var extraMembers: List<Member> = emptyList()
+        var targetName: String? = null
+        var targetCapabilities: List<String> = emptyList()
+        var refusal: String? = null
+        var connects = 0
 
         var infoReads = 0
         var addressReads = 0
@@ -385,8 +470,23 @@ class NodeControlMethodsTest {
         }
 
         override suspend fun membership(): MembershipView {
-            val target = Member(TARGET, MemberStatus.ACTIVE, null, null, emptyList())
-            return MembershipView("home", null, false, emptyList(), if (member) listOf(target) else emptyList())
+            val self = Member(SOURCE, MemberStatus.ACTIVE, null, "server", listOf("node.execute", "store"))
+            val target = Member(TARGET, MemberStatus.ACTIVE, null, targetName, targetCapabilities)
+            val members = listOf(self) + (if (member) listOf(target) else emptyList()) + extraMembers
+            return MembershipView("home", null, false, heads, members)
+        }
+
+        var duringPresence: () -> Unit = {}
+        var presenceNeverAnswers = false
+
+        override fun presenceViews(): Flow<List<PeerPresence>> = flow {
+            duringPresence()
+            if (presenceNeverAnswers) awaitCancellation()
+            emit(presence)
+        }
+
+        override suspend fun connect(peer: PeerAddress) {
+            connects++
         }
 
         override suspend fun placement(agent: AgentId) = status
@@ -410,7 +510,8 @@ class NodeControlMethodsTest {
             moves++
             preparing.complete(Unit)
             finish.await()
-            if (abort) throw CoreException.MoveAborted("refused", listOf("U:mystery.db"))
+            refusal?.let { throw CoreException.Refused(it) }
+            if (abort) throw CoreException.MoveAborted("refused", "h1_violations", listOf("U:mystery.db"))
             status = if (movedAgain) {
                 PlacementStatus(agent.value, SOURCE, 3uL, SOURCE, "active", null, "active", 3uL)
             } else {
@@ -426,8 +527,10 @@ class NodeControlMethodsTest {
         const val ADOPT = "node.agent.adopt"
         const val MOVE = "node.agent.move"
         const val TAKEOVER = "node.agent.takeover"
+        const val TARGETS = "node.move.targets"
         val SOURCE = "01".repeat(32)
         val TARGET = "02".repeat(32)
+        val OTHER = "07".repeat(32)
 
         fun unused(): CoreNodeHandle = Proxy.newProxyInstance(
             CoreNodeHandle::class.java.classLoader,

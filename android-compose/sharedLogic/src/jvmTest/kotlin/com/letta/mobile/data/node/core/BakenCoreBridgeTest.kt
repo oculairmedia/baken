@@ -23,6 +23,15 @@ import com.letta.mobile.core.ffi.nodeIdOfSecretKey
 import com.letta.mobile.core.ffi.signAddMemberOp
 import com.letta.mobile.core.ffi.signGenesisOp
 import com.letta.mobile.data.controller.node.FakeAppServerController
+import com.letta.mobile.data.controller.node.iroh.AdminRpcInvocation
+import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
+import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
+import com.letta.mobile.data.node.control.NodeControlMethods
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
 import com.letta.mobile.data.controller.node.iroh.InMemoryPairedPeerStore
 import com.letta.mobile.data.controller.node.iroh.IrohNodeEndpoint
@@ -374,6 +383,7 @@ class BakenCoreBridgeTest {
         val profile = ModelProfileBinding("profile/default", "provider/model")
         val refused = moveWithProfiles("unbound", emptyList())
         assertEquals("refused", refused?.reason)
+        assertEquals("missing_profiles", refused?.refusal, "the target's P-31 code crosses the bridge")
         assertEquals(listOf(profile.profile), refused?.detail)
         assertNull(moveWithProfiles("bound", listOf(profile)))
     }
@@ -430,6 +440,7 @@ class BakenCoreBridgeTest {
         withTimeout(TIMEOUT_MS) {
             while (b.placement(agent)?.tipSeq != tip) delay(REPLICATION_POLL_MS)
         }
+        assertMoveTargets(a, agent, next)
         return try {
             a.moveAgent(agent, next)
             withTimeout(TIMEOUT_MS) {
@@ -441,6 +452,22 @@ class BakenCoreBridgeTest {
             assertEquals(holder, a.placement(agent)?.holderNodeId)
             refusal
         }
+    }
+
+    /** node.move.targets against the real core: the holder lists B with its own presence, and a replica answers not_holder. */
+    private suspend fun assertMoveTargets(a: CoreNodeHandle, agent: AgentId, b: CoreNodeId) {
+        val router = AdminRpcRouter()
+        NodeControlMethods(scope, { a }) { true }.install(router)
+        val admin = AdminRpcRequestContext(
+            authenticated = true, authenticatedEndpointId = "paired-device", pairedDevice = true,
+            grantedCapabilities = setOf(IrohPeerCapabilities.ADMIN_FULL),
+        )
+        val params = JsonObject(mapOf("agent_id" to JsonPrimitive(agent.value)))
+        val reply = Json.parseToJsonElement(router.dispatch(AdminRpcInvocation("t", "node.move.targets", params, admin))).jsonObject
+        val rows = reply.getValue("result").jsonObject.getValue("targets").jsonArray.map { it.jsonObject }
+        assertEquals(listOf(JsonPrimitive(b.hex)), rows.map { it.getValue("node_id") })
+        assertEquals(JsonPrimitive(true), rows.single()["online"], "A runs a log session with B")
+        assertEquals(JsonNull, rows.single()["check"])
     }
 
     private object ReadyRuntimeHost : RuntimeHost by IdleRuntimeHost {

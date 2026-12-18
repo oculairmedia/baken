@@ -26,7 +26,8 @@ import com.letta.mobile.data.node.control.ExecutionPickerActions
 import com.letta.mobile.data.node.control.ExecutionPickerFactory
 import com.letta.mobile.data.node.control.ExecutionPickerInput
 import com.letta.mobile.data.node.control.ExecutionPickerSource
-import com.letta.mobile.data.node.control.ExecutionProbe
+import com.letta.mobile.data.node.control.MoveRefusedException
+import com.letta.mobile.data.node.control.MoveTargets
 import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.membership.ConstellationMember
 import com.letta.mobile.data.node.membership.ConstellationRoster
@@ -113,7 +114,7 @@ class ShellExecutionOpenPathTest {
                 ),
             ),
             placement = AgentPlacement(agent, Phone.hex, 1, Phone.hex, "active", null),
-            probes = mapOf(Server to ExecutionProbe(reachable = true, moveSupported = true)),
+            moveTargets = MoveTargets(1, Phone.hex, emptySet(), mapOf(Server to true)),
             canMove = true,
         )
     }
@@ -242,6 +243,21 @@ class ShellExecutionOpenPathTest {
                 onAllNodesWithText(ExecutionBlock.MOVE_FAILED.text).fetchSemanticsNodes().isNotEmpty()
             }
             assertEquals(1, host.moves.size)
+        }
+    }
+
+    @Test
+    fun aMoveTheTargetRefusesShowsTheRefusalReasonInsteadOfTryAgain() {
+        host.moveResult = Result.failure(MoveRefusedException("runtime_parity"))
+        window(wide(sourceOf(flowOf(host)))) {
+            openFromTheAgentMenu()
+            val move = ExecutionPickerTags.action(Server, ExecutionAction.MOVE_NOW)
+            waitUntil(timeoutMillis = TimeoutMillis) { exists(move) }
+            onNodeWithTag(move, useUnmergedTree = true).performClick()
+            waitUntil(timeoutMillis = TimeoutMillis) {
+                onAllNodesWithText("That device runs a different letta-code version").fetchSemanticsNodes().isNotEmpty()
+            }
+            assertTrue(onAllNodesWithText(ExecutionBlock.MOVE_FAILED.text).fetchSemanticsNodes().isEmpty())
         }
     }
 

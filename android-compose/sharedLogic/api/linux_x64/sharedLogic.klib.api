@@ -2292,6 +2292,7 @@ final enum class com.letta.mobile.data.node.control/ExecutionBlock : kotlin/Enum
     enum entry ALREADY_RUNS_HERE // com.letta.mobile.data.node.control/ExecutionBlock.ALREADY_RUNS_HERE|null[0]
     enum entry MOVE_FAILED // com.letta.mobile.data.node.control/ExecutionBlock.MOVE_FAILED|null[0]
     enum entry MOVE_NOT_BOUND // com.letta.mobile.data.node.control/ExecutionBlock.MOVE_NOT_BOUND|null[0]
+    enum entry MOVE_REFUSED // com.letta.mobile.data.node.control/ExecutionBlock.MOVE_REFUSED|null[0]
     enum entry MOVE_UNSUPPORTED // com.letta.mobile.data.node.control/ExecutionBlock.MOVE_UNSUPPORTED|null[0]
     enum entry MOVING // com.letta.mobile.data.node.control/ExecutionBlock.MOVING|null[0]
     enum entry NO_HOLDER // com.letta.mobile.data.node.control/ExecutionBlock.NO_HOLDER|null[0]
@@ -59082,7 +59083,7 @@ final class com.letta.mobile.data.node.control/ExecutionPicker { // com.letta.mo
 }
 
 final class com.letta.mobile.data.node.control/ExecutionPickerInput { // com.letta.mobile.data.node.control/ExecutionPickerInput|null[0]
-    constructor <init>(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.node.membership/ConstellationRoster?, com.letta.mobile.data.node.placement/AgentPlacement?, kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, com.letta.mobile.data.node.control/ExecutionProbe> = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ...) // com.letta.mobile.data.node.control/ExecutionPickerInput.<init>|<init>(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.node.membership.ConstellationRoster?;com.letta.mobile.data.node.placement.AgentPlacement?;kotlin.collections.Map<com.letta.mobile.data.node.core.CoreNodeId,com.letta.mobile.data.node.control.ExecutionProbe>;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean){}[0]
+    constructor <init>(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.node.membership/ConstellationRoster?, com.letta.mobile.data.node.placement/AgentPlacement?, com.letta.mobile.data.node.control/MoveTargets? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ...) // com.letta.mobile.data.node.control/ExecutionPickerInput.<init>|<init>(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.node.membership.ConstellationRoster?;com.letta.mobile.data.node.placement.AgentPlacement?;com.letta.mobile.data.node.control.MoveTargets?;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean){}[0]
 
     final val agent // com.letta.mobile.data.node.control/ExecutionPickerInput.agent|{}agent[0]
         final fun <get-agent>(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.node.control/ExecutionPickerInput.agent.<get-agent>|<get-agent>(){}[0]
@@ -59090,23 +59091,23 @@ final class com.letta.mobile.data.node.control/ExecutionPickerInput { // com.let
         final fun <get-canMove>(): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionPickerInput.canMove.<get-canMove>|<get-canMove>(){}[0]
     final val canRunNextTurn // com.letta.mobile.data.node.control/ExecutionPickerInput.canRunNextTurn|{}canRunNextTurn[0]
         final fun <get-canRunNextTurn>(): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionPickerInput.canRunNextTurn.<get-canRunNextTurn>|<get-canRunNextTurn>(){}[0]
+    final val moveTargets // com.letta.mobile.data.node.control/ExecutionPickerInput.moveTargets|{}moveTargets[0]
+        final fun <get-moveTargets>(): com.letta.mobile.data.node.control/MoveTargets? // com.letta.mobile.data.node.control/ExecutionPickerInput.moveTargets.<get-moveTargets>|<get-moveTargets>(){}[0]
     final val placement // com.letta.mobile.data.node.control/ExecutionPickerInput.placement|{}placement[0]
         final fun <get-placement>(): com.letta.mobile.data.node.placement/AgentPlacement? // com.letta.mobile.data.node.control/ExecutionPickerInput.placement.<get-placement>|<get-placement>(){}[0]
     final val placementUnknown // com.letta.mobile.data.node.control/ExecutionPickerInput.placementUnknown|{}placementUnknown[0]
         final fun <get-placementUnknown>(): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionPickerInput.placementUnknown.<get-placementUnknown>|<get-placementUnknown>(){}[0]
-    final val probes // com.letta.mobile.data.node.control/ExecutionPickerInput.probes|{}probes[0]
-        final fun <get-probes>(): kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, com.letta.mobile.data.node.control/ExecutionProbe> // com.letta.mobile.data.node.control/ExecutionPickerInput.probes.<get-probes>|<get-probes>(){}[0]
     final val roster // com.letta.mobile.data.node.control/ExecutionPickerInput.roster|{}roster[0]
         final fun <get-roster>(): com.letta.mobile.data.node.membership/ConstellationRoster? // com.letta.mobile.data.node.control/ExecutionPickerInput.roster.<get-roster>|<get-roster>(){}[0]
 
     final fun component1(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.node.control/ExecutionPickerInput.component1|component1(){}[0]
     final fun component2(): com.letta.mobile.data.node.membership/ConstellationRoster? // com.letta.mobile.data.node.control/ExecutionPickerInput.component2|component2(){}[0]
     final fun component3(): com.letta.mobile.data.node.placement/AgentPlacement? // com.letta.mobile.data.node.control/ExecutionPickerInput.component3|component3(){}[0]
-    final fun component4(): kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, com.letta.mobile.data.node.control/ExecutionProbe> // com.letta.mobile.data.node.control/ExecutionPickerInput.component4|component4(){}[0]
+    final fun component4(): com.letta.mobile.data.node.control/MoveTargets? // com.letta.mobile.data.node.control/ExecutionPickerInput.component4|component4(){}[0]
     final fun component5(): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionPickerInput.component5|component5(){}[0]
     final fun component6(): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionPickerInput.component6|component6(){}[0]
     final fun component7(): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionPickerInput.component7|component7(){}[0]
-    final fun copy(com.letta.mobile.data.model/AgentId = ..., com.letta.mobile.data.node.membership/ConstellationRoster? = ..., com.letta.mobile.data.node.placement/AgentPlacement? = ..., kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, com.letta.mobile.data.node.control/ExecutionProbe> = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): com.letta.mobile.data.node.control/ExecutionPickerInput // com.letta.mobile.data.node.control/ExecutionPickerInput.copy|copy(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.node.membership.ConstellationRoster?;com.letta.mobile.data.node.placement.AgentPlacement?;kotlin.collections.Map<com.letta.mobile.data.node.core.CoreNodeId,com.letta.mobile.data.node.control.ExecutionProbe>;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean){}[0]
+    final fun copy(com.letta.mobile.data.model/AgentId = ..., com.letta.mobile.data.node.membership/ConstellationRoster? = ..., com.letta.mobile.data.node.placement/AgentPlacement? = ..., com.letta.mobile.data.node.control/MoveTargets? = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): com.letta.mobile.data.node.control/ExecutionPickerInput // com.letta.mobile.data.node.control/ExecutionPickerInput.copy|copy(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.node.membership.ConstellationRoster?;com.letta.mobile.data.node.placement.AgentPlacement?;com.letta.mobile.data.node.control.MoveTargets?;kotlin.Boolean;kotlin.Boolean;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionPickerInput.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.control/ExecutionPickerInput.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.node.control/ExecutionPickerInput.toString|toString(){}[0]
@@ -59120,7 +59121,7 @@ final class com.letta.mobile.data.node.control/ExecutionPickerSource { // com.le
 }
 
 final class com.letta.mobile.data.node.control/ExecutionPickerState { // com.letta.mobile.data.node.control/ExecutionPickerState|null[0]
-    constructor <init>(com.letta.mobile.data.model/AgentId, kotlin/Boolean, kotlin/Boolean, kotlin.collections/List<com.letta.mobile.data.node.control/ExecutionTarget>, com.letta.mobile.data.node.control/ExecutionBlock?, kotlin/Boolean = ...) // com.letta.mobile.data.node.control/ExecutionPickerState.<init>|<init>(com.letta.mobile.data.model.AgentId;kotlin.Boolean;kotlin.Boolean;kotlin.collections.List<com.letta.mobile.data.node.control.ExecutionTarget>;com.letta.mobile.data.node.control.ExecutionBlock?;kotlin.Boolean){}[0]
+    constructor <init>(com.letta.mobile.data.model/AgentId, kotlin/Boolean, kotlin/Boolean, kotlin.collections/List<com.letta.mobile.data.node.control/ExecutionTarget>, com.letta.mobile.data.node.control/ExecutionBlock?, kotlin/Boolean = ..., kotlin/String? = ...) // com.letta.mobile.data.node.control/ExecutionPickerState.<init>|<init>(com.letta.mobile.data.model.AgentId;kotlin.Boolean;kotlin.Boolean;kotlin.collections.List<com.letta.mobile.data.node.control.ExecutionTarget>;com.letta.mobile.data.node.control.ExecutionBlock?;kotlin.Boolean;kotlin.String?){}[0]
 
     final val agent // com.letta.mobile.data.node.control/ExecutionPickerState.agent|{}agent[0]
         final fun <get-agent>(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.node.control/ExecutionPickerState.agent.<get-agent>|<get-agent>(){}[0]
@@ -59132,6 +59133,8 @@ final class com.letta.mobile.data.node.control/ExecutionPickerState { // com.let
         final fun <get-moving>(): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionPickerState.moving.<get-moving>|<get-moving>(){}[0]
     final val placementUnknown // com.letta.mobile.data.node.control/ExecutionPickerState.placementUnknown|{}placementUnknown[0]
         final fun <get-placementUnknown>(): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionPickerState.placementUnknown.<get-placementUnknown>|<get-placementUnknown>(){}[0]
+    final val refusal // com.letta.mobile.data.node.control/ExecutionPickerState.refusal|{}refusal[0]
+        final fun <get-refusal>(): kotlin/String? // com.letta.mobile.data.node.control/ExecutionPickerState.refusal.<get-refusal>|<get-refusal>(){}[0]
     final val targets // com.letta.mobile.data.node.control/ExecutionPickerState.targets|{}targets[0]
         final fun <get-targets>(): kotlin.collections/List<com.letta.mobile.data.node.control/ExecutionTarget> // com.letta.mobile.data.node.control/ExecutionPickerState.targets.<get-targets>|<get-targets>(){}[0]
 
@@ -59141,27 +59144,12 @@ final class com.letta.mobile.data.node.control/ExecutionPickerState { // com.let
     final fun component4(): kotlin.collections/List<com.letta.mobile.data.node.control/ExecutionTarget> // com.letta.mobile.data.node.control/ExecutionPickerState.component4|component4(){}[0]
     final fun component5(): com.letta.mobile.data.node.control/ExecutionBlock? // com.letta.mobile.data.node.control/ExecutionPickerState.component5|component5(){}[0]
     final fun component6(): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionPickerState.component6|component6(){}[0]
-    final fun copy(com.letta.mobile.data.model/AgentId = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin.collections/List<com.letta.mobile.data.node.control/ExecutionTarget> = ..., com.letta.mobile.data.node.control/ExecutionBlock? = ..., kotlin/Boolean = ...): com.letta.mobile.data.node.control/ExecutionPickerState // com.letta.mobile.data.node.control/ExecutionPickerState.copy|copy(com.letta.mobile.data.model.AgentId;kotlin.Boolean;kotlin.Boolean;kotlin.collections.List<com.letta.mobile.data.node.control.ExecutionTarget>;com.letta.mobile.data.node.control.ExecutionBlock?;kotlin.Boolean){}[0]
+    final fun component7(): kotlin/String? // com.letta.mobile.data.node.control/ExecutionPickerState.component7|component7(){}[0]
+    final fun copy(com.letta.mobile.data.model/AgentId = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin.collections/List<com.letta.mobile.data.node.control/ExecutionTarget> = ..., com.letta.mobile.data.node.control/ExecutionBlock? = ..., kotlin/Boolean = ..., kotlin/String? = ...): com.letta.mobile.data.node.control/ExecutionPickerState // com.letta.mobile.data.node.control/ExecutionPickerState.copy|copy(com.letta.mobile.data.model.AgentId;kotlin.Boolean;kotlin.Boolean;kotlin.collections.List<com.letta.mobile.data.node.control.ExecutionTarget>;com.letta.mobile.data.node.control.ExecutionBlock?;kotlin.Boolean;kotlin.String?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionPickerState.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.control/ExecutionPickerState.hashCode|hashCode(){}[0]
     final fun target(com.letta.mobile.data.node.core/CoreNodeId): com.letta.mobile.data.node.control/ExecutionTarget? // com.letta.mobile.data.node.control/ExecutionPickerState.target|target(com.letta.mobile.data.node.core.CoreNodeId){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.node.control/ExecutionPickerState.toString|toString(){}[0]
-}
-
-final class com.letta.mobile.data.node.control/ExecutionProbe { // com.letta.mobile.data.node.control/ExecutionProbe|null[0]
-    constructor <init>(kotlin/Boolean, kotlin/Boolean) // com.letta.mobile.data.node.control/ExecutionProbe.<init>|<init>(kotlin.Boolean;kotlin.Boolean){}[0]
-
-    final val moveSupported // com.letta.mobile.data.node.control/ExecutionProbe.moveSupported|{}moveSupported[0]
-        final fun <get-moveSupported>(): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionProbe.moveSupported.<get-moveSupported>|<get-moveSupported>(){}[0]
-    final val reachable // com.letta.mobile.data.node.control/ExecutionProbe.reachable|{}reachable[0]
-        final fun <get-reachable>(): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionProbe.reachable.<get-reachable>|<get-reachable>(){}[0]
-
-    final fun component1(): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionProbe.component1|component1(){}[0]
-    final fun component2(): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionProbe.component2|component2(){}[0]
-    final fun copy(kotlin/Boolean = ..., kotlin/Boolean = ...): com.letta.mobile.data.node.control/ExecutionProbe // com.letta.mobile.data.node.control/ExecutionProbe.copy|copy(kotlin.Boolean;kotlin.Boolean){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionProbe.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.control/ExecutionProbe.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // com.letta.mobile.data.node.control/ExecutionProbe.toString|toString(){}[0]
 }
 
 final class com.letta.mobile.data.node.control/ExecutionTarget { // com.letta.mobile.data.node.control/ExecutionTarget|null[0]
@@ -59193,6 +59181,46 @@ final class com.letta.mobile.data.node.control/ExecutionTarget { // com.letta.mo
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionTarget.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.control/ExecutionTarget.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.node.control/ExecutionTarget.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.node.control/MoveRefusals { // com.letta.mobile.data.node.control/MoveRefusals|null[0]
+    constructor <init>() // com.letta.mobile.data.node.control/MoveRefusals.<init>|<init>(){}[0]
+
+    final val last // com.letta.mobile.data.node.control/MoveRefusals.last|{}last[0]
+        final fun <get-last>(): kotlin/String? // com.letta.mobile.data.node.control/MoveRefusals.last.<get-last>|<get-last>(){}[0]
+}
+
+final class com.letta.mobile.data.node.control/MoveRefusedException : kotlin/Exception { // com.letta.mobile.data.node.control/MoveRefusedException|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.node.control/MoveRefusedException.<init>|<init>(kotlin.String){}[0]
+
+    final val code // com.letta.mobile.data.node.control/MoveRefusedException.code|{}code[0]
+        final fun <get-code>(): kotlin/String // com.letta.mobile.data.node.control/MoveRefusedException.code.<get-code>|<get-code>(){}[0]
+}
+
+final class com.letta.mobile.data.node.control/MoveTargets { // com.letta.mobile.data.node.control/MoveTargets|null[0]
+    constructor <init>(kotlin/Long, kotlin/String, kotlin.collections/Set<kotlin/String>, kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, kotlin/Boolean>) // com.letta.mobile.data.node.control/MoveTargets.<init>|<init>(kotlin.Long;kotlin.String;kotlin.collections.Set<kotlin.String>;kotlin.collections.Map<com.letta.mobile.data.node.core.CoreNodeId,kotlin.Boolean>){}[0]
+
+    final val epochClaimant // com.letta.mobile.data.node.control/MoveTargets.epochClaimant|{}epochClaimant[0]
+        final fun <get-epochClaimant>(): kotlin/String // com.letta.mobile.data.node.control/MoveTargets.epochClaimant.<get-epochClaimant>|<get-epochClaimant>(){}[0]
+    final val epochN // com.letta.mobile.data.node.control/MoveTargets.epochN|{}epochN[0]
+        final fun <get-epochN>(): kotlin/Long // com.letta.mobile.data.node.control/MoveTargets.epochN.<get-epochN>|<get-epochN>(){}[0]
+    final val heads // com.letta.mobile.data.node.control/MoveTargets.heads|{}heads[0]
+        final fun <get-heads>(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.data.node.control/MoveTargets.heads.<get-heads>|<get-heads>(){}[0]
+    final val online // com.letta.mobile.data.node.control/MoveTargets.online|{}online[0]
+        final fun <get-online>(): kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, kotlin/Boolean> // com.letta.mobile.data.node.control/MoveTargets.online.<get-online>|<get-online>(){}[0]
+
+    final fun component1(): kotlin/Long // com.letta.mobile.data.node.control/MoveTargets.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.node.control/MoveTargets.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.data.node.control/MoveTargets.component3|component3(){}[0]
+    final fun component4(): kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, kotlin/Boolean> // com.letta.mobile.data.node.control/MoveTargets.component4|component4(){}[0]
+    final fun copy(kotlin/Long = ..., kotlin/String = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, kotlin/Boolean> = ...): com.letta.mobile.data.node.control/MoveTargets // com.letta.mobile.data.node.control/MoveTargets.copy|copy(kotlin.Long;kotlin.String;kotlin.collections.Set<kotlin.String>;kotlin.collections.Map<com.letta.mobile.data.node.core.CoreNodeId,kotlin.Boolean>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.control/MoveTargets.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.control/MoveTargets.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.node.control/MoveTargets.toString|toString(){}[0]
+
+    final object Companion { // com.letta.mobile.data.node.control/MoveTargets.Companion|null[0]
+        final fun of(com.letta.mobile.data.node.membership/ConstellationRoster, kotlin.collections/Collection<kotlin/String>, com.letta.mobile.data.node.placement/AgentPlacement?): com.letta.mobile.data.node.control/MoveTargets? // com.letta.mobile.data.node.control/MoveTargets.Companion.of|of(com.letta.mobile.data.node.membership.ConstellationRoster;kotlin.collections.Collection<kotlin.String>;com.letta.mobile.data.node.placement.AgentPlacement?){}[0]
+    }
 }
 
 final class com.letta.mobile.data.node.control/TakeoverPrompt { // com.letta.mobile.data.node.control/TakeoverPrompt|null[0]
@@ -92786,7 +92814,7 @@ final fun (com.letta.mobile.data.model/UiSubagentNotification).com.letta.mobile.
 final fun (com.letta.mobile.data.model/UiSubagentNotification).com.letta.mobile.data.chat.projection/monitorEvent(): kotlin/String? // com.letta.mobile.data.chat.projection/monitorEvent|monitorEvent@com.letta.mobile.data.model.UiSubagentNotification(){}[0]
 final fun (com.letta.mobile.data.model/UiSubagentNotification).com.letta.mobile.data.chat.projection/monitorEventCount(): kotlin/Int // com.letta.mobile.data.chat.projection/monitorEventCount|monitorEventCount@com.letta.mobile.data.model.UiSubagentNotification(){}[0]
 final fun (com.letta.mobile.data.model/UiSubagentNotification).com.letta.mobile.data.model/isCommand(): kotlin/Boolean // com.letta.mobile.data.model/isCommand|isCommand@com.letta.mobile.data.model.UiSubagentNotification(){}[0]
-final fun (com.letta.mobile.data.node.control/ExecutionPickerInput).com.letta.mobile.data.node.control/toState(com.letta.mobile.data.node.control/ExecutionBlock? = ...): com.letta.mobile.data.node.control/ExecutionPickerState // com.letta.mobile.data.node.control/toState|toState@com.letta.mobile.data.node.control.ExecutionPickerInput(com.letta.mobile.data.node.control.ExecutionBlock?){}[0]
+final fun (com.letta.mobile.data.node.control/ExecutionPickerInput).com.letta.mobile.data.node.control/toState(com.letta.mobile.data.node.control/ExecutionBlock? = ..., com.letta.mobile.data.node.control/MoveRefusals = ...): com.letta.mobile.data.node.control/ExecutionPickerState // com.letta.mobile.data.node.control/toState|toState@com.letta.mobile.data.node.control.ExecutionPickerInput(com.letta.mobile.data.node.control.ExecutionBlock?;com.letta.mobile.data.node.control.MoveRefusals){}[0]
 final fun (com.letta.mobile.data.node.placement/AgentPlacement).com.letta.mobile.data.node.placement/toJson(): kotlinx.serialization.json/JsonObject // com.letta.mobile.data.node.placement/toJson|toJson@com.letta.mobile.data.node.placement.AgentPlacement(){}[0]
 final fun (com.letta.mobile.data.node.placement/AgentPlacementGate).com.letta.mobile.data.node.placement/refusals(): kotlin.coroutines/SuspendFunction1<com.letta.mobile.data.model/AgentId, kotlinx.serialization.json/JsonObject?> // com.letta.mobile.data.node.placement/refusals|refusals@com.letta.mobile.data.node.placement.AgentPlacementGate(){}[0]
 final fun (com.letta.mobile.data.node.placement/InputAdmission).com.letta.mobile.data.node.placement/refusalFields(): kotlinx.serialization.json/JsonObject? // com.letta.mobile.data.node.placement/refusalFields|refusalFields@com.letta.mobile.data.node.placement.InputAdmission(){}[0]

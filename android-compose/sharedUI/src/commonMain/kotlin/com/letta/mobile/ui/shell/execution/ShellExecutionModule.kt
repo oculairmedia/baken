@@ -149,7 +149,7 @@ private fun Notices(state: ExecutionPickerState, onRetry: () -> Unit) {
         return
     }
     if (state.moving) Notice(ExecutionCopy.MOVING, LettaPanelTone.Info)
-    state.failure?.let { Notice(it.text, LettaPanelTone.Error) }
+    state.failure?.let { Notice(state.refusal ?: it.text, LettaPanelTone.Error) }
     if (state.placementUnknown) {
         val retry = LettaNoticeAction(ExecutionCopy.RETRY, onRetry, ExecutionPickerTags.RETRY)
         val notice = LettaNotice(ExecutionBlock.PLACEMENT_UNKNOWN.text, LettaPanelTone.Warning, contentTag = ExecutionPickerTags.NOTICE)

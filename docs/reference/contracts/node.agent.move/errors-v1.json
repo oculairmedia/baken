@@ -6,8 +6,15 @@
     "error": "not_holder"
   },
   {
+    "error": "target_ineligible"
+  },
+  {
+    "error": "busy"
+  },
+  {
     "error": "move_aborted",
     "reason": "refused",
+    "refusal": "h1_violations",
     "detail": [
       "U:mystery.db"
     ]

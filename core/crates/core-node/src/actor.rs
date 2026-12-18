@@ -1474,17 +1474,16 @@ impl<S: Store + 'static> Actor<S> {
         options: MoveOptions,
         reply: Reply<Epoch>,
     ) {
-        if self.source.is_some() || self.holder.is_none() {
-            let _ = reply.send(Err(NodeError::Refused("not_holder_or_busy".into())));
-            return;
-        }
-        let Some(record) = self.record() else {
-            let _ = reply.send(Err(NodeError::Refused("no placement".into())));
+        let refusal = self.source.is_some().then_some("busy");
+        let record = self.holder.is_some().then(|| self.record()).flatten();
+        let (None, Some(record)) = (refusal, record) else {
+            let code = refusal.unwrap_or("not_holder").into();
+            let _ = reply.send(Err(NodeError::Refused(code)));
             return;
         };
         let view = self.inner.membership.view();
         if let Err(refusal) = check_request(&record, &view, &self.me(), &target) {
-            let _ = reply.send(Err(NodeError::Refused(format!("{refusal:?}"))));
+            let _ = reply.send(Err(NodeError::Refused(refusal.code().into())));
             return;
         }
         let (machine, actions) = MoveSource::start(
@@ -1584,6 +1583,7 @@ impl<S: Store + 'static> Actor<S> {
             SourcePhase::Done => move_seal::outcome(event, source.machine.prepare().proposed),
             SourcePhase::Aborted(reason) => Err(NodeError::MoveAborted {
                 reason: reason.code().to_owned(),
+                refusal: reason.refusal().map(str::to_owned),
                 detail: source.refusal_detail.clone(),
             }),
             _ => return,

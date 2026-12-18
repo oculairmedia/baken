@@ -50,7 +50,8 @@ class CoreNodeActivationConfig(
  * again. [shutdown] does the same for good, before the process exits.
  */
 class CoreNodeActivation(
-    private val processScope: CoroutineScope,
+    /** The process's scope: the node runs in it, and so do the moves it starts (they outlive any one picker). */
+    internal val processScope: CoroutineScope,
     private val keys: IrohSecretKeyStore,
     private val config: CoreNodeActivationConfig,
 ) {

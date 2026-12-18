@@ -1,7 +1,6 @@
 package com.letta.mobile.data.node.control
 
 import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.membership.ConstellationMember
 import com.letta.mobile.data.node.membership.ConstellationRoster
 import com.letta.mobile.data.node.membership.MemberPresence
@@ -13,8 +12,9 @@ import com.letta.mobile.data.node.placement.AgentPlacement
  *
  * @property roster the roster the core node holds; null until it is read.
  * @property placement where the agent lives by the core's log; null when the core keeps none.
- * @property probes the teleport probe answer of each member as the holder saw it; a member missing here has no
- *   confirmed authenticated session, so it reads as not reachable unless the roster says the core is in contact with it now.
+ * @property moveTargets the holder's `node.move.targets` answer (who it could move the agent to, and whether it is in
+ *   contact with each); null when this node is not the holder or has not read it. Reachability of a remote member comes
+ *   only from here (presence as the holder sees it, presence-v1 PR-1), never from a teleport probe.
  * @property canMove whether the host bound a way to start a move from this device.
  * @property placementUnknown whether the core could not answer where the agent lives; [placement] is then meaningless
  *   and no move is offered. A core that keeps no placement is [placement] null with this false.
@@ -25,7 +25,7 @@ data class ExecutionPickerInput(
     val agent: AgentId,
     val roster: ConstellationRoster?,
     val placement: AgentPlacement?,
-    val probes: Map<CoreNodeId, ExecutionProbe> = emptyMap(),
+    val moveTargets: MoveTargets? = null,
     val canMove: Boolean = false,
     val canRunNextTurn: Boolean = false,
     val placementUnknown: Boolean = false,
@@ -33,20 +33,20 @@ data class ExecutionPickerInput(
 
 /**
  * The picker for this input: this device and the constellation's nodes with what each can do, from the roster, the
- * placement and the probe answers alone. [failure] is why the last action did not start.
+ * placement and the holder's move targets alone. [failure] is why the last action did not start; [refusals] are the
+ * moves a target refused, each kept on its row while the scope it was refused under holds (MT-6).
  */
-fun ExecutionPickerInput.toState(failure: ExecutionBlock? = null): ExecutionPickerState {
+fun ExecutionPickerInput.toState(failure: ExecutionBlock? = null, refusals: MoveRefusals = MoveRefusals()): ExecutionPickerState {
     val roster = roster ?: return ExecutionPickerState(agent, loading = true, moving = false, targets = emptyList(), failure = failure)
-    val evaluation = Evaluation(this, roster)
+    val evaluation = Evaluation(this, roster, refusals)
     return ExecutionPickerState(
         agent, loading = false, moving = evaluation.moving, targets = evaluation.targets(), failure = failure,
-        placementUnknown = placementUnknown,
+        placementUnknown = placementUnknown, refusal = refusals.last?.let(::refusalText),
     )
 }
 
 private const val ACTIVE = "active"
 private const val MOVING = "moving"
-private const val EXECUTE = "node.execute"
 private const val SHORT_ID = 8
 private val NODE_ID = Regex("[0-9a-f]{64}")
 
@@ -59,7 +59,11 @@ private val ORDER = compareBy<ExecutionTarget>(
     { it.node.hex },
 )
 
-private class Evaluation(private val input: ExecutionPickerInput, private val roster: ConstellationRoster) {
+private class Evaluation(
+    private val input: ExecutionPickerInput,
+    private val roster: ConstellationRoster,
+    private val refusals: MoveRefusals,
+) {
     private val placement = input.placement.takeUnless { input.placementUnknown }
     val moving: Boolean = placement?.state == MOVING
 
@@ -69,13 +73,14 @@ private class Evaluation(private val input: ExecutionPickerInput, private val ro
     fun targets(): List<ExecutionTarget> = roster.members.filter(::listed).map(::target).sortedWith(ORDER)
 
     /**
-     * Only a member the core lets run agents is a target. A browser, a kiosk and a phone that was never opted in hold no
-     * `node.execute`, so none is listed, whatever it is called or what else it holds. A revoked or moved member keeps no
-     * capabilities in the core's view, so it is listed with the reason it cannot be used.
+     * Only a member that can take an agent over is a target: it runs agents (`node.execute`) and stores their logs
+     * (`store`, P-30). A browser, a kiosk and a phone that was never opted in are not listed, whatever they are called
+     * or what else they hold. A revoked or moved member keeps no capabilities in the core's view, so it is listed with
+     * the reason it cannot be used.
      */
     private fun listed(member: ConstellationMember): Boolean {
         if (!NODE_ID.matches(member.id.hex)) return false
-        return member.state != MemberState.ACTIVE || EXECUTE in member.capabilities
+        return member.state != MemberState.ACTIVE || member.runsAndStores()
     }
 
     private fun target(member: ConstellationMember): ExecutionTarget {
@@ -83,7 +88,8 @@ private class Evaluation(private val input: ExecutionPickerInput, private val ro
         val unavailable = unavailable(member, self)
         val holds = member.id.hex == holder
         val move = listOfNotNull(
-            unavailable, inFlight(), alreadyHere(holds), placementUnknown(), noHolder(), moveUnbound(), moveUnsupported(member, self),
+            unavailable, inFlight(), alreadyHere(holds), placementUnknown(), noHolder(), moveUnbound(), notATarget(member, self),
+            refused(member),
         )
         val run = listOfNotNull(unavailable, inFlight(), alreadyHere(holds), turnRoutingMissing())
         return ExecutionTarget(
@@ -106,12 +112,12 @@ private class Evaluation(private val input: ExecutionPickerInput, private val ro
     }
 
     /**
-     * Reachable when the core is in contact with the member now ([MemberPresence.Online]) or a probe confirmed an
-     * authenticated session. A member last seen earlier, or with no presence yet ([MemberPresence.Unknown], which is
-     * no evidence of being offline), is reachable only by the probe.
+     * Reachable when the core is in contact with the member now ([MemberPresence.Online]) or, for a node this device
+     * moves agents from, when the holder's own move-target answer says so. A member last seen earlier, or with no
+     * presence yet ([MemberPresence.Unknown], which is no evidence of being offline), is otherwise not reachable.
      */
     private fun reachable(member: ConstellationMember): Boolean =
-        member.presence == MemberPresence.Online || input.probes[member.id]?.reachable == true
+        member.presence == MemberPresence.Online || input.moveTargets?.online?.get(member.id) == true
 
     private fun inFlight(): ExecutionBlock? = ExecutionBlock.MOVING.takeIf { moving }
 
@@ -123,8 +129,15 @@ private class Evaluation(private val input: ExecutionPickerInput, private val ro
 
     private fun moveUnbound(): ExecutionBlock? = ExecutionBlock.MOVE_NOT_BOUND.takeIf { !input.canMove }
 
-    private fun moveUnsupported(member: ConstellationMember, self: Boolean): ExecutionBlock? =
-        ExecutionBlock.MOVE_UNSUPPORTED.takeIf { !self && input.probes[member.id]?.moveSupported != true }
+    /** A remote member the holder does not list as a move target (MT-3) cannot be moved to. */
+    private fun notATarget(member: ConstellationMember, self: Boolean): ExecutionBlock? =
+        ExecutionBlock.MOVE_UNSUPPORTED.takeIf { !self && input.moveTargets?.online?.containsKey(member.id) != true }
+
+    /** A refusal stays on its row while the epoch, the heads and that member's online state are as they were (MT-6). */
+    private fun refused(member: ConstellationMember): ExecutionBlock? {
+        val scope = input.moveTargets?.scope(member.id) ?: return null
+        return refusals.blockFor(member.id, scope)
+    }
 
     private fun turnRoutingMissing(): ExecutionBlock? = ExecutionBlock.TURN_ROUTING_MISSING.takeIf { !input.canRunNextTurn }
 }

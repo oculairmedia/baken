@@ -17,12 +17,17 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -36,15 +41,13 @@ import kotlinx.coroutines.test.runTest
 class CoreExecutionTest {
     private val agent = AgentId("agent-1")
     private val core = FakeCore()
-    private val live = mapOf(CoreNodeId(SERVER) to ExecutionProbe(reachable = true, moveSupported = true))
-
-    private fun TestScope.picker(networked: Boolean = true, probes: Map<CoreNodeId, ExecutionProbe> = live): ExecutionPicker {
-        val factory = CoreExecution(core, networked, flowOf(probes))
+    private fun TestScope.picker(networked: Boolean = true): ExecutionPicker {
+        val factory = CoreExecution(core, networked, backgroundScope)
         return factory.create(agent, backgroundScope).also { it.state.launchIn(backgroundScope) }
     }
 
     @Test
-    fun theRosterPlacementAndProbesFeedThePickerAndOnlyTheHolderOffersAMove() = runTest {
+    fun theRosterPlacementAndPresenceFeedThePickerAndOnlyTheHolderOffersAMove() = runTest {
         val picker = picker()
         runCurrent()
 
@@ -82,18 +85,58 @@ class CoreExecutionTest {
     }
 
     @Test
+    fun aSecondPickerMoveToAnotherTargetWhileOneRunsIsBusyNotSuccess() = runTest {
+        val execution = CoreExecution(core, true, backgroundScope)
+        core.holdMove = CompletableDeferred()
+        val first = async(start = CoroutineStart.UNDISPATCHED) { execution.moveNow(agent, CoreNodeId(SERVER)) }
+        runCurrent()
+        val other = execution.moveNow(agent, CoreNodeId(BROWSER))
+        assertEquals("busy", (other.exceptionOrNull() as? MoveRefusedException)?.code, "NC-5: another target is busy")
+        core.holdMove!!.complete(Unit)
+        assertTrue(first.await().isSuccess)
+        assertEquals(listOf(agent to CoreNodeId(SERVER)), core.moves)
+    }
+
+    @Test
+    fun aJoinedWaitGetsTheMovesResultWhenThePickerThatStartedItGoesAway() = runTest {
+        val pickerScope = CoroutineScope(backgroundScope.coroutineContext + Job())
+        val execution = CoreExecution(core, true, backgroundScope)
+        core.holdMove = CompletableDeferred()
+        pickerScope.launch { execution.moveNow(agent, CoreNodeId(SERVER)) }
+        runCurrent()
+        val joined = async(start = CoroutineStart.UNDISPATCHED) {
+            coreMoves.joinIfRunning(core, MoveRequest(agent.value, SERVER))
+        }
+        pickerScope.cancel()
+        runCurrent()
+        core.holdMove!!.complete(Unit)
+        assertEquals(2uL, joined.await(), "the move belongs to the core, not to the picker that started it")
+    }
+
+    @Test
     fun aMoveTheCoreAbortsOrRefusesIsShownAsTheModulesFailureAndTheAgentStaysWhereItWas() = runTest {
         val picker = picker()
         runCurrent()
-        core.moveFailure = CoreException.MoveAborted("refused", listOf("U:mystery.db"))
+        core.moveFailure = CoreException.MoveAborted("refused", "h1_violations", listOf("U:mystery.db"))
 
         picker.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
         runCurrent()
         assertEquals(ExecutionBlock.MOVE_FAILED, picker.state.value.failure)
+        assertEquals(refusalText("h1_violations"), picker.state.value.refusal, "the refusal reason is shown, not only MOVE_FAILED")
         assertEquals(1, core.moves.size)
         assertTrue(picker.state.value.target(CoreNodeId(SELF))!!.isCurrentExecutor, "the holder is unchanged")
+        val blocked = picker.state.value.target(CoreNodeId(SERVER))!!.action(ExecutionAction.MOVE_NOW)
+        assertEquals(ExecutionBlock.MOVE_REFUSED, blocked.blockedBy, "the refusal stays on the row while nothing changed")
+
+        core.moveFailure = CoreException.MoveAborted("quiesce_timeout", null, emptyList())
+        core.view.value = core.view.value.copy(heads = listOf("after"))
+        runCurrent()
         val again = picker.state.value.target(CoreNodeId(SERVER))!!.action(ExecutionAction.MOVE_NOW)
-        assertNull(again.blockedBy, "the move can be tried again")
+        assertNull(again.blockedBy, "a membership change lifts it")
+        picker.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertNull(picker.state.value.refusal, "a local abort carries no refusal code")
+        assertNull(picker.state.value.target(CoreNodeId(SERVER))!!.action(ExecutionAction.MOVE_NOW).blockedBy, "nor blocks the row")
     }
 
     @Test
@@ -170,8 +213,9 @@ class CoreExecutionTest {
     }
 
     @Test
-    fun withoutAProbeAMemberReadsAsNotReachableSoItsMoveStaysOff() = runTest {
-        val picker = picker(probes = emptyMap())
+    fun aMemberTheHolderIsNotInContactWithReadsAsNotReachableSoItsMoveStaysOff() = runTest {
+        core.presence.value = listOf(PeerPresence(SERVER, false, 1uL))
+        val picker = picker()
         runCurrent()
         val server = picker.state.value.target(CoreNodeId(SERVER))!!
         assertEquals(ExecutionBlock.OFFLINE, server.unavailable)
@@ -181,8 +225,21 @@ class CoreExecutionTest {
     }
 
     @Test
+    fun `move now ignores teleport probes`() = runTest {
+        // No teleport probe source exists any more: a member the holder sees online is offered, unconfirmed (MT-5).
+        val picker = picker()
+        runCurrent()
+        val server = picker.state.value.target(CoreNodeId(SERVER))!!
+        assertNull(server.unavailable, "the holder is in contact with it")
+        assertNull(server.action(ExecutionAction.MOVE_NOW).blockedBy, "a teleport probe does not gate the epoch-fenced move")
+        picker.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertEquals(listOf(agent to CoreNodeId(SERVER)), core.moves)
+    }
+
+    @Test
     fun theNodeIsReadOnlyWhileTheModuleIsObservedAndOncePerMembershipChangeNeverPolled() = runTest {
-        val unobserved = CoreExecution(core, true, flowOf(live)).create(agent, backgroundScope)
+        val unobserved = CoreExecution(core, true, backgroundScope).create(agent, backgroundScope)
         runCurrent()
         assertEquals(0, core.reads, "a picker nobody observes reads nothing")
         assertTrue(unobserved.state.value.loading)
@@ -205,7 +262,7 @@ class CoreExecutionTest {
     @Test
     fun theSourceHandsOutAFactoryOnlyWhileTheHostRunsACoreNode() = runTest {
         val handles = MutableStateFlow<CoreNodeHandle?>(null)
-        val source = handles.executionPickerSource(reachesPeers = true)
+        val source = handles.executionPickerSource(reachesPeers = true, moveScope = backgroundScope)
         assertNull(source.factories.first())
         handles.value = core
         assertNotNull(source.factories.first())
@@ -258,7 +315,9 @@ class CoreExecutionTest {
             return view
         }
 
-        override fun presenceViews(): Flow<List<PeerPresence>> = flowOf(emptyList())
+        val presence = MutableStateFlow(listOf(PeerPresence(SERVER, true, null)))
+
+        override fun presenceViews(): Flow<List<PeerPresence>> = presence
 
         override suspend fun placement(agent: AgentId): PlacementStatus? {
             placementReads++

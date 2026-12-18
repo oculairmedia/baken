@@ -10,6 +10,8 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.IrohPeerCapabilities
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.control.teleport.TeleportProbeSession
+import com.letta.mobile.data.node.control.teleport.TeleportProbeSessions
 import com.letta.mobile.data.node.core.CoreNodeHandle
 import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.teleport.TeleportProbe

@@ -36,7 +36,7 @@ import com.letta.mobile.data.node.control.ExecutionPicker
 import com.letta.mobile.data.node.control.ExecutionPickerActions
 import com.letta.mobile.data.node.control.ExecutionPickerInput
 import com.letta.mobile.data.node.control.toState
-import com.letta.mobile.data.node.control.ExecutionProbe
+import com.letta.mobile.data.node.control.MoveTargets
 import com.letta.mobile.data.shell.layout.ModuleSlot
 import com.letta.mobile.data.shell.layout.ShellLanes
 import com.letta.mobile.data.shell.layout.ShellLayoutConfig
@@ -110,7 +110,7 @@ class ShellExecutionModuleTest {
             ),
         ),
         placement = AgentPlacement(Agent, Phone.hex, 1, Phone.hex, "active", null),
-        probes = mapOf(Server to ExecutionProbe(reachable = true, moveSupported = true)),
+        moveTargets = MoveTargets(1, Phone.hex, emptySet(), mapOf(Server to true)),
         canMove = true,
         canRunNextTurn = false,
     )

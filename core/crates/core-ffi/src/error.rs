@@ -71,6 +71,8 @@ pub enum CoreError {
     MoveAborted {
         /// The wire reason.
         reason: String,
+        /// The target's P-31 code when `reason` is `refused`; null for every other reason.
+        refusal: Option<String>,
         /// Bounded, ordered findings supplied by the target. Empty for a local abort.
         detail: Vec<String>,
     },
@@ -102,7 +104,15 @@ impl From<NodeError> for CoreError {
             NodeError::Runtime(error) => Self::RuntimeHost {
                 detail: error.to_string(),
             },
-            NodeError::MoveAborted { reason, detail } => Self::MoveAborted { reason, detail },
+            NodeError::MoveAborted {
+                reason,
+                refusal,
+                detail,
+            } => Self::MoveAborted {
+                reason,
+                refusal,
+                detail,
+            },
             NodeError::Refused(reason) => Self::Refused { reason },
             // The node store holds a membership log start cannot use: a store problem for the host.
             NodeError::Membership(detail) => Self::Store {

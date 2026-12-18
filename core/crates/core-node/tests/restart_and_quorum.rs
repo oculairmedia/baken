@@ -578,12 +578,9 @@ async fn losing_execution_interrupts_a_blocked_move_before_checkpoint() {
         .await
         .expect("revocation must not wait for the quiesce deadline")
         .expect("join");
-    assert_eq!(
-        result,
-        Err(NodeError::MoveAborted {
-            reason: "fenced".into(),
-            detail: Vec::new(),
-        })
+    assert!(
+        matches!(&result, Err(NodeError::MoveAborted { reason, refusal: None, detail }) if reason == "fenced" && detail.is_empty()),
+        "{result:?}"
     );
     assert_eq!(source.node.gate(&agent).expect("gate"), Gate::Placeless);
     assert!(source.node.agent(&agent).flush().await.is_err());
