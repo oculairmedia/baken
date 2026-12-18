@@ -21,6 +21,7 @@ use core_log::{AgentLog, LogError, Mode, Pos, SessionConfig, SessionEvent, Signe
 use core_membership::{
     Admission, Capability, MemberStatus, MembershipView, OpId, PushLimits, SignedOp,
 };
+use core_placement::feed::PlacementJson;
 use core_placement::{Gate, MembershipJudge, NodeClass, PlaceMessage, PlacementRecord};
 use core_projection::ProjectionError;
 use core_proto::alpn::Alpn;
@@ -41,6 +42,7 @@ use crate::host::{RuntimeError, RuntimeHost};
 use crate::info::{NodeInfo, node_info, runtime_parity};
 use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply};
 use crate::presence::{Presence, Present};
+use crate::replication::{Replication, ReplicationStatus, behind_by, may_hold_copy};
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
 mod startup;
@@ -173,6 +175,7 @@ pub(crate) struct Inner<S> {
     heard: Mutex<BTreeMap<NodeId, u64>>,
     pub(crate) startup: startup::Startup,
     pub(crate) presence: Presence,
+    pub(crate) replication: Replication,
     dial_failures: Mutex<BTreeMap<NodeId, u64>>,
     /// Which log a move with a peer is about (replies carry no log id).
     moves: Mutex<BTreeMap<NodeId, LogId>>,
@@ -269,6 +272,7 @@ impl<S: Store + 'static> Inner<S> {
         if entries.is_empty() {
             return;
         }
+        self.replication.touch(log_id);
         self.hub.publish(
             None,
             &Notice {
@@ -316,6 +320,8 @@ impl<S: Store + 'static> Inner<S> {
         } else {
             logs.remove(&log_id);
         }
+        drop(logs);
+        self.replication.touch(log_id);
     }
 
     /// Whether this node is sourcing a move of `log_id` with its gate set to `moving`.
@@ -330,6 +336,8 @@ impl<S: Store + 'static> Inner<S> {
         } else {
             serving.remove(&log_id);
         }
+        drop(serving);
+        self.replication.touch(log_id);
     }
 
     pub(crate) fn heard(&self, node: NodeId) {
@@ -483,7 +491,13 @@ impl<S: Store + 'static> Inner<S> {
         self.heard(peer);
         match event {
             SessionEvent::Stored { log_id, .. } | SessionEvent::Evaluated { log_id, .. } => {
+                self.replication.touch(*log_id);
                 self.actor(*log_id).send(Command::LogChanged);
+            }
+            // replication-v1 R-2: heads count under the authenticated peer, never the id a frame names.
+            SessionEvent::Inventory { logs, .. } => self.replication.inventory(peer, logs),
+            SessionEvent::HeadAnnounced { log_id, epoch, pos } => {
+                self.replication.announced(*log_id, peer, *epoch, pos.seq);
             }
             SessionEvent::MembershipDiffers => self.push_members(peer, MemberStatus::Active),
             _ => {}
@@ -842,6 +856,7 @@ impl<S: Store + 'static> Node<S> {
             heard: Mutex::new(BTreeMap::new()),
             startup: startup::Startup::default(),
             presence: Presence::new(id),
+            replication: Replication::new(id),
             dial_failures: Mutex::new(BTreeMap::new()),
             moves: Mutex::new(BTreeMap::new()),
             moving: Mutex::new(BTreeSet::new()),
@@ -1194,6 +1209,56 @@ impl<S: Store + 'static> Node<S> {
         &self.inner.presence
     }
 
+    /// How current this node's copy of `agent`'s log is (replication-v1 R-1..R-4); none when this
+    /// node has no log for the agent.
+    ///
+    /// # Errors
+    ///
+    /// A store or log error.
+    pub fn replication(&self, agent: &AgentId) -> Result<Option<ReplicationStatus>, NodeError> {
+        let Some((record, gate)) = self.gated_placement(agent, false)? else {
+            return Ok(None);
+        };
+        let placement = PlacementJson::of(&record, gate == Gate::Moving);
+        let view = self.inner.membership.view();
+        // R-3: only members that may hold a copy count, as announcers and as claimants.
+        let may_hold = |node: &NodeId| may_hold_copy(&view, node);
+        let heads = self.inner.replication.heads(record.log_id);
+        let behind = behind_by(
+            &heads,
+            may_hold,
+            self.inner.id,
+            record.epoch,
+            record.tip.seq,
+        );
+        Ok(Some(ReplicationStatus {
+            holder: placement
+                .holder_node_id
+                .as_deref()
+                .and_then(|hex| hex.parse().ok()),
+            state: placement.state,
+            epoch_n: record.epoch.n,
+            local_tip_seq: record.tip.seq,
+            behind,
+        }))
+    }
+
+    /// Wake-ups of `agent`'s replication status (R-5): a change after each stored, evaluated,
+    /// announced or locally appended entry of its log and each gate change. The receiver fails once
+    /// the node stops; none when it already has.
+    #[must_use]
+    pub fn replication_wakes(&self, agent: &AgentId) -> Option<watch::Receiver<u64>> {
+        self.inner
+            .replication
+            .subscribe(core_log::hashes::log_id(agent))
+    }
+
+    /// Ends every replication stream (R-7). [`Self::shutdown`] does it too; a binding that waits for
+    /// its calls to finish before shutting down calls it first, so no stream holds the node.
+    pub fn close_replication(&self) {
+        self.inner.replication.close();
+    }
+
     /// A handle to the node's own tokio runtime, for bindings that hop their calls onto it.
     #[must_use]
     pub fn runtime(&self) -> tokio::runtime::Handle {
@@ -1220,6 +1285,7 @@ impl<S: Store + 'static> Node<S> {
 
     /// Stops every actor (each stops its runtime and watcher) and the catalog, then the runtime.
     pub async fn shutdown(mut self) {
+        self.inner.replication.close();
         let inner = Arc::clone(&self.inner);
         let _ = self
             .on_node(async move {

@@ -24,6 +24,8 @@ use core_store::BindingKey;
 mod binding;
 #[path = "bridge_presence_tests.rs"]
 mod presence;
+#[path = "bridge_replication_tests.rs"]
+mod replication;
 
 #[path = "bridge_takeover_tests.rs"]
 mod takeover;

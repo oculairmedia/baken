@@ -24,11 +24,12 @@ use crate::ops::{SignedMembershipOp, decode_envelopes};
 use crate::records::{
     CatalogDocument, CatalogHolding, CoreBinding, FailoverSetting, FeedAppendRequest, LogPosition,
     MembershipView, MoveCheck, NodeEvent, NodeInfo, NodeOptions, PeerAddress, PeerPresence,
-    PlacementStatus, TakeoverOutcome, held_view, parse_hex32, parse_node_id, presence_view,
+    PlacementStatus, ReplicationStatus, TakeoverOutcome, held_view, parse_hex32, parse_node_id,
+    presence_view,
 };
 use crate::stream::{
     CatalogEvent, CatalogEventListener, HeldAgentsListener, MembershipListener, NodeEventListener,
-    PresenceListener, TaskHandle, forward, forward_watch,
+    PresenceListener, ReplicationListener, TaskHandle, forward, forward_watch,
 };
 use crate::transport::{LateCarrier, Transport};
 
@@ -312,6 +313,8 @@ impl CoreNode {
         };
         self.hooks.detach();
         running.platform.close();
+        // Replication streams end first (replication-v1 R-7), so none holds the node through the drain.
+        running.node.close_replication();
         let _ = self.events.send(NodeEvent::Stopping);
         if let Some(endpoint) = running.endpoint.clone() {
             let _ = hop(&running.runtime, async move { endpoint.shutdown().await }).await;
@@ -589,6 +592,41 @@ impl CoreNode {
             )
             .await;
         }))
+    }
+
+    /// Streams `agent_id`'s replication status (replication-v1): the status now, then the latest
+    /// after each change of its log, until the handle is cancelled or the node stops; a stop ends
+    /// with `on_closed`. No timer: the stream wakes only when the log or a peer's head changes.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`].
+    pub fn subscribe_replication(
+        &self,
+        agent_id: String,
+        listener: Arc<dyn ReplicationListener>,
+    ) -> Result<Arc<TaskHandle>, CoreError> {
+        let running = self.current()?;
+        let agent = AgentId::new(agent_id.clone());
+        let wakes = running
+            .node
+            .replication_wakes(&agent)
+            .ok_or(CoreError::NotRunning)?;
+        // The task holds the node only while it reads, so a stop never waits on a stream.
+        let node = Arc::downgrade(&running);
+        let read = move || {
+            let running = node.upgrade()?;
+            running
+                .node
+                .replication(&agent)
+                .ok()
+                .map(|status| status.map(|status| ReplicationStatus::of(&agent_id, status)))
+        };
+        Ok(TaskHandle::spawn(
+            &running.runtime,
+            forward_replication(wakes, read, listener),
+        ))
+>>>>>>> 0dbf5edc6e (Replication currency stream, contract and core (letta-mobile-d0oir.121))
     }
 
     /// Streams catalog events until the handle is cancelled or the node stops.
@@ -1018,4 +1056,28 @@ fn shell_answer(
         }
         core_node::ShellWrite::Refused(code) => refusal(code),
     })
+}
+
+/// Delivers `read`'s status at once and after each wake whose status differs from the last one
+/// delivered, until the wakes close (the node stopped), then `on_closed`. A read that fails (a
+/// store error, or the node already gone) delivers nothing and waits for the next wake.
+async fn forward_replication(
+    mut wakes: tokio::sync::watch::Receiver<u64>,
+    read: impl Fn() -> Option<Option<ReplicationStatus>> + Send,
+    listener: Arc<dyn ReplicationListener>,
+) {
+    let mut last = None;
+    loop {
+        wakes.mark_unchanged();
+        if let Some(status) = read()
+            && last.as_ref() != Some(&status)
+        {
+            listener.on_status(status.clone());
+            last = Some(status);
+        }
+        if wakes.changed().await.is_err() {
+            break;
+        }
+    }
+    listener.on_closed();
 }
