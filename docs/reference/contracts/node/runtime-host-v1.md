@@ -57,12 +57,20 @@ of `RuntimeHost`. Amends node-v1 N-14, N-19 and N-21. Fixture: `runtime-host-v1.
     counts as busy until the scheduler settles it: that settle is the scheduler's acknowledgement) and RH-5's turns
     are idle. An occurrence registers as in flight before the fence reads the gate, and a fence closed during that
     read refuses it (`moving`), so quiesce never misses one. The fence reopens when the host stops the agent, or when
-    a gate read that began after the close admits (the move aborted and the core reopened its gate).
+    a gate read that began after the close admits (the move aborted and the core reopened its gate). An occurrence
+    that is never settled stops counting 30 minutes after its admission, so a settle lost for good cannot hold a
+    move's quiesce for longer than that.
+  - RH-3b.4a The scheduler keeps a settle pending until the host answers `ok` and retries it every second. An
+    `admit` or `start` that gets no answer may have been registered by the host: the scheduler treats it as refused
+    (`placement_unavailable`) and settles it too.
   - RH-3b.5 Missed fires are skipped, never caught up. A refused occurrence is recorded in the task's run log as
     `{"status": "skipped", "outcome": "skipped", "reason": <the answer's reason>, "queueItemId": <occurrence id>}`;
     an automatic one-shot ends `missed` with that reason, and a recurring task fires at its next occurrence on
     whichever node then holds the agent. A replayed claim that is refused is dropped from the occurrence journal.
   - RH-3b.6 Cron definitions (`crons.json`) are node-local and do not travel with the agent (tracked separately).
+  - RH-3b.7 The patch and the host are a matched set. A runtime with the patch under a host that announces no fence
+    admits every occurrence, exactly as an unpatched runtime does; a host with a fence under an unpatched runtime is
+    never asked. Placement governs cron turns only when both are deployed.
 - RH-4 The gate is read per input; it is never cached across inputs.
 
 ## 3. Turn control

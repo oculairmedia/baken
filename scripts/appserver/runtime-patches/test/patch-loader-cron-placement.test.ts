@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { __lcpCronFenceFactory, bootSummary, patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mjs";
+import { CRON_FENCE_SOURCE, bootSummary, patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mjs";
 import { resolveDeployedLettaBundle } from "./bundle-fixtures.ts";
 
 // runtime-host-v1 RH-3b: the patched scheduler asks the host's cron fence before it queues an
@@ -17,11 +17,18 @@ const contract = JSON.parse(readFileSync(new URL("../../../../docs/reference/con
 type Answer = { decision: string; reason?: string };
 type Request = { op: string; token: string; session: string; action: string; agent_id: string; occurrence_ids: string[] };
 
+/** The fence exactly as the patch injects it into letta.js. */
+const cronFenceFactory = new Function(`return (${CRON_FENCE_SOURCE})`)() as (env: Record<string, string>, builtins: (id: string) => unknown) => {
+  ask(action: string, agentId: string, ids: string[]): Promise<Answer>;
+  settle(ids: string[]): Promise<void>;
+};
+
 /** A host fence on loopback announced in a temporary backend, answering with [answer]. */
-async function fakeFence(answer: (request: Request) => Answer) {
+async function fakeFence(answer: (request: Request) => Answer | null) {
   const backend = mkdtempSync(join(tmpdir(), "lcp-cron-fence-"));
   const token = randomUUID();
   const requests: Request[] = [];
+  let dropSettles = false;
   const server: Server = createServer((socket) => {
     let buffer = "";
     socket.setEncoding("utf8");
@@ -32,8 +39,10 @@ async function fakeFence(answer: (request: Request) => Answer) {
       const request = JSON.parse(buffer.slice(0, newline)) as Request;
       requests.push(request);
       const reply = request.token !== token ? { decision: "denied" }
-        : request.action === "settle" ? { decision: "ok" } : answer(request);
-      socket.end(JSON.stringify(reply) + "\n");
+        : request.action === "settle" && !dropSettles ? { decision: "ok" } : request.action === "settle" ? null : answer(request);
+      // A null reply is a host that took the request but never answered it (a lost reply).
+      if (reply === null) socket.destroy();
+      else socket.end(JSON.stringify(reply) + "\n");
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -41,9 +50,10 @@ async function fakeFence(answer: (request: Request) => Answer) {
   const announce = (pid = process.pid) =>
     writeFileSync(join(backend, ".baken-cron-fence.json"), JSON.stringify({ v: 1, port, token, pid }), { mode: 0o600 });
   announce();
-  const fence = __lcpCronFenceFactory({ LETTA_LOCAL_BACKEND_DIR: backend }, (id: string) => process.getBuiltinModule(id));
+  const fence = cronFenceFactory({ LETTA_LOCAL_BACKEND_DIR: backend }, (id: string) => process.getBuiltinModule(id));
   return {
     backend, requests, fence, announce,
+    dropSettles(value: boolean) { dropSettles = value; },
     async close() {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       rmSync(backend, { recursive: true, force: true });
@@ -259,4 +269,39 @@ test("pinned anchors apply once, drift is atomic, and the bundle still parses", 
   assert.equal(drift.appliedPatches, expected - 1);
   assert.equal(drift.skippedPatches, 1);
   assert.ok(!drift.source.includes("__lcpCronFence"), "no partial patch");
+});
+
+test("a lost settle reply keeps the occurrence pending and the next settle retries it", async () => {
+  const f = await fakeFence(() => ({ decision: "admit" }));
+  try {
+    const s = scheduler(f.fence);
+    const [a, b] = [s.row(1), s.row(2)];
+    await s.fire.submit([a]);
+    await s.fire.submit([b]);
+    f.dropSettles(true);
+    s.fire.release([a.id]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.deepEqual(settled(f.requests), [a.id], "the settle was sent once and its reply lost");
+    f.dropSettles(false);
+    s.fire.release([b.id]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const acked = f.requests.filter((r) => r.action === "settle").slice(1).flatMap((r) => r.occurrence_ids);
+    assert.deepEqual(acked.sort(), [a.id, b.id].sort(), "the unacknowledged occurrence is settled again");
+  } finally {
+    await f.close();
+  }
+});
+
+test("an admit whose answer is lost is skipped and compensated with a settle", async () => {
+  const f = await fakeFence(() => null);
+  try {
+    const s = scheduler(f.fence);
+    const row = s.row(1);
+    assert.equal((await s.fire.submit([row])).size, 0);
+    assert.deepEqual(s.skipped, [[row.id, "placement_unavailable"]], "still skipped, never queued");
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.deepEqual(settled(f.requests), [row.id], "the host may have registered it, so it is settled");
+  } finally {
+    await f.close();
+  }
 });

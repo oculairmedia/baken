@@ -54,16 +54,13 @@ internal class CronFenceServer private constructor(
         /** The announcement's name in the backend directory; node-local housekeeping. */
         const val FILE_NAME = ".baken-cron-fence.json"
 
-        private const val OP = "cron_fence_v1"
-        private const val TOKEN_BYTES = 32
         private const val READ_TIMEOUT_MS = 2_000
         private const val MAX_REQUEST_BYTES = 64 * 1024
-        private const val MAX_IDS = 256
 
         /** Binds a loopback port, writes the announcement into [backend] and serves [fence] in [scope]. */
         fun start(fence: CronPlacementFence, backend: File, scope: CoroutineScope, pid: Long): CronFenceServer {
             val listener = ServerSocket(0, BACKLOG, InetAddress.getLoopbackAddress())
-            val token = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes))
+            val token = CronFenceToken.random()
             val announcement = File(backend, FILE_NAME)
             try {
                 announce(announcement, listener.localPort, token, pid)
@@ -71,15 +68,16 @@ internal class CronFenceServer private constructor(
                 listener.close()
                 throw e
             }
-            val job = scope.launch(Dispatchers.IO) { serve(listener, fence, token) }
+            val responder = CronFenceResponder(fence, token)
+            val job = scope.launch(Dispatchers.IO) { serve(listener, responder) }
             return CronFenceServer(announcement, listener, job)
         }
 
-        private fun announce(file: File, port: Int, token: String, pid: Long) {
+        private fun announce(file: File, port: Int, token: CronFenceToken, pid: Long) {
             val text = buildJsonObject {
                 put("v", 1)
                 put("port", port)
-                put("token", token)
+                put("token", token.value)
                 put("pid", pid)
             }.toString()
             val temp = File(file.parentFile, "${file.name}.$pid.tmp")
@@ -100,22 +98,22 @@ internal class CronFenceServer private constructor(
                 }
         }
 
-        private suspend fun serve(listener: ServerSocket, fence: CronPlacementFence, token: String) {
+        private suspend fun serve(listener: ServerSocket, responder: CronFenceResponder) {
             while (!listener.isClosed) {
                 val peer = try {
                     runInterruptible { listener.accept() }
                 } catch (_: SocketException) {
                     return
                 }
-                peer.use { answer(it, fence, token) }
+                peer.use { answer(it, responder) }
             }
         }
 
-        private suspend fun answer(peer: Socket, fence: CronPlacementFence, token: String) {
+        private suspend fun answer(peer: Socket, responder: CronFenceResponder) {
             val reply = try {
                 peer.soTimeout = READ_TIMEOUT_MS
                 val line = runInterruptible { readLine(peer) } ?: return
-                reply(line, fence, token)
+                responder.reply(line)
             } catch (_: IOException) {
                 return
             }
@@ -138,55 +136,94 @@ internal class CronFenceServer private constructor(
             return null
         }
 
-        /** RH-3b.2: one request to its answer. */
-        internal suspend fun reply(line: String, fence: CronPlacementFence, token: String): JsonObject {
-            val request = CronFenceRequest.parse(line, token) ?: return decision("denied")
-            if (request.action == SETTLE) {
-                fence.settle(request.session, request.ids)
-                return decision("ok")
-            }
-            return when (val answer = fence.ask(request.session, AgentId(request.agent), request.ids)) {
-                CronFenceAnswer.Admit -> decision("admit")
-                is CronFenceAnswer.Skip -> buildJsonObject {
-                    put("decision", "skip")
-                    put("reason", answer.reason)
-                }
-            }
-        }
-
-        private fun decision(value: String) = buildJsonObject { put("decision", value) }
-
         private const val BACKLOG = 16
-        private const val SETTLE = "settle"
-        private val ACTIONS = setOf("admit", "start", SETTLE)
+    }
+}
 
-        /** A request, validated: its token matches and every field has its type. */
-        private class CronFenceRequest(val session: String, val action: String, val agent: String, val ids: List<String>) {
-            companion object {
-                fun parse(line: String, expected: String): CronFenceRequest? {
-                    val value = runCatching { LettaJson.wire.parseToJsonElement(line).jsonObject }.getOrNull() ?: return null
-                    val text = { key: String -> (value[key] as? JsonPrimitive)?.takeIf { it.isString }?.content }
-                    val authorized = value["op"] == JsonPrimitive(OP) && text("token")?.let { sameToken(it, expected) } == true
-                    return if (authorized) fields(text, value["occurrence_ids"] as? JsonArray) else null
-                }
+/** The secret a request must carry, from the announcement. */
+@JvmInline
+internal value class CronFenceToken(val value: String) {
+    fun matches(candidate: String): Boolean = MessageDigest.isEqual(candidate.encodeToByteArray(), value.encodeToByteArray())
 
-                /** The request's fields, each of its type; null when any is missing or malformed. */
-                private fun fields(text: (String) -> String?, occurrences: JsonArray?): CronFenceRequest? {
-                    val session = text("session")?.takeIf(String::isNotBlank) ?: return null
-                    val agent = text("agent_id")?.takeIf(String::isNotBlank) ?: return null
-                    val action = text("action")?.takeIf { it in ACTIONS } ?: return null
-                    val ids = occurrences?.let(::texts)?.takeIf { it.size in 1..MAX_IDS }
-                    return ids?.let { CronFenceRequest(session, action, agent, it) }
-                }
+    companion object {
+        private const val BYTES = 32
 
-                private fun texts(array: JsonArray): List<String>? {
-                    val values = array.mapNotNull { (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content }
-                    return values.takeIf { it.size == array.size }
-                }
-
-                private fun sameToken(actual: String, expected: String) =
-                    MessageDigest.isEqual(actual.encodeToByteArray(), expected.encodeToByteArray())
-            }
+        fun random(): CronFenceToken {
+            val bytes = ByteArray(BYTES).also(SecureRandom()::nextBytes)
+            return CronFenceToken(Base64.getUrlEncoder().withoutPadding().encodeToString(bytes))
         }
     }
 }
+
+/** RH-3b.2: answers one request line for [fence], if it carries [token]. */
+internal class CronFenceResponder(private val fence: CronPlacementFence, private val token: CronFenceToken) {
+    suspend fun reply(line: String): JsonObject {
+        val request = CronFenceRequest.parse(line, token) ?: return decision("denied")
+        if (request.action == CronFenceAction.SETTLE) {
+            fence.settle(request.session, request.ids)
+            return decision("ok")
+        }
+        return when (val answer = fence.ask(request.session, request.agent, request.ids)) {
+            CronFenceAnswer.Admit -> decision("admit")
+            is CronFenceAnswer.Skip -> buildJsonObject {
+                put("decision", "skip")
+                put("reason", answer.reason.wire)
+            }
+        }
+    }
+
+    private fun decision(value: String) = buildJsonObject { put("decision", value) }
+}
+
+/** What a request asks of the fence (RH-3b.2). */
+private enum class CronFenceAction(val wire: String) {
+    ADMIT("admit"),
+    START("start"),
+    SETTLE("settle"),
+    ;
+
+    companion object {
+        fun of(wire: String?): CronFenceAction? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
+/** A request, validated: its token matches and every field has its type. */
+private class CronFenceRequest(
+    val session: CronSession,
+    val action: CronFenceAction,
+    val agent: AgentId,
+    val ids: List<CronOccurrenceId>,
+) {
+    companion object {
+        private const val OP = "cron_fence_v1"
+        private const val MAX_IDS = 256
+
+        fun parse(line: String, expected: CronFenceToken): CronFenceRequest? {
+            val value = runCatching { LettaJson.wire.parseToJsonElement(line).jsonObject }.getOrNull() ?: return null
+            val fields = Fields(value)
+            val authorized = value["op"] == JsonPrimitive(OP) && fields.text("token")?.let(expected::matches) == true
+            return if (authorized) fields.request() else null
+        }
+    }
+
+    /** The typed fields of one request object. */
+    private class Fields(private val value: JsonObject) {
+        fun text(key: String): String? = (value[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+        private fun nonBlank(key: String): String? = text(key)?.takeIf(String::isNotBlank)
+
+        fun request(): CronFenceRequest? {
+            val session = nonBlank("session")?.let(::CronSession) ?: return null
+            val agent = nonBlank("agent_id")?.let(::AgentId) ?: return null
+            val action = CronFenceAction.of(text("action")) ?: return null
+            return ids()?.let { CronFenceRequest(session, action, agent, it) }
+        }
+
+        private fun ids(): List<CronOccurrenceId>? {
+            val array = value["occurrence_ids"] as? JsonArray ?: return null
+            val ids = array.mapNotNull { (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content }
+            return ids.takeIf { it.size == array.size && it.size in 1..MAX_IDS }?.map(::CronOccurrenceId)
+        }
+    }
+}
+

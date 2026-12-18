@@ -25,6 +25,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -40,7 +42,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /** runtime-host-v1 RH-3b: the host's cron fence and the quiesce that waits for the scheduler. */
 class CronPlacementFenceTest {
     private val agent = AgentId("agent-alpha")
-    private val session = "app-server-1"
+    private val session = CronSession("app-server-1")
 
     @Test
     fun `every fixture row gives its answer`() = runTest {
@@ -48,9 +50,9 @@ class CronPlacementFenceTest {
             val fence = CronPlacementFence().apply { gate = AgentPlacementGate { row.admission() } }
             if (row.getValue("closed").jsonPrimitive.boolean) fence.close(agent)
             val expected = row.getValue("answer").jsonObject
-            val answer = fence.ask(session, agent, listOf("task@1"))
+            val answer = fence.ask(session, agent, ids("task@1"))
             assertEquals(expected.textOrNull("decision"), answer.decision(), row.name)
-            assertEquals(expected["reason"]?.jsonPrimitive?.content, (answer as? CronFenceAnswer.Skip)?.reason, row.name)
+            assertEquals(expected["reason"]?.jsonPrimitive?.content, (answer as? CronFenceAnswer.Skip)?.reason?.wire, row.name)
         }
     }
 
@@ -60,17 +62,17 @@ class CronPlacementFenceTest {
         val fence = CronPlacementFence().apply { gate = AgentPlacementGate { admission } }
         val host = host(fence)
 
-        assertEquals(CronFenceAnswer.Admit, fence.ask(session, agent, listOf("task@1")))
-        fence.settle(session, listOf("task@1"))
+        assertEquals(CronFenceAnswer.Admit, fence.ask(session, agent, ids("task@1")))
+        fence.settle(session, ids("task@1"))
         // The core shuts its gate and quiesces: the fence closes before the wait.
         admission = refused(state = "active", moving = true)
         assertEquals(QuiesceOutcome.IDLE, host.quiesce(agent.value, 1_000uL))
-        assertEquals(CronFenceAnswer.Skip("moving"), fence.ask(session, agent, listOf("task@2")))
+        assertEquals(CronFenceAnswer.Skip(CronSkipReason.MOVING), fence.ask(session, agent, ids("task@2")))
         // Committed: the agent lives on another node now. Nothing fires here, and nothing is in flight.
         admission = refused(state = "active", moving = false)
-        assertEquals(CronFenceAnswer.Skip("moving"), fence.ask(session, agent, listOf("task@3")))
+        assertEquals(CronFenceAnswer.Skip(CronSkipReason.MOVING), fence.ask(session, agent, ids("task@3")))
         host.stop(agent.value)
-        assertEquals(CronFenceAnswer.Skip("not_holder"), fence.ask(session, agent, listOf("task@4")))
+        assertEquals(CronFenceAnswer.Skip(CronSkipReason.NOT_HOLDER), fence.ask(session, agent, ids("task@4")))
         assertEquals(emptySet(), fence.inFlight(agent))
     }
 
@@ -78,7 +80,7 @@ class CronPlacementFenceTest {
     fun `a non-holder records a skip with its reason`() = runTest {
         val fence = CronPlacementFence().apply { gate = AgentPlacementGate { refused(state = "active", moving = false) } }
 
-        assertEquals(CronFenceAnswer.Skip("not_holder"), fence.ask(session, agent, listOf("task@1")))
+        assertEquals(CronFenceAnswer.Skip(CronSkipReason.NOT_HOLDER), fence.ask(session, agent, ids("task@1")))
         assertEquals(emptySet(), fence.inFlight(agent), "a refused occurrence is not in flight")
     }
 
@@ -87,15 +89,15 @@ class CronPlacementFenceTest {
         var admission: InputAdmission = InputAdmission.Admit
         val fence = CronPlacementFence().apply { gate = AgentPlacementGate { admission } }
         val host = host(fence)
-        assertEquals(CronFenceAnswer.Admit, fence.ask(session, agent, listOf("task@1")))
+        assertEquals(CronFenceAnswer.Admit, fence.ask(session, agent, ids("task@1")))
 
         // As in a move, the core shuts its gate before it quiesces (RH-5).
         admission = refused(state = "active", moving = true)
         val outcome = async { host.quiesce(agent.value, 10_000uL) }
         advanceTimeBy(2_000.milliseconds)
         assertFalse(outcome.isCompleted, "a queued or started cron turn keeps the agent busy")
-        assertEquals(CronFenceAnswer.Skip("moving"), fence.ask(session, agent, listOf("task@2")), "the fence closed first")
-        fence.settle(session, listOf("task@1"))
+        assertEquals(CronFenceAnswer.Skip(CronSkipReason.MOVING), fence.ask(session, agent, ids("task@2")), "the fence closed first")
+        fence.settle(session, ids("task@1"))
         advanceTimeBy(100.milliseconds)
         runCurrent()
 
@@ -105,7 +107,7 @@ class CronPlacementFenceTest {
     @Test
     fun `a cron turn that outlasts the deadline leaves the agent busy`() = runTest {
         val fence = CronPlacementFence().apply { gate = AgentPlacementGate { InputAdmission.Admit } }
-        fence.ask(session, agent, listOf("task@1"))
+        fence.ask(session, agent, ids("task@1"))
 
         assertEquals(QuiesceOutcome.BUSY, host(fence).quiesce(agent.value, 500uL))
         assertEquals(500L, testScheduler.currentTime)
@@ -121,13 +123,13 @@ class CronPlacementFenceTest {
                 resume.await()
             }
         }
-        val answer = async { fence.ask(session, agent, listOf("task@1")) }
+        val answer = async { fence.ask(session, agent, ids("task@1")) }
         reading.await()
         fence.close(agent)
-        assertEquals(setOf("task@1"), fence.inFlight(agent), "registered before the read, so quiesce waits for it")
+        assertEquals(setOf(CronOccurrenceId("task@1")), fence.inFlight(agent), "registered before the read, so quiesce waits for it")
         resume.complete(InputAdmission.Admit)
 
-        assertEquals(CronFenceAnswer.Skip("moving"), answer.await())
+        assertEquals(CronFenceAnswer.Skip(CronSkipReason.MOVING), answer.await())
         assertEquals(emptySet(), fence.inFlight(agent))
     }
 
@@ -136,23 +138,36 @@ class CronPlacementFenceTest {
         val fence = CronPlacementFence().apply { gate = AgentPlacementGate { InputAdmission.Admit } }
         fence.close(agent)
 
-        assertEquals(CronFenceAnswer.Admit, fence.ask(session, agent, listOf("task@1")))
-        assertEquals(CronFenceAnswer.Admit, fence.ask(session, agent, listOf("task@2")))
+        assertEquals(CronFenceAnswer.Admit, fence.ask(session, agent, ids("task@1")))
+        assertEquals(CronFenceAnswer.Admit, fence.ask(session, agent, ids("task@2")))
     }
 
     @Test
     fun `a new App Server process settles the occurrences of the old one`() = runTest {
         val fence = CronPlacementFence().apply { gate = AgentPlacementGate { InputAdmission.Admit } }
-        fence.ask(session, agent, listOf("task@1"))
+        fence.ask(session, agent, ids("task@1"))
 
-        fence.ask("app-server-2", agent, listOf("task@2"))
+        fence.ask(CronSession("app-server-2"), agent, ids("task@2"))
 
-        assertEquals(setOf("task@2"), fence.inFlight(agent))
+        assertEquals(setOf(CronOccurrenceId("task@2")), fence.inFlight(agent))
+    }
+
+    @Test
+    fun `an occurrence never settled stops holding quiesce after the TTL`() = runTest {
+        val clock = TestTimeSource()
+        val fence = CronPlacementFence(ttl = 10.seconds, clock = clock).apply {
+            gate = AgentPlacementGate { InputAdmission.Admit }
+        }
+        fence.ask(session, agent, ids("task@1"))
+        clock += 9_999.milliseconds
+        assertEquals(setOf(CronOccurrenceId("task@1")), fence.inFlight(agent), "still in flight before the TTL")
+        clock += 1.milliseconds
+        assertEquals(emptySet(), fence.inFlight(agent), "a lost settle cannot hold a move for good")
     }
 
     @Test
     fun `a fence without a gate admits nothing`() = runTest {
-        assertEquals(CronFenceAnswer.Skip("placement_unavailable"), CronPlacementFence().ask(session, agent, listOf("t@1")))
+        assertEquals(CronFenceAnswer.Skip(CronSkipReason.UNAVAILABLE), CronPlacementFence().ask(session, agent, ids("t@1")))
     }
 
     @Test
@@ -171,9 +186,9 @@ class CronPlacementFenceTest {
                 """{"op":"cron_fence_v1","token":"$token","session":"s1","action":"$action",""" +
                     """"agent_id":"agent-alpha","occurrence_ids":["task@1"]}"""
             assertEquals("""{"decision":"admit"}""", exchange(server.port, request(token, "admit")))
-            assertEquals(setOf("task@1"), fence.inFlight(agent))
+            assertEquals(setOf(CronOccurrenceId("task@1")), fence.inFlight(agent))
             assertEquals("""{"decision":"denied"}""", exchange(server.port, request("wrong-token-wrong-token", "settle")))
-            assertEquals(setOf("task@1"), fence.inFlight(agent))
+            assertEquals(setOf(CronOccurrenceId("task@1")), fence.inFlight(agent))
             assertEquals("""{"decision":"ok"}""", exchange(server.port, request(token, "settle")))
             assertEquals(emptySet(), fence.inFlight(agent))
         } finally {
@@ -201,6 +216,8 @@ class CronPlacementFenceTest {
     private fun refused(state: String, moving: Boolean) = InputAdmission.Refused(placement(if (moving) "moving" else state))
 
     private fun placement(state: String) = AgentPlacement(agent, HOLDER, 1, HOLDER, state, null)
+
+    private fun ids(vararg values: String) = values.map(::CronOccurrenceId)
 
     private fun CronFenceAnswer.decision() = if (this == CronFenceAnswer.Admit) "admit" else "skip"
 

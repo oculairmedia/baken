@@ -101,6 +101,12 @@ occurrence fires as before. A refused occurrence is skipped and recorded in the 
 reason `not_holder`, `moving` or `placement_unavailable`; it is never caught up. The patch adds one
 to the boot count. Tests: `test/patch-loader-cron-placement.test.ts`.
 
+**Deploy the patch and the fence-announcing host together** (RH-3b.7). The host side lives in the
+wrapper, desktop and Android builds that carry `CronPlacementFence` / `CronFenceServer`. A runtime
+with this patch under an older host finds no announcement and admits every occurrence (ungoverned,
+as before); an older runtime under a new host never asks the fence. Cron turns follow placement only
+once both are rolled out, so stage the loader and the matching host build in the same cutover.
+
 ## Conversation create reads its memory in one batch
 
 The `lcp-memory-batched-read` patch uses one `git cat-file --batch` process for projected Markdown

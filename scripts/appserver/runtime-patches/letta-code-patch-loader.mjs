@@ -3808,105 +3808,161 @@ function memoryBatchedRead(state) {
 // quiesce waits for. A refused occurrence is skipped, never caught up (RH-3b.5). With no fence
 // announced in the backend directory no core governs it, and every occurrence is admitted.
 //
-// The factory is injected by its source text, so it must stay self-contained.
-export function __lcpCronFenceFactory(env, builtins) {
+// The fence runs only inside letta.js: like the turn-lock helper it is kept here as source text
+// (one class in one function), injected into the bundle, and evaluated by the tests. It must stay
+// self-contained, and contain no backtick.
+//
+// Settles are retried until the host answers `ok`: an occurrence the host counts in flight and
+// never hears settled would keep a move's quiesce busy. An admit whose answer was lost may have
+// been registered by the host, so it stays skipped here and is settled (compensated) as well.
+export const CRON_FENCE_SOURCE = String.raw`function cronFence(env, builtins) {
   const fs = builtins("node:fs");
   const path = builtins("node:path");
   const net = builtins("node:net");
-  const crypto = builtins("node:crypto");
-  const FENCE_FILE = ".baken-cron-fence.json";
-  const TIMEOUT_MS = 2000;
-  const MAX_ANSWER_BYTES = 4096;
-  const REASONS = ["not_holder", "moving", "placement_unavailable"];
-  const session = crypto.randomUUID();
-  const UNAVAILABLE = { decision: "skip", reason: "placement_unavailable" };
-  const ADMIT = { decision: "admit" };
-  const admitted = new Map();
-  const alive = (pid) => {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch (error) {
-      return error?.code === "EPERM";
+  const session = builtins("node:crypto").randomUUID();
+  const ADMIT = Object.freeze({ decision: "admit" });
+  const UNAVAILABLE = Object.freeze({ decision: "skip", reason: "placement_unavailable" });
+  const REASONS = new Set(["not_holder", "moving", "placement_unavailable"]);
+
+  // The host's announcement and the socket to it. null: no core governs this backend.
+  class Host {
+    find() {
+      const dir = env.LETTA_LOCAL_BACKEND_DIR;
+      if (typeof dir !== "string" || !path.isAbsolute(dir)) return null;
+      const value = this.read(path.join(dir, ".baken-cron-fence.json"));
+      if (value === null || value === "unavailable") return value;
+      if (!Number.isInteger(value?.pid) || value.pid <= 0) return "unavailable";
+      return this.alive(value.pid) ? this.endpoint(value) : null;
     }
-  };
-  const positive = (n, below) => Number.isInteger(n) && n > 0 && n < below;
-  const token = (value) => typeof value?.token === "string" && value.token.length >= 16;
-  const wellFormed = (value) => value?.v === 1 && positive(value.port, 65536) && token(value);
-  const parse = (text) => {
-    let value;
-    try { value = JSON.parse(text); } catch { return "unavailable"; }
-    if (!positive(value?.pid, 2 ** 31)) return "unavailable";
-    if (!alive(value.pid)) return null;
-    return wellFormed(value) ? { port: value.port, token: value.token } : "unavailable";
-  };
-  // null: no core governs this backend. An announcement that cannot be read fails closed.
-  const announcement = () => {
-    const dir = env.LETTA_LOCAL_BACKEND_DIR;
-    if (typeof dir !== "string" || !path.isAbsolute(dir)) return null;
-    try {
-      return parse(fs.readFileSync(path.join(dir, FENCE_FILE), "utf8"));
-    } catch (error) {
-      return error?.code === "ENOENT" ? null : "unavailable";
+
+    read(file) {
+      try {
+        return JSON.parse(fs.readFileSync(file, "utf8"));
+      } catch (error) {
+        return error?.code === "ENOENT" ? null : "unavailable";
+      }
     }
-  };
-  const exchange = (fence, request) => new Promise((resolve) => {
-    let buffer = "";
-    let done = false;
-    const socket = net.createConnection({ host: "127.0.0.1", port: fence.port });
-    const finish = (value) => {
-      if (done) return;
-      done = true;
-      socket.destroy();
-      resolve(value);
-    };
-    socket.setEncoding("utf8");
-    socket.setTimeout(TIMEOUT_MS, () => finish(null));
-    socket.on("connect", () => socket.write(JSON.stringify({ ...request, token: fence.token, session }) + "\n"));
-    socket.on("data", (chunk) => {
-      buffer += chunk;
-      const newline = buffer.indexOf("\n");
-      if (buffer.length > MAX_ANSWER_BYTES) return finish(null);
-      if (newline < 0) return;
-      try { finish(JSON.parse(buffer.slice(0, newline))); } catch { finish(null); }
-    });
-    socket.on("error", () => finish(null));
-    socket.on("end", () => finish(null));
-  });
-  const answerOf = (value) => {
-    if (value?.decision === "admit") return ADMIT;
-    if (value?.decision === "skip" && REASONS.includes(value.reason)) return { decision: "skip", reason: value.reason };
-    return UNAVAILABLE;
-  };
-  return {
-    session,
+
+    endpoint(value) {
+      const port = Number.isInteger(value.port) && value.port > 0 && value.port < 65536;
+      const token = typeof value.token === "string" && value.token.length >= 16;
+      return value.v === 1 && port && token ? { port: value.port, token: value.token } : "unavailable";
+    }
+
+    alive(pid) {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch (error) {
+        return error?.code === "EPERM";
+      }
+    }
+
+    // One JSON line out, one in; null for any failure, no answer within 2 s included.
+    send(fence, request) {
+      if (fence === null || fence === "unavailable") return Promise.resolve(null);
+      return new Promise((resolve) => {
+        let buffer = "";
+        const socket = net.createConnection({ host: "127.0.0.1", port: fence.port });
+        const finish = (value) => {
+          socket.destroy();
+          resolve(value);
+        };
+        const line = JSON.stringify({ op: "cron_fence_v1", ...request, token: fence.token, session }) + "\n";
+        socket.setEncoding("utf8");
+        socket.setTimeout(2000, () => finish(null));
+        socket.on("connect", () => socket.write(line));
+        socket.on("data", (chunk) => {
+          buffer += chunk;
+          const end = buffer.indexOf("\n");
+          if (end >= 0 || buffer.length > 4096) finish(end >= 0 ? this.parse(buffer.slice(0, end)) : null);
+        });
+        socket.on("error", () => finish(null));
+        socket.on("end", () => finish(null));
+      });
+    }
+
+    parse(line) {
+      try {
+        return JSON.parse(line);
+      } catch {
+        return null;
+      }
+    }
+  }
+
+  // Occurrences this App Server holds admitted, and settles the host has not acknowledged yet.
+  class CronFence {
+    host = new Host();
+    admitted = new Map();
+    unsettled = new Map();
+    retry = null;
+    flushing = Promise.resolve();
+
+    answerOf(reply) {
+      if (reply?.decision === "admit") return ADMIT;
+      return reply?.decision === "skip" && REASONS.has(reply.reason) ? { decision: "skip", reason: reply.reason } : UNAVAILABLE;
+    }
+
     async ask(action, agentId, ids) {
-      agentId ??= admitted.get(ids[0]);
-      const fence = announcement();
+      const agent = agentId ?? this.admitted.get(ids[0]);
+      const fence = this.host.find();
       if (fence === null) return ADMIT;
-      const reply = fence === "unavailable" ? null
-        : await exchange(fence, { op: "cron_fence_v1", action, agent_id: agentId, occurrence_ids: ids });
-      const answer = answerOf(reply);
-      for (const id of ids) {
-        if (answer.decision === "admit") admitted.set(id, agentId);
-        else admitted.delete(id);
-      }
+      const reply = await this.host.send(fence, { action, agent_id: agent, occurrence_ids: ids });
+      const answer = this.answerOf(reply);
+      ids.forEach((id) => this.admitted.delete(id));
+      if (answer === ADMIT) ids.forEach((id) => this.admitted.set(id, agent));
+      // No answer: the host may hold the occurrence in flight. It stays skipped here and is settled.
+      if (reply === null && fence !== "unavailable") await this.pend(agent, ids);
       return answer;
-    },
+    }
+
+    // The occurrences are over here. Each stays pending until the host acknowledges it.
     async settle(ids) {
-      const byAgent = new Map();
-      for (const id of ids) {
-        const agent = admitted.get(id);
-        if (agent === undefined) continue;
-        admitted.delete(id);
-        byAgent.set(agent, [...(byAgent.get(agent) ?? []), id]);
+      const known = ids.filter((id) => this.admitted.has(id));
+      for (const id of known) {
+        this.unsettled.set(id, this.admitted.get(id));
+        this.admitted.delete(id);
       }
-      const fence = byAgent.size ? announcement() : null;
-      if (fence === null || fence === "unavailable") return;
-      for (const [agent, list] of byAgent) {
-        await exchange(fence, { op: "cron_fence_v1", action: "settle", agent_id: agent, occurrence_ids: list });
+      await this.flush();
+    }
+
+    pend(agent, ids) {
+      ids.forEach((id) => this.unsettled.set(id, agent));
+      return this.flush();
+    }
+
+    // Serialized, so a retry and a new settle never send the same occurrence twice at once.
+    flush() {
+      this.flushing = this.flushing.then(() => this.sendPending());
+      return this.flushing;
+    }
+
+    async sendPending() {
+      const fence = this.unsettled.size ? this.host.find() : null;
+      if (fence === null) return this.unsettled.clear();
+      for (const [agent, list] of this.byAgent()) {
+        const reply = await this.host.send(fence, { action: "settle", agent_id: agent, occurrence_ids: list });
+        if (reply?.decision === "ok") list.forEach((id) => this.unsettled.delete(id));
       }
-    },
+      this.scheduleRetry();
+    }
+
+    byAgent() {
+      const groups = new Map();
+      for (const [id, agent] of this.unsettled) groups.set(agent, [...(groups.get(agent) ?? []), id]);
+      return groups;
+    }
+
+    scheduleRetry() {
+      if (!this.unsettled.size || this.retry) return;
+      this.retry = setTimeout(() => {
+        this.retry = null;
+        this.flush();
+      }, 1000);
+      this.retry.unref?.();
+    }
+
     // A started occurrence is over when its turn is. The pump settles a turn it dispatched; this
     // also settles one consumed into a turn that was already running.
     watch(ids, live) {
@@ -3916,9 +3972,11 @@ export function __lcpCronFenceFactory(env, builtins) {
         this.settle(ids);
       }, 250);
       timer.unref?.();
-    },
-  };
+    }
+  }
+  return new CronFence();
 }
+`;
 
 const CRON_PLACEMENT_MARK = "// lcp-cron-placement";
 
@@ -3931,7 +3989,7 @@ globalThis.__lcpCronFence ??= (() => {
     const refuse = { decision: "skip", reason: "placement_unavailable" };
     return { session: "none", ask: async () => refuse, settle: async () => {} };
   }
-  return (${__lcpCronFenceFactory.toString()})(process.env, getBuiltin);
+  return (${CRON_FENCE_SOURCE})(process.env, getBuiltin);
 })();
 `;
 
