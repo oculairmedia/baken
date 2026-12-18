@@ -115,7 +115,7 @@ internal object DebugHookScan {
             if ("stopByUser" in text && !path.endsWith(VIEW_MODEL_FILE)) {
                 add("$path: stopByUser outside ConfigViewModel.stopLocalRuntime")
             }
-            if ("stopLocalRuntime" in text && !path.endsWith(VIEW_MODEL_FILE) && !path.endsWith(SETTINGS_SCREEN_FILE)) {
+            if ("stopLocalRuntime" in text && listOf(VIEW_MODEL_FILE, SETTINGS_SCREEN_FILE).none(path::endsWith)) {
                 add("$path: stopLocalRuntime bound outside SettingsScreen.kt")
             }
         }
