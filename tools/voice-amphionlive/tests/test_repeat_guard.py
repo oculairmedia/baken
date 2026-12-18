@@ -190,3 +190,23 @@ async def test_a_backchannel_while_the_user_is_still_speaking_is_never_cut(call,
     await h.expect("user.speech_started")
     over = await model.say("Okay.")
     assert audio_of(h, over) and h.of("reply.done")[1]["status"] == "completed"
+
+
+async def test_a_repeat_that_matches_after_its_audio_wait_still_shows_no_text(call, fake):
+    """CodeRabbit on #3126: past MAX_HELD_PATCHES the audio must go out (silence would be heard), but the text stays withheld until
+    the repeat is decided, so a repeat cut late leaves no partial text for the host to keep."""
+    from amphion_plugin.session import MAX_HELD_PATCHES
+    sentence = "There is no snow on the ground now, and a dusting is possible this weekend."
+    h = await open_call(call, fake)
+    model = Speaker(h, fake)
+    await model.say(sentence)
+    await fake.push({"type": "reply.started", "frame": 20})
+    await fake.push({"type": "reply.text", "frame": 21, "delta": "There is no snow "})
+    for _ in range(MAX_HELD_PATCHES + 2):
+        await fake.push_patch()
+    await wait_until(lambda: len(h.of("reply.started")) == 2, what="second reply started")
+    second = h.of("reply.started")[1]
+    await wait_until(lambda: audio_of(h, second), what="audio released after the wait")
+    await fake.push({"type": "reply.text", "frame": 22, "delta": "on the ground now, and a dusting is possible this weekend."})
+    await wait_until(lambda: len(h.of("reply.done")) == 2, what="the late repeat cut")
+    assert text_of(h, second) == [] and h.of("reply.done")[1]["status"] == "cancelled"

@@ -142,7 +142,9 @@ class Reply:
         self.cut_by: str | None = None   # signal that ended it: yield | vad | partial | host_cancel | host_truncate | repeat | model
         self.hold = False                # its text so far begins like a recent reply: audio and text wait until that is settled
         self.held: list[bytes] = []
-        self.held_text = ""              # reply.text deltas withheld with the audio: sent once if it diverges, dropped if cut
+        self.held_text = ""              # reply.text deltas withheld while it may be a repeat: sent once if not, dropped if cut
+        self.may_repeat = False          # its text so far begins like a recent reply (text waits even after the audio wait ends)
+        self.hold_spent = False          # its audio already waited MAX_HELD_PATCHES once: it is not held again
         self.guarded = True              # the repeat guard applies: decided when it starts (not while the user is still speaking,
                                          # and not for the one reply that answers a request to hear it again)
 
@@ -1026,7 +1028,7 @@ class Session:
         r.text += f["delta"]
         r.held_text += f["delta"]
         await self._check_repeat(r)
-        if not r.closed and not r.hold:
+        if not r.closed and not r.may_repeat:
             await self._flush_text(r)
 
     async def _flush_text(self, r: Reply) -> None:
@@ -1100,7 +1102,9 @@ class Session:
         """A patch of a reply that may be a repeat waits, up to MAX_HELD_PATCHES, then the held audio goes out."""
         r.held.append(pcm)
         if len(r.held) > MAX_HELD_PATCHES:
-            await self._release_held(r)
+            # Silence any longer would be heard. The audio goes out; the text stays withheld until the reply is settled.
+            r.hold_spent = True
+            await self._release_audio(r)
 
     async def _forward_patch(self, r: Reply, pcm: bytes) -> None:
         try:
@@ -1126,8 +1130,9 @@ class Session:
             r.held_text = ""
             return True
         if any(old.startswith(words) for old in self.recent_replies):
-            r.hold = True
-        elif r.hold:
+            r.may_repeat = True
+            r.hold = not r.hold_spent
+        elif r.may_repeat:
             await self._release_held(r)
         return False
 
@@ -1138,14 +1143,19 @@ class Session:
             return False
         if status == "completed" and await self._check_repeat(r):
             return False
-        if r.hold:
+        if r.hold or r.may_repeat:
             await self._release_held(r)
         return True
 
     async def _release_held(self, r: Reply) -> None:
-        r.hold = False
+        """The reply is not a repeat: its withheld text and audio go out."""
+        r.may_repeat = False
         if not r.closed:
             await self._flush_text(r)
+        await self._release_audio(r)
+
+    async def _release_audio(self, r: Reply) -> None:
+        r.hold = False
         held, r.held = r.held, []
         for pcm in held:
             if r.closed or r.muted:
