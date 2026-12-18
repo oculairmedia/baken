@@ -23,6 +23,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import com.letta.mobile.core.ffi.CatalogHolding
 import com.letta.mobile.core.ffi.Member
 import com.letta.mobile.core.ffi.MemberStatus
 import com.letta.mobile.core.ffi.MembershipView
@@ -263,6 +264,8 @@ class ShellReplicationIndicatorTest {
         )
 
         override fun presenceViews(): Flow<List<PeerPresence>> = flowOf(listOf(PeerPresence(holder, holderOnline, lastSeenMs)))
+
+        override fun heldAgentViews(): Flow<List<CatalogHolding>> = flowOf(emptyList())
 
         override fun replication(agent: AgentId): Flow<ReplicationStatus?> = flowOf(status.takeIf { agent.value == it.agentId })
     }
