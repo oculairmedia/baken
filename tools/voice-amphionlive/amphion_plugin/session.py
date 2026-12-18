@@ -1089,32 +1089,32 @@ class Session:
         await self._send_audio(r, ogg, samples)
 
     # ------------------------------------------------------------------ consecutive-duplicate guard
-    async def _check_repeat(self, r: Reply) -> None:
+    async def _check_repeat(self, r: Reply) -> bool:
         """The model said the same thing again (call-35549814 "Meri." x3; call-38072539 a delegated answer twice in a row): once a
         reply's words equal one of the call's last completed replies it is cut, unheard where it can be. While they only begin like
         one, its audio waits (up to MAX_HELD_PATCHES) so a repeat that is cut at its last word was never sent. The text reaches the
         plugin before the audio that says it, which is what makes the wait possible. A user line that asked for the reply again
-        lets it through."""
+        lets it through. Returns True when it cut ``r``."""
         words = normalize_reply(r.text)
         if not words or r.closed or self.asked_again:
-            return
+            return False
         if words in self.recent_replies:
             log.info("repeated reply suppressed")
             await self._cut(r, "repeat", "cancelled")
             r.held.clear()
-        elif any(old.startswith(words) for old in self.recent_replies):
+            return True
+        if any(old.startswith(words) for old in self.recent_replies):
             r.hold = True
         elif r.hold:
             await self._release_held(r)
+        return False
 
     async def _settle_repeat(self, r: Reply, status: str) -> bool:
         """Before a reply closes: a completed one is checked against the recent replies once more (its final text may be the repeat
         its deltas never completed), and any audio still held goes out. False when the reply is already closed or was cut."""
         if r.closed:
             return False
-        if status == "completed":
-            await self._check_repeat(r)
-        if r.closed:
+        if status == "completed" and await self._check_repeat(r):
             return False
         if r.hold:
             await self._release_held(r)
