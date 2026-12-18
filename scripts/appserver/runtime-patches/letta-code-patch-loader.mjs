@@ -3830,17 +3830,15 @@ export function __lcpCronFenceFactory(env, builtins) {
       return error?.code === "EPERM";
     }
   };
+  const positive = (n, below) => Number.isInteger(n) && n > 0 && n < below;
+  const token = (value) => typeof value?.token === "string" && value.token.length >= 16;
+  const wellFormed = (value) => value?.v === 1 && positive(value.port, 65536) && token(value);
   const parse = (text) => {
-    try {
-      const value = JSON.parse(text);
-      if (!Number.isInteger(value?.pid) || value.pid <= 0) return "unavailable";
-      if (!alive(value.pid)) return null;
-      const portOk = Number.isInteger(value.port) && value.port > 0 && value.port < 65536;
-      if (value.v !== 1 || !portOk || typeof value.token !== "string" || value.token.length < 16) return "unavailable";
-      return { port: value.port, token: value.token };
-    } catch {
-      return "unavailable";
-    }
+    let value;
+    try { value = JSON.parse(text); } catch { return "unavailable"; }
+    if (!positive(value?.pid, 2 ** 31)) return "unavailable";
+    if (!alive(value.pid)) return null;
+    return wellFormed(value) ? { port: value.port, token: value.token } : "unavailable";
   };
   // null: no core governs this backend. An announcement that cannot be read fails closed.
   const announcement = () => {

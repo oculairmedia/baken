@@ -164,15 +164,19 @@ internal class CronFenceServer private constructor(
         private class CronFenceRequest(val session: String, val action: String, val agent: String, val ids: List<String>) {
             companion object {
                 fun parse(line: String, expected: String): CronFenceRequest? {
-                    val value = runCatching { LettaJson.wire.parseToJsonElement(line).jsonObject }.getOrNull()
-                    val text = { key: String -> (value?.get(key) as? JsonPrimitive)?.takeIf { it.isString }?.content }
-                    val authorized = value?.get("op") == JsonPrimitive(OP) && text("token")?.let { sameToken(it, expected) } == true
-                    val session = text("session")?.takeIf(String::isNotBlank)
-                    val action = text("action")?.takeIf { it in ACTIONS }
-                    val agent = text("agent_id")?.takeIf(String::isNotBlank)
-                    val ids = (value?.get("occurrence_ids") as? JsonArray)?.let(::texts)?.takeIf { it.size in 1..MAX_IDS }
-                    if (!authorized || session == null || agent == null) return null
-                    return if (action != null && ids != null) CronFenceRequest(session, action, agent, ids) else null
+                    val value = runCatching { LettaJson.wire.parseToJsonElement(line).jsonObject }.getOrNull() ?: return null
+                    val text = { key: String -> (value[key] as? JsonPrimitive)?.takeIf { it.isString }?.content }
+                    val authorized = value["op"] == JsonPrimitive(OP) && text("token")?.let { sameToken(it, expected) } == true
+                    return if (authorized) fields(text, value["occurrence_ids"] as? JsonArray) else null
+                }
+
+                /** The request's fields, each of its type; null when any is missing or malformed. */
+                private fun fields(text: (String) -> String?, occurrences: JsonArray?): CronFenceRequest? {
+                    val session = text("session")?.takeIf(String::isNotBlank) ?: return null
+                    val agent = text("agent_id")?.takeIf(String::isNotBlank) ?: return null
+                    val action = text("action")?.takeIf { it in ACTIONS } ?: return null
+                    val ids = occurrences?.let(::texts)?.takeIf { it.size in 1..MAX_IDS }
+                    return ids?.let { CronFenceRequest(session, action, agent, it) }
                 }
 
                 private fun texts(array: JsonArray): List<String>? {
