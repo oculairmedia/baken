@@ -120,8 +120,9 @@ class CronPlacementFence(
     /** Registers [ids] as in flight and returns the close the agent was under when the read began. */
     private fun register(session: CronSession, agent: AgentId, ids: List<CronOccurrenceId>): Long? = synchronized(lock) {
         adopt(session)
-        val since = clock.markNow()
-        ids.forEach { running[it] = Occurrence(agent, session, since) }
+        val now = clock.markNow()
+        // `start` re-registers a queued occurrence; it keeps the time it was admitted (RH-3b.4).
+        ids.forEach { id -> running[id] = Occurrence(agent, session, running[id]?.since ?: now) }
         closedAt[agent]
     }
 

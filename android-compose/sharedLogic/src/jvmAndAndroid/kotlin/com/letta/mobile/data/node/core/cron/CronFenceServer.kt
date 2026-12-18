@@ -17,8 +17,11 @@ import java.util.Base64
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -56,6 +59,7 @@ internal class CronFenceServer private constructor(
 
         private const val READ_TIMEOUT_MS = 2_000
         private const val MAX_REQUEST_BYTES = 64 * 1024
+        private const val MAX_CONCURRENT = 16
 
         /** Binds a loopback port, writes the announcement into [backend] and serves [fence] in [scope]. */
         fun start(fence: CronPlacementFence, backend: File, scope: CoroutineScope, pid: Long): CronFenceServer {
@@ -98,14 +102,20 @@ internal class CronFenceServer private constructor(
                 }
         }
 
-        private suspend fun serve(listener: ServerSocket, responder: CronFenceResponder) {
+        /**
+         * Each request is answered on its own coroutine, so one agent's slow gate read never delays another agent's
+         * answer or a settle. At most [MAX_CONCURRENT] are answered at once; the rest wait for a slot, and every
+         * request is bounded by the read timeout and the fence's own gate-read limit.
+         */
+        private suspend fun serve(listener: ServerSocket, responder: CronFenceResponder) = coroutineScope {
+            val slots = Semaphore(MAX_CONCURRENT)
             while (!listener.isClosed) {
                 val peer = try {
                     runInterruptible { listener.accept() }
                 } catch (_: SocketException) {
-                    return
+                    break
                 }
-                peer.use { answer(it, responder) }
+                launch { slots.withPermit { peer.use { answer(it, responder) } } }
             }
         }
 

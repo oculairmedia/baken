@@ -19,6 +19,7 @@ import com.letta.mobile.data.serialization.LettaJson
 import java.io.File
 import java.net.InetAddress
 import java.net.Socket
+import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.test.Test
@@ -28,13 +29,19 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -166,6 +173,51 @@ class CronPlacementFenceTest {
     }
 
     @Test
+    fun `starting a queued occurrence keeps its admission time for the TTL`() = runTest {
+        val clock = TestTimeSource()
+        val fence = CronPlacementFence(ttl = 10.seconds, clock = clock).apply {
+            gate = AgentPlacementGate { InputAdmission.Admit }
+        }
+        fence.ask(session, agent, ids("task@1"))
+        clock += 6.seconds
+        fence.ask(session, agent, ids("task@1"))
+        clock += 4.seconds
+        assertEquals(emptySet(), fence.inFlight(agent), "the TTL runs from admission, not from start")
+    }
+
+    @Test
+    fun `a slow gate read for one agent does not delay another agent's answer`() = runBlocking {
+        val backend = Files.createTempDirectory("cron-fence").toFile()
+        val slow = AgentId("agent-slow")
+        val release = CompletableDeferred<Unit>()
+        val fence = CronPlacementFence().apply {
+            gate = AgentPlacementGate { asked ->
+                if (asked == slow) release.await()
+                InputAdmission.Admit
+            }
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val server = CronFenceServer.start(fence, backend, scope, ProcessHandle.current().pid())
+        try {
+            val token = LettaJson.wire.parseToJsonElement(File(backend, CronFenceServer.FILE_NAME).readText())
+                .jsonObject.getValue("token").jsonPrimitive.content
+            fun admit(agent: String) =
+                """{"op":"cron_fence_v1","token":"$token","session":"s1","action":"admit",""" +
+                    """"agent_id":"$agent","occurrence_ids":["$agent@1"]}"""
+            val pending = async(Dispatchers.IO) { exchange(server.port, admit(slow.value)) }
+            delay(200.milliseconds)
+            val fast = withTimeout(1.seconds) { exchange(server.port, admit(agent.value)) }
+            assertEquals("""{"decision":"admit"}""", fast, "answered while the slow read is pending")
+            release.complete(Unit)
+            assertEquals("""{"decision":"admit"}""", pending.await())
+        } finally {
+            server.close()
+            scope.cancel()
+            backend.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `a fence without a gate admits nothing`() = runTest {
         assertEquals(CronFenceAnswer.Skip(CronSkipReason.UNAVAILABLE), CronPlacementFence().ask(session, agent, ids("t@1")))
     }
@@ -178,7 +230,9 @@ class CronPlacementFenceTest {
         try {
             val file = File(backend, CronFenceServer.FILE_NAME)
             val announced = LettaJson.wire.parseToJsonElement(file.readText()).jsonObject
-            assertEquals(PosixFilePermissions.fromString("rw-------"), Files.getPosixFilePermissions(file.toPath()))
+            if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+                assertEquals(PosixFilePermissions.fromString("rw-------"), Files.getPosixFilePermissions(file.toPath()))
+            }
             assertEquals(server.port, announced.getValue("port").jsonPrimitive.content.toInt())
             val token = announced.getValue("token").jsonPrimitive.content
 

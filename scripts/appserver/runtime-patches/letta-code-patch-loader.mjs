@@ -3831,16 +3831,20 @@ export const CRON_FENCE_SOURCE = String.raw`function cronFence(env, builtins) {
       if (typeof dir !== "string" || !path.isAbsolute(dir)) return null;
       const value = this.read(path.join(dir, ".baken-cron-fence.json"));
       if (value === null || value === "unavailable") return value;
-      if (!Number.isInteger(value?.pid) || value.pid <= 0) return "unavailable";
+      if (!Number.isInteger(value.pid) || value.pid <= 0) return "unavailable";
       return this.alive(value.pid) ? this.endpoint(value) : null;
     }
 
+    // null only for a missing file. Anything that is not a JSON object, JSON null included,
+    // is a broken announcement and fails closed.
     read(file) {
+      let value;
       try {
-        return JSON.parse(fs.readFileSync(file, "utf8"));
+        value = JSON.parse(fs.readFileSync(file, "utf8"));
       } catch (error) {
         return error?.code === "ENOENT" ? null : "unavailable";
       }
+      return value !== null && typeof value === "object" && !Array.isArray(value) ? value : "unavailable";
     }
 
     endpoint(value) {
@@ -3949,10 +3953,31 @@ export const CRON_FENCE_SOURCE = String.raw`function cronFence(env, builtins) {
       const fence = this.unsettled.size ? this.host.find() : null;
       if (fence === null) return this.unsettled.clear();
       for (const [agent, list] of this.byAgent()) {
-        const reply = await this.host.send(fence, { action: "settle", agent_id: agent, occurrence_ids: list });
-        if (reply?.decision === "ok") list.forEach((id) => this.unsettled.delete(id));
+        for (const batch of this.batches(list)) {
+          const reply = await this.host.send(fence, { action: "settle", agent_id: agent, occurrence_ids: batch });
+          if (reply?.decision === "ok") batch.forEach((id) => this.unsettled.delete(id));
+        }
       }
       this.scheduleRetry();
+    }
+
+    // RH-3b.2: at most 256 ids and 64 KiB per request line. Batches stay well inside both.
+    batches(list) {
+      const out = [];
+      let batch = [];
+      let bytes = 0;
+      for (const id of list) {
+        const size = Buffer.byteLength(JSON.stringify(id)) + 1;
+        if (batch.length && (batch.length === 256 || bytes + size > 48 * 1024)) {
+          out.push(batch);
+          batch = [];
+          bytes = 0;
+        }
+        batch.push(id);
+        bytes += size;
+      }
+      if (batch.length) out.push(batch);
+      return out;
     }
 
     byAgent() {

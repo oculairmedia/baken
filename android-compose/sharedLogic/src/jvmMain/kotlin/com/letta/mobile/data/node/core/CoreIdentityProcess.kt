@@ -92,11 +92,11 @@ class CoreIdentityProcess internal constructor(
         activation.start()
     }
 
-    /** Withdraws the binding and finishes native shutdown before process exit. */
-    suspend fun shutdown() {
-        if (cronFence.isInitialized()) cronFence.value?.close()
-        activation.shutdown()
-    }
+    /**
+     * Withdraws the binding and finishes native shutdown before process exit. The cron fence stays announced
+     * until the native node has stopped, so the App Server can never fire an occurrence ungoverned meanwhile.
+     */
+    suspend fun shutdown() = stopThenWithdraw(activation::shutdown) { if (cronFence.isInitialized()) cronFence.value?.close() }
 
     private companion object {
         const val TAG = "BakenCoreIdentity"
@@ -126,6 +126,18 @@ suspend fun CoroutineScope.withCoreIdentity(
         run(core)
     } finally {
         if (core != null) withContext(NonCancellable) { core.shutdown() }
+    }
+}
+
+/**
+ * Stops the native node, then withdraws the cron fence (runtime-host-v1 RH-3b.1), even when stopping fails: the
+ * announcement must outlive the node, or the App Server would fire occurrences ungoverned while it stops.
+ */
+internal suspend fun stopThenWithdraw(stop: suspend () -> Unit, withdraw: () -> Unit) {
+    try {
+        stop()
+    } finally {
+        withdraw()
     }
 }
 

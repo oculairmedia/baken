@@ -41,13 +41,18 @@ of `RuntimeHost`. Amends node-v1 N-14, N-19 and N-21. Fixture: `runtime-host-v1.
     (`{"v": 1, "port", "token", "pid"}`, owner-only, node-local `housekeeping`). The host writes the file when it
     binds a placement gate and removes it when it stops. With no file, or a file whose `pid` is not a live process,
     no core governs the backend and every occurrence is admitted, as with RH-3's ungoverned agent. A file that
-    cannot be read or parsed, or a fence that does not answer within 2 s, answers `placement_unavailable`.
+    cannot be read or parsed, or that parses to anything but a JSON object (`null` included), or a fence that does
+    not answer within 2 s, answers `placement_unavailable`. The host removes the file only after its core node has
+    stopped.
   - RH-3b.2 A request is one JSON line: `{"op": "cron_fence_v1", "token", "session", "action", "agent_id",
     "occurrence_ids"}`. `action` is `admit` (before queueing), `start` (before the turn starts) or `settle` (the
     occurrence is over: its turn ended, or it was released, cancelled or dropped). `session` names the App Server
     process; a request from a new session settles every occurrence of the older ones. The answer is one JSON line:
     `{"decision": "admit"}`, `{"decision": "skip", "reason": "not_holder" | "moving" | "placement_unavailable"}`,
-    `{"decision": "ok"}` for `settle`, or `{"decision": "denied"}` for a malformed request or a wrong token.
+    `{"decision": "ok"}` for `settle`, or `{"decision": "denied"}` for a malformed request or a wrong token. A
+    request carries 1 to 256 occurrence ids in a line under 64 KiB; the scheduler splits larger settles into batches
+    within both limits. The host answers requests independently (bounded concurrency), so one agent's slow gate
+    read never delays another's answer or a settle.
   - RH-3b.3 The answer for `admit` and `start` is the RH-3 gate read for the agent at that moment: `admit` for an
     admitted input; `moving` when the refusal's placement state is `moving`, or for any refusal while the fence is
     closed for the agent; `not_holder` for any other refusal; `placement_unavailable` when the gate could not answer. An admitted occurrence
@@ -58,7 +63,7 @@ of `RuntimeHost`. Amends node-v1 N-14, N-19 and N-21. Fixture: `runtime-host-v1.
     are idle. An occurrence registers as in flight before the fence reads the gate, and a fence closed during that
     read refuses it (`moving`), so quiesce never misses one. The fence reopens when the host stops the agent, or when
     a gate read that began after the close admits (the move aborted and the core reopened its gate). An occurrence
-    that is never settled stops counting 30 minutes after its admission, so a settle lost for good cannot hold a
+    that is never settled stops counting 30 minutes after its admission (a later `start` keeps that time), so a settle lost for good cannot hold a
     move's quiesce for longer than that.
   - RH-3b.4a The scheduler keeps a settle pending until the host answers `ok` and retries it every second. An
     `admit` or `start` that gets no answer may have been registered by the host: the scheduler treats it as refused

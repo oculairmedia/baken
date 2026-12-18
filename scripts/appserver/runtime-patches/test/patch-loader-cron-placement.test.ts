@@ -39,7 +39,8 @@ async function fakeFence(answer: (request: Request) => Answer | null) {
       if (newline < 0) return;
       const request = JSON.parse(buffer.slice(0, newline)) as Request;
       requests.push(request);
-      const reply = request.token !== token ? { decision: "denied" }
+      const oversized = request.occurrence_ids.length > 256 || Buffer.byteLength(buffer) > 64 * 1024;
+      const reply = request.token !== token || oversized ? { decision: "denied" }
         : request.action === "settle" && !dropSettles ? { decision: "ok" } : request.action === "settle" ? null : answer(request);
       // A null reply is a host that took the request but never answered it (a lost reply).
       if (reply === null) socket.destroy();
@@ -302,6 +303,33 @@ test("an admit whose answer is lost is skipped and compensated with a settle", a
     assert.deepEqual(s.skipped, [[row.id, "placement_unavailable"]], "still skipped, never queued");
     await new Promise((resolve) => setTimeout(resolve, 200));
     assert.deepEqual(settled(f.requests), [row.id], "the host may have registered it, so it is settled");
+  } finally {
+    await f.close();
+  }
+});
+
+test("settles above the host's 256-id limit are sent in acceptable batches", async () => {
+  const f = await fakeFence(() => ({ decision: "admit" }));
+  try {
+    const ids = Array.from({ length: 300 }, (_, i) => `task@${i}`);
+    for (const id of ids) await f.fence.ask("admit", "agent-alpha", [id]);
+    await f.fence.settle(ids);
+    const batches = f.requests.filter((r) => r.action === "settle");
+    assert.ok(batches.every((r) => r.occurrence_ids.length <= 256), "no batch over the host's limit");
+    assert.deepEqual(batches.flatMap((r) => r.occurrence_ids).sort(), [...ids].sort(), "every occurrence settled once");
+  } finally {
+    await f.close();
+  }
+});
+
+test("an announcement that parses to a non-object fails closed", async () => {
+  const f = await fakeFence(() => ({ decision: "admit" }));
+  try {
+    for (const text of ["null", "42", "[]", "\"x\""]) {
+      writeFileSync(join(f.backend, ".baken-cron-fence.json"), text);
+      assert.deepEqual(await f.fence.ask("admit", "agent-alpha", ["t@1"]),
+        { decision: "skip", reason: "placement_unavailable" }, text);
+    }
   } finally {
     await f.close();
   }
