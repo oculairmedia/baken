@@ -1,7 +1,7 @@
 package com.letta.mobile.data.chat.conversations
 
 import com.letta.mobile.data.chat.branch.BranchSource
-import com.letta.mobile.data.chat.branch.ConversationLineage
+import com.letta.mobile.data.chat.branch.CatalogLineage
 import com.letta.mobile.data.chat.branch.ConversationParent
 import com.letta.mobile.data.chat.branch.PendingDraft
 import com.letta.mobile.data.chat.recompile.ConversationRecompileController
@@ -17,6 +17,7 @@ import com.letta.mobile.data.chat.runtime.PinnedConversations
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.Conversation
 import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.repository.iroh.catalogLineageLinkOrNull
 import com.letta.mobile.data.search.ConversationMessageReader
 import com.letta.mobile.data.storage.SecureSettingsStore
 import com.letta.mobile.util.runCatchingCancellable
@@ -73,15 +74,17 @@ interface ConversationListHost {
     fun showError(message: String)
 }
 
-/** The client-side list preferences: pins and fork lineage; a null member turns that feature off. */
+/**
+ * The client-side list preferences: pins; null turns them off. Lineage is not one: it is read from and
+ * recorded in the host's catalog session tree ([ConversationManagement.lineage]).
+ */
 data class ConversationManagementPrefs(
     val pins: PinnedConversations? = null,
-    val lineage: ConversationLineage? = null,
 ) {
     companion object {
-        /** Both, kept in [store] under their default keys. */
+        /** Pins kept in [store] under their default key. */
         fun from(store: SecureSettingsStore, source: StateFlow<String?> = MutableStateFlow(null)) =
-            ConversationManagementPrefs(PinnedConversations(store, source = source), ConversationLineage(store))
+            ConversationManagementPrefs(PinnedConversations(store, source = source))
     }
 }
 
@@ -97,7 +100,13 @@ class ConversationManagement(
     private val host: ConversationListHost,
     private val prefs: ConversationManagementPrefs = ConversationManagementPrefs(),
 ) {
-    val branches = ConversationBranches(scope, host, prefs)
+    /**
+     * Where each conversation came from, as the host's catalog session tree records it (catalog-v1
+     * §6.4), over the gateway's lineage routes; a gateway without them shows no parents.
+     */
+    val lineage = CatalogLineage { host.gateway?.catalogLineageLinkOrNull() }
+
+    val branches = ConversationBranches(scope, host, prefs, lineage)
 
     /** Whether the backend can fork, so the page offers "Fork from here", "Edit and resend" and `/fork`. */
     val supportsBranching: Boolean get() = branches.supported
@@ -122,9 +131,13 @@ class ConversationManagement(
     val pinnedConversationIds: StateFlow<Set<String>> =
         prefs.pins?.pinned ?: MutableStateFlow(emptySet<String>()).asStateFlow()
 
-    /** Each fork's source conversation, for the list's "Forked from …". */
-    val conversationParents: StateFlow<Map<String, ConversationParent>> =
-        prefs.lineage?.parents ?: MutableStateFlow(emptyMap<String, ConversationParent>()).asStateFlow()
+    /** Each branch's source conversation, for the list's "Forked from …". */
+    val conversationParents: StateFlow<Map<String, ConversationParent>> get() = lineage.parents
+
+    /** Reads [agent]'s parents from the host's session tree, as its conversations are listed. */
+    fun refreshLineage(agent: AgentId) {
+        if (!host.isClosed) scope.launch { lineage.refresh(agent) }
+    }
 
     /** What a delete really does on the backend now, for the confirm dialog's wording. */
     val deleteBehavior: ConversationDeleteBehavior get() = host.gateway?.deleteBehavior ?: ConversationDeleteBehavior.Permanent

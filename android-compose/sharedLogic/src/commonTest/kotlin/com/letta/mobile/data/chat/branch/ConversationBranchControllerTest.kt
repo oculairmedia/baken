@@ -3,7 +3,8 @@ package com.letta.mobile.data.chat.branch
 import com.letta.mobile.data.chat.branch.ConversationBranchingTest.Companion.conversation
 import com.letta.mobile.data.chat.branch.ConversationBranchingTest.Companion.prompt
 import com.letta.mobile.data.chat.branch.ConversationBranchingTest.Companion.reply
-import com.letta.mobile.data.storage.SecureSettingsStore
+import com.letta.mobile.data.catalog.lineage.LineageEdge
+import com.letta.mobile.data.catalog.lineage.LineageKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,8 +22,9 @@ class ConversationBranchControllerTest {
     private val errors = mutableListOf<String>()
 
     @Test
-    fun anEditOpensTheForkWithThePromptAsItsDraftAndRecordsItsParent() = runTest(UnconfinedTestDispatcher()) {
-        val lineage = ConversationLineage(MapStore())
+    fun anEditOpensTheForkWithThePromptAsItsDraftAndHasTheHostRecordItsParent() = runTest(UnconfinedTestDispatcher()) {
+        val host = FakeLineageHost()
+        val lineage = CatalogLineage { host }
         val controller = controller(branching(), lineage = lineage)
 
         assertTrue(controller.editAndResend(source, timeline[2]))
@@ -31,7 +33,8 @@ class ConversationBranchControllerTest {
         assertEquals(BranchKind.Edit, outcome.kind)
         assertEquals("bye", outcome.draft?.text)
         assertFalse(outcome.sendNow)
-        assertEquals(ConversationParent("conv-1", BranchKind.Edit), lineage.parentOf("fork-1"))
+        assertEquals(LineageEdge("fork-1", "conv-1", "edit"), host.trees.getValue("agent-1").getValue("fork-1"))
+        assertEquals(ConversationParent("conv-1", LineageKind.Edit), lineage.parents.value["fork-1"])
         assertEquals(BranchState.Idle, controller.state.value)
     }
 
@@ -48,7 +51,8 @@ class ConversationBranchControllerTest {
     @Test
     fun aFailureIsReportedAndTheNextBranchRuns() = runTest(UnconfinedTestDispatcher()) {
         var fail = true
-        val lineage = ConversationLineage(MapStore())
+        val host = FakeLineageHost()
+        val lineage = CatalogLineage { host }
         val controller = controller(
             ConversationBranching(BranchBackend(fork = { if (fail) error("host offline") else conversation("fork-2") }, createEmpty = { conversation("empty") })),
             lineage = lineage,
@@ -56,7 +60,8 @@ class ConversationBranchControllerTest {
 
         controller.fork(source, timeline[0])
         assertEquals(BranchState.Failed(BranchKind.Fork, "host offline"), controller.state.value)
-        assertNull(lineage.parentOf("fork-2"), "a failed fork records nothing")
+        assertNull(lineage.parents.value["fork-2"], "a failed fork records nothing")
+        assertTrue(host.calls.isEmpty())
 
         fail = false
         controller.fork(source, timeline[0])
@@ -130,7 +135,7 @@ class ConversationBranchControllerTest {
 
     private fun kotlinx.coroutines.test.TestScope.controller(
         branching: ConversationBranching,
-        lineage: ConversationLineage? = null,
+        lineage: CatalogLineage? = null,
         online: Boolean = true,
     ) = ConversationBranchController(
         scope = this,
@@ -144,21 +149,5 @@ class ConversationBranchControllerTest {
     private fun branching(): ConversationBranching {
         var count = 0
         return ConversationBranching(BranchBackend(fork = { conversation("fork-${++count}") }, createEmpty = { conversation("empty") }))
-    }
-
-    internal class MapStore : SecureSettingsStore {
-        val values = mutableMapOf<String, String>()
-
-        override fun getString(key: String, defaultValue: String?): String? = values[key] ?: defaultValue
-
-        override fun putString(key: String, value: String) {
-            values[key] = value
-        }
-
-        override fun remove(key: String) {
-            values.remove(key)
-        }
-
-        override fun clear() = values.clear()
     }
 }

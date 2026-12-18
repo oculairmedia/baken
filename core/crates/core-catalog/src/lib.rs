@@ -8,7 +8,7 @@
 //! - [`ids`]: document URLs (`automerge:<bs58check>`) and classes.
 //! - [`model`], [`write`]: the exact catalog-v1 keys, genesis per class and every allowed write,
 //!   with the [`secrets`] check before anything reaches Automerge. Divergence node ids reuse
-//!   core-log's derivation.
+//!   core-log's derivation. [`lineage`] records the branches a person makes in the session tree.
 //! - [`canonical`], [`view`]: the canonical JSON of a raw document and the typed views with the app
 //!   conflict rules (layer 3).
 //! - [`policy`], [`gate`], [`wire`]: `may(principal, doc)`, the per-message gate (layer 2) and the
@@ -28,6 +28,7 @@ pub mod canonical;
 pub mod error;
 pub mod gate;
 pub mod ids;
+pub mod lineage;
 pub mod model;
 pub mod policy;
 pub mod protocol;

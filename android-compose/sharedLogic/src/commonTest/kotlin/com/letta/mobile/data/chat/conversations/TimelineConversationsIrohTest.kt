@@ -37,6 +37,8 @@ class TimelineConversationsIrohTest {
         runCurrent()
         owner.selectConversation(ConversationId("c2"))
         owner.stageComposerText("keep draft")
+        // Opening c2 reads its agent's page and session tree; only the push's own calls are measured.
+        runCurrent()
         val drafts = owner.state.value.drafts
         host.calls.clear()
         val raw = buildJsonObject {
@@ -85,10 +87,13 @@ class TimelineConversationsIrohTest {
         assertEquals(
             listOf(
                 "conversation.list", "conversation.list", "conversation.list",
-                "conversation.update", "conversation.archive", "conversation.fork", "conversation.archive",
+                // Opening c1 reads its agent's session tree; the fork has the holder record its parent there.
+                "conversation.update", "conversation.archive", "catalog.lineage.get", "conversation.fork",
+                "catalog.lineage.record", "conversation.archive",
             ),
             host.methods,
         )
+        assertEquals("c1", host.lineage.trees.getValue("agent-1").getValue("fork-1").parentId)
         assertTrue(host.native.isEmpty(), "native commands sent: ${host.native}")
         assertEquals("Release", host.stored("c1")?.summary)
         assertEquals("c1", management.conversationParents.value["fork-1"]?.conversationId)
@@ -109,7 +114,11 @@ class TimelineConversationsIrohTest {
         owner.createConversationForAgent(AgentId("agent-3")) {}
         runCurrent()
         assertEquals(
-            listOf("conversation.list", "conversation.list", "conversation.list", "conversation.list", "conversation.create"),
+            // Opening agent-2's chat reads its session tree.
+            listOf(
+                "conversation.list", "conversation.list", "conversation.list", "catalog.lineage.get", "conversation.list",
+                "conversation.create",
+            ),
             host.methods,
         )
         assertEquals(ConversationId("new-1"), owner.selectedConversation)

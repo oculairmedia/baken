@@ -185,6 +185,10 @@ Plugin element schemas, kind catalogs and property checks within canvas scenes. 
 
 Channel display projections and page-controller state, plus notification delivery contracts. Injected sources supply live data; connection and recovery states remain distinct from channel content. Keep connection establishment outside library presentation; supply reads through [ChannelLibrarySource](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.channel/-channel-library-source/index.html) and mutations through [ChannelsPageActions](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.channel/-channels-page-actions/index.html).
 
+# Package com.letta.mobile.data.catalog.lineage
+
+The wire of the catalog session tree's lineage routes (catalog-v1 §6.4): `catalog.lineage.record`, where the agent's holder records a fork, edit, rerun or aside, and `catalog.lineage.get`, which reads an agent's parented nodes. Host and client share these names, params and results; the client is `CatalogLineage` in `data.chat.branch` and the host routes live beside the node control methods. No client keeps a lineage of its own.
+
 # Package com.letta.mobile.data.chat.approval
 
 Approval-answer coordination, submission tracking and an outbox for answers awaiting delivery. Request identity is maintained independently of the screen displaying the approval. Keep permission decisions explicit and independent of screen lifetime; implement [ApprovalOutboxStore](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.chat.approval/-approval-outbox-store/index.html) for persistence and [ChatApprovalAnswerHost](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.chat.approval/-chat-approval-answer-host/index.html) for submission.

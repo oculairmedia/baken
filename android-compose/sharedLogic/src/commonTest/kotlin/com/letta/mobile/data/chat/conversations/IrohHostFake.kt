@@ -1,5 +1,8 @@
 package com.letta.mobile.data.chat.conversations
 
+import com.letta.mobile.data.catalog.lineage.CatalogLineageWire
+import com.letta.mobile.data.chat.branch.CatalogLineageException
+import com.letta.mobile.data.chat.branch.FakeLineageHost
 import com.letta.mobile.data.chat.runtime.ChatGateway
 import com.letta.mobile.data.repository.iroh.IrohAdminRpcChatGateway
 import com.letta.mobile.data.transport.api.AppServerClientChannel
@@ -72,7 +75,11 @@ internal class IrohHost(vararg listed: HostConversation) : AppServerClient {
      */
     var servesRecents = false
 
-    fun chatGateway(scope: CoroutineScope): ChatGateway = IrohAdminRpcChatGateway(AppServerClientChannel(this, scope))
+    /** The host's catalog session tree (catalog-v1 §6.4), served through `catalog.lineage.*`. */
+    val lineage = FakeLineageHost()
+
+    fun chatGateway(scope: CoroutineScope): ChatGateway =
+        IrohAdminRpcChatGateway(AppServerClientChannel(this, scope, hostCapabilities = setOf(CatalogLineageWire.CAPABILITY)))
 
     fun stored(id: String): HostConversation? = conversations.firstOrNull { it.id == id }
 
@@ -84,8 +91,16 @@ internal class IrohHost(vararg listed: HostConversation) : AppServerClient {
         calls += command.method to params
         if (isRefusedRecentsRequest(command.method, params)) return unavailableRecents(command)
         if (command.method in failing) return failed(command, "${command.method} denied")
-        val result = answer(command.method, params) ?: return failed(command, "unknown ${command.method}")
-        return AppServerInboundFrame.AdminRpcResponse(command.requestId, success = true, result = result)
+        if (command.method in CatalogLineageWire.METHODS) return lineageAnswer(command, params)
+        val result = answer(command.method, params)
+        return result?.let { AppServerInboundFrame.AdminRpcResponse(command.requestId, success = true, result = it) }
+            ?: failed(command, "unknown ${command.method}")
+    }
+
+    private suspend fun lineageAnswer(command: AppServerCommand.AdminRpc, params: JsonObject) = try {
+        AppServerInboundFrame.AdminRpcResponse(command.requestId, success = true, result = lineage.call(command.method, params))
+    } catch (refusal: CatalogLineageException) {
+        failed(command, refusal.message.orEmpty())
     }
 
     /**

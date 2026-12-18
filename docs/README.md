@@ -284,6 +284,14 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [catalog-v1: catalog documents and per-document authorization](reference/contracts/catalog-v1/catalog-v1.md)
 
+### reference/contracts/catalog.lineage.get
+
+- [catalog.lineage.get: lineage v1](reference/contracts/catalog.lineage.get/lineage-v1.md)
+
+### reference/contracts/catalog.lineage.record
+
+- [catalog.lineage.record: lineage v1](reference/contracts/catalog.lineage.record/lineage-v1.md)
+
 ### reference/contracts/conversation.list
 
 - [conversation.list: Visible Recents v1](reference/contracts/conversation.list/visible-recents-v1.md)

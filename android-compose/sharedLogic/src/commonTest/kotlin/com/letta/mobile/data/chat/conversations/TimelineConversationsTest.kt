@@ -2,7 +2,8 @@ package com.letta.mobile.data.chat.conversations
 
 import com.letta.mobile.data.objectverbs.binding.withDevicePins
 
-import com.letta.mobile.data.chat.branch.BranchKind
+import com.letta.mobile.data.catalog.lineage.LineageEdge
+import com.letta.mobile.data.catalog.lineage.LineageKind
 import com.letta.mobile.data.chat.recompile.ConversationRecompileController
 import com.letta.mobile.data.chat.recompile.ConversationRecompileGateway
 import com.letta.mobile.data.chat.recompile.ConversationRecompileRequest
@@ -439,8 +440,23 @@ class TimelineConversationsTest {
         val fork = host.calls.single { it.first == "conversation.fork" }.second
         assertEquals("c1" to "agent-1", fork.text("conversation_id") to fork.text("agent_id"))
         assertEquals(ConversationId("fork-1"), owner.selectedConversation)
-        assertEquals(BranchKind.Fork, owner.management.conversationParents.value["fork-1"]?.kind)
+        assertEquals(LineageEdge("fork-1", "c1", "fork"), host.lineage.trees.getValue("agent-1").getValue("fork-1"))
+        assertEquals(LineageKind.Fork, owner.management.conversationParents.value["fork-1"]?.kind)
         assertTrue("fork-1" in owner.management.pinnedConversationIds.value)
+    }
+
+    @Test
+    fun openingAChatReadsItsAgentsParentsFromTheHostsSessionTree() = runTest {
+        val host = IrohHost(HostConversation("c1", "agent-1"), HostConversation("sub-1", "agent-1"))
+        host.lineage.trees["agent-1"] = mutableMapOf("sub-1" to LineageEdge("sub-1", "c1", "subagent"))
+        val owner = owner(host)
+        runCurrent()
+
+        owner.selectConversation(ConversationId("c1"))
+        runCurrent()
+
+        assertEquals(LineageKind.Subagent, owner.management.conversationParents.value["sub-1"]?.kind)
+        assertEquals("c1", owner.management.conversationParents.value["sub-1"]?.conversationId)
     }
 
     @Test

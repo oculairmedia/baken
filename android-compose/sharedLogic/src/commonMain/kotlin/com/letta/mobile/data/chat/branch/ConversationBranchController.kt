@@ -1,6 +1,10 @@
 package com.letta.mobile.data.chat.branch
 
+import com.letta.mobile.data.catalog.lineage.LineageKind
+import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.Conversation
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.model.MessageId
 import com.letta.mobile.data.model.UiMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +23,15 @@ enum class BranchKind {
 
     /** "Rerun": open the copy and send the prompt again. */
     Rerun,
+    ;
+
+    /** The session-tree kind the agent's holder records the branch as (catalog-v1 §6.4). */
+    val lineageKind: LineageKind
+        get() = when (this) {
+            Fork -> LineageKind.Fork
+            Edit -> LineageKind.Edit
+            Rerun -> LineageKind.Rerun
+        }
 }
 
 /** A finished branch for the page to open. */
@@ -49,7 +62,8 @@ sealed interface BranchState {
 
 /**
  * The one fork / edit-and-resend / rerun controller every surface drives. It
- * runs one branch at a time on [scope], records the fork's parent in [lineage], hands the result
+ * runs one branch at a time on [scope], asks the agent's holder to record the fork's parent in the
+ * catalog session tree ([lineage]), hands the result
  * to [opener], and reports progress and failures through [state] (and [onError], for pages that
  * show errors in their own banner).
  *
@@ -61,7 +75,7 @@ class ConversationBranchController(
     private val scope: CoroutineScope,
     private val branching: () -> ConversationBranching?,
     private val opener: BranchOpener,
-    private val lineage: ConversationLineage? = null,
+    private val lineage: CatalogLineage? = null,
     private val isOnline: () -> Boolean = { true },
     private val onError: (String) -> Unit = {},
 ) {
@@ -76,19 +90,19 @@ class ConversationBranchController(
 
     /** Forks [source] from [message], naming the fork [name] when given. */
     fun fork(source: BranchSource, message: UiMessage, name: String? = null): Boolean =
-        start(BranchKind.Fork, source, message.id) { BranchOutcome(BranchKind.Fork, source, it.forkFrom(source, message, name)) }
+        start(BranchKind.Fork, message.id) { BranchOutcome(BranchKind.Fork, source, it.forkFrom(source, message, name)) }
 
     /** Forks all of [source] (the drawer's "Fork"), naming the fork [name] when given. */
     fun forkConversation(source: BranchSource, name: String? = null): Boolean =
-        start(BranchKind.Fork, source, null) { BranchOutcome(BranchKind.Fork, source, it.forkConversation(source, name)) }
+        start(BranchKind.Fork, null) { BranchOutcome(BranchKind.Fork, source, it.forkConversation(source, name)) }
 
     fun editAndResend(source: BranchSource, message: UiMessage): Boolean =
-        start(BranchKind.Edit, source, message.id) { b ->
+        start(BranchKind.Edit, message.id) { b ->
             b.editAndResend(source, message).let { BranchOutcome(BranchKind.Edit, source, it.conversation, it.prompt) }
         }
 
     fun rerun(source: BranchSource, message: UiMessage): Boolean =
-        start(BranchKind.Rerun, source, message.id) { b ->
+        start(BranchKind.Rerun, message.id) { b ->
             b.rerun(source, message).let { BranchOutcome(BranchKind.Rerun, source, it.conversation, it.prompt) }
         }
 
@@ -100,7 +114,6 @@ class ConversationBranchController(
     /** Starts the branch unless one is running; false when it did not start. */
     private fun start(
         kind: BranchKind,
-        source: BranchSource,
         messageId: String?,
         branch: suspend (ConversationBranching) -> BranchOutcome,
     ): Boolean {
@@ -111,9 +124,9 @@ class ConversationBranchController(
         scope.launch {
             try {
                 val outcome = branch(current)
-                lineage?.record(outcome.conversation.id.value, ConversationParent(source.conversationId, kind))
                 _state.value = BranchState.Idle
                 opener.open(outcome)
+                lineage?.let { recordLineage(it, outcome, messageId?.takeIf(String::isNotBlank)?.let(::MessageId)) }
             } catch (cancelled: CancellationException) {
                 _state.value = BranchState.Idle
                 throw cancelled
@@ -122,6 +135,21 @@ class ConversationBranchController(
             }
         }
         return true
+    }
+
+    /** The tree records the branch under its agent; a branch with no agent has no tree, and a refusal never fails the branch. */
+    private suspend fun recordLineage(lineage: CatalogLineage, outcome: BranchOutcome, message: MessageId?) {
+        val agent = outcome.conversation.agentId.value.ifBlank { outcome.source.agentId.orEmpty() }
+        if (agent.isBlank()) return
+        lineage.record(
+            LineageBranch(
+                agent = AgentId(agent),
+                conversation = outcome.conversation.id,
+                parent = ConversationId(outcome.source.conversationId),
+                kind = outcome.kind.lineageKind,
+                message = message,
+            ),
+        )
     }
 
     private fun fail(kind: BranchKind, message: String): Boolean {

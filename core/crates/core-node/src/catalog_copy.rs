@@ -34,6 +34,7 @@ use core_store::{DocId, LogId, PayloadState, Store, StoredEntry, Txn};
 use crate::node::{Inner, Node, NodeError};
 
 mod divergence;
+mod lineage;
 
 const MAX_COPY_DELAY: Duration = Duration::from_secs(5);
 

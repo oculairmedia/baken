@@ -133,7 +133,10 @@ class TimelineConversations(
         mutableState.update { it.copy(selected = conversation) }
         scope.launch {
             val row = mutableState.readSelectedConversation(gateway, conversation)
-            if (row != null) lists.focusAgent(row.agentId)
+            if (row != null) {
+                lists.focusAgent(row.agentId)
+                management.lineage.refresh(row.agentId)
+            }
         }
     }
 

@@ -114,6 +114,9 @@ class IrohAdminRpcChatGateway(
     // letta-mobile-by4vm.85: the switch carries a reasoning effort (model.update).
     ConversationEffortGateway {
 
+    /** catalog-v1 §6.4: the host's session-tree lineage routes over this connection. */
+    val catalogLineageLink: com.letta.mobile.data.chat.branch.CatalogLineageLink = transport.catalogLineageLink()
+
     private val deviceLabel: IrohDeviceLabel = IrohDeviceLabel(deviceLabel)
 
     override val conversationChanges: Flow<Pair<ConversationId, AgentId?>> get() = transport.conversationChanges()

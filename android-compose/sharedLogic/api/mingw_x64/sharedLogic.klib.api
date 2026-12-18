@@ -572,6 +572,31 @@ final enum class com.letta.mobile.data.canvas/CanvasStateInvariant : kotlin/Enum
     final fun values(): kotlin/Array<com.letta.mobile.data.canvas/CanvasStateInvariant> // com.letta.mobile.data.canvas/CanvasStateInvariant.values|values#static(){}[0]
 }
 
+final enum class com.letta.mobile.data.catalog.lineage/LineageKind : kotlin/Enum<com.letta.mobile.data.catalog.lineage/LineageKind> { // com.letta.mobile.data.catalog.lineage/LineageKind|null[0]
+    enum entry Aside // com.letta.mobile.data.catalog.lineage/LineageKind.Aside|null[0]
+    enum entry Divergence // com.letta.mobile.data.catalog.lineage/LineageKind.Divergence|null[0]
+    enum entry Edit // com.letta.mobile.data.catalog.lineage/LineageKind.Edit|null[0]
+    enum entry Fork // com.letta.mobile.data.catalog.lineage/LineageKind.Fork|null[0]
+    enum entry Rerun // com.letta.mobile.data.catalog.lineage/LineageKind.Rerun|null[0]
+    enum entry Root // com.letta.mobile.data.catalog.lineage/LineageKind.Root|null[0]
+    enum entry Subagent // com.letta.mobile.data.catalog.lineage/LineageKind.Subagent|null[0]
+    enum entry Unknown // com.letta.mobile.data.catalog.lineage/LineageKind.Unknown|null[0]
+
+    final val entries // com.letta.mobile.data.catalog.lineage/LineageKind.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.catalog.lineage/LineageKind> // com.letta.mobile.data.catalog.lineage/LineageKind.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val isClientBranch // com.letta.mobile.data.catalog.lineage/LineageKind.isClientBranch|{}isClientBranch[0]
+        final fun <get-isClientBranch>(): kotlin/Boolean // com.letta.mobile.data.catalog.lineage/LineageKind.isClientBranch.<get-isClientBranch>|<get-isClientBranch>(){}[0]
+    final val wire // com.letta.mobile.data.catalog.lineage/LineageKind.wire|{}wire[0]
+        final fun <get-wire>(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageKind.wire.<get-wire>|<get-wire>(){}[0]
+
+    final fun valueOf(kotlin/String): com.letta.mobile.data.catalog.lineage/LineageKind // com.letta.mobile.data.catalog.lineage/LineageKind.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.letta.mobile.data.catalog.lineage/LineageKind> // com.letta.mobile.data.catalog.lineage/LineageKind.values|values#static(){}[0]
+
+    final object Companion { // com.letta.mobile.data.catalog.lineage/LineageKind.Companion|null[0]
+        final fun fromWire(kotlin/String?): com.letta.mobile.data.catalog.lineage/LineageKind // com.letta.mobile.data.catalog.lineage/LineageKind.Companion.fromWire|fromWire(kotlin.String?){}[0]
+    }
+}
+
 final enum class com.letta.mobile.data.channel/ChannelDisplayStatus : kotlin/Enum<com.letta.mobile.data.channel/ChannelDisplayStatus> { // com.letta.mobile.data.channel/ChannelDisplayStatus|null[0]
     enum entry Connected // com.letta.mobile.data.channel/ChannelDisplayStatus.Connected|null[0]
     enum entry Connecting // com.letta.mobile.data.channel/ChannelDisplayStatus.Connecting|null[0]
@@ -702,6 +727,8 @@ final enum class com.letta.mobile.data.chat.branch/BranchKind : kotlin/Enum<com.
 
     final val entries // com.letta.mobile.data.chat.branch/BranchKind.entries|#static{}entries[0]
         final fun <get-entries>(): kotlin.enums/EnumEntries<com.letta.mobile.data.chat.branch/BranchKind> // com.letta.mobile.data.chat.branch/BranchKind.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val lineageKind // com.letta.mobile.data.chat.branch/BranchKind.lineageKind|{}lineageKind[0]
+        final fun <get-lineageKind>(): com.letta.mobile.data.catalog.lineage/LineageKind // com.letta.mobile.data.chat.branch/BranchKind.lineageKind.<get-lineageKind>|<get-lineageKind>(){}[0]
 
     final fun valueOf(kotlin/String): com.letta.mobile.data.chat.branch/BranchKind // com.letta.mobile.data.chat.branch/BranchKind.valueOf|valueOf#static(kotlin.String){}[0]
     final fun values(): kotlin/Array<com.letta.mobile.data.chat.branch/BranchKind> // com.letta.mobile.data.chat.branch/BranchKind.values|values#static(){}[0]
@@ -6961,6 +6988,13 @@ abstract interface com.letta.mobile.data.chat.approval/ChatApprovalAnswerHost { 
     open fun onCancelled(com.letta.mobile.ui.chat.session/ChatApprovalAnswer) // com.letta.mobile.data.chat.approval/ChatApprovalAnswerHost.onCancelled|onCancelled(com.letta.mobile.ui.chat.session.ChatApprovalAnswer){}[0]
     open fun onInFlight(com.letta.mobile.ui.chat.session/ChatApprovalAnswer) // com.letta.mobile.data.chat.approval/ChatApprovalAnswerHost.onInFlight|onInFlight(com.letta.mobile.ui.chat.session.ChatApprovalAnswer){}[0]
     open fun onRejected(com.letta.mobile.ui.chat.session/ChatApprovalAnswer, kotlin/String) // com.letta.mobile.data.chat.approval/ChatApprovalAnswerHost.onRejected|onRejected(com.letta.mobile.ui.chat.session.ChatApprovalAnswer;kotlin.String){}[0]
+}
+
+abstract interface com.letta.mobile.data.chat.branch/CatalogLineageLink { // com.letta.mobile.data.chat.branch/CatalogLineageLink|null[0]
+    abstract val supported // com.letta.mobile.data.chat.branch/CatalogLineageLink.supported|{}supported[0]
+        abstract fun <get-supported>(): kotlin/Boolean // com.letta.mobile.data.chat.branch/CatalogLineageLink.supported.<get-supported>|<get-supported>(){}[0]
+
+    abstract suspend fun call(kotlin/String, kotlinx.serialization.json/JsonObject): kotlinx.serialization.json/JsonElement? // com.letta.mobile.data.chat.branch/CatalogLineageLink.call|call(kotlin.String;kotlinx.serialization.json.JsonObject){}[0]
 }
 
 abstract interface com.letta.mobile.data.chat.branch/ConversationForkGateway { // com.letta.mobile.data.chat.branch/ConversationForkGateway|null[0]
@@ -39652,6 +39686,165 @@ final class com.letta.mobile.data.canvas/UnauthorizedCanvasMutationException : c
         final fun <get-canvasId>(): com.letta.mobile.data.model/CanvasId // com.letta.mobile.data.canvas/UnauthorizedCanvasMutationException.canvasId.<get-canvasId>|<get-canvasId>(){}[0]
 }
 
+final class com.letta.mobile.data.catalog.lineage/LineageEdge { // com.letta.mobile.data.catalog.lineage/LineageEdge|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String) // com.letta.mobile.data.catalog.lineage/LineageEdge.<init>|<init>(kotlin.String;kotlin.String;kotlin.String){}[0]
+
+    final val conversationId // com.letta.mobile.data.catalog.lineage/LineageEdge.conversationId|{}conversationId[0]
+        final fun <get-conversationId>(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageEdge.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+    final val kind // com.letta.mobile.data.catalog.lineage/LineageEdge.kind|{}kind[0]
+        final fun <get-kind>(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageEdge.kind.<get-kind>|<get-kind>(){}[0]
+    final val parentId // com.letta.mobile.data.catalog.lineage/LineageEdge.parentId|{}parentId[0]
+        final fun <get-parentId>(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageEdge.parentId.<get-parentId>|<get-parentId>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageEdge.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageEdge.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageEdge.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ...): com.letta.mobile.data.catalog.lineage/LineageEdge // com.letta.mobile.data.catalog.lineage/LineageEdge.copy|copy(kotlin.String;kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.catalog.lineage/LineageEdge.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.catalog.lineage/LineageEdge.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageEdge.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.letta.mobile.data.catalog.lineage/LineageEdge> { // com.letta.mobile.data.catalog.lineage/LineageEdge.$serializer|null[0]
+        final val descriptor // com.letta.mobile.data.catalog.lineage/LineageEdge.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.letta.mobile.data.catalog.lineage/LineageEdge.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.letta.mobile.data.catalog.lineage/LineageEdge.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.letta.mobile.data.catalog.lineage/LineageEdge // com.letta.mobile.data.catalog.lineage/LineageEdge.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.letta.mobile.data.catalog.lineage/LineageEdge) // com.letta.mobile.data.catalog.lineage/LineageEdge.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.letta.mobile.data.catalog.lineage.LineageEdge){}[0]
+    }
+
+    final object Companion { // com.letta.mobile.data.catalog.lineage/LineageEdge.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.catalog.lineage/LineageEdge> // com.letta.mobile.data.catalog.lineage/LineageEdge.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class com.letta.mobile.data.catalog.lineage/LineageRecordParams { // com.letta.mobile.data.catalog.lineage/LineageRecordParams|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin/String? = ...) // com.letta.mobile.data.catalog.lineage/LineageRecordParams.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String?){}[0]
+
+    final val agentId // com.letta.mobile.data.catalog.lineage/LineageRecordParams.agentId|{}agentId[0]
+        final fun <get-agentId>(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageRecordParams.agentId.<get-agentId>|<get-agentId>(){}[0]
+    final val conversationId // com.letta.mobile.data.catalog.lineage/LineageRecordParams.conversationId|{}conversationId[0]
+        final fun <get-conversationId>(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageRecordParams.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+    final val kind // com.letta.mobile.data.catalog.lineage/LineageRecordParams.kind|{}kind[0]
+        final fun <get-kind>(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageRecordParams.kind.<get-kind>|<get-kind>(){}[0]
+    final val messageId // com.letta.mobile.data.catalog.lineage/LineageRecordParams.messageId|{}messageId[0]
+        final fun <get-messageId>(): kotlin/String? // com.letta.mobile.data.catalog.lineage/LineageRecordParams.messageId.<get-messageId>|<get-messageId>(){}[0]
+    final val parentId // com.letta.mobile.data.catalog.lineage/LineageRecordParams.parentId|{}parentId[0]
+        final fun <get-parentId>(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageRecordParams.parentId.<get-parentId>|<get-parentId>(){}[0]
+    final val wellFormed // com.letta.mobile.data.catalog.lineage/LineageRecordParams.wellFormed|{}wellFormed[0]
+        final fun <get-wellFormed>(): kotlin/Boolean // com.letta.mobile.data.catalog.lineage/LineageRecordParams.wellFormed.<get-wellFormed>|<get-wellFormed>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageRecordParams.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageRecordParams.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageRecordParams.component3|component3(){}[0]
+    final fun component4(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageRecordParams.component4|component4(){}[0]
+    final fun component5(): kotlin/String? // com.letta.mobile.data.catalog.lineage/LineageRecordParams.component5|component5(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String? = ...): com.letta.mobile.data.catalog.lineage/LineageRecordParams // com.letta.mobile.data.catalog.lineage/LineageRecordParams.copy|copy(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String?){}[0]
+    final fun coreRequest(): kotlinx.serialization.json/JsonObject // com.letta.mobile.data.catalog.lineage/LineageRecordParams.coreRequest|coreRequest(){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.catalog.lineage/LineageRecordParams.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.catalog.lineage/LineageRecordParams.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageRecordParams.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.letta.mobile.data.catalog.lineage/LineageRecordParams> { // com.letta.mobile.data.catalog.lineage/LineageRecordParams.$serializer|null[0]
+        final val descriptor // com.letta.mobile.data.catalog.lineage/LineageRecordParams.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.letta.mobile.data.catalog.lineage/LineageRecordParams.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.letta.mobile.data.catalog.lineage/LineageRecordParams.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.letta.mobile.data.catalog.lineage/LineageRecordParams // com.letta.mobile.data.catalog.lineage/LineageRecordParams.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.letta.mobile.data.catalog.lineage/LineageRecordParams) // com.letta.mobile.data.catalog.lineage/LineageRecordParams.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.letta.mobile.data.catalog.lineage.LineageRecordParams){}[0]
+    }
+
+    final object Companion { // com.letta.mobile.data.catalog.lineage/LineageRecordParams.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.catalog.lineage/LineageRecordParams> // com.letta.mobile.data.catalog.lineage/LineageRecordParams.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class com.letta.mobile.data.catalog.lineage/LineageRecordResult { // com.letta.mobile.data.catalog.lineage/LineageRecordResult|null[0]
+    constructor <init>(kotlin/Boolean) // com.letta.mobile.data.catalog.lineage/LineageRecordResult.<init>|<init>(kotlin.Boolean){}[0]
+
+    final val recorded // com.letta.mobile.data.catalog.lineage/LineageRecordResult.recorded|{}recorded[0]
+        final fun <get-recorded>(): kotlin/Boolean // com.letta.mobile.data.catalog.lineage/LineageRecordResult.recorded.<get-recorded>|<get-recorded>(){}[0]
+
+    final fun component1(): kotlin/Boolean // com.letta.mobile.data.catalog.lineage/LineageRecordResult.component1|component1(){}[0]
+    final fun copy(kotlin/Boolean = ...): com.letta.mobile.data.catalog.lineage/LineageRecordResult // com.letta.mobile.data.catalog.lineage/LineageRecordResult.copy|copy(kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.catalog.lineage/LineageRecordResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.catalog.lineage/LineageRecordResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageRecordResult.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.letta.mobile.data.catalog.lineage/LineageRecordResult> { // com.letta.mobile.data.catalog.lineage/LineageRecordResult.$serializer|null[0]
+        final val descriptor // com.letta.mobile.data.catalog.lineage/LineageRecordResult.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.letta.mobile.data.catalog.lineage/LineageRecordResult.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.letta.mobile.data.catalog.lineage/LineageRecordResult.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.letta.mobile.data.catalog.lineage/LineageRecordResult // com.letta.mobile.data.catalog.lineage/LineageRecordResult.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.letta.mobile.data.catalog.lineage/LineageRecordResult) // com.letta.mobile.data.catalog.lineage/LineageRecordResult.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.letta.mobile.data.catalog.lineage.LineageRecordResult){}[0]
+    }
+
+    final object Companion { // com.letta.mobile.data.catalog.lineage/LineageRecordResult.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.catalog.lineage/LineageRecordResult> // com.letta.mobile.data.catalog.lineage/LineageRecordResult.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class com.letta.mobile.data.catalog.lineage/LineageTreeParams { // com.letta.mobile.data.catalog.lineage/LineageTreeParams|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.catalog.lineage/LineageTreeParams.<init>|<init>(kotlin.String){}[0]
+
+    final val agentId // com.letta.mobile.data.catalog.lineage/LineageTreeParams.agentId|{}agentId[0]
+        final fun <get-agentId>(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageTreeParams.agentId.<get-agentId>|<get-agentId>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageTreeParams.component1|component1(){}[0]
+    final fun copy(kotlin/String = ...): com.letta.mobile.data.catalog.lineage/LineageTreeParams // com.letta.mobile.data.catalog.lineage/LineageTreeParams.copy|copy(kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.catalog.lineage/LineageTreeParams.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.catalog.lineage/LineageTreeParams.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageTreeParams.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.letta.mobile.data.catalog.lineage/LineageTreeParams> { // com.letta.mobile.data.catalog.lineage/LineageTreeParams.$serializer|null[0]
+        final val descriptor // com.letta.mobile.data.catalog.lineage/LineageTreeParams.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.letta.mobile.data.catalog.lineage/LineageTreeParams.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.letta.mobile.data.catalog.lineage/LineageTreeParams.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.letta.mobile.data.catalog.lineage/LineageTreeParams // com.letta.mobile.data.catalog.lineage/LineageTreeParams.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.letta.mobile.data.catalog.lineage/LineageTreeParams) // com.letta.mobile.data.catalog.lineage/LineageTreeParams.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.letta.mobile.data.catalog.lineage.LineageTreeParams){}[0]
+    }
+
+    final object Companion { // com.letta.mobile.data.catalog.lineage/LineageTreeParams.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.catalog.lineage/LineageTreeParams> // com.letta.mobile.data.catalog.lineage/LineageTreeParams.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class com.letta.mobile.data.catalog.lineage/LineageTreeResult { // com.letta.mobile.data.catalog.lineage/LineageTreeResult|null[0]
+    constructor <init>(kotlin/String, kotlin/Boolean, kotlin.collections/List<com.letta.mobile.data.catalog.lineage/LineageEdge>) // com.letta.mobile.data.catalog.lineage/LineageTreeResult.<init>|<init>(kotlin.String;kotlin.Boolean;kotlin.collections.List<com.letta.mobile.data.catalog.lineage.LineageEdge>){}[0]
+
+    final val agentId // com.letta.mobile.data.catalog.lineage/LineageTreeResult.agentId|{}agentId[0]
+        final fun <get-agentId>(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageTreeResult.agentId.<get-agentId>|<get-agentId>(){}[0]
+    final val available // com.letta.mobile.data.catalog.lineage/LineageTreeResult.available|{}available[0]
+        final fun <get-available>(): kotlin/Boolean // com.letta.mobile.data.catalog.lineage/LineageTreeResult.available.<get-available>|<get-available>(){}[0]
+    final val branches // com.letta.mobile.data.catalog.lineage/LineageTreeResult.branches|{}branches[0]
+        final fun <get-branches>(): kotlin.collections/List<com.letta.mobile.data.catalog.lineage/LineageEdge> // com.letta.mobile.data.catalog.lineage/LineageTreeResult.branches.<get-branches>|<get-branches>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageTreeResult.component1|component1(){}[0]
+    final fun component2(): kotlin/Boolean // com.letta.mobile.data.catalog.lineage/LineageTreeResult.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<com.letta.mobile.data.catalog.lineage/LineageEdge> // com.letta.mobile.data.catalog.lineage/LineageTreeResult.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/Boolean = ..., kotlin.collections/List<com.letta.mobile.data.catalog.lineage/LineageEdge> = ...): com.letta.mobile.data.catalog.lineage/LineageTreeResult // com.letta.mobile.data.catalog.lineage/LineageTreeResult.copy|copy(kotlin.String;kotlin.Boolean;kotlin.collections.List<com.letta.mobile.data.catalog.lineage.LineageEdge>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.catalog.lineage/LineageTreeResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.catalog.lineage/LineageTreeResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.catalog.lineage/LineageTreeResult.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.letta.mobile.data.catalog.lineage/LineageTreeResult> { // com.letta.mobile.data.catalog.lineage/LineageTreeResult.$serializer|null[0]
+        final val descriptor // com.letta.mobile.data.catalog.lineage/LineageTreeResult.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.letta.mobile.data.catalog.lineage/LineageTreeResult.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.letta.mobile.data.catalog.lineage/LineageTreeResult.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.letta.mobile.data.catalog.lineage/LineageTreeResult // com.letta.mobile.data.catalog.lineage/LineageTreeResult.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.letta.mobile.data.catalog.lineage/LineageTreeResult) // com.letta.mobile.data.catalog.lineage/LineageTreeResult.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.letta.mobile.data.catalog.lineage.LineageTreeResult){}[0]
+    }
+
+    final object Companion { // com.letta.mobile.data.catalog.lineage/LineageTreeResult.Companion|null[0]
+        final val $childSerializers // com.letta.mobile.data.catalog.lineage/LineageTreeResult.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.catalog.lineage/LineageTreeResult> // com.letta.mobile.data.catalog.lineage/LineageTreeResult.Companion.serializer|serializer(){}[0]
+    }
+}
+
 final class com.letta.mobile.data.channel/ChannelDisplayItem { // com.letta.mobile.data.channel/ChannelDisplayItem|null[0]
     constructor <init>(kotlin/String, kotlin/String, kotlin/String, kotlin/String, kotlin.collections/List<kotlin/String>, com.letta.mobile.data.channel/ChannelDisplayStatus) // com.letta.mobile.data.channel/ChannelDisplayItem.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String>;com.letta.mobile.data.channel.ChannelDisplayStatus){}[0]
 
@@ -40253,8 +40446,24 @@ final class com.letta.mobile.data.chat.branch/BranchUnavailableException : kotli
     constructor <init>(kotlin/String) // com.letta.mobile.data.chat.branch/BranchUnavailableException.<init>|<init>(kotlin.String){}[0]
 }
 
+final class com.letta.mobile.data.chat.branch/CatalogLineage { // com.letta.mobile.data.chat.branch/CatalogLineage|null[0]
+    constructor <init>(kotlin/Function0<com.letta.mobile.data.chat.branch/CatalogLineageLink?>) // com.letta.mobile.data.chat.branch/CatalogLineage.<init>|<init>(kotlin.Function0<com.letta.mobile.data.chat.branch.CatalogLineageLink?>){}[0]
+
+    final val failure // com.letta.mobile.data.chat.branch/CatalogLineage.failure|{}failure[0]
+        final fun <get-failure>(): kotlinx.coroutines.flow/StateFlow<kotlin/String?> // com.letta.mobile.data.chat.branch/CatalogLineage.failure.<get-failure>|<get-failure>(){}[0]
+    final val parents // com.letta.mobile.data.chat.branch/CatalogLineage.parents|{}parents[0]
+        final fun <get-parents>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/Map<kotlin/String, com.letta.mobile.data.chat.branch/ConversationParent>> // com.letta.mobile.data.chat.branch/CatalogLineage.parents.<get-parents>|<get-parents>(){}[0]
+
+    final suspend fun record(com.letta.mobile.data.chat.branch/LineageBranch): kotlin/Boolean // com.letta.mobile.data.chat.branch/CatalogLineage.record|record(com.letta.mobile.data.chat.branch.LineageBranch){}[0]
+    final suspend fun refresh(com.letta.mobile.data.model/AgentId) // com.letta.mobile.data.chat.branch/CatalogLineage.refresh|refresh(com.letta.mobile.data.model.AgentId){}[0]
+}
+
+final class com.letta.mobile.data.chat.branch/CatalogLineageException : kotlin/Exception { // com.letta.mobile.data.chat.branch/CatalogLineageException|null[0]
+    constructor <init>(kotlin/String) // com.letta.mobile.data.chat.branch/CatalogLineageException.<init>|<init>(kotlin.String){}[0]
+}
+
 final class com.letta.mobile.data.chat.branch/ConversationBranchController { // com.letta.mobile.data.chat.branch/ConversationBranchController|null[0]
-    constructor <init>(kotlinx.coroutines/CoroutineScope, kotlin/Function0<com.letta.mobile.data.chat.branch/ConversationBranching?>, com.letta.mobile.data.chat.branch/BranchOpener, com.letta.mobile.data.chat.branch/ConversationLineage? = ..., kotlin/Function0<kotlin/Boolean> = ..., kotlin/Function1<kotlin/String, kotlin/Unit> = ...) // com.letta.mobile.data.chat.branch/ConversationBranchController.<init>|<init>(kotlinx.coroutines.CoroutineScope;kotlin.Function0<com.letta.mobile.data.chat.branch.ConversationBranching?>;com.letta.mobile.data.chat.branch.BranchOpener;com.letta.mobile.data.chat.branch.ConversationLineage?;kotlin.Function0<kotlin.Boolean>;kotlin.Function1<kotlin.String,kotlin.Unit>){}[0]
+    constructor <init>(kotlinx.coroutines/CoroutineScope, kotlin/Function0<com.letta.mobile.data.chat.branch/ConversationBranching?>, com.letta.mobile.data.chat.branch/BranchOpener, com.letta.mobile.data.chat.branch/CatalogLineage? = ..., kotlin/Function0<kotlin/Boolean> = ..., kotlin/Function1<kotlin/String, kotlin/Unit> = ...) // com.letta.mobile.data.chat.branch/ConversationBranchController.<init>|<init>(kotlinx.coroutines.CoroutineScope;kotlin.Function0<com.letta.mobile.data.chat.branch.ConversationBranching?>;com.letta.mobile.data.chat.branch.BranchOpener;com.letta.mobile.data.chat.branch.CatalogLineage?;kotlin.Function0<kotlin.Boolean>;kotlin.Function1<kotlin.String,kotlin.Unit>){}[0]
 
     final val canName // com.letta.mobile.data.chat.branch/ConversationBranchController.canName|{}canName[0]
         final fun <get-canName>(): kotlin/Boolean // com.letta.mobile.data.chat.branch/ConversationBranchController.canName.<get-canName>|<get-canName>(){}[0]
@@ -40321,33 +40530,17 @@ final class com.letta.mobile.data.chat.branch/ConversationForkRequest { // com.l
     final fun toString(): kotlin/String // com.letta.mobile.data.chat.branch/ConversationForkRequest.toString|toString(){}[0]
 }
 
-final class com.letta.mobile.data.chat.branch/ConversationLineage { // com.letta.mobile.data.chat.branch/ConversationLineage|null[0]
-    constructor <init>(com.letta.mobile.data.storage/SecureSettingsStore, kotlin/String = ...) // com.letta.mobile.data.chat.branch/ConversationLineage.<init>|<init>(com.letta.mobile.data.storage.SecureSettingsStore;kotlin.String){}[0]
-
-    final val parents // com.letta.mobile.data.chat.branch/ConversationLineage.parents|{}parents[0]
-        final fun <get-parents>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/Map<kotlin/String, com.letta.mobile.data.chat.branch/ConversationParent>> // com.letta.mobile.data.chat.branch/ConversationLineage.parents.<get-parents>|<get-parents>(){}[0]
-
-    final fun forget(kotlin/String) // com.letta.mobile.data.chat.branch/ConversationLineage.forget|forget(kotlin.String){}[0]
-    final fun parentOf(kotlin/String): com.letta.mobile.data.chat.branch/ConversationParent? // com.letta.mobile.data.chat.branch/ConversationLineage.parentOf|parentOf(kotlin.String){}[0]
-    final fun record(kotlin/String, com.letta.mobile.data.chat.branch/ConversationParent) // com.letta.mobile.data.chat.branch/ConversationLineage.record|record(kotlin.String;com.letta.mobile.data.chat.branch.ConversationParent){}[0]
-
-    final object Companion { // com.letta.mobile.data.chat.branch/ConversationLineage.Companion|null[0]
-        final const val DEFAULT_KEY // com.letta.mobile.data.chat.branch/ConversationLineage.Companion.DEFAULT_KEY|{}DEFAULT_KEY[0]
-            final fun <get-DEFAULT_KEY>(): kotlin/String // com.letta.mobile.data.chat.branch/ConversationLineage.Companion.DEFAULT_KEY.<get-DEFAULT_KEY>|<get-DEFAULT_KEY>(){}[0]
-    }
-}
-
 final class com.letta.mobile.data.chat.branch/ConversationParent { // com.letta.mobile.data.chat.branch/ConversationParent|null[0]
-    constructor <init>(kotlin/String, com.letta.mobile.data.chat.branch/BranchKind = ...) // com.letta.mobile.data.chat.branch/ConversationParent.<init>|<init>(kotlin.String;com.letta.mobile.data.chat.branch.BranchKind){}[0]
+    constructor <init>(kotlin/String, com.letta.mobile.data.catalog.lineage/LineageKind) // com.letta.mobile.data.chat.branch/ConversationParent.<init>|<init>(kotlin.String;com.letta.mobile.data.catalog.lineage.LineageKind){}[0]
 
     final val conversationId // com.letta.mobile.data.chat.branch/ConversationParent.conversationId|{}conversationId[0]
         final fun <get-conversationId>(): kotlin/String // com.letta.mobile.data.chat.branch/ConversationParent.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
     final val kind // com.letta.mobile.data.chat.branch/ConversationParent.kind|{}kind[0]
-        final fun <get-kind>(): com.letta.mobile.data.chat.branch/BranchKind // com.letta.mobile.data.chat.branch/ConversationParent.kind.<get-kind>|<get-kind>(){}[0]
+        final fun <get-kind>(): com.letta.mobile.data.catalog.lineage/LineageKind // com.letta.mobile.data.chat.branch/ConversationParent.kind.<get-kind>|<get-kind>(){}[0]
 
     final fun component1(): kotlin/String // com.letta.mobile.data.chat.branch/ConversationParent.component1|component1(){}[0]
-    final fun component2(): com.letta.mobile.data.chat.branch/BranchKind // com.letta.mobile.data.chat.branch/ConversationParent.component2|component2(){}[0]
-    final fun copy(kotlin/String = ..., com.letta.mobile.data.chat.branch/BranchKind = ...): com.letta.mobile.data.chat.branch/ConversationParent // com.letta.mobile.data.chat.branch/ConversationParent.copy|copy(kotlin.String;com.letta.mobile.data.chat.branch.BranchKind){}[0]
+    final fun component2(): com.letta.mobile.data.catalog.lineage/LineageKind // com.letta.mobile.data.chat.branch/ConversationParent.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., com.letta.mobile.data.catalog.lineage/LineageKind = ...): com.letta.mobile.data.chat.branch/ConversationParent // com.letta.mobile.data.chat.branch/ConversationParent.copy|copy(kotlin.String;com.letta.mobile.data.catalog.lineage.LineageKind){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.chat.branch/ConversationParent.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.chat.branch/ConversationParent.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.chat.branch/ConversationParent.toString|toString(){}[0]
@@ -40369,6 +40562,31 @@ final class com.letta.mobile.data.chat.branch/EditBranch { // com.letta.mobile.d
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.chat.branch/EditBranch.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.chat.branch/EditBranch.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.chat.branch/EditBranch.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.chat.branch/LineageBranch { // com.letta.mobile.data.chat.branch/LineageBranch|null[0]
+    constructor <init>(com.letta.mobile.data.model/AgentId, com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.catalog.lineage/LineageKind, com.letta.mobile.data.model/MessageId? = ...) // com.letta.mobile.data.chat.branch/LineageBranch.<init>|<init>(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.catalog.lineage.LineageKind;com.letta.mobile.data.model.MessageId?){}[0]
+
+    final val agent // com.letta.mobile.data.chat.branch/LineageBranch.agent|{}agent[0]
+        final fun <get-agent>(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.chat.branch/LineageBranch.agent.<get-agent>|<get-agent>(){}[0]
+    final val conversation // com.letta.mobile.data.chat.branch/LineageBranch.conversation|{}conversation[0]
+        final fun <get-conversation>(): com.letta.mobile.data.model/ConversationId // com.letta.mobile.data.chat.branch/LineageBranch.conversation.<get-conversation>|<get-conversation>(){}[0]
+    final val kind // com.letta.mobile.data.chat.branch/LineageBranch.kind|{}kind[0]
+        final fun <get-kind>(): com.letta.mobile.data.catalog.lineage/LineageKind // com.letta.mobile.data.chat.branch/LineageBranch.kind.<get-kind>|<get-kind>(){}[0]
+    final val message // com.letta.mobile.data.chat.branch/LineageBranch.message|{}message[0]
+        final fun <get-message>(): com.letta.mobile.data.model/MessageId? // com.letta.mobile.data.chat.branch/LineageBranch.message.<get-message>|<get-message>(){}[0]
+    final val parent // com.letta.mobile.data.chat.branch/LineageBranch.parent|{}parent[0]
+        final fun <get-parent>(): com.letta.mobile.data.model/ConversationId // com.letta.mobile.data.chat.branch/LineageBranch.parent.<get-parent>|<get-parent>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.model/AgentId // com.letta.mobile.data.chat.branch/LineageBranch.component1|component1(){}[0]
+    final fun component2(): com.letta.mobile.data.model/ConversationId // com.letta.mobile.data.chat.branch/LineageBranch.component2|component2(){}[0]
+    final fun component3(): com.letta.mobile.data.model/ConversationId // com.letta.mobile.data.chat.branch/LineageBranch.component3|component3(){}[0]
+    final fun component4(): com.letta.mobile.data.catalog.lineage/LineageKind // com.letta.mobile.data.chat.branch/LineageBranch.component4|component4(){}[0]
+    final fun component5(): com.letta.mobile.data.model/MessageId? // com.letta.mobile.data.chat.branch/LineageBranch.component5|component5(){}[0]
+    final fun copy(com.letta.mobile.data.model/AgentId = ..., com.letta.mobile.data.model/ConversationId = ..., com.letta.mobile.data.model/ConversationId = ..., com.letta.mobile.data.catalog.lineage/LineageKind = ..., com.letta.mobile.data.model/MessageId? = ...): com.letta.mobile.data.chat.branch/LineageBranch // com.letta.mobile.data.chat.branch/LineageBranch.copy|copy(com.letta.mobile.data.model.AgentId;com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.model.ConversationId;com.letta.mobile.data.catalog.lineage.LineageKind;com.letta.mobile.data.model.MessageId?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.chat.branch/LineageBranch.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.chat.branch/LineageBranch.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.chat.branch/LineageBranch.toString|toString(){}[0]
 }
 
 final class com.letta.mobile.data.chat.branch/PendingComposerDrafts { // com.letta.mobile.data.chat.branch/PendingComposerDrafts|null[0]
@@ -40485,6 +40703,8 @@ final class com.letta.mobile.data.chat.conversations/ConversationManagement { //
         final fun <get-conversationParents>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/Map<kotlin/String, com.letta.mobile.data.chat.branch/ConversationParent>> // com.letta.mobile.data.chat.conversations/ConversationManagement.conversationParents.<get-conversationParents>|<get-conversationParents>(){}[0]
     final val deleteBehavior // com.letta.mobile.data.chat.conversations/ConversationManagement.deleteBehavior|{}deleteBehavior[0]
         final fun <get-deleteBehavior>(): com.letta.mobile.data.chat.runtime/ConversationDeleteBehavior // com.letta.mobile.data.chat.conversations/ConversationManagement.deleteBehavior.<get-deleteBehavior>|<get-deleteBehavior>(){}[0]
+    final val lineage // com.letta.mobile.data.chat.conversations/ConversationManagement.lineage|{}lineage[0]
+        final fun <get-lineage>(): com.letta.mobile.data.chat.branch/CatalogLineage // com.letta.mobile.data.chat.conversations/ConversationManagement.lineage.<get-lineage>|<get-lineage>(){}[0]
     final val messageReader // com.letta.mobile.data.chat.conversations/ConversationManagement.messageReader|{}messageReader[0]
         final fun <get-messageReader>(): com.letta.mobile.data.search/ConversationMessageReader // com.letta.mobile.data.chat.conversations/ConversationManagement.messageReader.<get-messageReader>|<get-messageReader>(){}[0]
     final val pinnedConversationIds // com.letta.mobile.data.chat.conversations/ConversationManagement.pinnedConversationIds|{}pinnedConversationIds[0]
@@ -40497,6 +40717,7 @@ final class com.letta.mobile.data.chat.conversations/ConversationManagement { //
     final fun delete(com.letta.mobile.data.model/ConversationId) // com.letta.mobile.data.chat.conversations/ConversationManagement.delete|delete(com.letta.mobile.data.model.ConversationId){}[0]
     final fun persistTitle(com.letta.mobile.data.model/ConversationId, kotlin/String) // com.letta.mobile.data.chat.conversations/ConversationManagement.persistTitle|persistTitle(com.letta.mobile.data.model.ConversationId;kotlin.String){}[0]
     final fun recompileOpenConversation() // com.letta.mobile.data.chat.conversations/ConversationManagement.recompileOpenConversation|recompileOpenConversation(){}[0]
+    final fun refreshLineage(com.letta.mobile.data.model/AgentId) // com.letta.mobile.data.chat.conversations/ConversationManagement.refreshLineage|refreshLineage(com.letta.mobile.data.model.AgentId){}[0]
     final fun rename(com.letta.mobile.data.chat.runtime/ConversationSummaryUpdate) // com.letta.mobile.data.chat.conversations/ConversationManagement.rename|rename(com.letta.mobile.data.chat.runtime.ConversationSummaryUpdate){}[0]
     final fun reportError(kotlin/String) // com.letta.mobile.data.chat.conversations/ConversationManagement.reportError|reportError(kotlin.String){}[0]
     final fun setArchived(com.letta.mobile.data.model/ConversationId, kotlin/Boolean) // com.letta.mobile.data.chat.conversations/ConversationManagement.setArchived|setArchived(com.letta.mobile.data.model.ConversationId;kotlin.Boolean){}[0]
@@ -40504,16 +40725,13 @@ final class com.letta.mobile.data.chat.conversations/ConversationManagement { //
 }
 
 final class com.letta.mobile.data.chat.conversations/ConversationManagementPrefs { // com.letta.mobile.data.chat.conversations/ConversationManagementPrefs|null[0]
-    constructor <init>(com.letta.mobile.data.chat.runtime/PinnedConversations? = ..., com.letta.mobile.data.chat.branch/ConversationLineage? = ...) // com.letta.mobile.data.chat.conversations/ConversationManagementPrefs.<init>|<init>(com.letta.mobile.data.chat.runtime.PinnedConversations?;com.letta.mobile.data.chat.branch.ConversationLineage?){}[0]
+    constructor <init>(com.letta.mobile.data.chat.runtime/PinnedConversations? = ...) // com.letta.mobile.data.chat.conversations/ConversationManagementPrefs.<init>|<init>(com.letta.mobile.data.chat.runtime.PinnedConversations?){}[0]
 
-    final val lineage // com.letta.mobile.data.chat.conversations/ConversationManagementPrefs.lineage|{}lineage[0]
-        final fun <get-lineage>(): com.letta.mobile.data.chat.branch/ConversationLineage? // com.letta.mobile.data.chat.conversations/ConversationManagementPrefs.lineage.<get-lineage>|<get-lineage>(){}[0]
     final val pins // com.letta.mobile.data.chat.conversations/ConversationManagementPrefs.pins|{}pins[0]
         final fun <get-pins>(): com.letta.mobile.data.chat.runtime/PinnedConversations? // com.letta.mobile.data.chat.conversations/ConversationManagementPrefs.pins.<get-pins>|<get-pins>(){}[0]
 
     final fun component1(): com.letta.mobile.data.chat.runtime/PinnedConversations? // com.letta.mobile.data.chat.conversations/ConversationManagementPrefs.component1|component1(){}[0]
-    final fun component2(): com.letta.mobile.data.chat.branch/ConversationLineage? // com.letta.mobile.data.chat.conversations/ConversationManagementPrefs.component2|component2(){}[0]
-    final fun copy(com.letta.mobile.data.chat.runtime/PinnedConversations? = ..., com.letta.mobile.data.chat.branch/ConversationLineage? = ...): com.letta.mobile.data.chat.conversations/ConversationManagementPrefs // com.letta.mobile.data.chat.conversations/ConversationManagementPrefs.copy|copy(com.letta.mobile.data.chat.runtime.PinnedConversations?;com.letta.mobile.data.chat.branch.ConversationLineage?){}[0]
+    final fun copy(com.letta.mobile.data.chat.runtime/PinnedConversations? = ...): com.letta.mobile.data.chat.conversations/ConversationManagementPrefs // com.letta.mobile.data.chat.conversations/ConversationManagementPrefs.copy|copy(com.letta.mobile.data.chat.runtime.PinnedConversations?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.chat.conversations/ConversationManagementPrefs.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.chat.conversations/ConversationManagementPrefs.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.chat.conversations/ConversationManagementPrefs.toString|toString(){}[0]
@@ -63785,6 +64003,8 @@ final class com.letta.mobile.data.repository.iroh/IrohAdminRpcAgentDirectory { /
 final class com.letta.mobile.data.repository.iroh/IrohAdminRpcChatGateway : com.letta.mobile.data.chat.branch/ConversationForkGateway, com.letta.mobile.data.chat.recompile/ConversationRecompileGateway, com.letta.mobile.data.chat.runtime/ApprovalQueueSource, com.letta.mobile.data.chat.runtime/ApprovalSubmittingGateway, com.letta.mobile.data.chat.runtime/ChatGateway, com.letta.mobile.data.chat.runtime/ChatGatewayExtras, com.letta.mobile.data.chat.runtime/ConnectionStatusGateway, com.letta.mobile.data.chat.runtime/ConversationSummaryGateway, com.letta.mobile.data.chat.runtime/PendingApprovalSource, com.letta.mobile.data.chat.runtime/PermissionModeGateway, com.letta.mobile.data.repository.modelcontrol/ConversationEffortGateway, kotlin/AutoCloseable { // com.letta.mobile.data.repository.iroh/IrohAdminRpcChatGateway|null[0]
     constructor <init>(com.letta.mobile.data.transport.api/IChannelTransport, kotlin/String = ..., kotlin/Long = ..., com.letta.mobile.data.runtime/IrohApprovalControls? = ..., kotlin/Function2<com.letta.mobile.data.transport.appserver/AppServerRuntimeScope, com.letta.mobile.data.model.process/ProcessId, com.letta.mobile.data.model/AgentId?>? = ...) // com.letta.mobile.data.repository.iroh/IrohAdminRpcChatGateway.<init>|<init>(com.letta.mobile.data.transport.api.IChannelTransport;kotlin.String;kotlin.Long;com.letta.mobile.data.runtime.IrohApprovalControls?;kotlin.Function2<com.letta.mobile.data.transport.appserver.AppServerRuntimeScope,com.letta.mobile.data.model.process.ProcessId,com.letta.mobile.data.model.AgentId?>?){}[0]
 
+    final val catalogLineageLink // com.letta.mobile.data.repository.iroh/IrohAdminRpcChatGateway.catalogLineageLink|{}catalogLineageLink[0]
+        final fun <get-catalogLineageLink>(): com.letta.mobile.data.chat.branch/CatalogLineageLink // com.letta.mobile.data.repository.iroh/IrohAdminRpcChatGateway.catalogLineageLink.<get-catalogLineageLink>|<get-catalogLineageLink>(){}[0]
     final val connectionState // com.letta.mobile.data.repository.iroh/IrohAdminRpcChatGateway.connectionState|{}connectionState[0]
         final fun <get-connectionState>(): kotlinx.coroutines.flow/StateFlow<com.letta.mobile.data.transport/ChannelTransportState> // com.letta.mobile.data.repository.iroh/IrohAdminRpcChatGateway.connectionState.<get-connectionState>|<get-connectionState>(){}[0]
     final val conversationChanges // com.letta.mobile.data.repository.iroh/IrohAdminRpcChatGateway.conversationChanges|{}conversationChanges[0]
@@ -88105,6 +88325,26 @@ final object com.letta.mobile.data.canvas/HostCanvasTools { // com.letta.mobile.
     final fun all(com.letta.mobile.data.canvas/HostCanvasBackend, com.letta.mobile.data.canvas/CanvasPreviewRenderer? = ...): kotlin.collections/List<com.letta.mobile.data.controller.extras/HostExternalTool> // com.letta.mobile.data.canvas/HostCanvasTools.all|all(com.letta.mobile.data.canvas.HostCanvasBackend;com.letta.mobile.data.canvas.CanvasPreviewRenderer?){}[0]
 }
 
+final object com.letta.mobile.data.catalog.lineage/CatalogLineageWire { // com.letta.mobile.data.catalog.lineage/CatalogLineageWire|null[0]
+    final const val CAPABILITY // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.CAPABILITY|{}CAPABILITY[0]
+        final fun <get-CAPABILITY>(): kotlin/String // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.CAPABILITY.<get-CAPABILITY>|<get-CAPABILITY>(){}[0]
+    final const val CORE_OFF // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.CORE_OFF|{}CORE_OFF[0]
+        final fun <get-CORE_OFF>(): kotlin/String // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.CORE_OFF.<get-CORE_OFF>|<get-CORE_OFF>(){}[0]
+    final const val GET // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.GET|{}GET[0]
+        final fun <get-GET>(): kotlin/String // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.GET.<get-GET>|<get-GET>(){}[0]
+    final const val INVALID_BRANCH // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.INVALID_BRANCH|{}INVALID_BRANCH[0]
+        final fun <get-INVALID_BRANCH>(): kotlin/String // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.INVALID_BRANCH.<get-INVALID_BRANCH>|<get-INVALID_BRANCH>(){}[0]
+    final const val INVALID_PARAMS // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.INVALID_PARAMS|{}INVALID_PARAMS[0]
+        final fun <get-INVALID_PARAMS>(): kotlin/String // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.INVALID_PARAMS.<get-INVALID_PARAMS>|<get-INVALID_PARAMS>(){}[0]
+    final const val NOT_HOLDER // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.NOT_HOLDER|{}NOT_HOLDER[0]
+        final fun <get-NOT_HOLDER>(): kotlin/String // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.NOT_HOLDER.<get-NOT_HOLDER>|<get-NOT_HOLDER>(){}[0]
+    final const val RECORD // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.RECORD|{}RECORD[0]
+        final fun <get-RECORD>(): kotlin/String // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.RECORD.<get-RECORD>|<get-RECORD>(){}[0]
+
+    final val METHODS // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.METHODS|{}METHODS[0]
+        final fun <get-METHODS>(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.data.catalog.lineage/CatalogLineageWire.METHODS.<get-METHODS>|<get-METHODS>(){}[0]
+}
+
 final object com.letta.mobile.data.channel/ChannelDisplayMapper { // com.letta.mobile.data.channel/ChannelDisplayMapper|null[0]
     final fun build(com.letta.mobile.runtime/BackendDescriptor, com.letta.mobile.data.transport/ChannelTransportState): com.letta.mobile.data.channel/ChannelLibraryState // com.letta.mobile.data.channel/ChannelDisplayMapper.build|build(com.letta.mobile.runtime.BackendDescriptor;com.letta.mobile.data.transport.ChannelTransportState){}[0]
 }
@@ -92467,6 +92707,7 @@ final fun (com.letta.mobile.data.chat.runtime/ChatConversationStore).com.letta.m
 final fun (com.letta.mobile.data.chat.runtime/ChatConversationSummary).com.letta.mobile.data.chat.runtime/displayTitle(kotlin/Int = ...): kotlin/String // com.letta.mobile.data.chat.runtime/displayTitle|displayTitle@com.letta.mobile.data.chat.runtime.ChatConversationSummary(kotlin.Int){}[0]
 final fun (com.letta.mobile.data.chat.runtime/ChatConversationSummary).com.letta.mobile.data.chat.runtime/persistedTitleCandidate(kotlin/String, kotlin/Int = ...): kotlin/String? // com.letta.mobile.data.chat.runtime/persistedTitleCandidate|persistedTitleCandidate@com.letta.mobile.data.chat.runtime.ChatConversationSummary(kotlin.String;kotlin.Int){}[0]
 final fun (com.letta.mobile.data.chat.runtime/ChatGateway).com.letta.mobile.data.chat.branch/branchBackendOrNull(): com.letta.mobile.data.chat.branch/BranchBackend? // com.letta.mobile.data.chat.branch/branchBackendOrNull|branchBackendOrNull@com.letta.mobile.data.chat.runtime.ChatGateway(){}[0]
+final fun (com.letta.mobile.data.chat.runtime/ChatGateway).com.letta.mobile.data.repository.iroh/catalogLineageLinkOrNull(): com.letta.mobile.data.chat.branch/CatalogLineageLink? // com.letta.mobile.data.repository.iroh/catalogLineageLinkOrNull|catalogLineageLinkOrNull@com.letta.mobile.data.chat.runtime.ChatGateway(){}[0]
 final fun (com.letta.mobile.data.chat.runtime/ChatScreenStatus).com.letta.mobile.data.chat.runtime/shouldShowStatePanel(com.letta.mobile.data.chat.runtime/ChatSessionState): kotlin/Boolean // com.letta.mobile.data.chat.runtime/shouldShowStatePanel|shouldShowStatePanel@com.letta.mobile.data.chat.runtime.ChatScreenStatus(com.letta.mobile.data.chat.runtime.ChatSessionState){}[0]
 final fun (com.letta.mobile.data.chat.runtime/ChatSessionState).com.letta.mobile.ui.chat.render/toConversationState(): com.letta.mobile.ui.chat.render/ConversationState // com.letta.mobile.ui.chat.render/toConversationState|toConversationState@com.letta.mobile.data.chat.runtime.ChatSessionState(){}[0]
 final fun (com.letta.mobile.data.chat.tools.shell/ShellCommand).com.letta.mobile.data.chat.tools.shell/programWords(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.chat.tools.shell/programWords|programWords@com.letta.mobile.data.chat.tools.shell.ShellCommand(){}[0]
@@ -92603,6 +92844,7 @@ final fun (com.letta.mobile.data.timeline/TimelineSettledRecord).com.letta.mobil
 final fun (com.letta.mobile.data.timeline/TimelineSettledRecord).com.letta.mobile.data.timeline/projectBounded(com.letta.mobile.data.timeline.snapshot/TimelineScope, kotlin/String? = ...): com.letta.mobile.data.timeline/TimelineSettledProjection // com.letta.mobile.data.timeline/projectBounded|projectBounded@com.letta.mobile.data.timeline.TimelineSettledRecord(com.letta.mobile.data.timeline.snapshot.TimelineScope;kotlin.String?){}[0]
 final fun (com.letta.mobile.data.timeline/TimelineSettledRecord).com.letta.mobile.data.timeline/toRenderItem(kotlin/String? = ...): com.letta.mobile.data.chat.projection/ChatRenderItem? // com.letta.mobile.data.timeline/toRenderItem|toRenderItem@com.letta.mobile.data.timeline.TimelineSettledRecord(kotlin.String?){}[0]
 final fun (com.letta.mobile.data.transport.api/IChannelTransport).com.letta.mobile.data.chat.recompile/asAdminRpcLink(): com.letta.mobile.data.chat.recompile/IrohAdminRpcLink // com.letta.mobile.data.chat.recompile/asAdminRpcLink|asAdminRpcLink@com.letta.mobile.data.transport.api.IChannelTransport(){}[0]
+final fun (com.letta.mobile.data.transport.api/IChannelTransport).com.letta.mobile.data.repository.iroh/catalogLineageLink(): com.letta.mobile.data.chat.branch/CatalogLineageLink // com.letta.mobile.data.repository.iroh/catalogLineageLink|catalogLineageLink@com.letta.mobile.data.transport.api.IChannelTransport(){}[0]
 final fun (com.letta.mobile.data.transport.api/IChannelTransport).com.letta.mobile.data.repository/conversationChanges(): kotlinx.coroutines.flow/Flow<kotlin/Pair<com.letta.mobile.data.model/ConversationId, com.letta.mobile.data.model/AgentId?>> // com.letta.mobile.data.repository/conversationChanges|conversationChanges@com.letta.mobile.data.transport.api.IChannelTransport(){}[0]
 final fun (com.letta.mobile.data.transport.api/IChannelTransport).com.letta.mobile.data.secrets.client/asSecretRequestLink(): com.letta.mobile.data.secrets.client/SecretRequestLink // com.letta.mobile.data.secrets.client/asSecretRequestLink|asSecretRequestLink@com.letta.mobile.data.transport.api.IChannelTransport(){}[0]
 final fun (com.letta.mobile.data.transport.api/IChannelTransport).com.letta.mobile.data.transport.api/receivesSubagentPushesFor(com.letta.mobile.data.repository.api/SubagentParentScope): kotlin/Boolean // com.letta.mobile.data.transport.api/receivesSubagentPushesFor|receivesSubagentPushesFor@com.letta.mobile.data.transport.api.IChannelTransport(com.letta.mobile.data.repository.api.SubagentParentScope){}[0]
@@ -92695,6 +92937,7 @@ final fun com.letta.mobile.data.canvas/mayReferenceNotebook(com.letta.mobile.dat
 final fun com.letta.mobile.data.canvas/mayRunNotebookPlugin(com.letta.mobile.data.canvas/NotebookItem, com.letta.mobile.data.canvas/NotebookItemContract?, com.letta.mobile.data.canvas/NotebookPeerGrant?, com.letta.mobile.data.canvas/NotebookInstalledPlugin?): kotlin/Boolean // com.letta.mobile.data.canvas/mayRunNotebookPlugin|mayRunNotebookPlugin(com.letta.mobile.data.canvas.NotebookItem;com.letta.mobile.data.canvas.NotebookItemContract?;com.letta.mobile.data.canvas.NotebookPeerGrant?;com.letta.mobile.data.canvas.NotebookInstalledPlugin?){}[0]
 final fun com.letta.mobile.data.canvas/mayUseNotebookAgentTool(com.letta.mobile.data.canvas/NotebookItem, com.letta.mobile.data.canvas/NotebookItemContract?, com.letta.mobile.data.canvas/NotebookPeerGrant?, kotlin.collections/Set<kotlin/String>): kotlin/Boolean // com.letta.mobile.data.canvas/mayUseNotebookAgentTool|mayUseNotebookAgentTool(com.letta.mobile.data.canvas.NotebookItem;com.letta.mobile.data.canvas.NotebookItemContract?;com.letta.mobile.data.canvas.NotebookPeerGrant?;kotlin.collections.Set<kotlin.String>){}[0]
 final fun com.letta.mobile.data.canvas/traverseNotebookDocuments(com.letta.mobile.data.canvas/NotebookDocumentId, kotlin/Function1<com.letta.mobile.data.canvas/NotebookDocumentId, com.letta.mobile.data.canvas/NotebookDocument?>): kotlin.collections/List<com.letta.mobile.data.canvas/NotebookDocument> // com.letta.mobile.data.canvas/traverseNotebookDocuments|traverseNotebookDocuments(com.letta.mobile.data.canvas.NotebookDocumentId;kotlin.Function1<com.letta.mobile.data.canvas.NotebookDocumentId,com.letta.mobile.data.canvas.NotebookDocument?>){}[0]
+final fun com.letta.mobile.data.catalog.lineage/lineageEdgesOfAgentView(kotlin/String): kotlin.collections/List<com.letta.mobile.data.catalog.lineage/LineageEdge> // com.letta.mobile.data.catalog.lineage/lineageEdgesOfAgentView|lineageEdgesOfAgentView(kotlin.String){}[0]
 final fun com.letta.mobile.data.channel/projectChannelLibrary(kotlin.collections/List<com.letta.mobile.data.channel/ChannelDisplayItem>, com.letta.mobile.data.channel/ChannelDisplayStatus?, kotlin/String): com.letta.mobile.data.channel/ChannelLibraryProjection // com.letta.mobile.data.channel/projectChannelLibrary|projectChannelLibrary(kotlin.collections.List<com.letta.mobile.data.channel.ChannelDisplayItem>;com.letta.mobile.data.channel.ChannelDisplayStatus?;kotlin.String){}[0]
 final fun com.letta.mobile.data.chat.conversations.listing/repositoryConversationListingFactory(): com.letta.mobile.data.backend/ConversationListingFactory // com.letta.mobile.data.chat.conversations.listing/repositoryConversationListingFactory|repositoryConversationListingFactory(){}[0]
 final fun com.letta.mobile.data.chat.conversations/composerHostCommands(com.letta.mobile.data.chat.conversations/ComposerHostCommandSources): kotlin.collections/List<com.letta.mobile.ui.chat.session/ChatHostCommand> // com.letta.mobile.data.chat.conversations/composerHostCommands|composerHostCommands(com.letta.mobile.data.chat.conversations.ComposerHostCommandSources){}[0]

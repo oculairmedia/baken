@@ -47,7 +47,7 @@ import kotlin.time.Clock
 internal data class DesktopSidebarMarks(
     val deletingIds: Set<String> = emptySet(),
     val pinnedIds: Set<String> = emptySet(),
-    /** letta-mobile-7mys7: each fork's source conversation (ConversationLineage), for "Forked from …". */
+    /** Each branch's source conversation, from the host's catalog session tree (catalog-v1 §6.4), for "Forked from …". */
     val parentIds: Map<String, String> = emptyMap(),
     val settledIds: Set<String> = emptySet(),
     val markers: Map<String, String> = emptyMap(),

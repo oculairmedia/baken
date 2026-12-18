@@ -28,6 +28,9 @@ mod presence;
 #[path = "bridge_takeover_tests.rs"]
 mod takeover;
 
+#[path = "bridge_lineage_tests.rs"]
+mod lineage;
+
 struct IdleHost;
 
 #[async_trait]

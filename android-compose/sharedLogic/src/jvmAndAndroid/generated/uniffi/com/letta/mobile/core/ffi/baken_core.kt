@@ -972,6 +972,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_catalog_documents(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_catalog_record_branch(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_catalog_session_tree_json(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_catalog_view_json(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_catalog_write_shell(
@@ -1120,6 +1124,10 @@ internal object UniffiLib {
     external fun uniffi_baken_core_fn_method_corenode_catalog_create_shell(`ptr`: Long,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_catalog_documents(`ptr`: Long,
+    ): Long
+    external fun uniffi_baken_core_fn_method_corenode_catalog_record_branch(`ptr`: Long,`requestJson`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_baken_core_fn_method_corenode_catalog_session_tree_json(`ptr`: Long,`agentId`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_catalog_view_json(`ptr`: Long,`url`: RustBuffer.ByValue,
     ): Long
@@ -1430,6 +1438,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_documents() and 0xFFFF) != 26204) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_record_branch() and 0xFFFF) != 62782) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_session_tree_json() and 0xFFFF) != 8762) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_catalog_view_json() and 0xFFFF) != 3191) {
@@ -2504,6 +2518,30 @@ public interface CoreNodeInterface {
     suspend fun `catalogDocuments`(): List<CatalogDocument>
     
     /**
+     * Record a client branch (fork, edit, rerun or aside) in the agent's session tree. The
+     * request is catalog-v1 §6.4's `BranchRequest` as JSON. Returns false when the tree already
+     * holds that exact branch.
+     *
+     * # Errors
+     *
+     * [`CoreError::InvalidArgument`] for JSON that is not a branch request, [`CoreError::Refused`]
+     * unless this node holds the agent with the grants a holder needs, [`CoreError::Catalog`] for
+     * an invalid branch or a conversation already recorded differently.
+     */
+    suspend fun `catalogRecordBranch`(`requestJson`: kotlin.String): kotlin.Boolean
+    
+    /**
+     * The agent's session tree (catalog-v1 §3.4 agent view) as JSON, found through the
+     * constellation directory, or none while it has not reached this node.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::Catalog`] when the constellation root is not yet
+     * available here.
+     */
+    suspend fun `catalogSessionTreeJson`(`agentId`: kotlin.String): kotlin.String?
+    
+    /**
      * The typed view of a registered catalog document (catalog-v1 §3.7: the constellation, shell
      * or agent view, with its violations), as JSON, checked against this node's membership.
      *
@@ -3045,6 +3083,70 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
         { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterSequenceTypeCatalogDocument.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * Record a client branch (fork, edit, rerun or aside) in the agent's session tree. The
+     * request is catalog-v1 §6.4's `BranchRequest` as JSON. Returns false when the tree already
+     * holds that exact branch.
+     *
+     * # Errors
+     *
+     * [`CoreError::InvalidArgument`] for JSON that is not a branch request, [`CoreError::Refused`]
+     * unless this node holds the agent with the grants a holder needs, [`CoreError::Catalog`] for
+     * an invalid branch or a conversation already recorded differently.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `catalogRecordBranch`(`requestJson`: kotlin.String) : kotlin.Boolean {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_catalog_record_branch(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`requestJson`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_i8(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_i8(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_i8(future) },
+        // lift function
+        { FfiConverterBoolean.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * The agent's session tree (catalog-v1 §3.4 agent view) as JSON, found through the
+     * constellation directory, or none while it has not reached this node.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::Catalog`] when the constellation root is not yet
+     * available here.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `catalogSessionTreeJson`(`agentId`: kotlin.String) : kotlin.String? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_catalog_session_tree_json(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`agentId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalString.lift(it) },
         // Error FFI converter
         CoreException.ErrorHandler,
     )

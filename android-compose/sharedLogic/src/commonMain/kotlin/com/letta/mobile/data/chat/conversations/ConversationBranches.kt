@@ -1,5 +1,6 @@
 package com.letta.mobile.data.chat.conversations
 
+import com.letta.mobile.data.chat.branch.CatalogLineage
 import com.letta.mobile.data.chat.branch.BranchOpener
 import com.letta.mobile.data.chat.branch.BranchOutcome
 import com.letta.mobile.data.chat.branch.BranchSlashCommand
@@ -20,19 +21,21 @@ import kotlinx.coroutines.flow.map
 
 /**
  * Fork, edit-and-resend and rerun for every host: the shared [ConversationBranchController] over the
- * host gateway's fork capability. A branch records its parent, keeps the source's pin, and opens
+ * host gateway's fork capability. A branch has the host record its parent in the catalog session
+ * tree ([lineage]), keeps the source's pin, and opens
  * through the host ([ConversationListHost.openBranch]) with its prompt waiting for the composer.
  */
 class ConversationBranches internal constructor(
     scope: CoroutineScope,
     private val host: ConversationListHost,
     private val prefs: ConversationManagementPrefs,
+    lineage: CatalogLineage,
 ) : ChatBranchingSource {
     private val controller = ConversationBranchController(
         scope = scope,
         branching = { host.gateway?.branchBackendOrNull()?.let(::ConversationBranching) },
         opener = BranchOpener(::open),
-        lineage = prefs.lineage,
+        lineage = lineage,
         onError = host::showError,
     )
 

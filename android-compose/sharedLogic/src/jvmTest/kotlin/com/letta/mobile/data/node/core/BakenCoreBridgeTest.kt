@@ -235,6 +235,99 @@ class BakenCoreBridgeTest {
         }
     }
 
+    /**
+     * catalog-v1 §6.4 across the real bridge: A holds the agent and records a fork through the host
+     * route; B, which never held it, reads the branch from its replica through its own route, and
+     * refuses to record because it is not the holder.
+     */
+    @Test
+    fun theHolderRecordsABranchThroughItsRouteAndAnotherMemberReadsIt(): Unit = runBlocking {
+        val keyA = ByteArray(KEY_BYTES) { 1 }
+        val keyB = ByteArray(KEY_BYTES) { 2 }
+        val genesis = signGenesisOp(keyA, GenesisRequest("node-a", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
+        val add = signAddMemberOp(
+            keyA,
+            AddMemberRequest(genesis.opId, listOf(genesis.opId), nodeIdOfSecretKey(keyB), MemberPreset.DesktopNode, "node-b", 2uL),
+        )
+        val agent = AgentId("agent-branch")
+        InProcessNetwork().use { network ->
+            val pair = TestConstellation(genesis.opId, network, listOf(genesis.envelope, add.envelope))
+            val empty = NodeBindings(emptyList(), emptyList(), null)
+            pair.node("lineage-a", keyA, bindings = empty).use { a ->
+                pair.node("lineage-b", keyB, bindings = empty).use { b ->
+                    try {
+                        a.start()
+                        b.start()
+                        b.connect(a.address())
+                        a.createAgent(agent)
+                        assertEquals(
+                            listOf("conv-fork" to "conv-root"),
+                            recordAndReadAcross(a, b, agent),
+                            "B reads the branch A recorded",
+                        )
+                    } finally {
+                        a.stop()
+                        b.stop()
+                    }
+                }
+            }
+        }
+    }
+
+    /** Records a fork on A and returns B's branches (conversation to parent) once they include it. */
+    private suspend fun recordAndReadAcross(a: CoreNodeHandle, b: CoreNodeHandle, agent: AgentId): List<Pair<String, String>> {
+        val routesA = com.letta.mobile.data.controller.node.iroh.AdminRpcRouter()
+            .also { com.letta.mobile.data.node.control.CatalogLineageRoutes { a }.install(it) }
+        val routesB = com.letta.mobile.data.controller.node.iroh.AdminRpcRouter()
+            .also { com.letta.mobile.data.node.control.CatalogLineageRoutes { b }.install(it) }
+        val fork = """{"agent_id":"${agent.value}","conversation_id":"conv-fork","parent_id":"conv-root",""" +
+            """"kind":"fork","message_id":"m-1"}"""
+        // The holder writes once its catalog root and agent document are up; until then it answers a refusal.
+        val first = withTimeout(TIMEOUT_MS) {
+            var reply = lineageCall(routesA, "catalog.lineage.record", fork)
+            while (reply["result"] == null) {
+                delay(REPLICATION_POLL_MS)
+                reply = lineageCall(routesA, "catalog.lineage.record", fork)
+            }
+            reply
+        }
+        assertEquals("""{"recorded":true}""", first["result"]?.toString(), first.toString())
+        assertEquals("""{"recorded":false}""", lineageCall(routesA, "catalog.lineage.record", fork).getValue("result").toString())
+        assertEquals(JsonPrimitive("not_holder"), lineageCall(routesB, "catalog.lineage.record", fork)["error"])
+        val read = """{"agent_id":"${agent.value}"}"""
+        return withTimeout(TIMEOUT_MS) {
+            var branches = emptyList<Pair<String, String>>()
+            while (branches.isEmpty()) {
+                delay(REPLICATION_POLL_MS)
+                branches = branchesOf(lineageCall(routesB, "catalog.lineage.get", read))
+            }
+            branches
+        }
+    }
+
+    private fun branchesOf(reply: kotlinx.serialization.json.JsonObject): List<Pair<String, String>> {
+        val branches = (reply["result"] as? kotlinx.serialization.json.JsonObject)?.get("branches") as? kotlinx.serialization.json.JsonArray
+        return branches.orEmpty().map { edge ->
+            val fields = edge as kotlinx.serialization.json.JsonObject
+            fields.getValue("conversation_id").toString().trim('"') to fields.getValue("parent_id").toString().trim('"')
+        }
+    }
+
+    private suspend fun lineageCall(
+        router: com.letta.mobile.data.controller.node.iroh.AdminRpcRouter,
+        method: String,
+        params: String,
+    ): kotlinx.serialization.json.JsonObject {
+        val context = com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext(
+            authenticated = true,
+            grantedCapabilities = setOf(IrohPeerCapabilities.CONVERSATION_MANAGE),
+        )
+        val invocation = com.letta.mobile.data.controller.node.iroh.AdminRpcInvocation(
+            "bridge", method, kotlinx.serialization.json.Json.parseToJsonElement(params) as kotlinx.serialization.json.JsonObject, context,
+        )
+        return kotlinx.serialization.json.Json.parseToJsonElement(router.dispatch(invocation)) as kotlinx.serialization.json.JsonObject
+    }
+
     @Test
     fun phoneReportsPackagedPatchesWithoutAnExecutingRuntime(): Unit = runBlocking {
         val patches = phonePatchStatus { path -> File(dir, path).inputStream() }

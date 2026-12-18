@@ -1,0 +1,76 @@
+{
+  "about": "Client branches recorded in an agent's session tree by its holder (catalog-v1 §6.4). Each request is the JSON a host hands core-ffi's catalog_record_branch; the host builds it from catalog.lineage.record's params. Recording the same branch again changes nothing.",
+  "agentId": "agent-a",
+  "steps": [
+    {
+      "params": { "agent_id": "agent-a", "conversation_id": "conv-fork", "parent_id": "conv-root", "kind": "fork", "message_id": "message-3" },
+      "request": { "agentId": "agent-a", "conversationId": "conv-fork", "parentId": "conv-root", "kind": "fork", "messageId": "message-3" },
+      "expect": "recorded"
+    },
+    {
+      "params": { "agent_id": "agent-a", "conversation_id": "conv-edit", "parent_id": "conv-fork", "kind": "edit", "message_id": "message-5" },
+      "request": { "agentId": "agent-a", "conversationId": "conv-edit", "parentId": "conv-fork", "kind": "edit", "messageId": "message-5" },
+      "expect": "recorded"
+    },
+    {
+      "params": { "agent_id": "agent-a", "conversation_id": "conv-rerun", "parent_id": "conv-root", "kind": "rerun", "message_id": "message-2" },
+      "request": { "agentId": "agent-a", "conversationId": "conv-rerun", "parentId": "conv-root", "kind": "rerun", "messageId": "message-2" },
+      "expect": "recorded"
+    },
+    {
+      "params": { "agent_id": "agent-a", "conversation_id": "conv-aside", "parent_id": "conv-root", "kind": "aside", "message_id": "message-4" },
+      "request": { "agentId": "agent-a", "conversationId": "conv-aside", "parentId": "conv-root", "kind": "aside", "messageId": "message-4" },
+      "expect": "recorded"
+    },
+    {
+      "params": { "agent_id": "agent-a", "conversation_id": "conv-whole", "parent_id": "conv-root", "kind": "fork" },
+      "request": { "agentId": "agent-a", "conversationId": "conv-whole", "parentId": "conv-root", "kind": "fork", "messageId": null },
+      "expect": "recorded"
+    },
+    {
+      "params": { "agent_id": "agent-a", "conversation_id": "conv-fork", "parent_id": "conv-root", "kind": "fork", "message_id": "message-3" },
+      "request": { "agentId": "agent-a", "conversationId": "conv-fork", "parentId": "conv-root", "kind": "fork", "messageId": "message-3" },
+      "expect": "unchanged"
+    },
+    {
+      "params": { "agent_id": "agent-a", "conversation_id": "conv-fork", "parent_id": "conv-edit", "kind": "fork", "message_id": "message-3" },
+      "request": { "agentId": "agent-a", "conversationId": "conv-fork", "parentId": "conv-edit", "kind": "fork", "messageId": "message-3" },
+      "expect": "refused"
+    },
+    {
+      "params": { "agent_id": "agent-a", "conversation_id": "conv-loop", "parent_id": "conv-loop", "kind": "fork" },
+      "request": { "agentId": "agent-a", "conversationId": "conv-loop", "parentId": "conv-loop", "kind": "fork", "messageId": null },
+      "expect": "refused"
+    },
+    {
+      "params": { "agent_id": "agent-a", "conversation_id": "conv-bad-edit", "parent_id": "conv-root", "kind": "edit" },
+      "request": { "agentId": "agent-a", "conversationId": "conv-bad-edit", "parentId": "conv-root", "kind": "edit", "messageId": null },
+      "expect": "refused"
+    },
+    {
+      "params": { "agent_id": "agent-a", "conversation_id": "conv-sub", "parent_id": "conv-root", "kind": "subagent" },
+      "request": { "agentId": "agent-a", "conversationId": "conv-sub", "parentId": "conv-root", "kind": "subagent", "messageId": null },
+      "expect": "refused"
+    },
+    {
+      "params": { "agent_id": "agent-b", "conversation_id": "conv-other", "parent_id": "conv-root", "kind": "fork" },
+      "request": { "agentId": "agent-b", "conversationId": "conv-other", "parentId": "conv-root", "kind": "fork", "messageId": null },
+      "expect": "refused"
+    }
+  ],
+  "expectedTree": {
+    "conv-root": { "parentId": null, "kind": "root" },
+    "conv-fork": { "parentId": "conv-root", "kind": "fork" },
+    "conv-edit": { "parentId": "conv-fork", "kind": "edit" },
+    "conv-rerun": { "parentId": "conv-root", "kind": "rerun" },
+    "conv-aside": { "parentId": "conv-root", "kind": "aside" },
+    "conv-whole": { "parentId": "conv-root", "kind": "fork" }
+  },
+  "expectedBranches": [
+    { "conversation_id": "conv-aside", "parent_id": "conv-root", "kind": "aside" },
+    { "conversation_id": "conv-edit", "parent_id": "conv-fork", "kind": "edit" },
+    { "conversation_id": "conv-fork", "parent_id": "conv-root", "kind": "fork" },
+    { "conversation_id": "conv-rerun", "parent_id": "conv-root", "kind": "rerun" },
+    { "conversation_id": "conv-whole", "parent_id": "conv-root", "kind": "fork" }
+  ]
+}

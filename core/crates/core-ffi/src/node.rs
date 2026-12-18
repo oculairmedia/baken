@@ -816,4 +816,42 @@ impl CoreNode {
     ) -> Result<i64, CoreError> {
         Ok(self.current()?.node.write_shell(key, value_json).await?)
     }
+
+    /// Record a client branch (fork, edit, rerun or aside) in the agent's session tree. The
+    /// request is catalog-v1 §6.4's `BranchRequest` as JSON. Returns false when the tree already
+    /// holds that exact branch.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::InvalidArgument`] for JSON that is not a branch request, [`CoreError::Refused`]
+    /// unless this node holds the agent with the grants a holder needs, [`CoreError::Catalog`] for
+    /// an invalid branch or a conversation already recorded differently.
+    pub async fn catalog_record_branch(&self, request_json: String) -> Result<bool, CoreError> {
+        let request: core_catalog::lineage::BranchRequest = serde_json::from_str(&request_json)
+            .map_err(|error| CoreError::invalid(error.to_string()))?;
+        Ok(self.current()?.node.record_branch(request).await?)
+    }
+
+    /// The agent's session tree (catalog-v1 §3.4 agent view) as JSON, found through the
+    /// constellation directory, or none while it has not reached this node.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`], [`CoreError::Catalog`] when the constellation root is not yet
+    /// available here.
+    pub async fn catalog_session_tree_json(
+        &self,
+        agent_id: String,
+    ) -> Result<Option<String>, CoreError> {
+        let tree = self
+            .current()?
+            .node
+            .session_tree(&AgentId::new(agent_id))
+            .await?;
+        tree.map(|view| serde_json::to_string(&view))
+            .transpose()
+            .map_err(|error| CoreError::Catalog {
+                detail: error.to_string(),
+            })
+    }
 }
