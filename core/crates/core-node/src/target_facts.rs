@@ -30,22 +30,7 @@ impl<S: Store + 'static> Inner<S> {
             &self.config.backend_dir,
             manifest.iter().map(|entry| entry.path.as_str()),
         )?;
-        let mut profiles = std::collections::BTreeSet::new();
-        for entry in manifest {
-            let is_record =
-                entry.path.starts_with("agents/") || entry.path.ends_with("/conversation.json");
-            if !is_record {
-                continue;
-            }
-            if let Some(model) = fold
-                .file(&entry.path)
-                .and_then(|b| serde_json::from_slice::<serde_json::Value>(b).ok())
-                .and_then(|v| v.get("model").and_then(|m| m.as_str()).map(str::to_owned))
-                && model.starts_with("profile/")
-            {
-                profiles.insert(model);
-            }
-        }
+        let profiles = record_profiles(&fold, &manifest);
         let bindings = self.store.bindings();
         let missing_profiles = profiles
             .into_iter()
@@ -66,4 +51,24 @@ impl<S: Store + 'static> Inner<S> {
             replica,
         })
     }
+}
+
+/// The model profiles (`profile/...`) the agent and conversation records in `manifest` name.
+fn record_profiles(
+    fold: &core_log::fold::StateFold,
+    manifest: &[core_log::payload::ManifestEntry],
+) -> std::collections::BTreeSet<String> {
+    manifest
+        .iter()
+        .filter(|entry| {
+            entry.path.starts_with("agents/") || entry.path.ends_with("/conversation.json")
+        })
+        .filter_map(|entry| record_model(fold.file(&entry.path)?))
+        .filter(|model| model.starts_with("profile/"))
+        .collect()
+}
+
+fn record_model(bytes: &[u8]) -> Option<String> {
+    let value = serde_json::from_slice::<serde_json::Value>(bytes).ok()?;
+    value.get("model")?.as_str().map(str::to_owned)
 }
