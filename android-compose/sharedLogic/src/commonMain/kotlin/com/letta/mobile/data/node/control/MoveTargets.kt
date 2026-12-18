@@ -24,6 +24,9 @@ data class MoveTargets(
     val heads: Set<String>,
     val online: Map<CoreNodeId, Boolean>,
 ) {
+    /** What must not change between the two reads of one node.move.targets request (MT-7): all but presence. */
+    internal fun scopeOfRequest(): MoveTargets = copy(online = online.mapValues { false })
+
     /** The scope a refusal of a move to [node] holds for; null when [node] is not a target. */
     internal fun scope(node: CoreNodeId): MoveScope? = online[node]?.let { MoveScope(epochN, epochClaimant, heads, it) }
 

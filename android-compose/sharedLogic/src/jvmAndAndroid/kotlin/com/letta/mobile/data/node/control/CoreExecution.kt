@@ -97,14 +97,14 @@ internal class CoreExecution(
     }
 
     private fun input(agent: AgentId): Flow<ExecutionPickerInput> =
-        combine(rosterAndPlacement(agent), afterMove, moves) { read, settled, running ->
-            val placementRead = settled[agent] ?: read.placement
+        combine(rosterAndPlacement(agent), afterMove, moves) { (roster, heads, streamed), settled, running ->
+            val placementRead = settled[agent] ?: streamed
             val placement = placementRead.getOrNull()
             val shown = placement?.takeIf { agent in running }?.copy(state = MOVING) ?: placement
             val unknown = placementRead.isFailure
-            val canMove = !unknown && canMove(read.roster, placement)
+            val canMove = !unknown && canMove(roster, placement)
             ExecutionPickerInput(
-                agent, read.roster, shown, MoveTargets.of(read.roster, read.heads, placement).takeIf { canMove },
+                agent, roster, shown, MoveTargets.of(roster, heads, placement).takeIf { canMove },
                 canMove = canMove, placementUnknown = unknown,
             )
         }
@@ -114,12 +114,12 @@ internal class CoreExecution(
         reachesPeers && node.isRunning && placement?.state == ACTIVE && placement.holderNodeId == roster.self.hex
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun rosterAndPlacement(agent: AgentId): Flow<HeldView> =
+    private fun rosterAndPlacement(agent: AgentId): Flow<Triple<ConstellationRoster, List<String>, Result<AgentPlacement?>>> =
         // A stopped node ends its stream and leaves the picker as it was; the host then publishes null and the shell drops it.
         combine(views().catch { }, retries) { view, _ -> view }.mapLatest { (roster, heads) ->
             val read = readPlacement(agent)
             afterMove.update { it - agent }
-            HeldView(roster, heads, read)
+            Triple(roster, heads, read)
         }
 
     /** The roster with this node's own presence, and the membership heads it was read under. */
@@ -132,9 +132,6 @@ internal class CoreExecution(
     private suspend fun readPlacement(agent: AgentId): Result<AgentPlacement?> =
         runCatchingCancellable { node.placement(agent)?.toAgentPlacement() }
 }
-
-/** One read of this node: its roster (with its own presence), the membership heads and the agent's placement. */
-private class HeldView(val roster: ConstellationRoster, val heads: List<String>, val placement: Result<AgentPlacement?>)
 
 /** A move the core refused keeps its stable code: the target's P-31 code, or the holder's request refusal. */
 private fun Result<Unit>.recoverRefusal(): Result<Unit> = recoverCatching { cause ->

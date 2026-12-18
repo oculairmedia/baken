@@ -15,6 +15,7 @@ import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.node.core.CoreNodeHandle
 import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.core.toAgentPlacement
+import com.letta.mobile.data.node.membership.ConstellationRoster
 import com.letta.mobile.data.node.membership.toRoster
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -211,22 +212,25 @@ internal class NodeControlMethods(
      * A changed epoch, holder or heads across the presence read answers `scope_changed`.
      */
     private suspend fun moveTargets(node: CoreNodeHandle, agent: AgentId, context: AdminRpcRequestContext): MoveTargetsResponse {
-        val before = node.heldTargets(agent)
+        val (before, _) = node.heldTargets(agent)
         requireCurrent(node, context)
         val peers = node.presenceViews().first()
-        val after = node.heldTargets(agent, peers)
+        val (after, roster) = node.heldTargets(agent, peers)
         requireCurrent(node, context)
-        if (before.scope() != after.scope()) adminError("scope_changed")
-        return after.toResponse()
+        if (before.scopeOfRequest() != after.scopeOfRequest()) adminError("scope_changed")
+        return after.toResponse(roster)
     }
 
-    private suspend fun CoreNodeHandle.heldTargets(agent: AgentId, peers: List<PeerPresence> = emptyList()): HeldTargets {
+    private suspend fun CoreNodeHandle.heldTargets(
+        agent: AgentId,
+        peers: List<PeerPresence> = emptyList(),
+    ): Pair<MoveTargets, ConstellationRoster> {
         val self = CoreNodeId(address().nodeId)
         val status = placement(agent)?.takeIf { it.isActiveFor(agent) && it.isHeldBy(self) } ?: adminError("not_holder")
         val view = membership()
         val roster = view.toRoster(self, peers)
         val targets = MoveTargets.of(roster, view.heads, status.toAgentPlacement()) ?: adminError("not_holder")
-        return HeldTargets(targets, roster)
+        return targets to roster
     }
 
     private inline fun <reified T> decode(params: JsonObject?): T = try {
@@ -273,3 +277,10 @@ private fun AdminRpcRequestContext.unrestrictedAdminEndpoint(): String? {
 private fun moveRefusal(code: String): String = code.takeIf { it in DISTINCT_REFUSALS } ?: "not_holder"
 
 private val DISTINCT_REFUSALS = setOf("busy", "target_ineligible")
+
+/** The node.move.targets wire answer for [this], naming each member from [roster]; `check` is null in v1 (MT-5). */
+private fun MoveTargets.toResponse(roster: ConstellationRoster): MoveTargetsResponse {
+    val names = roster.members.associate { it.id to it.name }
+    val rows = online.map { (node, isOnline) -> MoveTargetRow(node.hex, names[node], isOnline, check = null) }
+    return MoveTargetsResponse(ControlEpoch(epochN.toULong(), epochClaimant), heads.sorted(), rows)
+}

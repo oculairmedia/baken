@@ -10,26 +10,24 @@ import com.letta.mobile.data.node.core.CoreNodeId
  * @property last the code of the latest refusal, shown as the picker's failure until the next choice.
  */
 class MoveRefusals internal constructor(
-    private val byNode: Map<CoreNodeId, KeptRefusal>,
+    private val byNode: Map<CoreNodeId, MoveScope>,
     val last: String?,
 ) {
     constructor() : this(emptyMap(), null)
 
     /** The block on [node]'s Move now while its refusal still holds under [scope]. */
     internal fun blockFor(node: CoreNodeId, scope: MoveScope): ExecutionBlock? =
-        ExecutionBlock.MOVE_REFUSED.takeIf { byNode[node]?.scope == scope }
+        ExecutionBlock.MOVE_REFUSED.takeIf { byNode[node] == scope }
 
     /** These refusals plus [code] for [node] under [scope]; a holder-side code ([sticks] false) blocks no row. */
     internal fun with(node: CoreNodeId, scope: MoveScope?, code: String): MoveRefusals {
-        val kept = scope?.takeIf { sticks(code) }?.let { byNode + (node to KeptRefusal(it, code)) } ?: byNode
+        val kept = scope?.takeIf { sticks(code) }?.let { byNode + (node to it) } ?: byNode
         return MoveRefusals(kept, code)
     }
 
     /** The same refusals with no failure shown; the next choice clears [last]. */
     internal fun cleared(): MoveRefusals = MoveRefusals(byNode, null)
 }
-
-internal data class KeptRefusal(val scope: MoveScope, val code: String)
 
 /** Holder-side refusals say nothing about the target, so they never block its row. */
 private fun sticks(code: String): Boolean = code !in HOLDER_SIDE
