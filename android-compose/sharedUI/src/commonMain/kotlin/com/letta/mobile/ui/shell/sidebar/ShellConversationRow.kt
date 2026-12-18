@@ -210,10 +210,13 @@ internal fun ShellConversationRowModel.shellConversationMenu(
             ),
         ),
     )
+    val hideDelete = actions.deleteBehavior == ConversationDeleteBehavior.MovesToArchived
     val menu = if (actions.allowArchive) {
         base
     } else {
-        base.filterNot { it.label == "Archive chat" || it.label == "Restore chat" }
+        base.filterNot { item ->
+            item.label == "Archive chat" || item.label == "Restore chat" || (hideDelete && item.label == "Delete chat")
+        }
     }
     return otherLines + menu
 }
