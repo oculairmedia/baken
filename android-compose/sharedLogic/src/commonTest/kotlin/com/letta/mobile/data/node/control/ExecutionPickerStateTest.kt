@@ -76,7 +76,7 @@ class ExecutionPickerStateTest {
     }
 
     @Test
-    fun `a refusal blocks one row until heads, epoch or presence change`() {
+    fun `a refusal blocks one row until heads or epoch or presence change`() {
         val scope = targets()
         val refused = MoveRefusals().with(server, scope.scope(server), "runtime_parity")
         val state = input(moveTargets = scope).toState(refusals = refused)
