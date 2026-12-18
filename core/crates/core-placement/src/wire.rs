@@ -244,6 +244,16 @@ impl PlaceMessage {
                 put(2, epoch_value(&report.epoch));
                 put(3, pos_value(&report.head));
             }
+            Self::MoveCheck { .. } | Self::MoveCheckResult { .. } => {
+                self.put_check_fields(&mut put);
+            }
+        }
+        Value::Map(map)
+    }
+
+    /// The fields of the A2 messages (types 13 and 14).
+    fn put_check_fields(&self, put: &mut impl FnMut(u64, Value)) {
+        match self {
             Self::MoveCheck {
                 log_id,
                 store_format,
@@ -269,8 +279,8 @@ impl PlaceMessage {
                     );
                 }
             }
+            _ => {}
         }
-        Value::Map(map)
     }
 
     /// The canonical body.

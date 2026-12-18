@@ -649,7 +649,13 @@ impl<S: Store + 'static> Inner<S> {
                 runtime_parity,
                 nonce,
             } => {
-                self.answer_move_check(peer, log_id, store_format, &runtime_parity, nonce);
+                let check = crate::move_check::CheckRequest {
+                    log_id,
+                    store_format,
+                    runtime_parity: &runtime_parity,
+                    nonce,
+                };
+                self.answer_move_check(peer, &check);
                 return;
             }
             PlaceMessage::MoveCheckResult {
@@ -681,109 +687,6 @@ impl<S: Store + 'static> Inner<S> {
                 message,
             });
         }
-    }
-
-    /// The target side of a move check (A2-2, A2-3): answers only the holder of record, runs prepare's checks except
-    /// `bad_epoch` against facts cached per canonical tip, and changes nothing (MV-2).
-    fn answer_move_check(
-        self: &Arc<Self>,
-        from: NodeId,
-        log_id: LogId,
-        store_format: u64,
-        runtime_parity: &str,
-        nonce: u64,
-    ) {
-        let Ok(Some(record)) = self.record(log_id) else {
-            return;
-        };
-        if !record.may_append(&from) {
-            return;
-        }
-        let tip = Some(record.tip);
-        let facts = match self.facts_cache.get(log_id, tip) {
-            Some(facts) => facts,
-            None => match self.target_facts(log_id, tip) {
-                Ok(facts) => {
-                    self.facts_cache.put(log_id, tip, facts.clone());
-                    facts
-                }
-                Err(_) => return,
-            },
-        };
-        let view = self.membership.view();
-        let refusal = core_placement::pipeline::check_move(
-            store_format,
-            runtime_parity,
-            &view,
-            &self.id,
-            &facts,
-        )
-        .err();
-        let reason = refusal
-            .as_ref()
-            .map(|r| r.code().to_owned())
-            .unwrap_or_default();
-        let detail = refusal.map(|r| r.detail()).unwrap_or_default();
-        self.send_place(
-            from,
-            &PlaceMessage::MoveCheckResult {
-                nonce,
-                reason,
-                detail,
-            },
-        );
-    }
-
-    /// The holder side of one move check (A2-1, A2-5): only an online, eligible member is asked, one check per
-    /// (log, target) is in flight, and no answer within the timeout is `None`.
-    async fn check_target(
-        self: &Arc<Self>,
-        log_id: LogId,
-        target: NodeId,
-    ) -> Option<crate::MoveCheckAnswer> {
-        if target == self.id || !self.may_check(&target) {
-            return None;
-        }
-        let (nonce, answer, publish) = match self.checks.begin(log_id, target) {
-            crate::move_check::Begin::Join(shared) => {
-                return crate::move_check::joined(shared).await;
-            }
-            crate::move_check::Begin::Start {
-                nonce,
-                answer,
-                publish,
-            } => (nonce, answer, publish),
-        };
-        self.send_place(
-            target,
-            &PlaceMessage::MoveCheck {
-                log_id,
-                store_format: core_log::allowlist::STORE_FORMAT,
-                runtime_parity: self.parity.clone(),
-                nonce,
-            },
-        );
-        let result = tokio::time::timeout(crate::CHECK_TIMEOUT, answer)
-            .await
-            .ok()
-            .and_then(Result::ok);
-        self.checks
-            .finish(log_id, target, nonce, &publish, result.clone());
-        result
-    }
-
-    /// A member the holder may check: active with `node.execute` and `store`, and online by this node's presence.
-    fn may_check(&self, target: &NodeId) -> bool {
-        let view = self.membership.view();
-        let eligible = view.status(target) == Some(core_membership::MemberStatus::Active)
-            && view.has_capability(target, Capability::NODE_EXECUTE)
-            && view.has_capability(target, Capability::STORE);
-        eligible
-            && self
-                .presence
-                .view()
-                .iter()
-                .any(|peer| peer.node == *target && peer.online)
     }
 
     /// node.info for this node.

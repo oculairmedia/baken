@@ -56,7 +56,7 @@ proptest! {
             runtime_parity: common::PARITY.into(),
         };
         let prepared = check_prepare(&prepare, &view, &node(me), &facts);
-        let checked = check_move(1, common::PARITY, &view, &node(me), &facts);
+        let checked = check_move((1, common::PARITY), &view, &node(me), &facts);
         match prepared {
             Err(PrepareRefusal::BadEpoch) => prop_assert!(!valid_epoch),
             other => prop_assert_eq!(checked, other),
