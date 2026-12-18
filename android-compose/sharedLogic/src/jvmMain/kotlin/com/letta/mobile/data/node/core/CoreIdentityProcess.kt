@@ -18,7 +18,8 @@ import kotlinx.coroutines.withContext
  * app resources. [signals] are forwarded to the node while it runs.
  */
 class CoreIdentityProcess internal constructor(
-    processScope: CoroutineScope,
+    /** The process's scope, which also owns the moves its core starts. */
+    internal val processScope: CoroutineScope,
     keys: IrohSecretKeyStore,
     directory: File,
     signals: PlatformSignals,

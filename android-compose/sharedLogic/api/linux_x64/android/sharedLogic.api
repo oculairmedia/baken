@@ -42260,7 +42260,7 @@ public final class com/letta/mobile/data/node/carrier/iroh/IrohNodePeerLinkKt {
 }
 
 public final class com/letta/mobile/data/node/control/CoreExecutionKt {
-	public static final fun executionPickerSource (Lkotlinx/coroutines/flow/Flow;Z)Lcom/letta/mobile/data/node/control/ExecutionPickerSource;
+	public static final fun executionPickerSource (Lkotlinx/coroutines/flow/Flow;ZLkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/node/control/ExecutionPickerSource;
 	public static final fun lazyExecutionPickerSource (Lkotlin/jvm/functions/Function0;Z)Lcom/letta/mobile/data/node/control/ExecutionPickerSource;
 }
 

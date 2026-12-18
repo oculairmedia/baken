@@ -17,6 +17,12 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +42,7 @@ class CoreExecutionTest {
     private val agent = AgentId("agent-1")
     private val core = FakeCore()
     private fun TestScope.picker(networked: Boolean = true): ExecutionPicker {
-        val factory = CoreExecution(core, networked)
+        val factory = CoreExecution(core, networked, backgroundScope)
         return factory.create(agent, backgroundScope).also { it.state.launchIn(backgroundScope) }
     }
 
@@ -76,6 +82,35 @@ class CoreExecutionTest {
         val after = picker.state.value
         assertTrue(!after.moving && after.failure == null)
         assertTrue(after.target(CoreNodeId(SERVER))!!.isCurrentExecutor, "the target is the holder once the core says so")
+    }
+
+    @Test
+    fun aSecondPickerMoveToAnotherTargetWhileOneRunsIsBusyNotSuccess() = runTest {
+        val execution = CoreExecution(core, true, backgroundScope)
+        core.holdMove = CompletableDeferred()
+        val first = async(start = CoroutineStart.UNDISPATCHED) { execution.moveNow(agent, CoreNodeId(SERVER)) }
+        runCurrent()
+        val other = execution.moveNow(agent, CoreNodeId(BROWSER))
+        assertEquals("busy", (other.exceptionOrNull() as? MoveRefusedException)?.code, "NC-5: another target is busy")
+        core.holdMove!!.complete(Unit)
+        assertTrue(first.await().isSuccess)
+        assertEquals(listOf(agent to CoreNodeId(SERVER)), core.moves)
+    }
+
+    @Test
+    fun aJoinedWaitGetsTheMovesResultWhenThePickerThatStartedItGoesAway() = runTest {
+        val pickerScope = CoroutineScope(backgroundScope.coroutineContext + Job())
+        val execution = CoreExecution(core, true, backgroundScope)
+        core.holdMove = CompletableDeferred()
+        pickerScope.launch { execution.moveNow(agent, CoreNodeId(SERVER)) }
+        runCurrent()
+        val joined = async(start = CoroutineStart.UNDISPATCHED) {
+            coreMoves.joinIfRunning(core, MoveRequest(agent.value, SERVER))
+        }
+        pickerScope.cancel()
+        runCurrent()
+        core.holdMove!!.complete(Unit)
+        assertEquals(2uL, joined.await(), "the move belongs to the core, not to the picker that started it")
     }
 
     @Test
@@ -204,7 +239,7 @@ class CoreExecutionTest {
 
     @Test
     fun theNodeIsReadOnlyWhileTheModuleIsObservedAndOncePerMembershipChangeNeverPolled() = runTest {
-        val unobserved = CoreExecution(core, true).create(agent, backgroundScope)
+        val unobserved = CoreExecution(core, true, backgroundScope).create(agent, backgroundScope)
         runCurrent()
         assertEquals(0, core.reads, "a picker nobody observes reads nothing")
         assertTrue(unobserved.state.value.loading)
@@ -227,7 +262,7 @@ class CoreExecutionTest {
     @Test
     fun theSourceHandsOutAFactoryOnlyWhileTheHostRunsACoreNode() = runTest {
         val handles = MutableStateFlow<CoreNodeHandle?>(null)
-        val source = handles.executionPickerSource(reachesPeers = true)
+        val source = handles.executionPickerSource(reachesPeers = true, moveScope = backgroundScope)
         assertNull(source.factories.first())
         handles.value = core
         assertNotNull(source.factories.first())

@@ -14,7 +14,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
@@ -33,17 +32,23 @@ private const val MOVING = "moving"
 /**
  * The execution pickers of a host over the core node it publishes: each [CoreNodeHandle] (null while the host runs
  * none) becomes an [ExecutionPickerFactory]. [reachesPeers] says whether that node listens beyond loopback, so a move
- * it starts can reach another device (a loopback diagnostic node cannot, and offers no move).
+ * it starts can reach another device (a loopback diagnostic node cannot, and offers no move). [moveScope] lives as long
+ * as the core does: a move runs there, so closing a picker or switching agents cancels only that picker's wait.
  */
-fun Flow<CoreNodeHandle?>.executionPickerSource(reachesPeers: Boolean): ExecutionPickerSource =
-    ExecutionPickerSource(map { handle -> handle?.let { CoreExecution(it, reachesPeers) } })
+fun Flow<CoreNodeHandle?>.executionPickerSource(reachesPeers: Boolean, moveScope: CoroutineScope): ExecutionPickerSource =
+    ExecutionPickerSource(map { handle -> handle?.let { CoreExecution(it, reachesPeers, moveScope) } })
 
 /**
  * The pickers of a core node that is built only when something first reads them, off the caller's thread. A host that
  * injects its [CoreNodeActivation] lazily binds this, so showing the shell never constructs the node on the UI thread.
  */
 fun lazyExecutionPickerSource(activation: () -> CoreNodeActivation, reachesPeers: Boolean): ExecutionPickerSource =
-    ExecutionPickerSource(flow { emitAll(activation().node.executionPickerSource(reachesPeers).factories) }.flowOn(Dispatchers.Default))
+    ExecutionPickerSource(
+        flow {
+            val core = activation()
+            emitAll(core.node.executionPickerSource(reachesPeers, core.processScope).factories)
+        }.flowOn(Dispatchers.Default),
+    )
 
 /**
  * One core node's pickers. The roster is the node's own membership stream with its own presence. The placement is read
@@ -56,6 +61,7 @@ fun lazyExecutionPickerSource(activation: () -> CoreNodeActivation, reachesPeers
 internal class CoreExecution(
     private val node: CoreNodeHandle,
     private val reachesPeers: Boolean,
+    private val moveScope: CoroutineScope,
 ) : ExecutionPickerFactory, ExecutionPickerActions {
     private val moves = MutableStateFlow<Set<AgentId>>(emptySet())
     private val retries = MutableStateFlow(0)
@@ -71,23 +77,25 @@ internal class CoreExecution(
     override fun refresh(agent: AgentId) = retries.update { it + 1 }
 
     /**
-     * Starts the move and waits for it; the core keeps waiting for an unreachable target after the seal. A second
-     * request for an agent already being moved is absorbed: the move running is the answer.
+     * Starts the move and waits for it; the core keeps waiting for an unreachable target after the seal. The move is
+     * the core's ([coreMoves], run in [moveScope]): a second request for the same target joins it, one for another target
+     * is refused `busy` (NC-2, NC-5), and a caller that goes away cancels only its own wait.
      */
     override suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit> {
-        if (!begin(agent)) return Result.success(Unit)
+        val tracked = begin(agent)
         try {
             val request = MoveRequest(agent.value, target.hex)
-            return runCatchingCancellable {
-                coroutineScope { coreMoves.join(node, request, this) { node.moveAgent(agent, target) } }
-            }.map { }.recoverRefusal()
+            return runCatchingCancellable { coreMoves.join(node, request, moveScope) { node.moveAgent(agent, target) } }
+                .map { }.recoverRefusal()
         } finally {
             // The picker keeps reading "moving" until it holds what the core says now, so it never offers the old holder's
             // move again. A failed read is kept as such: the placement stays unknown until a read succeeds.
-            withContext(NonCancellable) {
-                val fresh = readPlacement(agent)
-                afterMove.update { it + (agent to fresh) }
-                moves.update { it - agent }
+            if (tracked) {
+                withContext(NonCancellable) {
+                    val fresh = readPlacement(agent)
+                    afterMove.update { it + (agent to fresh) }
+                    moves.update { it - agent }
+                }
             }
         }
     }

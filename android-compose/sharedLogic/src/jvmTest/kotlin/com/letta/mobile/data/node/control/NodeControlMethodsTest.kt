@@ -359,7 +359,7 @@ class NodeControlMethodsTest {
     @Test
     fun aRouteMoveToTheTargetOfAPickerMoveJoinsItAndAnotherTargetIsBusy() = host.runTest {
         assertEquals(expected(ADOPT), call(ADOPT)["result"])
-        val picker = CoreExecution(core, reachesPeers = true)
+        val picker = CoreExecution(core, reachesPeers = true, moveScope = host.backgroundScope)
         val local = async(start = CoroutineStart.UNDISPATCHED) { picker.moveNow(AgentId("agent-move-check"), CoreNodeId(TARGET)) }
         core.preparing.await()
         core.status = core.status!!.copy(gate = "moving")

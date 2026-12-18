@@ -301,6 +301,8 @@ private suspend fun awaitMove(target: String, move: suspend () -> ULong): MoveRe
         move()
     } catch (refused: CoreException.Refused) {
         adminError(moveRefusal(refused.reason))
+    } catch (refused: MoveRefusedException) {
+        adminError(moveRefusal(refused.code))
     }
     return MoveResponse(ControlEpoch(epoch, target))
 }
