@@ -980,6 +980,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_connect(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_core_binding(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_create_agent(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_failover_setting(
@@ -1127,6 +1129,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_connect(`ptr`: Long,`peer`: RustBuffer.ByValue,
     ): Long
+    external fun uniffi_baken_core_fn_method_corenode_core_binding(`ptr`: Long,`endpointId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_method_corenode_create_agent(`ptr`: Long,`agentId`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_failover_setting(`ptr`: Long,`agentId`: RustBuffer.ByValue,
@@ -1438,6 +1442,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_connect() and 0xFFFF) != 64041) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_core_binding() and 0xFFFF) != 39559) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_create_agent() and 0xFFFF) != 10495) {
@@ -2537,6 +2544,17 @@ public interface CoreNodeInterface {
     suspend fun `connect`(`peer`: PeerAddress)
     
     /**
+     * This core's node.info core binding to the shell endpoint `endpoint_id` (lowercase hex): the
+     * core signs; the caller never sees its key.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when `endpoint_id` is not a
+     * canonical node id.
+     */
+    fun `coreBinding`(`endpointId`: kotlin.String): CoreBinding
+    
+    /**
      * Creates `agent_id`'s log with this node as holder (genesis): exports letta-code's files for
      * the agent from the backend directory, starts its runtime through the runtime host and writes
      * the first checkpoint. When an earlier create here wrote the genesis but the runtime did not
@@ -3153,6 +3171,30 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
         CoreException.ErrorHandler,
     )
     }
+
+    
+    /**
+     * This core's node.info core binding to the shell endpoint `endpoint_id` (lowercase hex): the
+     * core signs; the caller never sees its key.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when `endpoint_id` is not a
+     * canonical node id.
+     */
+    @Throws(CoreException::class)override fun `coreBinding`(`endpointId`: kotlin.String): CoreBinding {
+            return FfiConverterTypeCoreBinding.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_method_corenode_core_binding(
+        it,
+        
+        FfiConverterString.lower(`endpointId`),_status)
+}
+    }
+    )
+    }
+    
 
     
     /**
@@ -6937,6 +6979,54 @@ public object FfiConverterTypeCatalogDocument: FfiConverterRustBuffer<CatalogDoc
             FfiConverterOptionalString.write(value.`agentId`, buf)
             FfiConverterString.write(value.`state`, buf)
             FfiConverterULong.write(value.`registeredAtMs`, buf)
+    }
+}
+
+
+
+/**
+ * node.info v1's core binding (info-v1 "Core binding"): the core's node id and its Ed25519
+ * signature binding that id to one shell endpoint. Hex, lowercase.
+ */
+data class CoreBinding (
+    /**
+     * The core's node id.
+     */
+    var `coreNodeId`: kotlin.String
+    , 
+    /**
+     * The 64-byte signature as 128 hex characters.
+     */
+    var `signature`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCoreBinding: FfiConverterRustBuffer<CoreBinding> {
+    override fun read(buf: ByteBuffer): CoreBinding {
+        return CoreBinding(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CoreBinding) = (
+            FfiConverterString.allocationSize(value.`coreNodeId`) +
+            FfiConverterString.allocationSize(value.`signature`)
+    )
+
+    override fun write(value: CoreBinding, buf: ByteBuffer) {
+            FfiConverterString.write(value.`coreNodeId`, buf)
+            FfiConverterString.write(value.`signature`, buf)
     }
 }
 

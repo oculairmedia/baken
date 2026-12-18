@@ -45,11 +45,11 @@ pub use ops::{
     sign_failover_policy, sign_genesis_op, sign_grant, sign_revoke, sign_rotate,
 };
 pub use records::{
-    AgentRuntimeSpec, CatalogDocument, EndpointCounters, FailoverSetting, FeedAppendRequest,
-    LogPosition, Member, MemberPreset, MemberStatus, MembershipView, ModelProfileBinding,
-    NodeBindings, NodeClass, NodeEvent, NodeInfo, NodeOptions, PeerAddress, PeerPresence,
-    PlacementStatus, QuiesceOutcome, RuntimeInfo, RuntimePatches, StoreFormat, TakeoverOutcome,
-    UncertainAction, WorkspacePathBinding,
+    AgentRuntimeSpec, CatalogDocument, CoreBinding, EndpointCounters, FailoverSetting,
+    FeedAppendRequest, LogPosition, Member, MemberPreset, MemberStatus, MembershipView,
+    ModelProfileBinding, NodeBindings, NodeClass, NodeEvent, NodeInfo, NodeOptions, PeerAddress,
+    PeerPresence, PlacementStatus, QuiesceOutcome, RuntimeInfo, RuntimePatches, StoreFormat,
+    TakeoverOutcome, UncertainAction, WorkspacePathBinding,
 };
 pub use stream::{
     CatalogEvent, CatalogEventListener, MembershipListener, NodeEventListener, PresenceListener,

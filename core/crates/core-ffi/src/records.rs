@@ -282,6 +282,25 @@ impl From<core_carrier::EndpointCounters> for EndpointCounters {
     }
 }
 
+/// node.info v1's core binding (info-v1 "Core binding"): the core's node id and its Ed25519
+/// signature binding that id to one shell endpoint. Hex, lowercase.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct CoreBinding {
+    /// The core's node id.
+    pub core_node_id: String,
+    /// The 64-byte signature as 128 hex characters.
+    pub signature: String,
+}
+
+impl From<core_node::binding::CoreBinding> for CoreBinding {
+    fn from(binding: core_node::binding::CoreBinding) -> Self {
+        Self {
+            core_node_id: binding.core_node_id.to_hex(),
+            signature: hex::encode(binding.signature.as_bytes()),
+        }
+    }
+}
+
 /// Local `node.info` v1 with optional transport accounting.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct NodeInfo {
