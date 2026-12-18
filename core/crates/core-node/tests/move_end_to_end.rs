@@ -858,9 +858,7 @@ async fn a_move_with_a_blocked_transcript_is_refused_with_its_path() {
     assert!(matches!(
         result,
         Err(NodeError::MoveAborted { reason, refusal, detail })
-            if reason == "refused"
-                && refusal.as_deref() == Some("h1_violations")
-                && detail == [format!("E6:{path}:secret_pattern")]
+            if reason == "refused" && refusal.as_deref() == Some("h1_violations") && detail == [format!("E6:{path}:secret_pattern")]
     ));
     assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
     assert!(!layout::to_native(&b.backend, &path).exists());
@@ -1101,14 +1099,10 @@ async fn an_aborted_move_reopens_the_holder_gate() {
     let target = b.node.id();
     let aborted = tokio::spawn(async move { handle.move_to(target, options).await });
     gate_reads(&a.node, &agent, Gate::Moving, "A's gate to read moving").await;
-    assert_eq!(
+    assert!(matches!(
         aborted.await.expect("join"),
-        Err(NodeError::MoveAborted {
-            reason: "quiesce_timeout".into(),
-            refusal: None,
-            detail: Vec::new()
-        })
-    );
+        Err(NodeError::MoveAborted { reason, refusal: None, detail }) if reason == "quiesce_timeout" && detail.is_empty()
+    ));
     assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
     a.node.shutdown().await;
     b.node.shutdown().await;

@@ -1474,12 +1474,11 @@ impl<S: Store + 'static> Actor<S> {
         options: MoveOptions,
         reply: Reply<Epoch>,
     ) {
-        if let Some(refusal) = self.busy_or_not_holder() {
-            let _ = reply.send(Err(NodeError::Refused(refusal.into())));
-            return;
-        }
-        let Some(record) = self.record() else {
-            let _ = reply.send(Err(NodeError::Refused("not_holder".into())));
+        let refusal = self.source.is_some().then_some("busy");
+        let record = self.holder.is_some().then(|| self.record()).flatten();
+        let (None, Some(record)) = (refusal, record) else {
+            let code = refusal.unwrap_or("not_holder").into();
+            let _ = reply.send(Err(NodeError::Refused(code)));
             return;
         };
         let view = self.inner.membership.view();
@@ -1511,15 +1510,6 @@ impl<S: Store + 'static> Actor<S> {
         while let Some(event) = events.pop_front() {
             self.drive_source(event).await;
         }
-    }
-
-    /// Why a move cannot begin before the record is read (ffi-v1 F-8b): this node already moves
-    /// the agent, or it does not hold it.
-    fn busy_or_not_holder(&self) -> Option<&'static str> {
-        if self.source.is_some() {
-            return Some("busy");
-        }
-        self.holder.is_none().then_some("not_holder")
     }
 
     /// A later failover ends the source's work too. Only a signed move open over

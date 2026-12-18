@@ -526,17 +526,11 @@ async fn target_bindings_determine_prepare_and_report_the_missing_profile() {
                 .expect("held");
             assert_eq!(epoch, placement.epoch_n);
         } else {
-            let Err(CoreError::MoveAborted {
-                reason,
-                refusal,
-                detail,
-            }) = outcome
-            else {
-                panic!("expected a missing-profile refusal, got {outcome:?}");
-            };
-            assert_eq!(reason, "refused");
-            assert_eq!(refusal.as_deref(), Some("missing_profiles"));
-            assert_eq!(detail, ["profile/default"]);
+            assert!(
+                matches!(&outcome, Err(CoreError::MoveAborted { reason, refusal, detail })
+                    if reason == "refused" && refusal.as_deref() == Some("missing_profiles") && detail == &["profile/default"]),
+                "expected a missing-profile refusal, got {outcome:?}"
+            );
             wait_for_gate(&pair.a, AGENT, "active").await;
         }
         pair.a.stop().await.expect("stop a");
