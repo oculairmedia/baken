@@ -156,6 +156,21 @@ class ExecutionPickerStateTest {
     }
 
     @Test
+    fun aMoveCheckRefusalDisablesOnlyThatRowWithItsReasonAndAnUnansweredCheckIsOffered() {
+        val checked = targets().copy(
+            checks = mapOf(server to TargetCheck("runtime_parity"), laptop to TargetCheck(null)),
+        )
+        val state = input(moveTargets = checked).toState()
+        val serverRow = state.of(server)
+        assertEquals(ExecutionBlock.MOVE_REFUSED, serverRow.action(ExecutionAction.MOVE_NOW).blockedBy)
+        assertEquals("That device runs a different letta-code version", serverRow.refusal)
+        assertTrue(state.of(laptop).action(ExecutionAction.MOVE_NOW).enabled, "an accepting check is offered")
+        val unanswered = input(moveTargets = targets()).toState()
+        assertTrue(unanswered.of(server).action(ExecutionAction.MOVE_NOW).enabled, "no answer is unconfirmed, offered")
+        assertNull(unanswered.of(server).refusal)
+    }
+
+    @Test
     fun aMemberWithNoConfirmedSessionIsUnavailableBecauseItIsOffline() {
         val state = input(moveTargets = targets(online = emptySet())).toState()
         assertEquals(ExecutionBlock.OFFLINE, state.of(laptop).unavailable)

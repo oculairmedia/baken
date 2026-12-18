@@ -178,6 +178,9 @@ private class UniffiAgentControl(private val node: CoreNode) : CoreNodeAgentCont
 
     override suspend fun moveAgent(agent: AgentId, target: CoreNodeId) = node.moveAgent(agent.value, target.hex)
 
+    override suspend fun moveCheck(agent: AgentId, targets: List<CoreNodeId>) =
+        node.moveCheck(agent.value, targets.map { it.hex })
+
     override suspend fun takeOverAgent(agent: AgentId) = node.takeOverAgent(agent.value)
 
     override suspend fun failoverSetting(agent: AgentId) = node.failoverSetting(agent.value)

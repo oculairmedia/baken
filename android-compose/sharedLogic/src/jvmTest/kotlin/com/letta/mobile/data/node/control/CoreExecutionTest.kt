@@ -4,6 +4,7 @@ import com.letta.mobile.core.ffi.CoreException
 import com.letta.mobile.core.ffi.Member
 import com.letta.mobile.core.ffi.MemberStatus
 import com.letta.mobile.core.ffi.MembershipView
+import com.letta.mobile.core.ffi.MoveCheck
 import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.PeerPresence
 import com.letta.mobile.core.ffi.PlacementStatus
@@ -82,6 +83,31 @@ class CoreExecutionTest {
         val after = picker.state.value
         assertTrue(!after.moving && after.failure == null)
         assertTrue(after.target(CoreNodeId(SERVER))!!.isCurrentExecutor, "the target is the holder once the core says so")
+    }
+
+    @Test
+    fun aMemberWhoseMoveCheckRefusesIsADisabledRowWithItsReason() = runTest {
+        core.checkReason = "no_replica"
+        val picker = picker()
+        runCurrent()
+        val server = picker.state.value.target(CoreNodeId(SERVER))!!
+        assertEquals(ExecutionBlock.MOVE_REFUSED, server.action(ExecutionAction.MOVE_NOW).blockedBy)
+        assertEquals("That device has no copy of this agent yet", server.refusal)
+        picker.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertTrue(core.moves.isEmpty(), "a refused row sends no move")
+
+        core.checkReason = null
+        core.view.value = core.view.value.copy(heads = listOf("bound"))
+        runCurrent()
+        assertTrue(picker.state.value.target(CoreNodeId(SERVER))!!.action(ExecutionAction.MOVE_NOW).enabled, "rechecked on the next view")
+    }
+
+    @Test
+    fun aLoopbackNodeAsksNoMemberAnything() = runTest {
+        picker(networked = false)
+        runCurrent()
+        assertEquals(0, core.checks, "only a networked holder checks (MT-9)")
     }
 
     @Test
@@ -323,6 +349,14 @@ class CoreExecutionTest {
             placementReads++
             placementFailure?.let { throw it }
             return placement?.takeIf { it.agentId == agent.value }
+        }
+
+        var checkReason: String? = null
+        var checks = 0
+
+        override suspend fun moveCheck(agent: AgentId, targets: List<CoreNodeId>): List<MoveCheck> {
+            checks++
+            return targets.map { MoveCheck(it.hex, true, checkReason, emptyList()) }
         }
 
         override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong {

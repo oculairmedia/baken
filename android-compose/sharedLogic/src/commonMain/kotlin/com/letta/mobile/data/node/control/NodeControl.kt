@@ -2,7 +2,6 @@ package com.letta.mobile.data.node.control
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonObject
 
 /** Shared wire types for move-check-v1. Keep counters unsigned across the Rust boundary. */
 @Serializable
@@ -93,9 +92,13 @@ internal data class MoveTargetRow(
     @SerialName("node_id") val nodeId: String,
     val name: String?,
     val online: Boolean,
-    /** Reserved for an advisory precheck; always null in v1 (MT-5). */
-    val check: JsonObject?,
+    /** The member's answer to the read-only move check (placement-v1 A2, MT-5), or null when it did not answer. */
+    val check: MoveTargetCheck?,
 )
+
+/** A member's move-check answer on the wire: `reason` is a P-31 code, or null when it would prepare (MT-5). */
+@Serializable
+internal data class MoveTargetCheck(val reason: String?, val detail: List<String>)
 
 @Serializable
 internal data class MoveTargetsResponse(val epoch: ControlEpoch, val heads: List<String>, val targets: List<MoveTargetRow>)

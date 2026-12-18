@@ -28,6 +28,7 @@ import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.node.control.NodeControlMethods
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
@@ -386,6 +387,11 @@ class BakenCoreBridgeTest {
         assertEquals("missing_profiles", refused?.refusal, "the target's P-31 code crosses the bridge")
         assertEquals(listOf(profile.profile), refused?.detail)
         assertNull(moveWithProfiles("bound", listOf(profile)))
+        assertEquals<List<JsonElement>>(
+            listOf(JsonPrimitive("missing_profiles"), JsonNull),
+            checkReasons,
+            "the move check agreed with each prepare's outcome (placement-v1 A2-3)",
+        )
     }
 
     private suspend fun moveWithProfiles(
@@ -467,8 +473,13 @@ class BakenCoreBridgeTest {
         val rows = reply.getValue("result").jsonObject.getValue("targets").jsonArray.map { it.jsonObject }
         assertEquals(listOf(JsonPrimitive(b.hex)), rows.map { it.getValue("node_id") })
         assertEquals(JsonPrimitive(true), rows.single()["online"], "A runs a log session with B")
-        assertEquals(JsonNull, rows.single()["check"])
+        // Placement-v1 A2 against the real core: B answers the move check with what its prepare will say.
+        val check = rows.single().getValue("check").jsonObject
+        checkReasons += check["reason"]!!
     }
+
+    /** The move-check reasons node.move.targets reported before each move, in order. */
+    private val checkReasons = mutableListOf<JsonElement>()
 
     private object ReadyRuntimeHost : RuntimeHost by IdleRuntimeHost {
         override fun info() = RuntimeInfo("0.34.98", listOf("lcp-memory-lf"), null, null, emptyList(), null)

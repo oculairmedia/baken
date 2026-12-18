@@ -396,6 +396,7 @@ public class com/letta/mobile/core/ffi/CoreNode : com/letta/mobile/core/ffi/Core
 	public fun membershipHeads ()Ljava/util/List;
 	public fun membershipOps ()Ljava/util/List;
 	public fun moveAgent-qJGtvoU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun moveCheck (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun nodeId ()Ljava/lang/String;
 	public fun placement (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun presence ()Ljava/util/List;
@@ -442,6 +443,7 @@ public abstract interface class com/letta/mobile/core/ffi/CoreNodeInterface {
 	public abstract fun membershipHeads ()Ljava/util/List;
 	public abstract fun membershipOps ()Ljava/util/List;
 	public abstract fun moveAgent-qJGtvoU (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun moveCheck (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun nodeId ()Ljava/lang/String;
 	public abstract fun placement (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun presence ()Ljava/util/List;
@@ -949,6 +951,26 @@ public final class com/letta/mobile/core/ffi/FfiConverterSequenceTypeMember : co
 
 public final class com/letta/mobile/core/ffi/FfiConverterSequenceTypeModelProfileBinding : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
 	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterSequenceTypeModelProfileBinding;
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun allocationSize-I7RO_PI (Ljava/util/List;)J
+	public synthetic fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/util/List;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public synthetic fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/util/List;
+	public synthetic fun lower (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lower (Ljava/util/List;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public fun lowerIntoRustBuffer (Ljava/util/List;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun read (Ljava/nio/ByteBuffer;)Ljava/util/List;
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+	public fun write (Ljava/util/List;Ljava/nio/ByteBuffer;)V
+}
+
+public final class com/letta/mobile/core/ffi/FfiConverterSequenceTypeMoveCheck : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterSequenceTypeMoveCheck;
 	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
 	public fun allocationSize-I7RO_PI (Ljava/util/List;)J
 	public synthetic fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
@@ -1553,6 +1575,26 @@ public final class com/letta/mobile/core/ffi/FfiConverterTypeModelProfileBinding
 	public fun read (Ljava/nio/ByteBuffer;)Lcom/letta/mobile/core/ffi/ModelProfileBinding;
 	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
 	public fun write (Lcom/letta/mobile/core/ffi/ModelProfileBinding;Ljava/nio/ByteBuffer;)V
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+}
+
+public final class com/letta/mobile/core/ffi/FfiConverterTypeMoveCheck : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterTypeMoveCheck;
+	public fun allocationSize-I7RO_PI (Lcom/letta/mobile/core/ffi/MoveCheck;)J
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/MoveCheck;
+	public synthetic fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/MoveCheck;
+	public synthetic fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lower (Lcom/letta/mobile/core/ffi/MoveCheck;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lowerIntoRustBuffer (Lcom/letta/mobile/core/ffi/MoveCheck;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public fun read (Ljava/nio/ByteBuffer;)Lcom/letta/mobile/core/ffi/MoveCheck;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun write (Lcom/letta/mobile/core/ffi/MoveCheck;Ljava/nio/ByteBuffer;)V
 	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
 }
 
@@ -2370,6 +2412,31 @@ public final class com/letta/mobile/core/ffi/ModelProfileBinding {
 }
 
 public final class com/letta/mobile/core/ffi/ModelProfileBinding$Companion {
+}
+
+public final class com/letta/mobile/core/ffi/MoveCheck {
+	public static final field Companion Lcom/letta/mobile/core/ffi/MoveCheck$Companion;
+	public fun <init> (Ljava/lang/String;ZLjava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;ZLjava/lang/String;Ljava/util/List;)Lcom/letta/mobile/core/ffi/MoveCheck;
+	public static synthetic fun copy$default (Lcom/letta/mobile/core/ffi/MoveCheck;Ljava/lang/String;ZLjava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/core/ffi/MoveCheck;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAnswered ()Z
+	public final fun getDetail ()Ljava/util/List;
+	public final fun getReason ()Ljava/lang/String;
+	public final fun getTarget ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun setAnswered (Z)V
+	public final fun setDetail (Ljava/util/List;)V
+	public final fun setReason (Ljava/lang/String;)V
+	public final fun setTarget (Ljava/lang/String;)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/core/ffi/MoveCheck$Companion {
 }
 
 public final class com/letta/mobile/core/ffi/NoHandle {
@@ -42509,7 +42576,8 @@ public final class com/letta/mobile/data/node/control/ExecutionPickerState {
 }
 
 public final class com/letta/mobile/data/node/control/ExecutionTarget {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZZLcom/letta/mobile/data/node/control/ExecutionBlock;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZZLcom/letta/mobile/data/node/control/ExecutionBlock;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZZLcom/letta/mobile/data/node/control/ExecutionBlock;Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun action (Lcom/letta/mobile/data/node/control/ExecutionAction;)Lcom/letta/mobile/data/node/control/ExecutionActionState;
 	public final fun component1-itlHoXQ ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
@@ -42517,13 +42585,15 @@ public final class com/letta/mobile/data/node/control/ExecutionTarget {
 	public final fun component4 ()Z
 	public final fun component5 ()Lcom/letta/mobile/data/node/control/ExecutionBlock;
 	public final fun component6 ()Ljava/util/List;
-	public final fun copy-SFBSehA (Ljava/lang/String;Ljava/lang/String;ZZLcom/letta/mobile/data/node/control/ExecutionBlock;Ljava/util/List;)Lcom/letta/mobile/data/node/control/ExecutionTarget;
-	public static synthetic fun copy-SFBSehA$default (Lcom/letta/mobile/data/node/control/ExecutionTarget;Ljava/lang/String;Ljava/lang/String;ZZLcom/letta/mobile/data/node/control/ExecutionBlock;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/data/node/control/ExecutionTarget;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun copy-lw9zE2M (Ljava/lang/String;Ljava/lang/String;ZZLcom/letta/mobile/data/node/control/ExecutionBlock;Ljava/util/List;Ljava/lang/String;)Lcom/letta/mobile/data/node/control/ExecutionTarget;
+	public static synthetic fun copy-lw9zE2M$default (Lcom/letta/mobile/data/node/control/ExecutionTarget;Ljava/lang/String;Ljava/lang/String;ZZLcom/letta/mobile/data/node/control/ExecutionBlock;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/node/control/ExecutionTarget;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getActions ()Ljava/util/List;
 	public final fun getAvailable ()Z
 	public final fun getName ()Ljava/lang/String;
 	public final fun getNode-itlHoXQ ()Ljava/lang/String;
+	public final fun getRefusal ()Ljava/lang/String;
 	public final fun getUnavailable ()Lcom/letta/mobile/data/node/control/ExecutionBlock;
 	public fun hashCode ()I
 	public final fun isCurrentExecutor ()Z
@@ -42563,14 +42633,17 @@ public final class com/letta/mobile/data/node/control/MoveRefusedException : jav
 
 public final class com/letta/mobile/data/node/control/MoveTargets {
 	public static final field Companion Lcom/letta/mobile/data/node/control/MoveTargets$Companion;
-	public fun <init> (JLjava/lang/String;Ljava/util/Set;Ljava/util/Map;)V
+	public fun <init> (JLjava/lang/String;Ljava/util/Set;Ljava/util/Map;Ljava/util/Map;)V
+	public synthetic fun <init> (JLjava/lang/String;Ljava/util/Set;Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()J
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/util/Set;
 	public final fun component4 ()Ljava/util/Map;
-	public final fun copy (JLjava/lang/String;Ljava/util/Set;Ljava/util/Map;)Lcom/letta/mobile/data/node/control/MoveTargets;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/control/MoveTargets;JLjava/lang/String;Ljava/util/Set;Ljava/util/Map;ILjava/lang/Object;)Lcom/letta/mobile/data/node/control/MoveTargets;
+	public final fun component5 ()Ljava/util/Map;
+	public final fun copy (JLjava/lang/String;Ljava/util/Set;Ljava/util/Map;Ljava/util/Map;)Lcom/letta/mobile/data/node/control/MoveTargets;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/control/MoveTargets;JLjava/lang/String;Ljava/util/Set;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lcom/letta/mobile/data/node/control/MoveTargets;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChecks ()Ljava/util/Map;
 	public final fun getEpochClaimant ()Ljava/lang/String;
 	public final fun getEpochN ()J
 	public final fun getHeads ()Ljava/util/Set;
@@ -42610,6 +42683,20 @@ public final class com/letta/mobile/data/node/control/TakeoverText {
 	public final fun setting (Lcom/letta/mobile/data/node/control/FailoverChoice;)Ljava/lang/String;
 	public final fun uncertainList (Ljava/util/List;)Ljava/util/List;
 	public final fun window (J)Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/control/TargetCheck {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;)Lcom/letta/mobile/data/node/control/TargetCheck;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/control/TargetCheck;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/data/node/control/TargetCheck;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDetail ()Ljava/util/List;
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/node/control/UncertainToolCall {
@@ -42675,6 +42762,7 @@ public abstract interface class com/letta/mobile/data/node/core/CoreNodeAgentCon
 	public abstract fun createAgent-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun failoverSetting-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun moveAgent-xxtsndk (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun moveCheck-mT_9V4Y (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun placement-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun takeOverAgent-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -42920,6 +43008,7 @@ public final class com/letta/mobile/data/node/core/UniffiCoreNode : com/letta/mo
 	public fun membershipOps (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun membershipViews ()Lkotlinx/coroutines/flow/Flow;
 	public fun moveAgent-xxtsndk (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun moveCheck-mT_9V4Y (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun nodeEvents ()Lkotlinx/coroutines/flow/Flow;
 	public fun placement-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun presenceViews ()Lkotlinx/coroutines/flow/Flow;

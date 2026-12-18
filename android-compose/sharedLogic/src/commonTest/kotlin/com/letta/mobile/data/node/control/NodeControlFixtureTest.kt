@@ -53,9 +53,12 @@ class NodeControlFixtureTest {
         assertTrue(replies.any { it.uncertain.isNotEmpty() }, "a takeover that lists what may repeat")
     }
 
-    /** MT-5: `check` is reserved and null in v1; MT-6: every answer names its epoch and heads. */
+    /** MT-5: `check` is null (unconfirmed), an accept (null reason, no detail) or a refusal with its P-31 code. */
     private fun checkTargets(replies: List<MoveTargetsResponse>) {
-        assertTrue(replies.flatMap { it.targets }.all { it.check == null })
+        val checks = replies.flatMap { it.targets }.map { it.check }
+        assertTrue(null in checks, "an unanswered member")
+        assertTrue(checks.any { it?.reason == null && it?.detail?.isEmpty() == true }, "an accepting member")
+        assertTrue(checks.any { it?.reason == "missing_profiles" && it.detail.isNotEmpty() }, "a refusing member")
         assertTrue(replies.any { reply -> reply.targets.any { it.online } && reply.targets.any { !it.online } })
         assertTrue(replies.any { it.targets.isEmpty() })
     }

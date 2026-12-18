@@ -2,6 +2,7 @@ package com.letta.mobile.data.controller.node.iroh
 
 import com.letta.mobile.core.ffi.CoreException
 import com.letta.mobile.core.ffi.FailoverSetting
+import com.letta.mobile.core.ffi.MoveCheck
 import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.core.ffi.TakeoverOutcome
 import com.letta.mobile.data.model.AgentId
@@ -65,6 +66,8 @@ class IrohNodeConnectionPlacementGateTest {
         override suspend fun createAgent(agent: AgentId): Unit = unused()
         override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong = unused()
         override suspend fun takeOverAgent(agent: AgentId): TakeoverOutcome = unused()
+
+        override suspend fun moveCheck(agent: AgentId, targets: List<CoreNodeId>): List<MoveCheck> = unused()
         override suspend fun failoverSetting(agent: AgentId): FailoverSetting? = unused()
 
         private fun unused(): Nothing =

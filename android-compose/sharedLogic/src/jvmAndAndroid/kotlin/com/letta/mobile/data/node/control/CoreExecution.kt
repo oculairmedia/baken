@@ -109,14 +109,14 @@ internal class CoreExecution(
     }
 
     private fun input(agent: AgentId): Flow<ExecutionPickerInput> =
-        combine(rosterAndPlacement(agent), afterMove, moves) { (roster, heads, streamed), settled, running ->
-            val placementRead = settled[agent] ?: streamed
+        combine(rosterAndPlacement(agent), afterMove, moves) { read, settled, running ->
+            val placementRead = settled[agent] ?: read.placement
             val placement = placementRead.getOrNull()
             val shown = placement?.takeIf { agent in running }?.copy(state = MOVING) ?: placement
             val unknown = placementRead.isFailure
-            val canMove = !unknown && canMove(roster, placement)
+            val canMove = !unknown && canMove(read.roster, placement)
             ExecutionPickerInput(
-                agent, roster, shown, MoveTargets.of(roster, heads, placement).takeIf { canMove },
+                agent, read.roster, shown, read.targets?.takeIf { canMove },
                 canMove = canMove, placementUnknown = unknown,
             )
         }
@@ -125,13 +125,19 @@ internal class CoreExecution(
     private fun canMove(roster: ConstellationRoster, placement: AgentPlacement?): Boolean =
         reachesPeers && node.isRunning && placement?.state == ACTIVE && placement.holderNodeId == roster.self.hex
 
+    /**
+     * One read per membership or presence change (and per retry): the roster, the placement and, when this node holds
+     * the agent, its move targets with each online member's move-check answer (placement-v1 A2, MT-5). The check is
+     * driven by the same view changes, never by a timer.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun rosterAndPlacement(agent: AgentId): Flow<Triple<ConstellationRoster, List<String>, Result<AgentPlacement?>>> =
+    private fun rosterAndPlacement(agent: AgentId): Flow<HeldRead> =
         // A stopped node ends its stream and leaves the picker as it was; the host then publishes null and the shell drops it.
         combine(views().catch { }, retries) { view, _ -> view }.mapLatest { (roster, heads) ->
             val read = readPlacement(agent)
             afterMove.update { it - agent }
-            Triple(roster, heads, read)
+            val targets = MoveTargets.of(roster, heads, read.getOrNull())?.takeIf { reachesPeers }
+            HeldRead(roster, read, targets?.withChecks(node.checkOnline(agent, targets)))
         }
 
     /** The roster with this node's own presence, and the membership heads it was read under. */
@@ -160,3 +166,6 @@ private fun Result<Unit>.recoverRefusal(): Result<Unit> = recoverCatching { caus
         else -> cause
     }
 }
+
+/** One read of this node for a picker: its roster, the agent's placement, and its move targets when it holds it. */
+private class HeldRead(val roster: ConstellationRoster, val placement: Result<AgentPlacement?>, val targets: MoveTargets?)

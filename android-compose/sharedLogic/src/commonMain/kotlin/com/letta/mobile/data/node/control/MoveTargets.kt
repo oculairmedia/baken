@@ -17,15 +17,21 @@ import com.letta.mobile.data.node.placement.AgentPlacement
  * @property heads the membership view's heads the answer was read under (MT-6).
  * @property online each eligible member (active, with `node.execute` and `store`, not the holder) and whether the
  *   holder runs a session with it now (MT-3, MT-4).
+ * @property checks each member's answer to the read-only move check (placement-v1 A2, MT-5); a member missing here, or
+ *   one that did not answer, is unconfirmed and still offered.
  */
 data class MoveTargets(
     val epochN: Long,
     val epochClaimant: String,
     val heads: Set<String>,
     val online: Map<CoreNodeId, Boolean>,
+    val checks: Map<CoreNodeId, TargetCheck> = emptyMap(),
 ) {
+    /** The member's positive refusal from the move check, or null when it accepted or did not answer (MT-5). */
+    internal fun refusalOf(node: CoreNodeId): TargetCheck? = checks[node]?.takeIf { it.reason != null }
+
     /** What must not change between the two reads of one node.move.targets request (MT-7): all but presence. */
-    internal fun scopeOfRequest(): MoveTargets = copy(online = online.mapValues { false })
+    internal fun scopeOfRequest(): MoveTargets = copy(online = online.mapValues { false }, checks = emptyMap())
 
     /** The scope a refusal of a move to [node] holds for; null when [node] is not a target. */
     internal fun scope(node: CoreNodeId): MoveScope? = online[node]?.let { MoveScope(epochN, epochClaimant, heads, it) }
@@ -42,6 +48,12 @@ data class MoveTargets(
         }
     }
 }
+
+/**
+ * A member's answer to the read-only move check (placement-v1 A2): [reason] is its first P-31 refusal code, or null
+ * when it would accept a prepare; [detail] is that refusal's bounded list (A1-10).
+ */
+data class TargetCheck(val reason: String?, val detail: List<String> = emptyList())
 
 /** The facts a refusal of one target was given under; a change to any of them lifts it (MT-6). */
 internal data class MoveScope(val epochN: Long, val epochClaimant: String, val heads: Set<String>, val online: Boolean)
