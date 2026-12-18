@@ -256,9 +256,7 @@ fn branch(agent: &AgentId, id: &str, parent: &str, kind: NodeKind) -> BranchRequ
 
 /// The agents the node's constellation directory lists, and each agent's tree as
 /// `(conversation, parent, kind)`.
-async fn roster(
-    node: &TestNode,
-) -> Option<BTreeMap<String, Vec<(String, Option<String>, String)>>> {
+async fn roster(node: &TestNode) -> Option<BTreeMap<String, Vec<Edge>>> {
     let documents = node.node.store().read(|txn| txn.catalog_docs()).ok()?;
     let mut out = BTreeMap::new();
     for document in documents
@@ -291,6 +289,76 @@ async fn roster(
     (listed.len() == out.len()).then_some(out)
 }
 
+/// One conversation of an agent's tree as `roster` reports it.
+type Edge = (String, Option<String>, String);
+
+fn edge(id: &str, parent: Option<&str>, kind: &str) -> Edge {
+    (id.to_owned(), parent.map(str::to_owned), kind.to_owned())
+}
+
+/// Writes `agent`'s store on `node` and creates the agent there, so `node` holds it.
+async fn create_held(node: &TestNode, agent: &AgentId) {
+    agent_store(agent.as_str())
+        .write(&Gitoxide, &node.backend)
+        .expect("agent store");
+    node.node.create_agent(agent).await.expect("create");
+}
+
+/// Records each request on `node`, which must hold the agent; every one is new.
+async fn record_all(node: &TestNode, requests: [BranchRequest; 2]) {
+    for request in requests {
+        assert!(node.node.record_branch(request).await.expect("records"));
+    }
+}
+
+/// The roster both nodes hold once they agree on two agents (or their last views on timeout).
+async fn converged_rosters(
+    a: &TestNode,
+    b: &TestNode,
+) -> (
+    Option<BTreeMap<String, Vec<Edge>>>,
+    Option<BTreeMap<String, Vec<Edge>>>,
+) {
+    let mut last = (None, None);
+    for _ in 0..600 {
+        last = (roster(a).await, roster(b).await);
+        if last.0.as_ref().is_some_and(|r| r.len() == 2) && last.0 == last.1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    last
+}
+
+/// Apart, each node creates and branches its own agent; B may not branch A's agent.
+async fn branch_apart(a: &TestNode, b: &TestNode, first: &AgentId, second: &AgentId) {
+    create_held(b, second).await;
+    record_all(
+        a,
+        [
+            branch(first, "conv-a1", "conv-a", NodeKind::Fork),
+            branch(first, "conv-a2", "conv-a1", NodeKind::Edit),
+        ],
+    )
+    .await;
+    record_all(
+        b,
+        [
+            branch(second, "conv-b1", "conv-b", NodeKind::Rerun),
+            branch(second, "conv-b2", "conv-b", NodeKind::Aside),
+        ],
+    )
+    .await;
+    let foreign = b
+        .node
+        .record_branch(branch(first, "conv-x", "conv-a", NodeKind::Fork))
+        .await;
+    assert!(
+        matches!(foreign, Err(NodeError::Refused(_))),
+        "only an agent's holder records its branches"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn two_nodes_converge_on_one_roster_after_branching_apart() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -299,72 +367,36 @@ async fn two_nodes_converge_on_one_roster_after_branching_apart() {
     let b = start(2, dir.path(), &network).await;
     a.node.connect(NodeAddr::new(id(2))).await.expect("connect");
     b.node.connect(NodeAddr::new(id(1))).await.expect("connect");
-
     let first = AgentId::new("agent-lineage-a");
-    agent_store(first.as_str())
-        .write(&Gitoxide, &a.backend)
-        .expect("store a");
-    a.node.create_agent(&first).await.expect("create on a");
+    create_held(&a, &first).await;
     catalog_shows("A's agent on B", &b, &first, |p| p.holder == id(1).to_hex()).await;
 
-    // Apart: each node creates and branches its own agent.
     network.partition(VerifiedPeer::Node(id(1)), VerifiedPeer::Node(id(2)));
     let second = AgentId::new("agent-lineage-b");
-    agent_store(second.as_str())
-        .write(&Gitoxide, &b.backend)
-        .expect("store b");
-    b.node.create_agent(&second).await.expect("create on b");
-    for request in [
-        branch(&first, "conv-a1", "conv-a", NodeKind::Fork),
-        branch(&first, "conv-a2", "conv-a1", NodeKind::Edit),
-    ] {
-        assert!(a.node.record_branch(request).await.expect("a records"));
-    }
-    for request in [
-        branch(&second, "conv-b1", "conv-b", NodeKind::Rerun),
-        branch(&second, "conv-b2", "conv-b", NodeKind::Aside),
-    ] {
-        assert!(b.node.record_branch(request).await.expect("b records"));
-    }
-    // Only an agent's holder records its branches.
-    assert!(matches!(
-        b.node
-            .record_branch(branch(&first, "conv-x", "conv-a", NodeKind::Fork))
-            .await,
-        Err(NodeError::Refused(_))
-    ));
-
+    branch_apart(&a, &b, &first, &second).await;
     network.heal_all();
-    let mut last = (None, None);
-    for _ in 0..600 {
-        last = (roster(&a).await, roster(&b).await);
-        if last.0.as_ref().is_some_and(|r| r.len() == 2) && last.0 == last.1 {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    let (on_a, on_b) = last;
+
+    let (on_a, on_b) = converged_rosters(&a, &b).await;
     assert_eq!(on_a, on_b, "both nodes hold one roster");
-    let tree = |agent: &AgentId| on_a.as_ref().expect("roster")[agent.as_str()].clone();
-    let edge = |id: &str, parent: Option<&str>, kind: &str| {
-        (id.to_owned(), parent.map(str::to_owned), kind.to_owned())
-    };
-    assert_eq!(
-        tree(&first),
-        vec![
-            edge("conv-a", None, "root"),
-            edge("conv-a1", Some("conv-a"), "fork"),
-            edge("conv-a2", Some("conv-a1"), "edit"),
-        ]
-    );
-    assert_eq!(
-        tree(&second),
-        vec![
-            edge("conv-b", None, "root"),
-            edge("conv-b1", Some("conv-b"), "rerun"),
-            edge("conv-b2", Some("conv-b"), "aside"),
-        ]
-    );
+    let expected = BTreeMap::from([
+        (
+            first.as_str().to_owned(),
+            vec![
+                edge("conv-a", None, "root"),
+                edge("conv-a1", Some("conv-a"), "fork"),
+                edge("conv-a2", Some("conv-a1"), "edit"),
+            ],
+        ),
+        (
+            second.as_str().to_owned(),
+            vec![
+                edge("conv-b", None, "root"),
+                edge("conv-b1", Some("conv-b"), "rerun"),
+                edge("conv-b2", Some("conv-b"), "aside"),
+            ],
+        ),
+    ]);
+    assert_eq!(on_a, Some(expected));
 
     a.node.shutdown().await;
     b.node.shutdown().await;
