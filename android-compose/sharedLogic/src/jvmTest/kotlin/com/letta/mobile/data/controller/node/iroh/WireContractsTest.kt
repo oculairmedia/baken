@@ -3,6 +3,7 @@ package com.letta.mobile.data.controller.node.iroh
 import com.letta.mobile.data.controller.AppServerController
 import com.letta.mobile.data.controller.AppServerControllerState
 import com.letta.mobile.data.controller.node.iroh.push.pushContractRoutes
+import com.letta.mobile.data.node.control.CatalogLineageRoutes
 import com.letta.mobile.data.node.control.NodeControlMethods
 import com.letta.mobile.data.plugin.host.PluginHostFixture
 import com.letta.mobile.data.storage.InMemoryAssetStore
@@ -487,6 +488,7 @@ class WireContractsTest {
             pushContractRoutes(dir.toPath(), enrolled = host?.get("web_push_enrolled")?.jsonPrimitive?.boolean == true),
         ).forEach { it.register(router) }
         NodeControlMethods(scope, { null }) { error("agent lookup without a core") }.install(router)
+        CatalogLineageRoutes { null }.install(router)
     }
 
     private fun fullServices(

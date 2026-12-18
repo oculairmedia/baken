@@ -2,6 +2,7 @@ package com.letta.mobile.data.node
 
 import com.letta.mobile.data.controller.extras.ExternalToolRegistry
 import com.letta.mobile.data.controller.node.iroh.NativeAdmin
+import com.letta.mobile.data.node.control.CatalogLineageRoutes
 import com.letta.mobile.data.node.control.NodeControlMethods
 import com.letta.mobile.data.node.core.CoreNodeHandle
 import com.letta.mobile.data.transport.appserver.AppServerCommand
@@ -167,6 +168,7 @@ class NodeComposition(
             val response = connection.client?.agentRetrieve(request)
             response?.success == true && response.agent?.get("id") == JsonPrimitive(id)
         }.install(router)
+        CatalogLineageRoutes(runningCore).install(router)
         NodeWebPush(config, ports, scope, feedJournal).install(router, endpoint, connection, extras.pairingService)
         // Voice v2 (settings, wake catalog, active device) beside the v1 voice state; its device registry hears the
         // endpoint's connections end and pushes each standing change to its peer.

@@ -46,6 +46,15 @@ interface CoreNodeHandle : CoreNodeMembershipControl, CoreNodeAgentControl, Auto
     /** The typed view of one catalog document, as JSON. */
     suspend fun catalogViewJson(url: String): String
 
+    /**
+     * Records a client branch (catalog-v1 §6.4 `BranchRequest` JSON) in its agent's session tree; only
+     * the agent's holder may. False when the tree already holds that exact branch.
+     */
+    suspend fun catalogRecordBranch(requestJson: String): Boolean
+
+    /** [agent]'s session tree (catalog-v1 §3.4 agent view) as JSON, or null while it has not reached this node. */
+    suspend fun catalogSessionTreeJson(agent: AgentId): String?
+
     /** Catalog events (violations, closed links). */
     fun catalogEvents(): Flow<CatalogEvent>
 

@@ -575,7 +575,7 @@ class DesktopChatController(
         val source = gateway ?: return
         val token = workspaceOwner?.requestToken()
         ConversationManagement(scope, ListHost(source, deletionUndo.backendGeneration, token),
-            ConversationManagementPrefs(conversationPrefs.pins, conversationPrefs.lineage)).delete(ConversationId(conversationId))
+            ConversationManagementPrefs(conversationPrefs.pins)).delete(ConversationId(conversationId))
     }
 
     /** Each delete in flight: the row it removes and the backend it started on, for the undo. */
@@ -754,7 +754,7 @@ class DesktopChatController(
 
     /** The shared row actions on the backend: titles, pins, archive, delete, `/recompile`, fork and edit-and-resend. */
     internal val conversationManagement =
-        ConversationManagement(scope, ListHost(), ConversationManagementPrefs(conversationPrefs.pins, conversationPrefs.lineage))
+        ConversationManagement(scope, ListHost(), ConversationManagementPrefs(conversationPrefs.pins))
 
     /** letta-mobile-zxk2n.5: settled chats, markers, auto-pin and the chat's display options. */
     internal val conversationMarks = DesktopConversationMarks(conversationPrefs)
@@ -1231,6 +1231,7 @@ class DesktopChatController(
         activeTurns.reconcile(conversation)
         if (!isActiveSelection(generation)) return
         models.showModelOf(ConversationId(conversationId), conversation.agentId?.let(::AgentId))
+        conversation.agentId?.takeIf(String::isNotBlank)?.let { conversationManagement.refreshLineage(AgentId(it)) }
 
         resetTimelineBinding()
 

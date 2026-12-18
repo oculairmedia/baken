@@ -20,7 +20,7 @@ data class ShellConversationMarks(
     val deletingIds: Set<String> = emptySet(),
     /** Pinned conversations, listed first. */
     val pinnedIds: Set<String> = emptySet(),
-    /**  (G37): each fork's source conversation id (ConversationLineage), for "Forked from …". */
+    /** Each branch's source conversation id, from the host's catalog session tree (catalog-v1 §6.4), for "Forked from …". */
     val parentIds: Map<String, String> = emptyMap(),
     /** Settled conversations, listed after the active ones. */
     val settledIds: Set<String> = emptySet(),

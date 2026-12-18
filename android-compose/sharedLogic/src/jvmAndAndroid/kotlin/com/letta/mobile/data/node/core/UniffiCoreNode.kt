@@ -65,6 +65,10 @@ class UniffiCoreNode internal constructor(
 
     override suspend fun catalogViewJson(url: String): String = node.catalogViewJson(url)
 
+    override suspend fun catalogRecordBranch(requestJson: String): Boolean = node.catalogRecordBranch(requestJson)
+
+    override suspend fun catalogSessionTreeJson(agent: AgentId): String? = node.catalogSessionTreeJson(agent.value)
+
     override fun catalogEvents(): Flow<CatalogEvent> = coreStream<CatalogEvent>(blocking) { channel ->
         node.subscribeCatalogEvents(
             object : CatalogEventListener {

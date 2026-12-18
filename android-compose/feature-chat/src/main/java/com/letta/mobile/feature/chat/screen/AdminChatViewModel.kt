@@ -145,8 +145,8 @@ internal class AdminChatViewModel @Inject constructor(
     private val modelControl: com.letta.mobile.feature.chat.coordination.ChatModelControl? = null,
     /** The canonical stored history supplies branch points; null in standalone tests. */
     private val timelineTransport: com.letta.mobile.data.timeline.TimelineTransport? = null,
-    /** letta-mobile-7mys7 (G37): forks record their parent here; null in tests. */
-    private val conversationLineage: com.letta.mobile.data.chat.branch.ConversationLineage? = null,
+    /** catalog-v1 §6.4: forks have their parent recorded in the host's catalog session tree; null in tests. */
+    private val conversationLineage: com.letta.mobile.data.chat.branch.CatalogLineage? = null,
     /** letta-mobile-bzvro.40: the Iroh host's parked approvals and the permission-mode chip; null leaves both off. */
     internal val approvalRelay: com.letta.mobile.feature.chat.coordination.ChatApprovalRelay? = null,
 ) : ViewModel() {

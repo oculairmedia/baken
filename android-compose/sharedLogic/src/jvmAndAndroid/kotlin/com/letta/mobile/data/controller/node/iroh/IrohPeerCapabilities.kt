@@ -359,6 +359,8 @@ object IrohPeerCapabilities {
         "pins.get",
         // Shell state v1: the host's shared shell and user state document, read like pins.get.
         "shell.state.get",
+        // catalog-v1 §6.4: an agent's conversation parents from the catalog session tree, read like conversation.list.
+        "catalog.lineage.get",
         // Service credentials v1: every service's status (never a secret), read like provider.list. Its
         // writes (service.credential.set / test / remove) stay admin.full via the else branch.
         "service.credential.list",
@@ -389,6 +391,8 @@ object IrohPeerCapabilities {
         // Shell state v1: changing shared preferences and layout is a chat-role edit like pins.set, so every
         // paired chat device may propose.
         "shell.state.propose",
+        // catalog-v1 §6.4: recording where a fork, edit, rerun or aside came from is part of making it (conversation.fork).
+        "catalog.lineage.record",
     )
 
     // letta-mobile-qjncd: SUBAGENT_SPAWN is a CLIENT-side authorization construct.

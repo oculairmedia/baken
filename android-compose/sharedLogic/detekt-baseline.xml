@@ -689,7 +689,6 @@
     <ID>MaxLineLength:ConversationCompactHandlersTest.kt$ConversationCompactHandlersTest.Companion$const val COMPLETED = "Compaction completed (mode: sliding_window). Message buffer length reduced from 48 to 12.\n\nSummary: They set up the repo."</ID>
     <ID>MaxLineLength:ConversationContextLimitHandlersTest.kt$ConversationContextLimitHandlersTest$val client = CommandClient("Failed: Context window must be at least 30,000 tokens. Use --override to apply a smaller value.", success = false)</ID>
     <ID>MaxLineLength:ConversationForkHandlerTest.kt$ConversationForkHandlerTest.ForkingClient$override suspend</ID>
-    <ID>MaxLineLength:ConversationLineage.kt$ConversationLineage$store.putString(key, value.entries.joinToString(LINE) { (fork, parent) -&gt; listOf(fork, parent.conversationId, parent.kind.name).joinToString(FIELD) })</ID>
     <ID>MaxLineLength:ConversationListPrefsTest.kt$ConversationListPrefsTest$val arranged = ConversationListOrder.arrange(recency, ConversationListGroups(pinned = setOf("c4"), settled = setOf("c1", "c4", "c3"))) { it }</ID>
     <ID>MaxLineLength:ConversationModelSelectionsTest.kt$ConversationModelSelectionsTest$modelSettings = if (window != null || effort != null) ConversationModelSettings(contextWindowLimit = window, effort = effort) else null</ID>
     <ID>MaxLineLength:ConversationRecompileControllerTest.kt$ConversationRecompileControllerTest$val controller = ConversationRecompileController(this, { FakeGateway { throw AppServerRequestTimeoutException("rc", TIMEOUT_MS, IllegalStateException("slow")) } })</ID>

@@ -1,12 +1,12 @@
 package com.letta.mobile.feature.chat.coordination
 
 import com.letta.mobile.data.chat.branch.BranchBackend
+import com.letta.mobile.data.chat.branch.CatalogLineage
 import com.letta.mobile.data.chat.branch.BranchHistory
 import com.letta.mobile.data.chat.branch.BranchOpener
 import com.letta.mobile.data.chat.branch.BranchSource
 import com.letta.mobile.data.chat.branch.ConversationBranchController
 import com.letta.mobile.data.chat.branch.ConversationBranching
-import com.letta.mobile.data.chat.branch.ConversationLineage
 import com.letta.mobile.data.chat.branch.PendingComposerDrafts
 import com.letta.mobile.data.chat.branch.PendingDraft
 import com.letta.mobile.data.model.AgentId
@@ -27,8 +27,8 @@ class ChatConversationBranching(
     onError: (String) -> Unit,
     history: (suspend (conversationId: String) -> BranchHistory)? = null,
     private val drafts: PendingComposerDrafts = PendingComposerDrafts.shared,
-    /** letta-mobile-7mys7 (G37): where a fork records its parent, for the drawer's "Forked from". */
-    lineage: ConversationLineage? = null,
+    /** catalog-v1 §6.4: the host's session tree, where a fork has its parent recorded for the drawer's "Forked from". */
+    lineage: CatalogLineage? = null,
 ) {
     private var accepts: () -> Boolean = { true }
     private val branching = ConversationBranching(

@@ -71,8 +71,8 @@ class SharedNavDrawerViewModel @Inject constructor(
     private val allConversations: IAllConversationsRepository,
     secureSettings: SecureSettingsStore,
     val sources: SharedNavDrawerSources,
-    /** letta-mobile-7mys7 (G37): each fork's source conversation; null in tests. */
-    private val lineage: com.letta.mobile.data.chat.branch.ConversationLineage? = null,
+    /** catalog-v1 §6.4: each branch's source conversation, from the host's session tree; null in tests. */
+    private val lineage: com.letta.mobile.data.chat.branch.CatalogLineage? = null,
 ) : ViewModel() {
     private val listMarks = ConversationListPrefs(secureSettings)
     private val displayPrefs = ChatDisplayPrefs(secureSettings)
@@ -96,10 +96,9 @@ class SharedNavDrawerViewModel @Inject constructor(
     /** Whether the active backend is Iroh, where `/recompile` has no route yet. */
     val backendIsIroh: Boolean get() = settingsRepository.activeBackendUsesChannel()
 
-    /** Each fork's source conversation id, so a fork's row reads "Forked from …". */
+    /** Each branch's source conversation id, so its row reads "Forked from …". */
     val conversationParents: StateFlow<Map<String, String>> =
-        (lineage?.parents ?: MutableStateFlow(emptyMap()))
-            .map { parents -> parents.mapValues { it.value.conversationId } }
+        (lineage?.parents ?: MutableStateFlow(emptyMap())).map { parents -> parents.mapValues { it.value.conversationId } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyMap())
 
     val pinnedAgentIds: StateFlow<Set<String>> = settingsRepository.getPinnedAgentIds()
@@ -125,6 +124,7 @@ class SharedNavDrawerViewModel @Inject constructor(
         viewModelScope.launch { _canvases.value = runCatchingNonCancel { canvasStore.listAll() } ?: _canvases.value }
         run(null) { graph -> (graph?.allConversationsRepository ?: allConversations).refreshIfStale(ACTIVITY_MAX_AGE_MS) }
         if (agent == null) return
+        lineage?.let { viewModelScope.launch { it.refresh(agent) } }
         run(null) { graph ->
             (graph?.conversationRepository ?: sources.conversations).refreshConversationsIfStale(agent, ACTIVITY_MAX_AGE_MS)
         }

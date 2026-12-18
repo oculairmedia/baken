@@ -1,0 +1,92 @@
+package com.letta.mobile.data.node.control
+
+import com.letta.mobile.core.ffi.CoreException
+import com.letta.mobile.data.catalog.lineage.CatalogLineageWire
+import com.letta.mobile.data.catalog.lineage.LineageRecordParams
+import com.letta.mobile.data.catalog.lineage.LineageRecordResult
+import com.letta.mobile.data.catalog.lineage.LineageTreeParams
+import com.letta.mobile.data.catalog.lineage.LineageTreeResult
+import com.letta.mobile.data.catalog.lineage.lineageEdgesOfAgentView
+import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
+import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
+import com.letta.mobile.data.controller.node.iroh.adminError
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.data.node.core.CoreNodeHandle
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+
+/**
+ * The host's session-tree lineage routes (catalog-v1 §6.4): `catalog.lineage.record` has this node,
+ * as the agent's holder, record a fork, edit, rerun or aside in the agent's catalog session tree, and
+ * `catalog.lineage.get` reads the agent's branches from this node's replica. The running core is
+ * resolved afresh on every call. The router has already checked the capability, the named agent's
+ * scope and the owner of `conversation_id`; for an agent-scoped peer both conversations must be the
+ * named agent's own by the host's records.
+ */
+internal class CatalogLineageRoutes(private val current: () -> CoreNodeHandle?) {
+    fun install(router: AdminRpcRouter) {
+        router.registerScoped(CatalogLineageWire.RECORD) { params, context -> record(router, decode(params), context) }
+        router.registerScoped(CatalogLineageWire.GET) { params, _ -> tree(decode<LineageTreeParams>(params)) }
+        router.featureCapabilities += CatalogLineageWire.CAPABILITY
+    }
+
+    private suspend fun record(router: AdminRpcRouter, params: LineageRecordParams, context: AdminRpcRequestContext): JsonElement {
+        if (!params.wellFormed) adminError(CatalogLineageWire.INVALID_PARAMS)
+        if (context.authorizedAgentIds != null && !ownedBy(router, params)) adminError(CatalogLineageWire.INVALID_PARAMS)
+        val recorded = onCore { node ->
+            try {
+                node.catalogRecordBranch(params.coreRequest().toString())
+            } catch (_: CoreException.Refused) {
+                adminError(CatalogLineageWire.NOT_HOLDER)
+            } catch (_: CoreException.Catalog) {
+                adminError(CatalogLineageWire.INVALID_BRANCH)
+            } catch (_: CoreException.InvalidArgument) {
+                adminError(CatalogLineageWire.INVALID_BRANCH)
+            }
+        }
+        return Json.encodeToJsonElement(LineageRecordResult(recorded))
+    }
+
+    /** Both conversations belong to the named agent by the host's own records, looked up afresh (never a cached owner). */
+    private suspend fun ownedBy(router: AdminRpcRouter, params: LineageRecordParams): Boolean =
+        listOf(params.conversationId, params.parentId).all { router.currentOwnerOf(ConversationId(it)) == params.agentId }
+
+    private suspend fun tree(params: LineageTreeParams): JsonElement {
+        if (params.agentId.isBlank()) adminError(CatalogLineageWire.INVALID_PARAMS)
+        val view = onCore { node ->
+            try {
+                node.catalogSessionTreeJson(AgentId(params.agentId))
+            } catch (_: CoreException.Catalog) {
+                null
+            }
+        }
+        val result = view?.let { LineageTreeResult(params.agentId, available = true, branches = lineageEdgesOfAgentView(it)) }
+            ?: LineageTreeResult(params.agentId, available = false, branches = emptyList())
+        return Json.encodeToJsonElement(result)
+    }
+
+    private suspend fun <T> onCore(operation: suspend (CoreNodeHandle) -> T): T {
+        val node = current()?.takeIf { it.isRunning } ?: adminError(CatalogLineageWire.CORE_OFF)
+        return try {
+            operation(node)
+        } catch (_: CoreException.NotRunning) {
+            adminError(CatalogLineageWire.CORE_OFF)
+        } catch (_: CoreException.Stopped) {
+            adminError(CatalogLineageWire.CORE_OFF)
+        }
+    }
+
+    /** The default [Json] refuses unknown fields, as the other node routes do. */
+    private inline fun <reified T> decode(params: JsonObject?): T = try {
+        Json.decodeFromJsonElement<T>(params ?: adminError(CatalogLineageWire.INVALID_PARAMS))
+    } catch (_: SerializationException) {
+        adminError(CatalogLineageWire.INVALID_PARAMS)
+    } catch (_: IllegalArgumentException) {
+        adminError(CatalogLineageWire.INVALID_PARAMS)
+    }
+}
