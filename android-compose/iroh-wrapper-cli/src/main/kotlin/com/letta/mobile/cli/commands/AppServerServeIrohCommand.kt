@@ -720,12 +720,17 @@ class AppServerServeIrohCommand : CliktCommand(
         if (!coreOptions.enabled) return null
         val bindings = WrapperCoreBindings(
             requireNotNull(server), requireNotNull(backend), lettaCommand, runtimePatchStatusFile,
+            coreOptions.directory().resolve("runtime-profiles"),
         )
+        ownedProfileEnvironment = bindings::profileLaunchEnvironment
         return coreOptions.bind(scope, bindings, network)
     }
 
+    /** Set when the core node is on: its profile files for the owned App Server's spawn (runtime-host-v1 RH-12a). */
+    @Volatile private var ownedProfileEnvironment: () -> Map<String, String> = ::emptyMap
+
     private fun ownedAppServerHost(scope: CoroutineScope, backendDir: java.io.File): LocalAppServerHost {
-        return ownedLocalAppServerHost(listOf(lettaCommand), backendDir.path, scope) { line ->
+        return ownedLocalAppServerHost(listOf(lettaCommand), backendDir.path, scope, { ownedProfileEnvironment() }) { line ->
             System.err.println("[app-server] $line")
             runtimePatches.observe(line)
         }

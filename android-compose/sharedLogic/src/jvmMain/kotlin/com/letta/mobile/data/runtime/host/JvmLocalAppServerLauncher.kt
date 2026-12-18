@@ -55,16 +55,18 @@ class JvmLocalAppServerLauncher(
  * A host for a JVM command-line process that owns one App Server (the wrapper's
  * `--own-app-server`, appserver-cli's `app-server-serve`). It never restarts: the first exit is
  * final, so the caller's own supervisor (systemd) decides what happens next; wait for it with
- * `health.first { it.needsForceRestart }`.
+ * `health.first { it.needsForceRestart }`. [environment] is read for each spawn and set over the
+ * inherited environment.
  */
 fun ownedLocalAppServerHost(
     lettaCommand: List<String>,
     backendDir: String,
     scope: CoroutineScope,
+    environment: () -> Map<String, String> = ::emptyMap,
     logLine: (String) -> Unit,
 ): LocalAppServerHost = LocalAppServerHost(
     launcher = JvmLocalAppServerLauncher(),
-    launch = { LocalAppServerLaunch(command = lettaCommand, backendDir = File(backendDir).absolutePath) },
+    launch = { LocalAppServerLaunch(command = lettaCommand, backendDir = File(backendDir).absolutePath, environment = environment()) },
     readyz = AppServerDiscovery(JvmHttpClients.create())::readyz,
     scope = scope,
     logLine = logLine,

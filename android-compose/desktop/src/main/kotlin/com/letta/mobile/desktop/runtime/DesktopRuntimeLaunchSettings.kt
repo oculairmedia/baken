@@ -1,5 +1,6 @@
 package com.letta.mobile.desktop.runtime
 
+import com.letta.mobile.data.node.core.runtime.CoreNodeRuntimeBindings
 import com.letta.mobile.data.storage.SecureSettingsStore
 import java.io.File
 import java.lang.management.ManagementFactory
@@ -119,6 +120,10 @@ internal object DesktopRuntimeLaunchPreference {
     /** Set by the git environment check when git lives off the inherited PATH (G07). */
     @Volatile
     var extraPathDirectory: File? = null
+
+    /** While the core node is on, [spawnContext] adds the profile files its runtime writes (runtime-host-v1 RH-12a). */
+    @Volatile var coreRuntime: CoreNodeRuntimeBindings? = null
+    fun spawnContext() = currentContext().let { it.copy(environment = it.environment + coreRuntime?.profileLaunchEnvironment().orEmpty()) }
 
     /** The context for the next spawn, from the live preference and this machine. */
     fun currentContext(): DesktopRuntimeLaunchContext {

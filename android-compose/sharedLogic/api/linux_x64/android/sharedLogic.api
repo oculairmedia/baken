@@ -42243,6 +42243,8 @@ public abstract class com/letta/mobile/data/node/core/runtime/CoreNodeRuntimeBin
 	protected fun launchWorkingDirectory ()Ljava/io/File;
 	public abstract fun lettaEntryPoint ()Ljava/io/File;
 	protected fun patchStatusFile ()Ljava/io/File;
+	public final fun profileLaunchEnvironment ()Ljava/util/Map;
+	protected fun runtimeProfileDirectory ()Ljava/io/File;
 }
 
 public final class com/letta/mobile/data/node/core/runtime/CoreRuntimeInfo {

@@ -1,6 +1,7 @@
 package com.letta.mobile.desktop.core
 
 import com.letta.mobile.data.node.core.AppServerTurnLedger
+import com.letta.mobile.data.node.core.CoreNodeRuntime
 import com.letta.mobile.data.node.core.runtime.CoreNodeRuntimeBindings
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.desktop.runtime.DesktopLettaCodeRuntimeLocator
@@ -29,4 +30,9 @@ internal object DesktopCoreRuntime : CoreNodeRuntimeBindings() {
     // The App Server inherits this process's environment, overridden by the launch preferences.
     override fun launchEnvironment(): Map<String, String> =
         System.getenv() + DesktopRuntimeLaunchPreference.currentContext().environment
+
+    override fun runtimeProfileDirectory(): File = File(System.getProperty("user.home"), ".letta-mobile/runtime/model-profiles")
+
+    /** The core node's runtime; from now on every App Server spawn gets this node's profile files (RH-12a). */
+    fun activate(): CoreNodeRuntime = create().also { DesktopRuntimeLaunchPreference.coreRuntime = this }
 }

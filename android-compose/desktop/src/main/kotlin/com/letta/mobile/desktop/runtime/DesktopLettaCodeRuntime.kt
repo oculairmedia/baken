@@ -189,7 +189,7 @@ internal object DesktopLocalRuntimeHost {
         return desktopLocalAppServerLaunch(
             installation = installation,
             backendDirectory = backendDirectory(),
-            context = DesktopRuntimeLaunchPreference.currentContext(),
+            context = DesktopRuntimeLaunchPreference.spawnContext(),
             patchStatusFile = runtimePatchStatusFile,
         )
     }
