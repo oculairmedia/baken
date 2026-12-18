@@ -382,17 +382,7 @@ impl PlaceMessage {
                 vote: SignedVote::from_value(f.get(1)?).map_err(|_| PlaceWireError::Field(1))?,
             },
             11 => Self::ClaimRefused { reason: f.text(1)? },
-            13 => Self::MoveCheck {
-                log_id: LogId::from_bytes(f.bytes32(1)?),
-                store_format: f.uint(2)?,
-                runtime_parity: f.text(3)?,
-                nonce: f.uint(4)?,
-            },
-            14 => Self::MoveCheckResult {
-                nonce: f.uint(1)?,
-                reason: f.text(2)?,
-                detail: f.detail(3)?,
-            },
+            kind @ (13 | 14) => f.check_message(kind)?,
             _ => Self::Fenced(FencedReport {
                 log_id: LogId::from_bytes(f.bytes32(1)?),
                 epoch: f.epoch(2)?,
@@ -441,6 +431,24 @@ impl Fields<'_> {
             return Err(PlaceWireError::Field(*extra));
         }
         Ok(kind)
+    }
+
+    /// The A2 messages (types 13 and 14).
+    fn check_message(&self, kind: u64) -> Result<PlaceMessage, PlaceWireError> {
+        Ok(if kind == 13 {
+            PlaceMessage::MoveCheck {
+                log_id: LogId::from_bytes(self.bytes32(1)?),
+                store_format: self.uint(2)?,
+                runtime_parity: self.text(3)?,
+                nonce: self.uint(4)?,
+            }
+        } else {
+            PlaceMessage::MoveCheckResult {
+                nonce: self.uint(1)?,
+                reason: self.text(2)?,
+                detail: self.detail(3)?,
+            }
+        })
     }
 
     fn get(&self, key: u64) -> Result<&Value, PlaceWireError> {
