@@ -226,7 +226,12 @@ class BakenCoreRuntimeHostTest {
                 group.coreNode(target, "target", OTHER_KEY).use { b ->
                     try {
                         source.bindPlacement(CorePlacementGate { a })
-                        withTimeout(45.seconds) { checkMove(a, b, turns) }
+                        withTimeout(45.seconds) {
+                            checkMove(a, b, turns)
+                            // moveAgent returns when the target's epoch_open is seen; the target then installs the
+                            // line and starts its runtime (placement-v1 P-35), so its launch can land a moment later.
+                            while (launches.size < 2) delay(50.milliseconds)
+                        }
                         assertEquals(2, launches.size)
                     } finally {
                         a.stop()
