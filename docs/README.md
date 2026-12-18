@@ -405,6 +405,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [node.agent.move v1](reference/contracts/node.agent.move/control-v1.md)
 
+### reference/contracts/node.agent.takeover
+
+- [node.agent.takeover v1](reference/contracts/node.agent.takeover/control-v1.md)
+
 ### reference/contracts/node.info
 
 - [node.info: Node Info v1](reference/contracts/node.info/info-v1.md)
