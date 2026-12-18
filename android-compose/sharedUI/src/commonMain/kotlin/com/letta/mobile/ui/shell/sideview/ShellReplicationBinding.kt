@@ -2,10 +2,11 @@ package com.letta.mobile.ui.shell.sideview
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.placement.AgentReplication
 import com.letta.mobile.data.shell.layout.ShellLayoutConfigStore
 import com.letta.mobile.data.shell.layout.edit.MembersPlacement
 import com.letta.mobile.sharedui.resources.Res
@@ -16,7 +17,6 @@ import com.letta.mobile.ui.shell.placement.LocalShellAgentReplication
 import com.letta.mobile.ui.shell.placement.ShellAgentReplication
 import com.letta.mobile.ui.shell.placement.ShellReplicationChip
 import com.letta.mobile.ui.shell.sidebar.LocalAgentPlacementBadge
-import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -27,8 +27,10 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun ProvideShellReplication(agent: AgentId?, members: MembersWayIn, content: @Composable () -> Unit) {
     val source = LocalAgentReplicationSource.current
-    val flow = remember(source, agent) { if (source == null || agent == null) flowOf(null) else source.of(agent) }
-    val replication by flow.collectAsState(initial = null)
+    val replication by produceState<AgentReplication?>(initialValue = null, source, agent) {
+        value = null
+        if (source != null && agent != null) source.of(agent).collect { value = it }
+    }
     val full = stringResource(Res.string.shell_replication_side_lane_full, sideLaneSlots())
     val tell = rememberSideViewRefusalNotice(full, stringResource(Res.string.shell_replication_not_shown), REFUSAL_KEY)
     val open = remember(members, tell) {

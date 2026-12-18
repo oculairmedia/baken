@@ -206,9 +206,12 @@ private class UniffiAgentControl(private val node: CoreNode, private val blockin
 /** A cold flow over one core stream: subscribes on collection, cancels the task when it ends. */
 private fun <T> coreStream(blocking: CoroutineContext, subscribe: (ProducerScope<T>) -> TaskHandle): Flow<T> =
     callbackFlow {
-        val handle = withContext(blocking) { subscribe(this@callbackFlow) }
-        awaitClose {
-            handle.cancel()
-            handle.close()
+        var handle: TaskHandle? = null
+        try {
+            withContext(blocking) { handle = subscribe(this@callbackFlow) }
+            awaitClose {}
+        } finally {
+            handle?.cancel()
+            handle?.close()
         }
     }

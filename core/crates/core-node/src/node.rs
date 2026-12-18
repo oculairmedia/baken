@@ -611,6 +611,7 @@ impl<S: Store + 'static> Inner<S> {
         for handle in handles {
             handle.send(Command::LogChanged);
         }
+        self.replication.touch_all();
     }
 
     /// A fresh insert triggers a flood, regardless of where the ops arrived. The sender

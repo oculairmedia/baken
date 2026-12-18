@@ -34,7 +34,7 @@ internal fun CoreNodeHandle.agentReplication(agent: AgentId): Flow<AgentReplicat
 internal fun indicatorOf(status: CoreReplicationStatus, roster: ConstellationRoster): AgentReplication? {
     val holder = status.holder?.let { hex -> roster.members.firstOrNull { it.id.hex == hex } }
     val indicator = ReplicationIndicator.of(
-        ReplicationStatus(status.holder, status.state, status.behind.toLong()),
+        ReplicationStatus(status.holder, status.state, status.behind.coerceAtMost(Long.MAX_VALUE.toULong()).toLong()),
         self = roster.self.hex,
         holder = holder?.presence?.toHolderPresence(),
     ) ?: return null

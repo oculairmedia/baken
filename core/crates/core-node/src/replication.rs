@@ -151,6 +151,16 @@ impl Replication {
         wake(&mut state, log_id);
     }
 
+    /// Membership changed (e.g. a peer was revoked): wake every active subscriber so `behind` and
+    /// eligibility are recomputed without waiting for another log event.
+    pub fn touch_all(&self) {
+        let mut state = self.lock();
+        let logs: Vec<LogId> = state.wakes.keys().copied().collect();
+        for log_id in logs {
+            wake(&mut state, log_id);
+        }
+    }
+
     /// The heads peers announced for `log_id`.
     #[must_use]
     pub fn heads(&self, log_id: LogId) -> Heads {

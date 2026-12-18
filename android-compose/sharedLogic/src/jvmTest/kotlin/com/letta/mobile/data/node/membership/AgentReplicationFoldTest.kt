@@ -1,5 +1,6 @@
 package com.letta.mobile.data.node.membership
 
+import com.letta.mobile.core.ffi.CatalogHolding
 import com.letta.mobile.core.ffi.Member
 import com.letta.mobile.core.ffi.MemberStatus
 import com.letta.mobile.core.ffi.MembershipView
@@ -155,6 +156,8 @@ class AgentReplicationFoldTest {
         )
 
         override fun presenceViews(): Flow<List<PeerPresence>> = flowOf(listOf(PeerPresence(holder, true, 1uL)))
+
+        override fun heldAgentViews(): Flow<List<CatalogHolding>> = flowOf(emptyList())
 
         override fun replication(agent: AgentId): Flow<ReplicationStatus?> {
             subscriptions++
