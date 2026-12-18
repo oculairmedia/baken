@@ -1,11 +1,13 @@
 package com.letta.mobile.runtime.local
 
+import ca.oculair.meridian.BuildConfig
 import com.letta.mobile.data.runtime.host.LettaCodeRuntimePatches
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -129,6 +131,54 @@ class AndroidEmbeddedLettaCodeLaunchSpecTest {
         assertEquals("// profile-provider v2\n", installed.readText())
         assertEquals(listOf(LettaCodeRuntimePatches.PROFILE_PROVIDER), installed.parentFile.list().orEmpty().toList())
     }
+
+    @Test
+    fun `compat trace is off by default so no shim hit reaches the runtime log`() {
+        val baseDir = tempDir("letta-launch-no-trace")
+
+        val env = traceLaunch(baseDir).environment
+
+        assertNull(env["LETTA_COMPAT_TRACE"])
+    }
+
+    @Test
+    fun `debug build turns the compat trace on when the switch file is present`() {
+        // letta-mobile-by4vm.110.7.2: `adb shell run-as <pkg> touch files/embedded-lettacode/compat-trace`.
+        assumeTrue("the switch exists only in a debug build", BuildConfig.DEBUG)
+        val baseDir = tempDir("letta-launch-trace")
+        File(baseDir, COMPAT_TRACE_SWITCH).writeText("")
+
+        val env = traceLaunch(baseDir).environment
+
+        assertEquals("node18-compat.cjs logs a shim hit only for exactly 1", "1", env["LETTA_COMPAT_TRACE"])
+        assertEquals("the switch adds nothing else", "pi", env["LETTA_LOCAL_BACKEND_EXECUTOR"])
+    }
+
+    @Test
+    fun `removing the switch file turns the compat trace off again on the next launch`() {
+        assumeTrue("the switch exists only in a debug build", BuildConfig.DEBUG)
+        val baseDir = tempDir("letta-launch-trace-off")
+        val switch = File(baseDir, COMPAT_TRACE_SWITCH).apply { writeText("") }
+        assertEquals("1", traceLaunch(baseDir).environment["LETTA_COMPAT_TRACE"])
+
+        switch.delete()
+
+        assertNull(traceLaunch(baseDir).environment["LETTA_COMPAT_TRACE"])
+    }
+
+    @Test
+    fun `a build that is not a debug build never reads the compat trace switch`() {
+        val baseDir = tempDir("letta-launch-trace-release")
+        File(baseDir, COMPAT_TRACE_SWITCH).writeText("")
+
+        assertEquals(emptyMap<String, String>(), compatTraceEnvironment(baseDir, debug = false))
+        assertEquals(mapOf("LETTA_COMPAT_TRACE" to "1"), compatTraceEnvironment(baseDir, debug = true))
+    }
+
+    private fun traceLaunch(baseDir: File) = preparedProject(baseDir, withNpm = false).androidLocalAppServerLaunch(
+        networkBridge = AndroidNetworkBridgeEndpoint("http://127.0.0.1:4567", "android-bridge-token"),
+        toolInstaller = FakeToolInstaller(availableCommands = setOf("curl", "node")),
+    )
 
     private fun preparedProject(baseDir: File, withNpm: Boolean): PreparedLettaCodeProject {
         val projectDir = File(baseDir, "nodejs-project").apply { mkdirs() }

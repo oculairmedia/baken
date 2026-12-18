@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.util.Log
+import ca.oculair.meridian.BuildConfig
 import com.letta.mobile.util.flight.RotatingLineFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -51,3 +52,16 @@ internal fun copyRuntimeLifecycleLog(context: Context): String {
     clipboard.setPrimaryClip(ClipData.newPlainText("letta runtime log", text))
     return "Runtime log copied"
 }
+
+/** The file in `files/embedded-lettacode/` whose presence turns the runtime's compat trace on (debug builds only). */
+const val COMPAT_TRACE_SWITCH = "compat-trace"
+
+/**
+ * letta-mobile-by4vm.110.7.2: `LETTA_COMPAT_TRACE=1` makes node18-compat.cjs log each shim it uses
+ * (`[node18-compat] hit <name>`) to the runtime log, which is how the W7 compat-trace item learns what a
+ * device run needed. A debug build turns it on when [COMPAT_TRACE_SWITCH] exists in [baseDirectory]
+ * (`adb shell run-as <pkg> touch files/embedded-lettacode/compat-trace`; delete it to turn it off); the next
+ * launch reads it. Any other build never reads the file, so there is no way to switch it on.
+ */
+fun compatTraceEnvironment(baseDirectory: File?, debug: Boolean = BuildConfig.DEBUG): Map<String, String> =
+    if (debug && File(baseDirectory, COMPAT_TRACE_SWITCH).exists()) mapOf("LETTA_COMPAT_TRACE" to "1") else emptyMap()
