@@ -6,6 +6,7 @@ import com.letta.mobile.data.node.core.parsePeerAddress
 import com.letta.mobile.data.node.core.toShareText
 
 import com.letta.mobile.core.ffi.AddMemberRequest
+import com.letta.mobile.core.ffi.CatalogHolding
 import com.letta.mobile.core.ffi.CoreException
 import com.letta.mobile.core.ffi.MemberPreset
 import com.letta.mobile.core.ffi.MemberStatus
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onStart
 
 /**
  * [ConstellationMembership] over a running core [node]: the roster is the core's membership view
@@ -108,11 +110,34 @@ class CoreConstellationMembership(
     }
 }
 
-/** The roster this node's core holds now with each member's presence, then one per change of either view. */
+/**
+ * The roster this node's core holds now with each member's presence and held agents, then one per
+ * change of any of the three views (held-agents-v1 HA-11: three subscriptions, whatever the roster's
+ * or the directory's size). The roster does not wait for the first held-agents read.
+ */
 internal fun CoreNodeHandle.rosterViews(): Flow<ConstellationRoster> = flow {
     val self = CoreNodeId(address().nodeId)
-    emitAll(combine(membershipViews(), presenceViews()) { view, peers -> view.toRoster(self, peers) })
+    val held = heldAgentViews().onStart { emit(emptyList()) }
+    emitAll(
+        combine(membershipViews(), presenceViews(), held) { view, peers, holdings ->
+            view.toRoster(self, peers).withHeld(holdings.toHoldings())
+        },
+    )
 }
+
+/** The core's held-agents view as the shared mapping reads it; a holder that is not a node id is no holder. */
+internal fun List<CatalogHolding>.toHoldings(): List<AgentHolding> = map { row ->
+    val holder = row.holderNodeId?.takeIf { NODE_ID_HEX.matches(it) }?.let(::CoreNodeId)
+    AgentHolding(HeldAgent(row.agentId, row.name), holder)
+}
+
+/** This roster with each member's held agents from [holdings] (HA-11). */
+internal fun ConstellationRoster.withHeld(holdings: List<AgentHolding>): ConstellationRoster {
+    val byNode = heldByNode(holdings)
+    return copy(members = members.map { it.copy(held = byNode[it.id].orEmpty()) })
+}
+
+private val NODE_ID_HEX = Regex("[0-9a-f]{64}")
 
 /** The core's view as the join flow's roster, with [self] as this node and each member's presence from [peers]. */
 internal fun MembershipView.toRoster(self: CoreNodeId, peers: List<PeerPresence> = emptyList()): ConstellationRoster {

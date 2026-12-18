@@ -114,7 +114,7 @@ internal fun SettingsSectionModel.searchEntries(group: SettingsGroup): List<Sett
         is SettingsRow.Status -> listOf(entry(group, row.title, row.supporting))
         is SettingsRow.Link -> listOf(entry(group, row.title, row.supporting))
         is SettingsRow.Actions -> row.actions.map { entry(group, it.label, null) }
-        is SettingsRow.Note, is SettingsRow.Code, is SettingsRow.Progress, is SettingsRow.Qr -> emptyList()
+        is SettingsRow.Note, is SettingsRow.Code, is SettingsRow.Progress, is SettingsRow.Qr, is SettingsRow.Chips -> emptyList()
     }
 }
 

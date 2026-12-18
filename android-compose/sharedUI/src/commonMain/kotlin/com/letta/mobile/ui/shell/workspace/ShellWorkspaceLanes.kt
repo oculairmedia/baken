@@ -183,7 +183,7 @@ private fun LettaShellWorkspaceHost.moduleViews(
     },
     ShellViews.PAIRING to { _, modifier -> ShellPairingModule(modifier) },
     ShellViews.DOCUMENT to { _, modifier -> ShellDocumentModule(modifier) },
-    ShellViews.MEMBERS to { _, modifier -> ShellMembersModule(modifier) },
+    ShellViews.MEMBERS to { _, modifier -> ShellMembersModule(modifier, onOpenAgent = actions.rail.onAgentSelected) },
     ShellViews.EXECUTION to { _, modifier -> ShellExecutionModule(modifier) },
     ShellViews.SECRET_REQUEST to { _, modifier -> SecretRequestModule(modifier) },
 )

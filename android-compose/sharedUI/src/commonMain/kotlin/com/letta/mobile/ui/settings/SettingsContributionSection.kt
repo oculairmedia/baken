@@ -77,5 +77,6 @@ private fun SettingsScope.Row(row: SettingsRow, drafts: RowDrafts) {
         is SettingsRow.Code -> CodeRow(row)
         is SettingsRow.Progress -> ProgressRow(row)
         is SettingsRow.Qr -> QrRow(row)
+        is SettingsRow.Chips -> SettingsChipsRow(row)
     }
 }

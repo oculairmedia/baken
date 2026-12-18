@@ -230,6 +230,31 @@ public class com/letta/mobile/core/ffi/CatalogEventListenerImpl : com/letta/mobi
 public final class com/letta/mobile/core/ffi/CatalogEventListenerImpl$Companion {
 }
 
+public final class com/letta/mobile/core/ffi/CatalogHolding {
+	public static final field Companion Lcom/letta/mobile/core/ffi/CatalogHolding$Companion;
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/ULong;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4-6VbMDqA ()Lkotlin/ULong;
+	public final fun copy-nRXsjtY (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/ULong;)Lcom/letta/mobile/core/ffi/CatalogHolding;
+	public static synthetic fun copy-nRXsjtY$default (Lcom/letta/mobile/core/ffi/CatalogHolding;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/ULong;ILjava/lang/Object;)Lcom/letta/mobile/core/ffi/CatalogHolding;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgentId ()Ljava/lang/String;
+	public final fun getEpochN-6VbMDqA ()Lkotlin/ULong;
+	public final fun getHolderNodeId ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun setAgentId (Ljava/lang/String;)V
+	public final fun setEpochN-ADd3fzo (Lkotlin/ULong;)V
+	public final fun setHolderNodeId (Ljava/lang/String;)V
+	public final fun setName (Ljava/lang/String;)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/core/ffi/CatalogHolding$Companion {
+}
+
 public final class com/letta/mobile/core/ffi/CoreBinding {
 	public static final field Companion Lcom/letta/mobile/core/ffi/CoreBinding$Companion;
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
@@ -364,6 +389,7 @@ public class com/letta/mobile/core/ffi/CoreNode : com/letta/mobile/core/ffi/Core
 	protected final fun getCleanable ()Lcom/letta/mobile/core/ffi/UniffiCleaner$Cleanable;
 	protected final fun getHandle ()J
 	public final fun getUniffiIsDestroyed ()Z
+	public fun heldAgents (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun info ()Lcom/letta/mobile/core/ffi/NodeInfo;
 	public fun isRunning ()Z
 	public fun membership ()Lcom/letta/mobile/core/ffi/MembershipView;
@@ -377,6 +403,7 @@ public class com/letta/mobile/core/ffi/CoreNode : com/letta/mobile/core/ffi/Core
 	public fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun subscribeCatalogEvents (Lcom/letta/mobile/core/ffi/CatalogEventListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
+	public fun subscribeHeldAgents (Lcom/letta/mobile/core/ffi/HeldAgentsListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
 	public fun subscribeMembership (Lcom/letta/mobile/core/ffi/MembershipListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
 	public fun subscribeNodeEvents (Lcom/letta/mobile/core/ffi/NodeEventListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
 	public fun subscribePresence (Lcom/letta/mobile/core/ffi/PresenceListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
@@ -408,6 +435,7 @@ public abstract interface class com/letta/mobile/core/ffi/CoreNodeInterface {
 	public abstract fun createAgent (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun failoverSetting (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun flush (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun heldAgents (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun info ()Lcom/letta/mobile/core/ffi/NodeInfo;
 	public abstract fun isRunning ()Z
 	public abstract fun membership ()Lcom/letta/mobile/core/ffi/MembershipView;
@@ -421,6 +449,7 @@ public abstract interface class com/letta/mobile/core/ffi/CoreNodeInterface {
 	public abstract fun start (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun stop (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun subscribeCatalogEvents (Lcom/letta/mobile/core/ffi/CatalogEventListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
+	public abstract fun subscribeHeldAgents (Lcom/letta/mobile/core/ffi/HeldAgentsListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
 	public abstract fun subscribeMembership (Lcom/letta/mobile/core/ffi/MembershipListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
 	public abstract fun subscribeNodeEvents (Lcom/letta/mobile/core/ffi/NodeEventListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
 	public abstract fun subscribePresence (Lcom/letta/mobile/core/ffi/PresenceListener;)Lcom/letta/mobile/core/ffi/TaskHandle;
@@ -878,6 +907,26 @@ public final class com/letta/mobile/core/ffi/FfiConverterSequenceTypeCatalogDocu
 	public fun write (Ljava/util/List;Ljava/nio/ByteBuffer;)V
 }
 
+public final class com/letta/mobile/core/ffi/FfiConverterSequenceTypeCatalogHolding : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterSequenceTypeCatalogHolding;
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun allocationSize-I7RO_PI (Ljava/util/List;)J
+	public synthetic fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/util/List;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public synthetic fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/util/List;
+	public synthetic fun lower (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lower (Ljava/util/List;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public fun lowerIntoRustBuffer (Ljava/util/List;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun read (Ljava/nio/ByteBuffer;)Ljava/util/List;
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+	public fun write (Ljava/util/List;Ljava/nio/ByteBuffer;)V
+}
+
 public final class com/letta/mobile/core/ffi/FfiConverterSequenceTypeMember : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
 	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterSequenceTypeMember;
 	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
@@ -1115,6 +1164,26 @@ public final class com/letta/mobile/core/ffi/FfiConverterTypeCatalogEventListene
 	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
 }
 
+public final class com/letta/mobile/core/ffi/FfiConverterTypeCatalogHolding : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterTypeCatalogHolding;
+	public fun allocationSize-I7RO_PI (Lcom/letta/mobile/core/ffi/CatalogHolding;)J
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/CatalogHolding;
+	public synthetic fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/CatalogHolding;
+	public synthetic fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lower (Lcom/letta/mobile/core/ffi/CatalogHolding;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lowerIntoRustBuffer (Lcom/letta/mobile/core/ffi/CatalogHolding;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public fun read (Ljava/nio/ByteBuffer;)Lcom/letta/mobile/core/ffi/CatalogHolding;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun write (Lcom/letta/mobile/core/ffi/CatalogHolding;Ljava/nio/ByteBuffer;)V
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+}
+
 public final class com/letta/mobile/core/ffi/FfiConverterTypeCoreBinding : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
 	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterTypeCoreBinding;
 	public fun allocationSize-I7RO_PI (Lcom/letta/mobile/core/ffi/CoreBinding;)J
@@ -1290,6 +1359,24 @@ public final class com/letta/mobile/core/ffi/FfiConverterTypeGrantRequest : com/
 	public fun read (Ljava/nio/ByteBuffer;)Lcom/letta/mobile/core/ffi/GrantRequest;
 	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
 	public fun write (Lcom/letta/mobile/core/ffi/GrantRequest;Ljava/nio/ByteBuffer;)V
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+}
+
+public final class com/letta/mobile/core/ffi/FfiConverterTypeHeldAgentsListener : com/letta/mobile/core/ffi/FfiConverter {
+	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterTypeHeldAgentsListener;
+	public fun allocationSize-I7RO_PI (Lcom/letta/mobile/core/ffi/HeldAgentsListener;)J
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun lift (J)Lcom/letta/mobile/core/ffi/HeldAgentsListener;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/HeldAgentsListener;
+	public synthetic fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lower (Lcom/letta/mobile/core/ffi/HeldAgentsListener;)Ljava/lang/Long;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lowerIntoRustBuffer (Lcom/letta/mobile/core/ffi/HeldAgentsListener;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public fun read (Ljava/nio/ByteBuffer;)Lcom/letta/mobile/core/ffi/HeldAgentsListener;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun write (Lcom/letta/mobile/core/ffi/HeldAgentsListener;Ljava/nio/ByteBuffer;)V
 	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
 }
 
@@ -2047,6 +2134,30 @@ public final class com/letta/mobile/core/ffi/GrantRequest {
 }
 
 public final class com/letta/mobile/core/ffi/GrantRequest$Companion {
+}
+
+public abstract interface class com/letta/mobile/core/ffi/HeldAgentsListener {
+	public static final field Companion Lcom/letta/mobile/core/ffi/HeldAgentsListener$Companion;
+	public abstract fun onHeldAgents (Ljava/util/List;)V
+}
+
+public final class com/letta/mobile/core/ffi/HeldAgentsListener$Companion {
+}
+
+public class com/letta/mobile/core/ffi/HeldAgentsListenerImpl : com/letta/mobile/core/ffi/Disposable, com/letta/mobile/core/ffi/HeldAgentsListener, java/lang/AutoCloseable {
+	public static final field Companion Lcom/letta/mobile/core/ffi/HeldAgentsListenerImpl$Companion;
+	public fun <init> (Lcom/letta/mobile/core/ffi/NoHandle;)V
+	public fun <init> (Lcom/letta/mobile/core/ffi/UniffiWithHandle;J)V
+	public fun close ()V
+	public fun destroy ()V
+	protected final fun getCleanable ()Lcom/letta/mobile/core/ffi/UniffiCleaner$Cleanable;
+	protected final fun getHandle ()J
+	public final fun getUniffiIsDestroyed ()Z
+	public fun onHeldAgents (Ljava/util/List;)V
+	public final fun uniffiCloneHandle ()J
+}
+
+public final class com/letta/mobile/core/ffi/HeldAgentsListenerImpl$Companion {
 }
 
 public abstract class com/letta/mobile/core/ffi/HostException : java/lang/Exception {
@@ -42884,6 +42995,7 @@ public final class com/letta/mobile/data/node/core/CoreNodeId {
 
 public abstract interface class com/letta/mobile/data/node/core/CoreNodeMembershipControl {
 	public abstract fun addMembershipOps (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun heldAgentViews ()Lkotlinx/coroutines/flow/Flow;
 	public abstract fun membership (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun membershipHeads (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun membershipOps (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -43130,6 +43242,7 @@ public final class com/letta/mobile/data/node/core/UniffiCoreNode : com/letta/mo
 	public fun createAgent-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun failoverSetting-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun getCatalogShell ()Lcom/letta/mobile/data/node/core/shell/CoreCatalogShell;
+	public fun heldAgentViews ()Lkotlinx/coroutines/flow/Flow;
 	public fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun isRunning ()Z
 	public fun membership (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -43728,6 +43841,19 @@ public final class com/letta/mobile/data/node/info/StoreFormatVersion$Companion 
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class com/letta/mobile/data/node/membership/AgentHolding {
+	public synthetic fun <init> (Lcom/letta/mobile/data/node/membership/HeldAgent;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lcom/letta/mobile/data/node/membership/HeldAgent;
+	public final fun component2-wXwl6FM ()Ljava/lang/String;
+	public final fun copy-uw268mM (Lcom/letta/mobile/data/node/membership/HeldAgent;Ljava/lang/String;)Lcom/letta/mobile/data/node/membership/AgentHolding;
+	public static synthetic fun copy-uw268mM$default (Lcom/letta/mobile/data/node/membership/AgentHolding;Lcom/letta/mobile/data/node/membership/HeldAgent;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/node/membership/AgentHolding;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgent ()Lcom/letta/mobile/data/node/membership/HeldAgent;
+	public final fun getHolder-wXwl6FM ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/node/membership/ConstellationInvite {
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-itlHoXQ ()Ljava/lang/String;
@@ -43744,17 +43870,19 @@ public final class com/letta/mobile/data/node/membership/ConstellationInvite {
 }
 
 public final class com/letta/mobile/data/node/membership/ConstellationMember {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;Lcom/letta/mobile/data/node/membership/MemberPresence;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;Lcom/letta/mobile/data/node/membership/MemberPresence;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;Lcom/letta/mobile/data/node/membership/MemberPresence;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;Lcom/letta/mobile/data/node/membership/MemberPresence;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-itlHoXQ ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Lcom/letta/mobile/data/node/membership/MemberState;
 	public final fun component4 ()Ljava/util/Set;
 	public final fun component5 ()Lcom/letta/mobile/data/node/membership/MemberPresence;
-	public final fun copy-QrBAt6o (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;Lcom/letta/mobile/data/node/membership/MemberPresence;)Lcom/letta/mobile/data/node/membership/ConstellationMember;
-	public static synthetic fun copy-QrBAt6o$default (Lcom/letta/mobile/data/node/membership/ConstellationMember;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;Lcom/letta/mobile/data/node/membership/MemberPresence;ILjava/lang/Object;)Lcom/letta/mobile/data/node/membership/ConstellationMember;
+	public final fun component6 ()Ljava/util/List;
+	public final fun copy-SFBSehA (Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;Lcom/letta/mobile/data/node/membership/MemberPresence;Ljava/util/List;)Lcom/letta/mobile/data/node/membership/ConstellationMember;
+	public static synthetic fun copy-SFBSehA$default (Lcom/letta/mobile/data/node/membership/ConstellationMember;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/membership/MemberState;Ljava/util/Set;Lcom/letta/mobile/data/node/membership/MemberPresence;Ljava/util/List;ILjava/lang/Object;)Lcom/letta/mobile/data/node/membership/ConstellationMember;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCapabilities ()Ljava/util/Set;
+	public final fun getHeld ()Ljava/util/List;
 	public final fun getId-itlHoXQ ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getPresence ()Lcom/letta/mobile/data/node/membership/MemberPresence;
@@ -43810,6 +43938,24 @@ public final class com/letta/mobile/data/node/membership/DesktopMembershipKt {
 	public static final fun memberSections (Lcom/letta/mobile/data/node/core/CoreIdentityProcess;Lcom/letta/mobile/data/controller/node/iroh/IrohSecretKeyStore;)Lkotlinx/coroutines/flow/Flow;
 }
 
+public final class com/letta/mobile/data/node/membership/HeldAgent {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/node/membership/HeldAgent;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/membership/HeldAgent;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/node/membership/HeldAgent;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/membership/HeldAgentsKt {
+	public static final field HELD_AGENTS_SHOWN I
+	public static final fun heldByNode (Ljava/util/List;)Ljava/util/Map;
+}
+
 public abstract interface class com/letta/mobile/data/node/membership/MemberPresence {
 }
 
@@ -43852,6 +43998,8 @@ public final class com/letta/mobile/data/node/membership/MemberRole : java/lang/
 
 public final class com/letta/mobile/data/node/membership/MemberRowKeys {
 	public static final field ADMIT Ljava/lang/String;
+	public static final field HELD Ljava/lang/String;
+	public static final field HELD_AGENT Ljava/lang/String;
 	public static final field INSTANCE Lcom/letta/mobile/data/node/membership/MemberRowKeys;
 	public static final field INVITE Ljava/lang/String;
 	public static final field INVITE_ADDRESS Ljava/lang/String;
@@ -61663,6 +61811,22 @@ public final class com/letta/mobile/data/settings/SettingsAction {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/letta/mobile/data/settings/SettingsChip {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/settings/SettingsChip;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/settings/SettingsChip;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/settings/SettingsChip;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKey ()Ljava/lang/String;
+	public final fun getLabel ()Ljava/lang/String;
+	public final fun getTarget ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/letta/mobile/data/settings/SettingsConfirm {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -61768,6 +61932,25 @@ public final class com/letta/mobile/data/settings/SettingsRow$Actions : com/lett
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getActions ()Ljava/util/List;
 	public fun getKey ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/settings/SettingsRow$Chips : com/letta/mobile/data/settings/SettingsRow {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;I)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()I
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;I)Lcom/letta/mobile/data/settings/SettingsRow$Chips;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/settings/SettingsRow$Chips;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;IILjava/lang/Object;)Lcom/letta/mobile/data/settings/SettingsRow$Chips;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChips ()Ljava/util/List;
+	public final fun getFolded ()I
+	public fun getKey ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public final fun getVisible ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
