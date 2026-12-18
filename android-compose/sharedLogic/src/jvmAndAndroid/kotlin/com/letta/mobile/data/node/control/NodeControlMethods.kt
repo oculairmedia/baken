@@ -12,6 +12,11 @@ import com.letta.mobile.data.controller.node.iroh.errors.AdminRpcClientError
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.IdFormats
+import com.letta.mobile.data.node.control.teleport.TeleportProbeSessions
+import com.letta.mobile.data.node.control.teleport.TeleportTargetScope
+import com.letta.mobile.data.node.control.teleport.TeleportTargetsRequest
+import com.letta.mobile.data.node.control.teleport.TeleportTargetsResult
+import com.letta.mobile.data.node.control.teleport.discover
 import com.letta.mobile.data.node.core.CoreNodeHandle
 import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.core.toAgentPlacement
@@ -149,7 +154,7 @@ internal class NodeControlMethods(
         val status = placement(agent) ?: adminError("not_holder")
         if (!status.isActiveFor(agent) || !status.isHeldBy(self)) adminError("not_holder")
         val view = membership()
-        return TeleportTargetScope(view.toRoster(self), view.heads.toSet(), status.epoch())
+        return TeleportTargetScope(view.toRoster(self), view.heads.toSet(), status.epochN, status.epochClaimant)
             .takeIf { it.valid() } ?: adminError("scope_changed")
     }
 

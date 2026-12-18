@@ -1,4 +1,4 @@
-package com.letta.mobile.data.node.control
+package com.letta.mobile.data.node.control.teleport
 
 import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.membership.ConstellationMember
@@ -61,7 +61,8 @@ internal interface TeleportProbeSession {
 internal data class TeleportTargetScope(
     val roster: ConstellationRoster,
     val heads: Set<String>,
-    val epoch: ControlEpoch,
+    val epochN: ULong,
+    val epochClaimant: String,
 ) {
     fun eligible(): List<ConstellationMember> = roster.members.filter { member ->
         member.id != roster.self && member.state == MemberState.ACTIVE && NODE_ID.matches(member.id.hex) &&

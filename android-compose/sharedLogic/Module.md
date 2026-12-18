@@ -535,6 +535,10 @@ The execution picker's host binding (`ExecutionPickerSource`, `executionPickerSo
 
 Manual takeover and the failover setting (`node.agent.takeover`, `docs/reference/contracts/placement/placement-v1.md` P-45 and P-46): `CoreNodeHandle.takeOverAgent` takes an agent over by hand and lists the tool calls the old holder left unfinished, `failoverSetting` reads whether another device takes over by itself or only on request, and `TakeoverText` is the one set of plain words for both, so every host says the same thing. Strings and a model only; no screen is built here.
 
+# Package com.letta.mobile.data.node.control.teleport
+
+The holder's `node.teleport.targets` discovery (`docs/reference/contracts/node.teleport.targets/targets-v1.md`): eligible members from the verified core view, each probed over an existing authenticated session only (`TeleportProbeSessions`, never a dialled route), with stale or mismatched answers dropped. It keeps its teleport meaning; the execution picker's Move now reads `node.move.targets` instead.
+
 # Package com.letta.mobile.data.node.host
 
 Per-OS bindings of a node's ports on JVM hosts: App Server process identity that survives PID reuse, the local tools endpoint's transport, and how `agent_message_send` is sent (a `meridian` subprocess on Linux, in-process on Windows). Hosts pick one set by OS and compose through [NodeHostBindings](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.node.host/-node-host-bindings/index.html), never naming a platform's implementation.
