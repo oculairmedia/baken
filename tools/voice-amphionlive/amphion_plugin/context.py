@@ -17,6 +17,8 @@ DELEGATION_RULE = (
     "into the action the user approved. Apply their latest correction.\n"
     "- Progress means the lookup is already running. Briefly acknowledge it once in the first person, then wait for the result. "
     "Keep listening. If the user changes topic, answer the new question.\n"
+    "- Once you call delegate, do not answer that question yourself, not even with a guess: say only that you are checking, "
+    "and give the answer when the result comes.\n"
     "- While a lookup is running you do not have its result. Never say it found nothing, failed or stopped. If the user says "
     "they will wait (\"I'll be patient\", \"take your time\", \"no rush\"), that is not a cancel: do not call delegate with "
     "kind cancel, just keep waiting.\n"
