@@ -847,11 +847,8 @@ impl CoreNode {
         params_json: String,
         client_id: String,
     ) -> Result<String, CoreError> {
-        let Ok(proposal) = serde_json::from_str(&params_json) else {
-            return Ok(refusal(core_catalog::shell_v1::Refusal::InvalidRequest));
-        };
-        let node = &self.current()?.node;
-        shell_answer(node.propose_shell(proposal, client_id).await)
+        let request = parsed(&params_json).map(core_node::ShellRequest::Propose);
+        write_shell_v1(self, request, client_id).await
     }
 
     /// Apply pins v1 `pins.set` params (JSON) for `client_id` on the shell's only writer. Answers as
@@ -865,11 +862,8 @@ impl CoreNode {
         params_json: String,
         client_id: String,
     ) -> Result<String, CoreError> {
-        let Ok(request) = serde_json::from_str(&params_json) else {
-            return Ok(refusal(core_catalog::shell_v1::Refusal::InvalidRequest));
-        };
-        let node = &self.current()?.node;
-        shell_answer(node.set_pins(request, client_id).await)
+        let request = parsed(&params_json).map(core_node::ShellRequest::SetPins);
+        write_shell_v1(self, request, client_id).await
     }
 
     /// Record a client branch (fork, edit, rerun or aside) in the agent's session tree. The
@@ -914,6 +908,28 @@ impl CoreNode {
 /// A v1 refusal as the answer JSON.
 fn refusal(refusal: core_catalog::shell_v1::Refusal) -> String {
     serde_json::json!({ "refusal": refusal.code() }).to_string()
+}
+
+/// One v1 write's answer JSON; params that did not parse answer `invalid_request`.
+async fn write_shell_v1(
+    core: &CoreNode,
+    request: Option<core_node::ShellRequest>,
+    client_id: String,
+) -> Result<String, CoreError> {
+    let Some(request) = request else {
+        return Ok(refusal(core_catalog::shell_v1::Refusal::InvalidRequest));
+    };
+    shell_answer(
+        core.current()?
+            .node
+            .write_shell_v1(request, client_id)
+            .await,
+    )
+}
+
+/// `params_json` as a v1 request, or none when it is not one.
+fn parsed<T: serde::de::DeserializeOwned>(params_json: &str) -> Option<T> {
+    serde_json::from_str(params_json).ok()
 }
 
 /// A shell write's answer JSON: the document and whether it changed, or its v1 refusal.

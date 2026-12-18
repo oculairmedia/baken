@@ -37,7 +37,7 @@ mod teleport;
 pub mod wire;
 
 pub use actor::{AgentHandle, FeedEntry, TakenOver};
-pub use catalog_copy::ShellWrite;
+pub use catalog_copy::{ShellRequest, ShellWrite};
 pub use core_carrier::LinkActivity;
 pub use core_placement::pipeline::MoveOptions;
 pub use host::{AgentRuntime, AppServerEndpoint, Quiesce, RuntimeError, RuntimeHost, RuntimeInfo};

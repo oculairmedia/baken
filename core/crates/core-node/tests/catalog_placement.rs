@@ -443,7 +443,11 @@ async fn set_pins(node: &TestNode, ids: &[&str], expected: i64) -> serde_json::V
         agent_ids: ids.iter().map(|id| (*id).to_owned()).collect(),
         expected_revision: expected,
     };
-    match node.node.set_pins(request, "endpoint".into()).await {
+    match node
+        .node
+        .write_shell_v1(core_node::ShellRequest::SetPins(request), "endpoint".into())
+        .await
+    {
         Ok(core_node::ShellWrite::Applied { document, .. }) => document,
         Ok(core_node::ShellWrite::Refused(code)) => serde_json::json!({ "refusal": code.code() }),
         Err(NodeError::Refused(_)) => serde_json::json!({ "refusal": "not_the_writer" }),

@@ -149,7 +149,13 @@ pub fn evaluate<'a>(
     };
     let everything = BitSet::full(graph.len());
     let outcome = evaluator.eval_set(&everything);
-    let state = evaluator.build_state(&outcome);
+    let mut state = evaluator.build_state(&outcome);
+    state.genesis_issuer = outcome
+        .valid
+        .iter()
+        .map(|index| graph.ops[index].op())
+        .find(|op| op.kind() == OpKind::Genesis)
+        .map(|op| op.header.issuer);
 
     let mut valid = BTreeSet::new();
     for index in outcome.valid.iter() {
@@ -432,7 +438,6 @@ impl Evaluator<'_, '_> {
                     }
                     state.label.clone_from(label);
                     state.genesis_root = Some(*catalog_root);
-                    state.genesis_issuer = Some(issuer);
                 }
                 OpPayload::Add {
                     subject,

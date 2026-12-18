@@ -11,6 +11,15 @@ use serde_json::Value;
 
 use crate::node::{Inner, Node, NodeError};
 
+/// One v1 write.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ShellRequest {
+    /// `shell.state.propose` params.
+    Propose(Proposal),
+    /// `pins.set` params.
+    SetPins(PinsRequest),
+}
+
 /// The outcome of a v1 write.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShellWrite {
@@ -99,51 +108,30 @@ impl<S: Store + 'static> Node<S> {
             .await?
     }
 
-    /// Applies a `shell.state.propose` for `client_id`, all or none.
+    /// Applies one v1 write for `client_id` on the shell's writer: a `shell.state.propose`, all or
+    /// none, or a `pins.set` when the expected revision is current.
     ///
     /// # Errors
     ///
     /// [`NodeError::Catalog`] for a value the secrets and paths check refuses;
     /// [`NodeError::Refused`] off the shell's writer or before the shell exists.
-    pub async fn propose_shell(
+    pub async fn write_shell_v1(
         &self,
-        proposal: Proposal,
+        request: ShellRequest,
         client_id: String,
     ) -> Result<ShellWrite, NodeError> {
         let inner = Arc::clone(&self.inner);
         self.on_node(async move {
             let url = inner.writer_shell().await?;
             let asker = inner.asker(client_id);
-            ShellWrite::of(
-                inner
-                    .catalog
-                    .write(&url, move |tx| shell_v1::propose(tx, &proposal, &asker))
-                    .await,
-            )
-        })
-        .await?
-    }
-
-    /// Replaces the pinned agents for `client_id` when the expected revision is current.
-    ///
-    /// # Errors
-    ///
-    /// As [`Node::propose_shell`].
-    pub async fn set_pins(
-        &self,
-        request: PinsRequest,
-        client_id: String,
-    ) -> Result<ShellWrite, NodeError> {
-        let inner = Arc::clone(&self.inner);
-        self.on_node(async move {
-            let url = inner.writer_shell().await?;
-            let asker = inner.asker(client_id);
-            ShellWrite::of(
-                inner
-                    .catalog
-                    .write(&url, move |tx| shell_v1::set_pins(tx, &request, &asker))
-                    .await,
-            )
+            let result = inner
+                .catalog
+                .write(&url, move |tx| match &request {
+                    ShellRequest::Propose(proposal) => shell_v1::propose(tx, proposal, &asker),
+                    ShellRequest::SetPins(pins) => shell_v1::set_pins(tx, pins, &asker),
+                })
+                .await;
+            ShellWrite::of(result)
         })
         .await?
     }

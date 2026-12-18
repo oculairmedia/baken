@@ -214,7 +214,8 @@ fn check_proposal(proposal: &Proposal) -> Result<(), Refusal> {
     }
     let mut keys = std::collections::BTreeSet::new();
     for change in changes {
-        if !allowed_key(&change.key) || change.expected_revision < 0 || !keys.insert(&change.key) {
+        let repeated = !keys.insert(&change.key);
+        if repeated || !well_formed(change) {
             return Err(Refusal::InvalidRequest);
         }
         if encoded(change.value.as_ref()).is_some_and(|text| text.len() > MAX_VALUE_BYTES) {
@@ -222,6 +223,11 @@ fn check_proposal(proposal: &Proposal) -> Result<(), Refusal> {
         }
     }
     Ok(())
+}
+
+/// A change of an allowed key, based on a revision that can exist.
+fn well_formed(change: &Change) -> bool {
+    allowed_key(&change.key) && change.expected_revision >= 0
 }
 
 fn encoded(value: Option<&Value>) -> Option<String> {

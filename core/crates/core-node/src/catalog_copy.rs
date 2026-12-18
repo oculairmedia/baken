@@ -37,7 +37,7 @@ mod divergence;
 mod lineage;
 mod shell;
 
-pub use shell::ShellWrite;
+pub use shell::{ShellRequest, ShellWrite};
 
 const MAX_COPY_DELAY: Duration = Duration::from_secs(5);
 
