@@ -1,5 +1,6 @@
 package com.letta.mobile.desktop.runtime
 
+import com.letta.mobile.data.node.core.runtime.CoreNodeRuntimeBindings
 import com.letta.mobile.data.storage.SecureSettingsStore
 import java.io.File
 import java.lang.management.ManagementFactory
@@ -120,8 +121,9 @@ internal object DesktopRuntimeLaunchPreference {
     @Volatile
     var extraPathDirectory: File? = null
 
-    /** Set while the core node is on: its profile files, over [currentContext] in each spawn (runtime-host-v1 RH-12a). */
-    @Volatile var profileEnvironment: () -> Map<String, String> = ::emptyMap
+    /** While the core node is on, [spawnContext] adds the profile files its runtime writes (runtime-host-v1 RH-12a). */
+    @Volatile var coreRuntime: CoreNodeRuntimeBindings? = null
+    fun spawnContext() = currentContext().let { it.copy(environment = it.environment + coreRuntime?.profileLaunchEnvironment().orEmpty()) }
 
     /** The context for the next spawn, from the live preference and this machine. */
     fun currentContext(): DesktopRuntimeLaunchContext {

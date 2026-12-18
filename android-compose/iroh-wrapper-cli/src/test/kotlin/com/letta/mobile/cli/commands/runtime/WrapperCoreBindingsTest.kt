@@ -58,7 +58,7 @@ class WrapperCoreBindingsTest {
             writeText("""{"main": {"handle": "lmstudio/x-main", "model_settings": {"api_key": "sk-SECRET"}}}""")
         }
         val seen = root.resolve("seen.env")
-        val script = "printf '%s\\n%s\\n' \"${'$'}LETTA_MODEL_PROFILES\" \"${'$'}LETTA_MODEL_PROFILE_BINDINGS\" > '${'$'}{seen.path}'"
+        val script = "printf '%s\\n%s\\n' \"${'$'}LETTA_MODEL_PROFILES\" \"${'$'}LETTA_MODEL_PROFILE_BINDINGS\" > '${seen.path}'"
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         var spawnEnvironment: () -> Map<String, String> = ::emptyMap
         val server = ownedLocalAppServerHost(listOf("sh", "-c", script), root.resolve("backend").path, scope, { spawnEnvironment() }) {}
@@ -67,7 +67,8 @@ class WrapperCoreBindingsTest {
         val bindings = WrapperCoreBindings(server, root.resolve("backend"), "letta", null, profiles) { operatorEnvironment }
         spawnEnvironment = bindings::profileLaunchEnvironment
         try {
-            runCatching { server.acquire() }
+            val started = runCatching { server.acquire() }
+            assertTrue(started.isFailure, "the script exits without serving")
             val (catalogPath, bindingsPath) = seen.readLines()
             assertEquals(profiles.resolve("model-profiles.json").absolutePath, catalogPath)
             assertEquals("""{"main":{"handle":"lmstudio/x-main"}}""", File(bindingsPath).readText())

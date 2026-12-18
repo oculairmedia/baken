@@ -106,7 +106,10 @@ class RuntimeProfileFilesTest {
             environment,
         )
         val nodeBindings = bindings.create().localBindings?.invoke()?.modelProfiles
-        val expected = listOf(ModelProfileBinding("profile/fast", "openai/gpt-5.3-codex"), ModelProfileBinding("profile/main", "lmstudio/x-main"))
+        val expected = listOf(
+            ModelProfileBinding("profile/fast", "openai/gpt-5.3-codex"),
+            ModelProfileBinding("profile/main", "lmstudio/x-main"),
+        )
         assertEquals(expected, nodeBindings)
         val readBack = RuntimeModelProfiles.runnable(environment)
         assertEquals(expected.map { it.profile }, readBack)
