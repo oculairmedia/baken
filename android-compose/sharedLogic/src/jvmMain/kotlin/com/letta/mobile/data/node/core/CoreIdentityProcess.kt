@@ -73,14 +73,30 @@ class CoreIdentityProcess internal constructor(
         runtime.bindPlacement(placementGate)
     }
 
+    /**
+     * The cron fence (runtime-host-v1 RH-3b.1), served only once the node is asked to run: building this process
+     * opens no socket and writes nothing. Until the node runs, its gate admits, as an ungoverned backend does.
+     */
+    private val cronFence = lazy {
+        runCatching { runtime.serveCronFence(processScope, ProcessHandle.current().pid()) }
+            .onFailure { System.err.println("[$TAG] cron fence unavailable (${it.javaClass.simpleName})") }
+            .getOrNull()
+    }
+
     /** Resolves the read-only diagnostics port only while the native handle is bound. */
     val diagnostics: Flow<CoreDiagnosticsSource?> = activation.diagnostics
 
     /** Starts after the desktop prewarm without waiting for disk or native code on the UI thread. */
-    fun start() = activation.start()
+    fun start() {
+        cronFence.value
+        activation.start()
+    }
 
-    /** Withdraws the binding and finishes native shutdown before process exit. */
-    suspend fun shutdown() = activation.shutdown()
+    /**
+     * Withdraws the binding and finishes native shutdown before process exit. The cron fence stays announced
+     * until the native node has stopped, so the App Server can never fire an occurrence ungoverned meanwhile.
+     */
+    suspend fun shutdown() = stopThenWithdraw(activation::shutdown) { if (cronFence.isInitialized()) cronFence.value?.close() }
 
     private companion object {
         const val TAG = "BakenCoreIdentity"
@@ -110,6 +126,18 @@ suspend fun CoroutineScope.withCoreIdentity(
         run(core)
     } finally {
         if (core != null) withContext(NonCancellable) { core.shutdown() }
+    }
+}
+
+/**
+ * Stops the native node, then withdraws the cron fence (runtime-host-v1 RH-3b.1), even when stopping fails: the
+ * announcement must outlive the node, or the App Server would fire occurrences ungoverned while it stops.
+ */
+internal suspend fun stopThenWithdraw(stop: suspend () -> Unit, withdraw: () -> Unit) {
+    try {
+        stop()
+    } finally {
+        withdraw()
     }
 }
 

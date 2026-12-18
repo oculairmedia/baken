@@ -73,6 +73,17 @@ class CoreNodeRuntimeFlagTest {
         assertFalse(File(backend(), LOCK_FILE).exists())
     }
 
+    @Test
+    fun theCronFenceIsWithdrawnOnlyAfterTheNativeNodeHasStopped() = runTest {
+        val order = mutableListOf<String>()
+        stopThenWithdraw({ order += "native stopped" }) { order += "fence withdrawn" }
+        assertEquals(listOf("native stopped", "fence withdrawn"), order)
+
+        order.clear()
+        runCatching { stopThenWithdraw({ error("native stop failed") }) { order += "fence withdrawn" } }
+        assertEquals(listOf("fence withdrawn"), order, "a failed stop still withdraws the fence")
+    }
+
     private fun idleSignals() = PlatformSignals(emptyFlow(), emptyFlow())
 
     private fun backend(): File = directory.resolve("backend").toFile()

@@ -3800,6 +3800,410 @@ function memoryBatchedRead(state) {
   state.appliedPatches += 1;
 }
 
+// lcp-cron-placement (runtime-host-v1 RH-3b): letta-code's scheduler fires cron occurrences on its
+// own, so under a core node an occurrence could run on a node that no longer holds its agent, or
+// while the agent moves. The patched createCronFire asks the host's cron fence before it queues an
+// occurrence (`admit`) and before the occurrence starts a turn (`start`), and settles it when its
+// turn ends or it leaves the queue: that settle is the scheduler's acknowledgement the host's
+// quiesce waits for. A refused occurrence is skipped, never caught up (RH-3b.5). With no fence
+// announced in the backend directory no core governs it, and every occurrence is admitted.
+//
+// The fence runs only inside letta.js: like the turn-lock helper it is kept here as source text
+// (one class in one function), injected into the bundle, and evaluated by the tests. It must stay
+// self-contained, and contain no backtick.
+//
+// Settles are retried until the host answers `ok`: an occurrence the host counts in flight and
+// never hears settled would keep a move's quiesce busy. An admit whose answer was lost may have
+// been registered by the host, so it stays skipped here and is settled (compensated) as well.
+export const CRON_FENCE_SOURCE = String.raw`function cronFence(env, builtins) {
+  const fs = builtins("node:fs");
+  const path = builtins("node:path");
+  const net = builtins("node:net");
+  const session = builtins("node:crypto").randomUUID();
+  const ADMIT = Object.freeze({ decision: "admit" });
+  const UNAVAILABLE = Object.freeze({ decision: "skip", reason: "placement_unavailable" });
+  const REASONS = new Set(["not_holder", "moving", "placement_unavailable"]);
+
+  // The host's announcement and the socket to it. null: no core governs this backend.
+  class Host {
+    find() {
+      const dir = env.LETTA_LOCAL_BACKEND_DIR;
+      if (typeof dir !== "string" || !path.isAbsolute(dir)) return null;
+      const value = this.read(path.join(dir, ".baken-cron-fence.json"));
+      if (value === null || value === "unavailable") return value;
+      if (!Number.isInteger(value.pid) || value.pid <= 0) return "unavailable";
+      return this.alive(value.pid) ? this.endpoint(value) : null;
+    }
+
+    // null only for a missing file. Anything that is not a JSON object, JSON null included,
+    // is a broken announcement and fails closed.
+    read(file) {
+      let value;
+      try {
+        value = JSON.parse(fs.readFileSync(file, "utf8"));
+      } catch (error) {
+        return error?.code === "ENOENT" ? null : "unavailable";
+      }
+      return value !== null && typeof value === "object" && !Array.isArray(value) ? value : "unavailable";
+    }
+
+    endpoint(value) {
+      const port = Number.isInteger(value.port) && value.port > 0 && value.port < 65536;
+      const token = typeof value.token === "string" && value.token.length >= 16;
+      return value.v === 1 && port && token ? { port: value.port, token: value.token } : "unavailable";
+    }
+
+    alive(pid) {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch (error) {
+        return error?.code === "EPERM";
+      }
+    }
+
+    // One JSON line out, one in; null for any failure, no answer within 2 s included.
+    send(fence, request) {
+      if (fence === null || fence === "unavailable") return Promise.resolve(null);
+      return new Promise((resolve) => {
+        let buffer = "";
+        const socket = net.createConnection({ host: "127.0.0.1", port: fence.port });
+        const finish = (value) => {
+          socket.destroy();
+          resolve(value);
+        };
+        const line = JSON.stringify({ op: "cron_fence_v1", ...request, token: fence.token, session }) + "\n";
+        socket.setEncoding("utf8");
+        socket.setTimeout(2000, () => finish(null));
+        socket.on("connect", () => socket.write(line));
+        socket.on("data", (chunk) => {
+          buffer += chunk;
+          const end = buffer.indexOf("\n");
+          if (end >= 0 || buffer.length > 4096) finish(end >= 0 ? this.parse(buffer.slice(0, end)) : null);
+        });
+        socket.on("error", () => finish(null));
+        socket.on("end", () => finish(null));
+      });
+    }
+
+    parse(line) {
+      try {
+        return JSON.parse(line);
+      } catch {
+        return null;
+      }
+    }
+  }
+
+  // Occurrences this App Server holds admitted, and settles the host has not acknowledged yet.
+  class CronFence {
+    host = new Host();
+    admitted = new Map();
+    unsettled = new Map();
+    retry = null;
+    flushing = Promise.resolve();
+
+    answerOf(reply) {
+      if (reply?.decision === "admit") return ADMIT;
+      return reply?.decision === "skip" && REASONS.has(reply.reason) ? { decision: "skip", reason: reply.reason } : UNAVAILABLE;
+    }
+
+    async ask(action, agentId, ids) {
+      const agent = agentId ?? this.admitted.get(ids[0]);
+      const fence = this.host.find();
+      if (fence === null) return ADMIT;
+      const prior = ids.filter((id) => this.admitted.has(id)).map((id) => [id, this.admitted.get(id)]);
+      const reply = await this.host.send(fence, { action, agent_id: agent, occurrence_ids: ids });
+      const answer = this.answerOf(reply);
+      ids.forEach((id) => this.admitted.delete(id));
+      if (answer === ADMIT) ids.forEach((id) => this.admitted.set(id, agent));
+      // No answer: the host may hold the occurrence in flight. Record compensation now and flush in the background.
+      if (reply === null) {
+        const compensate = fence === "unavailable" ? prior : ids.map((id) => [id, agent]);
+        if (compensate.length) this.pendEntries(compensate);
+      }
+      return answer;
+    }
+
+    // The occurrences are over here. Each stays pending until the host acknowledges it.
+    async settle(ids) {
+      const known = ids.filter((id) => this.admitted.has(id));
+      for (const id of known) {
+        this.unsettled.set(id, this.admitted.get(id));
+        this.admitted.delete(id);
+      }
+      await this.flush();
+    }
+
+    // Fire-and-forget form for the scheduler's synchronous hooks. A failed send never loses the
+    // occurrence: it stays in unsettled and the retry timer sends it again.
+    release(ids) {
+      this.settle(ids).catch(() => this.scheduleRetry());
+    }
+
+    pendEntries(entries) {
+      for (const [id, agent] of entries) this.unsettled.set(id, agent);
+      this.flush();
+    }
+
+    // Serialized, so a retry and a new settle never send the same occurrence twice at once. A
+    // failed round leaves the queue usable and the occurrences pending.
+    flush() {
+      this.flushing = this.flushing.then(() => this.sendPending()).catch(() => this.scheduleRetry());
+      return this.flushing;
+    }
+
+    async sendPending() {
+      const fence = this.unsettled.size ? this.host.find() : null;
+      if (fence === null) return this.unsettled.clear();
+      for (const [agent, list] of this.byAgent()) {
+        for (const batch of this.batches(list)) {
+          const reply = await this.host.send(fence, { action: "settle", agent_id: agent, occurrence_ids: batch });
+          if (reply?.decision === "ok") batch.forEach((id) => this.unsettled.delete(id));
+        }
+      }
+      this.scheduleRetry();
+    }
+
+    // RH-3b.2: at most 256 ids and 64 KiB per request line. Batches stay well inside both.
+    batches(list) {
+      const out = [{ ids: [], bytes: 0 }];
+      for (const id of list) {
+        const size = Buffer.byteLength(JSON.stringify(id)) + 1;
+        if (!this.fits(out.at(-1), size)) out.push({ ids: [], bytes: 0 });
+        out.at(-1).ids.push(id);
+        out.at(-1).bytes += size;
+      }
+      return out.map((batch) => batch.ids).filter((ids) => ids.length);
+    }
+
+    fits(batch, size) {
+      return batch.ids.length < 256 && batch.bytes + size <= 48 * 1024;
+    }
+
+    byAgent() {
+      const groups = new Map();
+      for (const [id, agent] of this.unsettled) groups.set(agent, [...(groups.get(agent) ?? []), id]);
+      return groups;
+    }
+
+    scheduleRetry() {
+      if (!this.unsettled.size || this.retry) return;
+      this.retry = setTimeout(() => {
+        this.retry = null;
+        this.release([]);
+      }, 1000);
+      this.retry.unref?.();
+    }
+
+    // A started occurrence is over when its turn is. The pump settles a turn it dispatched; this
+    // also settles one consumed into a turn that was already running.
+    watch(ids, live) {
+      const timer = setInterval(() => {
+        if (live()) return;
+        clearInterval(timer);
+        this.release(ids);
+      }, 250);
+      timer.unref?.();
+    }
+  }
+  return new CronFence();
+}
+`;
+
+const CRON_PLACEMENT_MARK = "// lcp-cron-placement";
+
+const CRON_PLACEMENT_HELPER = `
+${CRON_PLACEMENT_MARK}: the host's cron fence (runtime-host-v1 RH-3b).
+globalThis.__lcpCronFence ??= (() => {
+  const getBuiltin = typeof process.getBuiltinModule === "function" ? process.getBuiltinModule : null;
+  if (!getBuiltin) {
+    process.stderr.write("[lcp-cron-placement] WARN: process.getBuiltinModule unavailable; every cron occurrence is skipped\\n");
+    const refuse = { decision: "skip", reason: "placement_unavailable" };
+    return { session: "none", ask: async () => refuse, settle: async () => {}, release: () => {}, watch: () => {} };
+  }
+  return (${CRON_FENCE_SOURCE})(process.env, getBuiltin);
+})();
+`;
+
+// Each site is matched exactly once in the pinned 0.34.98 bundle. A site is written as one hunk:
+// " " keeps an anchor line, "-" removes it and "+" adds a line. The token is the kept and removed
+// lines, the replacement the kept and added ones, so no anchor line is written twice.
+function hunk(text) {
+  const rows = text.replace(/^\n/, "").replace(/\n$/, "").split("\n");
+  const pick = (keep) => rows.filter((row) => keep.includes(row[0])).map((row) => row.slice(1)).join("\n") + "\n";
+  return { token: pick(" -"), replacement: pick(" +") };
+}
+const CRON_PLACEMENT_SITES = [
+  // Ask the fence for every row before it is claimed. A refused row is skipped and recorded; a
+  // refused replay is dropped from the occurrence journal.
+  hunk(`
+ function createCronFire(options) {
+   const { log: log3 } = options;
++  ${CRON_PLACEMENT_MARK}: ask the fence for every row before it is claimed.
++  async function __lcpCronFenced(rows, replay) {
++    const kept = [];
++    try {
++      for (const row of rows) {
++        const answer = options.fence ? await options.fence.ask("admit", row.agentId, [row.id]) : { decision: "admit" };
++        if (answer.decision === "admit") {
++          kept.push(row);
++          continue;
++        }
++        await options.fenceSkipped?.(row, answer.reason);
++        if (replay)
++          await log3?.drop([row.id]);
++      }
++      return kept;
++    } catch (error65) {
++      if (kept.length)
++        options.fence?.release(kept.map((row) => row.id));
++      throw error65;
++    }
++  }
+`),
+  // Fence before queueing; an admitted row the claim did not take is over at once.
+  hunk(`
+-  function submit2(rows, replay = false) {
++  async function submit2(rows, replay = false) {
+     if (!rows.length)
+-      return Promise.resolve(new Set);
++      return new Set;
++    rows = await __lcpCronFenced(rows, replay);
++    if (!rows.length)
++      return new Set;
+     const result3 = new Promise((resolve49, reject2) => pending4.push({ rows, replay, resolve: resolve49, reject: reject2 }));
+     kick();
+-    return result3;
++    return result3.then((ok) => {
++      options.fence?.release(rows.filter((row) => !ok.has(row.id)).map((row) => row.id));
++      return ok;
++    }, (error65) => {
++      options.fence?.release(rows.map((row) => row.id));
++      throw error65;
++    });
+`),
+  // A released, cancelled, dispatched or withdrawn occurrence is over: the scheduler's acknowledgement.
+  hunk(`
+   function release(ids) {
+     for (const id of ids) {
+       if (!settled.has(id))
+         queued2.delete(id);
+     }
++    options.fence?.release(ids);
+`),
+  hunk(`
+     cancel(ids) {
+-      return settle3(ids, () => log3?.drop(ids));
++      return settle3(ids, () => log3?.drop(ids)).finally(() => options.fence?.release(ids));
+`),
+  hunk(`
+     afterDispatch(ids) {
+       const batch = ids.map((id) => [id, queued2.get(id)]);
+       return () => {
++        options.fence?.release(ids);
+`),
+  // Ask again before the turn starts: the agent may have moved since the occurrence was queued.
+  hunk(`
+-    started(ids, turn) {
++    async started(ids, turn) {
++      const agentId = turn?.runtime?.agentId ?? turn?.message?.agentId;
++      const answer = options.fence ? await options.fence.ask("start", agentId, ids) : { decision: "admit" };
++      if (answer.decision !== "admit") {
++        await options.fenceRefusedStart?.(ids, answer.reason);
++        await log3?.drop(ids);
++        release(ids);
++        throw new Error("Cron occurrence skipped: " + answer.reason);
++      }
+-      return settle3(ids, () => {
++      await settle3(ids, () => {
+         if (options.canStart?.(turn) === false)
+           throw new Error("Cron occurrence turn lease changed");
+         return log3?.started(ids, turn);
+       });
++      options.fence?.watch(ids, () => turn.runtime.turnLifecycle.isCurrent(turn.lease));
+     },
+`),
+  // The scheduler's fire options: the fence and how a refusal is recorded.
+  hunk(`
+   const listener = getActiveRuntime();
+   const queueItems = new Map;
+   const fire = createCronFire({
++    fence: globalThis.__lcpCronFence,
++    fenceSkipped: (row, reason) => __lcpCronSkip(row.taskId, row, reason),
++    async fenceRefusedStart(ids, reason) {
++      for (const id of ids) {
++        const at = id.indexOf("@");
++        if (at > 0) {
++          const suffix = id.slice(at + 1);
++          const manual = suffix.startsWith("manual:");
++          await __lcpCronSkip(id.slice(0, at), { id, trigger: manual ? "manual" : "automatic", at: manual ? undefined : suffix }, reason);
++        }
++      }
++    },
+`),
+  hunk(`
+     withdraw(row) {
+       const item = queueItems.get(row.id);
+       item?.queue.withdrawItem(item.id);
+       queueItems.delete(row.id);
++      globalThis.__lcpCronFence?.release([row.id]);
+`),
+  // RH-3b.5: a fenced occurrence is skipped and recorded; an automatic one-shot ends missed.
+  hunk(`
++${CRON_PLACEMENT_MARK}: record a fenced occurrence as skipped (RH-3b.5).
++async function __lcpCronSkip(taskId, row, reason) {
++  try {
++    const task = await getTask(taskId);
++    const scheduledFor = row.at ?? task?.scheduled_for;
++    const oneShot = task && !task.recurring && row.trigger !== "manual" && task.status === "active" && (!row.at || task.scheduled_for === row.at);
++    if (oneShot) await updateTask(taskId, (t2) => {
++      const now2 = new Date().toISOString();
++      t2.status = "missed";
++      t2.missed_at = now2;
++      t2.last_run_at = now2;
++      t2.last_run_outcome = "missed";
++      t2.last_run_reason = reason;
++      t2.last_run_error = null;
++      t2.last_missed_at = t2.scheduled_for;
++      t2.missed_count++;
++    }, (t2) => !t2.recurring && t2.status === "active" && t2.scheduled_for === scheduledFor);
++    await appendCronRunLog(getCronRunLogPath(taskId), {
++      ts: Date.now(),
++      jobId: taskId,
++      action: "finished",
++      status: "skipped",
++      outcome: "skipped",
++      reason,
++      queueItemId: row.id,
++      agentId: row.agentId ?? task?.agent_id,
++      conversationId: row.conversationId ?? task?.conversation_id,
++      scheduledFor: task?.scheduled_for ?? undefined
++    });
++  } catch (error65) {
++    debugWarn("Cron", "Error recording a skipped occurrence of task " + taskId + ":", error65 instanceof Error ? error65.message : error65);
++  }
++}
+ async function handleMissedOneShot(task, now2) {
+`),
+];
+
+function cronPlacement(state) {
+  if (state.patched.includes(CRON_PLACEMENT_MARK)) return;
+  const counts = CRON_PLACEMENT_SITES.map(({ token }) => countOccurrences(state.patched, token));
+  if (counts.some((count) => count !== 1)) {
+    state.skippedPatches += 1;
+    if (state.warn) process.stderr.write(
+      `[letta-code-patch] WARN: lcp-cron-placement anchors matched ${counts.join(",")} (expected 1 each) in ${state.path} — ` +
+      `running without it; scheduled cron turns ignore agent placement\n`,
+    );
+    return;
+  }
+  for (const { token, replacement } of CRON_PLACEMENT_SITES) state.patched = state.patched.replace(token, () => replacement);
+  state.patched = injectHelperAfterShebang(state.patched, CRON_PLACEMENT_HELPER);
+  state.appliedPatches += 1;
+}
+
 // Patch order is significant: each step receives the previous step's output. Each key is the
 // step's patch id, the name its applied units are reported under in the boot summary digest.
 const PATCH_STEPS = {
@@ -3848,6 +4252,7 @@ const PATCH_STEPS = {
   subagentModelSettings,
   subagentNoTools,
   memoryBatchedRead,
+  cronPlacement,
 };
 
 /**

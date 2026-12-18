@@ -9,6 +9,7 @@ import com.letta.mobile.data.node.NodeComposition
 import com.letta.mobile.data.node.core.BakenCoreNative
 import com.letta.mobile.data.node.core.CoreNodeActivation
 import com.letta.mobile.data.node.core.CoreNodeActivationConfig
+import com.letta.mobile.data.node.core.CoreNodeRuntime
 import com.letta.mobile.data.node.core.CoreNodeSpec
 import com.letta.mobile.data.node.core.CorePlacementGate
 import com.letta.mobile.data.node.core.EngineTurnLedger
@@ -42,6 +43,7 @@ class AlwaysOnCore internal constructor(
     private val activation: CoreNodeActivation,
     private val turns: TurnLedgerRegistry,
     private val network: HeadlessCoreNetwork? = null,
+    cron: CronFenceBinding? = null,
 ) {
     /** Bind the owned App Server and its turn registry to the packaged native library. */
     constructor(
@@ -63,9 +65,19 @@ class AlwaysOnCore internal constructor(
     ) : this(scope, bindings, HostLaunch(directory, library, signals, network))
 
     private constructor(scope: CoroutineScope, bindings: CoreNodeRuntimeBindings, launch: HostLaunch) : this(
-        launch.activation(scope, bindings),
+        scope, bindings, launch, bindings.create(),
+    )
+
+    private constructor(
+        scope: CoroutineScope,
+        bindings: CoreNodeRuntimeBindings,
+        launch: HostLaunch,
+        runtime: CoreNodeRuntime,
+    ) : this(
+        launch.activation(scope, runtime),
         requireNotNull(bindings.turns as? TurnLedgerRegistry) { "Host requires a live turn registry" },
         launch.network,
+        CronFenceBinding(runtime, scope),
     )
 
     /** Only an explicitly networked host exposes placement controls to authenticated administrators. */
@@ -85,6 +97,12 @@ class AlwaysOnCore internal constructor(
         val decision = gate.admission(agent)
         if (node != null && node === activation.node.value && node.isRunning) decision else InputAdmission.Unavailable
     }
+
+    /**
+     * The cron fence (runtime-host-v1 RH-3b), announced before the owned App Server starts: until the core runs,
+     * [placement] answers unavailable and every cron occurrence is skipped rather than run ungoverned.
+     */
+    private val cronFence: AutoCloseable? = cron?.serve(placement)
 
     /**
      * Maintain a direct session with an active co-member. A local operator can request a new
@@ -159,6 +177,7 @@ class AlwaysOnCore internal constructor(
         try {
             activation.shutdown()
         } finally {
+            cronFence?.close()
             ledger?.close()
             ledger = null
         }
@@ -169,6 +188,16 @@ class AlwaysOnCore internal constructor(
     }
 }
 
+/** The runtime whose cron fence an owned host serves, and the scope that serves it. */
+internal class CronFenceBinding(private val runtime: CoreNodeRuntime, private val scope: CoroutineScope) {
+    fun serve(placement: AgentPlacementGate): AutoCloseable? {
+        runtime.cronFence.gate = placement
+        return runCatching { runtime.serveCronFence(scope, ProcessHandle.current().pid()) }
+            .onFailure { System.err.println("[BakenAlwaysOnCore] cron fence unavailable (${it.javaClass.simpleName})") }
+            .getOrNull()
+    }
+}
+
 /** Files, signals and optional network settings for one owned host. */
 private class HostLaunch(
     private val directory: File,
@@ -176,7 +205,7 @@ private class HostLaunch(
     private val signals: PlatformSignals,
     val network: HeadlessCoreNetwork?,
 ) {
-    fun activation(scope: CoroutineScope, bindings: CoreNodeRuntimeBindings) =
+    fun activation(scope: CoroutineScope, runtime: CoreNodeRuntime) =
         CoreNodeActivation(
             scope,
             network?.let { FileIrohSecretKeyStore(it.endpointKey.path).forCoreEndpoint(true) }
@@ -184,7 +213,7 @@ private class HostLaunch(
             CoreNodeActivationConfig(
                 directory,
                 BakenCoreNative(
-                    CoreNodeSpec(NodeClass.ALWAYS_ON, "headless", 1u, signals, bindings.create()),
+                    CoreNodeSpec(NodeClass.ALWAYS_ON, "headless", 1u, signals, runtime),
                     bindAddress = network?.bind ?: "127.0.0.1:0",
                     locateLibrary = { library.takeIf(File::isFile) },
                     relays = if (network?.directOnly == true) listOf("none") else emptyList(),

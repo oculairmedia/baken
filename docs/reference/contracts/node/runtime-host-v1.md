@@ -34,16 +34,56 @@ of `RuntimeHost`. Amends node-v1 N-14, N-19 and N-21. Fixture: `runtime-host-v1.
   `retry_after_ms` 2000 only for `moving`. Refused input is not queued and not sent to the App Server.
 - RH-3a Input that belongs to a turn already running (an approval answer, a tool result, a stop) is not new input and is
   always delivered.
-- RH-3b **Deferred until scheduled work follows placement.** The current gate covers local and relayed user inputs.
-  The following server-originated turn check is pending. A turn the App Server started itself for an agent whose gate is not `active` is aborted when first seen and
-  recorded as `refused_server_turn`.
+- RH-3b Scheduled work follows placement through a host-owned **cron fence**. letta-code's own scheduler (the
+  `lcp-cron-placement` runtime patch over `createCronFire`) asks the fence before it queues a cron occurrence and again
+  before that occurrence starts a turn. No occurrence starts a turn off the holder or while its agent moves.
+  - RH-3b.1 The host serves the fence on loopback TCP and announces it in `<backend_dir>/.baken-cron-fence.json`
+    (`{"v": 1, "port", "token", "pid"}`, owner-only, node-local `housekeeping`). The host writes the file when it
+    binds a placement gate and removes it when it stops. With no file, or a file whose `pid` is not a live process,
+    no core governs the backend and every occurrence is admitted, as with RH-3's ungoverned agent. A file that
+    cannot be read or parsed, or that parses to anything but a JSON object (`null` included), or a fence that does
+    not answer within 2 s, answers `placement_unavailable`. The host removes the file only after its core node has
+    stopped.
+  - RH-3b.2 A request is one JSON line: `{"op": "cron_fence_v1", "token", "session", "action", "agent_id",
+    "occurrence_ids"}`. `action` is `admit` (before queueing), `start` (before the turn starts) or `settle` (the
+    occurrence is over: its turn ended, or it was released, cancelled or dropped). `session` names the App Server
+    process; a request from a new session settles every occurrence of the older ones. The answer is one JSON line:
+    `{"decision": "admit"}`, `{"decision": "skip", "reason": "not_holder" | "moving" | "placement_unavailable"}`,
+    `{"decision": "ok"}` for `settle`, or `{"decision": "denied"}` for a malformed request or a wrong token. A
+    request carries 1 to 256 occurrence ids in a line under 64 KiB; the scheduler splits larger settles into batches
+    within both limits. The host answers requests independently (bounded concurrency), so one agent's slow gate
+    read never delays another's answer or a settle.
+  - RH-3b.3 The answer for `admit` and `start` is the RH-3 gate read for the agent at that moment: `admit` for an
+    admitted input; `moving` when the refusal's placement state is `moving`, or for any refusal while the fence is
+    closed for the agent; `not_holder` for any other refusal; `placement_unavailable` when the gate could not answer. An admitted occurrence
+    is in flight on the host from `admit` until `settle`; an occurrence refused at `start` is no longer in flight.
+  - RH-3b.4 `quiesce` closes the fence for the agent before it waits: from then on `admit` and `start` answer
+    `moving`. It is `idle` only once the agent has no occurrence in flight on the fence (a queued or started cron turn
+    counts as busy until the scheduler settles it: that settle is the scheduler's acknowledgement) and RH-5's turns
+    are idle. An occurrence registers as in flight before the fence reads the gate, and a fence closed during that
+    read refuses it (`moving`), so quiesce never misses one. The fence reopens when the host stops the agent, or when
+    a gate read that began after the close admits (the move aborted and the core reopened its gate). An occurrence
+    that is never settled stops counting 30 minutes after its admission (a later `start` keeps that time), so a settle lost for good cannot hold a
+    move's quiesce for longer than that.
+  - RH-3b.4a The scheduler keeps a settle pending until the host answers `ok` and retries it every second. An
+    `admit` or `start` that gets no answer may have been registered by the host: the scheduler treats it as refused
+    (`placement_unavailable`) and settles it too.
+  - RH-3b.5 Missed fires are skipped, never caught up. A refused occurrence is recorded in the task's run log as
+    `{"status": "skipped", "outcome": "skipped", "reason": <the answer's reason>, "queueItemId": <occurrence id>}`;
+    an automatic one-shot ends `missed` with that reason, and a recurring task fires at its next occurrence on
+    whichever node then holds the agent. A replayed claim that is refused is dropped from the occurrence journal.
+  - RH-3b.6 Cron definitions (`crons.json`) are node-local and do not travel with the agent (tracked separately).
+  - RH-3b.7 The patch and the host are a matched set. A runtime with the patch under a host that announces no fence
+    admits every occurrence, exactly as an unpatched runtime does; a host with a fence under an unpatched runtime is
+    never asked. Placement governs cron turns only when both are deployed.
 - RH-4 The gate is read per input; it is never cached across inputs.
 
 ## 3. Turn control
 
 - RH-5 `quiesce(agent, timeout)`: `idle` when the agent has no leased turn and no unsettled server turn (one whose lease
-  was released with neither a server terminal nor a confirmed abort); otherwise re-read every 50 ms until idle or the
-  timeout, then `busy`. The core shuts the gate (`moving`) before it calls quiesce.
+  was released with neither a server terminal nor a confirmed abort) and no cron occurrence in flight on the cron fence
+  (RH-3b.4, which quiesce closes first); otherwise re-read every 50 ms until idle or the timeout, then `busy`. The core
+  shuts the gate (`moving`) before it calls quiesce.
 - RH-6 `abort_turn(agent)`: aborts every in-flight turn of the agent; fails unless each abort is confirmed.
 - RH-7 Checkpoint. letta-code 0.34.x has no checkpoint or flush command: it writes transcripts, records and memory files
   while a turn runs, so once the agent has no turn in flight there is nothing a host could ask it to flush.
@@ -129,3 +169,6 @@ of `RuntimeHost`. Amends node-v1 N-14, N-19 and N-21. Fixture: `runtime-host-v1.
   of `0xaa`. A null refusal admits new input. A null placement means the node has no log for this agent.
 - `continuations` covers commands for an existing turn while the holder moves the agent.
 - `parity` compares known and unknown runtime identities at prepare time.
+- `cron_fence` pairs a fence state (`closed`) and an RH-3 gate decision (`admission`: `admit`, `refused` with the
+  refusal's placement `state`, or `unavailable`) with the fence's answer (RH-3b.3). Read by the Kotlin
+  `CronPlacementFenceTest` and by the Node `patch-loader-cron-placement` test, whose fake fence serves these answers.
