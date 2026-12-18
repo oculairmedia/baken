@@ -149,7 +149,13 @@ pub fn evaluate<'a>(
     };
     let everything = BitSet::full(graph.len());
     let outcome = evaluator.eval_set(&everything);
-    let state = evaluator.build_state(&outcome);
+    let mut state = evaluator.build_state(&outcome);
+    state.genesis_issuer = outcome
+        .valid
+        .iter()
+        .map(|index| graph.ops[index].op())
+        .find(|op| op.kind() == OpKind::Genesis)
+        .map(|op| op.header.issuer);
 
     let mut valid = BTreeSet::new();
     for index in outcome.valid.iter() {
@@ -501,6 +507,7 @@ struct State {
     label: Option<String>,
     policy: Option<(OpId, FailoverPolicy)>,
     genesis_root: Option<CatalogRoot>,
+    genesis_issuer: Option<NodeId>,
     catalog_root: Option<CatalogRoot>,
     all_roots: BTreeSet<CatalogRoot>,
 }
@@ -686,6 +693,7 @@ impl State {
             policy,
             policy_op,
             catalog_root: current,
+            genesis_issuer: self.genesis_issuer,
             superseded_roots: self
                 .all_roots
                 .into_iter()

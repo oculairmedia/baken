@@ -20,6 +20,13 @@ edits the same ordered list, and a change on one device reaches the others at on
 device-local pin store and no migration of pins a device kept before this contract; a host that has
 never stored a list answers an empty one.
 
+## Where the host keeps it
+
+A host whose Rust core node is the constellation's genesis node keeps this document in the catalog shell
+document, whose only writer it is (catalog-v1 §4, §6.5); its other members read the same document from their
+replicas. A host without a core keeps it in its own file. Both backends answer every case of this contract
+identically, and the shared `catalog-v1/shell/v1_wire.json` script runs against both.
+
 ## Transport, discovery and versioning
 
 - Both methods are `admin_rpc` methods with the existing envelope: request

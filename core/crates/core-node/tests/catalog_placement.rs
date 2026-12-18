@@ -432,3 +432,87 @@ async fn branches_recorded_right_after_create_share_the_one_listed_document() {
     assert_eq!(tree[agent.as_str()].len(), 5, "root and the four forks");
     a.node.shutdown().await;
 }
+
+/// The pinned agents `node`'s replica of the shell lists, once the shell has reached it.
+async fn pins_on(node: &TestNode) -> Option<serde_json::Value> {
+    node.node.shell_pins().await.ok()
+}
+
+/// Sets the pins on `node` at `expected`, returning the v1 list or the refusal code.
+async fn set_pins(node: &TestNode, ids: &[&str], expected: i64) -> serde_json::Value {
+    let request = core_catalog::shell_v1::PinsRequest {
+        agent_ids: ids.iter().map(|id| (*id).to_owned()).collect(),
+        expected_revision: expected,
+    };
+    match node
+        .node
+        .write_shell_v1(core_node::ShellRequest::SetPins(request), "endpoint".into())
+        .await
+    {
+        Ok(core_node::ShellWrite::Applied { document, .. }) => document,
+        Ok(core_node::ShellWrite::Refused(code)) => serde_json::json!({ "refusal": code.code() }),
+        Err(NodeError::Refused(_)) => serde_json::json!({ "refusal": "not_the_writer" }),
+        Err(other) => panic!("set pins: {other}"),
+    }
+}
+
+/// Polls until both nodes list the same pins and that list satisfies `done`.
+async fn converged_pins(
+    a: &TestNode,
+    b: &TestNode,
+    done: impl Fn(&serde_json::Value) -> bool,
+) -> (Option<serde_json::Value>, Option<serde_json::Value>) {
+    let mut last = (None, None);
+    for _ in 0..600 {
+        last = (pins_on(a).await, pins_on(b).await);
+        if last.0.as_ref().is_some_and(&done) && last.0 == last.1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    last
+}
+
+/// catalog-v1 §4, §6.5: only the genesis node writes the shell, so pin edits made while the two
+/// nodes are apart happen on the writer alone; the other member is refused, and once they meet
+/// again both hold the writer's list at the writer's revision.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn pins_edited_apart_on_the_writer_reach_the_other_member_identical() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let a = start(1, dir.path(), &network).await;
+    let b = start(2, dir.path(), &network).await;
+    a.node.connect(NodeAddr::new(id(2))).await.expect("connect");
+    b.node.connect(NodeAddr::new(id(1))).await.expect("connect");
+    a.node.create_shell().await.expect("shell");
+    let first = set_pins(&a, &["agent-a", "agent-b"], 0).await;
+    converged_pins(&a, &b, |pins| pins == &first).await;
+
+    network.partition(VerifiedPeer::Node(id(1)), VerifiedPeer::Node(id(2)));
+    let offline = [
+        set_pins(&a, &["agent-b", "agent-c"], 1).await,
+        set_pins(&a, &["agent-c", "agent-b", "agent-a"], 2).await,
+        set_pins(&b, &["agent-x"], 1).await,
+        set_pins(&a, &["agent-z"], 1).await,
+    ];
+    network.heal_all();
+    let (on_a, on_b) = converged_pins(&a, &b, |pins| pins["revision"] == 3).await;
+
+    let list =
+        |ids: &[&str], revision: i64| serde_json::json!({ "revision": revision, "agent_ids": ids });
+    assert_eq!(
+        (offline.to_vec(), on_a.clone(), on_b),
+        (
+            vec![
+                list(&["agent-b", "agent-c"], 2),
+                list(&["agent-c", "agent-b", "agent-a"], 3),
+                serde_json::json!({ "refusal": "not_the_writer" }),
+                serde_json::json!({ "refusal": "revision_conflict" }),
+            ],
+            Some(list(&["agent-c", "agent-b", "agent-a"], 3)),
+            Some(list(&["agent-c", "agent-b", "agent-a"], 3)),
+        )
+    );
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}

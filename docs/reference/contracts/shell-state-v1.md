@@ -25,6 +25,13 @@ keys under `appearance.`); every other area still keeps its client copy until it
 ever a secret. The same store is the
 storage layer later work (a host turn journal, export and import between hosts) builds on.
 
+## Where the host keeps it
+
+A host whose Rust core node is the constellation's genesis node keeps this document in the catalog shell
+document, whose only writer it is (catalog-v1 §4, §6.5); its other members read the same document from their
+replicas. A host without a core keeps it in its own file. Both backends answer every case of this contract
+identically, and the shared `catalog-v1/shell/v1_wire.json` script runs against both.
+
 ## Transport, discovery and versioning
 
 - Both methods are `admin_rpc` methods with the existing envelope: request

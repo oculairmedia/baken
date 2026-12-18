@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh.pins
 
+import com.letta.mobile.data.node.core.shell.CoreCatalogShell
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
 import com.letta.mobile.data.controller.node.iroh.AgentScopeGuard
@@ -28,9 +29,15 @@ import kotlinx.serialization.json.longOrNull
  */
 object AgentPinsRoutes {
     /** The routes for a host keeping its list in `pinned-agents.json` in [stateDirectory], pushing through [publisher]. */
-    fun forHost(stateDirectory: Path, publisher: AgentPinsPublisher): AdminRpcRoutes {
+    fun forHost(
+        stateDirectory: Path,
+        publisher: AgentPinsPublisher,
+        /** The catalog shell when this host's core is its only writer, resolved per request; null keeps the file. */
+        catalog: suspend () -> CoreCatalogShell? = { null },
+    ): AdminRpcRoutes {
         val file = stateDirectory.resolve(STATE_FILE)
-        return AgentPinsRouteSet(AgentPinsStore(FileAgentPinsPersistence(file), HostStateFileLocks.forFile(file)), publisher)
+        val files = AgentPinsStore(FileAgentPinsPersistence(file), HostStateFileLocks.forFile(file))
+        return AgentPinsRouteSet(SelectedAgentPinsBackend(files, catalog), publisher)
     }
 
     /**
@@ -51,7 +58,7 @@ object AgentPinsRoutes {
  * method, the outcome, the revision and a count: never an agent name.
  */
 internal class AgentPinsRouteSet(
-    private val store: AgentPinsStore,
+    private val store: AgentPinsBackend,
     private val publisher: AgentPinsPublisher,
 ) : AdminRpcRoutes {
     override fun register(router: AdminRpcRouter) {

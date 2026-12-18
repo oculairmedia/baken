@@ -346,6 +346,10 @@ public class com/letta/mobile/core/ffi/CoreNode : com/letta/mobile/core/ffi/Core
 	public fun catalogDocuments (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun catalogRecordBranch (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun catalogSessionTreeJson (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun catalogShellPinsJson (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun catalogShellPropose (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun catalogShellSetPins (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun catalogShellStateJson (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun catalogViewJson (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun catalogWriteShell (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun checkpoint (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -391,6 +395,10 @@ public abstract interface class com/letta/mobile/core/ffi/CoreNodeInterface {
 	public abstract fun catalogDocuments (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun catalogRecordBranch (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun catalogSessionTreeJson (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun catalogShellPinsJson (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun catalogShellPropose (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun catalogShellSetPins (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun catalogShellStateJson (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun catalogViewJson (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun catalogWriteShell (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun checkpoint (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -24955,7 +24963,8 @@ public final class com/letta/mobile/data/controller/node/iroh/pins/AgentPinsPubl
 
 public final class com/letta/mobile/data/controller/node/iroh/pins/AgentPinsRoutes {
 	public static final field INSTANCE Lcom/letta/mobile/data/controller/node/iroh/pins/AgentPinsRoutes;
-	public final fun forHost (Ljava/nio/file/Path;Lcom/letta/mobile/data/controller/node/iroh/pins/AgentPinsPublisher;)Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
+	public final fun forHost (Ljava/nio/file/Path;Lcom/letta/mobile/data/controller/node/iroh/pins/AgentPinsPublisher;Lkotlin/jvm/functions/Function1;)Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
+	public static synthetic fun forHost$default (Lcom/letta/mobile/data/controller/node/iroh/pins/AgentPinsRoutes;Ljava/nio/file/Path;Lcom/letta/mobile/data/controller/node/iroh/pins/AgentPinsPublisher;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
 	public final fun forOnDeviceHost (Ljava/nio/file/Path;Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
 }
 
@@ -25388,7 +25397,8 @@ public final class com/letta/mobile/data/controller/node/iroh/shellstate/ShellSt
 
 public final class com/letta/mobile/data/controller/node/iroh/shellstate/ShellStateRoutes {
 	public static final field INSTANCE Lcom/letta/mobile/data/controller/node/iroh/shellstate/ShellStateRoutes;
-	public final fun forHost (Ljava/nio/file/Path;Lcom/letta/mobile/data/controller/node/iroh/shellstate/ShellStatePublisher;)Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
+	public final fun forHost (Ljava/nio/file/Path;Lcom/letta/mobile/data/controller/node/iroh/shellstate/ShellStatePublisher;Lkotlin/jvm/functions/Function1;)Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
+	public static synthetic fun forHost$default (Lcom/letta/mobile/data/controller/node/iroh/shellstate/ShellStateRoutes;Ljava/nio/file/Path;Lcom/letta/mobile/data/controller/node/iroh/shellstate/ShellStatePublisher;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
 	public final fun forOnDeviceHost (Ljava/nio/file/Path;Lkotlinx/coroutines/CoroutineScope;)Lcom/letta/mobile/data/controller/node/iroh/AdminRpcRoutes;
 }
 
@@ -42829,6 +42839,7 @@ public abstract interface class com/letta/mobile/data/node/core/CoreNodeHandle :
 	public abstract fun catalogViewJson (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun connect (Lcom/letta/mobile/core/ffi/PeerAddress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun coreBinding-s8TOfBE (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getCatalogShell ()Lcom/letta/mobile/data/node/core/shell/CoreCatalogShell;
 	public abstract fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun isRunning ()Z
 	public abstract fun nodeEvents ()Lkotlinx/coroutines/flow/Flow;
@@ -43097,6 +43108,7 @@ public final class com/letta/mobile/data/node/core/UniffiCoreNode : com/letta/mo
 	public fun coreBinding-s8TOfBE (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun createAgent-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun failoverSetting-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun getCatalogShell ()Lcom/letta/mobile/data/node/core/shell/CoreCatalogShell;
 	public fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun isRunning ()Z
 	public fun membership (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -43163,6 +43175,27 @@ public final class com/letta/mobile/data/node/core/runtime/RuntimeModelProfiles 
 	public static final field INSTANCE Lcom/letta/mobile/data/node/core/runtime/RuntimeModelProfiles;
 	public final fun runnable (Ljava/util/Map;Lkotlin/jvm/functions/Function1;)Ljava/util/List;
 	public static synthetic fun runnable$default (Lcom/letta/mobile/data/node/core/runtime/RuntimeModelProfiles;Ljava/util/Map;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ljava/util/List;
+}
+
+public abstract interface class com/letta/mobile/data/node/core/shell/CoreCatalogShell {
+	public abstract fun create (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun pinsJson (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun propose (Lcom/letta/mobile/data/node/core/shell/CoreShellWrite;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun setPins (Lcom/letta/mobile/data/node/core/shell/CoreShellWrite;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun stateJson (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/letta/mobile/data/node/core/shell/CoreShellWrite {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/node/core/shell/CoreShellWrite;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/core/shell/CoreShellWrite;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/node/core/shell/CoreShellWrite;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAsker ()Ljava/lang/String;
+	public final fun getParamsJson ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/node/diagnostics/CoreDiagnostics {
