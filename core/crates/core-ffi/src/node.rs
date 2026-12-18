@@ -22,13 +22,13 @@ use crate::error::CoreError;
 use crate::hooks::{HostAdapter, PlatformEvents, PlatformHooks, RuntimeHost};
 use crate::ops::{SignedMembershipOp, decode_envelopes};
 use crate::records::{
-    CatalogDocument, CoreBinding, FailoverSetting, FeedAppendRequest, LogPosition, MembershipView,
-    NodeEvent, NodeInfo, NodeOptions, PeerAddress, PeerPresence, PlacementStatus, TakeoverOutcome,
-    parse_hex32, parse_node_id, presence_view,
+    CatalogDocument, CatalogHolding, CoreBinding, FailoverSetting, FeedAppendRequest, LogPosition,
+    MembershipView, NodeEvent, NodeInfo, NodeOptions, PeerAddress, PeerPresence, PlacementStatus,
+    TakeoverOutcome, held_view, parse_hex32, parse_node_id, presence_view,
 };
 use crate::stream::{
-    CatalogEvent, CatalogEventListener, MembershipListener, NodeEventListener, PresenceListener,
-    TaskHandle, forward, forward_watch,
+    CatalogEvent, CatalogEventListener, HeldAgentsListener, MembershipListener, NodeEventListener,
+    PresenceListener, TaskHandle, forward, forward_watch,
 };
 use crate::transport::{LateCarrier, Transport};
 
@@ -545,6 +545,50 @@ impl CoreNode {
                 move |peers| listener.on_presence(peers),
             ),
         ))
+    }
+
+    /// Every agent the catalog directory lists and the member that holds it, read from this node's
+    /// replica (held-agents-v1); empty while the constellation document has not arrived.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`].
+    pub async fn held_agents(&self) -> Result<Vec<CatalogHolding>, CoreError> {
+        let running = self.current()?;
+        let view = running.node.held_agents().await?;
+        Ok(held_view(&view))
+    }
+
+    /// Streams the held-agents view: the current one once the core has read it, then the latest
+    /// view after a listed catalog document, the membership or the presence view changes; changes
+    /// between two deliveries are coalesced (held-agents-v1 HA-7). Runs until the handle is
+    /// cancelled or the node stops.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`].
+    pub fn subscribe_held_agents(
+        &self,
+        listener: Arc<dyn HeldAgentsListener>,
+    ) -> Result<Arc<TaskHandle>, CoreError> {
+        let running = self.current()?;
+        let mut receiver = running.node.subscribe_held_agents();
+        Ok(TaskHandle::spawn(&running.runtime, async move {
+            // The first read is the core's, not an empty placeholder.
+            if receiver.wait_for(Option::is_some).await.is_err() {
+                return;
+            }
+            forward_watch(
+                receiver,
+                |view| {
+                    view.as_deref()
+                        .map(|view| held_view(view))
+                        .unwrap_or_default()
+                },
+                move |holdings| listener.on_held_agents(holdings),
+            )
+            .await;
+        }))
     }
 
     /// Streams catalog events until the handle is cancelled or the node stops.

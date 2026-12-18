@@ -7,7 +7,7 @@ use tokio::runtime::Handle;
 use tokio::sync::{broadcast, watch};
 use tokio::task::AbortHandle;
 
-use crate::records::{MembershipView, NodeEvent, PeerPresence};
+use crate::records::{CatalogHolding, MembershipView, NodeEvent, PeerPresence};
 
 /// A running stream (or other long task). `cancel()` ends it; so does dropping the handle (Kotlin
 /// `close()`). Cancelling twice, or after the stream ended, does nothing.
@@ -61,6 +61,14 @@ pub trait MembershipListener: Send + Sync {
 pub trait PresenceListener: Send + Sync {
     /// The view changed (or this is the first delivery).
     fn on_presence(&self, peers: Vec<PeerPresence>);
+}
+
+/// Receives held-agents views (held-agents-v1): the current one at once, then the latest after
+/// changes; changes between two deliveries are coalesced (HA-7).
+#[uniffi::export(foreign)]
+pub trait HeldAgentsListener: Send + Sync {
+    /// The view changed (or this is the first delivery).
+    fn on_held_agents(&self, holdings: Vec<CatalogHolding>);
 }
 
 /// Something the catalog reports.

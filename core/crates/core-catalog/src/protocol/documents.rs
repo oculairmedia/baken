@@ -6,7 +6,10 @@ use automerge::transaction::{CommitOptions, Transaction};
 use automerge::{ActorId, AutoCommit, Automerge};
 use core_proto::crypto::blake3_hash;
 use core_store::{CatalogDoc, DocId, DocState, Store, StoreError};
+use futures::StreamExt as _;
+use futures::future::BoxFuture;
 use samod::storage::{Storage, StorageKey};
+use tokio::sync::Notify;
 
 use super::CatalogNode;
 use crate::canonical::canonical_view;
@@ -226,6 +229,35 @@ impl<S: Store + 'static> CatalogNode<S> {
             .ok_or_else(|| CatalogError::UnknownDocument(url.to_string()))?;
         let root = self.canonical(url).await?;
         Ok(view(class, &root, ctx))
+    }
+
+    /// A future that calls `wake` at every change of a document this node holds (a local write or a
+    /// merged peer change) and ends when the repository stops; None while the document is not here.
+    /// The listener is registered before this returns, so no change made after the call is missed.
+    /// Dropping the future drops the listener.
+    ///
+    /// # Errors
+    ///
+    /// [`CatalogError::Stopped`].
+    pub async fn forward_changes(
+        &self,
+        url: &DocUrl,
+        wake: Arc<Notify>,
+    ) -> Result<Option<BoxFuture<'static, ()>>, CatalogError> {
+        let Some(handle) = self.find(url).await? else {
+            return Ok(None);
+        };
+        let mut forward: BoxFuture<'static, ()> = Box::pin(async move {
+            let mut changes = std::pin::pin!(handle.changes());
+            while changes.next().await.is_some() {
+                wake.notify_one();
+            }
+        });
+        // The first poll registers the listener; it ends at once only when the repository stopped.
+        if futures::poll!(forward.as_mut()).is_ready() {
+            return Err(CatalogError::Stopped);
+        }
+        Ok(Some(forward))
     }
 
     /// The heads of a document this node holds, hex.

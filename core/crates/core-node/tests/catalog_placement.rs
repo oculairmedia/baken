@@ -516,3 +516,71 @@ async fn pins_edited_apart_on_the_writer_reach_the_other_member_identical() {
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
+
+/// Waits on `node`'s held-agents stream (no polling) until `agent`'s holder is `holder`.
+async fn held_by(
+    what: &str,
+    views: &mut tokio::sync::watch::Receiver<Option<Arc<core_node::HeldView>>>,
+    agent: &AgentId,
+    holder: NodeId,
+) {
+    let shows = |view: &Option<Arc<core_node::HeldView>>| {
+        view.as_deref().is_some_and(|view| {
+            view.iter()
+                .any(|row| &row.agent_id == agent && row.holder == Some(holder))
+        })
+    };
+    tokio::time::timeout(Duration::from_secs(30), views.wait_for(shows))
+        .await
+        .unwrap_or_else(|_| panic!("timed out waiting for {what}"))
+        .expect("the node stopped");
+}
+
+/// held-agents-v1 HA-6, HA-7: each node's held-agents stream names the creator as the holder once
+/// the copy reaches it, and the new holder after a move, without a read being asked for.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_held_agents_stream_follows_a_create_and_a_move_on_both_nodes() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let a = start(1, dir.path(), &network).await;
+    let b = start(2, dir.path(), &network).await;
+    a.node.connect(NodeAddr::new(id(2))).await.expect("connect");
+    b.node.connect(NodeAddr::new(id(1))).await.expect("connect");
+    let mut on_a = a.node.subscribe_held_agents();
+    let mut on_b = b.node.subscribe_held_agents();
+
+    let agent = AgentId::new("agent-held");
+    create_held(&a, &agent).await;
+    held_by("A's agent on A", &mut on_a, &agent, id(1)).await;
+    held_by("A's agent on B", &mut on_b, &agent, id(1)).await;
+
+    let tip = |node: &TestNode| node.node.placement(&agent).ok().flatten().map(|r| r.tip);
+    for _ in 0..300 {
+        if tip(&b).is_some() && tip(&b) == tip(&a) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    a.node
+        .agent(&agent)
+        .move_to(
+            id(2),
+            MoveOptions {
+                quiesce_timeout_ms: 10_000,
+                stop_turn: false,
+            },
+        )
+        .await
+        .expect("move");
+    held_by("the move on B", &mut on_b, &agent, id(2)).await;
+    held_by("the move on A", &mut on_a, &agent, id(2)).await;
+    let now = b.node.held_agents().await.expect("held agents");
+    let row = now
+        .iter()
+        .find(|row| row.agent_id == agent)
+        .expect("listed");
+    assert_eq!((row.name.as_str(), row.epoch_n), (agent.as_str(), Some(2)));
+
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
