@@ -201,6 +201,9 @@ class ConversationManagement(
             val deleted = runCatchingCancellable { gateway.deleteConversation(conversation.value) }
                 .onFailure { failure -> if (!host.isClosed) host.showError(failure.message ?: DELETE_FAILED) }
                 .isSuccess
+            if (deleted && gateway.deleteBehavior != ConversationDeleteBehavior.MovesToArchived) {
+                lineage.forget(conversation)
+            }
             host.endDelete(conversation, gateway.deleteBehavior.takeIf { deleted })
         }
     }

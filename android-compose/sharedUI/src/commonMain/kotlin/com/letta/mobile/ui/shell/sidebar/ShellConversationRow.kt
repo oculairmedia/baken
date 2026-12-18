@@ -193,7 +193,7 @@ internal fun ShellConversationRowModel.shellConversationMenu(
         }.orEmpty()
         listOfNotNull(first) + extras
     }.orEmpty()
-    return otherLines + ShellRowMenus.conversation(
+    val base = ShellRowMenus.conversation(
         archived = model.archived,
         deleting = model.deleting,
         deleteBehavior = actions.deleteBehavior,
@@ -210,6 +210,12 @@ internal fun ShellConversationRowModel.shellConversationMenu(
             ),
         ),
     )
+    val menu = if (actions.allowArchive) {
+        base
+    } else {
+        base.filterNot { it.label == "Archive chat" || it.label == "Restore chat" }
+    }
+    return otherLines + menu
 }
 
 /** The list's confirmation and fork naming, for whichever conversation asked. */

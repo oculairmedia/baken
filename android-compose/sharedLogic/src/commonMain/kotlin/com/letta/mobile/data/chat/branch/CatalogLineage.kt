@@ -91,11 +91,26 @@ class CatalogLineage(private val link: () -> CatalogLineageLink?) {
         if (tree?.available == true) replace(agent, tree.branches)
     }
 
+    /** Drops cached edges for [conversation] after permanent deletion so it is not re-synthesized. */
+    internal fun forget(conversation: ConversationId) {
+        val id = conversation.value
+        trees.update { current ->
+            current.mapValues { (_, edges) ->
+                edges.filterNot { (it.divergence?.branchConversationId ?: it.conversationId) == id }
+            }
+        }
+        rebuildParents()
+    }
+
     private fun remember(agent: AgentId, edge: LineageEdge) =
         replace(agent, trees.value[agent].orEmpty().filterNot { it.conversationId == edge.conversationId } + edge)
 
     private fun replace(agent: AgentId, edges: List<LineageEdge>) {
         trees.update { it + (agent to edges) }
+        rebuildParents()
+    }
+
+    private fun rebuildParents() {
         // A divergence's stranded line lives in its branch conversation, so that is the one with the parent.
         _parents.value = trees.value.values.flatten().associate { edge ->
             (edge.divergence?.branchConversationId ?: edge.conversationId) to

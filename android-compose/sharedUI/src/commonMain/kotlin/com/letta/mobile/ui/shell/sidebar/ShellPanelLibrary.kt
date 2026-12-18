@@ -285,6 +285,7 @@ internal fun conversationRowActions(conversation: ShellConversationRowModel, act
             ?.let { rename -> { title -> rename(conversation.id, title) } },
         marks = actions.conversationMarks,
         onFork = actions.onForkConversation?.let { fork -> { name -> fork(conversation.id, name) } },
+        allowArchive = conversation.divergence?.synthetic != true,
         onOpenOtherLine = conversation.divergence?.let { line -> { actions.onConversationSelected(line.otherId) } },
         onOpenConversation = actions.onConversationSelected,
     )
