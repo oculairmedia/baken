@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -40,10 +41,14 @@ class ExecutionPicker(
     private val scope: CoroutineScope,
 ) {
     private val failure = MutableStateFlow<ExecutionBlock?>(null)
+    private val refusals = MutableStateFlow(MoveRefusals())
+    private val latest = MutableStateFlow<ExecutionPickerInput?>(null)
 
     /** The picker as it is now. */
-    val state: StateFlow<ExecutionPickerState> = combine(input, failure) { read, failed -> read.toState(failed) }
-        .stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), loading())
+    val state: StateFlow<ExecutionPickerState> = combine(input, failure, refusals) { read, failed, refused ->
+        latest.value = read
+        read.toState(failed, refused)
+    }.stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), loading())
 
     /** Asks the host for where the agent lives again; the way out of an unknown placement. */
     fun retryPlacement() = actions.refresh(agent)
@@ -56,6 +61,8 @@ class ExecutionPicker(
         val offered = state.value.target(node)?.action(action)?.enabled == true
         if (!offered) return
         failure.value = null
+        refusals.update { it.cleared() }
+        val scopeAtChoice = latest.value?.moveTargets?.scope(node)
         scope.launch {
             val outcome = when (action) {
                 ExecutionAction.RUN_NEXT_TURN -> actions.runNextTurn(agent, node)
@@ -63,9 +70,16 @@ class ExecutionPicker(
             }
             outcome.exceptionOrNull()?.let { cause ->
                 if (cause is CancellationException) throw cause
-                failure.value = if (action == ExecutionAction.MOVE_NOW) ExecutionBlock.MOVE_FAILED else ExecutionBlock.RUN_FAILED
+                failed(node, action, cause, scopeAtChoice)
             }
         }
+    }
+
+    /** A refused move keeps its code (and blocks its row while [scope] holds); any other failure is generic. */
+    private fun failed(node: CoreNodeId, action: ExecutionAction, cause: Throwable, scope: MoveScope?) {
+        val refused = (cause as? MoveRefusedException)?.takeIf { action == ExecutionAction.MOVE_NOW }
+        if (refused != null) refusals.update { it.with(node, scope, refused.code) }
+        failure.value = if (action == ExecutionAction.MOVE_NOW) ExecutionBlock.MOVE_FAILED else ExecutionBlock.RUN_FAILED
     }
 
     private fun loading() = ExecutionPickerInput(agent, roster = null, placement = null).toState()

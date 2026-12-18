@@ -36,18 +36,21 @@ class ExecutionPickerStateTest {
         ConstellationMember(rotated, "retired key", MemberState.ROTATED, emptySet()),
     )
     private val roster = ConstellationRoster("c0ffee", phone, everyone)
-    private val live = ExecutionProbe(reachable = true, moveSupported = true)
 
     private fun held(by: CoreNodeId, state: String = "active") =
         AgentPlacement(agent, by.hex, epochN = 3, epochClaimant = by.hex, state = state, retryAfterMs = null)
 
+    /** The holder (phone) sees [online] online; every other eligible member is a target it is not in contact with. */
+    private fun targets(online: Set<CoreNodeId> = setOf(laptop, server), heads: Set<String> = setOf("h1"), epoch: Long = 3) =
+        MoveTargets(epoch, phone.hex, heads, listOf(laptop, server).associateWith { it in online })
+
     private fun input(
         placement: AgentPlacement? = held(phone),
-        probes: Map<CoreNodeId, ExecutionProbe> = mapOf(laptop to live, server to live),
+        moveTargets: MoveTargets? = targets(),
         canMove: Boolean = true,
         canRunNextTurn: Boolean = false,
         members: List<ConstellationMember> = everyone,
-    ) = ExecutionPickerInput(agent, roster.copy(members = members), placement, probes, canMove, canRunNextTurn)
+    ) = ExecutionPickerInput(agent, roster.copy(members = members), placement, moveTargets, canMove, canRunNextTurn)
 
     private fun ExecutionPickerState.of(node: CoreNodeId) = checkNotNull(target(node)) { "$node is not listed" }
 
@@ -55,22 +58,43 @@ class ExecutionPickerStateTest {
         everyone.map { if (it.id == node) it.copy(presence = presence) else it }
 
     @Test
-    fun aMemberTheCoreIsInContactWithNowIsReachableWithoutAProbeButCannotBeMovedToUnconfirmed() {
-        val state = input(probes = emptyMap(), members = withPresence(server, MemberPresence.Online)).toState()
-        assertNull(state.of(server).unavailable, "presence says the core is in contact with it")
-        val move = state.of(server).action(ExecutionAction.MOVE_NOW)
-        assertEquals(ExecutionBlock.MOVE_UNSUPPORTED, move.blockedBy, "no probe confirmed a takeover")
-        assertEquals(ExecutionBlock.OFFLINE, state.of(laptop).unavailable, "no presence and no probe")
+    fun aMemberTheHolderIsInContactWithIsReachableAndMovableUnconfirmed() {
+        val state = input(moveTargets = targets(online = setOf(server))).toState()
+        assertNull(state.of(server).unavailable, "the holder runs a session with it")
+        assertNull(state.of(server).action(ExecutionAction.MOVE_NOW).blockedBy, "unconfirmed is offered; prepare decides (MT-5)")
+        assertEquals(ExecutionBlock.OFFLINE, state.of(laptop).unavailable, "the holder is not in contact with it")
     }
 
     @Test
-    fun noPresenceIsNotEvidenceOfOfflineAndALastSeenMemberNeedsAProbe() {
-        val unknown = input(members = withPresence(server, MemberPresence.Unknown)).toState()
-        assertNull(unknown.of(server).unavailable, "the probe still confirms it")
+    fun noPresenceIsNotEvidenceOfOfflineButOnlyTheHoldersViewMakesARemoteMemberReachable() {
+        val unknown = input(moveTargets = null, members = withPresence(server, MemberPresence.Unknown)).toState()
+        assertEquals(ExecutionBlock.OFFLINE, unknown.of(server).unavailable, "without the holder's view nothing confirms contact")
         val seen = MemberPresence.LastSeen(Instant.fromEpochMilliseconds(1))
-        val earlier = input(probes = emptyMap(), members = withPresence(server, seen)).toState()
-        assertEquals(ExecutionBlock.OFFLINE, earlier.of(server).unavailable)
-        assertNull(input(members = withPresence(server, seen)).toState().of(server).unavailable, "an authenticated probe session wins")
+        assertNull(input(members = withPresence(server, seen)).toState().of(server).unavailable, "the holder's own presence wins")
+        val local = input(moveTargets = null, members = withPresence(server, MemberPresence.Online)).toState()
+        assertNull(local.of(server).unavailable, "this node is in contact with it")
+        assertEquals(ExecutionBlock.MOVE_UNSUPPORTED, local.of(server).action(ExecutionAction.MOVE_NOW).blockedBy)
+    }
+
+    @Test
+    fun `a refusal blocks one row until heads, epoch or presence change`() {
+        val scope = targets()
+        val refused = MoveRefusals().with(server, scope.scope(server), "runtime_parity")
+        val state = input(moveTargets = scope).toState(refusals = refused)
+        assertEquals(ExecutionBlock.MOVE_REFUSED, state.of(server).action(ExecutionAction.MOVE_NOW).blockedBy)
+        assertNull(state.of(laptop).action(ExecutionAction.MOVE_NOW).blockedBy, "only the refused row")
+        assertEquals("That device runs a different letta-code version", state.refusal)
+        val lifted = listOf(
+            targets(heads = setOf("h2")),
+            targets(epoch = 4),
+            targets(online = setOf(laptop)).let { it.copy(online = it.online + (server to false)) },
+        )
+        for (changed in lifted) {
+            val after = input(moveTargets = changed).toState(refusals = refused)
+            assertNotEquals(ExecutionBlock.MOVE_REFUSED, after.of(server).action(ExecutionAction.MOVE_NOW).blockedBy, "$changed")
+        }
+        val holderSide = MoveRefusals().with(server, scope.scope(server), "busy")
+        assertNull(input(moveTargets = scope).toState(refusals = holderSide).of(server).action(ExecutionAction.MOVE_NOW).blockedBy)
     }
 
     @Test
@@ -114,6 +138,12 @@ class ExecutionPickerStateTest {
     }
 
     @Test
+    fun `a member without store is not a target`() {
+        val runsOnly = everyone.map { if (it.id == server) it.copy(capabilities = setOf("node.execute")) else it }
+        assertNull(input(members = runsOnly).toState().target(server), "P-30: a target must run agents and store their logs")
+    }
+
+    @Test
     fun aRevokedMemberIsListedAsUnavailableWithItsReasonAndOffersNothing() {
         val gone = input().toState().of(old)
         assertEquals(ExecutionBlock.REVOKED, gone.unavailable)
@@ -128,19 +158,18 @@ class ExecutionPickerStateTest {
 
     @Test
     fun aMemberWithNoConfirmedSessionIsUnavailableBecauseItIsOffline() {
-        val state = input(probes = mapOf(laptop to ExecutionProbe(reachable = false, moveSupported = false))).toState()
-        assertEquals(ExecutionBlock.OFFLINE, state.of(laptop).unavailable, "the probe said unreachable")
-        assertEquals(ExecutionBlock.OFFLINE, state.of(server).unavailable, "no probe answer at all")
+        val state = input(moveTargets = targets(online = emptySet())).toState()
+        assertEquals(ExecutionBlock.OFFLINE, state.of(laptop).unavailable)
+        assertEquals(ExecutionBlock.OFFLINE, state.of(server).unavailable)
         assertFalse(state.of(laptop).action(ExecutionAction.MOVE_NOW).enabled)
     }
 
     @Test
-    fun aReachableMemberThatCannotTakeAnAgentOverCannotBeMovedToButIsStillAvailable() {
-        val noTakeover = ExecutionProbe(reachable = true, moveSupported = false)
-        val laptopRow = input(probes = mapOf(laptop to noTakeover, server to live)).toState().of(laptop)
+    fun aReachableMemberTheHolderDoesNotListCannotBeMovedToButIsStillAvailable() {
+        val only = MoveTargets(3, phone.hex, setOf("h1"), mapOf(server to true))
+        val laptopRow = input(moveTargets = only, members = withPresence(laptop, MemberPresence.Online)).toState().of(laptop)
         assertTrue(laptopRow.available)
         assertEquals(ExecutionBlock.MOVE_UNSUPPORTED, laptopRow.action(ExecutionAction.MOVE_NOW).blockedBy)
-        assertEquals(live, ExecutionProbe(true, true))
     }
 
     @Test

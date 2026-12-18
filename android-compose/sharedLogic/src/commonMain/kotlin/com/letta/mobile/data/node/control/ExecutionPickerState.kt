@@ -34,8 +34,11 @@ enum class ExecutionBlock(val text: String) {
     /** No confirmed authenticated session to the device right now. */
     OFFLINE("Not reachable right now"),
 
-    /** The device answered the teleport probe and cannot take an agent over. */
+    /** The holder does not list the device as a move target (node.move.targets MT-3), or this device is not the holder. */
     MOVE_UNSUPPORTED("Can't take over an agent"),
+
+    /** The device refused the last move to it; offered again once the epoch, membership or its presence changes. */
+    MOVE_REFUSED("Refused the last move. Shown again when something changes"),
 
     /** The target already holds the agent. */
     ALREADY_RUNS_HERE("Already runs this agent"),
@@ -58,18 +61,12 @@ enum class ExecutionBlock(val text: String) {
     /** The host bound no way to start a move from this device. */
     MOVE_NOT_BOUND("Moving isn't available from this device"),
 
-    /** A move was started and the host reported a failure before it committed. */
+    /** A move was started and the host reported a failure before it committed, with no refusal code. */
     MOVE_FAILED("Couldn't start the move. Try again"),
 
     /** One turn was sent to the target and the host reported a failure. */
     RUN_FAILED("Couldn't run the turn there. Try again"),
 }
-
-/**
- * What the teleport probe said about one remote member: whether an authenticated session to it is
- * live and whether it can take an agent over.
- */
-data class ExecutionProbe(val reachable: Boolean, val moveSupported: Boolean)
 
 /** One action on one target: whether it is offered now, and the reason when it is not. */
 data class ExecutionActionState(val action: ExecutionAction, val blockedBy: ExecutionBlock?) {
@@ -112,6 +109,8 @@ data class ExecutionTarget(
  * @property failure why the last action did not start, or null.
  * @property placementUnknown true when the core could not answer where the agent lives: no holder is shown and no move
  *   is offered until a read succeeds, which is not the same as the core keeping no placement.
+ * @property refusal the words for why the last move was refused (its P-31 or request code), or null; shown in place of
+ *   [failure]'s generic text when present.
  */
 data class ExecutionPickerState(
     val agent: AgentId,
@@ -120,6 +119,7 @@ data class ExecutionPickerState(
     val targets: List<ExecutionTarget>,
     val failure: ExecutionBlock?,
     val placementUnknown: Boolean = false,
+    val refusal: String? = null,
 ) {
     /** The target for [node], or null when it is not listed. */
     fun target(node: CoreNodeId): ExecutionTarget? = targets.firstOrNull { it.node == node }

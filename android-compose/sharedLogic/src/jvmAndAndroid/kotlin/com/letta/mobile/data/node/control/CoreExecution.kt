@@ -1,12 +1,13 @@
 package com.letta.mobile.data.node.control
 
+import com.letta.mobile.core.ffi.CoreException
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.node.core.CoreNodeActivation
 import com.letta.mobile.data.node.core.CoreNodeHandle
 import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.core.toAgentPlacement
 import com.letta.mobile.data.node.membership.ConstellationRoster
-import com.letta.mobile.data.node.membership.rosterViews
+import com.letta.mobile.data.node.membership.toRoster
 import com.letta.mobile.data.node.placement.AgentPlacement
 import com.letta.mobile.util.runCatchingCancellable
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +20,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -32,14 +32,10 @@ private const val MOVING = "moving"
 /**
  * The execution pickers of a host over the core node it publishes: each [CoreNodeHandle] (null while the host runs
  * none) becomes an [ExecutionPickerFactory]. [reachesPeers] says whether that node listens beyond loopback, so a move
- * it starts can reach another device (a loopback diagnostic node cannot, and offers no move). [probes] are the
- * teleport probe answers the host holds per member; no host holds any yet, so by default a remote member reads as not
- * reachable and cannot take an agent over, which keeps Move now off for it.
+ * it starts can reach another device (a loopback diagnostic node cannot, and offers no move).
  */
-fun Flow<CoreNodeHandle?>.executionPickerSource(
-    reachesPeers: Boolean,
-    probes: Flow<Map<CoreNodeId, ExecutionProbe>> = flowOf(emptyMap()),
-): ExecutionPickerSource = ExecutionPickerSource(map { handle -> handle?.let { CoreExecution(it, reachesPeers, probes) } })
+fun Flow<CoreNodeHandle?>.executionPickerSource(reachesPeers: Boolean): ExecutionPickerSource =
+    ExecutionPickerSource(map { handle -> handle?.let { CoreExecution(it, reachesPeers) } })
 
 /**
  * The pickers of a core node that is built only when something first reads them, off the caller's thread. A host that
@@ -49,16 +45,16 @@ fun lazyExecutionPickerSource(activation: () -> CoreNodeActivation, reachesPeers
     ExecutionPickerSource(flow { emitAll(activation().node.executionPickerSource(reachesPeers).factories) }.flowOn(Dispatchers.Default))
 
 /**
- * One core node's pickers. The roster is the node's own membership stream. The placement is read when a picker starts
- * to be observed, again after each membership change, once after each move ends and when the person retries a read
- * that failed (the core pushes no placement stream, and nothing here polls). A read that fails is an unknown
- * placement, never "no holder": no move is offered until a read succeeds. Move now is [CoreNodeHandle.moveAgent].
- * Nothing asks any member anything.
+ * One core node's pickers. The roster is the node's own membership stream with its own presence. The placement is read
+ * when a picker starts to be observed, again after each membership or presence change, once after each move ends and
+ * when the person retries a read that failed (the core pushes no placement stream, and nothing here polls). A read that
+ * fails is an unknown placement, never "no holder": no move is offered until a read succeeds. When this node holds the
+ * agent, its move targets are the node.move.targets answer computed from those same views ([MoveTargets.of]); nothing
+ * asks any member anything. Move now is [CoreNodeHandle.moveAgent], and a refusal keeps its code.
  */
 internal class CoreExecution(
     private val node: CoreNodeHandle,
     private val reachesPeers: Boolean,
-    private val probes: Flow<Map<CoreNodeId, ExecutionProbe>>,
 ) : ExecutionPickerFactory, ExecutionPickerActions {
     private val moves = MutableStateFlow<Set<AgentId>>(emptySet())
     private val retries = MutableStateFlow(0)
@@ -80,7 +76,7 @@ internal class CoreExecution(
     override suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit> {
         if (!begin(agent)) return Result.success(Unit)
         try {
-            return runCatchingCancellable { node.moveAgent(agent, target) }.map { }
+            return runCatchingCancellable { node.moveAgent(agent, target) }.map { }.recoverRefusal()
         } finally {
             // The picker keeps reading "moving" until it holds what the core says now, so it never offers the old holder's
             // move again. A failed read is kept as such: the placement stays unknown until a read succeeds.
@@ -101,14 +97,15 @@ internal class CoreExecution(
     }
 
     private fun input(agent: AgentId): Flow<ExecutionPickerInput> =
-        combine(rosterAndPlacement(agent), afterMove, probes, moves) { (roster, streamed), settled, known, running ->
-            val read = settled[agent] ?: streamed
-            val placement = read.getOrNull()
+        combine(rosterAndPlacement(agent), afterMove, moves) { read, settled, running ->
+            val placementRead = settled[agent] ?: read.placement
+            val placement = placementRead.getOrNull()
             val shown = placement?.takeIf { agent in running }?.copy(state = MOVING) ?: placement
-            val unknown = read.isFailure
+            val unknown = placementRead.isFailure
+            val canMove = !unknown && canMove(read.roster, placement)
             ExecutionPickerInput(
-                agent, roster, shown, known,
-                canMove = !unknown && canMove(roster, placement), placementUnknown = unknown,
+                agent, read.roster, shown, MoveTargets.of(read.roster, read.heads, placement).takeIf { canMove },
+                canMove = canMove, placementUnknown = unknown,
             )
         }
 
@@ -117,15 +114,33 @@ internal class CoreExecution(
         reachesPeers && node.isRunning && placement?.state == ACTIVE && placement.holderNodeId == roster.self.hex
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun rosterAndPlacement(agent: AgentId): Flow<Pair<ConstellationRoster, Result<AgentPlacement?>>> =
+    private fun rosterAndPlacement(agent: AgentId): Flow<HeldView> =
         // A stopped node ends its stream and leaves the picker as it was; the host then publishes null and the shell drops it.
-        combine(node.rosterViews().catch { }, retries) { roster, _ -> roster }.mapLatest { roster ->
+        combine(views().catch { }, retries) { view, _ -> view }.mapLatest { (roster, heads) ->
             val read = readPlacement(agent)
             afterMove.update { it - agent }
-            roster to read
+            HeldView(roster, heads, read)
         }
+
+    /** The roster with this node's own presence, and the membership heads it was read under. */
+    private fun views(): Flow<Pair<ConstellationRoster, List<String>>> = flow {
+        val self = CoreNodeId(node.address().nodeId)
+        emitAll(combine(node.membershipViews(), node.presenceViews()) { view, peers -> view.toRoster(self, peers) to view.heads })
+    }
 
     /** The core's placement of [agent]: null when the core keeps none; a failure when it could not answer. */
     private suspend fun readPlacement(agent: AgentId): Result<AgentPlacement?> =
         runCatchingCancellable { node.placement(agent)?.toAgentPlacement() }
+}
+
+/** One read of this node: its roster (with its own presence), the membership heads and the agent's placement. */
+private class HeldView(val roster: ConstellationRoster, val heads: List<String>, val placement: Result<AgentPlacement?>)
+
+/** A move the core refused keeps its stable code: the target's P-31 code, or the holder's request refusal. */
+private fun Result<Unit>.recoverRefusal(): Result<Unit> = recoverCatching { cause ->
+    throw when (cause) {
+        is CoreException.MoveAborted -> cause.refusal?.let(::MoveRefusedException) ?: cause
+        is CoreException.Refused -> MoveRefusedException(cause.reason)
+        else -> cause
+    }
 }

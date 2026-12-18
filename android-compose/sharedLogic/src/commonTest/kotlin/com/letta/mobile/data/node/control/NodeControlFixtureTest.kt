@@ -14,7 +14,7 @@ class NodeControlFixtureTest {
     @Test
     fun everyControlMessageRoundTrips() {
         val fixtures = Json.parseToJsonElement(nodeControlContractText).jsonObject
-        val methods = setOf("node.agent.move", "node.agent.adopt", "node.agent.takeover", "node.placement.get")
+        val methods = setOf("node.agent.move", "node.agent.adopt", "node.agent.takeover", "node.placement.get", "node.move.targets")
         assertEquals(methods, fixtures.keys)
         for ((method, fixture) in fixtures) {
             val cases = fixture.jsonObject
@@ -29,6 +29,7 @@ class NodeControlFixtureTest {
                 "node.agent.adopt" -> roundTrip(response, AdoptResponse.serializer())
                 "node.agent.takeover" -> checkTakeovers(response.jsonArray)
                 "node.placement.get" -> checkPlacements(response.jsonArray)
+                "node.move.targets" -> checkTargets(roundTrip(response, MoveTargetsResponse.serializer()))
             }
         }
     }
@@ -50,6 +51,13 @@ class NodeControlFixtureTest {
         val replies = roundTrip(response, TakeoverResponse.serializer())
         assertTrue(replies.any { it.uncertain.isEmpty() }, "a takeover with nothing left in doubt")
         assertTrue(replies.any { it.uncertain.isNotEmpty() }, "a takeover that lists what may repeat")
+    }
+
+    /** MT-5: `check` is reserved and null in v1; MT-6: every answer names its epoch and heads. */
+    private fun checkTargets(replies: List<MoveTargetsResponse>) {
+        assertTrue(replies.flatMap { it.targets }.all { it.check == null })
+        assertTrue(replies.any { reply -> reply.targets.any { it.online } && reply.targets.any { !it.online } })
+        assertTrue(replies.any { it.targets.isEmpty() })
     }
 
     private fun checkPlacements(response: JsonArray) {

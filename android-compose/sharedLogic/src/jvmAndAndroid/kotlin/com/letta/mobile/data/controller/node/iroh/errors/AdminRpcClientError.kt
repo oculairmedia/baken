@@ -9,11 +9,12 @@ package com.letta.mobile.data.controller.node.iroh.errors
  * not-found answers built from the caller's own request.
  *
  * It extends [IllegalArgumentException] so handlers that rethrow refusals with
- * `catch (e: IllegalArgumentException)` keep passing it through unchanged.
+ * `catch (e: IllegalArgumentException)` keep passing it through unchanged. [refusal] is a move's P-31
+ * code (move-check-v1 NC-4), sent only when present.
  */
 internal class AdminRpcClientError(
     message: String,
     val reason: String? = null,
     val detail: List<String>? = null,
-    cause: Throwable? = null,
-) : IllegalArgumentException(message, cause)
+    val refusal: String? = null,
+) : IllegalArgumentException(message)

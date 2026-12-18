@@ -389,6 +389,7 @@ private fun Json.encodeFailure(requestId: String, message: String, refusal: Admi
             put("success", false)
             put("error", message)
             refusal?.reason?.let { put("reason", it) }
+            refusal?.refusal?.let { put("refusal", it) }
             refusal?.detail?.let { fields -> put("detail", JsonArray(fields.map { JsonPrimitive(it) })) }
         },
     )

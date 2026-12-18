@@ -2,6 +2,7 @@ package com.letta.mobile.data.node.control
 
 import com.letta.mobile.core.ffi.CoreException
 import com.letta.mobile.core.ffi.MemberStatus
+import com.letta.mobile.core.ffi.PeerPresence
 import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
@@ -13,8 +14,10 @@ import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.IdFormats
 import com.letta.mobile.data.node.core.CoreNodeHandle
 import com.letta.mobile.data.node.core.CoreNodeId
+import com.letta.mobile.data.node.core.toAgentPlacement
 import com.letta.mobile.data.node.membership.toRoster
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -52,6 +55,9 @@ internal class NodeControlMethods(
         }
         router.registerScoped(IrohPeerCapabilities.NODE_TELEPORT_TARGETS) { params, context ->
             serve(context) { node -> targets(node, decode<TeleportTargetsRequest>(params), router, context) }
+        }
+        router.registerScoped(IrohPeerCapabilities.NODE_MOVE_TARGETS) { params, context ->
+            serve(context) { node -> moveTargets(node, agent(params), context) }
         }
         router.registerScoped(IrohPeerCapabilities.NODE_AGENT_ADOPT) { params, context ->
             serve(context) { node -> adopt(node, agent(params), context) }
@@ -105,7 +111,7 @@ internal class NodeControlMethods(
             adminError("core_off")
         } catch (failure: CoreException.MoveAborted) {
             context.requireAdmin()
-            throw AdminRpcClientError("move_aborted", failure.reason, failure.detail, failure)
+            throw AdminRpcClientError("move_aborted", failure.reason, failure.detail, failure.refusal)
         }
     }
 
@@ -176,8 +182,8 @@ internal class NodeControlMethods(
         requireCurrent(node, context)
         val epoch = try {
             node.moveAgent(id, CoreNodeId(target))
-        } catch (_: CoreException.Refused) {
-            adminError("not_holder")
+        } catch (refused: CoreException.Refused) {
+            adminError(moveRefusal(refused.reason))
         }
         return MoveResponse(ControlEpoch(epoch, target))
     }
@@ -198,6 +204,29 @@ internal class NodeControlMethods(
             ControlEpoch(outcome.epochN, outcome.epochClaimant),
             outcome.uncertain.map { ControlUncertainAction(it.idempotencyKey, it.toolCallId, it.conversationId) },
         )
+    }
+
+    /**
+     * node.move.targets (MT-1..MT-7): read only this core's placement, membership and presence; ask no member anything.
+     * A changed epoch, holder or heads across the presence read answers `scope_changed`.
+     */
+    private suspend fun moveTargets(node: CoreNodeHandle, agent: AgentId, context: AdminRpcRequestContext): MoveTargetsResponse {
+        val before = node.heldTargets(agent)
+        requireCurrent(node, context)
+        val peers = node.presenceViews().first()
+        val after = node.heldTargets(agent, peers)
+        requireCurrent(node, context)
+        if (before.scope() != after.scope()) adminError("scope_changed")
+        return after.toResponse()
+    }
+
+    private suspend fun CoreNodeHandle.heldTargets(agent: AgentId, peers: List<PeerPresence> = emptyList()): HeldTargets {
+        val self = CoreNodeId(address().nodeId)
+        val status = placement(agent)?.takeIf { it.isActiveFor(agent) && it.isHeldBy(self) } ?: adminError("not_holder")
+        val view = membership()
+        val roster = view.toRoster(self, peers)
+        val targets = MoveTargets.of(roster, view.heads, status.toAgentPlacement()) ?: adminError("not_holder")
+        return HeldTargets(targets, roster)
     }
 
     private inline fun <reified T> decode(params: JsonObject?): T = try {
@@ -239,3 +268,8 @@ private fun AdminRpcRequestContext.unrestrictedAdminEndpoint(): String? {
     if (authorizedAgentIds != null || authorizedConversationIds != null) return null
     return authenticatedEndpointId?.takeIf { it.isNotBlank() }
 }
+
+/** The core's refusal of a move that never began, as node.agent.move names it (move-check-v1 NC-5). */
+private fun moveRefusal(code: String): String = code.takeIf { it in DISTINCT_REFUSALS } ?: "not_holder"
+
+private val DISTINCT_REFUSALS = setOf("busy", "target_ineligible")

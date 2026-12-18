@@ -29,7 +29,7 @@ class ExecutionPickerTest {
         ),
     )
     private val held = AgentPlacement(agent, phone.hex, 1, phone.hex, "active", null)
-    private val live = ExecutionProbe(reachable = true, moveSupported = true)
+    private val targets = MoveTargets(1, phone.hex, setOf("h"), mapOf(server to true))
 
     private class Host(private val moved: Result<Unit> = Result.success(Unit)) : ExecutionPickerActions {
         val turns = mutableListOf<CoreNodeId>()
@@ -53,7 +53,7 @@ class ExecutionPickerTest {
     }
 
     private fun input(canRun: Boolean = false) =
-        ExecutionPickerInput(agent, roster, held, mapOf(server to live), canMove = true, canRunNextTurn = canRun)
+        ExecutionPickerInput(agent, roster, held, targets, canMove = true, canRunNextTurn = canRun)
 
     @Test
     fun theStateIsReadOnlyWhileSomethingObservesItAndFollowsTheHostsFlow() = runTest {
@@ -130,6 +130,28 @@ class ExecutionPickerTest {
         picker.choose(server, ExecutionAction.MOVE_NOW)
         runCurrent()
         assertEquals(2, host.moves.size)
+        assertEquals(null, picker.state.value.refusal, "a failure without a code shows no reason")
+    }
+
+    @Test
+    fun aRefusedMoveShowsItsReasonAndBlocksThatRowUntilTheScopeChanges() = runTest {
+        val host = Host(moved = Result.failure(MoveRefusedException("no_replica")))
+        val flow = MutableStateFlow(input())
+        val picker = ExecutionPicker(agent, flow, host, backgroundScope)
+        picker.state.launchIn(backgroundScope)
+        runCurrent()
+
+        picker.choose(server, ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertEquals("That device has no copy of this agent yet", picker.state.value.refusal)
+        assertEquals(ExecutionBlock.MOVE_REFUSED, picker.state.value.target(server)!!.action(ExecutionAction.MOVE_NOW).blockedBy)
+        picker.choose(server, ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertEquals(1, host.moves.size, "a blocked row sends nothing")
+
+        flow.value = input().copy(moveTargets = targets.copy(heads = setOf("next")))
+        runCurrent()
+        assertTrue(picker.state.value.target(server)!!.action(ExecutionAction.MOVE_NOW).enabled)
     }
 
     private companion object {
