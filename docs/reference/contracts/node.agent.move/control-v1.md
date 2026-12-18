@@ -1,6 +1,6 @@
 # node.agent.move v1
 
-Move `agent_id` to the active member `target_node_id`. Concurrent requests for the same pair join one transfer. Success returns the new `epoch`. An aborted move returns `move_aborted` with `reason` and an ordered `detail` array. Missing ownership or target membership returns `not_holder` or `unknown_target`.
+Move `agent_id` to the active member `target_node_id`. Concurrent requests for the same pair join one transfer. Success returns the new `epoch`. An aborted move returns `move_aborted` with `reason` and an ordered `detail` array; when `reason` is `refused` it also carries `refusal`, the target's P-31 code (move-check-v1 NC-4). Missing ownership or target membership returns `not_holder` or `unknown_target`. A target that is an active member without `node.execute` and `store` returns `target_ineligible`, and a holder already moving the agent to another target returns `busy` (NC-5).
 
 Only an authenticated, paired device with `admin.full` and no agent or conversation restrictions
 can call this method. Both the control channel and the RPC stream check the capability before

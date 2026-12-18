@@ -9,11 +9,20 @@ Each method has its own directory under docs/reference/contracts with `request-v
 |---|---|---|
 | `node.placement.get` | `{agent_id}` | `{placement: {agent_id, holder_node_id: hex or null, epoch: {n, claimant}, state, retry_after_ms?}, gate, node_id}`; `placement: null` when this node has no log for the agent |
 | `node.agent.adopt` | `{agent_id}` | `{node_id, epoch}`: `create_agent` with this node as holder. Refused `already_held` for an existing log except when completing an interrupted local genesis |
-| `node.agent.move` | `{agent_id, target_node_id}` | `{epoch}` once the target opened its epoch. Errors: `move_aborted {reason, detail: [string]}` (reason is placement-v1's abort name; detail carries a refusal's list), `not_holder`, `unknown_target` |
+| `node.agent.move` | `{agent_id, target_node_id}` | `{epoch}` once the target opened its epoch. Errors: `move_aborted {reason, refusal?, detail: [string]}` (reason is placement-v1's abort name; detail carries a refusal's list), `not_holder`, `unknown_target`, `target_ineligible`, `busy` |
+| `node.move.targets` | `{agent_id}` | `{epoch, heads, targets: [{node_id, name, online, check}]}`, served by the holder only; see [node.move.targets v1](../node.move.targets/targets-v1.md) |
 
-- NC-1 All three answer `core_off` when the node runs without the core.
+- NC-1 All of them answer `core_off` when the node runs without the core.
 - NC-2 `node.agent.move` is idempotent per `(agent_id, target_node_id)` while a move is running: a second call joins the first.
 - NC-3 Ids cross as lowercase hex (nodes) and text (agents), as in ffi-v1.
+- NC-4 (additive) When `reason` is `refused`, `move_aborted` also carries `refusal`: the target's P-31 code
+  (`not_eligible`, `bad_epoch`, `store_format`, `runtime_parity`, `missing_profiles`, `h1_violations`,
+  `path_conflicts`, `no_replica`), or `h1_violations` for a refusal in place of `verified` (P-33). It is absent for
+  every other reason. A reader that does not know a code treats it as a refusal without a known cause.
+- NC-5 (additive) Before anything starts, the holder's core refuses a request it cannot begin. `not_holder`: this
+  node does not hold the agent. `busy`: this node is already moving the agent to another target (a request for the
+  same target joins it, NC-2). `target_ineligible`: the target is an active member without `node.execute` and
+  `store`. `unknown_target` stays the answer for a target that is not an active member or is this node.
 
 ## 2. The check
 `node move-check --a <peer> --b <peer> [--stage 1|2]`. Environment: `BAKEN_MOVE_CHECK_A`, `BAKEN_MOVE_CHECK_B` (peer text, `baken-peer:v1:` form from ffi-v1), `BAKEN_MOVE_CHECK_TOKEN_A`, `_TOKEN_B` (pairing tokens), `BAKEN_MOVE_CHECK_MODEL_LOG_A`, `_B` (paths or URLs of each node's scripted-model request log), `BAKEN_MOVE_CHECK_OUT` (directory for the record).

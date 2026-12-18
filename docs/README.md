@@ -421,6 +421,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [node.info: Node Info v1](reference/contracts/node.info/info-v1.md)
 
+### reference/contracts/node.move.targets
+
+- [node.move.targets v1](reference/contracts/node.move.targets/targets-v1.md)
+
 ### reference/contracts/node.placement.get
 
 - [node.placement.get v1](reference/contracts/node.placement.get/control-v1.md)

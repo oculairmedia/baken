@@ -39,3 +39,11 @@ result on a change. A caller can retry discovery on the current holder.
 | `unknown_conversation` | Ownership cannot be confirmed for the requested agent. |
 | `not_holder` | The serving node has no active placement for the agent or is no longer the active holder. |
 | `scope_changed` | The placement epoch or the authoritative membership snapshot changed. |
+
+## Erratum (2026-12-18)
+
+- The `teleport_probe` belongs to the holder ([teleport-v1](../teleport-v1/teleport-v1.md) R-1 and §5 row 1): it
+  asks the source whether it can teleport this scope. A probe sent to a target member is answered truthfully with
+  "not the holder" (§7 row 2), so the per-target rows above cannot report support until a holder-side probe exists.
+- The execution picker does not read this method. Move now is the placement-v1 §5 move and reads
+  [node.move.targets](../node.move.targets/targets-v1.md); this method keeps its teleport meaning only.

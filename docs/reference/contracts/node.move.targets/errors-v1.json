@@ -1,0 +1,27 @@
+[
+  {
+    "error": "not_holder"
+  },
+  {
+    "error": "scope_changed"
+  },
+  {
+    "error": "core_off"
+  },
+  {
+    "error": "permission_denied"
+  },
+  {
+    "error": "invalid_params"
+  },
+  {
+    "error": "forbidden",
+    "capability": "admin.full"
+  },
+  {
+    "error": "forbidden: agent not in this device's scope"
+  },
+  {
+    "error": "Unknown method: node.move.targets"
+  }
+]

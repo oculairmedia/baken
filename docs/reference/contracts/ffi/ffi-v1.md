@@ -73,7 +73,7 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
 | `async add_membership_ops(envelopes) -> bool` | `suspend addMembershipOps` | decodes the envelopes, `Node::add_membership_ops`: inserts them; when any is new, the view, the catalog policy and every agent actor follow it and the node pushes its ops to every peer it knows over `baken/member/1`. The node writes each new op to its store; a failed write returns `Store` after the ops before it took effect, and handing the ops again retries |
 | `membership_ops() -> [SignedMembershipOp]`, `membership_heads() -> [hex]` | `suspend` (off the caller's thread) | the ops the node holds (id and envelope) and the heads of its op DAG, the parents of the next op an admin signs |
 | `async create_agent(agent_id)` | `suspend createAgent` | `Node::create_agent`: genesis with this node as holder, export, runtime start, first checkpoint. The agent's actor decides: `Refused` when the log already exists (held, moving, or another node's); when an earlier create here wrote the genesis but the runtime did not start (`RuntimeHost`), creating again finishes it |
-| `async move_agent(agent_id, target) -> u64` | `suspend moveAgent` | `AgentHandle::move_to_epoch` with a 30 s quiesce timeout; returns the number of the epoch this transfer opened, `MoveAborted` when the move aborted before the seal. After the seal it can stay pending (F-17) |
+| `async move_agent(agent_id, target) -> u64` | `suspend moveAgent` | `AgentHandle::move_to_epoch` with a 30 s quiesce timeout; returns the number of the epoch this transfer opened, `MoveAborted` when the move aborted before the seal, `Refused` (F-8b) when it could not begin. After the seal it can stay pending (F-17) |
 | `subscribe_membership(listener)` | `callbackFlow` | current view at once, then one per change |
 | `presence()`, `subscribe_presence(listener)` | `presenceViews()` (`callbackFlow`, conflated) | which peers the node runs a log session with and when each last came or went ([presence-v1](../presence/presence-v1.md)): current view at once, then the latest view after changes (coalesced, presence-v1 PR-5) |
 | `subscribe_catalog_events(listener)` | `callbackFlow` | `Violation`, `LinkClosed`, `Lagged` |
@@ -93,7 +93,11 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
   table clears them. A supplied table replaces the previous model profiles, workspace paths and hooks directory.
   The node rejects duplicate keys and malformed entries before opening its store. Binding values never travel
   to peers. A refused move carries the placement abort code in `reason` and the target's bounded findings in
-  `detail`, in order. Local aborts have an empty list.
+  `detail`, in order. Local aborts have an empty list. (Additive) `refusal` is the target's P-31 code when `reason`
+  is `refused` and null for every other reason.
+- F-8b (Additive) `move_agent` refuses a request it cannot begin with `Refused { reason }`, where `reason` is
+  `not_holder` (this node does not hold the agent), `busy` (it is already moving the agent), `same_node` or
+  `target_ineligible` (the target is not an active member with `node.execute` and `store`).
 - F-9 Catalog views cross as JSON on purpose: the typed views are wide and still growing, and a JSON string keeps the
   boundary from churning with every additive field. The registry, membership, placement and node.info cross as records.
 - F-10 The membership view crosses as a whole snapshot on every change. Membership is small (a handful of devices);
@@ -216,7 +220,7 @@ constellation id and `parents`, the issuer's current heads (`membership_heads()`
 | `RuntimeHost { detail }` | the platform's runtime host failed |
 | `Platform { detail }` | the platform hooks failed (the node key) |
 | `Refused { reason }` | the node refused the request |
-| `MoveAborted { reason, detail }` | a move ended without committing |
+| `MoveAborted { reason, refusal, detail }` | a move ended without committing; `refusal` is the P-31 code when `reason` is `refused` |
 | `Stopped` | the node's runtime or an agent actor stopped during the call |
 
 ## 8. Size
