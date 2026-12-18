@@ -17,6 +17,7 @@ Fixtures beside this file:
 | `placement-v1-eval.json` | `judge`: membership ops plus a log script, giving each claim's verdict, the canonical epoch, the placement state and segment states; some cases change membership afterwards (`then`). Every case MUST give the same result in script order, reversed and rotated. `failover`: evaluator inputs and the expected decision |
 | `placement-v1-vectors.json` | Epoch order pairs, feed epochs (including n = 2^32 − 1), a claim vote (body, `vote_id`, envelope), certificates under a 3-voter policy with their expected result, one framed example of every `baken/place/1` message, and frames that MUST NOT decode. Generated; see its `generator` field |
 | `placement-v1-parity.json` | I6 runtime parity (P-31a): which parity strings are known, the prepare refusal for pairs of parities, and the failover match against the latest checkpoint (including a line with none) |
+| `placement-v1-grants.json` | X3 receiver-owned grants (P-35a): the previous holder's grants files, the new holder's (one rule revoked, one file absent), and each placement change (picker move, agent move, failover) with the grants both nodes hold afterwards. Read by core-node's `move_end_to_end` grants tests |
 
 Test keys: `N<k>` is the Ed25519 key whose RFC 8032 seed is the byte `k` repeated 32 times. N1 founds the constellation
 with every capability.
@@ -134,6 +135,15 @@ Two machines. Source events: `prepared`, `refused`, peer `abort`, turn idle, che
 - **P-35** On `commit` (in any phase: the seal is authoritative) the target appends `epoch_open {reason: move,
   prior_epoch}` with the seal as parent, then takes over (swap staging, start the runtime, post-open checkpoint, open
   the gate, re-authorize grants, update the catalog copy).
+- **P-35a Receiver-owned grants (X3).** "Re-authorize grants" means the new holder's runtime starts under the grants
+  of the new holder's own backend: the projection-v1 `grants` files (`approvals.json`, `permissions.json`, `ws-token`).
+  A placement change never creates, replaces or removes them, and never reads the previous holder's. So a permission
+  mode, an allow rule or an approval answer the previous holder granted reaches the new holder only as a new request
+  to it: a pending approval is asked again there, and a mode is set again through the new holder's own authorization.
+  A grant the new holder revoked before the change stays revoked, including when the agent comes back to it. This
+  holds for every placement change: a move requested from the execution picker (`node.agent.move`), a move the agent
+  requests while its own turn runs (the move waits for that turn, P-32), and a failover claim (section 6). Fixture:
+  `placement-v1-grants.json`.
 - **P-36** A higher epoch seen by the source before the seal aborts with `fenced`; its gate stays shut through the record.
 
 Timeouts: `prepare` 10 s, top-up 10 min, verify 5 min, `commit` resend 5 s, quiesce from the policy (default 120 s).

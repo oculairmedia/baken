@@ -1,0 +1,35 @@
+{
+  "description": "placement-v1 P-35a (X3): grants are receiver-owned. `previous_holder` is the grants files in the backend of the node that holds the agent before the change; `new_holder` is the grants files the node taking the agent already has (it revoked the rule in `revoked_rules`, and holds no approvals file). Every entry of `changes` moves the agent from the previous holder to the new holder. Afterwards each node holds exactly its own grants, byte for byte: a file absent before is still absent, and the runtime the new holder starts names no grant in its environment. `round_trip` changes then move the agent back to the previous holder and once more to the new holder, which still holds its own grants. File contents are synthetic, in the shape of projection-v1-store.json.",
+  "grants_files": ["approvals.json", "permissions.json", "ws-token"],
+  "previous_holder": {
+    "approvals.json": "{\"pending\":[{\"tool_call_id\":\"call-7\"}],\"answered\":[{\"tool_call_id\":\"call-1\",\"approved\":true}]}\n",
+    "permissions.json": "{\"mode\":\"acceptEdits\",\"allow\":[\"Bash(git status)\",\"Bash(rm -rf build)\"]}\n",
+    "ws-token": "previous holder local server capability\n"
+  },
+  "new_holder": {
+    "permissions.json": "{\"mode\":\"default\",\"allow\":[\"Bash(git status)\"]}\n",
+    "ws-token": "new holder local server capability\n"
+  },
+  "revoked_rules": ["Bash(rm -rf build)"],
+  "runtime_env_keys": ["BAKEN_MODEL_PROFILE_BINDINGS", "LETTA_LOCAL_BACKEND_DIR"],
+  "changes": [
+    {
+      "name": "picker_move",
+      "initiator": "picker",
+      "how": "node.agent.move from the execution picker while the agent is idle",
+      "round_trip": true
+    },
+    {
+      "name": "agent_move",
+      "initiator": "agent",
+      "how": "a move requested while the agent's own turn runs; it waits for that turn (P-32)",
+      "round_trip": false
+    },
+    {
+      "name": "failover",
+      "initiator": "failover",
+      "how": "the new holder claims after the previous holder is unreachable (section 6)",
+      "round_trip": false
+    }
+  ]
+}

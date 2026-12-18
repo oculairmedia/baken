@@ -669,6 +669,9 @@ async fn failover_takes_over_with_findings_and_reports_them() {
 #[path = "move_end_to_end/catalog.rs"]
 mod catalog;
 
+#[path = "move_end_to_end/grants.rs"]
+mod grants;
+
 /// Failover and the returning holder: A is partitioned while it writes a turn; B claims by
 /// failover, materializes and holds; on healing, A sees B's epoch, stops (F4) and reports
 /// `fenced`, and B records A's stranded tail as a divergence.
