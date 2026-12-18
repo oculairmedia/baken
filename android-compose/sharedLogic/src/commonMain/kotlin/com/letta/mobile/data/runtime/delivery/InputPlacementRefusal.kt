@@ -56,8 +56,8 @@ private fun JsonObject.placement(agent: String, error: String?): InputPlacementR
     val keys = setOf("agent_id", "holder_node_id", "state", "retry_after_ms")
     val placement = JsonObject(filterKeys { it in keys } + ("epoch" to epoch))
     val fields = buildJsonObject { put("placement", placement) }
-    if (moving) return InputPlacementRefusal(fields, RETRY_AFTER_MS)
-    return InputPlacementRefusal(fields, retryAfterMs = null, heldBy = holder?.let { epoch.heldBy(it) })
+    val heldBy = holder?.takeUnless { moving }?.let { epoch.heldBy(it) }
+    return InputPlacementRefusal(fields, RETRY_AFTER_MS.takeIf { moving }, heldBy)
 }
 
 /** [validHolder] admits a holder only for `active` or `moving`, and [validEpoch] already checked both fields. */
