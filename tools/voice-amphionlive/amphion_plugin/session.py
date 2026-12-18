@@ -6,6 +6,7 @@ import base64
 import binascii
 import json
 import logging
+import re
 import time
 from typing import Any
 
@@ -46,6 +47,28 @@ ANSWER_FIRST = "progress\nThe first part of the answer is in. Say it now in your
 ANSWER_NEXT = "progress\nThe next part of the answer. Say it now, without repeating what you already said, then wait:\n"
 ANSWER_REST = "result done\nThe rest of the answer. You already said the parts before it; do not repeat them:\n"
 ANSWER_COMPLETE = "result done\nThat was the whole answer and you have already said it. Do not repeat it."
+#: What the model is told when it calls `delegate` with kind cancel/interrupt while a lookup is still running (call-baf87801: the
+#: user said "I'll be patient", the model called cancel, was told `result failed`, and then said it had stopped and found nothing).
+#: The plugin has no cancel and the user asked for none: the lookup goes on. A `progress` note, so AmphionLive keeps waiting.
+LOOKUP_RUNNING = ("progress\nThe lookup is still running and has not stopped or failed. The user being patient is not a request to "
+                  "cancel it. Do not say you stopped, found nothing or have no result; keep waiting and say the answer when it arrives.")
+
+
+def said_answer(reply: str, answer: str) -> bool:
+    """A reply that started after ``answer`` reached the model voiced it: it carries a third of the answer's longer words. A short
+    "Okay, stopping there." after the answer (call-baf87801) does not, so the answer stays owed."""
+    words = {w for w in re.findall(r"[a-z0-9']+", answer.lower()) if len(w) >= 4}
+    said = set(re.findall(r"[a-z0-9']+", reply.lower()))
+    return not words or len(words & said) * 3 >= len(words)
+
+
+def answer_unvoiced(answer: str) -> str:
+    """The note for a cancel call after the lookup's answer went out but before any reply was spoken after it: the user speaking
+    meanwhile makes AmphionLive defer such a result, so the model may never have read it. Handed over again, once, not as a failure."""
+    return ("result done\nThe lookup finished. If you have not said its answer yet, say it now in your own words; do not say you "
+            "stopped or found nothing. The answer:\n" + answer)
+
+
 #: The call_id prefix the contract reserves for host-originated delegations (section 7); the plugin's own ids are `delegate_<n>`.
 HOST_CALL_PREFIX = "host_"
 MAX_EVENT_BYTES = 65_536
@@ -96,6 +119,7 @@ class Reply:
         self.muted = False        # no more audio of this item is forwarded
         self.pending = b""        # Ogg bytes not yet reported (a chunk that completes no whole Opus frame)
         self.late_dropped = 0     # model patches that arrived after this reply was cut: counted, never forwarded
+        self.after_answer = False        # started while a delegated answer was handed over and not yet spoken (Session.unvoiced)
         self.cut_by: str | None = None   # signal that ended it: yield | vad | partial | host_cancel | host_truncate | model
 
 
@@ -147,6 +171,7 @@ class Session:
         self.answer_parts: dict[str, list[str]] = {}   # call id -> answer chunks already handed to the model, in order
         self.final_users: set[str] = set()            # user items whose user.transcript.final was written
         self.tool_n = 0
+        self.unvoiced: str | None = None              # the latest delegated answer handed to the model and not yet followed by a spoken reply
         self.goodbye: dict | None = None              # an armed goodbye: {"item", "stage": waiting|proposed, "id", "task"}
         self.farewelled: set[str] = set()             # user items whose reply was completed
         self.proposal_n = 0
@@ -766,9 +791,11 @@ class Session:
             await self._invalid("tool.result")
             return
         call_id, text = f["call_id"], f["text"]
+        whole = "".join(self.answer_parts.get(call_id, ())) + text
         note = self._model_result_note(call_id, self.turn_requests.pop(call_id, None), text)
         if note is not None:
             await self._tool_note(call_id, note)
+            self._answer_sent(whole)
         self.tool_calls.pop(call_id, None)
 
     def _model_result_note(self, call_id: str, request: str | None, text: str) -> str | None:
@@ -820,7 +847,9 @@ class Session:
         if len(self.host_answers) < 32:
             self.host_answers.add("".join(self.answer_parts.get(call_id, ())) + text)
         log.info("host delegation result for %s", line)
+        whole = "".join(self.answer_parts.get(call_id, ())) + text
         await self._tool_note(call_id, self._result_note(call_id, text))
+        self._answer_sent(whole)
 
     async def _on_host_error(self, f: dict) -> None:
         """Close a host lookup that visibly started, without exposing its typed backend failure to the model."""
@@ -977,6 +1006,7 @@ class Session:
         elif item is not None and item == self.last_ended_user:
             self.last_ended_user = None
         r = self.reply = Reply(self.reply_n, item)
+        r.after_answer = self.unvoiced is not None
         r.encoder = Pcm48ToOggOpus(self.out_rate)
         self.item_samples[r.item_id] = 0
         self.played_samples[r.item_id] = 0
@@ -1030,6 +1060,8 @@ class Session:
             r.closed = r.muted = True
             await self._write(self._done_event(r, status, stopped))
         if status == "completed":
+            if r.after_answer and self.unvoiced is not None and said_answer(r.text, self.unvoiced):
+                self.unvoiced = None
             self._farewell_done(r)
 
     def _done_event(self, r: Reply, status: str, stopped: bool) -> dict:
@@ -1097,15 +1129,20 @@ class Session:
         if f.get("name") != "delegate" or "tools" not in self.extensions:
             return
         d = normalize_delegate(f)
+        if d.kind in ("cancel", "interrupt") and (self._lookup_running() or self.unvoiced is not None):
+            # The model reads a patience remark ("I'll be patient", "take your time") as a cancel. There is no cancel in v1 and the
+            # user asked for none, so `result failed` would be a lie it then voices ("I stopped before I could check"): a lookup
+            # still running is reported as running; an answer already handed over but not yet spoken is handed over again.
+            log.info("delegate %s while a lookup is %s", d.kind, "running" if self._lookup_running() else "unvoiced")
+            self.stats["interrupt_cancel_kinds"] += 1
+            await self._tool_note_for_frame(f, LOOKUP_RUNNING if self._lookup_running() else answer_unvoiced(self.unvoiced or ""))
+            return
         if not d.runnable:
             # `interrupt` and `cancel` have no v1 counterpart (contract section 10 gaps); an unknown kind or an empty request is not runnable either.
             # Tell the model, once.
             log.info("delegate rejected: %s", d.kind if d.kind != "task" else "empty_text")
             self.stats["interrupt_cancel_kinds"] += 1
-            frame = {"type": "input.text", "role": "tool", "text": "result failed"}
-            if isinstance(f.get("frame"), int):
-                frame["tool_call_frame"] = f["frame"]
-            await self.upstream.send(json.dumps(frame))
+            await self._tool_note_for_frame(f, "result failed")
             return
         log.info("delegate corrected: %s", ",".join(d.fixes)) if d.fixes else log.info("delegate ok")
         text = d.text
@@ -1115,6 +1152,22 @@ class Session:
         self.tool_calls[call_id] = f["frame"] if isinstance(f.get("frame"), int) else None
         await self.emit({"type": "tool.call", "call_id": call_id, "name": DELEGATION_TOOL,
                          "arguments": {"request": text[:8192]}})
+
+    def _lookup_running(self) -> bool:
+        """A delegation is in flight: a model call without its result or error yet, or a host lookup that visibly started and has
+        not been answered."""
+        return bool(self.tool_calls) or any(c not in self.host_results for c in self.host_progress)
+
+    def _answer_sent(self, whole: str) -> None:
+        """A delegated answer was handed to the model: it is owed to the user until a reply started after it has been spoken."""
+        self.unvoiced = whole[:MAX_TOOL_RESULT_CHARS] or None
+
+    async def _tool_note_for_frame(self, f: dict, text: str) -> None:
+        """A tool note answering the model's own tool_call frame ``f`` (no call id: this call started nothing)."""
+        frame: dict[str, Any] = {"type": "input.text", "role": "tool", "text": text}
+        if isinstance(f.get("frame"), int):
+            frame["tool_call_frame"] = f["frame"]
+        await self.upstream.send(json.dumps(frame, ensure_ascii=False))
 
     # ------------------------------------------------------------------ captions -> user.transcript.*
     async def _move_line_locked(self) -> None:
