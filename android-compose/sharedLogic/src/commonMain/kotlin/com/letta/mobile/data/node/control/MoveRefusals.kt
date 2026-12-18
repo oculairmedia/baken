@@ -30,11 +30,13 @@ class MoveRefusals internal constructor(
 
     /**
      * These refusals without any whose scope no longer holds under [targets] (MT-6): a change clears a refusal for
-     * good, so a later return to the old epoch, heads or presence does not bring it back. Returns this when nothing
-     * changed.
+     * good, so a later return to the old epoch, heads or presence does not bring it back. A null [targets] is an
+     * unknown answer (for example a failed placement read), not a changed scope, so it keeps every refusal. Returns
+     * this when nothing changed.
      */
     internal fun pruned(targets: MoveTargets?): MoveRefusals {
-        val kept = byNode.filter { (node, scope) -> targets?.scope(node) == scope }
+        if (targets == null) return this
+        val kept = byNode.filter { (node, scope) -> targets.scope(node) == scope }
         return if (kept.size == byNode.size) this else MoveRefusals(kept, last)
     }
 }

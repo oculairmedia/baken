@@ -175,6 +175,31 @@ class ExecutionPickerTest {
         )
     }
 
+    @Test
+    fun anUnknownTargetsAnswerKeepsARefusalAndOnlyAChangedScopeClearsIt() = runTest {
+        val host = Host(moved = Result.failure(MoveRefusedException("no_replica")))
+        val flow = MutableStateFlow(input())
+        val picker = ExecutionPicker(agent, flow, host, backgroundScope)
+        picker.state.launchIn(backgroundScope)
+        runCurrent()
+        picker.choose(server, ExecutionAction.MOVE_NOW)
+        runCurrent()
+
+        flow.value = input().copy(moveTargets = null)
+        runCurrent()
+        flow.value = input()
+        runCurrent()
+        assertEquals(
+            ExecutionBlock.MOVE_REFUSED,
+            picker.state.value.target(server)!!.action(ExecutionAction.MOVE_NOW).blockedBy,
+            "MT-6: an unknown answer is not a changed scope",
+        )
+
+        flow.value = input().copy(moveTargets = targets.copy(heads = setOf("next")))
+        runCurrent()
+        assertTrue(picker.state.value.target(server)!!.action(ExecutionAction.MOVE_NOW).enabled, "a changed scope clears it")
+    }
+
     private companion object {
         const val HEX = 64
     }
