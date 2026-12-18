@@ -83,7 +83,11 @@ async def test_interrupt_and_cancel_kinds_have_no_v1_counterpart(call, fake):
 # there" and "No news on Toronto this week, I stopped before I could check" while the answer was already on its way. The user
 # speaking after the dispatch also makes AmphionLive defer a result that arrives meanwhile (`input.deferred`), so the model
 # may never have read it.
-from amphion_plugin.session import LOOKUP_RUNNING, answer_unvoiced   # noqa: E402
+from amphion_plugin.session import ANSWER_COMPLETE, LOOKUP_RUNNING, answer_unvoiced, said_answer   # noqa: E402
+
+
+def _answer(call_id, text, **extra):
+    return {"type": "tool.progress", "call_id": call_id, "phase": "answer", "text": text, **extra}
 
 
 async def _cancel_call(fake, frame=9, kind="cancel"):
@@ -167,6 +171,98 @@ async def test_a_cancel_call_while_a_host_lookup_runs_is_told_it_is_still_runnin
     await h.send({"type": "tool.result", "call_id": "host_1", "text": "Jazz downtown.", "in_reply_to": item})
     await wait_until(lambda: len(fake.inputs) == 3, what="the host result")
     assert fake.inputs[-1]["text"] == "result done\nJazz downtown."
+
+
+# ---- the owed-answer bookkeeping edge cases (CodeRabbit on #3125)
+
+def test_a_short_answer_is_voiced_only_by_a_reply_that_carries_it():
+    for answer in ("42", "9 AM", "Yes."):
+        assert not said_answer("Okay, stopping there.", answer), answer
+    assert said_answer("It's 42.", "42") and said_answer("About 9 AM, I think.", "9 AM")
+    assert not said_answer("I am sorry", "9 AM")                       # one of two short tokens is not the answer
+    assert said_answer("Whatever.", "") and said_answer("Whatever.", "!!!")   # nothing to match: nothing owed
+
+
+async def test_a_short_answer_stays_owed_after_an_unrelated_reply_and_is_cleared_by_one_that_says_it(call, fake):
+    h = await open_tools(call, fake)
+    await fake.push({"type": "tool_call", "frame": 7, "name": "delegate", "arguments": {"kind": "task", "text": "How many?"}})
+    tc = await h.expect("tool.call")
+    await h.send({"type": "tool.result", "call_id": tc["call_id"], "text": "42"})
+    await wait_until(lambda: len(fake.inputs) == 1, what="the result")
+    await _spoken_reply(h, fake, "Okay, stopping there.")
+    await _cancel_call(fake, 9)
+    await wait_until(lambda: len(fake.inputs) == 2, what="the answer again")
+    assert fake.inputs[-1]["text"] == answer_unvoiced("42")
+    await _spoken_reply(h, fake, "It's 42.", frame=60)
+    await _cancel_call(fake, 12)
+    await wait_until(lambda: len(fake.inputs) == 3, what="the refusal")
+    assert fake.inputs[-1]["text"] == "result failed"
+
+
+async def test_an_empty_terminal_result_does_not_resurrect_a_streamed_answer_that_was_already_spoken(call, fake):
+    h = await open_tools(call, fake)
+    await fake.push({"type": "tool_call", "frame": 7, "name": "delegate", "arguments": {"kind": "task", "text": "Toronto?"}})
+    tc = await h.expect("tool.call")
+    await h.send(_answer(tc["call_id"], "Jazz festival downtown. "))
+    await wait_until(lambda: len(fake.inputs) == 1, what="the chunk")
+    await _spoken_reply(h, fake, "There's a jazz festival downtown.")
+    await h.send({"type": "tool.result", "call_id": tc["call_id"], "text": ""})
+    await wait_until(lambda: len(fake.inputs) == 2, what="the completion note")
+    assert fake.inputs[-1]["text"] == ANSWER_COMPLETE
+    await _cancel_call(fake, 9)
+    await wait_until(lambda: len(fake.inputs) == 3, what="the refusal")
+    assert fake.inputs[-1]["text"] == "result failed"            # nothing is owed: the chunk was said
+
+
+async def test_only_the_chunks_not_yet_spoken_stay_recoverable_after_the_terminal_result(call, fake):
+    h = await open_tools(call, fake)
+    await fake.push({"type": "tool_call", "frame": 7, "name": "delegate", "arguments": {"kind": "task", "text": "Toronto?"}})
+    tc = await h.expect("tool.call")
+    await h.send(_answer(tc["call_id"], "Jazz festival downtown. "))
+    await wait_until(lambda: len(fake.inputs) == 1, what="the first chunk")
+    await _spoken_reply(h, fake, "There's a jazz festival downtown.")
+    await h.send(_answer(tc["call_id"], "Die Hard plays Saturday night. "))
+    await h.send({"type": "tool.result", "call_id": tc["call_id"], "text": ""})
+    await wait_until(lambda: len(fake.inputs) == 3, what="the second chunk and the completion note")
+    await _cancel_call(fake, 9)
+    await wait_until(lambda: len(fake.inputs) == 4, what="the unspoken chunk again")
+    again = fake.inputs[-1]["text"]
+    assert "Die Hard plays Saturday night." in again and "Jazz festival" not in again
+
+
+async def test_an_empty_host_terminal_result_does_not_resurrect_a_spoken_streamed_answer(call, fake):
+    h = await open_tools(call, fake)
+    item = await _final_line(h, fake)
+    await h.send({"type": "tool.progress", "call_id": "host_1", "text": "Looking that up now.", "in_reply_to": item})
+    await h.send(_answer("host_1", "Jazz festival downtown. ", in_reply_to=item))
+    await wait_until(lambda: len(fake.inputs) == 2, what="the host chunk")
+    await _spoken_reply(h, fake, "There's a jazz festival downtown.")
+    await h.send({"type": "tool.result", "call_id": "host_1", "text": "", "in_reply_to": item})
+    await wait_until(lambda: len(fake.inputs) == 3, what="the completion note")
+    await _cancel_call(fake, 9)
+    await wait_until(lambda: len(fake.inputs) == 4, what="the refusal")
+    assert fake.inputs[-1]["text"] == "result failed"
+
+
+async def test_a_reply_that_started_before_a_newer_answer_does_not_clear_it(call, fake):
+    h = await open_tools(call, fake)
+    await fake.push({"type": "tool_call", "frame": 7, "name": "delegate", "arguments": {"kind": "task", "text": "Friday?"}})
+    a = await h.expect("tool.call")
+    await h.send({"type": "tool.result", "call_id": a["call_id"], "text": "Jazz downtown Friday."})
+    await wait_until(lambda: len(fake.inputs) == 1, what="answer A")
+    await fake.push({"type": "reply.started", "frame": 50})                    # reply A starts after answer A...
+    await h.expect("reply.started")
+    await fake.push({"type": "tool_call", "frame": 8, "name": "delegate", "arguments": {"kind": "task", "text": "Saturday?"}})
+    b = await h.expect("tool.call")
+    await h.send({"type": "tool.result", "call_id": b["call_id"], "text": "Jazz downtown Saturday."})
+    await wait_until(lambda: len(fake.inputs) == 2, what="answer B")           # ...answer B arrives while it plays
+    await fake.push({"type": "reply.text", "frame": 51, "delta": "Jazz downtown Friday and Saturday."})
+    await fake.push_patch()
+    await fake.push({"type": "reply.done", "frame": 52, "reason": "eos", "text": "Jazz downtown Friday and Saturday."})
+    await h.expect("reply.done")
+    await _cancel_call(fake, 9)
+    await wait_until(lambda: len(fake.inputs) == 3, what="answer B again")
+    assert "Jazz downtown Saturday." in fake.inputs[-1]["text"]
 
 
 async def test_a_cancel_call_with_no_lookup_in_flight_or_owed_is_still_refused(call, fake):

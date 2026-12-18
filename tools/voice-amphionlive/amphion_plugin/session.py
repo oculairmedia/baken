@@ -55,11 +55,15 @@ LOOKUP_RUNNING = ("progress\nThe lookup is still running and has not stopped or 
 
 
 def said_answer(reply: str, answer: str) -> bool:
-    """A reply that started after ``answer`` reached the model voiced it: it carries a third of the answer's longer words. A short
-    "Okay, stopping there." after the answer (call-baf87801) does not, so the answer stays owed."""
-    words = {w for w in re.findall(r"[a-z0-9']+", answer.lower()) if len(w) >= 4}
+    """A reply that started after ``answer`` reached the model voiced it: it carries a third of the answer's longer words, or all
+    of its words when it has none ("42", "9 AM"). A short "Okay, stopping there." after the answer (call-baf87801) does not, so
+    the answer stays owed. An answer with no words at all owes nothing."""
+    tokens = set(re.findall(r"[a-z0-9']+", answer.lower()))
     said = set(re.findall(r"[a-z0-9']+", reply.lower()))
-    return not words or len(words & said) * 3 >= len(words)
+    words = {w for w in tokens if len(w) >= 4}
+    if not words:
+        return tokens <= said
+    return len(words & said) * 3 >= len(words)
 
 
 def answer_unvoiced(answer: str) -> str:
@@ -119,7 +123,7 @@ class Reply:
         self.muted = False        # no more audio of this item is forwarded
         self.pending = b""        # Ogg bytes not yet reported (a chunk that completes no whole Opus frame)
         self.late_dropped = 0     # model patches that arrived after this reply was cut: counted, never forwarded
-        self.after_answer = False        # started while a delegated answer was handed over and not yet spoken (Session.unvoiced)
+        self.answer_gen: int | None = None   # Session.answer_gen when it started with an answer owed: only that answer can it voice
         self.cut_by: str | None = None   # signal that ended it: yield | vad | partial | host_cancel | host_truncate | model
 
 
@@ -171,7 +175,8 @@ class Session:
         self.answer_parts: dict[str, list[str]] = {}   # call id -> answer chunks already handed to the model, in order
         self.final_users: set[str] = set()            # user items whose user.transcript.final was written
         self.tool_n = 0
-        self.unvoiced: str | None = None              # the latest delegated answer handed to the model and not yet followed by a spoken reply
+        self.unvoiced: str | None = None              # delegated answer text handed to the model and not yet followed by a reply that says it
+        self.answer_gen = 0                           # bumped whenever text is added to ``unvoiced``
         self.goodbye: dict | None = None              # an armed goodbye: {"item", "stage": waiting|proposed, "id", "task"}
         self.farewelled: set[str] = set()             # user items whose reply was completed
         self.proposal_n = 0
@@ -776,6 +781,7 @@ class Session:
         parts = self.answer_parts.setdefault(call_id, [])
         parts.append(text)
         await self._tool_note(call_id, (ANSWER_FIRST if len(parts) == 1 else ANSWER_NEXT) + text)
+        self._answer_sent(text)
 
     def _result_note(self, call_id: str, text: str) -> str:
         """The result note: the whole reply, or after streamed chunks only the rest, so nothing is said twice."""
@@ -791,11 +797,11 @@ class Session:
             await self._invalid("tool.result")
             return
         call_id, text = f["call_id"], f["text"]
-        whole = "".join(self.answer_parts.get(call_id, ())) + text
         note = self._model_result_note(call_id, self.turn_requests.pop(call_id, None), text)
         if note is not None:
             await self._tool_note(call_id, note)
-            self._answer_sent(whole)
+            if note != ANSWER_COMPLETE:
+                self._answer_sent(text)                  # a completion note carries nothing new: its chunks were owed already
         self.tool_calls.pop(call_id, None)
 
     def _model_result_note(self, call_id: str, request: str | None, text: str) -> str | None:
@@ -847,9 +853,8 @@ class Session:
         if len(self.host_answers) < 32:
             self.host_answers.add("".join(self.answer_parts.get(call_id, ())) + text)
         log.info("host delegation result for %s", line)
-        whole = "".join(self.answer_parts.get(call_id, ())) + text
         await self._tool_note(call_id, self._result_note(call_id, text))
-        self._answer_sent(whole)
+        self._answer_sent(text)
 
     async def _on_host_error(self, f: dict) -> None:
         """Close a host lookup that visibly started, without exposing its typed backend failure to the model."""
@@ -1006,7 +1011,7 @@ class Session:
         elif item is not None and item == self.last_ended_user:
             self.last_ended_user = None
         r = self.reply = Reply(self.reply_n, item)
-        r.after_answer = self.unvoiced is not None
+        r.answer_gen = self.answer_gen if self.unvoiced is not None else None
         r.encoder = Pcm48ToOggOpus(self.out_rate)
         self.item_samples[r.item_id] = 0
         self.played_samples[r.item_id] = 0
@@ -1069,9 +1074,9 @@ class Session:
         self._farewell_done(r)
 
     def _reply_voiced_answer(self, r: Reply) -> bool:
-        """``r`` started after the owed answer reached the model and says it."""
-        if not r.after_answer or self.unvoiced is None:
-            return False
+        """``r`` started after the owed answer (as it is now) reached the model, and says it."""
+        if self.unvoiced is None or r.answer_gen != self.answer_gen:
+            return False                                # nothing owed, or an answer arrived after ``r`` started
         return said_answer(r.text, self.unvoiced)
 
     def _done_event(self, r: Reply, status: str, stopped: bool) -> dict:
@@ -1178,9 +1183,13 @@ class Session:
         not been answered."""
         return bool(self.tool_calls) or any(c not in self.host_results for c in self.host_progress)
 
-    def _answer_sent(self, whole: str) -> None:
-        """A delegated answer was handed to the model: it is owed to the user until a reply started after it has been spoken."""
-        self.unvoiced = whole[:MAX_TOOL_RESULT_CHARS] or None
+    def _answer_sent(self, text: str) -> None:
+        """Answer text (a streamed chunk, or the rest or whole of a result) was handed to the model: it is owed to the user until a
+        reply that started after it says it. Text already owed stays owed; an empty terminal result adds nothing."""
+        if not text.strip():
+            return
+        self.answer_gen += 1
+        self.unvoiced = ((self.unvoiced or "") + text)[-MAX_TOOL_RESULT_CHARS:]
 
     async def _tool_note_for_frame(self, f: dict, text: str) -> None:
         """A tool note answering the model's own tool_call frame ``f`` (no call id: this call started nothing)."""
