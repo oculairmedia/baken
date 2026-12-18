@@ -281,7 +281,9 @@ Fixture: `lineage/branches.json` lists each request with its outcome (`recorded`
 `refused`) and the resulting tree. core-catalog's `tests/lineage.rs` runs it against the writer, and the
 host's `catalog.lineage.record` contract maps its `params` to the same requests, and
 `CatalogLineageRoutesTest` (sharedLogic jvmTest) replays every step's `params` through the host route
-against the expected `request`. Clients read an agent's parents through `catalog.lineage.get`.
+against the expected `request`. Clients read an agent's parents through `catalog.lineage.get`, which
+carries a `divergence` node's provenance (stranded holder, detector, time) so a client can show both
+lines of a divergence without a lineage of its own; `lineage/divergence.json` is its two-node fixture.
 
 ### 6.5 The shell-state v1 and pins v1 wire over the shell
 

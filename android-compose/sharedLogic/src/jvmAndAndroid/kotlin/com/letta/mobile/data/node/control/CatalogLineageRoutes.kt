@@ -58,16 +58,23 @@ internal class CatalogLineageRoutes(private val current: () -> CoreNodeHandle?) 
 
     private suspend fun tree(params: LineageTreeParams): JsonElement {
         if (params.agentId.isBlank()) adminError(CatalogLineageWire.INVALID_PARAMS)
-        val view = onCore { node ->
+        val (view, names) = onCore { node ->
             try {
-                node.catalogSessionTreeJson(AgentId(params.agentId))
+                node.catalogSessionTreeJson(AgentId(params.agentId)) to memberNames(node)
             } catch (_: CoreException.Catalog) {
-                null
+                null to emptyMap()
             }
         }
-        val result = view?.let { LineageTreeResult(params.agentId, available = true, branches = lineageEdgesOfAgentView(it)) }
+        val result = view?.let { LineageTreeResult(params.agentId, available = true, branches = lineageEdgesOfAgentView(it, names)) }
             ?: LineageTreeResult(params.agentId, available = false, branches = emptyList())
         return Json.encodeToJsonElement(result)
+    }
+
+    /** Each named member's display name by node id, so a divergence names the node that wrote it; none when membership is unreadable. */
+    private suspend fun memberNames(node: CoreNodeHandle): Map<String, String> = try {
+        node.membership().members.mapNotNull { member -> member.name?.takeIf(String::isNotBlank)?.let { member.nodeId to it } }.toMap()
+    } catch (_: CoreException) {
+        emptyMap()
     }
 
     private suspend fun <T> onCore(operation: suspend (CoreNodeHandle) -> T): T {

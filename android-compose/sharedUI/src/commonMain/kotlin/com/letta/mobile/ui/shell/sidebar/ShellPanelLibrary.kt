@@ -283,4 +283,5 @@ internal fun conversationRowActions(conversation: ShellConversationRowModel, act
         onRename = actions.onRenameConversation?.let { rename -> { title -> rename(conversation.id, title) } },
         marks = actions.conversationMarks,
         onFork = actions.onForkConversation?.let { fork -> { name -> fork(conversation.id, name) } },
+        onOpenOtherLine = conversation.divergence?.let { line -> { actions.onConversationSelected(line.otherId) } },
     )

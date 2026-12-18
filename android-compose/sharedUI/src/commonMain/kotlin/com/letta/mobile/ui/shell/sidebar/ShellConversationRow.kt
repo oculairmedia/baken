@@ -2,6 +2,7 @@ package com.letta.mobile.ui.shell.sidebar
 
 import androidx.compose.ui.semantics.Role
 import com.letta.mobile.ui.shell.tokens.ShellDimens
+import com.letta.mobile.ui.icons.LettaIcons
 import com.letta.mobile.ui.components.foundation.LettaIcon
 import com.letta.mobile.ui.components.foundation.LettaIconStyle
 import com.letta.mobile.ui.components.ObjectVerbMenus
@@ -88,6 +89,8 @@ data class ShellConversationRowActions(
     /**  (G37): fork the chat under the given name (null keeps the backend's title); null hides it. */
     val onFork: ((name: String?) -> Unit)? = null,
     val allowArchive: Boolean = true,
+    /** Opens the other line of the divergence this row is part of; null when it is in none. */
+    val onOpenOtherLine: (() -> Unit)? = null,
 )
 
 /** The delete confirm dialog's wording: honest about what delete does on this backend. */
@@ -181,7 +184,10 @@ internal fun ShellConversationRowModel.shellConversationMenu(
 ): List<LettaMenuItem> {
     val model = this
     val marks = actions.marks
-    return ShellRowMenus.conversation(
+    val otherLine = model.divergence?.let { line ->
+        actions.onOpenOtherLine?.takeUnless { model.deleting }?.let { LettaMenuItem(line.openOtherLabel, onClick = it) }
+    }
+    return listOfNotNull(otherLine) + ShellRowMenus.conversation(
         archived = model.archived,
         deleting = model.deleting,
         deleteBehavior = actions.deleteBehavior,
@@ -282,12 +288,19 @@ private fun ConversationLeadingIcon(model: ShellConversationRowModel, hovered: B
         model.deleting -> LettaSpinner()
         hovered -> ArchiveToggleIcon(archived = model.archived, noun = "chat", onToggle = onArchiveToggle)
         else -> Icon(
-            imageVector = if (model.thinking) Icons.Outlined.Autorenew else Icons.Outlined.ChatBubbleOutline,
+            imageVector = conversationGlyph(model),
             contentDescription = if (model.thinking) "thinking" else null,
             tint = conversationIconColor(thinking = model.thinking, selected = model.selected),
             modifier = Modifier.size(LettaDimens.Control.icon),
         )
     }
+}
+
+/** Thinking, else a divergence's stranded line (a branch glyph), else a chat. */
+private fun conversationGlyph(model: ShellConversationRowModel): ImageVector = when {
+    model.thinking -> Icons.Outlined.Autorenew
+    model.divergence?.stranded == true -> LettaIcons.ForkRight
+    else -> Icons.Outlined.ChatBubbleOutline
 }
 
 /** While its agent is thinking the icon pulses in the primary colour. */

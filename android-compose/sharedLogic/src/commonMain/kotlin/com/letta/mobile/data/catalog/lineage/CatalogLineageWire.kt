@@ -10,6 +10,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 /**
@@ -95,12 +96,41 @@ data class LineageRecordResult(val recorded: Boolean)
 @Serializable
 data class LineageTreeParams(@SerialName("agent_id") val agentId: String)
 
-/** One branch of an agent's tree: [conversationId] came from [parentId] as [kind]. */
+/**
+ * One branch of an agent's tree: [conversationId] came from [parentId] as [kind]. A `divergence` node
+ * also carries its [divergence] provenance (absent from a host that predates it).
+ */
 @Serializable
 data class LineageEdge(
     @SerialName("conversation_id") val conversationId: String,
     @SerialName("parent_id") val parentId: String,
     val kind: String,
+    val divergence: LineageDivergence? = null,
+)
+
+/**
+ * Where a divergence-as-fork came from (catalog-v1 §3.4 `divergence` detail, log-v1 §8.2): the
+ * stranded line was written on [strandedHolder] (named [strandedHolderName] when the host's membership
+ * knows it) and is kept as [branchConversationId]; [detectedBy] recorded it at [detectedAtMs].
+ */
+@Serializable
+data class LineageDivergence(
+    /** `local-conv-<node id>`: the conversation holding the stranded line. */
+    @SerialName("branch_conversation_id") val branchConversationId: String,
+    /** The node, hex, whose line was stranded: the one that wrote this branch. */
+    @SerialName("stranded_holder") val strandedHolder: String,
+    @SerialName("stranded_holder_name") val strandedHolderName: String? = null,
+    /** The node, hex, that recorded the divergence. */
+    @SerialName("detected_by") val detectedBy: String,
+    @SerialName("detected_at_ms") val detectedAtMs: Long,
+)
+
+/** The conversation a branch was made from, and how, as the agent's catalog session tree records it. */
+data class ConversationParent(
+    val conversationId: String,
+    val kind: LineageKind,
+    /** A divergence's provenance; null for every other kind. */
+    val divergence: LineageDivergence? = null,
 )
 
 /** `catalog.lineage.get` result: the agent's branches, or none while its tree has not reached the host. */
@@ -115,13 +145,29 @@ data class LineageTreeResult(
 
 /**
  * The branches of an agent view (catalog-v1 §3.4, the core's `catalog_session_tree_json`): every node
- * with a parent, by conversation id. Roots have none.
+ * with a parent, by conversation id. Roots have none. A divergence carries its provenance, the
+ * stranded holder named from [nodeNames] (node id hex to display name) when it has one.
  */
-fun lineageEdgesOfAgentView(viewJson: String): List<LineageEdge> {
+fun lineageEdgesOfAgentView(viewJson: String, nodeNames: Map<String, String> = emptyMap()): List<LineageEdge> {
     val conversations = Json.parseToJsonElement(viewJson).jsonObject["conversations"] as? JsonObject ?: return emptyList()
     return conversations.mapNotNull { (id, node) ->
         val fields = node as? JsonObject ?: return@mapNotNull null
         val parent = (fields["parentId"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
-        LineageEdge(id, parent, fields["kind"]?.jsonPrimitive?.contentOrNull ?: LineageKind.Unknown.wire)
+        val kind = fields["kind"]?.jsonPrimitive?.contentOrNull ?: LineageKind.Unknown.wire
+        val divergence = (fields["detail"] as? JsonObject)?.takeIf { kind == LineageKind.Divergence.wire }?.let { divergenceOf(id, it, nodeNames) }
+        LineageEdge(id, parent, kind, divergence)
     }.sortedBy(LineageEdge::conversationId)
 }
+
+/** The provenance in a divergence node's [detail]; null when the detail lacks it. */
+private fun divergenceOf(id: String, detail: JsonObject, nodeNames: Map<String, String>): LineageDivergence? {
+    val stranded = detail.text("strandedHolder") ?: return null
+    val detectedBy = detail.text("detectedBy") ?: return null
+    val at = (detail["detectedAtMs"] as? JsonPrimitive)?.longOrNull ?: return null
+    return LineageDivergence(DIVERGENCE_BRANCH_PREFIX + id, stranded, nodeNames[stranded], detectedBy, at)
+}
+
+private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank)
+
+/** log-v1 §8.2: a divergence's branch conversation is this prefix and the catalog node's id. */
+private const val DIVERGENCE_BRANCH_PREFIX = "local-conv-"

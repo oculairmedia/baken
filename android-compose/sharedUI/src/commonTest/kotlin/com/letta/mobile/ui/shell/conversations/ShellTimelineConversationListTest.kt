@@ -1,5 +1,7 @@
 package com.letta.mobile.ui.shell.conversations
 
+import com.letta.mobile.data.catalog.lineage.ConversationParent
+import com.letta.mobile.data.catalog.lineage.LineageKind
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.Conversation
 import com.letta.mobile.data.model.ConversationId
@@ -35,7 +37,7 @@ class ShellTimelineConversationListTest {
                 conversation("c4", "agent-1", "Old").copy(archived = true),
             ),
             pinned = setOf("c3"),
-            parents = mapOf("c3" to "c1"),
+            parents = mapOf("c3" to ConversationParent("c1", LineageKind.Fork)),
         )
 
         val panel = workspace.navDrawerState(roster, now, list.drawer(workspace.focusedAgentId)).panel
@@ -79,7 +81,7 @@ class ShellTimelineConversationListTest {
     private fun list(
         conversations: List<Conversation>,
         pinned: Set<String> = emptySet(),
-        parents: Map<String, String> = emptyMap(),
+        parents: Map<String, ConversationParent> = emptyMap(),
     ) = ShellTimelineConversationList(
         state = TimelineConversationsState(conversations = conversations, loaded = true, selected = ConversationId("c1")),
         pinnedIds = pinned,

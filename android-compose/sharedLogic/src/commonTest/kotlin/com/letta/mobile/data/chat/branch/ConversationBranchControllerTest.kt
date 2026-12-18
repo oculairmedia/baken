@@ -1,5 +1,6 @@
 package com.letta.mobile.data.chat.branch
 
+import com.letta.mobile.data.catalog.lineage.ConversationParent
 import com.letta.mobile.data.chat.branch.ConversationBranchingTest.Companion.conversation
 import com.letta.mobile.data.chat.branch.ConversationBranchingTest.Companion.prompt
 import com.letta.mobile.data.chat.branch.ConversationBranchingTest.Companion.reply

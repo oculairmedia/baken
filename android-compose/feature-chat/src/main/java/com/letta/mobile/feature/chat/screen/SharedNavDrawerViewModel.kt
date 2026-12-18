@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.letta.mobile.data.agenteditor.AgentCreator
 import com.letta.mobile.data.agents.RecentAgents
 import com.letta.mobile.data.canvas.CanvasDocument
+import com.letta.mobile.data.catalog.lineage.ConversationParent
 import com.letta.mobile.data.canvas.CanvasDocumentStore
 import com.letta.mobile.data.repository.api.IAllConversationsRepository
 import com.letta.mobile.data.repository.api.IConversationRepository
@@ -96,10 +97,8 @@ class SharedNavDrawerViewModel @Inject constructor(
     /** Whether the active backend is Iroh, where `/recompile` has no route yet. */
     val backendIsIroh: Boolean get() = settingsRepository.activeBackendUsesChannel()
 
-    /** Each branch's source conversation id, so its row reads "Forked from …". */
-    val conversationParents: StateFlow<Map<String, String>> =
-        (lineage?.parents ?: MutableStateFlow(emptyMap())).map { parents -> parents.mapValues { it.value.conversationId } }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyMap())
+    /** Each branch's parent in the catalog session tree: "Forked from …", or a divergence's two lines. */
+    val conversationParents: StateFlow<Map<String, ConversationParent>> = lineage?.parents ?: MutableStateFlow(emptyMap())
 
     val pinnedAgentIds: StateFlow<Set<String>> = settingsRepository.getPinnedAgentIds()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())

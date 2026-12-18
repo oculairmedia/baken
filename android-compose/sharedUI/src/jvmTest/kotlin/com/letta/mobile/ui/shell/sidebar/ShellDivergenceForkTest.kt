@@ -1,0 +1,216 @@
+@file:OptIn(ExperimentalTestApi::class)
+
+package com.letta.mobile.ui.shell.sidebar
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import com.letta.mobile.data.catalog.lineage.CatalogLineageWire
+import com.letta.mobile.data.catalog.lineage.ConversationParent
+import com.letta.mobile.data.catalog.lineage.LineageProvenance
+import com.letta.mobile.data.chat.branch.CatalogLineage
+import com.letta.mobile.data.chat.branch.CatalogLineageLink
+import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.model.Conversation
+import com.letta.mobile.data.model.ConversationId
+import com.letta.mobile.ui.host.LettaHost
+import com.letta.mobile.ui.host.LettaInput
+import com.letta.mobile.ui.host.ProvideLettaHost
+import com.letta.mobile.ui.shell.ShellNavDrawer
+import com.letta.mobile.ui.shell.ShellNavDrawerActions
+import com.letta.mobile.ui.shell.ShellNavDrawerInput
+import com.letta.mobile.ui.shell.ShellNavDrawerMapping
+import com.letta.mobile.ui.shell.ShellNavDrawerState
+import com.letta.mobile.ui.theme.LettaDimens
+import com.letta.mobile.ui.theme.SharedMaterialTheme
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.TimeZone
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * A divergence-as-fork in the shared session tree (catalog-v1 §3.4), driven by the shared two-node
+ * fixture `catalog-v1/lineage/divergence.json`: the host's `catalog.lineage.get` answer goes through
+ * the real [CatalogLineage] and drawer mapping into the agent panel, which lists both lines. The
+ * stranded one says, quietly, which node wrote it and when; each line's menu opens the other. Checked
+ * at every viewport the shell draws (360, 700, 760, 1200 dp).
+ */
+class ShellDivergenceForkTest {
+    private val fixture = Json.parseToJsonElement(contract("catalog-v1/lineage/divergence.json")).jsonObject
+    private val rows = fixture.getValue("expectedRows").jsonArray.map { it.jsonObject }
+    private val continued = rows.first { "provenance_writer" !in it }
+    private val stranded = rows.first { "provenance_writer" in it }
+    private val now = Instant.parse("2026-12-18T12:00:00Z")
+
+    /** The fixture's tree read through the real lineage owner, as every host reads it. */
+    private val parents: Map<String, ConversationParent> = runBlocking {
+        val lineage = CatalogLineage { FixtureHost(fixture.getValue("expectedResult")) }
+        lineage.refresh(AgentId("agent-a"))
+        lineage.parents.value
+    }
+
+    private val conversations = fixture.getValue("conversations").jsonArray.map { it.jsonObject }.map { row ->
+        Conversation(
+            id = ConversationId(row.text("id")),
+            agentId = AgentId("agent-a"),
+            summary = row.text("title"),
+            updatedAt = "2026-12-18T11:00:00Z",
+        )
+    }
+
+    private val drawer: ShellNavDrawerState = ShellNavDrawerMapping.state(
+        ShellNavDrawerInput(
+            agent = ShellPanelAgent(name = "Ada", agentId = "agent-a"),
+            agents = listOf("agent-a" to "Ada"),
+            conversations = conversations,
+            conversationParents = parents,
+        ),
+        now,
+    )
+
+    private val provenance = LineageProvenance.line(
+        requireNotNull(parents.getValue(stranded.text("id")).divergence),
+        now,
+        TimeZone.currentSystemDefault(),
+    )
+
+    @Test
+    fun bothLinesAreListedWithTheirProvenanceAndTheOtherLineToOpen() {
+        val panelRows = drawer.panel.conversations
+        assertEquals(rows.map { it.text("id") }, panelRows.map { it.id })
+        assertEquals(rows.map { it.text("title") }, panelRows.map { it.title })
+        assertEquals(rows.map { it.text("opens") }, panelRows.map { it.divergence?.otherId })
+        assertEquals(rows.map { it.text("menu") }, panelRows.map { it.divergence?.openOtherLabel })
+        val strandedRow = panelRows.first { it.id == stranded.text("id") }
+        assertTrue(strandedRow.subtitle.startsWith("Diverged on ${stranded.text("provenance_writer")} at "), strandedRow.subtitle)
+        assertEquals(provenance, strandedRow.subtitle)
+    }
+
+    @Test
+    fun bothLinesRenderWithAQuietWholeProvenanceLineAtEveryWidth() = WIDTHS.forEach { width ->
+        side(width, ShellAgentPanelActions()) {
+            val library = onNodeWithTag(ShellAgentPanelTags.LIBRARY).bounds()
+            val continuedTitle = onNodeWithText(continued.text("title"), useUnmergedTree = true).bounds()
+            val strandedTitle = onNodeWithText(stranded.text("title"), useUnmergedTree = true).bounds()
+            val line = onNodeWithText(provenance, useUnmergedTree = true)
+            library.assertHolds(continuedTitle, "continued line at $width")
+            library.assertHolds(strandedTitle, "stranded line at $width")
+            library.assertHolds(line.bounds(), "provenance at $width")
+            assertTrue(continuedTitle.bottom <= strandedTitle.top + SLACK, "the stranded line follows the one it split from at $width")
+            assertTrue(line.bounds().top >= strandedTitle.bottom - SLACK, "provenance under its title at $width")
+            assertOneLine(line, "provenance at $width")
+        }
+    }
+
+    @Test
+    fun eitherLineOpensTheOtherFromItsMenu() = WIDTHS.forEach { width ->
+        val opened = mutableListOf<String>()
+        side(width, ShellAgentPanelActions(onConversationSelected = { opened += it }), menuAsButtons) {
+            onNodeWithText("menu:" + continued.text("menu")).performClick()
+            onNodeWithText("menu:" + stranded.text("menu")).performClick()
+            onNodeWithText(stranded.text("title"), useUnmergedTree = true).performClick()
+        }
+        assertEquals(listOf(continued.text("opens"), stranded.text("opens"), stranded.text("id")), opened, "at $width")
+    }
+
+    /** The panel as a window of [width] dp draws it: beside the rail when wide, in the drawer when compact. */
+    private fun side(width: Int, actions: ShellAgentPanelActions, host: LettaHost = LettaHost.Pointer, check: ComposeUiTest.() -> Unit) =
+        runDesktopComposeUiTest(width = width, height = HEIGHT) {
+            setContent {
+                SharedMaterialTheme {
+                    ProvideLettaHost(host) {
+                        Surface(Modifier.fillMaxSize()) {
+                            if (width.dp >= LettaDimens.Pane.wideBreakpoint) {
+                                Row(Modifier.fillMaxSize()) {
+                                    ShellAgentPanel(drawer.panel, actions, Modifier.width(LettaDimens.Pane.agentPanelWidth).fillMaxHeight())
+                                }
+                            } else {
+                                ShellNavDrawer(drawer, ShellNavDrawerActions(panel = actions), Modifier.width(width.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            waitForIdle()
+            check()
+        }
+
+    private fun SemanticsNodeInteraction.bounds(): Rect = getUnclippedBoundsInRoot().let {
+        Rect(it.left.value, it.top.value, it.right.value, it.bottom.value)
+    }
+
+    private fun Rect.assertHolds(inner: Rect, what: String) {
+        val across = inner.left >= left - SLACK && inner.right <= right + SLACK
+        val down = inner.top >= top - SLACK && inner.bottom <= bottom + SLACK
+        assertTrue(across && down, "$what $inner is outside $this")
+    }
+
+    /** The text is laid out on one line; at a narrow width it may end in an ellipsis, never wrap. */
+    private fun assertOneLine(node: SemanticsNodeInteraction, what: String) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertEquals(1, layouts.single().lineCount, "$what should be one line")
+    }
+
+    /** A stand-in host: each row's menu entries as plain buttons under the row, as ShellConversationOptionsTest draws them. */
+    private val menuAsButtons = LettaHost(
+        input = LettaInput.Pointer,
+        rowMenu = { items, content ->
+            Column {
+                content()
+                items.forEach { Text("menu:${it.label}", Modifier.clickable(onClick = it.onClick)) }
+            }
+        },
+    )
+
+    /** A host whose `catalog.lineage.get` answers the fixture's result. */
+    private class FixtureHost(private val result: JsonElement) : CatalogLineageLink {
+        override val supported: Boolean = true
+
+        override suspend fun call(method: String, params: JsonObject): JsonElement? {
+            assertEquals(CatalogLineageWire.GET, method)
+            return result
+        }
+    }
+
+    private fun JsonObject.text(key: String): String = getValue(key).jsonPrimitive.content
+
+    private companion object {
+        const val HEIGHT = 900
+        const val SLACK = 0.5f
+        val WIDTHS = listOf(360, 700, 760, 1200)
+
+        fun contract(path: String): String {
+            val root = generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
+                .first { File(it, "docs/reference/contracts/$path").isFile }
+            return File(root, "docs/reference/contracts/$path").readText()
+        }
+    }
+}

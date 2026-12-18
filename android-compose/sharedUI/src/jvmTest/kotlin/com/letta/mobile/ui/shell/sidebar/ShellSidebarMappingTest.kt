@@ -1,5 +1,7 @@
 package com.letta.mobile.ui.shell.sidebar
 
+import com.letta.mobile.data.catalog.lineage.ConversationParent
+import com.letta.mobile.data.catalog.lineage.LineageKind
 import com.letta.mobile.data.chat.runtime.ChatConversationSummary
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,7 +22,7 @@ class ShellSidebarMappingTest {
                 agent = ShellPanelAgent(name = "Meridian"),
                 home = true,
                 conversations = chats,
-                marks = ShellConversationMarks(selectedId = "c1", thinkingId = "c1", parentIds = mapOf("c2" to "c1")),
+                marks = ShellConversationMarks(selectedId = "c1", thinkingId = "c1", parentIds = mapOf("c2" to fork("c1"))),
                 canvases = listOf(
                     com.letta.mobile.data.canvas.CanvasDocument(id = com.letta.mobile.data.model.CanvasId("a"), title = "Roadmap"),
                     com.letta.mobile.data.canvas.CanvasDocument(id = com.letta.mobile.data.model.CanvasId("b"), title = "Old"),
@@ -55,7 +57,7 @@ class ShellSidebarMappingTest {
         // letta-mobile-7mys7 (G37)
         val rows = ShellSidebarMapping.conversationRows(
             conversations = listOf(summary("a", archived = false), summary("b", archived = false), summary("c", archived = false)),
-            marks = ShellConversationMarks(parentIds = mapOf("b" to "a", "c" to "gone")),
+            marks = ShellConversationMarks(parentIds = mapOf("b" to fork("a"), "c" to fork("gone"))),
             timeLabel = { it },
         )
         assertEquals(listOf(null, "Title a", ShellSidebarMapping.UNLISTED_PARENT), rows.map { it.forkedFrom })
@@ -107,4 +109,6 @@ class ShellSidebarMappingTest {
         lastMessagePreview = "Preview $id",
         archived = archived,
     )
+
+    private fun fork(parent: String) = ConversationParent(parent, LineageKind.Fork)
 }

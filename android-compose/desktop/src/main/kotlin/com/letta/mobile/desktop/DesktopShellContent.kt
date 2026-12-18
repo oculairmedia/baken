@@ -203,7 +203,7 @@ private fun rememberDesktopSidebarInputs(context: DesktopShellContext, frame: De
         marks = DesktopSidebarMarks(
             deletingIds = chatController.deletingConversationIds.collectAsState().value,
             pinnedIds = management.pinnedConversationIds.collectAsState().value,
-            parentIds = management.conversationParents.collectAsState().value.mapValues { it.value.conversationId },
+            parentIds = management.conversationParents.collectAsState().value,
             settledIds = chatController.conversationMarks.settled.collectAsState().value,
             markers = chatController.conversationMarks.markers.collectAsState().value,
         ),

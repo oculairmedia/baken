@@ -6,6 +6,7 @@ import com.letta.mobile.data.agents.RecentAgentsCut
 import com.letta.mobile.data.agents.RecentAgentsInput
 import com.letta.mobile.data.agents.RecentAgentsPolicy
 import com.letta.mobile.data.canvas.CanvasDocument
+import com.letta.mobile.data.catalog.lineage.ConversationParent
 import com.letta.mobile.data.chat.runtime.toChatConversationSummaries
 import com.letta.mobile.data.lens.LensDestination
 import com.letta.mobile.data.model.AgentId
@@ -54,8 +55,8 @@ data class ShellNavDrawerInput(
     val conversationMarkers: Map<String, String> = emptyMap(),
     /** The Chat options dialog's state; null leaves it out of the agent menu. */
     val chatOptions: ShellChatOptionsState? = null,
-    /** Each fork's source conversation, so its row reads "Forked from …". */
-    val conversationParents: Map<String, String> = emptyMap(),
+    /** Each branch's parent in the catalog session tree: "Forked from …", or a divergence's two lines. */
+    val conversationParents: Map<String, ConversationParent> = emptyMap(),
     /** Canvases are shared across agents, so these are all of them. */
     val canvases: List<CanvasDocument> = emptyList(),
     val archivedCanvasIds: Set<CanvasId> = emptySet(),
@@ -87,6 +88,7 @@ object ShellNavDrawerMapping {
             parentIds = input.conversationParents,
         )
         val timeLabel = { raw: String -> TimeLabels.ageLabel(raw, now) }
+        val provenance = ShellSidebarMapping.provenanceAt(now)
         val panel = ShellAgentPanelState(
             agent = input.agent.copy(identity = input.agent.identity ?: agentId?.let { input.identities[it] }),
             hiddenSections = input.hiddenSections,
@@ -95,9 +97,10 @@ object ShellNavDrawerMapping {
                 conversations = summaries.filter { input.archiveFilter.admits(it.archived) },
                 marks = marks,
                 timeLabel = timeLabel,
+                provenance = provenance,
             ),
             canvases = canvasRows(input, now),
-            archivedConversations = ShellSidebarMapping.conversationRows(summaries.filter { it.archived }, marks, timeLabel),
+            archivedConversations = ShellSidebarMapping.conversationRows(summaries.filter { it.archived }, marks, provenance, timeLabel),
             chatOptions = input.chatOptions,
         )
         return ShellNavDrawerState(rail = rail, panel = panel)
