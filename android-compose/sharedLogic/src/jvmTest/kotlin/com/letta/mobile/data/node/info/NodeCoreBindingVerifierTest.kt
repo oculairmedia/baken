@@ -1,7 +1,7 @@
 package com.letta.mobile.data.node.info
 
-import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.data.serialization.LettaJson
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,7 +33,7 @@ class NodeCoreBindingVerifierTest {
     @Test
     fun theMessageIsTheOneTheCoreSigns() {
         val binding = NodeCoreBinding(vectors.text("core_node_id")!!, vectors.text("signature")!!)
-        val message = binding.message(NodePeerIdentity(vectors.text("endpoint_id")!!))
+        val message = binding.message(TransportPeerId(vectors.text("endpoint_id")!!))
         assertEquals(vectors.text("message_sha256"), message?.toHex())
         assertEquals(vectors.text("domain"), NodeCoreBinding.DOMAIN)
     }
@@ -54,7 +54,7 @@ class NodeCoreBindingVerifierTest {
         assertNull(verify("old_node_without_binding"))
         val old = LettaJson.adminRpc.decodeFromJsonElement(NodeInfo.serializer(), buildJsonObject { put("schema", 1) })
         assertNull(old.coreBinding)
-        assertNull(verifier.verifiedCoreNodeId(NodePeerIdentity(vectors.text("endpoint_id")!!), old))
+        assertNull(verifier.verifiedCoreNodeId(TransportPeerId(vectors.text("endpoint_id")!!), old))
     }
 
     @Test
@@ -69,8 +69,8 @@ class NodeCoreBindingVerifierTest {
     fun aSessionWithoutAnEndpointIdHasNoCoreId() {
         val info = info(cases.getValue("real_node"))
         assertNull(verifier.verifiedCoreNodeId(null, info))
-        assertNull(verifier.verifiedCoreNodeId(NodePeerIdentity(""), info))
-        assertNull(verifier.verifiedCoreNodeId(NodePeerIdentity.LOCAL_SHELL, info))
+        assertNull(verifier.verifiedCoreNodeId(TransportPeerId(""), info))
+        assertNull(verifier.verifiedCoreNodeId(TransportPeerId("local-shell"), info))
     }
 
     @Test
@@ -89,7 +89,7 @@ class NodeCoreBindingVerifierTest {
         return verifier.verifiedCoreNodeId(session(case), info(case))
     }
 
-    private fun session(case: JsonObject): NodePeerIdentity? = case.text("session_endpoint_id")?.let(::NodePeerIdentity)
+    private fun session(case: JsonObject): TransportPeerId? = case.text("session_endpoint_id")?.let(::TransportPeerId)
 
     private fun info(case: JsonObject): NodeInfo {
         val binding = case["core_binding"]?.takeUnless { it is JsonNull }?.jsonObject

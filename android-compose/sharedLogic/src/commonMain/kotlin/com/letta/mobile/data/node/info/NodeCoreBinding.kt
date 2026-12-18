@@ -1,7 +1,7 @@
 package com.letta.mobile.data.node.info
 
 import com.letta.mobile.data.hash.Sha256
-import com.letta.mobile.data.node.carrier.NodePeerIdentity
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -22,7 +22,7 @@ data class NodeCoreBinding(
      * The 32-byte message a core signs to bind [coreNodeId] to the shell endpoint [endpoint]: SHA-256 of the domain,
      * one zero byte and the two ids' bytes. Null when either is not a canonical id.
      */
-    fun message(endpoint: NodePeerIdentity): ByteArray? {
+    fun message(endpoint: TransportPeerId): ByteArray? {
         val coreBytes = canonicalHex(coreNodeId, ID_BYTES) ?: return null
         val endpointBytes = canonicalHex(endpoint.value, ID_BYTES) ?: return null
         return Sha256.digest(DOMAIN.encodeToByteArray() + byteArrayOf(0) + coreBytes + endpointBytes)
@@ -67,13 +67,13 @@ class NodeCoreBindingVerifier(private val ed25519: Ed25519Verifier) {
      * the field, a session without an endpoint identity, a malformed field, or a signature that does not verify for
      * exactly this core and this endpoint.
      */
-    fun verifiedCoreNodeId(session: NodePeerIdentity?, info: NodeInfo): String? {
+    fun verifiedCoreNodeId(session: TransportPeerId?, info: NodeInfo): String? {
         val binding = info.coreBinding ?: return null
         val endpoint = session ?: return null
         return binding.coreNodeId.takeIf { verifies(binding, endpoint) }
     }
 
-    private fun verifies(binding: NodeCoreBinding, endpoint: NodePeerIdentity): Boolean {
+    private fun verifies(binding: NodeCoreBinding, endpoint: TransportPeerId): Boolean {
         val message = binding.message(endpoint) ?: return false
         val signature = NodeCoreBinding.signatureBytes(binding.signature) ?: return false
         val core = NodeCoreBinding.canonicalHex(binding.coreNodeId, CORE_ID_BYTES) ?: return false

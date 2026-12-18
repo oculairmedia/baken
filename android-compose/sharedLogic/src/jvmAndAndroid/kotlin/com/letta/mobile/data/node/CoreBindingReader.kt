@@ -3,9 +3,9 @@ package com.letta.mobile.data.node
 import com.letta.mobile.core.ffi.CoreBinding
 import com.letta.mobile.core.ffi.CoreException
 import com.letta.mobile.core.ffi.InternalException
-import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.data.node.core.CoreNodeHandle
 import com.letta.mobile.data.node.info.NodeCoreBinding
+import com.letta.mobile.data.transport.identity.TransportPeerId
 
 /**
  * Reads node.info's `core_binding` (info-v1 "Core binding"): the running core signs its id bound to this host's own
@@ -19,11 +19,11 @@ internal class CoreBindingReader(
     suspend fun read(): NodeCoreBinding? {
         val node = current()?.takeIf { it.isRunning } ?: return null
         val endpoint = runCatching(endpointId).getOrNull()?.takeIf(HEX_64::matches) ?: return null
-        val binding = sign(node, NodePeerIdentity(endpoint))?.takeIf { current() === node }
+        val binding = sign(node, TransportPeerId(endpoint))?.takeIf { current() === node }
         return binding?.let { NodeCoreBinding(it.coreNodeId, it.signature) }?.takeIf(::isCanonical)
     }
 
-    private suspend fun sign(node: CoreNodeHandle, endpoint: NodePeerIdentity): CoreBinding? = try {
+    private suspend fun sign(node: CoreNodeHandle, endpoint: TransportPeerId): CoreBinding? = try {
         node.coreBinding(endpoint)
     } catch (_: CoreException) {
         null

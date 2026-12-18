@@ -21,7 +21,7 @@ import com.letta.mobile.core.ffi.SignedMembershipOp
 import com.letta.mobile.core.ffi.TaskHandle
 import com.letta.mobile.core.ffi.Transport
 import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.data.node.carrier.NodePeerIdentity
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -63,7 +63,7 @@ class UniffiCoreNode internal constructor(
 
     override suspend fun info(): NodeInfo = withContext(blocking) { node.info() }
 
-    override suspend fun coreBinding(endpoint: NodePeerIdentity): CoreBinding =
+    override suspend fun coreBinding(endpoint: TransportPeerId): CoreBinding =
         withContext(blocking) { node.coreBinding(endpoint.value) }
 
     override suspend fun catalogDocuments(): List<CatalogDocument> = node.catalogDocuments()

@@ -59076,7 +59076,7 @@ final class com.letta.mobile.data.node.info/NodeCoreBinding { // com.letta.mobil
     final fun copy(kotlin/String = ..., kotlin/String = ...): com.letta.mobile.data.node.info/NodeCoreBinding // com.letta.mobile.data.node.info/NodeCoreBinding.copy|copy(kotlin.String;kotlin.String){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.info/NodeCoreBinding.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.info/NodeCoreBinding.hashCode|hashCode(){}[0]
-    final fun message(com.letta.mobile.data.node.carrier/NodePeerIdentity): kotlin/ByteArray? // com.letta.mobile.data.node.info/NodeCoreBinding.message|message(com.letta.mobile.data.node.carrier.NodePeerIdentity){}[0]
+    final fun message(com.letta.mobile.data.transport.identity/TransportPeerId): kotlin/ByteArray? // com.letta.mobile.data.node.info/NodeCoreBinding.message|message(com.letta.mobile.data.transport.identity.TransportPeerId){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.node.info/NodeCoreBinding.toString|toString(){}[0]
 
     final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.letta.mobile.data.node.info/NodeCoreBinding> { // com.letta.mobile.data.node.info/NodeCoreBinding.$serializer|null[0]
@@ -59099,7 +59099,7 @@ final class com.letta.mobile.data.node.info/NodeCoreBinding { // com.letta.mobil
 final class com.letta.mobile.data.node.info/NodeCoreBindingVerifier { // com.letta.mobile.data.node.info/NodeCoreBindingVerifier|null[0]
     constructor <init>(com.letta.mobile.data.node.info/Ed25519Verifier) // com.letta.mobile.data.node.info/NodeCoreBindingVerifier.<init>|<init>(com.letta.mobile.data.node.info.Ed25519Verifier){}[0]
 
-    final fun verifiedCoreNodeId(com.letta.mobile.data.node.carrier/NodePeerIdentity?, com.letta.mobile.data.node.info/NodeInfo): kotlin/String? // com.letta.mobile.data.node.info/NodeCoreBindingVerifier.verifiedCoreNodeId|verifiedCoreNodeId(com.letta.mobile.data.node.carrier.NodePeerIdentity?;com.letta.mobile.data.node.info.NodeInfo){}[0]
+    final fun verifiedCoreNodeId(com.letta.mobile.data.transport.identity/TransportPeerId?, com.letta.mobile.data.node.info/NodeInfo): kotlin/String? // com.letta.mobile.data.node.info/NodeCoreBindingVerifier.verifiedCoreNodeId|verifiedCoreNodeId(com.letta.mobile.data.transport.identity.TransportPeerId?;com.letta.mobile.data.node.info.NodeInfo){}[0]
 }
 
 final class com.letta.mobile.data.node.info/NodeFacts { // com.letta.mobile.data.node.info/NodeFacts|null[0]

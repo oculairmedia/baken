@@ -42608,7 +42608,7 @@ public abstract interface class com/letta/mobile/data/node/core/CoreNodeHandle :
 	public abstract fun catalogEvents ()Lkotlinx/coroutines/flow/Flow;
 	public abstract fun catalogViewJson (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun connect (Lcom/letta/mobile/core/ffi/PeerAddress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun coreBinding-tuW6YaI (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun coreBinding-s8TOfBE (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun isRunning ()Z
 	public abstract fun nodeEvents ()Lkotlinx/coroutines/flow/Flow;
@@ -42872,7 +42872,7 @@ public final class com/letta/mobile/data/node/core/UniffiCoreNode : com/letta/mo
 	public fun catalogViewJson (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun close ()V
 	public fun connect (Lcom/letta/mobile/core/ffi/PeerAddress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun coreBinding-tuW6YaI (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun coreBinding-s8TOfBE (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun createAgent-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun failoverSetting-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -43172,7 +43172,7 @@ public final class com/letta/mobile/data/node/info/NodeCoreBinding {
 	public final fun getCoreNodeId ()Ljava/lang/String;
 	public final fun getSignature ()Ljava/lang/String;
 	public fun hashCode ()I
-	public final fun message-bQ70GpU (Ljava/lang/String;)[B
+	public final fun message-d-y-eOs (Ljava/lang/String;)[B
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -43193,7 +43193,7 @@ public final class com/letta/mobile/data/node/info/NodeCoreBinding$Companion {
 
 public final class com/letta/mobile/data/node/info/NodeCoreBindingVerifier {
 	public fun <init> (Lcom/letta/mobile/data/node/info/Ed25519Verifier;)V
-	public final fun verifiedCoreNodeId-r87V3i8 (Ljava/lang/String;Lcom/letta/mobile/data/node/info/NodeInfo;)Ljava/lang/String;
+	public final fun verifiedCoreNodeId-joqfJc8 (Ljava/lang/String;Lcom/letta/mobile/data/node/info/NodeInfo;)Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/node/info/NodeFacts {

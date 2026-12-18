@@ -13,11 +13,11 @@ import com.letta.mobile.core.ffi.RuntimeInfo
 import com.letta.mobile.core.ffi.Transport
 import com.letta.mobile.core.ffi.signGenesisOp
 import com.letta.mobile.data.controller.node.iroh.FixedIrohSecretKeyStore
-import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.data.node.info.IrohEd25519Verifier
 import com.letta.mobile.data.node.info.NodeCoreBinding
 import com.letta.mobile.data.node.info.NodeCoreBindingVerifier
 import com.letta.mobile.data.node.info.NodeInfo
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
@@ -65,7 +65,7 @@ class BakenCoreBindingContractTest {
     fun theRealCoreSignsTheVectorsBindingAndTheClientVerifiesIt(): Unit = runBlocking {
         val seed = vectors.text("core_seed_byte").toInt().toByte()
         val key = ByteArray(KEY_BYTES) { seed }
-        val endpoint = NodePeerIdentity(vectors.text("endpoint_id"))
+        val endpoint = TransportPeerId(vectors.text("endpoint_id"))
         node(key).use { core ->
             assertFailsWith<CoreException.NotRunning> { core.coreBinding(endpoint) }
             assertEquals(vectors.text("core_node_id"), core.start())
@@ -77,8 +77,8 @@ class BakenCoreBindingContractTest {
             val info = NodeInfo(coreBinding = NodeCoreBinding(signed.coreNodeId, signed.signature))
             val verifier = NodeCoreBindingVerifier(IrohEd25519Verifier)
             assertEquals(vectors.text("core_node_id"), verifier.verifiedCoreNodeId(endpoint, info))
-            assertNull(verifier.verifiedCoreNodeId(NodePeerIdentity("ab".repeat(KEY_BYTES)), info))
-            assertFailsWith<CoreException.InvalidArgument> { core.coreBinding(NodePeerIdentity.LOCAL_SHELL) }
+            assertNull(verifier.verifiedCoreNodeId(TransportPeerId("ab".repeat(KEY_BYTES)), info))
+            assertFailsWith<CoreException.InvalidArgument> { core.coreBinding(TransportPeerId("local-shell")) }
             core.stop()
         }
     }

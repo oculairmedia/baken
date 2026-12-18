@@ -2,12 +2,12 @@ package com.letta.mobile.data.node
 
 import com.letta.mobile.core.ffi.CoreBinding
 import com.letta.mobile.core.ffi.CoreException
-import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import com.letta.mobile.data.node.core.CoreNodeHandle
 import com.letta.mobile.data.node.info.IrohEd25519Verifier
 import com.letta.mobile.data.node.info.NodeCoreBinding
 import com.letta.mobile.data.node.info.NodeCoreBindingVerifier
 import com.letta.mobile.data.node.info.NodeInfo
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import java.lang.reflect.Proxy
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,7 +28,7 @@ class CoreBindingReaderTest {
     @Test
     fun theRunningCoreBindsThisHostsOwnEndpoint() = runTest {
         assertEquals(NodeCoreBinding(CORE, SIGNATURE), reader.read())
-        assertEquals(listOf(NodePeerIdentity(endpoint)), core.asked)
+        assertEquals(listOf(TransportPeerId(endpoint)), core.asked)
     }
 
     @Test
@@ -80,20 +80,20 @@ class CoreBindingReaderTest {
         endpointId = { shell }
         val info = NodeInfo(coreBinding = reader.read())
         val verifier = NodeCoreBindingVerifier(IrohEd25519Verifier)
-        assertEquals(real.coreNodeId, verifier.verifiedCoreNodeId(NodePeerIdentity(shell), info))
-        assertNull(verifier.verifiedCoreNodeId(NodePeerIdentity(endpoint), info), "bound to this host's endpoint only")
+        assertEquals(real.coreNodeId, verifier.verifiedCoreNodeId(TransportPeerId(shell), info))
+        assertNull(verifier.verifiedCoreNodeId(TransportPeerId(endpoint), info), "bound to this host's endpoint only")
     }
 
     private class FakeCore : CoreNodeHandle by unused() {
         var running = true
-        val asked = mutableListOf<NodePeerIdentity>()
+        val asked = mutableListOf<TransportPeerId>()
         var answer = CoreBinding(CORE, SIGNATURE)
         var failure: CoreException? = null
         var onSign: () -> Unit = {}
 
         override val isRunning: Boolean get() = running
 
-        override suspend fun coreBinding(endpoint: NodePeerIdentity): CoreBinding {
+        override suspend fun coreBinding(endpoint: TransportPeerId): CoreBinding {
             asked += endpoint
             failure?.let { throw it }
             onSign()
