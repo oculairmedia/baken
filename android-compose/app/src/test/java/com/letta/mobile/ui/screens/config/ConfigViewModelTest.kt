@@ -7,6 +7,7 @@ import com.letta.mobile.data.model.LettaConfig
 import com.letta.mobile.data.model.ThemePreset
 import com.letta.mobile.data.repository.api.ISettingsRepository
 import com.letta.mobile.data.runtime.PermissionModeSettings
+import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import com.letta.mobile.data.settings.SettingsStatus
 import com.letta.mobile.data.settings.SettingsTone
 import com.letta.mobile.data.transport.appserver.AppServerIdentity
@@ -67,20 +68,41 @@ class ConfigViewModelTest {
         viewModel = createViewModel(fakeRepository)
     }
 
-    private fun createViewModel(settingsRepository: ISettingsRepository): ConfigViewModel =
+    private fun createViewModel(
+        settingsRepository: ISettingsRepository,
+        host: LocalAppServerHost = idleLocalAppServerHost(),
+    ): ConfigViewModel =
         ConfigViewModel(
             settingsRepository,
             FakeEmbeddedLettaCodeRuntimeStatusProvider(),
             fakeModelImporter,
             fakeEmbeddedModelRepository,
             fakeEndpointCatalog,
-            fakeConnectionTester, idleLocalAppServerHost(),
+            fakeConnectionTester, host,
             PermissionModeSettings(InMemorySecureSettingsStore()),
         )
 
     @After
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun stopLocalRuntime_endsTheSingleLaunchHostAndSettingsAsksForAnAppRestart() = runTest {
+        // letta-mobile-by4vm.110.7.1: the debug "Stop runtime" action; node cannot restart in this process.
+        val host = singleLaunchLocalAppServerHost()
+        host.acquire()
+        assertTrue(host.health.value.active)
+        val stopping = createViewModel(fakeRepository, host)
+
+        stopping.stopLocalRuntime()
+
+        val health = host.health.value
+        assertTrue(health.stoppedByUser)
+        assertTrue(health.gaveUp)
+        assertEquals(false, health.active)
+        assertEquals(SettingsStatus(LocalAppServerHost.RESTART_THE_APP, SettingsTone.Error), localRuntimeHealthStatus(health))
+        assertEquals(health, (stopping.uiState.value as UiState.Success).data.localRuntimeHealth)
     }
 
     @Test
