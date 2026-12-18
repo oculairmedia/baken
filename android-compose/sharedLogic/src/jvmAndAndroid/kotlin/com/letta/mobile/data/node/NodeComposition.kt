@@ -162,6 +162,7 @@ class NodeComposition(
         // Handlers close over the registry router before being copied onto the live endpoint.
         router.triggerRefusal = endpoint.adminRpcRouter.triggerRefusal
         extras.hostRoutes.forEach { it.register(router) }
+        router.coreBinding = CoreBindingReader(runningCore, endpoint::nodeIdHex)::read
         NodeControlMethods(scope, runningCore) { id ->
             val request = AppServerCommand.AgentRetrieve(requestId = NativeAdmin.requestId(), agentId = id)
             val response = connection.client?.agentRetrieve(request)

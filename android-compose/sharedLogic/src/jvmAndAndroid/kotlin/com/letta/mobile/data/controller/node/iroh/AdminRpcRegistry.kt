@@ -219,6 +219,7 @@ object AdminRpcRegistry {
     /**
      * `node.info`: what this node is, for clients and peer nodes to judge compatibility. Answered by every node, with
      * or without an App Server (the runtime's fields then read unknown); the models are the ones `model.list` shows.
+     * The core binding is the router's [AdminRpcRouter.coreBinding], read on every call.
      */
     private fun registerNodeInfo(
         router: AdminRpcRouter,
@@ -230,7 +231,7 @@ object AdminRpcRegistry {
             lettaCodeVersion = { nativeClient?.serverInfo?.value?.lettaCodeVersion },
             models = { if (nativeClient == null) emptyList() else ModelAdminHandlers.exposedHandles(nativeClient, exposure) },
         )
-        val service = NodeInfoService(services.nodeFacts, runtime)
+        val service = NodeInfoService(services.nodeFacts, runtime) { router.coreBinding?.invoke() }
         router.registerScoped(NodeInfoWire.METHOD) { params, context ->
             when {
                 params == null || "move_check" !in params -> service.readJson()

@@ -6228,6 +6228,10 @@ abstract fun interface com.letta.mobile.data.node.diagnostics/CoreDiagnosticsSou
     abstract suspend fun read(): com.letta.mobile.data.node.diagnostics/CoreDiagnostics // com.letta.mobile.data.node.diagnostics/CoreDiagnosticsSource.read|read(){}[0]
 }
 
+abstract fun interface com.letta.mobile.data.node.info/Ed25519Verifier { // com.letta.mobile.data.node.info/Ed25519Verifier|null[0]
+    abstract fun verify(kotlin/ByteArray, kotlin/ByteArray, kotlin/ByteArray): kotlin/Boolean // com.letta.mobile.data.node.info/Ed25519Verifier.verify|verify(kotlin.ByteArray;kotlin.ByteArray;kotlin.ByteArray){}[0]
+}
+
 abstract fun interface com.letta.mobile.data.node.info/NodeInfoRpc { // com.letta.mobile.data.node.info/NodeInfoRpc|null[0]
     abstract suspend fun invoke(kotlin/String, kotlinx.serialization.json/JsonObject): kotlinx.serialization.json/JsonElement? // com.letta.mobile.data.node.info/NodeInfoRpc.invoke|invoke(kotlin.String;kotlinx.serialization.json.JsonObject){}[0]
 }
@@ -59059,6 +59063,45 @@ final class com.letta.mobile.data.node.info/NodeCompatibility { // com.letta.mob
     }
 }
 
+final class com.letta.mobile.data.node.info/NodeCoreBinding { // com.letta.mobile.data.node.info/NodeCoreBinding|null[0]
+    constructor <init>(kotlin/String, kotlin/String) // com.letta.mobile.data.node.info/NodeCoreBinding.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+    final val coreNodeId // com.letta.mobile.data.node.info/NodeCoreBinding.coreNodeId|{}coreNodeId[0]
+        final fun <get-coreNodeId>(): kotlin/String // com.letta.mobile.data.node.info/NodeCoreBinding.coreNodeId.<get-coreNodeId>|<get-coreNodeId>(){}[0]
+    final val signature // com.letta.mobile.data.node.info/NodeCoreBinding.signature|{}signature[0]
+        final fun <get-signature>(): kotlin/String // com.letta.mobile.data.node.info/NodeCoreBinding.signature.<get-signature>|<get-signature>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.node.info/NodeCoreBinding.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.node.info/NodeCoreBinding.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ...): com.letta.mobile.data.node.info/NodeCoreBinding // com.letta.mobile.data.node.info/NodeCoreBinding.copy|copy(kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.info/NodeCoreBinding.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.info/NodeCoreBinding.hashCode|hashCode(){}[0]
+    final fun message(com.letta.mobile.data.node.carrier/NodePeerIdentity): kotlin/ByteArray? // com.letta.mobile.data.node.info/NodeCoreBinding.message|message(com.letta.mobile.data.node.carrier.NodePeerIdentity){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.node.info/NodeCoreBinding.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<com.letta.mobile.data.node.info/NodeCoreBinding> { // com.letta.mobile.data.node.info/NodeCoreBinding.$serializer|null[0]
+        final val descriptor // com.letta.mobile.data.node.info/NodeCoreBinding.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // com.letta.mobile.data.node.info/NodeCoreBinding.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // com.letta.mobile.data.node.info/NodeCoreBinding.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): com.letta.mobile.data.node.info/NodeCoreBinding // com.letta.mobile.data.node.info/NodeCoreBinding.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, com.letta.mobile.data.node.info/NodeCoreBinding) // com.letta.mobile.data.node.info/NodeCoreBinding.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;com.letta.mobile.data.node.info.NodeCoreBinding){}[0]
+    }
+
+    final object Companion { // com.letta.mobile.data.node.info/NodeCoreBinding.Companion|null[0]
+        final const val DOMAIN // com.letta.mobile.data.node.info/NodeCoreBinding.Companion.DOMAIN|{}DOMAIN[0]
+            final fun <get-DOMAIN>(): kotlin/String // com.letta.mobile.data.node.info/NodeCoreBinding.Companion.DOMAIN.<get-DOMAIN>|<get-DOMAIN>(){}[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<com.letta.mobile.data.node.info/NodeCoreBinding> // com.letta.mobile.data.node.info/NodeCoreBinding.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class com.letta.mobile.data.node.info/NodeCoreBindingVerifier { // com.letta.mobile.data.node.info/NodeCoreBindingVerifier|null[0]
+    constructor <init>(com.letta.mobile.data.node.info/Ed25519Verifier) // com.letta.mobile.data.node.info/NodeCoreBindingVerifier.<init>|<init>(com.letta.mobile.data.node.info.Ed25519Verifier){}[0]
+
+    final fun verifiedCoreNodeId(com.letta.mobile.data.node.carrier/NodePeerIdentity?, com.letta.mobile.data.node.info/NodeInfo): kotlin/String? // com.letta.mobile.data.node.info/NodeCoreBindingVerifier.verifiedCoreNodeId|verifiedCoreNodeId(com.letta.mobile.data.node.carrier.NodePeerIdentity?;com.letta.mobile.data.node.info.NodeInfo){}[0]
+}
+
 final class com.letta.mobile.data.node.info/NodeFacts { // com.letta.mobile.data.node.info/NodeFacts|null[0]
     constructor <init>(kotlin/String = ..., kotlin/String = ..., kotlin.collections/Set<com.letta.mobile.data.node.info/NodeCapability> = ..., com.letta.mobile.data.node.info/RuntimePatchSetSource = ...) // com.letta.mobile.data.node.info/NodeFacts.<init>|<init>(kotlin.String;kotlin.String;kotlin.collections.Set<com.letta.mobile.data.node.info.NodeCapability>;com.letta.mobile.data.node.info.RuntimePatchSetSource){}[0]
 
@@ -59103,7 +59146,7 @@ final class com.letta.mobile.data.node.info/NodeIncompatibility { // com.letta.m
 }
 
 final class com.letta.mobile.data.node.info/NodeInfo { // com.letta.mobile.data.node.info/NodeInfo|null[0]
-    constructor <init>(kotlin/Int = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., com.letta.mobile.data.node.info/StoreFormatVersion = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/List<kotlin/String> = ..., com.letta.mobile.data.node.info/RuntimePatchSet = ...) // com.letta.mobile.data.node.info/NodeInfo.<init>|<init>(kotlin.Int;kotlin.String;kotlin.String;kotlin.String;com.letta.mobile.data.node.info.StoreFormatVersion;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;com.letta.mobile.data.node.info.RuntimePatchSet){}[0]
+    constructor <init>(kotlin/Int = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., com.letta.mobile.data.node.info/StoreFormatVersion = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/List<kotlin/String> = ..., com.letta.mobile.data.node.info/RuntimePatchSet = ..., com.letta.mobile.data.node.info/NodeCoreBinding? = ...) // com.letta.mobile.data.node.info/NodeInfo.<init>|<init>(kotlin.Int;kotlin.String;kotlin.String;kotlin.String;com.letta.mobile.data.node.info.StoreFormatVersion;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;com.letta.mobile.data.node.info.RuntimePatchSet;com.letta.mobile.data.node.info.NodeCoreBinding?){}[0]
 
     final val appVersion // com.letta.mobile.data.node.info/NodeInfo.appVersion|{}appVersion[0]
         final fun <get-appVersion>(): kotlin/String // com.letta.mobile.data.node.info/NodeInfo.appVersion.<get-appVersion>|<get-appVersion>(){}[0]
@@ -59111,6 +59154,8 @@ final class com.letta.mobile.data.node.info/NodeInfo { // com.letta.mobile.data.
         final fun <get-capabilities>(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.node.info/NodeInfo.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
     final val capabilitySet // com.letta.mobile.data.node.info/NodeInfo.capabilitySet|{}capabilitySet[0]
         final fun <get-capabilitySet>(): kotlin.collections/Set<com.letta.mobile.data.node.info/NodeCapability> // com.letta.mobile.data.node.info/NodeInfo.capabilitySet.<get-capabilitySet>|<get-capabilitySet>(){}[0]
+    final val coreBinding // com.letta.mobile.data.node.info/NodeInfo.coreBinding|{}coreBinding[0]
+        final fun <get-coreBinding>(): com.letta.mobile.data.node.info/NodeCoreBinding? // com.letta.mobile.data.node.info/NodeInfo.coreBinding.<get-coreBinding>|<get-coreBinding>(){}[0]
     final val knowsLettaCodeVersion // com.letta.mobile.data.node.info/NodeInfo.knowsLettaCodeVersion|{}knowsLettaCodeVersion[0]
         final fun <get-knowsLettaCodeVersion>(): kotlin/Boolean // com.letta.mobile.data.node.info/NodeInfo.knowsLettaCodeVersion.<get-knowsLettaCodeVersion>|<get-knowsLettaCodeVersion>(){}[0]
     final val lettaCodeVersion // com.letta.mobile.data.node.info/NodeInfo.lettaCodeVersion|{}lettaCodeVersion[0]
@@ -59134,7 +59179,8 @@ final class com.letta.mobile.data.node.info/NodeInfo { // com.letta.mobile.data.
     final fun component6(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.node.info/NodeInfo.component6|component6(){}[0]
     final fun component7(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.node.info/NodeInfo.component7|component7(){}[0]
     final fun component8(): com.letta.mobile.data.node.info/RuntimePatchSet // com.letta.mobile.data.node.info/NodeInfo.component8|component8(){}[0]
-    final fun copy(kotlin/Int = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., com.letta.mobile.data.node.info/StoreFormatVersion = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/List<kotlin/String> = ..., com.letta.mobile.data.node.info/RuntimePatchSet = ...): com.letta.mobile.data.node.info/NodeInfo // com.letta.mobile.data.node.info/NodeInfo.copy|copy(kotlin.Int;kotlin.String;kotlin.String;kotlin.String;com.letta.mobile.data.node.info.StoreFormatVersion;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;com.letta.mobile.data.node.info.RuntimePatchSet){}[0]
+    final fun component9(): com.letta.mobile.data.node.info/NodeCoreBinding? // com.letta.mobile.data.node.info/NodeInfo.component9|component9(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., com.letta.mobile.data.node.info/StoreFormatVersion = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/List<kotlin/String> = ..., com.letta.mobile.data.node.info/RuntimePatchSet = ..., com.letta.mobile.data.node.info/NodeCoreBinding? = ...): com.letta.mobile.data.node.info/NodeInfo // com.letta.mobile.data.node.info/NodeInfo.copy|copy(kotlin.Int;kotlin.String;kotlin.String;kotlin.String;com.letta.mobile.data.node.info.StoreFormatVersion;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;com.letta.mobile.data.node.info.RuntimePatchSet;com.letta.mobile.data.node.info.NodeCoreBinding?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.info/NodeInfo.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.info/NodeInfo.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.node.info/NodeInfo.toString|toString(){}[0]
@@ -59156,7 +59202,7 @@ final class com.letta.mobile.data.node.info/NodeInfo { // com.letta.mobile.data.
 }
 
 final class com.letta.mobile.data.node.info/NodeInfoService { // com.letta.mobile.data.node.info/NodeInfoService|null[0]
-    constructor <init>(com.letta.mobile.data.node.info/NodeFacts, com.letta.mobile.data.node.info/NodeRuntimeFacts = ...) // com.letta.mobile.data.node.info/NodeInfoService.<init>|<init>(com.letta.mobile.data.node.info.NodeFacts;com.letta.mobile.data.node.info.NodeRuntimeFacts){}[0]
+    constructor <init>(com.letta.mobile.data.node.info/NodeFacts, com.letta.mobile.data.node.info/NodeRuntimeFacts = ..., kotlin.coroutines/SuspendFunction0<com.letta.mobile.data.node.info/NodeCoreBinding?> = ...) // com.letta.mobile.data.node.info/NodeInfoService.<init>|<init>(com.letta.mobile.data.node.info.NodeFacts;com.letta.mobile.data.node.info.NodeRuntimeFacts;kotlin.coroutines.SuspendFunction0<com.letta.mobile.data.node.info.NodeCoreBinding?>){}[0]
 
     final suspend fun read(): com.letta.mobile.data.node.info/NodeInfo // com.letta.mobile.data.node.info/NodeInfoService.read|read(){}[0]
     final suspend fun readJson(): kotlinx.serialization.json/JsonElement // com.letta.mobile.data.node.info/NodeInfoService.readJson|readJson(){}[0]

@@ -3,6 +3,7 @@ package com.letta.mobile.data.node.core
 import com.letta.mobile.core.ffi.CatalogDocument
 import com.letta.mobile.core.ffi.CatalogEvent
 import com.letta.mobile.core.ffi.CatalogEventListener
+import com.letta.mobile.core.ffi.CoreBinding
 import com.letta.mobile.core.ffi.CoreNode
 import com.letta.mobile.core.ffi.MembershipListener
 import com.letta.mobile.core.ffi.MembershipView
@@ -20,6 +21,7 @@ import com.letta.mobile.core.ffi.SignedMembershipOp
 import com.letta.mobile.core.ffi.TaskHandle
 import com.letta.mobile.core.ffi.Transport
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.carrier.NodePeerIdentity
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -60,6 +62,9 @@ class UniffiCoreNode internal constructor(
     internal suspend fun runtimeParity(): String = withContext(blocking) { node.runtimeParity() }
 
     override suspend fun info(): NodeInfo = withContext(blocking) { node.info() }
+
+    override suspend fun coreBinding(endpoint: NodePeerIdentity): CoreBinding =
+        withContext(blocking) { node.coreBinding(endpoint.value) }
 
     override suspend fun catalogDocuments(): List<CatalogDocument> = node.catalogDocuments()
 

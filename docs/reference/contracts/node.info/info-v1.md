@@ -104,4 +104,5 @@ from a refusal. `core_binding` lets a node vouch for its core without an admin g
   the rest of the answer. The answer never fails because of the binding.
 
 Vectors: `core-binding-vectors-v1.json` beside this file. Rust (core-node) signs and checks against them. Kotlin
-(sharedLogic jvmTest) verifies every case.
+(sharedLogic jvmTest) verifies every case, and `BakenCoreBindingContractTest` has the real core, keyed with the
+vectors' seed, sign the same binding across the bridge.
