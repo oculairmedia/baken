@@ -102,7 +102,7 @@ class LocalAppServerDeviceSmokeTest {
             assertTrue(lease.serverUrl, lease.serverUrl.matches(Regex("""ws://127\.0\.0\.1:\d+""")))
 
             deletingSmokeAgentsAfter(http, lease) {
-                runToolTurn(http, lease, modelHandle, fake, project.storageDirectory)
+                runToolTurn(http, lease, ToolTurn(modelHandle, fake, project.storageDirectory))
                 assertTrue("the host is still serving", host.health.value.active)
             }
             lease.close()
@@ -129,15 +129,13 @@ class LocalAppServerDeviceSmokeTest {
         scope = scope,
     )
 
-    private suspend fun runToolTurn(
-        http: HttpClient,
-        lease: LocalAppServerLease,
-        modelHandle: String,
-        fake: FakeOpenAiServer?,
-        storageDirectory: File,
-    ) {
+    /** The model, the fake model server (null for a real endpoint) and the runtime's storage directory of one tool turn. */
+    private class ToolTurn(val modelHandle: String, val fake: FakeOpenAiServer?, val storageDirectory: File)
+
+    private suspend fun runToolTurn(http: HttpClient, lease: LocalAppServerLease, turn: ToolTurn) {
+        val fake = turn.fake
         assertServesThisContract(http, lease)
-        val (agentId, conversationId) = createAgentAndConversation(http, lease, modelHandle)
+        val (agentId, conversationId) = createAgentAndConversation(http, lease, turn.modelHandle)
         val toolTurnMessage = "Run `${FakeOpenAiServer.TOOL_COMMAND}` with your shell tool and tell me what it printed. " +
             "(transcript-marker ${UUID.randomUUID()})"
         val lines = mutableListOf<String>()
@@ -163,7 +161,8 @@ class LocalAppServerDeviceSmokeTest {
             assertTrue("tool return: $lines", lines.any { it.startsWith("[tool-return]") })
             assertTrue("the shell tool must succeed: $lines", lines.none { it.startsWith("[tool-return] Failed") })
         }
-        assertTranscriptPersisted(http, lease, TranscriptCheck(agentId, conversationId, toolTurnMessage, fake != null, storageDirectory))
+        val check = TranscriptCheck(agentId, conversationId, toolTurnMessage, fake != null, turn.storageDirectory)
+        assertTranscriptPersisted(http, lease, check)
         assertImageTurnCompletes(lease, agentId, conversationId)
     }
 
