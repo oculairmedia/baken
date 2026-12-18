@@ -91,6 +91,16 @@ tokens while a local subagent ran (external coding-agent workers already report 
 | `lcp-subagent-model-settings` | Custom subagent frontmatter `contextWindow`, `maxOutputTokens` (positive integers) and `reasoning` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`). Invalid values fail the definition load. The parent passes them in `LETTA_SUBAGENT_MODEL_SETTINGS`; the child applies them after taking its turn lock and before its first turn, to its conversation or, when it runs in its agent's `default` conversation, to that agent. The output limit is merged into the stored `model_settings` because the local backend's update helper drops `max_output_tokens`. |
 | `lcp-subagent-no-tools` | Custom subagent frontmatter `tools: none` gives the subagent zero tools: it launches with `--tools ""`, which the child applies to its built-in registry, external tools and mod tools. Previously an empty tool list parsed to "all" and no `--tools` was passed. An omitted or blank `tools` still means every tool; a named list launches as before. Measured through the real `Agent` tool: 2,290 input tokens per turn with `tools: none`, 2,623 with `tools: Read`. |
 
+## Scheduled cron turns follow placement
+
+The `lcp-cron-placement` patch makes letta-code's own scheduler ask the host's cron fence
+(runtime-host-v1 RH-3b) before it queues a cron occurrence and again before that occurrence starts
+a turn, and settle it when its turn ends or it leaves the queue. The host announces the fence in
+`<backend>/.baken-cron-fence.json`; with no announcement (no core node, or a dead host) every
+occurrence fires as before. A refused occurrence is skipped and recorded in the task's run log with
+reason `not_holder`, `moving` or `placement_unavailable`; it is never caught up. The patch adds one
+to the boot count. Tests: `test/patch-loader-cron-placement.test.ts`.
+
 ## Conversation create reads its memory in one batch
 
 The `lcp-memory-batched-read` patch uses one `git cat-file --batch` process for projected Markdown

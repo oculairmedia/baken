@@ -321,5 +321,17 @@
       "target": "letta-code@0.34.71+lcp:95d995b3a8ede53895d938c08f8ba364474ead63c3ef250826c246c81588a0d5",
       "compatible": false
     }
+  ],
+  "cron_fence": [
+    {"name": "open_active", "closed": false, "admission": "admit", "state": null, "answer": {"decision": "admit"}},
+    {"name": "open_not_holder", "closed": false, "admission": "refused", "state": "active", "answer": {"decision": "skip", "reason": "not_holder"}},
+    {"name": "open_moving", "closed": false, "admission": "refused", "state": "moving", "answer": {"decision": "skip", "reason": "moving"}},
+    {"name": "open_placeless", "closed": false, "admission": "refused", "state": "placeless", "answer": {"decision": "skip", "reason": "not_holder"}},
+    {"name": "open_superseded_unknown", "closed": false, "admission": "refused", "state": "superseded_unknown", "answer": {"decision": "skip", "reason": "not_holder"}},
+    {"name": "open_unavailable", "closed": false, "admission": "unavailable", "state": null, "answer": {"decision": "skip", "reason": "placement_unavailable"}},
+    {"name": "closed_then_active_reopens", "closed": true, "admission": "admit", "state": null, "answer": {"decision": "admit"}},
+    {"name": "closed_not_holder", "closed": true, "admission": "refused", "state": "active", "answer": {"decision": "skip", "reason": "moving"}},
+    {"name": "closed_moving", "closed": true, "admission": "refused", "state": "moving", "answer": {"decision": "skip", "reason": "moving"}},
+    {"name": "closed_unavailable", "closed": true, "admission": "unavailable", "state": null, "answer": {"decision": "skip", "reason": "moving"}}
   ]
 }
