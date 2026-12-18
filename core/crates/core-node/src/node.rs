@@ -179,6 +179,9 @@ pub(crate) struct Inner<S> {
     /// A local claim alone cannot admit turns. Each actor publishes its started epoch here.
     serving: Mutex<BTreeMap<LogId, Epoch>>,
     pub(crate) shell_creation: tokio::sync::Mutex<()>,
+    /// Serializes finding or creating an agent's document, so the background placement copy and
+    /// a branch record racing right after a node takes the agent list one document, not two.
+    pub(crate) agent_doc_creation: tokio::sync::Mutex<()>,
     /// Holder logs awaiting a signed divergence payload for the session tree.
     pub(crate) pending_catalog: Mutex<BTreeSet<LogId>>,
     pub(crate) backend_jobs: BackendJobs,
@@ -809,6 +812,7 @@ impl<S: Store + 'static> Node<S> {
             moving: Mutex::new(BTreeSet::new()),
             serving: Mutex::new(BTreeMap::new()),
             shell_creation: tokio::sync::Mutex::new(()),
+            agent_doc_creation: tokio::sync::Mutex::new(()),
             pending_catalog: Mutex::new(BTreeSet::new()),
             backend_jobs: backend_lease.jobs(),
         });

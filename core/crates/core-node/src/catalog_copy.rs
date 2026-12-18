@@ -416,24 +416,44 @@ impl<S: Store + 'static> Inner<S> {
     }
 
     /// The agent's listed document, or a new one listed in the directory.
+    ///
+    /// The placement copy a node starts on taking the agent and a branch recorded right after
+    /// both arrive here before the directory lists a document. Creation is serialized and the
+    /// directory reread under the lock, so the second caller writes the document the first
+    /// listed instead of failing with "agent already listed".
     async fn agent_doc(
         self: &Arc<Self>,
         writer: Writer,
         agent: &AgentId,
     ) -> Result<DocUrl, NodeError> {
+        if let Some(url) = Box::pin(self.listed_agent_doc(writer, agent)).await?.1 {
+            return Ok(url);
+        }
+        let _guard = self.agent_doc_creation.lock().await;
+        match Box::pin(self.listed_agent_doc(writer, agent)).await? {
+            (_, Some(url)) => Ok(url),
+            (directory, None) => Box::pin(self.create_agent_doc(writer, &directory, agent)).await,
+        }
+    }
+
+    /// The writable directory and, registered, the agent's document when it lists one.
+    async fn listed_agent_doc(
+        &self,
+        writer: Writer,
+        agent: &AgentId,
+    ) -> Result<(ConstellationView, Option<DocUrl>), NodeError> {
         let directory = self.shell_directory(&writer.root).await?;
         self.check_writer(writer, writer.root)?;
-        if let Some(url) = directory
+        let url = directory
             .agents
             .get(agent.as_str())
             .and_then(|entry| entry.entry.doc_url.as_deref())
-            .and_then(|url| url.parse::<DocUrl>().ok())
-        {
+            .and_then(|url| url.parse::<DocUrl>().ok());
+        if let Some(url) = url {
             self.catalog
                 .register(DocClass::Agent, url.doc_id(), Some(agent.clone()))?;
-            return Ok(url);
         }
-        self.create_agent_doc(writer, &directory, agent).await
+        Ok((directory, url))
     }
 
     async fn create_agent_doc(

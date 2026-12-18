@@ -401,3 +401,34 @@ async fn two_nodes_converge_on_one_roster_after_branching_apart() {
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
+
+/// letta-mobile-d0oir.131: a branch recorded right after create races the placement copy the
+/// holder starts in the background; both find no listed document. Every caller must write the
+/// one document the first of them lists, never fail with "agent already listed".
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn branches_recorded_right_after_create_share_the_one_listed_document() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let a = start(1, dir.path(), &network).await;
+    let agent = AgentId::new("agent-lineage-race");
+    create_held(&a, &agent).await;
+    let record = |id: &'static str| {
+        a.node
+            .record_branch(branch(&agent, id, "conv-a", NodeKind::Fork))
+    };
+    let outcomes = tokio::join!(
+        record("conv-r1"),
+        record("conv-r2"),
+        record("conv-r3"),
+        record("conv-r4")
+    );
+    let outcomes =
+        [outcomes.0, outcomes.1, outcomes.2, outcomes.3].map(|r| r.map_err(|e| e.to_string()));
+    assert_eq!(outcomes, [Ok(true), Ok(true), Ok(true), Ok(true)]);
+
+    let placement = catalog_shows("A's copy of its own agent", &a, &agent, |_| true).await;
+    assert_eq!(placement.holder, id(1).to_hex());
+    let tree = roster(&a).await.expect("one listed document");
+    assert_eq!(tree[agent.as_str()].len(), 5, "root and the four forks");
+    a.node.shutdown().await;
+}
