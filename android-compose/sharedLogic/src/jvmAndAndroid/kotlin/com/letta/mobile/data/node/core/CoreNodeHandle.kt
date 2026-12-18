@@ -12,12 +12,14 @@ import com.letta.mobile.core.ffi.NodeInfo
 import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.PeerPresence
 import com.letta.mobile.core.ffi.PlacementStatus
+import com.letta.mobile.core.ffi.ReplicationStatus
 import com.letta.mobile.core.ffi.SignedMembershipOp
 import com.letta.mobile.core.ffi.TakeoverOutcome
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.node.core.shell.CoreCatalogShell
 import com.letta.mobile.data.transport.identity.TransportPeerId
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * One Baken node run by the Rust core (the `baken_core` library), as the app sees it. Every call
@@ -119,6 +121,14 @@ interface CoreNodeMembershipControl {
 interface CoreNodeAgentControl {
     /** Where [agent] lives by this node's copy of its log, and this node's input gate; null if unknown. */
     suspend fun placement(agent: AgentId): PlacementStatus?
+
+    /**
+     * How current this node's copy of [agent]'s log is (replication-v1): the status now, then the latest after each
+     * change of its log; null while this node keeps no log for it. Conflated; one core subscription per collector,
+     * cancelled with it. Unlike the membership streams it completes when the node stops (R-7). A handle with no such
+     * stream (a test double) reports no status, which the shell shows as nothing.
+     */
+    fun replication(agent: AgentId): Flow<ReplicationStatus?> = flowOf(null)
 
     /**
      * Creates [agent]'s log with this node as holder: exports the agent's files, starts its runtime

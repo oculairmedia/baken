@@ -4,6 +4,7 @@ import com.letta.mobile.crash.CrashReporter
 import com.letta.mobile.data.canvas.workspace.SharedNotebooks
 import com.letta.mobile.ui.canvas.plugin.CanvasDocumentViewerRegistry
 import com.letta.mobile.data.node.control.ExecutionPickerSource
+import com.letta.mobile.data.node.placement.AgentReplicationSource
 import com.letta.mobile.data.notify.AttentionPrefsRepository
 import com.letta.mobile.data.presence.ConversationRunRegistry
 import com.letta.mobile.data.repository.api.IAgentRepository
@@ -19,7 +20,7 @@ import com.letta.mobile.ui.screens.canvas.AndroidCanvasBoards
 /**
  * Activity collaborators deferred behind [Lazy] so first composition shares the IO-warmed
  * settings/Keystore/agent graph instead of blocking on it during onCreate.
- * [crashReporter] is eager because the Application already constructed it; [executionPickers] reads the core node only when first read.
+ * [crashReporter] is eager because the Application already constructed it; [executionPickers] and [agentReplication] read the core node only when first read.
  */
 @ActivityScoped
 class MainActivityDependencies @Inject constructor(
@@ -35,6 +36,7 @@ class MainActivityDependencies @Inject constructor(
     private val lazySubagentRepository: Lazy<ISubagentRepository>,
     private val lazySharedNotebooks: Lazy<SharedNotebooks>,
     val executionPickers: ExecutionPickerSource,
+    val agentReplication: AgentReplicationSource,
 ) {
     val settingsRepository: ISettingsRepository get() = lazySettingsRepository.get()
     /** The roster and the per-agent settings the mascot identity registry is derived from. */

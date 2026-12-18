@@ -41,6 +41,8 @@ import com.letta.mobile.ui.shell.nowactive.NowActiveBarActions
 import com.letta.mobile.ui.shell.nowactive.NowActiveBarState
 import com.letta.mobile.ui.shell.nowactive.NowActiveIdentity
 import com.letta.mobile.ui.shell.nowactive.NowActiveRunControls
+import com.letta.mobile.ui.shell.placement.ShellAgentReplication
+import com.letta.mobile.ui.shell.placement.ShellReplicationChip
 import com.letta.mobile.ui.theme.LettaDimens
 import org.jetbrains.compose.resources.stringResource
 
@@ -94,6 +96,12 @@ data class ShellWorkspaceHeaderState(
      */
     val minimal: ShellMinimalHeader? = null,
     val history: ShellHistoryControls = ShellHistoryControls(),
+    /**
+     * Where the agent in view runs and whether this device's copy is current (replication-v1 R-10), drawn as a quiet
+     * chip after the identity; null draws nothing. The workspace fills it, so a hoisted header (the desktop's title bar)
+     * draws it too.
+     */
+    val replication: ShellAgentReplication? = null,
 )
 
 object ShellWorkspaceHeaderTags {
@@ -128,12 +136,16 @@ fun ShellWorkspaceHeader(state: ShellWorkspaceHeaderState, modifier: Modifier = 
             nav = state.sidebar?.takeIf { it.collapsed }?.overflow
                 ?.let { overflow -> HeaderNav.Custom { ShellSidebarOverflowMenu(overflow) } }
                 ?: HeaderNav.None,
-            actions = state.identity?.let { identity ->
-                listOf(HeaderAction.Custom { NowActiveRunControls(state = identity, actions = state.identityActions) })
-            }.orEmpty(),
+            actions = headerActions(state),
         ),
     )
 }
+
+/** The wide header's trailing controls: the replication chip, then the run controls while an identity shows. */
+private fun headerActions(state: ShellWorkspaceHeaderState): List<HeaderAction> = listOfNotNull(
+    state.replication?.let { shown -> HeaderAction.Custom { ShellReplicationChip(shown) } },
+    state.identity?.let { identity -> HeaderAction.Custom { NowActiveRunControls(state = identity, actions = state.identityActions) } },
+)
 
 /**
  * The header shows the page's own name as plain text, so the page should not title itself again: a

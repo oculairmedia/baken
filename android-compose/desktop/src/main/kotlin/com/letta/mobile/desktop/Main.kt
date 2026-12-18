@@ -29,6 +29,7 @@ import com.letta.mobile.data.node.core.CoreIdentityProcess
 import com.letta.mobile.data.node.core.DesktopPlatformSignals
 import com.letta.mobile.data.node.core.withCoreIdentity
 import com.letta.mobile.data.node.control.executionPickers
+import com.letta.mobile.data.node.membership.agentReplication
 import com.letta.mobile.data.node.membership.memberSections
 import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
 import com.letta.mobile.desktop.security.DesktopIrohIdentity
@@ -41,6 +42,7 @@ import com.letta.mobile.ui.mascot.MascotCursorCapture
 import com.letta.mobile.ui.mascot.MascotIdentityRegistry
 import com.letta.mobile.ui.mascot.MascotTransport
 import com.letta.mobile.ui.memory.LocalMemoryGraphTunings
+import com.letta.mobile.ui.shell.placement.LocalAgentReplicationSource
 import com.letta.mobile.ui.shell.workspace.LocalShellMembers
 import com.letta.mobile.ui.shell.workspace.ShellWorkspaceHeaderState
 import com.letta.mobile.ui.theme.HighContrastPreference
@@ -203,6 +205,7 @@ private fun DesktopWindowContent(
             LocalDesktopCoreIdentity provides coreIdentity,
             LocalShellMembers provides members?.collectAsState(initial = null)?.value,
             com.letta.mobile.ui.shell.execution.LocalExecutionPickers provides remember(coreIdentity) { coreIdentity?.executionPickers() },
+            LocalAgentReplicationSource provides remember(coreIdentity) { coreIdentity?.agentReplication() },
             LocalMemoryGraphTunings provides graphTunings,
             LocalWindowExceptionHandlerFactory provides CrashReportingExceptionHandlerFactory,
             LocalMermaidDiagramRenderer provides DesktopMermaidDiagramRenderer,

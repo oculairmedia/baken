@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
                 LocalShellTaskRegistry provides deps.subagentRepository,
                 com.letta.mobile.ui.shell.workspace.LocalSharedNotebooks provides deps.sharedNotebooks,
                 com.letta.mobile.ui.shell.execution.LocalExecutionPickers provides deps.executionPickers,
+                com.letta.mobile.ui.shell.placement.LocalAgentReplicationSource provides deps.agentReplication,
             ) {
                 LettaTheme(
                     appTheme = appThemeState.value,

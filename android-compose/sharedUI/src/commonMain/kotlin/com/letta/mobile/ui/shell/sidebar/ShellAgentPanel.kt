@@ -220,6 +220,10 @@ private fun ShellPanelHeader(frame: ShellPanelFrame) {
             ShellPanelTitleSlot(state = state, onEditAgent = frame.actions.onEditAgent, modifier = Modifier.fillMaxWidth())
             if (!state.home) Box(Modifier.align(Alignment.TopEnd)) { ShellAgentOverflowMenu(frame) }
         }
+        val placement = LocalAgentPlacementBadge.current
+        if (placement != null && !state.home) {
+            Box(Modifier.fillMaxWidth().padding(top = LettaDimens.Space.xs), contentAlignment = Alignment.Center) { placement() }
+        }
         if (agentCard != null && !state.home) {
             Box(Modifier.fillMaxWidth().padding(top = LettaDimens.Space.sm).testTag(ShellAgentPanelTags.AGENT_CARD)) { agentCard() }
         }

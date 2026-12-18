@@ -18,6 +18,8 @@ import com.letta.mobile.core.ffi.PeerPresence
 import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.core.ffi.PlatformHooks
 import com.letta.mobile.core.ffi.PresenceListener
+import com.letta.mobile.core.ffi.ReplicationListener
+import com.letta.mobile.core.ffi.ReplicationStatus
 import com.letta.mobile.core.ffi.RuntimeHost
 import com.letta.mobile.core.ffi.SignedMembershipOp
 import com.letta.mobile.core.ffi.TaskHandle
@@ -49,7 +51,7 @@ class UniffiCoreNode internal constructor(
     private val bootstrap: CoreMembershipBootstrap?,
 ) : CoreNodeHandle,
     CoreNodeMembershipControl by UniffiMembershipControl(node, blocking),
-    CoreNodeAgentControl by UniffiAgentControl(node) {
+    CoreNodeAgentControl by UniffiAgentControl(node, blocking) {
     /** Bind a native node using its configured membership. */
     constructor(node: CoreNode, blocking: CoroutineContext = Dispatchers.IO) : this(node, blocking, null)
 
@@ -171,8 +173,23 @@ private class UniffiMembershipControl(
 }
 
 /** The agent placement read, creation and move of one core node. */
-private class UniffiAgentControl(private val node: CoreNode) : CoreNodeAgentControl {
+private class UniffiAgentControl(private val node: CoreNode, private val blocking: CoroutineContext) : CoreNodeAgentControl {
     override suspend fun placement(agent: AgentId): PlacementStatus? = node.placement(agent.value)
+
+    override fun replication(agent: AgentId): Flow<ReplicationStatus?> = coreStream<ReplicationStatus?>(blocking) { channel ->
+        node.subscribeReplication(
+            agent.value,
+            object : ReplicationListener {
+                override fun onStatus(status: ReplicationStatus?) {
+                    channel.trySend(status)
+                }
+
+                override fun onClosed() {
+                    channel.close()
+                }
+            },
+        )
+    }.conflate()
 
     override suspend fun createAgent(agent: AgentId) = node.createAgent(agent.value)
 

@@ -66,6 +66,9 @@ import com.letta.mobile.ui.mascot.DriveMascotStage
 import com.letta.mobile.ui.mascot.MascotTransportLayer
 import com.letta.mobile.ui.shell.LocalShellFloatingChromeInset
 import com.letta.mobile.ui.shell.execution.ProvideShellExecution
+import com.letta.mobile.ui.shell.placement.LocalShellAgentReplication
+import com.letta.mobile.ui.shell.sideview.MembersWayIn
+import com.letta.mobile.ui.shell.sideview.ProvideShellReplication
 import com.letta.mobile.ui.shell.ShellNavDrawerSheet
 import com.letta.mobile.ui.shell.rail.LocalRailLane
 import com.letta.mobile.ui.shell.rail.ShellLibraryRail
@@ -170,13 +173,15 @@ private fun WorkspaceSurface(
                                 ProvideCanvasDocumentViewerRegistry(viewers) {
                                     val openAgent = state.navigation.panel.agent.agentId?.let(::AgentId)
                                     ProvideShellExecution(openAgent, state.layout.lanesStore, fit.compact) {
-                                        ProvideObjectVerbs(host.objectPins, shellObjectVerbFeedback()) {
-                                            val rail = rememberPinnedRailState(state.navigation.rail, host.objectPins)
-                                            val pinnedState = state.copy(navigation = state.navigation.copy(rail = rail))
-                                            ProvideShowOnCanvas(host.actions.panel) {
-                                                WorkspaceColumn(WorkspaceFrame(pinnedState, host, host.drawer, fit))
+                                        ProvideShellReplication(openAgent, MembersWayIn(state.layout.lanesStore, fit.compact, LocalShellMembers.current != null)) {
+                                            ProvideObjectVerbs(host.objectPins, shellObjectVerbFeedback()) {
+                                                val rail = rememberPinnedRailState(state.navigation.rail, host.objectPins)
+                                                val pinnedState = state.copy(navigation = state.navigation.copy(rail = rail))
+                                                ProvideShowOnCanvas(host.actions.panel) {
+                                                    WorkspaceColumn(WorkspaceFrame(pinnedState, host, host.drawer, fit))
+                                                }
+                                                host.slots.overlays()
                                             }
-                                            host.slots.overlays()
                                         }
                                     }
                                 }
@@ -274,6 +279,7 @@ private fun WorkspaceFrame.header(): ShellWorkspaceHeaderState {
     val navigation = state.navigation
     val base = state.header.copy(
         history = ShellHistoryControls(navigation.canGoBack, navigation.canGoForward, host.actions.onBack, host.actions.onForward),
+        replication = LocalShellAgentReplication.current,
     )
     if (!fit.compact) return base.copy(sidebar = base.sidebar.takeIf { fit.panelFits && !onAppWidePage() })
     val railActions = host.actions.rail

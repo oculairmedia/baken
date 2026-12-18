@@ -25,6 +25,7 @@ import com.letta.mobile.ui.shell.header.HeaderAction
 import com.letta.mobile.ui.shell.header.HeaderControls
 import com.letta.mobile.ui.shell.header.HeaderTitle
 import com.letta.mobile.ui.shell.header.ShellHeaderWithPersistentControls
+import com.letta.mobile.ui.shell.placement.ShellReplicationChip
 import com.letta.mobile.ui.shell.rail.ShellAgentRailActions
 import org.jetbrains.compose.resources.stringResource
 
@@ -57,7 +58,12 @@ internal fun ShellMinimalWorkspaceHeader(
                     ?: HeaderTitle.Text(state.title ?: Brand.NAME),
                 modifier = modifier,
                 search = state.search,
-                controls = HeaderControls(actions = listOf(HeaderAction.Custom { ShellDrawerMenuButton(minimal.onOpenNavigation) })),
+                controls = HeaderControls(
+                    actions = listOfNotNull(
+                        state.replication?.let { shown -> HeaderAction.Custom { ShellReplicationChip(shown) } },
+                        HeaderAction.Custom { ShellDrawerMenuButton(minimal.onOpenNavigation) },
+                    ),
+                ),
             )
         }
     }

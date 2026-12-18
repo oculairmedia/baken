@@ -12,6 +12,8 @@ import com.letta.mobile.data.node.core.CoreNodeActivationConfig
 import com.letta.mobile.data.node.core.CoreNodeSpec
 import com.letta.mobile.data.node.core.ProcessPlatformSignals
 import com.letta.mobile.data.node.core.coreNodeOptInSetting
+import com.letta.mobile.data.node.membership.lazyAgentReplicationSource
+import com.letta.mobile.data.node.placement.AgentReplicationSource
 import com.letta.mobile.data.repository.api.ISettingsRepository
 import com.letta.mobile.data.security.KeystoreIrohIdentityStore
 import com.letta.mobile.data.session.ProcessScope
@@ -62,6 +64,15 @@ object CoreNodeModule {
     @Singleton
     fun provideExecutionPickers(activation: Lazy<CoreNodeActivation>): ExecutionPickerSource =
         lazyExecutionPickerSource({ activation.get() }, reachesPeers = false)
+
+    /**
+     * Where the shell reads where an agent runs and whether the phone's copy is current (replication-v1), over the same
+     * core node, built only once something first reads it.
+     */
+    @Provides
+    @Singleton
+    fun provideAgentReplication(activation: Lazy<CoreNodeActivation>): AgentReplicationSource =
+        lazyAgentReplicationSource { activation.get().node }
 
     @Provides
     @Singleton
