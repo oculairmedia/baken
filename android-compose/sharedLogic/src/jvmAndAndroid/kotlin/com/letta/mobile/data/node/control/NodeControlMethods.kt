@@ -221,18 +221,6 @@ internal class NodeControlMethods(
         return after.toResponse(roster)
     }
 
-    private suspend fun CoreNodeHandle.heldTargets(
-        agent: AgentId,
-        peers: List<PeerPresence> = emptyList(),
-    ): Pair<MoveTargets, ConstellationRoster> {
-        val self = CoreNodeId(address().nodeId)
-        val status = placement(agent)?.takeIf { it.isActiveFor(agent) && it.isHeldBy(self) } ?: adminError("not_holder")
-        val view = membership()
-        val roster = view.toRoster(self, peers)
-        val targets = MoveTargets.of(roster, view.heads, status.toAgentPlacement()) ?: adminError("not_holder")
-        return targets to roster
-    }
-
     private inline fun <reified T> decode(params: JsonObject?): T = try {
         Json.decodeFromJsonElement<T>(params ?: adminError("invalid_params"))
     } catch (_: SerializationException) {
@@ -283,4 +271,17 @@ private fun MoveTargets.toResponse(roster: ConstellationRoster): MoveTargetsResp
     val names = roster.members.associate { it.id to it.name }
     val rows = online.map { (node, isOnline) -> MoveTargetRow(node.hex, names[node], isOnline, check = null) }
     return MoveTargetsResponse(ControlEpoch(epochN.toULong(), epochClaimant), heads.sorted(), rows)
+}
+
+/** The holder's move targets for [agent] with the roster they name members from; `not_holder` anywhere else (MT-1). */
+private suspend fun CoreNodeHandle.heldTargets(
+    agent: AgentId,
+    peers: List<PeerPresence> = emptyList(),
+): Pair<MoveTargets, ConstellationRoster> {
+    val self = CoreNodeId(address().nodeId)
+    val status = placement(agent)?.takeIf { it.isActiveFor(agent) && it.isHeldBy(self) } ?: adminError("not_holder")
+    val view = membership()
+    val roster = view.toRoster(self, peers)
+    val targets = MoveTargets.of(roster, view.heads, status.toAgentPlacement()) ?: adminError("not_holder")
+    return targets to roster
 }
