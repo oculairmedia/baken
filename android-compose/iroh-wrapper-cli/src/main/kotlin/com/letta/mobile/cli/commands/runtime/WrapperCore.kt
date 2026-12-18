@@ -64,10 +64,12 @@ internal class WrapperCoreOptions : OptionGroup() {
         return HeadlessCoreNetwork(File(key), bind, directOnly, membership?.let(::File))
     }
 
+    /** The headless core's private directory. */
+    fun directory(): File = dataDir?.let(::File) ?: File(System.getProperty("user.home"), ".letta-mobile/wrapper-core")
+
     fun bind(scope: CoroutineScope, bindings: WrapperCoreBindings, network: HeadlessCoreNetwork?): AlwaysOnCore {
-        val directory = dataDir?.let(::File) ?: File(System.getProperty("user.home"), ".letta-mobile/wrapper-core")
         return AlwaysOnCore(
-            scope, bindings, directory, packagedLibrary(), PlatformSignals(flowOf(true), emptyFlow()), network,
+            scope, bindings, directory(), packagedLibrary(), PlatformSignals(flowOf(true), emptyFlow()), network,
         )
     }
 
@@ -79,18 +81,26 @@ internal class WrapperCoreOptions : OptionGroup() {
     }
 }
 
-/** Resolve the installed executable just as the owned child does, following npm launcher symlinks. */
+/**
+ * Resolve the installed executable just as the owned child does, following npm launcher symlinks. With
+ * [profiles], the owned App Server's spawns read this node's profile files from there (runtime-host-v1 RH-12a),
+ * written from the operator's files the wrapper's [environment] names.
+ */
 internal class WrapperCoreBindings(
     override val appServer: LocalAppServerHost,
     private val backend: File,
     private val command: String,
     private val status: String?,
+    private val profiles: File? = null,
+    private val environment: () -> Map<String, String> = System::getenv,
 ) : CoreNodeRuntimeBindings() {
     override val turns = TurnLedgerRegistry()
 
     override fun backendDir(): File = backend
 
-    override fun launchEnvironment(): Map<String, String> = System.getenv()
+    override fun launchEnvironment(): Map<String, String> = environment()
+
+    override fun runtimeProfileDirectory(): File? = profiles
 
     override fun patchStatusFile(): File? = status?.takeIf(String::isNotBlank)?.let(::File) ?: super.patchStatusFile()
 

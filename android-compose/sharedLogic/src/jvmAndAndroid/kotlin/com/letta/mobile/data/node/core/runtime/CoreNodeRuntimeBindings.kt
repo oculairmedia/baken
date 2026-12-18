@@ -7,6 +7,7 @@ import com.letta.mobile.data.node.core.CoreNodeRuntime
 import com.letta.mobile.data.node.info.RuntimePatchStatusFileSource
 import com.letta.mobile.data.runtime.host.LocalAppServerHost
 import java.io.File
+import java.io.IOException
 
 /**
  * What a platform binds for its core node's runtime: its [appServer], the [turns] its chat runs
@@ -34,14 +35,42 @@ abstract class CoreNodeRuntimeBindings {
     /** Working directory for a launch before the first process is running. Null inherits the host directory. */
     protected open fun launchWorkingDirectory(): File? = null
 
+    /**
+     * Where this host writes the profile files its App Server reads (runtime-host-v1 RH-12a). Null, the
+     * default, writes none and leaves the App Server on the files its launch environment names.
+     */
+    protected open fun runtimeProfileDirectory(): File? = null
+
     private fun availableProfiles(): Map<String, String> {
         val running = appServer.runningLaunch
         val directory = if (running == null) launchWorkingDirectory() else running.workingDirectory?.let { File(it) }
         val environment = if (running == null) launchEnvironment() else System.getenv() + running.environment
-        return RuntimeModelProfiles.handles(environment) { path ->
-            smallJsonObject(directory?.resolve(path) ?: File(path))
+        return RuntimeModelProfiles.handles(environment) { path -> readProfileFile(directory, path) }
+    }
+
+    /**
+     * The variables an App Server spawn needs so letta-code's profile mod resolves exactly this node's
+     * model-profile bindings (runtime-host-v1 RH-12a). The bindings and the catalog they are bound in
+     * come from the files [launchEnvironment] names, the same snapshot the node's bindings come from;
+     * they are written into [runtimeProfileDirectory] as handles and catalog fields only, and the
+     * result names those copies. A failed write names no file, so no profile resolves rather than a
+     * stale one. Empty when the host writes no files.
+     */
+    fun profileLaunchEnvironment(): Map<String, String> {
+        val directory = runtimeProfileDirectory() ?: return emptyMap()
+        val environment = launchEnvironment()
+        val workingDirectory = launchWorkingDirectory()
+        val read = { path: String -> readProfileFile(workingDirectory, path) }
+        val profiles = RuntimeModelProfiles.handles(environment, read).map { (profile, handle) -> ModelProfileBinding(profile, handle) }
+        val catalog = environment[RuntimeModelProfiles.CATALOG_ENV]?.takeIf(String::isNotBlank)?.let(read)
+        return try {
+            RuntimeProfileFiles.write(directory, profiles, catalog)
+        } catch (_: IOException) {
+            RuntimeProfileFiles.NONE
         }
     }
+
+    private fun readProfileFile(directory: File?, path: String) = smallJsonObject(directory?.resolve(path) ?: File(path))
 
     /** The installed package directory, located once: an installation does not change under a running app. */
     private val packageDir: File? by lazy { lettaEntryPoint()?.parentFile }

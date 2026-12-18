@@ -42584,6 +42584,8 @@ public abstract class com/letta/mobile/data/node/core/runtime/CoreNodeRuntimeBin
 	protected fun launchWorkingDirectory ()Ljava/io/File;
 	public abstract fun lettaEntryPoint ()Ljava/io/File;
 	protected fun patchStatusFile ()Ljava/io/File;
+	public final fun profileLaunchEnvironment ()Ljava/util/Map;
+	protected fun runtimeProfileDirectory ()Ljava/io/File;
 }
 
 public final class com/letta/mobile/data/node/core/runtime/CoreRuntimeInfo {
@@ -57067,7 +57069,8 @@ public final class com/letta/mobile/data/runtime/host/JvmLocalAppServerLauncher$
 }
 
 public final class com/letta/mobile/data/runtime/host/JvmLocalAppServerLauncherKt {
-	public static final fun ownedLocalAppServerHost (Ljava/util/List;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function1;)Lcom/letta/mobile/data/runtime/host/LocalAppServerHost;
+	public static final fun ownedLocalAppServerHost (Ljava/util/List;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)Lcom/letta/mobile/data/runtime/host/LocalAppServerHost;
+	public static synthetic fun ownedLocalAppServerHost$default (Ljava/util/List;Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/letta/mobile/data/runtime/host/LocalAppServerHost;
 }
 
 public final class com/letta/mobile/data/runtime/host/LettaCodeRuntimePatches {

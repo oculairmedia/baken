@@ -186,10 +186,11 @@ internal object DesktopLocalRuntimeHost {
         val installation = DesktopLettaCodeRuntimeLocator.locate()
             ?: error("The bundled Letta Code runtime is missing from this desktop distribution")
         LettaCodeRuntimePatches.prepareLaunch(installation.nodeExecutable, runtimePatchStatusFile, log = runtimeLog::append)
+        val context = DesktopRuntimeLaunchPreference.currentContext()
         return desktopLocalAppServerLaunch(
             installation = installation,
             backendDirectory = backendDirectory(),
-            context = DesktopRuntimeLaunchPreference.currentContext(),
+            context = context.copy(environment = context.environment + DesktopRuntimeLaunchPreference.profileEnvironment()),
             patchStatusFile = runtimePatchStatusFile,
         )
     }

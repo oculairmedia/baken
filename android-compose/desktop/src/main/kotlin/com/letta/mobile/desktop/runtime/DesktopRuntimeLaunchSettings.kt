@@ -120,6 +120,9 @@ internal object DesktopRuntimeLaunchPreference {
     @Volatile
     var extraPathDirectory: File? = null
 
+    /** Set while the core node is on: its profile files, over [currentContext] in each spawn (runtime-host-v1 RH-12a). */
+    @Volatile var profileEnvironment: () -> Map<String, String> = ::emptyMap
+
     /** The context for the next spawn, from the live preference and this machine. */
     fun currentContext(): DesktopRuntimeLaunchContext {
         val home = System.getProperty("user.home")?.takeIf { it.isNotBlank() }?.let(::File)

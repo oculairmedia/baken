@@ -97,6 +97,18 @@ of `RuntimeHost`. Amends node-v1 N-14, N-19 and N-21. Fixture: `runtime-host-v1.
   `LETTA_MODEL_PROFILE_BINDINGS`. A host whose App Server is one long-lived process for every agent
   (`LocalAppServerRuntimeHost`) cannot change that process's environment per agent: the platform sets it at launch
   from the same bindings, and the host checks `LETTA_LOCAL_BACKEND_DIR` (RH-1).
+- RH-12a Such a host, when its core node is on, writes the profile mod's two files before every App Server spawn and
+  launches that spawn with `LETTA_MODEL_PROFILES` and `LETTA_MODEL_PROFILE_BINDINGS` naming them, overriding what the
+  process inherited. Its source is the same snapshot RH-11 derives `model_profiles` from: the operator's files the
+  host's own launch environment names. The bindings file is byte for byte the `BAKEN_MODEL_PROFILE_BINDINGS` value of
+  RH-12 for those bindings (`{}` when there are none). The catalog file keeps every catalog id with only the fields
+  the mod reads, each kept only with the type the mod reads: `name` (string), `contextWindow` and `maxTokens`
+  (positive numbers), `reasoning` (boolean), `input` (array of strings); keys sorted, compact. Neither file carries
+  anything else: no `model_settings`, credential, header, URL or unknown field of the operator's files. The files
+  live in a node-local directory of the host (desktop: `~/.letta-mobile/runtime/model-profiles`; the headless
+  wrapper: `runtime-profiles` in its core node directory) and are replaced atomically. When a write fails the spawn
+  gets both variables blank, so no profile resolves rather than a stale one. With the core node off the host writes
+  nothing and the App Server inherits the operator's variables unchanged.
 
 ## 6. Flag
 

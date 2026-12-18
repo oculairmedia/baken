@@ -99,7 +99,7 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         val platform = DesktopPlatformSignals(NativeDesktopLifecycle.connectivity())
         try {
             withCoreIdentity(
-                DesktopIrohIdentity::loadOrCreate, platform.signals, com.letta.mobile.desktop.core.DesktopCoreRuntime::create,
+                DesktopIrohIdentity::loadOrCreate, platform.signals, com.letta.mobile.desktop.core.DesktopCoreRuntime::activate,
             ) { coreIdentity ->
                 com.letta.mobile.desktop.startup.DesktopStartupPrewarm(
                     this, platform.signals, { desktopConfigStore }, { com.letta.mobile.desktop.runtime.DesktopLocalRuntimeHost.appServer },
