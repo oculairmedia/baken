@@ -9026,12 +9026,17 @@ sealed class CoreException: kotlin.Exception() {
         val `reason`: kotlin.String, 
         
         /**
+         * The target's P-31 code when `reason` is `refused`; null for every other reason.
+         */
+        val `refusal`: kotlin.String?, 
+        
+        /**
          * Bounded, ordered findings supplied by the target. Empty for a local abort.
          */
         val `detail`: List<kotlin.String>
         ) : CoreException() {
         override val message
-            get() = "reason=${ `reason` }, detail=${ `detail` }"
+            get() = "reason=${ `reason` }, refusal=${ `refusal` }, detail=${ `detail` }"
     }
     
     /**
@@ -9093,6 +9098,7 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
                 )
             12 -> CoreException.MoveAborted(
                 FfiConverterString.read(buf),
+                FfiConverterOptionalString.read(buf),
                 FfiConverterSequenceString.read(buf),
                 )
             13 -> CoreException.Stopped()
@@ -9159,6 +9165,7 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
                 + FfiConverterString.allocationSize(value.`reason`)
+                + FfiConverterOptionalString.allocationSize(value.`refusal`)
                 + FfiConverterSequenceString.allocationSize(value.`detail`)
             )
             is CoreException.Stopped -> (
@@ -9226,6 +9233,7 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
             is CoreException.MoveAborted -> {
                 buf.putInt(12)
                 FfiConverterString.write(value.`reason`, buf)
+                FfiConverterOptionalString.write(value.`refusal`, buf)
                 FfiConverterSequenceString.write(value.`detail`, buf)
                 Unit
             }

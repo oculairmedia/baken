@@ -573,7 +573,7 @@ async fn a_finding_in_the_latest_checkpoint_refuses_the_move() {
 
     let refused = handle_a.move_to(b.node.id(), options()).await;
     assert!(
-        matches!(&refused, Err(NodeError::MoveAborted { reason, detail }) if reason == "refused" && detail.iter().any(|path| path == "U:mystery.db")),
+        matches!(&refused, Err(NodeError::MoveAborted { reason, refusal, detail }) if reason == "refused" && refusal.as_deref() == Some("h1_violations") && detail.iter().any(|path| path == "U:mystery.db")),
         "{refused:?}"
     );
     assert_source_kept_ownership(&a, &b, &agent);
@@ -671,6 +671,9 @@ mod catalog;
 
 #[path = "move_end_to_end/grants.rs"]
 mod grants;
+
+#[path = "move_end_to_end/refusal.rs"]
+mod refusal;
 
 /// Failover and the returning holder: A is partitioned while it writes a turn; B claims by
 /// failover, materializes and holds; on healing, A sees B's epoch, stops (F4) and reports
@@ -854,8 +857,10 @@ async fn a_move_with_a_blocked_transcript_is_refused_with_its_path() {
     let result = holder.move_to(b.node.id(), options).await;
     assert!(matches!(
         result,
-        Err(NodeError::MoveAborted { reason, detail })
-            if reason == "refused" && detail == [format!("E6:{path}:secret_pattern")]
+        Err(NodeError::MoveAborted { reason, refusal, detail })
+            if reason == "refused"
+                && refusal.as_deref() == Some("h1_violations")
+                && detail == [format!("E6:{path}:secret_pattern")]
     ));
     assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
     assert!(!layout::to_native(&b.backend, &path).exists());
@@ -877,7 +882,7 @@ async fn a_finding_during_quiesce_refuses_the_move_before_the_seal() {
     a.host.finish_turn();
     assert!(matches!(
         moved.await.expect("join"),
-        Err(NodeError::MoveAborted { reason, detail }) if reason == "refused" && detail.iter().any(|path| path == "U:mystery.db")
+        Err(NodeError::MoveAborted { reason, refusal, detail }) if reason == "refused" && refusal.as_deref() == Some("h1_violations") && detail.iter().any(|path| path == "U:mystery.db")
     ));
     assert_source_kept_ownership(&a, &b, &agent);
     a.node.shutdown().await;
@@ -899,7 +904,7 @@ async fn a_move_onto_another_agents_conversation_is_refused_and_nothing_is_repla
     a.host.finish_turn();
     let result = a.node.agent(&agent).move_to(b.node.id(), options).await;
     assert!(
-        matches!(result, Err(NodeError::MoveAborted { reason, detail }) if reason == "refused" && detail.contains(&path))
+        matches!(result, Err(NodeError::MoveAborted { reason, refusal, detail }) if reason == "refused" && refusal.as_deref() == Some("path_conflicts") && detail.contains(&path))
     );
     assert_eq!(std::fs::read(live).expect("record"), other);
     assert_eq!(a.node.gate(&agent).expect("gate"), Gate::Active);
@@ -1100,6 +1105,7 @@ async fn an_aborted_move_reopens_the_holder_gate() {
         aborted.await.expect("join"),
         Err(NodeError::MoveAborted {
             reason: "quiesce_timeout".into(),
+            refusal: None,
             detail: Vec::new()
         })
     );
@@ -1202,7 +1208,7 @@ async fn a_turn_in_flight_at_the_host_checkpoint_keeps_the_move_from_checkpointi
         .await;
 
     assert!(
-        matches!(&moved, Err(core_node::NodeError::MoveAborted { reason, detail }) if reason == "quiesce_timeout" && detail.is_empty()),
+        matches!(&moved, Err(core_node::NodeError::MoveAborted { reason, refusal: None, detail }) if reason == "quiesce_timeout" && detail.is_empty()),
         "the move must abort at its quiesce deadline, got {moved:?}"
     );
     assert!(a.host.calls().iter().any(|c| c.starts_with("checkpoint")));

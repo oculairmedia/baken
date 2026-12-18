@@ -582,6 +582,7 @@ async fn losing_execution_interrupts_a_blocked_move_before_checkpoint() {
         result,
         Err(NodeError::MoveAborted {
             reason: "fenced".into(),
+            refusal: None,
             detail: Vec::new(),
         })
     );

@@ -638,6 +638,29 @@ fn move_requests_need_the_holder_and_an_eligible_target() {
         Err(RequestRefusal::TargetIneligible),
         "a phone without execution cannot receive an agent"
     );
+    let codes = [
+        RequestRefusal::NotHolder,
+        RequestRefusal::SameNode,
+        RequestRefusal::TargetIneligible,
+    ]
+    .map(RequestRefusal::code);
+    assert_eq!(codes, ["not_holder", "same_node", "target_ineligible"]);
+}
+
+#[test]
+fn only_a_target_refusal_carries_a_refusal_code() {
+    let refused = AbortReason::Refused("runtime_parity".into());
+    assert_eq!(
+        (refused.code(), refused.refusal()),
+        ("refused", Some("runtime_parity"))
+    );
+    for local in [
+        AbortReason::QuiesceTimeout,
+        AbortReason::PeerAborted("target_unavailable".into()),
+        AbortReason::Fenced,
+    ] {
+        assert_eq!(local.refusal(), None, "{local:?}");
+    }
 }
 
 // ----- the crash table (C1 §5.5), P4 -----

@@ -410,7 +410,7 @@ class NodeControlMethodsTest {
             moves++
             preparing.complete(Unit)
             finish.await()
-            if (abort) throw CoreException.MoveAborted("refused", listOf("U:mystery.db"))
+            if (abort) throw CoreException.MoveAborted("refused", "h1_violations", listOf("U:mystery.db"))
             status = if (movedAgain) {
                 PlacementStatus(agent.value, SOURCE, 3uL, SOURCE, "active", null, "active", 3uL)
             } else {

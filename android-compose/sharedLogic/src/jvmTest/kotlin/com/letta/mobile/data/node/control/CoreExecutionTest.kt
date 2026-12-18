@@ -85,7 +85,7 @@ class CoreExecutionTest {
     fun aMoveTheCoreAbortsOrRefusesIsShownAsTheModulesFailureAndTheAgentStaysWhereItWas() = runTest {
         val picker = picker()
         runCurrent()
-        core.moveFailure = CoreException.MoveAborted("refused", listOf("U:mystery.db"))
+        core.moveFailure = CoreException.MoveAborted("refused", "h1_violations", listOf("U:mystery.db"))
 
         picker.choose(CoreNodeId(SERVER), ExecutionAction.MOVE_NOW)
         runCurrent()

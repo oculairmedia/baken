@@ -1474,17 +1474,17 @@ impl<S: Store + 'static> Actor<S> {
         options: MoveOptions,
         reply: Reply<Epoch>,
     ) {
-        if self.source.is_some() || self.holder.is_none() {
-            let _ = reply.send(Err(NodeError::Refused("not_holder_or_busy".into())));
+        if let Some(refusal) = self.busy_or_not_holder() {
+            let _ = reply.send(Err(NodeError::Refused(refusal.into())));
             return;
         }
         let Some(record) = self.record() else {
-            let _ = reply.send(Err(NodeError::Refused("no placement".into())));
+            let _ = reply.send(Err(NodeError::Refused("not_holder".into())));
             return;
         };
         let view = self.inner.membership.view();
         if let Err(refusal) = check_request(&record, &view, &self.me(), &target) {
-            let _ = reply.send(Err(NodeError::Refused(format!("{refusal:?}"))));
+            let _ = reply.send(Err(NodeError::Refused(refusal.code().into())));
             return;
         }
         let (machine, actions) = MoveSource::start(
@@ -1511,6 +1511,15 @@ impl<S: Store + 'static> Actor<S> {
         while let Some(event) = events.pop_front() {
             self.drive_source(event).await;
         }
+    }
+
+    /// Why a move cannot begin before the record is read (ffi-v1 F-8b): this node already moves
+    /// the agent, or it does not hold it.
+    fn busy_or_not_holder(&self) -> Option<&'static str> {
+        if self.source.is_some() {
+            return Some("busy");
+        }
+        self.holder.is_none().then_some("not_holder")
     }
 
     /// A later failover ends the source's work too. Only a signed move open over
@@ -1584,6 +1593,7 @@ impl<S: Store + 'static> Actor<S> {
             SourcePhase::Done => move_seal::outcome(event, source.machine.prepare().proposed),
             SourcePhase::Aborted(reason) => Err(NodeError::MoveAborted {
                 reason: reason.code().to_owned(),
+                refusal: reason.refusal().map(str::to_owned),
                 detail: source.refusal_detail.clone(),
             }),
             _ => return,

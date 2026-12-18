@@ -38,6 +38,18 @@ pub enum RequestRefusal {
     TargetIneligible,
 }
 
+impl RequestRefusal {
+    /// The refusal's stable code (ffi-v1 F-8b).
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::NotHolder => "not_holder",
+            Self::SameNode => "same_node",
+            Self::TargetIneligible => "target_ineligible",
+        }
+    }
+}
+
 /// Step 0: whether `me` accepts a move of `record`'s agent to `target`.
 ///
 /// # Errors
@@ -229,6 +241,16 @@ impl AbortReason {
             Self::VerifyFailed => "verify_failed",
             Self::PeerAborted(_) => "peer_aborted",
             Self::Fenced => "fenced",
+        }
+    }
+
+    /// The target's P-31 code when the target refused (move-check-v1 NC-4); `None` for every
+    /// other reason.
+    #[must_use]
+    pub fn refusal(&self) -> Option<&str> {
+        match self {
+            Self::Refused(code) => Some(code),
+            _ => None,
         }
     }
 }

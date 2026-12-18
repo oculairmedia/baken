@@ -219,6 +219,7 @@ async fn target_lost_grant(removed: &str) {
             .expect("move task"),
         Err(NodeError::MoveAborted {
             reason: "checkpoint_failed".into(),
+            refusal: None,
             detail: Vec::new(),
         })
     );
