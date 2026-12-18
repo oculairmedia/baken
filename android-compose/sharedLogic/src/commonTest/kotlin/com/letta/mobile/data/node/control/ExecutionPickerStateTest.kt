@@ -44,13 +44,12 @@ class ExecutionPickerStateTest {
     private fun targets(online: Set<CoreNodeId> = setOf(laptop, server), heads: Set<String> = setOf("h1"), epoch: Long = 3) =
         MoveTargets(epoch, phone.hex, heads, listOf(laptop, server).associateWith { it in online })
 
+    /** The holder (phone) can move; set `canMove` / `canRunNextTurn` with `copy` where a test needs otherwise. */
     private fun input(
         placement: AgentPlacement? = held(phone),
         moveTargets: MoveTargets? = targets(),
-        canMove: Boolean = true,
-        canRunNextTurn: Boolean = false,
         members: List<ConstellationMember> = everyone,
-    ) = ExecutionPickerInput(agent, roster.copy(members = members), placement, moveTargets, canMove, canRunNextTurn)
+    ) = ExecutionPickerInput(agent, roster.copy(members = members), placement, moveTargets, canMove = true)
 
     private fun ExecutionPickerState.of(node: CoreNodeId) = checkNotNull(target(node)) { "$node is not listed" }
 
@@ -99,7 +98,7 @@ class ExecutionPickerStateTest {
 
     @Test
     fun anUnknownPlacementIsNotNoHolderShowsNoExecutorAndOffersNoMove() {
-        val state = input(placement = held(phone), canMove = true).copy(placementUnknown = true).toState()
+        val state = input(placement = held(phone)).copy(placementUnknown = true).toState()
         assertTrue(state.placementUnknown)
         assertTrue(state.targets.none { it.isCurrentExecutor }, "the stale holder is not shown")
         listOf(phone, laptop, server).forEach { node ->
@@ -184,7 +183,7 @@ class ExecutionPickerStateTest {
         val row = input().toState().of(server)
         assertEquals(ExecutionBlock.TURN_ROUTING_MISSING, row.action(ExecutionAction.RUN_NEXT_TURN).blockedBy)
         assertTrue(ExecutionBlock.TURN_ROUTING_MISSING.text.startsWith("Not available yet"))
-        assertTrue(input(canRunNextTurn = true).toState().of(server).action(ExecutionAction.RUN_NEXT_TURN).enabled)
+        assertTrue(input().copy(canRunNextTurn = true).toState().of(server).action(ExecutionAction.RUN_NEXT_TURN).enabled)
     }
 
     @Test
@@ -192,7 +191,7 @@ class ExecutionPickerStateTest {
         assertNotEquals(ExecutionAction.RUN_NEXT_TURN, ExecutionAction.MOVE_NOW)
         assertEquals("Run the next turn there", ExecutionAction.RUN_NEXT_TURN.label)
         assertEquals("Move now", ExecutionAction.MOVE_NOW.label)
-        val row = input(canRunNextTurn = true, canMove = false).toState().of(server)
+        val row = input().copy(canRunNextTurn = true, canMove = false).toState().of(server)
         assertEquals(listOf(ExecutionAction.RUN_NEXT_TURN, ExecutionAction.MOVE_NOW), row.actions.map { it.action })
         assertTrue(row.action(ExecutionAction.RUN_NEXT_TURN).enabled, "one turn there does not need a move")
         assertEquals(ExecutionBlock.MOVE_NOT_BOUND, row.action(ExecutionAction.MOVE_NOW).blockedBy)
