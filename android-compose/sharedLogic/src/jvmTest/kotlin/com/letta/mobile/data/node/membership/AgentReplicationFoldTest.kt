@@ -112,7 +112,8 @@ class AgentReplicationFoldTest {
         }
         val peers = listOfNotNull(
             presence?.let {
-                PeerPresence(holder!!, it.getValue("online").jsonPrimitive.boolean, it.getValue("last_seen_ms").jsonPrimitive.long.toULong())
+                val lastSeen = it.getValue("last_seen_ms").jsonPrimitive.long.toULong()
+                PeerPresence(holder!!, it.getValue("online").jsonPrimitive.boolean, lastSeen)
             },
         )
         return MembershipView("home", null, false, emptyList(), members).toRoster(com.letta.mobile.data.node.core.CoreNodeId(self), peers)

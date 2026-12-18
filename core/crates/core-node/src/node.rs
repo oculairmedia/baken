@@ -42,7 +42,7 @@ use crate::host::{RuntimeError, RuntimeHost};
 use crate::info::{NodeInfo, node_info, runtime_parity};
 use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply};
 use crate::presence::{Presence, Present};
-use crate::replication::{Replication, ReplicationStatus, behind_by, may_hold_copy};
+use crate::replication::{LocalCopy, Replication, ReplicationStatus, behind_by, may_hold_copy};
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
 mod startup;
@@ -1224,13 +1224,12 @@ impl<S: Store + 'static> Node<S> {
         // R-3: only members that may hold a copy count, as announcers and as claimants.
         let may_hold = |node: &NodeId| may_hold_copy(&view, node);
         let heads = self.inner.replication.heads(record.log_id);
-        let behind = behind_by(
-            &heads,
-            may_hold,
-            self.inner.id,
-            record.epoch,
-            record.tip.seq,
-        );
+        let local = LocalCopy {
+            me: self.inner.id,
+            canonical: record.epoch,
+            tip: record.tip.seq,
+        };
+        let behind = behind_by(&heads, may_hold, local);
         Ok(Some(ReplicationStatus {
             holder: placement
                 .holder_node_id

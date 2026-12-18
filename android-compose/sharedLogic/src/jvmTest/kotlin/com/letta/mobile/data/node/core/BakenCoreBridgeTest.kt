@@ -63,6 +63,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -275,6 +277,50 @@ class BakenCoreBridgeTest {
                             recordAndReadAcross(a, b, agent),
                             "B reads the branch A recorded",
                         )
+                    } finally {
+                        a.stop()
+                        b.stop()
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * replication-v1 across the real library: B's replication stream of an agent A holds names A and becomes current
+     * once B replicated the log, and the flow completes when B stops (R-7) instead of outliving the node.
+     */
+    @Test
+    fun theReplicaStreamsWhereTheAgentRunsAndEndsWhenTheNodeStops(): Unit = runBlocking {
+        val keyA = ByteArray(KEY_BYTES) { 1 }
+        val keyB = ByteArray(KEY_BYTES) { 2 }
+        val genesis = signGenesisOp(keyA, GenesisRequest("node-a", "home", ByteArray(CATALOG_ROOT_BYTES), 1uL))
+        val add = signAddMemberOp(
+            keyA,
+            AddMemberRequest(genesis.opId, listOf(genesis.opId), nodeIdOfSecretKey(keyB), MemberPreset.DesktopNode, "node-b", 2uL),
+        )
+        val agent = AgentId("agent-replication")
+        InProcessNetwork().use { network ->
+            val pair = TestConstellation(genesis.opId, network, listOf(genesis.envelope, add.envelope))
+            pair.node("replication-a", keyA, bindings = NodeBindings(emptyList(), emptyList(), null)).use { a ->
+                pair.node("replication-b", keyB).use { b ->
+                    try {
+                        val holder = a.start()
+                        b.start()
+                        b.connect(a.address())
+                        a.createAgent(agent)
+                        val tip = requireNotNull(a.placement(agent)).tipSeq
+                        val current = withTimeout(TIMEOUT_MS) {
+                            b.replication(agent).filterNotNull().first { it.behind == 0uL && it.localTipSeq == tip }
+                        }
+                        assertEquals(holder, current.holder)
+                        assertEquals("active", current.state)
+                        val subscribed = kotlinx.coroutines.CompletableDeferred<Unit>()
+                        val stream = async { b.replication(agent).onEach { subscribed.complete(Unit) }.toList() }
+                        withTimeout(TIMEOUT_MS) { subscribed.await() }
+                        b.stop()
+                        val seen = withTimeout(TIMEOUT_MS) { stream.await() }
+                        assertTrue(seen.isNotEmpty(), "the stream delivered before the stop ended it")
                     } finally {
                         a.stop()
                         b.stop()

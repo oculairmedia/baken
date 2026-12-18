@@ -54,24 +54,34 @@ pub fn may_hold_copy(view: &MembershipView, peer: &NodeId) -> bool {
     view.is_member(peer) && view.has_capability(peer, Capability::NODE_REPLICATE)
 }
 
-/// R-4: the entries the local tip lacks behind the highest head announced at or above `canonical`;
-/// zero when none is ahead. Only `may_hold` peers' heads count ([`may_hold_copy`] on a node), and
-/// only in segments `me` did not claim whose claimant `may_hold` admits too: a segment holds only
-/// its claimant's entries, so nobody is ahead of `me` in its own segment (R-3).
+/// Where this node stands in one log: its own id, its canonical epoch and its canonical tip's seq.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LocalCopy {
+    /// This node.
+    pub me: NodeId,
+    /// Its canonical epoch.
+    pub canonical: Epoch,
+    /// Its canonical tip's seq.
+    pub tip: u64,
+}
+
+/// R-4: the entries `local`'s tip lacks behind the highest head announced at or above its
+/// canonical epoch; zero when none is ahead. Only `may_hold` peers' heads count ([`may_hold_copy`]
+/// on a node), and only in segments this node did not claim whose claimant `may_hold` admits too:
+/// a segment holds only its claimant's entries, so nobody is ahead of this node in its own
+/// segment (R-3).
 #[must_use]
-pub fn behind_by(
-    heads: &Heads,
-    may_hold: impl Fn(&NodeId) -> bool,
-    me: NodeId,
-    canonical: Epoch,
-    local_tip: u64,
-) -> u64 {
-    let counts = |epoch: &Epoch| epoch.claimant != me && may_hold(&epoch.claimant);
+pub fn behind_by(heads: &Heads, may_hold: impl Fn(&NodeId) -> bool, local: LocalCopy) -> u64 {
+    let counts = |epoch: &Epoch| epoch.claimant != local.me && may_hold(&epoch.claimant);
     heads
         .iter()
         .filter(|(peer, _)| may_hold(peer))
-        .flat_map(|(_, epochs)| epochs.range(canonical..).filter(|(epoch, _)| counts(epoch)))
-        .map(|(_, seq)| seq.saturating_sub(local_tip))
+        .flat_map(|(_, epochs)| {
+            epochs
+                .range(local.canonical..)
+                .filter(|(epoch, _)| counts(epoch))
+        })
+        .map(|(_, seq)| seq.saturating_sub(local.tip))
         .max()
         .unwrap_or(0)
 }
@@ -175,7 +185,7 @@ fn wake(state: &mut State, log_id: LogId) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Heads, Replication, behind_by};
+    use super::{Heads, LocalCopy, Replication, behind_by};
     use core_proto::{Epoch, NodeId};
     use core_store::LogId;
     use core_testkit::load_value;
@@ -211,12 +221,15 @@ mod tests {
             .iter()
             .map(|alias| id(fixture, alias))
             .collect();
+        let local = LocalCopy {
+            me,
+            canonical: epoch(fixture, &case["canonical"]),
+            tip: case["local_tip"].as_u64().expect("local_tip"),
+        };
         behind_by(
             &replication.heads(log()),
             |node| may_hold.contains(node),
-            me,
-            epoch(fixture, &case["canonical"]),
-            case["local_tip"].as_u64().expect("local_tip"),
+            local,
         )
     }
 
@@ -286,11 +299,16 @@ mod tests {
         let peer = NodeId::from_bytes([2; 32]);
         let epoch = Epoch::genesis(peer);
         let heads: Heads = [(peer, [(epoch, 50)].into())].into();
+        let mine = |me| LocalCopy {
+            me,
+            canonical: epoch,
+            tip: 10,
+        };
         let me = NodeId::from_bytes([1; 32]);
-        assert_eq!(behind_by(&heads, |_| false, me, epoch, 10), 0);
-        assert_eq!(behind_by(&heads, |_| true, me, epoch, 10), 40);
+        assert_eq!(behind_by(&heads, |_| false, mine(me)), 0);
+        assert_eq!(behind_by(&heads, |_| true, mine(me)), 40);
         assert_eq!(
-            behind_by(&heads, |_| true, peer, epoch, 10),
+            behind_by(&heads, |_| true, mine(peer)),
             0,
             "nobody is ahead in my own segment"
         );

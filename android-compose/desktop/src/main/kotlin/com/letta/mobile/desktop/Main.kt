@@ -29,7 +29,7 @@ import com.letta.mobile.data.node.core.CoreIdentityProcess
 import com.letta.mobile.data.node.core.DesktopPlatformSignals
 import com.letta.mobile.data.node.core.withCoreIdentity
 import com.letta.mobile.data.node.control.executionPickers
-import com.letta.mobile.data.node.membership.agentReplication
+import com.letta.mobile.data.node.control.replication
 import com.letta.mobile.data.node.membership.memberSections
 import com.letta.mobile.desktop.markdown.DesktopMermaidDiagramRenderer
 import com.letta.mobile.desktop.security.DesktopIrohIdentity
@@ -42,7 +42,6 @@ import com.letta.mobile.ui.mascot.MascotCursorCapture
 import com.letta.mobile.ui.mascot.MascotIdentityRegistry
 import com.letta.mobile.ui.mascot.MascotTransport
 import com.letta.mobile.ui.memory.LocalMemoryGraphTunings
-import com.letta.mobile.ui.shell.placement.LocalAgentReplicationSource
 import com.letta.mobile.ui.shell.workspace.LocalShellMembers
 import com.letta.mobile.ui.shell.workspace.ShellWorkspaceHeaderState
 import com.letta.mobile.ui.theme.HighContrastPreference
@@ -205,7 +204,7 @@ private fun DesktopWindowContent(
             LocalDesktopCoreIdentity provides coreIdentity,
             LocalShellMembers provides members?.collectAsState(initial = null)?.value,
             com.letta.mobile.ui.shell.execution.LocalExecutionPickers provides remember(coreIdentity) { coreIdentity?.executionPickers() },
-            LocalAgentReplicationSource provides remember(coreIdentity) { coreIdentity?.agentReplication() },
+            com.letta.mobile.ui.shell.placement.LocalAgentReplicationSource provides remember(coreIdentity) { coreIdentity?.replication() },
             LocalMemoryGraphTunings provides graphTunings,
             LocalWindowExceptionHandlerFactory provides CrashReportingExceptionHandlerFactory,
             LocalMermaidDiagramRenderer provides DesktopMermaidDiagramRenderer,
@@ -278,15 +277,13 @@ private fun rememberDesktopDensity(): Density {
 }
 
 /**
- * The extra windows that only open when their environment variable is set. They are kept together,
- * and out of [runDesktopApplication], because each one is a whole verification surface that has
- * nothing to do with bringing up the app - and because appending the next one to the startup path
- * is how that function grows without anyone deciding it should.
+ * The extra windows that only open when their environment variable is set. They are kept together, and out of
+ * [runDesktopApplication], because each one is a whole verification surface that has nothing to do with bringing up
+ * the app - and because appending the next one to the startup path is how that function grows without anyone deciding it should.
  */
 @Composable
 private fun DebugWindows(graphTunings: com.letta.mobile.data.memory.graph.MemoryGraphTunings) {
-    // Realtime shader lookdev, for tuning the ambient glow against the real app theme and
-    // backend state.
+    // Realtime shader lookdev, for tuning the ambient glow against the real app theme and backend state.
     if (System.getenv("LETTA_SHADER_LOOKDEV") == "1") {
         com.letta.mobile.desktop.lookdev.ShaderLookdevWindow()
     }

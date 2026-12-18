@@ -12,7 +12,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -113,7 +112,14 @@ class ShellReplicationIndicatorTest {
         return FixtureNode(
             self = self,
             holder = holder,
-            status = ReplicationStatus(OpenAgent, holder, status.getValue("state").jsonPrimitive.content, 1u, 10u, status.getValue("behind").jsonPrimitive.long.toULong()),
+            status = ReplicationStatus(
+                agentId = OpenAgent,
+                holder = holder,
+                state = status.getValue("state").jsonPrimitive.content,
+                epoch = 1u,
+                localTipSeq = 10u,
+                behind = status.getValue("behind").jsonPrimitive.long.toULong(),
+            ),
             holderOnline = presence?.getValue("online")?.jsonPrimitive?.content?.toBoolean() ?: true,
             lastSeenMs = lastSeen ?: 1uL,
         )
@@ -130,7 +136,7 @@ class ShellReplicationIndicatorTest {
                     SharedMaterialTheme(darkTheme = true) {
                         CompositionLocalProvider(
                             LocalAgentReplicationSource provides source,
-                            LocalShellMembers provides MutableStateFlow(SettingsSectionModel(key = "members", title = "Devices", rows = emptyList())),
+                            LocalShellMembers provides MutableStateFlow(SettingsSectionModel("members", "Devices", emptyList())),
                         ) {
                             val layout = ShellWorkspaceLayout(lanes = store.config.collectAsState().value, lanesStore = store)
                             LettaShellWorkspace(state(layout), shellHost(), Modifier.size(width, WindowHeight))
@@ -174,7 +180,8 @@ class ShellReplicationIndicatorTest {
             val window = DpRect(0.dp, 0.dp, width, WindowHeight)
             chips().forEach { node ->
                 val bounds = node.boundsInRoot.toDp(this)
-                assertTrue(bounds.left >= window.left - Slack && bounds.right <= window.right + Slack, "the chip $bounds leaves the window at $width")
+                val inside = bounds.left >= window.left - Slack && bounds.right <= window.right + Slack
+                assertTrue(inside, "the chip $bounds leaves the window at $width")
                 assertTrue(bounds.bottom - bounds.top <= LettaDimens.Control.minTouchTarget, "the chip stays one line at $width")
             }
         }
@@ -224,7 +231,12 @@ class ShellReplicationIndicatorTest {
     /** An inline header, so the header's chip is drawn in the window the test sees. */
     private fun shellHost() = LettaShellWorkspaceHost(
         actions = ShellWorkspaceNavigationActions(),
-        slots = LettaShellWorkspaceSlots(main = { modifier -> Box(modifier.testTag(PageTag)) }, agentCard = {}, sidePane = {}, overlays = {}),
+        slots = LettaShellWorkspaceSlots(
+            main = { modifier -> Box(modifier.testTag(PageTag)) },
+            agentCard = {},
+            sidePane = {},
+            overlays = {},
+        ),
         chrome = ShellWindowChrome.Inline,
         drawer = ShellWorkspaceDrawer(),
         events = ShellWorkspaceEvents(),

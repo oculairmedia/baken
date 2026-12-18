@@ -171,17 +171,14 @@ private fun WorkspaceSurface(
                                     rememberSharedNotesToggle(sharedNotes, state.layout.lanesStore, fit.compact),
                             ) {
                                 ProvideCanvasDocumentViewerRegistry(viewers) {
-                                    val openAgent = state.navigation.panel.agent.agentId?.let(::AgentId)
-                                    ProvideShellExecution(openAgent, state.layout.lanesStore, fit.compact) {
-                                        ProvideShellReplication(openAgent, MembersWayIn(state.layout.lanesStore, fit.compact, LocalShellMembers.current != null)) {
-                                            ProvideObjectVerbs(host.objectPins, shellObjectVerbFeedback()) {
-                                                val rail = rememberPinnedRailState(state.navigation.rail, host.objectPins)
-                                                val pinnedState = state.copy(navigation = state.navigation.copy(rail = rail))
-                                                ProvideShowOnCanvas(host.actions.panel) {
-                                                    WorkspaceColumn(WorkspaceFrame(pinnedState, host, host.drawer, fit))
-                                                }
-                                                host.slots.overlays()
+                                    ProvideOpenAgentViews(state, fit) {
+                                        ProvideObjectVerbs(host.objectPins, shellObjectVerbFeedback()) {
+                                            val rail = rememberPinnedRailState(state.navigation.rail, host.objectPins)
+                                            val pinnedState = state.copy(navigation = state.navigation.copy(rail = rail))
+                                            ProvideShowOnCanvas(host.actions.panel) {
+                                                WorkspaceColumn(WorkspaceFrame(pinnedState, host, host.drawer, fit))
                                             }
+                                            host.slots.overlays()
                                         }
                                     }
                                 }
@@ -191,6 +188,19 @@ private fun WorkspaceSurface(
                 }
             }
         }
+}
+
+/**
+ * What the open agent's object views read: its execution picker and where it runs with whether this device's copy is
+ * current (replication-v1), each with its way into its view in the workspace's layout.
+ */
+@Composable
+private fun ProvideOpenAgentViews(state: LettaShellWorkspaceState, fit: WorkspaceFit, content: @Composable () -> Unit) {
+    val openAgent = state.navigation.panel.agent.agentId?.let(::AgentId)
+    val store = state.layout.lanesStore
+    ProvideShellExecution(openAgent, store, fit.compact) {
+        ProvideShellReplication(openAgent, MembersWayIn(store, fit.compact, LocalShellMembers.current != null), content)
+    }
 }
 
 @Composable
