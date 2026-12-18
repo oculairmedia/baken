@@ -8,16 +8,24 @@ from tests.conformance import check_invariants, check_shapes
 from tests.conftest import open_call, wait_until
 
 
-async def say(h, fake, text, *, n, frame=1):
-    """The model speaks ``text`` as one reply: started, text, audio, done(eos). Returns the reply.started frame."""
-    await fake.push({"type": "reply.started", "frame": frame})
-    await fake.push({"type": "reply.text", "frame": frame + 1, "delta": text})
-    await fake.push_patch()
-    await fake.push_patch()
-    await fake.push({"type": "reply.done", "frame": frame + 2, "reason": "eos", "text": text})
-    await wait_until(lambda: len(h.of("reply.done")) == n, what=f"reply.done #{n}")
-    await asyncio.sleep(0.05)
-    return h.of("reply.started")[n - 1]
+class Speaker:
+    """The fake model of one call: each ``say`` is one reply (started, text, audio, done eos), numbered in call order."""
+
+    def __init__(self, h, fake):
+        self.h, self.fake, self.n = h, fake, 0
+
+    async def say(self, text):
+        """Returns the reply.started frame of the reply that speaks ``text``."""
+        self.n += 1
+        frame = self.n * 10
+        await self.fake.push({"type": "reply.started", "frame": frame})
+        await self.fake.push({"type": "reply.text", "frame": frame + 1, "delta": text})
+        await self.fake.push_patch()
+        await self.fake.push_patch()
+        await self.fake.push({"type": "reply.done", "frame": frame + 2, "reason": "eos", "text": text})
+        await wait_until(lambda: len(self.h.of("reply.done")) == self.n, what=f"reply.done #{self.n}")
+        await asyncio.sleep(0.05)
+        return self.h.of("reply.started")[self.n - 1]
 
 
 def audio_of(h, started):
@@ -28,60 +36,71 @@ def text_of(h, started):
     return [f for f in h.of("reply.text") if f["item_id"] == started["item_id"]]
 
 
+def unheard(h, started):
+    """Neither its audio nor its text reached the host."""
+    return audio_of(h, started) == [] and text_of(h, started) == []
+
+
+def cancelled_silently(done):
+    return done["status"] == "cancelled" and "text" not in done and done["audio_samples"] == 0
+
+
 async def test_a_reply_identical_to_the_previous_one_is_not_spoken_again(call, fake):
     h = await open_call(call, fake)
-    first = await say(h, fake, "Meri.", n=1)
-    second = await say(h, fake, "Meri.", n=2, frame=10)
-    third = await say(h, fake, " meri ", n=3, frame=20)           # normalized: case, spacing, punctuation
+    model = Speaker(h, fake)
+    first = await model.say("Meri.")
+    repeats = [await model.say("Meri."), await model.say(" meri ")]        # normalized: case, spacing, punctuation
     assert audio_of(h, first) and text_of(h, first)
-    for repeat in (second, third):
-        assert audio_of(h, repeat) == [] and text_of(h, repeat) == [], "a repeat is neither heard nor shown"
+    assert all(unheard(h, r) for r in repeats), "a repeat is neither heard nor shown"
     done = h.of("reply.done")
-    assert done[0]["status"] == "completed" and [d["status"] for d in done[1:]] == ["cancelled", "cancelled"]
-    assert all("text" not in d and d["audio_samples"] == 0 for d in done[1:])
+    assert done[0]["status"] == "completed" and all(cancelled_silently(d) for d in done[1:])
     assert check_shapes(h.frames[1:]) == [] and check_invariants(h.frames) == []
 
 
 async def test_the_guard_looks_back_over_the_last_replies_not_only_the_previous_one(call, fake):
     h = await open_call(call, fake)
-    await say(h, fake, "Probably not, unfortunately. A dusting is possible.", n=1)
-    await say(h, fake, "Okay.", n=2, frame=10)
-    again = await say(h, fake, "Probably not, unfortunately. A dusting is possible.", n=3, frame=20)
+    model = Speaker(h, fake)
+    await model.say("Probably not, unfortunately. A dusting is possible.")
+    await model.say("Okay.")
+    again = await model.say("Probably not, unfortunately. A dusting is possible.")
     assert audio_of(h, again) == [] and h.of("reply.done")[2]["status"] == "cancelled"
 
 
 async def test_a_different_reply_is_spoken_and_remembered(call, fake):
     h = await open_call(call, fake)
-    await say(h, fake, "It is minus three and clear.", n=1)
-    other = await say(h, fake, "Tomorrow looks similar.", n=2, frame=10)
+    model = Speaker(h, fake)
+    await model.say("It is minus three and clear.")
+    other = await model.say("Tomorrow looks similar.")
     assert audio_of(h, other) and h.of("reply.done")[1]["status"] == "completed"
 
 
 async def test_a_repeat_the_user_asked_for_is_spoken(call, fake):
     h = await open_call(call, fake)
-    await say(h, fake, "It is minus three and clear.", n=1)
+    model = Speaker(h, fake)
+    await model.say("It is minus three and clear.")
     await fake.caption("can you say that again")
     await fake.caption_final("can you say that again")
     await h.expect("user.transcript.final")
-    again = await say(h, fake, "It is minus three and clear.", n=2, frame=10)
+    again = await model.say("It is minus three and clear.")
     assert audio_of(h, again) and h.of("reply.done")[1]["status"] == "completed"
 
 
 async def test_a_streaming_repeat_is_cut_as_soon_as_its_text_matches_a_long_earlier_reply(call, fake):
     sentence = "There is no snow on the ground now, and a dusting is possible this weekend."
     h = await open_call(call, fake)
-    await say(h, fake, sentence, n=1)
-    await fake.push({"type": "reply.started", "frame": 10})
+    model = Speaker(h, fake)
+    await model.say(sentence)
+    await fake.push({"type": "reply.started", "frame": 20})
     for delta in ("There is no snow ", "on the ground now, ", "and a dusting is possible"):
-        await fake.push({"type": "reply.text", "frame": 11, "delta": delta})
+        await fake.push({"type": "reply.text", "frame": 21, "delta": delta})
         await fake.push_patch()
-    await fake.push({"type": "reply.text", "frame": 12, "delta": " this weekend."})
+    await fake.push({"type": "reply.text", "frame": 22, "delta": " this weekend."})
     await wait_until(lambda: len(h.of("reply.done")) == 2, what="the repeat cut")
     done = h.of("reply.done")[1]
     assert done["status"] == "cancelled" and "audio_stopped_ms" in done
     before = len(h.of("reply.audio"))
     await fake.push_patch(); await fake.push_patch()
-    await fake.push({"type": "reply.done", "frame": 13, "reason": "eos", "text": sentence})
+    await fake.push({"type": "reply.done", "frame": 23, "reason": "eos", "text": sentence})
     await asyncio.sleep(0.1)
     assert len(h.of("reply.audio")) == before and len(h.of("reply.done")) == 2
     assert check_invariants(h.frames) == []

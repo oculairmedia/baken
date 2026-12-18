@@ -988,20 +988,9 @@ class Session:
         if t == "reply.started":
             await self._start_reply()
         elif t == "reply.text":
-            r = self.reply
-            if r is not None and not r.closed and isinstance(f.get("delta"), str):
-                r.text += f["delta"]
-                await self._check_repeat(r)
-                if not r.closed:
-                    await self.emit({"type": "reply.text", "response_id": r.response_id, "item_id": r.item_id, "delta": f["delta"]})
+            await self._on_reply_text(f)
         elif t == "reply.done":
-            r = self.reply
-            if r is not None and not r.closed:
-                reason = f.get("reason")
-                status = "completed" if reason == "eos" else "incomplete"
-                if isinstance(f.get("text"), str) and len(f["text"]) >= len(r.text):
-                    r.text = f["text"]
-                await self._close_reply(r, status, stopped=status != "completed")
+            await self._on_reply_done(f)
         elif t == "yield":
             await self._on_yield()
         elif t == "tool_call":
@@ -1018,6 +1007,29 @@ class Session:
         else:
             self.stats["unknown_amphion_events"] += 1
         await self.followups.flush()                    # a reply that just ended is a pause
+
+    def _open_reply(self) -> Reply | None:
+        """The reply the model is still speaking, if any."""
+        r = self.reply
+        return None if r is None or r.closed else r
+
+    async def _on_reply_text(self, f: dict) -> None:
+        r = self._open_reply()
+        if r is None or not isinstance(f.get("delta"), str):
+            return
+        r.text += f["delta"]
+        await self._check_repeat(r)
+        if not r.closed:
+            await self.emit({"type": "reply.text", "response_id": r.response_id, "item_id": r.item_id, "delta": f["delta"]})
+
+    async def _on_reply_done(self, f: dict) -> None:
+        r = self._open_reply()
+        if r is None:
+            return
+        status = "completed" if f.get("reason") == "eos" else "incomplete"
+        if isinstance(f.get("text"), str) and len(f["text"]) >= len(r.text):
+            r.text = f["text"]
+        await self._close_reply(r, status, stopped=status != "completed")
 
     async def _start_reply(self) -> None:
         if self.reply is not None and not self.reply.closed:
@@ -1044,17 +1056,30 @@ class Session:
         """A 160 ms patch. AmphionLive tags nothing on the wire, so a patch belongs to the reply the model last started
         (its patches precede its reply.done); a reply this plugin has cut is muted, and every patch for it is dropped."""
         r = self.reply
-        if r is None or r.closed or r.muted or r.encoder is None:
-            self.stats["dropped_audio_chunks"] += 1
-            if r is not None:
-                r.late_dropped += 1
-            return
-        if r.hold:
-            r.held.append(pcm)
-            if len(r.held) > MAX_HELD_PATCHES:
-                await self._release_held(r)
-            return
-        await self._forward_patch(r, pcm)
+        if not self._takes_audio(r):
+            self._drop_patch(r)
+        elif r.hold:
+            await self._hold_patch(r, pcm)
+        else:
+            await self._forward_patch(r, pcm)
+
+    @staticmethod
+    def _takes_audio(r: Reply | None) -> bool:
+        """``r`` is a live, unmuted reply with an encoder."""
+        if r is None or r.closed:
+            return False
+        return not r.muted and r.encoder is not None
+
+    def _drop_patch(self, r: Reply | None) -> None:
+        self.stats["dropped_audio_chunks"] += 1
+        if r is not None:
+            r.late_dropped += 1
+
+    async def _hold_patch(self, r: Reply, pcm: bytes) -> None:
+        """A patch of a reply that may be a repeat waits, up to MAX_HELD_PATCHES, then the held audio goes out."""
+        r.held.append(pcm)
+        if len(r.held) > MAX_HELD_PATCHES:
+            await self._release_held(r)
 
     async def _forward_patch(self, r: Reply, pcm: bytes) -> None:
         try:
@@ -1081,6 +1106,19 @@ class Session:
             r.hold = True
         elif r.hold:
             await self._release_held(r)
+
+    async def _settle_repeat(self, r: Reply, status: str) -> bool:
+        """Before a reply closes: a completed one is checked against the recent replies once more (its final text may be the repeat
+        its deltas never completed), and any audio still held goes out. False when the reply is already closed or was cut."""
+        if r.closed:
+            return False
+        if status == "completed":
+            await self._check_repeat(r)
+        if r.closed:
+            return False
+        if r.hold:
+            await self._release_held(r)
+        return True
 
     async def _release_held(self, r: Reply) -> None:
         r.hold = False
@@ -1113,14 +1151,8 @@ class Session:
 
     async def _close_reply(self, r: Reply, status: str, stopped: bool) -> None:
         """End a reply the MODEL ended (or replaced). Cuts by yield/VAD/caption/host go through ``_cut``."""
-        if r.closed:
+        if not await self._settle_repeat(r, status):
             return
-        if status == "completed":
-            await self._check_repeat(r)             # the model's final text may be the repeat the deltas never completed
-            if r.closed:
-                return
-        if r.hold:
-            await self._release_held(r)
         if status == "completed" and r.encoder is not None:
             ogg, samples = r.encoder.finish()
             if ogg or samples:
