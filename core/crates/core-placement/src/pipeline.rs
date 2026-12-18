@@ -186,6 +186,31 @@ pub fn check_prepare(
     checked_replica(facts)
 }
 
+/// The read-only move check (placement-v1 A2-3): `check_prepare`'s checks in order without `bad_epoch`, which only a
+/// real `prepare` can judge. Pure: it stages nothing and records no move (MV-1, MV-2).
+///
+/// # Errors
+///
+/// The first [`PrepareRefusal`] other than [`PrepareRefusal::BadEpoch`].
+pub fn check_move(
+    store_format: u64,
+    runtime_parity: &str,
+    view: &MembershipView,
+    me: &NodeId,
+    facts: &TargetFacts,
+) -> Result<Pos, PrepareRefusal> {
+    if !executes_and_stores(view, me) {
+        return Err(PrepareRefusal::NotEligible);
+    }
+    if store_format != facts.store_format {
+        return Err(PrepareRefusal::StoreFormat);
+    }
+    if !parity::same_runtime(runtime_parity, &facts.runtime_parity) {
+        return Err(PrepareRefusal::RuntimeParity);
+    }
+    checked_replica(facts)
+}
+
 fn checked_replica(facts: &TargetFacts) -> Result<Pos, PrepareRefusal> {
     if !facts.missing_profiles.is_empty() {
         return Err(PrepareRefusal::MissingProfiles(

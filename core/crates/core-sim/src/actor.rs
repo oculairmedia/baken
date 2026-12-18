@@ -933,9 +933,12 @@ pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: Place
             });
             try_certified_claim(world, name, log);
         }
+        // The read-only move check (placement-v1 A2) feeds no move machine, so the simulator ignores it.
         PlaceMessage::ClaimRefused { .. }
         | PlaceMessage::MoveRequest { .. }
-        | PlaceMessage::Fenced(_) => {}
+        | PlaceMessage::Fenced(_)
+        | PlaceMessage::MoveCheck { .. }
+        | PlaceMessage::MoveCheckResult { .. } => {}
     }
 }
 

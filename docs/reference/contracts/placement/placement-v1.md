@@ -258,6 +258,31 @@ and below 64 are rejected.
 | 10 | `claim_vote` | `1: vote envelope [body, sig]` |
 | 11 | `claim_refused` | `1: reason` |
 | 12 | `fenced` | `1: log_id, 2: epoch, 3: head Pos` |
+| 13 | `move_check` | `1: log_id, 2: store_format, 3: runtime_parity, 4: nonce` (A2) |
+| 14 | `move_check_result` | `1: nonce, 2: reason (text, empty when it would prepare), 3: detail [text…]` (A2; A1-10 bounds; absent when empty) |
+
+### Amendment A2: the read-only move check (letta-mobile-d0oir.125 stage 2)
+
+A holder asks a member whether it would accept a `prepare` now, without starting a move. The answer is advisory; the
+real `prepare` (P-31) re-checks everything and a stale yes can still be refused.
+
+- A2-1 The holder sends `move_check` only while serving `node.move.targets`, only to active members with `node.execute`
+  and `store` that its presence view shows online, over the member's authenticated carrier link (a new stream per
+  message, as P-31). It never dials an address a caller supplied. At most one check is in flight per (log, target).
+- A2-2 The target answers only a sender that its placement record says may append to the log (the holder of record);
+  to anyone else, or for a log it has no record of, it stays silent.
+- A2-3 The target runs `prepare`'s checks in P-31's order (`not_eligible`, `store_format`, `runtime_parity`,
+  `missing_profiles`, `h1_violations`, `path_conflicts`, `no_replica`) and skips `bad_epoch`, which only the real
+  `prepare` can judge. `reason` is the first failing code or empty; `detail` follows A1-10.
+- A2-4 A check changes nothing on either node: no staging, no `moves` entry, no gate, no promise, no store row
+  (invariant MV-2). It never feeds the move machines (MV-1).
+- A2-5 A result counts only for the nonce sent, from the member it was sent to, within 2 s. The holder routes results by
+  nonce at the node, never through a move's state, so a late or forged result cannot drive a move. Anything else,
+  including silence, is no answer: `node.move.targets` reports `check: null` (unconfirmed, still offered).
+- A2-6 A node that predates A2 rejects type 13 as `unknown_type` and stays silent; its row reads unconfirmed.
+- A2-7 The target may cache the facts it derives from its replica per (log, canonical tip); a new tip recomputes them.
+- A2-8 Types 13 and 14 were unassigned; the frozen `unknown_type` vector (which used 13) now uses 63, the highest type
+  below the reserved key range, and stays unassigned.
 
 ## 10. Invariants covered here
 
@@ -272,6 +297,10 @@ and below 64 are rejected.
 | P6 equal-n claims | property `equal_n_claims_resolve_to_one_fork`; eval `simultaneous_equal_n` |
 | P7 certificates | property `promises_keep_certificates_unique`; `promises_persist_before_votes...`; vectors `certificates` |
 | P8 revoked tip, ratification | eval `revoked_tip_claimant`, `ratified_after_revoke`, `rekey` |
+| MV-1/MV-2 a check feeds no move and changes nothing | `move_check_stages_nothing_and_notes_no_move`, `a_late_check_result_never_drives_a_move` |
+| MV-3 rows and detail only to and from the holder of record | `move_check_answers_only_the_holder_of_record` |
+| A2-3 the check agrees with prepare | property `move_check_agrees_with_check_prepare_except_bad_epoch` |
+| A2-6 old nodes | `an_old_node_drops_the_check_and_reads_unconfirmed` |
 | P9 phones and manual mode | property `failover_respects_phones_and_manual_mode`; eval `phone_is_manual_only`, `manual_mode` |
 | D1 both continuations kept | `a_returning_holder_reports_and_its_tail_is_recorded_once` |
 | D3 feed epoch | `moves_keep_the_feed_epoch_and_failovers_change_it` |

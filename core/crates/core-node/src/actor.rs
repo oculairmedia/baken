@@ -1229,7 +1229,10 @@ impl<S: Store + 'static> Actor<S> {
             }
             PlaceMessage::ClaimVote { vote } => self.on_vote(vote).await,
             // A refusal only means fewer votes; the claim retries on its schedule.
-            PlaceMessage::ClaimRefused { .. } => {}
+            // The read-only move check (placement-v1 A2) is answered at the node and never reaches an actor.
+            PlaceMessage::ClaimRefused { .. }
+            | PlaceMessage::MoveCheck { .. }
+            | PlaceMessage::MoveCheckResult { .. } => {}
         }
     }
 

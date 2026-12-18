@@ -107,6 +107,26 @@ pub enum PlaceMessage {
     },
     /// 12: a fenced old holder reports its segment head.
     Fenced(FencedReport),
+    /// 13: the holder asks a member whether it would accept a prepare now (A2; read-only).
+    MoveCheck {
+        /// The agent log.
+        log_id: LogId,
+        /// The holder's store format.
+        store_format: u64,
+        /// The holder's runtime parity.
+        runtime_parity: String,
+        /// Correlates the result (A2-5).
+        nonce: u64,
+    },
+    /// 14: the member's answer to a move check (A2).
+    MoveCheckResult {
+        /// The check's nonce.
+        nonce: u64,
+        /// The first P-31 refusal code, or empty when it would prepare.
+        reason: String,
+        /// The refusal's bounded list (A1-10). Omitted when empty.
+        detail: Vec<String>,
+    },
 }
 
 /// Why a frame does not decode.
@@ -156,6 +176,8 @@ impl PlaceMessage {
             Self::ClaimVote { .. } => 10,
             Self::ClaimRefused { .. } => 11,
             Self::Fenced(_) => 12,
+            Self::MoveCheck { .. } => 13,
+            Self::MoveCheckResult { .. } => 14,
         }
     }
 
@@ -221,6 +243,31 @@ impl PlaceMessage {
                 put(1, bytes(report.log_id.as_bytes()));
                 put(2, epoch_value(&report.epoch));
                 put(3, pos_value(&report.head));
+            }
+            Self::MoveCheck {
+                log_id,
+                store_format,
+                runtime_parity,
+                nonce,
+            } => {
+                put(1, bytes(log_id.as_bytes()));
+                put(2, Value::Uint(*store_format));
+                put(3, Value::Text(runtime_parity.clone()));
+                put(4, Value::Uint(*nonce));
+            }
+            Self::MoveCheckResult {
+                nonce,
+                reason,
+                detail,
+            } => {
+                put(1, Value::Uint(*nonce));
+                put(2, Value::Text(reason.clone()));
+                if !detail.is_empty() {
+                    put(
+                        3,
+                        Value::Array(detail.iter().cloned().map(Value::Text).collect()),
+                    );
+                }
             }
         }
         Value::Map(map)
@@ -325,6 +372,17 @@ impl PlaceMessage {
                 vote: SignedVote::from_value(f.get(1)?).map_err(|_| PlaceWireError::Field(1))?,
             },
             11 => Self::ClaimRefused { reason: f.text(1)? },
+            13 => Self::MoveCheck {
+                log_id: LogId::from_bytes(f.bytes32(1)?),
+                store_format: f.uint(2)?,
+                runtime_parity: f.text(3)?,
+                nonce: f.uint(4)?,
+            },
+            14 => Self::MoveCheckResult {
+                nonce: f.uint(1)?,
+                reason: f.text(2)?,
+                detail: f.detail(3)?,
+            },
             _ => Self::Fenced(FencedReport {
                 log_id: LogId::from_bytes(f.bytes32(1)?),
                 epoch: f.epoch(2)?,
@@ -365,8 +423,8 @@ impl Fields<'_> {
             1 | 4 | 6 => 2,
             2 => 5,
             3 | 5 | 7 | 8 | 10 | 11 => 1,
-            9 => 4,
-            12 => 3,
+            9 | 13 => 4,
+            12 | 14 => 3,
             other => return Err(PlaceWireError::UnknownType(other)),
         };
         if let Some(extra) = self.0.keys().find(|k| **k > allowed && **k < 64) {

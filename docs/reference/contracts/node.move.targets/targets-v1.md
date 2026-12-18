@@ -22,9 +22,15 @@ endpoint still has unrestricted access.
   no eligibility. `name` is display-only and may be null.
 - MT-4 `online` is the holder's presence for that member (presence-v1 PR-1): true while the holder runs a session
   with it. A viewer's own presence says nothing about the holder's link and is never substituted.
-- MT-5 `check` is reserved for an advisory precheck and is always `null` in v1. `null` means unconfirmed, never
-  refused: an online, unconfirmed member is offered, and the target's `prepare` (placement-v1 P-31) remains the
-  authority. A refused move returns its P-31 code in `node.agent.move`'s `move_aborted.refusal`.
+- MT-5 `check` is the target's answer to the read-only move check (placement-v1 A2): `{reason, detail}` where `reason`
+  is a P-31 code or null when the target would accept a `prepare`, and `detail` follows A1-10. It is `null` when there
+  is no answer (offline member, an older node, a timeout). `null` means unconfirmed, never refused: an online,
+  unconfirmed member is offered. A positive refusal (`reason` not null) is shown as a disabled row with its reason. The
+  target's `prepare` (P-31) remains the authority either way; a refused move returns its P-31 code in
+  `node.agent.move`'s `move_aborted.refusal`.
+- MT-9 (stage 2) Serving this method is the only time the holder sends `move_check` (A2-1): to members it sees online,
+  at most once in flight per (agent, target), waiting at most 2 s in total. MT-2 still holds: nothing is dialled that
+  the membership and carrier would not already reach.
 - MT-6 `epoch` is the placement epoch the answer was read under and `heads` are the membership view's heads
   (lowercase hex, sorted). A client keeps a refusal on one target's row only while `epoch`, `heads` and that
   target's `online` are unchanged.
