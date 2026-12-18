@@ -626,7 +626,6 @@ impl CoreNode {
             &running.runtime,
             forward_replication(wakes, read, listener),
         ))
->>>>>>> 0dbf5edc6e (Replication currency stream, contract and core (letta-mobile-d0oir.121))
     }
 
     /// Streams catalog events until the handle is cancelled or the node stops.
