@@ -244,7 +244,12 @@ internal fun developerSection(state: ConfigUiState, vm: ConfigViewModel, debug: 
                         // letta-mobile-by4vm.121.11: the on-device runtime's lifecycle file, past logcat.
                         SettingsAction("dev-runtime-log", "Copy runtime log") { destinations.onCopyRuntimeLog() },
                         // letta-mobile-by4vm.110.7.1: node cannot restart in-process, so Settings then asks for an app restart.
-                        SettingsAction("dev-runtime-stop", "Stop runtime (restart app to recover)") { destinations.onStopRuntime() },
+                        // Enabled only while the host is up: before first use or mid-start a stop finds no server and is lost.
+                        SettingsAction(
+                            "dev-runtime-stop",
+                            "Stop runtime (restart app to recover)",
+                            enabled = state.localRuntimeHealth.active,
+                        ) { destinations.onStopRuntime() },
                     ),
                 ),
             )
