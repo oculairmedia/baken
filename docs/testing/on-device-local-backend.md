@@ -41,3 +41,19 @@ It removes `local-backend/{agents,app-agents,conversations,memfs,model-cache}` (
 and their history; `app-agents/` and `model-cache/` are dead pre-W5 directories, no model weights). It keeps the downloaded models (`files/embedded-lettacode/models/`), the runtime,
 `providers/` and `ws-token` (rewritten on the next dial) and all other app data. `--serial` /
 `ANDROID_SERIAL` pick the device, `--package` / `PKG` the application id.
+
+## W7 sign-off hooks (debug builds only; letta-mobile-by4vm.110.7.1 / .2 / .3)
+
+Neither hook exists in a release build (`BuildConfig.DEBUG` gates both; `OnDeviceRuntimeDebugHooksIsolationTest` pins it).
+
+- **Stop the runtime** (checklist item `forceRestart -> gaveUp`): Settings > Developer > "Stop runtime (restart app
+  to recover)" calls `LocalAppServerHost.stopByUser`. The single-launch host gives up and the Local runtime card reads
+  "On-device runtime stopped. Restart the app."; only a new app process runs node again.
+- **Compat trace** (checklist item `compat trace`): `adb shell run-as com.letta.mobile.dev touch
+  files/embedded-lettacode/compat-trace`, then restart the app. The launch adds `LETTA_COMPAT_TRACE=1`, so
+  `node18-compat.cjs` logs `[node18-compat] hit <shim>` lines; read them with
+  `adb shell run-as com.letta.mobile.dev cat files/embedded-lettacode/runtime-lifecycle.log`. Delete the file and
+  restart to turn it off.
+- **Transcript on disk**: `LocalAppServerDeviceSmokeTest` reads the conversation back through the lease and asserts
+  the user message and assistant reply, then asserts `local-backend/conversations/*/messages.jsonl` holds both. Run
+  by hand on a device (the command in its KDoc); it runs nowhere in CI.
