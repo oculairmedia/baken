@@ -1,10 +1,10 @@
 # Smoke: launch a configured install and assert the Home shell renders.
-# Pixel 2 XL (USB) or any device with com.letta.mobile.dev already configured.
+# Pixel 2 XL (USB) or any device with ca.oculair.baken.dev already configured.
 # For a fresh-install Settings path, use smoke-first-run.yaml instead.
 #
 # Selectors are resource-ids (Compose testTags), not display text: Home's page, greeting, recents
 # section and composer, plus the shell header's title and menu. Every assertion is required.
-appId: com.letta.mobile.dev
+appId: ca.oculair.baken.dev
 ---
 - launchApp
 - extendedWaitUntil:

@@ -160,7 +160,7 @@ class CanvasPluginLayerUiTest {
         val open = assertNotNull(actions).single()
         assertEquals("Open Checkout flow", open.label)
         open.action()
-        assertEquals("meridian:plugin/letta.example/open?ref=frame-17", host.opened.last())
+        assertEquals("baken:plugin/letta.example/open?ref=frame-17", host.opened.last())
         assertNull(onNodeWithTag(CanvasPluginTestTags.card("pe-report")).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions))
     }
 

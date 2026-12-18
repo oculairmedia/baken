@@ -61,7 +61,7 @@ class PairInviteSessionTest {
         private fun mintResult(params: JsonObject) = buildJsonObject {
             minted++
             pending += "inv-$minted"
-            put("pair_link", "meridian://pair?qr=letta-qr-v1.x$minted")
+            put("pair_link", "baken://pair?qr=letta-qr-v1.x$minted")
             put("invite_id", "inv-$minted")
             put("expires_at_ms", clock() + params["ttl_ms"]!!.jsonPrimitive.long)
             put("agent_ids", params["agent_ids"] ?: JsonNull)
@@ -89,7 +89,7 @@ class PairInviteSessionTest {
         val state = session.state.value
         assertNull(state.error, "a platform without QR codes is not an error")
         assertNull(state.qr)
-        assertEquals("meridian://pair?qr=letta-qr-v1.x1", state.invite?.pairLink)
+        assertEquals("baken://pair?qr=letta-qr-v1.x1", state.invite?.pairLink)
         assertEquals("inv-1", assertIs<InvitePhase.Showing>(session.phase()).invite.inviteId)
         assertEquals(1, host.minted)
         assertTrue(host.calls.none { it.first == "pair.invite.revoke" })
@@ -100,9 +100,9 @@ class PairInviteSessionTest {
         val session = session()
         session.mint(PairInviteRequest("pixel"))
         advanceUntilIdle()
-        assertEquals(listOf("meridian://pair?qr=letta-qr-v1.x1"), encoded)
+        assertEquals(listOf("baken://pair?qr=letta-qr-v1.x1"), encoded)
         assertNotNull(session.state.value.qr)
-        assertEquals("meridian://pair?qr=letta-qr-v1.x1", session.state.value.invite?.pairLink)
+        assertEquals("baken://pair?qr=letta-qr-v1.x1", session.state.value.invite?.pairLink)
         assertNull(session.state.value.error)
     }
 
@@ -116,7 +116,7 @@ class PairInviteSessionTest {
         assertEquals("chat", params["role"]!!.jsonPrimitive.content)
         assertEquals(5 * 60 * 1000L, params["ttl_ms"]!!.jsonPrimitive.long)
         assertEquals(listOf("agent-1"), params["agent_ids"]!!.jsonArray.map { it.jsonPrimitive.content })
-        assertEquals(listOf("meridian://pair?qr=letta-qr-v1.x1"), encoded)
+        assertEquals(listOf("baken://pair?qr=letta-qr-v1.x1"), encoded)
         assertNotNull(session.state.value.qr)
         assertEquals(listOf("old"), session.state.value.devices.map { it.nodeId })
     }

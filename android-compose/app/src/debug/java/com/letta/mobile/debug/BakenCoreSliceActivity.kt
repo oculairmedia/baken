@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
  * the step timings and logs them under the `BakenCoreSlice` tag. The probe observes the same process
  * lifecycle and default network as the phone node. Launch it with ADB:
  *
- *   adb shell am start -n com.letta.mobile.dev/com.letta.mobile.debug.BakenCoreSliceActivity
+ *   adb shell am start -n ca.oculair.baken.dev/com.letta.mobile.debug.BakenCoreSliceActivity
  *
  * Launched into a stopped app, the native load timing is a cold one.
  */

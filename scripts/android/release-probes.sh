@@ -9,7 +9,7 @@ set -euo pipefail
 
 apk="${1:-android-compose/app/build/outputs/apk/play/benchmark/app-play-benchmark.apk}"
 timeout_s="${2:-240}"
-package="ca.oculair.meridian.benchmark"
+package="ca.oculair.baken.benchmark"
 activity="com.letta.mobile.probes.NativeProbeActivity"
 tag="NativeProbe"
 

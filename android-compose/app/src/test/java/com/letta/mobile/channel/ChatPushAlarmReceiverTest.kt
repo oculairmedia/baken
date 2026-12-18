@@ -48,7 +48,7 @@ class ChatPushAlarmReceiverTest {
         val notifications = mockk<NotificationManager>()
         every { notifications.areNotificationsEnabled() } returns true
         every { context.applicationContext } returns context
-        every { context.packageName } returns "ca.oculair.meridian"
+        every { context.packageName } returns "ca.oculair.baken"
         every { context.getSystemService(Context.ALARM_SERVICE) } returns alarmManager
         every { context.getSystemService(Context.NOTIFICATION_SERVICE) } returns notifications
 

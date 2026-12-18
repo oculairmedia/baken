@@ -54,7 +54,7 @@ class InstallAndPairBindingsFactoryTest {
     private class FakeShell : PairingShellPorts {
         val events = mutableListOf<String>()
         override val agents = listOf(AgentChoice("agent-1", "Ada"))
-        override val pendingLink = "meridian://pair?qr=pending"
+        override val pendingLink = "baken://pair?qr=pending"
 
         override fun consumePendingLink() {
             events += "consumed"
@@ -98,7 +98,7 @@ class InstallAndPairBindingsFactoryTest {
 
         bindings.links.consume()
         bindings.onOpenChat()
-        checkNotNull(bindings.links.share) { "share must be bound" }("meridian://pair?qr=x")
-        assertEquals(listOf("consumed", "chat", "share:meridian://pair?qr=x"), shell.events)
+        checkNotNull(bindings.links.share) { "share must be bound" }("baken://pair?qr=x")
+        assertEquals(listOf("consumed", "chat", "share:baken://pair?qr=x"), shell.events)
     }
 }

@@ -30,7 +30,7 @@ class SentryInitializerTest {
         context = mockk()
         resources = mockk()
         every { context.resources } returns resources
-        every { context.packageName } returns "ca.oculair.meridian"
+        every { context.packageName } returns "ca.oculair.baken"
 
         mockkStatic(Log::class)
         every { Log.i(any(), any()) } returns 0

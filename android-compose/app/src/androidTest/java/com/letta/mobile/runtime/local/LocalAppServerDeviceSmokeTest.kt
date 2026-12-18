@@ -53,7 +53,7 @@ import org.junit.Test
  * full-fat build (`-PembedLettaCodeNative=true -PembedLettaCodeAssets=true`):
  * ```
  * adb shell am instrument -w -e class com.letta.mobile.runtime.local.LocalAppServerDeviceSmokeTest \
- *   com.letta.mobile.dev.test/androidx.test.runner.AndroidJUnitRunner
+ *   ca.oculair.baken.dev.test/androidx.test.runner.AndroidJUnitRunner
  * ```
  * The model is an in-process fake that calls the shell tool once. For a real OpenAI-compatible
  * endpoint add `-e appServerSmokeBaseUrl http://192.168.50.90:8082/v1 -e appServerSmokeModel MiniMax-M3`

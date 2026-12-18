@@ -30,7 +30,7 @@ import kotlin.test.assertNull
 
 /** letta-mobile-dpv7m.5: the inviter's card states and the paired-devices list. */
 class PairInviteSurfacesUiTest {
-    private val link = "meridian://pair?qr=letta-qr-v1.secret&dial=h%3A1"
+    private val link = "baken://pair?qr=letta-qr-v1.secret&dial=h%3A1"
     private val invite = MintedPairInvite(link, "inv-1", expiresAtMs = 300_000, agentIds = null)
     private val qr = QrModules(21) { r, c -> (r + c) % 2 == 0 }
     private val chatCaps = setOf("chat.read", "chat.send", "conversation.manage")

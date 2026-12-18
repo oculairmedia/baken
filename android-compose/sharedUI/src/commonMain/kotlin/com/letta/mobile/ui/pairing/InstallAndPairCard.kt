@@ -62,7 +62,7 @@ class PairingLinks(val pending: String? = null, val consume: () -> Unit = {}, va
 /**
  * The body of the Settings card for scan-to-connect. The Settings card around it supplies the surface,
  * the join title and the paste hint ([PairingStrings.JOIN_TITLE], [PairingStrings.PASTE_ONLY_HINT]):
- *  - Join: paste a pairing link (or open one — `meridian://pair` deep links land
+ *  - Join: paste a pairing link (or open one — `baken://pair` deep links land
  *    here); the trust prompt confirms the host before anything is dialled.
  *  - Invite: the install-and-pair QRs — one to get the phone app, one minted
  *    by the HOST for this pairing — plus the paired-device list with revoke.
@@ -92,7 +92,7 @@ private fun JoinHostSection(bindings: InstallAndPairBindings, onPasteBlocked: ()
     val scope = rememberCoroutineScope()
     val flow = remember(bindings.nearbyHosts?.port) { bindings.joinFlow() }
     val state by flow.state.collectAsState()
-    // A meridian://pair link opened from outside the app is consumed once, from memory; it stops at the trust prompt.
+    // A baken://pair link opened from outside the app is consumed once, from memory; it stops at the trust prompt.
     // A browser's sign-in code pasted or opened here is approved through this device's host, when one is connected.
     val approval = remember(bindings.rpc) { bindings.rpc?.let { JoinApproval(it::invoke) { bindings.nowMs() / MS_PER_SEC } } }
     val current = approval?.state?.collectAsState()?.value

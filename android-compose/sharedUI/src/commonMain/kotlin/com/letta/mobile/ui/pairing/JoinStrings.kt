@@ -43,7 +43,7 @@ object JoinStrings {
     const val APPROVED = "The browser is signed in."
     const val DONE = "Done"
     const val TRY_AGAIN = "Scan again"
-    const val PASTE_HINT = "meridian://join?…"
+    const val PASTE_HINT = "baken://join?…"
 
     fun approveTitle(name: String) = "Sign in “$name”?"
 

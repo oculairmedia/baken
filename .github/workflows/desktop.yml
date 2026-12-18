@@ -276,7 +276,7 @@ jobs:
       - name: Upload Windows installers
         uses: actions/upload-artifact@v4
         with:
-          name: letta-desktop-windows-installer-jvm-${{ github.run_number }}
+          name: baken-windows-installer-jvm-${{ github.run_number }}
           path: |
             D:\l\compose\binaries\main\exe\*.exe
             D:\l\compose\binaries\main\msi\*.msi
@@ -459,7 +459,7 @@ jobs:
       - name: Upload Linux desktop AppImage and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: letta-desktop-linux-x64-jvm-${{ github.run_number }}
+          name: baken-linux-x64-jvm-${{ github.run_number }}
           path: android-compose/desktop/build/linux-release/*
           if-no-files-found: error
 

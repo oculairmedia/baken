@@ -32,9 +32,10 @@ class PluginElementModelTest {
     }
 
     @Test
-    fun onlyWebAndMeridianLinksAreOpened() {
+    fun onlyWebAndBakenLinksAreOpened() {
         assertEquals("https://example.test/a", PluginLinks.openable(" https://example.test/a "))
-        assertEquals("meridian:plugin/x", PluginLinks.openable("meridian:plugin/x"))
+        assertEquals("baken:plugin/x", PluginLinks.openable("baken:plugin/x"))
+        assertNull(PluginLinks.openable("meridian:plugin/x"))
         assertNull(PluginLinks.openable("javascript:alert(1)"))
         assertNull(PluginLinks.openable("file:///etc/passwd"))
         assertNull(PluginLinks.openable("no scheme"))

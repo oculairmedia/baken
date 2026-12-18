@@ -296,7 +296,7 @@ object Telemetry {
 
     fun exportText(): String = buildString {
         val ring = snapshot()
-        append("# Letta Mobile Telemetry Dump (${ring.size} events)\n")
+        append("# ${com.letta.mobile.data.model.DisplayNames.PRODUCT} Telemetry Dump (${ring.size} events)\n")
         append("# Generated: ${Clock.System.now()}\n\n")
         ring.forEach { ev ->
             append(ev.toLine())

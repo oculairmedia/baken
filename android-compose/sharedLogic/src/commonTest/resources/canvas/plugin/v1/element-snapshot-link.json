@@ -6,7 +6,7 @@
   "owner": "explicit",
   "ref": "file:4410/page:2/frame:17",
   "props": { "name": "Checkout flow", "revn": 128, "format": "png" },
-  "fallback": { "title": "Checkout flow", "subtitle": "Example · frame 17", "icon": "pen-tool", "openUrl": "meridian:plugin/letta.example/open?ref=frame-17" },
+  "fallback": { "title": "Checkout flow", "subtitle": "Example · frame 17", "icon": "pen-tool", "openUrl": "baken:plugin/letta.example/open?ref=frame-17" },
   "_clock": {
     "fallback": { "_lamport": 12, "_actorId": "agent:agent-9", "_opId": "op-a" },
     "frame": { "_lamport": 12, "_actorId": "agent:agent-9", "_opId": "op-a" },

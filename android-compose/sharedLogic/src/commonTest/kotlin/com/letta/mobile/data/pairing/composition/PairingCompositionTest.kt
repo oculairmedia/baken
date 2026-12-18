@@ -70,7 +70,7 @@ class PairingCompositionTest {
             calls += method
             when (method) {
                 "pair.invite.create" -> buildJsonObject {
-                    put("pair_link", "meridian://pair?qr=letta-qr-v1.x")
+                    put("pair_link", "baken://pair?qr=letta-qr-v1.x")
                     put("invite_id", "inv-1")
                     put("expires_at_ms", now + params["ttl_ms"]!!.jsonPrimitive.long)
                 }.also { invite ->
@@ -119,7 +119,7 @@ class PairingCompositionTest {
         session.mint(PairInviteRequest("tablet"))
         advanceUntilIdle()
         assertTrue("pair.invite.create" in ports.calls, "minted over the admin_rpc port: ${ports.calls}")
-        assertEquals(listOf("meridian://pair?qr=letta-qr-v1.x"), ports.encoded)
+        assertEquals(listOf("baken://pair?qr=letta-qr-v1.x"), ports.encoded)
         assertEquals(1_000L + PairInviteRequest.DEFAULT_TTL_MS, session.state.value.invite?.expiresAtMs)
         assertEquals("inv-1", session.state.value.pending.single().inviteId)
     }

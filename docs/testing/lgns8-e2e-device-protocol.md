@@ -1,6 +1,6 @@
 # lgns8 App Server v2 — On-Device End-to-End Acceptance Protocol
 
-> Source audit, 2026-10-18: Protocol written for the July train. For a new run record the actual APK package/build SHA (current debug builds use `com.letta.mobile.dev`), desktop/wrapper SHA and runtime pin, rather than the dated package/preconditions below. The two-client CLI probe covers transport sync; interactive steps still require separate device evidence. Recovery timings below are acceptance expectations, not a new measured guarantee.
+> Source audit, 2026-10-18: Protocol written for the July train. For a new run record the actual APK package/build SHA (current debug builds use `ca.oculair.baken.dev`), desktop/wrapper SHA and runtime pin, rather than the dated package/preconditions below. The two-client CLI probe covers transport sync; interactive steps still require separate device evidence. Recovery timings below are acceptance expectations, not a new measured guarantee.
 
 Feeds the lgns8.10 acceptance gate; closes the device-evidence gaps held open on
 lgns8.19 and noted across the epic. Every step names its evidence artifact.
@@ -10,7 +10,7 @@ fix (step 4 below). Steps are still awaiting their on-device runs — this docum
 is the protocol, not the evidence.
 
 ## Preconditions
-- Pixel 9 Pro (`ca.oculair.meridian.dev`) + Compose Desktop, both rebuilt from the
+- Pixel 9 Pro (`ca.oculair.baken.dev`) + Compose Desktop, both rebuilt from the
   post-train main tip; record `versionName` / git SHA for both.
 - Wrapper + appserver healthy on the Meridian host (`peer list` local dial OK).
 - `adb logcat` capture running for the whole session (`Telemetry/*` tags).

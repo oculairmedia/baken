@@ -10,7 +10,7 @@ from test_run_core_loop import raw_fixture
 from test_score_core_loop import evidence as valid_evidence
 
 
-@pytest.mark.parametrize('resource', ['chat-row-clock', 'com.letta.mobile.dev:id/chat-row-clock'])
+@pytest.mark.parametrize('resource', ['chat-row-clock', 'ca.oculair.baken.dev:id/chat-row-clock'])
 def test_clock_tag_drops_only_clock(resource):
     row = ET.fromstring('<node><node text="DONE"/><node text="11:39 PM"/><node text="11:40 PM"/></node>')
     row[-1].set('resource-id', resource)

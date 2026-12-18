@@ -98,7 +98,7 @@ sealed interface PairingState {
     /**
      * A valid code was read but NOTHING has been dialled yet: the user
      * must confirm "Connect to <host>?" first. Every entry — camera, paste, and
-     * especially meridian:// / letta:// deep links — stops here.
+     * especially baken:// deep links — stops here.
      */
     data class ConfirmHost(val nodeId: String, val expiresAtMs: Long) : PairingState {
         val hostShortId: String get() = HostIds.short(nodeId)

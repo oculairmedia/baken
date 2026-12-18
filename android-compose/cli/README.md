@@ -1,6 +1,6 @@
 # letta-mobile-cli
 
-Headless CLI for driving Letta Mobile transport and timeline code paths without
+Headless CLI for driving Baken transport and timeline code paths without
 using a device. Its legacy REST/replay commands remain diagnostic tools; production
 chat uses App Server/Iroh. It is tracked by `letta-mobile-q9t4t`.
 

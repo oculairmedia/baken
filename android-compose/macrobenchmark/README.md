@@ -63,7 +63,7 @@ flags.
 For profile runs that need a live configured app, pass a base64-encoded
 automation payload through instrumentation. The benchmark build keeps the
 production-like `release` source set and is not debuggable, so this launch
-extra is the supported credential path for `ca.oculair.meridian.benchmark`:
+extra is the supported credential path for `ca.oculair.baken.benchmark`:
 
 ```bash
 AUTOMATION_PAYLOAD_BASE64="$(python3 - <<'PY'
@@ -110,7 +110,7 @@ Stage-by-stage latency of opening a conversation from the list, cold (process ki
 since `open.requested`. Stages: `presentation.bound`, `cache.read.start`, `cache.read.end`,
 `first.frame.with.rows`, `network.page.start`, `network.page.end`, `reconcile.end`, `settled`.
 
-It measures the already-installed root-debug dev app (`com.letta.mobile.dev` by default, override with
+It measures the already-installed root-debug dev app (`ca.oculair.baken.dev` by default, override with
 `targetPackage`) with its compilation left as installed, and needs a signed-in account that has the
 named conversation (`conversationTitle`, optional `conversationIndex`; `agentId` and `conversationId`
 for the launch variant). The dev build is debuggable, so run it with `am instrument -e

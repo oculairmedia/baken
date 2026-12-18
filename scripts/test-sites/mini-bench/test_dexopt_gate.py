@@ -1,6 +1,6 @@
 """Dev installs must be AOT-compiled before any capture or perf measurement.
 
-A fresh `adb install -r` leaves com.letta.mobile.dev at status=run-from-apk, so
+A fresh `adb install -r` leaves ca.oculair.baken.dev at status=run-from-apk, so
 every dex is interpreted and cold start measures ~7.4 s instead of ~1.0 s. These
 tests drive the harness against a fake adb (no device) and fail when the
 compile/status gate is absent.
@@ -19,15 +19,15 @@ from coreloop import cli
 
 VERIFY_DUMPSYS = """
 Dexopt state:
-  [com.letta.mobile.dev]
-    path: /data/app/~~aaa==/com.letta.mobile.dev-bbb==/base.apk
+  [ca.oculair.baken.dev]
+    path: /data/app/~~aaa==/ca.oculair.baken.dev-bbb==/base.apk
     arm64: [status=verify] [reason=cmdline] [primary-abi]
     arm: [status=verify] [reason=cmdline]
 """
 RUN_FROM_APK_DUMPSYS = """
 Dexopt state:
-  [com.letta.mobile.dev]
-    path: /data/app/~~aaa==/com.letta.mobile.dev-bbb==/base.apk
+  [ca.oculair.baken.dev]
+    path: /data/app/~~aaa==/ca.oculair.baken.dev-bbb==/base.apk
     arm64: [status=run-from-apk] [reason=install]
 """
 
@@ -48,7 +48,7 @@ class FakeDevice:
     test cannot come from a fake that accepts anything.
     """
 
-    def __init__(self, dumpsys_sequence, apk_path="/data/app/~~aaa==/com.letta.mobile.dev-bbb==/base.apk", digest="abc123"):
+    def __init__(self, dumpsys_sequence, apk_path="/data/app/~~aaa==/ca.oculair.baken.dev-bbb==/base.apk", digest="abc123"):
         self.dumpsys_sequence = list(dumpsys_sequence)
         self.apk_path = apk_path
         self.digest = digest
@@ -180,7 +180,7 @@ def test_prepare_capture_refuses_run_from_apk_install(tmp_path, install):
         patch.object(cli, "adb", side_effect=fake.dispatch),
         patch.object(cli, "apk_digest", return_value="abc123"),
         patch.object(cli, "installed_app_hash", return_value="abc123"),
-        patch.object(cli, "command", return_value=b"package: name='com.letta.mobile.dev'"),
+        patch.object(cli, "command", return_value=b"package: name='ca.oculair.baken.dev'"),
         patch.object(device, "adb", side_effect=fake.dispatch),
         patch.object(device.time, "sleep"),
         patch.object(cli.signal, "signal"),
@@ -199,7 +199,7 @@ def test_prepare_capture_without_install_records_verified_dexopt_status(tmp_path
         patch.object(cli, "adb", side_effect=fake.dispatch),
         patch.object(cli, "apk_digest", return_value="abc123"),
         patch.object(cli, "installed_app_hash", return_value="abc123"),
-        patch.object(cli, "command", return_value=b"package: name='com.letta.mobile.dev'"),
+        patch.object(cli, "command", return_value=b"package: name='ca.oculair.baken.dev'"),
         patch.object(device, "adb", side_effect=fake.dispatch),
         patch.object(cli.signal, "signal"),
     ):
@@ -216,7 +216,7 @@ def test_install_path_compiles_after_installing_and_records_verify(tmp_path):
         patch.object(cli, "adb", side_effect=fake.dispatch),
         patch.object(cli, "apk_digest", return_value="abc123"),
         patch.object(cli, "installed_app_hash", return_value="abc123"),
-        patch.object(cli, "command", return_value=b"package: name='com.letta.mobile.dev'"),
+        patch.object(cli, "command", return_value=b"package: name='ca.oculair.baken.dev'"),
         patch.object(cli, "compile_installed_app", wraps=lambda: device.compile_installed_app()) as compile_step,
         patch.object(device, "adb", side_effect=fake.dispatch),
         patch.object(device.time, "sleep"),
@@ -255,7 +255,7 @@ def test_install_capture_compiles_before_relaunching_the_app(tmp_path):
 
     def command(argv_in, **kwargs):
         argv.extend(argv_in)
-        return b"package: name='com.letta.mobile.dev'"
+        return b"package: name='ca.oculair.baken.dev'"
 
     with (
         patch.object(cli, "command", side_effect=command),
@@ -305,7 +305,7 @@ def test_trial_refuses_an_uncompiled_install_before_the_fixture_audit(tmp_path):
         patch.object(capture, "wait_for_pixel"),
         patch.object(capture, "installed_app_hash", return_value="abc123"),
         patch.object(capture, "adb", return_value="1"),
-        patch.object(capture, "require_compiled_install", side_effect=RuntimeError("com.letta.mobile.dev is at dexopt status=run-from-apk")) as require_compiled,
+        patch.object(capture, "require_compiled_install", side_effect=RuntimeError("ca.oculair.baken.dev is at dexopt status=run-from-apk")) as require_compiled,
         patch.object(capture, "command") as audit,
         patch.object(capture, "select_conversation") as select_conversation,
     ):

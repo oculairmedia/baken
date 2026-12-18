@@ -288,8 +288,8 @@ The `.github/workflows/release.yml` workflow fires on the tag push and publishes
 
 | Asset | What it is |
 |---|---|
-| `letta-mobile-<tag>-full.apk` | Signed play-release APK with embedded runtime and LiteRT-LM; arm64 only. |
-| `letta-mobile-<tag>-lite.apk` | Signed play-release APK without those runtimes; same `ca.oculair.meridian` package and signing key. |
+| `baken-<tag>-full.apk` | Signed play-release APK with embedded runtime and LiteRT-LM; arm64 only. |
+| `baken-<tag>-lite.apk` | Signed play-release APK without those runtimes; same `ca.oculair.baken` package and signing key. |
 | `exe/*.exe`, `msi/*.msi` | Windows desktop installers |
 | `*.tar` | The Linux Iroh wrapper distribution (`meridian-iroh-wrapper`) that the server binaries ship from |
 | `*.yml` | Installer manifest with per-file `sha512` and size |

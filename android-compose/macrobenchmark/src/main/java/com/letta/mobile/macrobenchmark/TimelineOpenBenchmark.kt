@@ -37,7 +37,7 @@ import org.junit.runner.RunWith
  * process and so also reports [StartupTimingMetric]'s time to initial display (the in-app list click
  * above is not an activity start, so the startup metric does not apply to it).
  *
- * The app under test is the root-debug dev build (`com.letta.mobile.dev`, debuggable, already signed
+ * The app under test is the root-debug dev build (`ca.oculair.baken.dev`, debuggable, already signed
  * in on the device): this benchmark never installs a different build or touches a different package.
  * Compilation is left exactly as installed ([CompilationMode.Ignore]).
  *
@@ -48,7 +48,7 @@ import org.junit.runner.RunWith
  *     adb -s 711KPAE0914240 shell am instrument -w \
  *         -e class com.letta.mobile.macrobenchmark.TimelineOpenBenchmark \
  *         -e androidx.benchmark.suppressErrors DEBUGGABLE,EMULATOR \
- *         -e targetPackage com.letta.mobile.dev \
+ *         -e targetPackage ca.oculair.baken.dev \
  *         -e agentId ... -e conversationId ... -e conversationTitle ... \
  *         com.letta.mobile.macrobenchmark/androidx.test.runner.AndroidJUnitRunner
  *
@@ -193,7 +193,7 @@ class TimelineOpenBenchmark {
     }
 
     private companion object {
-        const val DEV_PACKAGE = "com.letta.mobile.dev"
+        const val DEV_PACKAGE = "ca.oculair.baken.dev"
         const val MAIN_ACTIVITY = "com.letta.mobile.MainActivity"
         const val DEFAULT_ITERATIONS = 10
         const val SECTION_PREFIX = "TimelineOpen/"

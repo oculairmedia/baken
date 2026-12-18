@@ -45,7 +45,7 @@ import kotlin.system.exitProcess
  * the QR works against the running `app-server-serve-iroh` process without an
  * admin connection. The QR names the host's REAL NodeId (derived from
  * `--iroh-secret-key-file`) and encodes the scannable pairing link
- * (`meridian://pair?qr=…&dial=…`) — a phone camera opens the app straight
+ * (`baken://pair?qr=…&dial=…`) — a phone camera opens the app straight
  * into pairing.
  *
  * The grant defaults to the least-privilege chat role; `--role` /

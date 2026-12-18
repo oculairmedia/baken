@@ -294,7 +294,7 @@ builds; alternate installations to control drift. A populated timeline and a
 working turn are required: an empty surface is not a measurement.
 
 Build `playBenchmark` with `-Pkotzilla=false`, install it alongside the normal
-app, then configure its `ca.oculair.meridian.benchmark` package with the
+app, then configure its `ca.oculair.baken.benchmark` package with the
 benchmark-only automation launch extra. For the mini, obtain the Iroh ticket
 from `/opt/letta-test-server/current-iroh-ticket` on `graphiti`; construct a
 base64 JSON payload with `serverUrl` set to `iroh://<ticket>`, a nonempty
@@ -462,11 +462,11 @@ Rebuild verdicts without device access using `run-core-loop.py --rescore
 replays image analysis and normalizes the raw logs, preserving original JSON
 before overwriting verdicts. The MP4 and raw log/XML files are never changed.
 
-Every install of `com.letta.mobile.dev` must be compiled before it is measured.
+Every install of `ca.oculair.baken.dev` must be compiled before it is measured.
 A fresh `adb install -r` leaves the package at `status=run-from-apk`, so all
 dexes are interpreted: cold start measured 7401 ms (n=20) and Perfetto showed
 9.6 s in `OpenDexFilesFromOat`, against 1018 ms (n=10) after
-`adb shell cmd package compile -m verify -f com.letta.mobile.dev`
+`adb shell cmd package compile -m verify -f ca.oculair.baken.dev`
 (status=verify). `run-core-loop.py --install` therefore runs that compile
 immediately after installing and before the first launch; every capture, with
 or without `--install`, records the parsed `dumpsys package dexopt` status in

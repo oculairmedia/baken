@@ -364,7 +364,7 @@ git tag -a v0.1.0 -m "release: 0.1.0"
 git push origin v0.1.0
 ```
 
-The `.github/workflows/release.yml` workflow picks up the tag, builds the signed play-release APKs, creates a GitHub Release with auto-generated notes, attaches `letta-mobile-v0.1.0-full.apk` (arm64, embedded runtime + LiteRT-LM) and `letta-mobile-v0.1.0-lite.apk` (arm64-v8a/armeabi-v7a/x86_64, neither; matrix in `docs/RELEASE.md`). Mistakes are reversible with `git push --delete origin <tag>` + `gh release delete`.
+The `.github/workflows/release.yml` workflow picks up the tag, builds the signed play-release APKs, creates a GitHub Release with auto-generated notes, attaches `baken-v0.1.0-full.apk` (arm64, embedded runtime + LiteRT-LM) and `baken-v0.1.0-lite.apk` (arm64-v8a/armeabi-v7a/x86_64, neither; matrix in `docs/RELEASE.md`). Mistakes are reversible with `git push --delete origin <tag>` + `gh release delete`.
 
 ### Rules for agents
 
@@ -675,11 +675,11 @@ commands live in `README.md`, `CONTRIBUTING.md`, and `android-compose/README.md`
   # boot is slow under TCG (several minutes); poll until it prints 1:
   until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 10; done
   ```
-- Install + launch the debug build (the app id is `com.letta.mobile.dev`, and debug builds also
+- Install + launch the debug build (the app id is `ca.oculair.baken.dev`, and debug builds also
   register a LeakCanary launcher — start `MainActivity` explicitly, not via the launcher):
   ```bash
   adb -s emulator-5554 install -r android-compose/app/build/outputs/apk/root/debug/app-root-debug.apk
-  adb -s emulator-5554 shell am start -n com.letta.mobile.dev/com.letta.mobile.MainActivity
+  adb -s emulator-5554 shell am start -n ca.oculair.baken.dev/com.letta.mobile.MainActivity
   ```
 - Under TCG the OS is slow enough that Android may show "System/Process isn't responding" ANR
   dialogs during startup — tap **Wait** (or `adb shell input tap`) and give it time; these are

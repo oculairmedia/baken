@@ -5,7 +5,7 @@ package com.letta.mobile.data.pairing
  * can hand to the app and that the in-app scanner also accepts.
  *
  * ```
- * meridian://pair?qr=letta-qr-v1.<base64url>&dial=<percent-encoded dial address>
+ * baken://pair?qr=letta-qr-v1.<base64url>&dial=<percent-encoded dial address>
  * ```
  *
  * - `qr` is the canonical `letta-qr-v1` envelope (docs/reference/qr-pairing-protocol.md
@@ -17,7 +17,9 @@ package com.letta.mobile.data.pairing
  *   envelope, so a tampered hint can only cause a failed dial, never a pairing
  *   with the wrong host.
  *
- * `letta://pair?…` is accepted as an alias (the Android app's original scheme).
+ * Only `baken://` is accepted: the older `meridian://` and `letta://` schemes were dropped
+ * with the rename. A pairing link is minted per invite, expires within minutes and is never stored, and client
+ * and host ship together, so no printed or saved link needs them.
  * The link contains the invite secret: never log it.
  *
  * The link is also shown as TEXT under the code, so it must stay inside what a QR
@@ -48,12 +50,12 @@ data class PairLink(val qrInvite: String, val dial: String?) {
     override fun toString(): String = "PairLink(<redacted>, dial=${dial != null})"
 
     companion object {
-        /** The product name pairing copy shows to the person (display only; the link scheme stays `meridian://`). */
+        /** The product name pairing copy shows to the person (display only). */
         const val PRODUCT_NAME: String = com.letta.mobile.data.model.DisplayNames.PRODUCT
 
         const val QR_SCHEME_PREFIX = "letta-qr-v1."
-        private const val CANONICAL_PREFIX = "meridian://pair?"
-        private val ACCEPTED_PREFIXES = listOf("meridian://pair?", "letta://pair?", "meridian://pair/?", "letta://pair/?")
+        private const val CANONICAL_PREFIX = "baken://pair?"
+        private val ACCEPTED_PREFIXES = listOf("baken://pair?", "baken://pair/?")
 
         /**
          * Longest link that still fits a QR symbol at level M. A version 40 symbol holds 2331

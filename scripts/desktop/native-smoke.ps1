@@ -11,7 +11,7 @@
   must be what the app reads (the report carries only its SHA-256), and the token the app writes must
   be what Get-Clipboard returns. The clipboard's earlier text is put back afterwards.
 .PARAMETER Exe
-  The native executable (letta-desktop.exe) inside the native distributable.
+  The native executable (baken.exe) inside the native distributable.
 .PARAMETER Evidence
   Directory that receives the marker, the probe report, the flight record and any crash log.
 #>
@@ -38,7 +38,7 @@ $arguments = @(
     "-Duser.home=$home_",
     "-Dletta.desktop.readyFile=$marker",
     "-Dletta.desktop.probeFile=$probes",
-    '-Dnucleus.app.id=ca.oculair.meridian.native-smoke'
+    '-Dnucleus.app.id=ca.oculair.baken.native-smoke'
 )
 $started = Get-Date
 $p = Start-Process -FilePath $exePath -WorkingDirectory (Split-Path $exePath) -ArgumentList $arguments -PassThru

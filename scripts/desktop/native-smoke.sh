@@ -17,7 +17,7 @@ probes="$evidence/probes.txt"
 rm -f "$marker" "$probes"
 
 "$bin" -Duser.home="$evidence/home" -Dletta.desktop.readyFile="$marker" -Dletta.desktop.probeFile="$probes" \
-  -Dnucleus.app.id=ca.oculair.meridian.native-smoke > "$evidence/stdout.log" 2>&1 &
+  -Dnucleus.app.id=ca.oculair.baken.native-smoke > "$evidence/stdout.log" 2>&1 &
 pid=$!
 collect() {
   kill -9 "$pid" 2>/dev/null || true

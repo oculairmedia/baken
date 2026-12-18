@@ -13,8 +13,8 @@ import java.io.File
  *
  * Usage:
  *   adb shell am broadcast -a com.letta.mobile.DEVICE_SENSOR_SELF_TEST \
- *     -n ca.oculair.meridian.dev/com.letta.mobile.runtime.sensors.DeviceSensorSelfTestReceiver
- *   adb shell run-as ca.oculair.meridian.dev cat files/device-sensor-self-test.json
+ *     -n ca.oculair.baken.dev/com.letta.mobile.runtime.sensors.DeviceSensorSelfTestReceiver
+ *   adb shell run-as ca.oculair.baken.dev cat files/device-sensor-self-test.json
  */
 class DeviceSensorSelfTestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

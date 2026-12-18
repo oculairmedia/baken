@@ -17,7 +17,7 @@ class JoinRequestCodecTest {
     @Test
     fun encodesTheDocumentedLinkExactly() {
         assertEquals(
-            "meridian://join?t=letta-join-v1.$node.$nonceText.$NOW_SEC.$chromeName",
+            "baken://join?t=letta-join-v1.$node.$nonceText.$NOW_SEC.$chromeName",
             JoinRequestCodec.encode(request),
         )
     }
@@ -33,7 +33,7 @@ class JoinRequestCodecTest {
     fun rejectsBadInputWithTheRightReason() {
         val cases = mapOf(
             "https://example.com/" to JoinFormatError.NOT_A_JOIN_CODE,
-            "meridian://pair?qr=letta-qr-v1.abc" to JoinFormatError.NOT_A_JOIN_CODE,
+            "baken://pair?qr=letta-qr-v1.abc" to JoinFormatError.NOT_A_JOIN_CODE,
             "letta-join-v2.$node.$nonceText.1.$chromeName" to JoinFormatError.NOT_A_JOIN_CODE,
             "letta-join-v1.$node.$nonceText.1" to JoinFormatError.MALFORMED,
             "letta-join-v1.$node.$nonceText.1.$chromeName.extra" to JoinFormatError.MALFORMED,

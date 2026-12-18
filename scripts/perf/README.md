@@ -5,17 +5,17 @@ Use `scripts/perf/capture-trace.sh` to collect a reproducible 10-second system t
 ## Quick start
 
 ```bash
-scripts/perf/capture-trace.sh 10 com.letta.mobile.dev
+scripts/perf/capture-trace.sh 10 ca.oculair.baken.dev
 ```
 
 Optional arguments:
 
 ```bash
-scripts/perf/capture-trace.sh 15 ca.oculair.meridian
+scripts/perf/capture-trace.sh 15 ca.oculair.baken
 ```
 
 - First arg: duration in seconds (default `10`)
-- Second arg: Android app id passed to `perfetto --app` (script default `ca.oculair.meridian`, the release package; debug builds use `com.letta.mobile.dev`).
+- Second arg: Android app id passed to `perfetto --app` (script default `ca.oculair.baken`, the release package; debug builds use `ca.oculair.baken.dev`).
 - Set `ANDROID_SERIAL` to select a device.
 - Trace sections appear only when that build/runtime emits them; category selection alone does not guarantee every named app section is present.
 

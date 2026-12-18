@@ -218,9 +218,11 @@ if (kotzillaEnabled) {
 }
 
 androidComponents {
-    onVariants(selector().withBuildType("debug").withFlavor("distribution" to "root")) { variant ->
-        // Keep the existing root development install/data separate from the Play identity.
-        variant.applicationId.set("com.letta.mobile.dev")
+    // letta-mobile-j7trt: root-debug is the development install (ca.oculair.baken.dev, the default
+    // `.dev` suffix). The other debug flavors keep installing beside it under their own ids.
+    onVariants(selector().withBuildType("debug")) { variant ->
+        val flavor = variant.productFlavors.firstOrNull { it.first == "distribution" }?.second
+        if (flavor != null && flavor != "root") variant.applicationId.set("ca.oculair.baken.dev.$flavor")
     }
     // The launcher label (`@string/app_name`) comes from the brand source, per variant: root-debug and
     // sideload-debug install side by side, so brand.properties gives them different suffixes.
@@ -233,15 +235,15 @@ androidComponents {
 }
 
 android {
-    // Play identity freeze (letta-mobile-h0b1h.1): store package is Meridian.
-    // Kotlin source packages remain com.letta.mobile; R/BuildConfig follow this namespace.
+    // The install identity is ca.oculair.baken (letta-mobile-j7trt). The namespace (R/BuildConfig) and the
+    // com.letta.mobile source packages are compile-time only and move in their own change (track C).
     namespace = "ca.oculair.meridian"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() }
     }
 
     defaultConfig {
-        applicationId = "ca.oculair.meridian"
+        applicationId = "ca.oculair.baken"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = computedVersionCode

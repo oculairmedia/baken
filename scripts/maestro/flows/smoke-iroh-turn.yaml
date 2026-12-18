@@ -9,7 +9,7 @@
 # send -> the user row and the agent reply row appear -> the run settles and the composer is idle.
 # Text is used where there is no id: the panel's "New chat" row, the reply content "DONE" (the
 # fixture's fixed answer) and the unique line the flow itself typed. Every assertion is required.
-appId: com.letta.mobile.dev
+appId: ca.oculair.baken.dev
 ---
 - evalScript: ${output.line = 'smoke turn ' + Date.now()}
 - launchApp

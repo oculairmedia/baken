@@ -294,9 +294,9 @@ private fun PluginSelectionChrome(
     )
 }
 
-/** The links a fallback card opens: the web, and the app's own `meridian:` links. Nothing else. */
+/** The links a fallback card opens: the web, and the app's own `baken:` links. Nothing else. */
 internal object PluginLinks {
-    private val SCHEMES = setOf("http", "https", "meridian")
+    private val SCHEMES = setOf("http", "https", "baken")
 
     /** [url] when this client opens it, else null. */
     fun openable(url: String?): String? {

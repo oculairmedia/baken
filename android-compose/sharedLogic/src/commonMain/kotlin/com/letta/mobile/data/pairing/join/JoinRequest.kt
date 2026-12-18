@@ -33,7 +33,7 @@ sealed interface ParsedJoin {
 }
 
 /**
- * The join QR's text: `meridian://join?t=letta-join-v1.<node hex>.<nonce>.<created sec>.<name>`.
+ * The join QR's text: `baken://join?t=letta-join-v1.<node hex>.<nonce>.<created sec>.<name>`.
  *
  * Every field is URL-safe (hex, base64url, decimal), so the link needs no percent-encoding, and the
  * whole link is at most [MAX_LINK_CHARS] characters: a version 10 QR at error correction M.
@@ -42,13 +42,13 @@ sealed interface ParsedJoin {
 @OptIn(ExperimentalEncodingApi::class)
 object JoinRequestCodec {
     const val PAYLOAD_PREFIX = "letta-join-v1."
-    const val LINK_PREFIX = "meridian://join?t="
+    const val LINK_PREFIX = "baken://join?t="
 
     /** Longest display name kept, in UTF-8 bytes; longer names are cut on a character boundary. */
     const val MAX_NAME_BYTES = 48
 
-    /** 18 + 14 + 64 + 1 + 22 + 1 + 10 + 1 + 64. */
-    const val MAX_LINK_CHARS = 195
+    /** 15 + 14 + 64 + 1 + 22 + 1 + 10 + 1 + 64. */
+    const val MAX_LINK_CHARS = 192
 
     private const val FIELD_COUNT = 4
     private const val MAX_SECONDS_DIGITS = 10

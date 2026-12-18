@@ -19,7 +19,7 @@
 # button (content-description "New") and the picker's "Create new agent" row (the picker is a
 # separate window whose testTags are not exported as resource-ids). Both are listed as missing ids.
 
-appId: com.letta.mobile.dev
+appId: ca.oculair.baken.dev
 ---
 # --- (A) Seeded-state landing ---
 - launchApp

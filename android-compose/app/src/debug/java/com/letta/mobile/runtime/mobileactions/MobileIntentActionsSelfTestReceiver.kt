@@ -8,8 +8,8 @@ import java.io.File
 
 /**
  * ADB usage:
- *   adb shell am broadcast -a com.letta.mobile.MOBILE_INTENT_ACTIONS_SELF_TEST ca.oculair.meridian.dev
- *   adb shell run-as ca.oculair.meridian.dev cat files/mobile-intent-actions-self-test.json
+ *   adb shell am broadcast -a com.letta.mobile.MOBILE_INTENT_ACTIONS_SELF_TEST ca.oculair.baken.dev
+ *   adb shell run-as ca.oculair.baken.dev cat files/mobile-intent-actions-self-test.json
  */
 class MobileIntentActionsSelfTestReceiver : BroadcastReceiver() {
     // Report failures from any self-test stage without crashing the debug receiver thread.

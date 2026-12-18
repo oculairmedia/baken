@@ -46,7 +46,7 @@ class AndroidClipboardProvider @Inject constructor(
     override fun writeText(text: String): ClipboardWriteResponse {
         return runCatching {
             val clipboard = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = ClipData.newPlainText("letta-mobile-clipboard", text)
+            val clip = ClipData.newPlainText("Baken", text)
             clipboard.setPrimaryClip(clip)
             ClipboardWriteResponse(
                 success = true,

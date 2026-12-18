@@ -13,10 +13,10 @@
 # not running: the runtime lives in the app process and would write its in-memory store back.
 #
 # usage: device-clean-local-backend.sh [--yes] [--serial <adb serial>] [--package <application id>]
-# env:   ANDROID_SERIAL (default serial), PKG (default com.letta.mobile.dev)
+# env:   ANDROID_SERIAL (default serial), PKG (default ca.oculair.baken.dev)
 set -euo pipefail
 
-PKG=${PKG:-com.letta.mobile.dev}
+PKG=${PKG:-ca.oculair.baken.dev}
 SERIAL=${ANDROID_SERIAL:-}
 APPLY=0
 BACKEND=files/embedded-lettacode/local-backend

@@ -306,7 +306,7 @@ jobs:
         shell: pwsh
         run: |
           $root = Join-Path ($env:LETTA_DESKTOP_BUILD_DIR ?? 'desktop/build') 'compose/binaries/main'
-          $name = if ($IsWindows) { 'letta-desktop.exe' } else { 'letta-desktop' }
+          $name = if ($IsWindows) { 'baken.exe' } else { 'baken' }
           $exe = Get-ChildItem (Join-Path $root 'graalvm-app') -Recurse -File -Filter $name | Select-Object -First 1
           if (-not $exe) { throw "$name not found under $root/graalvm-app" }
           "exe=$($exe.FullName)" >> $env:GITHUB_OUTPUT
@@ -501,13 +501,14 @@ jobs:
           $argsList = @('/a', ('"{0}"' -f $msi[0].FullName), '/qn', '/norestart', ('TARGETDIR="{0}"' -f $controlDir))
           $unpack = Start-Process msiexec.exe -ArgumentList $argsList -Wait -PassThru -WindowStyle Hidden
           if ($unpack.ExitCode -ne 0) { throw "MSI extraction failed: $($unpack.ExitCode)" }
+          # The pinned control build predates the Baken rename (letta-mobile-j7trt): its executable is letta-desktop.exe.
           $controlBins = @(Get-ChildItem $controlDir -Recurse -File -Filter 'letta-desktop.exe')
           if ($controlBins.Count -ne 1) { throw 'Expected one extracted control executable' }
           $control = $controlBins[0].FullName
           $controlHash = (Get-FileHash $control -Algorithm SHA256).Hash
           if ($controlHash -ne '6F218B07C07D18D60394498F2A823399BC2D5EC858F64F755FDAAD20DBB68B00') { throw "Unexpected control executable hash: $controlHash" }
           if ($env:MODE -eq 'injected') {
-            $candidates = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'injected-app') -Recurse -File -Filter 'letta-desktop.exe')
+            $candidates = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'injected-app') -Recurse -File -Include 'baken.exe','letta-desktop.exe')
             if ($candidates.Count -ne 1) { throw 'Expected one injected executable' }
             $candidate = $candidates[0].FullName
           } else {

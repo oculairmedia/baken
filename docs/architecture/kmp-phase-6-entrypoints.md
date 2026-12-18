@@ -15,7 +15,7 @@ All commands run from `android-compose/` with `JAVA_HOME` set per `CONTRIBUTING.
 
 | Platform | Gradle project | Command | Notes |
 |---|---|---|---|
-| Android | `:app` | `./gradlew :app:assembleRootDebug` / `:app:installRootDebug` | Debug APK app id `com.letta.mobile.dev` (explicit variant override); release base id `ca.oculair.meridian` |
+| Android | `:app` | `./gradlew :app:assembleRootDebug` / `:app:installRootDebug` | Debug APK app id `ca.oculair.baken.dev` (the `.dev` suffix); release base id `ca.oculair.baken` |
 | Compose Desktop | `:desktop` | `./gradlew :desktop:run` | Needs display + JDK 26; software Skiko on headless: `JAVA_TOOL_OPTIONS=-Dskiko.renderApi=SOFTWARE` |
 | Browser (WASM) | `:web` | `./gradlew :web:wasmJsBrowserDevelopmentRun` (or CI `web-wasm` job) | Ship target for Iroh WASM |
 | JVM CLI / probes | `:cli`, `:appserver-cli` | `./gradlew :cli:run` / `:appserver-cli:installDist` | Product CLI and App Server supervisor/smoke tools are distinct; see [deployment guide](app-server-controller-deploy.md). |

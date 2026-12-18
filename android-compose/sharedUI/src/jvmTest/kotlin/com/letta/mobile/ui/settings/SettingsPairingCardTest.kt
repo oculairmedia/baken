@@ -115,7 +115,7 @@ class SettingsPairingCardTest {
         onNodeWithTag(PairingTags.PASTE_CLIPBOARD).assertExists()
         onNodeWithTag(PairingTags.ADD_ANOTHER_DEVICE).assertDoesNotExist()
         onNodeWithTag(PairingTags.PASTE_SUBMIT).assertIsNotEnabled()
-        onNodeWithTag(PairingTags.PASTE_FIELD).performTextInput("meridian://pair?qr=x")
+        onNodeWithTag(PairingTags.PASTE_FIELD).performTextInput("baken://pair?qr=x")
         onNodeWithTag(PairingTags.PASTE_SUBMIT).assertIsEnabled()
         onNodeWithTag(PairingTags.PASTE_FIELD).performTextClearance()
 

@@ -153,7 +153,7 @@ def self_test(_: argparse.Namespace) -> int:
     interval = wilson(5, 20)
     assert interval["trials"] == 20 and interval["events"] == 5
     assert 0 < interval["lower"] < interval["upper"] < 1
-    package = "com.letta.mobile.dev"
+    package = "ca.oculair.baken.dev"
     allowed = f"{package}\nandroid:record_audio: allow"
     assert mic_verdict("", allowed, package)["pass"]
     active = f"RecordingClient\n  package={package}\n  state=active\n"
@@ -197,7 +197,7 @@ def main() -> int:
     cap.set_defaults(func=capture_command)
     mic = sub.add_parser("mic-check", help="query independent Android mic evidence")
     mic.add_argument("--device", required=True)
-    mic.add_argument("--package", default="com.letta.mobile.dev")
+    mic.add_argument("--package", default="ca.oculair.baken.dev")
     mic.set_defaults(func=mic_check)
     rep = sub.add_parser("report", help="emit Wilson-bounded trial rows")
     rep.add_argument("--input", required=True)

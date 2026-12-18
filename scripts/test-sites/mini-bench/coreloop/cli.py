@@ -58,7 +58,7 @@ def install_capture(args):
         raise RuntimeError("aapt required to verify in-place dev package")
     badging = command([str(aapt), "dump", "badging", path_arg(args.apk, args.apk.parent)]).decode()
     if not re.search("package: name='com\\.letta\\.mobile\\.dev'", badging):
-        raise RuntimeError("refusing to install anything except com.letta.mobile.dev")
+        raise RuntimeError("refusing to install anything except ca.oculair.baken.dev")
     adb("install", "-r", path_arg(args.apk, args.apk.parent))
     # An install leaves the package at status=run-from-apk (interpreted, ~7 s cold
     # start); compile before the first launch so every trial measures compiled code.
