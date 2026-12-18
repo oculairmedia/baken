@@ -745,3 +745,17 @@ impl From<MemberPreset> for core_membership::Preset {
         }
     }
 }
+
+/// A member's answer to the read-only move check (placement-v1 A2): `reason` is the first P-31 refusal code, or null
+/// when it would accept a `prepare`; `detail` is that refusal's bounded list (A1-10).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct MoveCheck {
+    /// The member, lowercase hex.
+    pub target: String,
+    /// Whether the member answered in time. False for an offline member, an older node or a timeout.
+    pub answered: bool,
+    /// The refusal code, or null when it would prepare (or did not answer).
+    pub reason: Option<String>,
+    /// The refusal's bounded list.
+    pub detail: Vec<String>,
+}

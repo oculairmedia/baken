@@ -249,12 +249,27 @@
       "name": "fenced",
       "type": 12,
       "hex": "00000073a4000c0158202f7ae4db7e82afb3e311f0a59f9c234fbce2c55a02cd74f68f312e564c0aa89602820158208a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c03a200182c0158204444444444444444444444444444444444444444444444444444444444444444"
+    },
+    {
+      "name": "move_check",
+      "type": 13,
+      "hex": "00000047a5000d0158202f7ae4db7e82afb3e311f0a59f9c234fbce2c55a02cd74f68f312e564c0aa896020103781a6c657474612d636f646540302e33342e39382b6c63703a6162630407"
+    },
+    {
+      "name": "move_check_result_accepts",
+      "type": 14,
+      "hex": "00000007a3000e01070260"
+    },
+    {
+      "name": "move_check_result_refuses",
+      "type": 14,
+      "hex": "00000029a4000e010702706d697373696e675f70726f66696c657303816f70726f66696c652f64656661756c74"
     }
   ],
   "wire_errors": [
     {
       "name": "unknown_type",
-      "hex": "00000003a1000d",
+      "hex": "00000004a100183f",
       "code": "unknown_type"
     },
     {

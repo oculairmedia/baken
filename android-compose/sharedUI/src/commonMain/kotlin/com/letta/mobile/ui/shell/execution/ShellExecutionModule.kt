@@ -212,7 +212,7 @@ private fun Actions(target: ExecutionTarget, onChoose: (CoreNodeId, ExecutionAct
     target.actions.filter { !it.enabled }.forEach { state ->
         val block = checkNotNull(state.blockedBy)
         Text(
-            text = ExecutionCopy.reason(state.action, block, target.actions.all { it.blockedBy == block }),
+            text = ExecutionCopy.reason(state.action, block, target.actions.all { it.blockedBy == block }, target.refusal),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag(ExecutionPickerTags.REASON_PREFIX + state.action.name + "-" + target.node.hex),
@@ -230,7 +230,12 @@ internal object ExecutionCopy {
     const val RETRY = "Try again"
     const val EMPTY = "No device in this constellation can run agents yet."
 
-    /** A reason beside a disabled action; it names the action unless every action has the same [block]. */
-    fun reason(action: ExecutionAction, block: ExecutionBlock, sameForAll: Boolean): String =
-        if (sameForAll) block.text else "${action.label}: ${block.text}"
+    /**
+     * A reason beside a disabled action; it names the action unless every action has the same [block]. A target's own
+     * refusal (its move check's reason) replaces the generic text of [ExecutionBlock.MOVE_REFUSED].
+     */
+    fun reason(action: ExecutionAction, block: ExecutionBlock, sameForAll: Boolean, refusal: String? = null): String {
+        val text = refusal?.takeIf { block == ExecutionBlock.MOVE_REFUSED } ?: block.text
+        return if (sameForAll) text else "${action.label}: $text"
+    }
 }

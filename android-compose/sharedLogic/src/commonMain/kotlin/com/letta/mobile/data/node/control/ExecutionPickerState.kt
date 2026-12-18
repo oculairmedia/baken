@@ -83,6 +83,8 @@ data class ExecutionActionState(val action: ExecutionAction, val blockedBy: Exec
  * @property isCurrentExecutor whether placement says this node holds the agent now.
  * @property unavailable why the target cannot be used at all; null when it can.
  * @property actions both actions, [ExecutionAction.RUN_NEXT_TURN] then [ExecutionAction.MOVE_NOW].
+ * @property refusal the words for why this target refuses a move (its move check's P-31 code, MT-5), shown beside a
+ *   Move now blocked by [ExecutionBlock.MOVE_REFUSED]; null otherwise.
  */
 data class ExecutionTarget(
     val node: CoreNodeId,
@@ -91,6 +93,7 @@ data class ExecutionTarget(
     val isCurrentExecutor: Boolean,
     val unavailable: ExecutionBlock?,
     val actions: List<ExecutionActionState>,
+    val refusal: String? = null,
 ) {
     /** Whether the target can be used at all. */
     val available: Boolean get() = unavailable == null

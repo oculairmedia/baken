@@ -102,6 +102,7 @@ private class Evaluation(
                 ExecutionActionState(ExecutionAction.RUN_NEXT_TURN, run.firstOrNull()),
                 ExecutionActionState(ExecutionAction.MOVE_NOW, move.firstOrNull()),
             ),
+            refusal = input.moveTargets?.refusalOf(member.id)?.reason?.let(::refusalText),
         )
     }
 
@@ -134,8 +135,14 @@ private class Evaluation(
         ExecutionBlock.MOVE_UNSUPPORTED.takeIf { !self && input.moveTargets?.online?.containsKey(member.id) != true }
 
     /** A refusal stays on its row while the epoch, the heads and that member's online state are as they were (MT-6). */
+    /**
+     * A refusal from a move the person tried (kept while its scope holds, MT-6), or the target's positive refusal from
+     * the holder's move check (MT-5). An unanswered check refuses nothing.
+     */
     private fun refused(member: ConstellationMember): ExecutionBlock? {
-        val scope = input.moveTargets?.scope(member.id) ?: return null
+        val targets = input.moveTargets ?: return null
+        if (targets.refusalOf(member.id) != null) return ExecutionBlock.MOVE_REFUSED
+        val scope = targets.scope(member.id) ?: return null
         return refusals.blockFor(member.id, scope)
     }
 

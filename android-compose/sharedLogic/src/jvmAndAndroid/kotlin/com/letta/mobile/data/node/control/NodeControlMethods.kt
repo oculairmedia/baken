@@ -225,7 +225,9 @@ internal class NodeControlMethods(
         val (after, roster) = node.heldTargets(agent, peers) ?: adminError("scope_changed")
         requireCurrent(node, context)
         if (before.scopeOfRequest() != after.scopeOfRequest()) adminError("scope_changed")
-        return after.toResponse(roster)
+        val checked = after.withChecks(node.checkOnline(agent, after))
+        requireCurrent(node, context)
+        return checked.toResponse(roster)
     }
 
     private inline fun <reified T> decode(params: JsonObject?): T = try {
@@ -279,7 +281,10 @@ private val DISTINCT_REFUSALS = setOf("busy", "target_ineligible")
 /** The node.move.targets wire answer for [this], naming each member from [roster]; `check` is null in v1 (MT-5). */
 private fun MoveTargets.toResponse(roster: ConstellationRoster): MoveTargetsResponse {
     val names = roster.members.associate { it.id to it.name }
-    val rows = online.map { (node, isOnline) -> MoveTargetRow(node.hex, names[node], isOnline, check = null) }
+    val rows = online.map { (node, isOnline) ->
+        val check = checks[node]?.let { MoveTargetCheck(it.reason, it.detail) }
+        MoveTargetRow(node.hex, names[node], isOnline, check)
+    }
     return MoveTargetsResponse(ControlEpoch(epochN.toULong(), epochClaimant), heads.sorted(), rows)
 }
 

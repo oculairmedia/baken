@@ -59177,7 +59177,7 @@ final class com.letta.mobile.data.node.control/ExecutionPickerState { // com.let
 }
 
 final class com.letta.mobile.data.node.control/ExecutionTarget { // com.letta.mobile.data.node.control/ExecutionTarget|null[0]
-    constructor <init>(com.letta.mobile.data.node.core/CoreNodeId, kotlin/String, kotlin/Boolean, kotlin/Boolean, com.letta.mobile.data.node.control/ExecutionBlock?, kotlin.collections/List<com.letta.mobile.data.node.control/ExecutionActionState>) // com.letta.mobile.data.node.control/ExecutionTarget.<init>|<init>(com.letta.mobile.data.node.core.CoreNodeId;kotlin.String;kotlin.Boolean;kotlin.Boolean;com.letta.mobile.data.node.control.ExecutionBlock?;kotlin.collections.List<com.letta.mobile.data.node.control.ExecutionActionState>){}[0]
+    constructor <init>(com.letta.mobile.data.node.core/CoreNodeId, kotlin/String, kotlin/Boolean, kotlin/Boolean, com.letta.mobile.data.node.control/ExecutionBlock?, kotlin.collections/List<com.letta.mobile.data.node.control/ExecutionActionState>, kotlin/String? = ...) // com.letta.mobile.data.node.control/ExecutionTarget.<init>|<init>(com.letta.mobile.data.node.core.CoreNodeId;kotlin.String;kotlin.Boolean;kotlin.Boolean;com.letta.mobile.data.node.control.ExecutionBlock?;kotlin.collections.List<com.letta.mobile.data.node.control.ExecutionActionState>;kotlin.String?){}[0]
 
     final val actions // com.letta.mobile.data.node.control/ExecutionTarget.actions|{}actions[0]
         final fun <get-actions>(): kotlin.collections/List<com.letta.mobile.data.node.control/ExecutionActionState> // com.letta.mobile.data.node.control/ExecutionTarget.actions.<get-actions>|<get-actions>(){}[0]
@@ -59191,6 +59191,8 @@ final class com.letta.mobile.data.node.control/ExecutionTarget { // com.letta.mo
         final fun <get-name>(): kotlin/String // com.letta.mobile.data.node.control/ExecutionTarget.name.<get-name>|<get-name>(){}[0]
     final val node // com.letta.mobile.data.node.control/ExecutionTarget.node|{}node[0]
         final fun <get-node>(): com.letta.mobile.data.node.core/CoreNodeId // com.letta.mobile.data.node.control/ExecutionTarget.node.<get-node>|<get-node>(){}[0]
+    final val refusal // com.letta.mobile.data.node.control/ExecutionTarget.refusal|{}refusal[0]
+        final fun <get-refusal>(): kotlin/String? // com.letta.mobile.data.node.control/ExecutionTarget.refusal.<get-refusal>|<get-refusal>(){}[0]
     final val unavailable // com.letta.mobile.data.node.control/ExecutionTarget.unavailable|{}unavailable[0]
         final fun <get-unavailable>(): com.letta.mobile.data.node.control/ExecutionBlock? // com.letta.mobile.data.node.control/ExecutionTarget.unavailable.<get-unavailable>|<get-unavailable>(){}[0]
 
@@ -59201,7 +59203,8 @@ final class com.letta.mobile.data.node.control/ExecutionTarget { // com.letta.mo
     final fun component4(): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionTarget.component4|component4(){}[0]
     final fun component5(): com.letta.mobile.data.node.control/ExecutionBlock? // com.letta.mobile.data.node.control/ExecutionTarget.component5|component5(){}[0]
     final fun component6(): kotlin.collections/List<com.letta.mobile.data.node.control/ExecutionActionState> // com.letta.mobile.data.node.control/ExecutionTarget.component6|component6(){}[0]
-    final fun copy(com.letta.mobile.data.node.core/CoreNodeId = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., com.letta.mobile.data.node.control/ExecutionBlock? = ..., kotlin.collections/List<com.letta.mobile.data.node.control/ExecutionActionState> = ...): com.letta.mobile.data.node.control/ExecutionTarget // com.letta.mobile.data.node.control/ExecutionTarget.copy|copy(com.letta.mobile.data.node.core.CoreNodeId;kotlin.String;kotlin.Boolean;kotlin.Boolean;com.letta.mobile.data.node.control.ExecutionBlock?;kotlin.collections.List<com.letta.mobile.data.node.control.ExecutionActionState>){}[0]
+    final fun component7(): kotlin/String? // com.letta.mobile.data.node.control/ExecutionTarget.component7|component7(){}[0]
+    final fun copy(com.letta.mobile.data.node.core/CoreNodeId = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., com.letta.mobile.data.node.control/ExecutionBlock? = ..., kotlin.collections/List<com.letta.mobile.data.node.control/ExecutionActionState> = ..., kotlin/String? = ...): com.letta.mobile.data.node.control/ExecutionTarget // com.letta.mobile.data.node.control/ExecutionTarget.copy|copy(com.letta.mobile.data.node.core.CoreNodeId;kotlin.String;kotlin.Boolean;kotlin.Boolean;com.letta.mobile.data.node.control.ExecutionBlock?;kotlin.collections.List<com.letta.mobile.data.node.control.ExecutionActionState>;kotlin.String?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.control/ExecutionTarget.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.control/ExecutionTarget.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.node.control/ExecutionTarget.toString|toString(){}[0]
@@ -59222,8 +59225,10 @@ final class com.letta.mobile.data.node.control/MoveRefusedException : kotlin/Exc
 }
 
 final class com.letta.mobile.data.node.control/MoveTargets { // com.letta.mobile.data.node.control/MoveTargets|null[0]
-    constructor <init>(kotlin/Long, kotlin/String, kotlin.collections/Set<kotlin/String>, kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, kotlin/Boolean>) // com.letta.mobile.data.node.control/MoveTargets.<init>|<init>(kotlin.Long;kotlin.String;kotlin.collections.Set<kotlin.String>;kotlin.collections.Map<com.letta.mobile.data.node.core.CoreNodeId,kotlin.Boolean>){}[0]
+    constructor <init>(kotlin/Long, kotlin/String, kotlin.collections/Set<kotlin/String>, kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, kotlin/Boolean>, kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, com.letta.mobile.data.node.control/TargetCheck> = ...) // com.letta.mobile.data.node.control/MoveTargets.<init>|<init>(kotlin.Long;kotlin.String;kotlin.collections.Set<kotlin.String>;kotlin.collections.Map<com.letta.mobile.data.node.core.CoreNodeId,kotlin.Boolean>;kotlin.collections.Map<com.letta.mobile.data.node.core.CoreNodeId,com.letta.mobile.data.node.control.TargetCheck>){}[0]
 
+    final val checks // com.letta.mobile.data.node.control/MoveTargets.checks|{}checks[0]
+        final fun <get-checks>(): kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, com.letta.mobile.data.node.control/TargetCheck> // com.letta.mobile.data.node.control/MoveTargets.checks.<get-checks>|<get-checks>(){}[0]
     final val epochClaimant // com.letta.mobile.data.node.control/MoveTargets.epochClaimant|{}epochClaimant[0]
         final fun <get-epochClaimant>(): kotlin/String // com.letta.mobile.data.node.control/MoveTargets.epochClaimant.<get-epochClaimant>|<get-epochClaimant>(){}[0]
     final val epochN // com.letta.mobile.data.node.control/MoveTargets.epochN|{}epochN[0]
@@ -59237,7 +59242,8 @@ final class com.letta.mobile.data.node.control/MoveTargets { // com.letta.mobile
     final fun component2(): kotlin/String // com.letta.mobile.data.node.control/MoveTargets.component2|component2(){}[0]
     final fun component3(): kotlin.collections/Set<kotlin/String> // com.letta.mobile.data.node.control/MoveTargets.component3|component3(){}[0]
     final fun component4(): kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, kotlin/Boolean> // com.letta.mobile.data.node.control/MoveTargets.component4|component4(){}[0]
-    final fun copy(kotlin/Long = ..., kotlin/String = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, kotlin/Boolean> = ...): com.letta.mobile.data.node.control/MoveTargets // com.letta.mobile.data.node.control/MoveTargets.copy|copy(kotlin.Long;kotlin.String;kotlin.collections.Set<kotlin.String>;kotlin.collections.Map<com.letta.mobile.data.node.core.CoreNodeId,kotlin.Boolean>){}[0]
+    final fun component5(): kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, com.letta.mobile.data.node.control/TargetCheck> // com.letta.mobile.data.node.control/MoveTargets.component5|component5(){}[0]
+    final fun copy(kotlin/Long = ..., kotlin/String = ..., kotlin.collections/Set<kotlin/String> = ..., kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, kotlin/Boolean> = ..., kotlin.collections/Map<com.letta.mobile.data.node.core/CoreNodeId, com.letta.mobile.data.node.control/TargetCheck> = ...): com.letta.mobile.data.node.control/MoveTargets // com.letta.mobile.data.node.control/MoveTargets.copy|copy(kotlin.Long;kotlin.String;kotlin.collections.Set<kotlin.String>;kotlin.collections.Map<com.letta.mobile.data.node.core.CoreNodeId,kotlin.Boolean>;kotlin.collections.Map<com.letta.mobile.data.node.core.CoreNodeId,com.letta.mobile.data.node.control.TargetCheck>){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.control/MoveTargets.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.control/MoveTargets.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.node.control/MoveTargets.toString|toString(){}[0]
@@ -59264,6 +59270,22 @@ final class com.letta.mobile.data.node.control/TakeoverPrompt { // com.letta.mob
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.control/TakeoverPrompt.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.control/TakeoverPrompt.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.data.node.control/TakeoverPrompt.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.node.control/TargetCheck { // com.letta.mobile.data.node.control/TargetCheck|null[0]
+    constructor <init>(kotlin/String?, kotlin.collections/List<kotlin/String> = ...) // com.letta.mobile.data.node.control/TargetCheck.<init>|<init>(kotlin.String?;kotlin.collections.List<kotlin.String>){}[0]
+
+    final val detail // com.letta.mobile.data.node.control/TargetCheck.detail|{}detail[0]
+        final fun <get-detail>(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.node.control/TargetCheck.detail.<get-detail>|<get-detail>(){}[0]
+    final val reason // com.letta.mobile.data.node.control/TargetCheck.reason|{}reason[0]
+        final fun <get-reason>(): kotlin/String? // com.letta.mobile.data.node.control/TargetCheck.reason.<get-reason>|<get-reason>(){}[0]
+
+    final fun component1(): kotlin/String? // com.letta.mobile.data.node.control/TargetCheck.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.node.control/TargetCheck.component2|component2(){}[0]
+    final fun copy(kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ...): com.letta.mobile.data.node.control/TargetCheck // com.letta.mobile.data.node.control/TargetCheck.copy|copy(kotlin.String?;kotlin.collections.List<kotlin.String>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.control/TargetCheck.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.control/TargetCheck.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.node.control/TargetCheck.toString|toString(){}[0]
 }
 
 final class com.letta.mobile.data.node.control/UncertainToolCall { // com.letta.mobile.data.node.control/UncertainToolCall|null[0]

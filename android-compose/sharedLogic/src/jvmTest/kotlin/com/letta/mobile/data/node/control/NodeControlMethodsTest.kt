@@ -5,6 +5,7 @@ import com.letta.mobile.core.ffi.EndpointCounters
 import com.letta.mobile.core.ffi.Member
 import com.letta.mobile.core.ffi.MemberStatus
 import com.letta.mobile.core.ffi.MembershipView
+import com.letta.mobile.core.ffi.MoveCheck
 import com.letta.mobile.core.ffi.NodeInfo
 import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.PeerPresence
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
@@ -344,6 +346,25 @@ class NodeControlMethodsTest {
         assertEquals(expected(TARGETS), call(TARGETS)["result"])
         assertEquals(0, core.moves)
         assertEquals(0, core.connects, "nothing is dialled")
+        assertEquals(listOf(listOf(CoreNodeId(TARGET))), core.checked, "only the online member is checked (MT-9)")
+    }
+
+    @Test
+    fun aMembersMoveCheckRefusalIsItsRowsCheckAndAnUnansweredOneIsNull() = host.runTest {
+        core.status = PlacementStatus("agent-move-check", SOURCE, 2uL, SOURCE, "active", null, "active", 2uL)
+        core.heads = listOf("0a".repeat(32))
+        core.presence = listOf(PeerPresence(TARGET, true, null))
+        core.targetName = "desktop"
+        core.targetCapabilities = listOf("node.execute", "store")
+        core.checkAnswer = MoveCheck(TARGET, true, "missing_profiles", listOf("profile/default"))
+        val refused = fixture.getValue(TARGETS).jsonObject.getValue("response").jsonArray[1]
+        assertEquals(refused, call(TARGETS)["result"])
+        core.checkAnswer = MoveCheck(TARGET, false, null, emptyList())
+        val row = call(TARGETS)["result"]!!.jsonObject.getValue("targets").jsonArray.single().jsonObject
+        assertEquals(JsonNull, row["check"], "no answer is unconfirmed (MT-5)")
+        core.checkFailure = CoreException.Refused("not_holder")
+        val stillListed = call(TARGETS)["result"]!!.jsonObject.getValue("targets").jsonArray.single().jsonObject
+        assertEquals(JsonNull, stillListed["check"], "a core that cannot check confirms nobody")
     }
 
     @Test
@@ -504,6 +525,16 @@ class NodeControlMethodsTest {
             takeovers++
             takeoverRefusal?.let { throw CoreException.Refused(it) }
             return takenOver
+        }
+
+        val checked = mutableListOf<List<CoreNodeId>>()
+        var checkAnswer: MoveCheck? = null
+        var checkFailure: CoreException? = null
+
+        override suspend fun moveCheck(agent: AgentId, targets: List<CoreNodeId>): List<MoveCheck> {
+            checked += targets
+            checkFailure?.let { throw it }
+            return targets.map { checkAnswer?.copy(target = it.hex) ?: MoveCheck(it.hex, true, null, emptyList()) }
         }
 
         override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong {

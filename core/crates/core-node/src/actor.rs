@@ -16,7 +16,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use core_log::payload::{Checkpoint, EpochOpen, Payload, Reason, kind};
+use core_log::payload::{EpochOpen, Payload, Reason, kind};
 use core_log::{AgentLog, LogError, Pos, SignedEntry};
 use core_membership::Capability;
 use core_membership::policy::Quorum;
@@ -37,9 +37,7 @@ use core_projection::exporter::StreamingExporter;
 use core_projection::lint::SecretScanner;
 use core_projection::{BackendWatcher, Gitoxide, Materialized};
 use core_proto::{AgentId, ConversationId, Epoch};
-use core_store::{
-    BindingKey, EntryHash, FeedRow, LogId, PayloadState, Store, StoreError, StoredEntry, Txn,
-};
+use core_store::{EntryHash, FeedRow, LogId, PayloadState, Store, StoreError, StoredEntry, Txn};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::host::{AgentRuntime, Quiesce, runtime_env};
@@ -1229,7 +1227,10 @@ impl<S: Store + 'static> Actor<S> {
             }
             PlaceMessage::ClaimVote { vote } => self.on_vote(vote).await,
             // A refusal only means fewer votes; the claim retries on its schedule.
-            PlaceMessage::ClaimRefused { .. } => {}
+            // The read-only move check (placement-v1 A2) is answered at the node and never reaches an actor.
+            PlaceMessage::ClaimRefused { .. }
+            | PlaceMessage::MoveCheck { .. }
+            | PlaceMessage::MoveCheckResult { .. } => {}
         }
     }
 
@@ -1811,56 +1812,7 @@ impl<S: Store + 'static> Actor<S> {
     }
 
     fn target_facts(&self, replica: Option<Pos>) -> Result<TargetFacts, NodeError> {
-        let line = self.inner.canonical(self.log_id, None)?;
-        let mut fold = core_log::fold::StateFold::new();
-        let mut latest: Option<Checkpoint> = None;
-        for (_, payload) in &line {
-            fold.apply(payload)
-                .map_err(core_projection::ProjectionError::from)?;
-            if let Payload::Checkpoint(checkpoint) = payload {
-                latest = Some(checkpoint.clone());
-            }
-        }
-        let manifest = fold.manifest();
-        let path_conflicts = core_projection::materialize::conflicts(
-            &self.inner.config.backend_dir,
-            manifest.iter().map(|entry| entry.path.as_str()),
-        )?;
-        let mut profiles = std::collections::BTreeSet::new();
-        for entry in manifest {
-            let is_record =
-                entry.path.starts_with("agents/") || entry.path.ends_with("/conversation.json");
-            if !is_record {
-                continue;
-            }
-            if let Some(model) = fold
-                .file(&entry.path)
-                .and_then(|b| serde_json::from_slice::<serde_json::Value>(b).ok())
-                .and_then(|v| v.get("model").and_then(|m| m.as_str()).map(str::to_owned))
-                && model.starts_with("profile/")
-            {
-                profiles.insert(model);
-            }
-        }
-        let bindings = self.inner.store.bindings();
-        let missing_profiles = profiles
-            .into_iter()
-            .filter(|p| {
-                bindings
-                    .binding(&BindingKey::ModelProfile(p.clone()))
-                    .ok()
-                    .flatten()
-                    .is_none()
-            })
-            .collect();
-        Ok(TargetFacts {
-            path_conflicts,
-            store_format: core_log::allowlist::STORE_FORMAT,
-            runtime_parity: self.inner.parity.clone(),
-            missing_profiles,
-            h1_violations: latest.map(|c| c.h1_violations).unwrap_or_default(),
-            replica,
-        })
+        self.inner.target_facts(self.log_id, replica)
     }
 
     /// A prepared stage belongs to one source, proposed epoch and verified checkpoint.

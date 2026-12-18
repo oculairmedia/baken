@@ -6,6 +6,7 @@ import com.letta.mobile.core.ffi.CatalogHolding
 import com.letta.mobile.core.ffi.CoreBinding
 import com.letta.mobile.core.ffi.FailoverSetting
 import com.letta.mobile.core.ffi.MembershipView
+import com.letta.mobile.core.ffi.MoveCheck
 import com.letta.mobile.core.ffi.NodeEvent
 import com.letta.mobile.core.ffi.NodeInfo
 import com.letta.mobile.core.ffi.PeerAddress
@@ -135,6 +136,14 @@ interface CoreNodeAgentControl {
      * Cancelling the caller stops the wait, never the move.
      */
     suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong
+
+    /**
+     * The read-only move check of [agent] against each of [targets] (placement-v1 A2), in order: whether each would
+     * accept a prepare now, and its P-31 refusal code when not. Only the holder asks, and only members it sees online;
+     * the rest read unanswered. Returns within about 2 s and changes nothing. Fails `CoreException.Refused`
+     * (`not_holder`) when this node does not hold the agent.
+     */
+    suspend fun moveCheck(agent: AgentId, targets: List<CoreNodeId>): List<MoveCheck>
 
     /**
      * Takes [agent] over on this node by hand (placement-v1 P-45): the user decided, so the failover mode and

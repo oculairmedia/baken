@@ -23,8 +23,8 @@ use crate::hooks::{HostAdapter, PlatformEvents, PlatformHooks, RuntimeHost};
 use crate::ops::{SignedMembershipOp, decode_envelopes};
 use crate::records::{
     CatalogDocument, CatalogHolding, CoreBinding, FailoverSetting, FeedAppendRequest, LogPosition,
-    MembershipView, NodeEvent, NodeInfo, NodeOptions, PeerAddress, PeerPresence, PlacementStatus,
-    TakeoverOutcome, held_view, parse_hex32, parse_node_id, presence_view,
+    MembershipView, MoveCheck, NodeEvent, NodeInfo, NodeOptions, PeerAddress, PeerPresence,
+    PlacementStatus, TakeoverOutcome, held_view, parse_hex32, parse_node_id, presence_view,
 };
 use crate::stream::{
     CatalogEvent, CatalogEventListener, HeldAgentsListener, MembershipListener, NodeEventListener,
@@ -784,6 +784,38 @@ impl CoreNode {
         })
         .await??;
         Ok(epoch.n)
+    }
+
+    /// The read-only move check of `agent_id` against each of `targets` (placement-v1 A2), in order. Only the holder
+    /// asks, and only members it sees online with `node.execute` and `store`; the others read unanswered with nothing
+    /// sent. Returns within about 2 s. It changes nothing on either node.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] for a bad node id, [`CoreError::Refused`] when this
+    /// node does not hold the agent.
+    pub async fn move_check(
+        &self,
+        agent_id: String,
+        targets: Vec<String>,
+    ) -> Result<Vec<MoveCheck>, CoreError> {
+        let running = self.current()?;
+        let ids = targets
+            .iter()
+            .map(|t| parse_node_id(t))
+            .collect::<Result<Vec<_>, _>>()?;
+        let agent = AgentId::new(agent_id);
+        let answers = hop(&running.runtime, running.node.move_check(&agent, ids)).await??;
+        Ok(targets
+            .into_iter()
+            .zip(answers)
+            .map(|(target, answer)| MoveCheck {
+                target,
+                answered: answer.is_some(),
+                reason: answer.as_ref().and_then(|a| a.reason.clone()),
+                detail: answer.map(|a| a.detail).unwrap_or_default(),
+            })
+            .collect())
     }
 }
 

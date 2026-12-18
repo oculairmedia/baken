@@ -193,6 +193,31 @@ fn claim_messages(e1: Epoch, e2: Epoch) -> Vec<(&'static str, PlaceMessage)> {
                 head: pos(44, 0x44),
             }),
         ),
+        (
+            "move_check",
+            PlaceMessage::MoveCheck {
+                log_id: log(),
+                store_format: 1,
+                runtime_parity: "letta-code@0.34.98+lcp:abc".into(),
+                nonce: 7,
+            },
+        ),
+        (
+            "move_check_result_accepts",
+            PlaceMessage::MoveCheckResult {
+                nonce: 7,
+                reason: String::new(),
+                detail: Vec::new(),
+            },
+        ),
+        (
+            "move_check_result_refuses",
+            PlaceMessage::MoveCheckResult {
+                nonce: 7,
+                reason: "missing_profiles".into(),
+                detail: vec!["profile/default".into()],
+            },
+        ),
     ]
 }
 
@@ -300,7 +325,7 @@ fn generate() -> Json {
         .collect();
     let log_bytes = || Value::Bytes(log().as_bytes().to_vec());
     let errors = json!([
-        {"name": "unknown_type", "hex": frame(vec![(0, Value::Uint(13))]), "code": "unknown_type"},
+        {"name": "unknown_type", "hex": frame(vec![(0, Value::Uint(63))]), "code": "unknown_type"},
         {"name": "missing_field", "hex": frame(vec![(0, Value::Uint(1)), (1, log_bytes())]), "code": "bad_field"},
         {"name": "reserved_extra_key", "hex": frame(vec![(0, Value::Uint(4)), (1, Value::Text("x".into())), (2, Value::Uint(0))]), "code": "bad_field"},
         {"name": "short_seal", "hex": frame(vec![(0, Value::Uint(7)), (1, Value::Bytes(vec![0; 64]))]), "code": "bad_field"},
