@@ -73,6 +73,21 @@ def answer_unvoiced(answer: str) -> str:
             "stopped or found nothing. The answer:\n" + answer)
 
 
+#: Consecutive-duplicate guard (letta-mobile-hn1qy, letta-mobile-rw9lv): how many of the call's last completed replies a new reply
+#: is compared with, and how many 160 ms patches a reply whose text so far begins like one of them waits before it is let through.
+REPEAT_WINDOW = 4
+MAX_HELD_PATCHES = 10
+#: A user line that asks for the last reply again: the guard stands aside for the reply that answers it.
+ASKS_AGAIN = re.compile(
+    r"\b(say (that|it|this) (again|once more)|repeat (that|it|this|yourself|the answer)|can you repeat|come again|pardon|"
+    r"what did you (just )?say|(didn'?t|did not) (hear|catch)|one more time)\b", re.I)
+
+
+def normalize_reply(text: str) -> str:
+    """A reply's words for comparison: lower case, letters and digits only, single spaces."""
+    return " ".join(re.findall(r"[^\W_]+", text.lower()))
+
+
 #: The call_id prefix the contract reserves for host-originated delegations (section 7); the plugin's own ids are `delegate_<n>`.
 HOST_CALL_PREFIX = "host_"
 MAX_EVENT_BYTES = 65_536
@@ -124,7 +139,14 @@ class Reply:
         self.pending = b""        # Ogg bytes not yet reported (a chunk that completes no whole Opus frame)
         self.late_dropped = 0     # model patches that arrived after this reply was cut: counted, never forwarded
         self.answer_gen: int | None = None   # Session.answer_gen when it started with an answer owed: only that answer can it voice
-        self.cut_by: str | None = None   # signal that ended it: yield | vad | partial | host_cancel | host_truncate | model
+        self.cut_by: str | None = None   # signal that ended it: yield | vad | partial | host_cancel | host_truncate | repeat | model
+        self.hold = False                # its text so far begins like a recent reply: audio and text wait until that is settled
+        self.held: list[bytes] = []
+        self.held_text = ""              # reply.text deltas withheld while it may be a repeat: sent once if not, dropped if cut
+        self.may_repeat = False          # its text so far begins like a recent reply (text waits even after the audio wait ends)
+        self.hold_spent = False          # its audio already waited MAX_HELD_PATCHES once: it is not held again
+        self.guarded = True              # the repeat guard applies: decided when it starts (not while the user is still speaking,
+                                         # and not for the one reply that answers a request to hear it again)
 
 
 class Session:
@@ -175,6 +197,8 @@ class Session:
         self.answer_parts: dict[str, list[str]] = {}   # call id -> answer chunks already handed to the model, in order
         self.final_users: set[str] = set()            # user items whose user.transcript.final was written
         self.tool_n = 0
+        self.recent_replies: list[str] = []           # normalized text of the last completed replies (REPEAT_WINDOW)
+        self.asked_again = False                       # the latest final user line asks for the last reply again
         self.unvoiced: str | None = None              # delegated answer text handed to the model and not yet followed by a reply that says it
         self.answer_gen = 0                           # bumped whenever text is added to ``unvoiced``
         self.goodbye: dict | None = None              # an armed goodbye: {"item", "stage": waiting|proposed, "id", "task"}
@@ -223,6 +247,7 @@ class Session:
             self.ended = True
         elif event["type"] == "user.transcript.final" and event.get("text"):
             self.final_users.add(event["item_id"])      # a line the host may answer with a host-originated tool.result
+            self.asked_again = ASKS_AGAIN.search(event["text"]) is not None
         self._note_goodbye(event)
         return True
 
@@ -837,6 +862,7 @@ class Session:
         if f['role'] == 'user':
             self._reset_result_scope()
             self._cancel_goodbye()
+            self.asked_again = ASKS_AGAIN.search(text) is not None
         await self.upstream.send(json.dumps({"type": "input.text", "role": f["role"], "text": text}))
 
     async def _on_host_result(self, f: dict) -> None:
@@ -970,18 +996,9 @@ class Session:
         if t == "reply.started":
             await self._start_reply()
         elif t == "reply.text":
-            r = self.reply
-            if r is not None and not r.closed and isinstance(f.get("delta"), str):
-                r.text += f["delta"]
-                await self.emit({"type": "reply.text", "response_id": r.response_id, "item_id": r.item_id, "delta": f["delta"]})
+            await self._on_reply_text(f)
         elif t == "reply.done":
-            r = self.reply
-            if r is not None and not r.closed:
-                reason = f.get("reason")
-                status = "completed" if reason == "eos" else "incomplete"
-                if isinstance(f.get("text"), str) and len(f["text"]) >= len(r.text):
-                    r.text = f["text"]
-                await self._close_reply(r, status, stopped=status != "completed")
+            await self._on_reply_done(f)
         elif t == "yield":
             await self._on_yield()
         elif t == "tool_call":
@@ -999,6 +1016,46 @@ class Session:
             self.stats["unknown_amphion_events"] += 1
         await self.followups.flush()                    # a reply that just ended is a pause
 
+    def _open_reply(self) -> Reply | None:
+        """The reply the model is still speaking, if any."""
+        r = self.reply
+        return None if r is None or r.closed else r
+
+    async def _on_reply_text(self, f: dict) -> None:
+        r = self._open_reply()
+        if r is None or not isinstance(f.get("delta"), str):
+            return
+        r.text += f["delta"]
+        r.held_text += f["delta"]
+        await self._check_repeat(r)
+        if not r.closed and not r.may_repeat:
+            await self._flush_text(r)
+
+    async def _flush_text(self, r: Reply) -> None:
+        """Text withheld while the reply might be a repeat goes out once, as one delta."""
+        delta, r.held_text = r.held_text, ""
+        if delta:
+            await self.emit({"type": "reply.text", "response_id": r.response_id, "item_id": r.item_id, "delta": delta})
+
+    async def _on_reply_done(self, f: dict) -> None:
+        r = self._open_reply()
+        if r is None:
+            return
+        status = "completed" if f.get("reason") == "eos" else "incomplete"
+        if isinstance(f.get("text"), str) and len(f["text"]) >= len(r.text):
+            r.text = f["text"]
+        await self._close_reply(r, status, stopped=status != "completed")
+
+    def _new_reply(self, item: str | None) -> Reply:
+        """A reply the model just started, with what it is checked against: the owed answer it may voice, and whether the repeat
+        guard applies (not to a duplex backchannel over the user, nor to the one reply answering a request to hear it again)."""
+        r = Reply(self.reply_n, item)
+        r.answer_gen = self.answer_gen if self.unvoiced is not None else None
+        r.guarded = self.current_user is None and not self.asked_again
+        self.asked_again = False                    # the exemption is for the one reply that answers the request
+        r.encoder = Pcm48ToOggOpus(self.out_rate)
+        return r
+
     async def _start_reply(self) -> None:
         if self.reply is not None and not self.reply.closed:
             await self._close_reply(self.reply, "incomplete", stopped=True)
@@ -1010,9 +1067,7 @@ class Session:
             item = None
         elif item is not None and item == self.last_ended_user:
             self.last_ended_user = None
-        r = self.reply = Reply(self.reply_n, item)
-        r.answer_gen = self.answer_gen if self.unvoiced is not None else None
-        r.encoder = Pcm48ToOggOpus(self.out_rate)
+        r = self.reply = self._new_reply(item)
         self.item_samples[r.item_id] = 0
         self.played_samples[r.item_id] = 0
         ev = {"type": "reply.started", "response_id": r.response_id, "item_id": r.item_id}
@@ -1024,16 +1079,93 @@ class Session:
         """A 160 ms patch. AmphionLive tags nothing on the wire, so a patch belongs to the reply the model last started
         (its patches precede its reply.done); a reply this plugin has cut is muted, and every patch for it is dropped."""
         r = self.reply
-        if r is None or r.closed or r.muted or r.encoder is None:
-            self.stats["dropped_audio_chunks"] += 1
-            if r is not None:
-                r.late_dropped += 1
-            return
+        if not self._takes_audio(r):
+            self._drop_patch(r)
+        elif r.hold:
+            await self._hold_patch(r, pcm)
+        else:
+            await self._forward_patch(r, pcm)
+
+    @staticmethod
+    def _takes_audio(r: Reply | None) -> bool:
+        """``r`` is a live, unmuted reply with an encoder."""
+        if r is None or r.closed:
+            return False
+        return not r.muted and r.encoder is not None
+
+    def _drop_patch(self, r: Reply | None) -> None:
+        self.stats["dropped_audio_chunks"] += 1
+        if r is not None:
+            r.late_dropped += 1
+
+    async def _hold_patch(self, r: Reply, pcm: bytes) -> None:
+        """A patch of a reply that may be a repeat waits, up to MAX_HELD_PATCHES, then the held audio goes out."""
+        r.held.append(pcm)
+        if len(r.held) > MAX_HELD_PATCHES:
+            # Silence any longer would be heard. The audio goes out; the text stays withheld until the reply is settled.
+            r.hold_spent = True
+            await self._release_audio(r)
+
+    async def _forward_patch(self, r: Reply, pcm: bytes) -> None:
         try:
             ogg, samples = r.encoder.feed(pcm)
         except AudioError:
             return
         await self._send_audio(r, ogg, samples)
+
+    # ------------------------------------------------------------------ consecutive-duplicate guard
+    async def _check_repeat(self, r: Reply) -> bool:
+        """The model said the same thing again (call-35549814 "Meri." x3; call-38072539 a delegated answer twice in a row): once a
+        reply's words equal one of the call's last completed replies it is cut, unheard where it can be. While they only begin like
+        one, its audio waits (up to MAX_HELD_PATCHES) so a repeat that is cut at its last word was never sent. The text reaches the
+        plugin before the audio that says it, which is what makes the wait possible. A user line that asked for the reply again
+        lets it through. Returns True when it cut ``r``."""
+        words = normalize_reply(r.text)
+        if not words or r.closed or not r.guarded:
+            return False
+        if words in self.recent_replies:
+            log.info("repeated reply suppressed")
+            await self._cut(r, "repeat", "cancelled")
+            r.held.clear()
+            r.held_text = ""
+            return True
+        if any(old.startswith(words) for old in self.recent_replies):
+            r.may_repeat = True
+            r.hold = not r.hold_spent
+        elif r.may_repeat:
+            await self._release_held(r)
+        return False
+
+    async def _settle_repeat(self, r: Reply, status: str) -> bool:
+        """Before a reply closes: a completed one is checked against the recent replies once more (its final text may be the repeat
+        its deltas never completed), and any audio still held goes out. False when the reply is already closed or was cut."""
+        if r.closed:
+            return False
+        if status == "completed" and await self._check_repeat(r):
+            return False
+        if r.hold or r.may_repeat:
+            await self._release_held(r)
+        return True
+
+    async def _release_held(self, r: Reply) -> None:
+        """The reply is not a repeat: its withheld text and audio go out."""
+        r.may_repeat = False
+        if not r.closed:
+            await self._flush_text(r)
+        await self._release_audio(r)
+
+    async def _release_audio(self, r: Reply) -> None:
+        r.hold = False
+        held, r.held = r.held, []
+        for pcm in held:
+            if r.closed or r.muted:
+                break
+            await self._forward_patch(r, pcm)
+
+    def _remember_reply(self, r: Reply) -> None:
+        words = normalize_reply(r.text)
+        if words:
+            self.recent_replies = (self.recent_replies + [words])[-REPEAT_WINDOW:]
 
     async def _send_audio(self, r: Reply, ogg: bytes, samples: int, final: bool = False) -> None:
         r.pending += ogg
@@ -1053,7 +1185,7 @@ class Session:
 
     async def _close_reply(self, r: Reply, status: str, stopped: bool) -> None:
         """End a reply the MODEL ended (or replaced). Cuts by yield/VAD/caption/host go through ``_cut``."""
-        if r.closed:
+        if not await self._settle_repeat(r, status):
             return
         if status == "completed" and r.encoder is not None:
             ogg, samples = r.encoder.finish()
@@ -1065,6 +1197,7 @@ class Session:
             r.closed = r.muted = True
             await self._write(self._done_event(r, status, stopped))
         if status == "completed":
+            self._remember_reply(r)
             self._reply_completed(r)
 
     def _reply_completed(self, r: Reply) -> None:

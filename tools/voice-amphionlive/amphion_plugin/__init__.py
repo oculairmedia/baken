@@ -154,6 +154,10 @@ Behaviour notes
   then carries only the rest and reaches it as a `result done` note that names it as the rest (or, when nothing is left, says the
   answer is complete), so no part is said twice. Chunks plus result stay within 16 384 characters. The host's lookup-started
   progress is still taken once; a chunk for a host id that never started, or after its result, is a non-fatal `invalid_event`.
+* **Repeated replies**: the plugin remembers the normalized text of the call's last 4 completed replies. A new reply whose text
+  equals one of them is cut (`reply.done cancelled`, no `reply.text`/`reply.audio`/`text`, so the host never shows or journals it);
+  while its text only begins like one, up to 10 patches of its audio wait. A user line asking for it again ("say that again") lets it
+  through. The model still has the repeat in its own context: the plugin has no way to remove it.
 * **Errors**: AmphionLive's free-text `error {message}` is mapped to a typed code (`server full` -> `busy`, else `backend_error`);
   the text is never forwarded (contract: no free text on an error). AmphionLive's silent voice fallback is defeated twice: the
   voice is validated before contact and `session.ready.voice` is checked against the request.
