@@ -1,6 +1,7 @@
 package com.letta.mobile.data.memory
 
 import androidx.compose.runtime.Immutable
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import com.letta.mobile.data.channel.ChannelDisplayItem
 import com.letta.mobile.data.channel.ChannelDisplayMapper
@@ -284,6 +285,7 @@ fun List<MemoryTextLink>.segmentsForText(text: String): List<MemoryTextSegment> 
 private fun MemoryTextLink.overlaps(other: MemoryTextLink): Boolean =
     start < other.end && other.start < end
 
+/** Subtype serial names are pinned to their original class names, so a package move cannot change them. */
 @Immutable
 @Serializable
 sealed interface MemoryParityItem {
@@ -295,7 +297,8 @@ sealed interface MemoryParityItem {
     val links: List<MemoryTextLink>
 
     @Serializable
-@Immutable
+    @SerialName("com.letta.mobile.data.memory.MemoryParityItem.Skill")
+    @Immutable
     data class Skill(
         override val id: String,
         override val title: String,
@@ -308,7 +311,8 @@ sealed interface MemoryParityItem {
     ) : MemoryParityItem
 
     @Serializable
-@Immutable
+    @SerialName("com.letta.mobile.data.memory.MemoryParityItem.MemoryBlock")
+    @Immutable
     data class MemoryBlock(
         override val id: String,
         override val title: String,
@@ -334,7 +338,8 @@ sealed interface MemoryParityItem {
     ) : MemoryParityItem
 
     @Serializable
-@Immutable
+    @SerialName("com.letta.mobile.data.memory.MemoryParityItem.Schedule")
+    @Immutable
     data class Schedule(
         override val id: String,
         override val title: String,
@@ -347,7 +352,8 @@ sealed interface MemoryParityItem {
     ) : MemoryParityItem
 
     @Serializable
-@Immutable
+    @SerialName("com.letta.mobile.data.memory.MemoryParityItem.Channel")
+    @Immutable
     data class Channel(
         override val id: String,
         override val title: String,
