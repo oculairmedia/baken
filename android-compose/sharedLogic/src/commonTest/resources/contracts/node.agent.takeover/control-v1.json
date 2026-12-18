@@ -1,0 +1,79 @@
+{
+  "method": "node.agent.takeover",
+  "version": 1,
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/node/control/NodeControlMethods.kt",
+  "cases": [
+    {
+      "name": "admin_without_core",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "paired-device",
+        "paired_device": true,
+        "granted_capabilities": [
+          "admin.full"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {
+        "agent_id": "agent-move-check"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "core_off"
+      }
+    },
+    {
+      "name": "agent_scoped_admin",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "paired-device",
+        "paired_device": true,
+        "granted_capabilities": [
+          "admin.full"
+        ],
+        "authorized_agent_ids": [
+          "agent-move-check"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {
+        "agent_id": "agent-move-check"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "permission_denied"
+      }
+    },
+    {
+      "name": "unpaired_bootstrap",
+      "context": {
+        "authenticated": true,
+        "authenticated_endpoint_id": "paired-device",
+        "paired_device": false,
+        "granted_capabilities": [
+          "admin.full"
+        ]
+      },
+      "host_state": {
+        "controller_state": "connected"
+      },
+      "params": {
+        "agent_id": "agent-move-check"
+      },
+      "expected_response": {
+        "type": "admin_rpc_response",
+        "request_id": "contract",
+        "success": false,
+        "error": "permission_denied"
+      }
+    }
+  ]
+}

@@ -16,6 +16,7 @@ Fixtures beside this file:
 |---|---|
 | `placement-v1-eval.json` | `judge`: membership ops plus a log script, giving each claim's verdict, the canonical epoch, the placement state and segment states; some cases change membership afterwards (`then`). Every case MUST give the same result in script order, reversed and rotated. `failover`: evaluator inputs and the expected decision |
 | `placement-v1-vectors.json` | Epoch order pairs, feed epochs (including n = 2^32 − 1), a claim vote (body, `vote_id`, envelope), certificates under a 3-voter policy with their expected result, one framed example of every `baken/place/1` message, and frames that MUST NOT decode. Generated; see its `generator` field |
+| `placement-v1-takeover.json` | `takeover`: who may take an agent over by hand (P-45), as the node's membership view and the placement it sees. `setting`: the automatic-or-manual setting a constellation has for an agent (P-46) |
 | `placement-v1-parity.json` | I6 runtime parity (P-31a): which parity strings are known, the prepare refusal for pairs of parities, and the failover match against the latest checkpoint (including a line with none) |
 | `placement-v1-grants.json` | X3 receiver-owned grants (P-35a): the previous holder's grants files, the new holder's (one rule revoked, one file absent), and each placement change (picker move, agent move, failover) with the grants both nodes hold afterwards. Read by core-node's `move_end_to_end` grants tests |
 
@@ -185,6 +186,26 @@ Timeouts: `prepare` 10 s, top-up 10 min, verify 5 min, `commit` resend 5 s, quie
 
 Defaults (open questions Q4, Q5, Q12): no quorum; `after_ms` 5 min and `stagger_ms` 30 s; phones are manual-only;
 `resume_alone` true without a quorum.
+
+### Manual takeover and the failover setting
+
+- **P-45 Manual takeover.** A user may take an agent over on a node by hand, with `epoch_open {reason: takeover}` over
+  the node's canonical tip. `takeover::check_takeover` refuses, in the judge's order: `not_active`, `no_execute`,
+  `no_takeover` (the node lacks `node.takeover`), then `already_holder` (the node is the holder of record or the target
+  of a seal still opening) and `quorum_unsupported` (the policy has a quorum, so the claim needs a certificate; the node
+  does not gather one for a manual claim yet). It never reads the mode, the candidate list, the node's class or the
+  unreachable window: the user decided. A placeless or superseded agent can be taken over. The claim carries the
+  actions the canonical line started and never finished as `uncertain` (`takeover::uncertain_actions`, ordered by
+  idempotency key), so every device lists what may run again. The judge's verdict on the claim is the authority; the
+  check only keeps a node from writing a claim every replica would refuse.
+- **P-46 Failover setting.** A constellation's choice is `FailoverSetting`: `Automatic {after_ms}` (a candidate claims
+  by itself once the holder has been unreachable for `after_ms`) or `Manual` (only P-45). `FailoverSetting::of` derives
+  it for an agent while `holder` holds it: `Manual` when the agent's effective mode is manual, or when no node other
+  than the holder is an automatic candidate (P-40; for example the only other member is a phone), else `Automatic`
+  with the policy's window. So the default is automatic between desktop and always-on nodes and manual when the only
+  candidate is a phone, with no extra key. `FailoverSetting::policy_value` is the `policy_set` value that states a
+  setting (key 0, and key 1 when automatic); admins sign it with the existing `policy_set` op. Nothing else decides
+  whether failover is automatic.
 
 ## 7. The fenced-holder report
 

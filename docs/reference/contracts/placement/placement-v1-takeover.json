@@ -1,0 +1,401 @@
+{
+ "version": 1,
+ "description": "Manual takeover and the automatic-or-manual failover setting. See placement-v1.md P-45 and P-46.",
+ "keys": "Nk is the Ed25519 key whose RFC 8032 seed is the byte k repeated 32 times; N1 founds the constellation with every capability. `takeover` cases name the node (`me`) and the placement; `setting` cases name the holder whose failure would trigger failover",
+ "takeover": [
+  {
+   "name": "manual_mode_does_not_stop_a_takeover",
+   "members": [
+    {
+     "op": "add",
+     "node": "N2",
+     "preset": "desktop_node"
+    },
+    {
+     "op": "policy",
+     "policy": {
+      "mode": "manual"
+     }
+    }
+   ],
+   "me": "N2",
+   "placement": {
+    "n": 1,
+    "holder": "N1",
+    "state": "active"
+   },
+   "expect": {
+    "result": "ok"
+   },
+   "note": "the user decided, so the failover mode is not consulted"
+  },
+  {
+   "name": "auto_mode_allows_a_takeover_before_the_window",
+   "members": [
+    {
+     "op": "add",
+     "node": "N2",
+     "preset": "desktop_node"
+    }
+   ],
+   "me": "N2",
+   "placement": {
+    "n": 1,
+    "holder": "N1",
+    "state": "active"
+   },
+   "expect": {
+    "result": "ok"
+   },
+   "note": "no unreachable window applies to a manual claim"
+  },
+  {
+   "name": "candidate_list_does_not_stop_a_takeover",
+   "members": [
+    {
+     "op": "add",
+     "node": "N2",
+     "preset": "desktop_node"
+    },
+    {
+     "op": "add",
+     "node": "N3",
+     "preset": "always_on_linux"
+    },
+    {
+     "op": "policy",
+     "policy": {
+      "candidates": [
+       "N3"
+      ]
+     }
+    }
+   ],
+   "me": "N2",
+   "placement": {
+    "n": 1,
+    "holder": "N1",
+    "state": "active"
+   },
+   "expect": {
+    "result": "ok"
+   }
+  },
+  {
+   "name": "no_takeover_capability",
+   "members": [
+    {
+     "op": "add",
+     "node": "N4",
+     "preset": "phone_exec"
+    }
+   ],
+   "me": "N4",
+   "placement": {
+    "n": 1,
+    "holder": "N1",
+    "state": "active"
+   },
+   "expect": {
+    "result": "refused",
+    "code": "no_takeover"
+   }
+  },
+  {
+   "name": "no_execute_capability",
+   "members": [
+    {
+     "op": "add",
+     "node": "N5",
+     "preset": "read_only"
+    }
+   ],
+   "me": "N5",
+   "placement": {
+    "n": 1,
+    "holder": "N1",
+    "state": "active"
+   },
+   "expect": {
+    "result": "refused",
+    "code": "no_execute"
+   }
+  },
+  {
+   "name": "not_a_member",
+   "members": [],
+   "me": "N9",
+   "placement": {
+    "n": 1,
+    "holder": "N1",
+    "state": "active"
+   },
+   "expect": {
+    "result": "refused",
+    "code": "not_active"
+   }
+  },
+  {
+   "name": "already_the_holder",
+   "members": [
+    {
+     "op": "add",
+     "node": "N2",
+     "preset": "desktop_node"
+    }
+   ],
+   "me": "N1",
+   "placement": {
+    "n": 1,
+    "holder": "N1",
+    "state": "active"
+   },
+   "expect": {
+    "result": "refused",
+    "code": "already_holder"
+   }
+  },
+  {
+   "name": "target_of_an_unopened_seal",
+   "members": [
+    {
+     "op": "add",
+     "node": "N2",
+     "preset": "desktop_node"
+    }
+   ],
+   "me": "N2",
+   "placement": {
+    "n": 1,
+    "holder": "N1",
+    "state": "sealed_to",
+    "next": [
+     2,
+     "N2"
+    ]
+   },
+   "expect": {
+    "result": "refused",
+    "code": "already_holder"
+   }
+  },
+  {
+   "name": "placeless_agent_can_be_taken_over",
+   "members": [
+    {
+     "op": "add",
+     "node": "N2",
+     "preset": "desktop_node"
+    }
+   ],
+   "me": "N2",
+   "placement": {
+    "n": 1,
+    "holder": "N1",
+    "state": "placeless"
+   },
+   "expect": {
+    "result": "ok"
+   }
+  },
+  {
+   "name": "quorum_policy_is_refused",
+   "members": [
+    {
+     "op": "add",
+     "node": "N2",
+     "preset": "desktop_node"
+    },
+    {
+     "op": "add",
+     "node": "N3",
+     "preset": "always_on_linux"
+    },
+    {
+     "op": "add",
+     "node": "N6",
+     "preset": "always_on_linux"
+    },
+    {
+     "op": "policy",
+     "policy": {
+      "quorum": {
+       "voters": [
+        "N3",
+        "N6",
+        "N2"
+       ]
+      }
+     }
+    }
+   ],
+   "me": "N2",
+   "placement": {
+    "n": 1,
+    "holder": "N1",
+    "state": "active"
+   },
+   "expect": {
+    "result": "refused",
+    "code": "quorum_unsupported"
+   }
+  }
+ ],
+ "setting": [
+  {
+   "name": "default_between_desktops_is_automatic",
+   "members": [
+    {
+     "op": "add",
+     "node": "N2",
+     "preset": "desktop_node"
+    }
+   ],
+   "classes": {
+    "N2": "desktop"
+   },
+   "holder": "N1",
+   "expect": {
+    "setting": "automatic",
+    "after_ms": 300000
+   }
+  },
+  {
+   "name": "always_on_default_is_automatic",
+   "members": [
+    {
+     "op": "add",
+     "node": "N3",
+     "preset": "always_on_linux"
+    }
+   ],
+   "classes": {
+    "N3": "always_on"
+   },
+   "holder": "N1",
+   "expect": {
+    "setting": "automatic",
+    "after_ms": 300000
+   }
+  },
+  {
+   "name": "explicit_manual",
+   "members": [
+    {
+     "op": "add",
+     "node": "N2",
+     "preset": "desktop_node"
+    },
+    {
+     "op": "policy",
+     "policy": {
+      "mode": "manual"
+     }
+    }
+   ],
+   "classes": {
+    "N2": "desktop"
+   },
+   "holder": "N1",
+   "expect": {
+    "setting": "manual"
+   }
+  },
+  {
+   "name": "explicit_window",
+   "members": [
+    {
+     "op": "add",
+     "node": "N2",
+     "preset": "desktop_node"
+    },
+    {
+     "op": "policy",
+     "policy": {
+      "after_ms": 60000
+     }
+    }
+   ],
+   "classes": {
+    "N2": "desktop"
+   },
+   "holder": "N1",
+   "expect": {
+    "setting": "automatic",
+    "after_ms": 60000
+   }
+  },
+  {
+   "name": "only_candidate_is_a_phone",
+   "members": [
+    {
+     "op": "add",
+     "node": "N2",
+     "preset": "desktop_node"
+    }
+   ],
+   "classes": {
+    "N2": "phone"
+   },
+   "holder": "N1",
+   "expect": {
+    "setting": "manual"
+   },
+   "note": "the mode is automatic, but a phone is never an automatic candidate, so only a user can take over"
+  },
+  {
+   "name": "phone_allowed_to_fail_over",
+   "members": [
+    {
+     "op": "add",
+     "node": "N2",
+     "preset": "desktop_node"
+    },
+    {
+     "op": "policy",
+     "policy": {
+      "allow_phone_auto": true
+     }
+    }
+   ],
+   "classes": {
+    "N2": "phone"
+   },
+   "holder": "N1",
+   "expect": {
+    "setting": "automatic",
+    "after_ms": 300000
+   }
+  },
+  {
+   "name": "only_candidate_is_the_holder",
+   "members": [
+    {
+     "op": "add",
+     "node": "N2",
+     "preset": "desktop_node"
+    }
+   ],
+   "classes": {
+    "N1": "desktop",
+    "N2": "phone"
+   },
+   "holder": "N1",
+   "expect": {
+    "setting": "manual"
+   },
+   "note": "the holder is never its own candidate"
+  },
+  {
+   "name": "no_other_member",
+   "members": [],
+   "classes": {
+    "N1": "desktop"
+   },
+   "holder": "N1",
+   "expect": {
+    "setting": "manual"
+   }
+  }
+ ]
+}

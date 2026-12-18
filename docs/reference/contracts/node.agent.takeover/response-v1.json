@@ -1,0 +1,22 @@
+[
+  {
+    "epoch": {
+      "n": 2,
+      "claimant": "0101010101010101010101010101010101010101010101010101010101010101"
+    },
+    "uncertain": []
+  },
+  {
+    "epoch": {
+      "n": 3,
+      "claimant": "0101010101010101010101010101010101010101010101010101010101010101"
+    },
+    "uncertain": [
+      {
+        "idempotency_key": "key-send-mail",
+        "tool_call_id": "toolu_send_mail",
+        "conversation_id": "conv-1"
+      }
+    ]
+  }
+]
