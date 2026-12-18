@@ -281,7 +281,7 @@ class NodeControlMethodsTest {
         val refusal = fixture.getValue(MOVE).jsonObject.getValue("errors").jsonArray
             .first { it.jsonObject["reason"] == JsonPrimitive("refused") }
         assertEquals(JsonPrimitive(false), reply["success"])
-        assertEquals(refusal, JsonObject(reply.filterKeys { it in setOf("error", "reason", "detail") }))
+        assertEquals(refusal, JsonObject(reply.filterKeys { it in setOf("error", "reason", "refusal", "detail") }))
         core.abort = false
         assertEquals(expected(MOVE), call(MOVE)["result"])
         assertEquals(2, core.moves)

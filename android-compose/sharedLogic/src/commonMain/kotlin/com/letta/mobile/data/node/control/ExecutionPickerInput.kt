@@ -1,7 +1,6 @@
 package com.letta.mobile.data.node.control
 
 import com.letta.mobile.data.model.AgentId
-import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.membership.ConstellationMember
 import com.letta.mobile.data.node.membership.ConstellationRoster
 import com.letta.mobile.data.node.membership.MemberPresence
