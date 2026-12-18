@@ -35,7 +35,7 @@ class PluginElementModelTest {
     fun onlyWebAndBakenLinksAreOpened() {
         assertEquals("https://example.test/a", PluginLinks.openable(" https://example.test/a "))
         assertEquals("baken:plugin/x", PluginLinks.openable("baken:plugin/x"))
-        assertNull(PluginLinks.openable("meridian:plugin/x"))
+        assertEquals("baken:plugin/x", PluginLinks.openable("meridian:plugin/x"), "a board stored before the rename")
         assertNull(PluginLinks.openable("javascript:alert(1)"))
         assertNull(PluginLinks.openable("file:///etc/passwd"))
         assertNull(PluginLinks.openable("no scheme"))

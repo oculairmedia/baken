@@ -25,7 +25,7 @@ class JoinRequestCodecTest {
     @Test
     fun roundTripsAndAcceptsTheBarePayloadAndAnUpperCaseScheme() {
         val link = JoinRequestCodec.encode(request)
-        listOf(link, link.removePrefix(JoinRequestCodec.LINK_PREFIX), "  MERIDIAN://JOIN?t=" + link.substringAfter("?t=") + " ")
+        listOf(link, link.removePrefix(JoinRequestCodec.LINK_PREFIX), "  BAKEN://JOIN?t=" + link.substringAfter("?t=") + " ")
             .forEach { assertEquals(ParsedJoin.Valid(request), JoinRequestCodec.parse(it), it) }
     }
 

@@ -294,14 +294,19 @@ private fun PluginSelectionChrome(
     )
 }
 
-/** The links a fallback card opens: the web, and the app's own `baken:` links. Nothing else. */
+/**
+ * The links a fallback card opens: the web, and the app's own `baken:` links. Nothing else. A board stored before the
+ * Baken rename can still hold a `meridian:` link; it opens as the same `baken:` link, since nothing answers the old scheme.
+ */
 internal object PluginLinks {
     private val SCHEMES = setOf("http", "https", "baken")
+    private const val LEGACY_SCHEME = "meridian"
 
     /** [url] when this client opens it, else null. */
     fun openable(url: String?): String? {
         val trimmed = url?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val scheme = trimmed.substringBefore(':', missingDelimiterValue = "").lowercase()
+        if (scheme == LEGACY_SCHEME) return "baken" + trimmed.substring(scheme.length)
         return trimmed.takeIf { scheme in SCHEMES }
     }
 

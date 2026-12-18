@@ -39,7 +39,11 @@ object CanvasPluginElementSchema {
     val ICON = CanvasPluginLimit("/fallback/icon", 32)
     val OPEN_URL = CanvasPluginLimit("/fallback/openUrl", 2048)
 
-    val URL_SCHEMES: List<String> = listOf("http://", "https://", "meridian:")
+    /**
+     * The links a fallback card may open. `meridian:` is the app scheme before the Baken rename: a stored board can
+     * still hold one, so it stays valid, and clients open it as `baken:`.
+     */
+    val URL_SCHEMES: List<String> = listOf("http://", "https://", "baken:", "meridian:")
     val MEDIA_TYPES: Set<String> = setOf("image/png", "image/jpeg", "image/webp", "image/svg+xml")
 
     /** The fields an entry may carry besides `_`-prefixed bookkeeping. */
@@ -144,7 +148,7 @@ object CanvasPluginElementSchema {
         tooLong(SUBTITLE, fallback.subtitle),
         tooLong(ICON, fallback.icon),
         tooLong(OPEN_URL, fallback.openUrl),
-        CanvasPluginProblem(OPEN_URL.path, "is not an http(s) or meridian: link").takeIf { !linksSafely(fallback) },
+        CanvasPluginProblem(OPEN_URL.path, "is not an http(s) or baken: link").takeIf { !linksSafely(fallback) },
     )
 
     private fun linksSafely(fallback: CanvasPluginFallback): Boolean =
