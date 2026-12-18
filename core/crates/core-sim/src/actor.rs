@@ -34,7 +34,7 @@ use core_placement::pipeline::{
     TargetFacts, TargetPhase, check_prepare, check_request, recover_target,
 };
 use core_placement::voter::{ClaimRequest, VoterView, cast_vote};
-use core_placement::{MoveSource, MoveTarget, PlaceMessage, PlacementRecord, Tally};
+use core_placement::{MoveSource, MoveTarget, PlaceMessage, PlacementRecord, SignedVote, Tally};
 use core_proto::{AgentId, ConversationId, Epoch, NodeId};
 use core_store::{EntryHash, LogId, PayloadState, PlacementState, Store, StoredEntry};
 
@@ -916,29 +916,35 @@ pub(crate) fn on_place(world: &Rc<World>, name: u8, peer: NodeId, message: Place
                 parent,
                 manual: reason == Reason::Takeover,
             };
-            let reply = vote(world, name, &request).map_or(
-                PlaceMessage::ClaimRefused {
-                    reason: "refused".into(),
-                },
-                |vote| PlaceMessage::ClaimVote { vote },
-            );
-            send_place(world, name, peer, &reply);
+            on_claim_request(world, name, peer, &request);
         }
-        PlaceMessage::ClaimVote { vote } => {
-            let log = vote.vote().log_id;
-            agent_mut(node, log, |a| {
-                if let Some(c) = a.claim.as_mut() {
-                    c.tally.add(vote);
-                }
-            });
-            try_certified_claim(world, name, log);
-        }
+        PlaceMessage::ClaimVote { vote } => on_claim_vote(world, name, node, vote),
         PlaceMessage::ClaimRefused { .. }
         | PlaceMessage::MoveRequest { .. }
         | PlaceMessage::Fenced(_)
         | PlaceMessage::MoveCheck { .. }
         | PlaceMessage::MoveCheckResult { .. } => {}
     }
+}
+
+fn on_claim_request(world: &Rc<World>, name: u8, peer: NodeId, request: &ClaimRequest) {
+    let reply = vote(world, name, request).map_or(
+        PlaceMessage::ClaimRefused {
+            reason: "refused".into(),
+        },
+        |vote| PlaceMessage::ClaimVote { vote },
+    );
+    send_place(world, name, peer, &reply);
+}
+
+fn on_claim_vote(world: &Rc<World>, name: u8, node: &Node, vote: SignedVote) {
+    let log = vote.vote().log_id;
+    agent_mut(node, log, |a| {
+        if let Some(c) = a.claim.as_mut() {
+            c.tally.add(vote);
+        }
+    });
+    try_certified_claim(world, name, log);
 }
 
 fn source_log(node: &Node, peer: NodeId) -> Option<LogId> {
