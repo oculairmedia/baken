@@ -386,7 +386,7 @@ val contractTestFixtures = listOf(
 )
 // Include the canonical method samples in common tests without a filesystem dependency on KMP.
 val nodeControlFixtures = tasks.register("generateNodeControlTestData") {
-    val methods = listOf("node.placement.get", "node.agent.adopt", "node.agent.move")
+    val methods = listOf("node.placement.get", "node.agent.adopt", "node.agent.move", "node.agent.takeover")
     val samples = listOf("request", "response", "errors")
     val directory = rootProject.layout.projectDirectory.dir("../docs/reference/contracts")
     inputs.files(methods.flatMap { method -> samples.map { directory.file("$method/$it-v1.json") } })

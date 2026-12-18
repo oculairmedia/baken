@@ -1042,7 +1042,7 @@ impl<S: Store + 'static> Node<S> {
         })
     }
 
-    /// The findings inherited by the current failover epoch, from the last checkpoint
+    /// The findings inherited by the current failover or takeover epoch, from the last checkpoint
     /// before the claim. Later clean checkpoints by the new holder do not hide them.
     ///
     /// # Errors
@@ -1065,8 +1065,10 @@ impl<S: Store + 'static> Node<S> {
                 })?;
                 Ok::<_, LogError>(Payload::decode(entry.kind, &bytes)?)
             };
-            if !matches!(read(open)?, Payload::EpochOpen(epoch) if epoch.reason == Reason::Failover)
-            {
+            if !matches!(
+                read(open)?,
+                Payload::EpochOpen(epoch) if matches!(epoch.reason, Reason::Failover | Reason::Takeover)
+            ) {
                 return Ok(Vec::new());
             }
             if let Some(entry) = previous.find(|e| e.kind == kind::CHECKPOINT)

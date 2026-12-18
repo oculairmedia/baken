@@ -40,15 +40,16 @@ pub use error::{CoreError, HostError};
 pub use hooks::{PlatformEvents, PlatformHooks, RuntimeHost};
 pub use node::CoreNode;
 pub use ops::{
-    AddMemberRequest, GenesisRequest, GrantRequest, RevokeRequest, RotateRequest,
-    SignedMembershipOp, node_id_of_secret_key, sign_add_member_op, sign_genesis_op, sign_grant,
-    sign_revoke, sign_rotate,
+    AddMemberRequest, FailoverPolicyRequest, GenesisRequest, GrantRequest, RevokeRequest,
+    RotateRequest, SignedMembershipOp, node_id_of_secret_key, sign_add_member_op,
+    sign_failover_policy, sign_genesis_op, sign_grant, sign_revoke, sign_rotate,
 };
 pub use records::{
-    AgentRuntimeSpec, CatalogDocument, EndpointCounters, FeedAppendRequest, LogPosition, Member,
-    MemberPreset, MemberStatus, MembershipView, ModelProfileBinding, NodeBindings, NodeClass,
-    NodeEvent, NodeInfo, NodeOptions, PeerAddress, PeerPresence, PlacementStatus, QuiesceOutcome,
-    RuntimeInfo, RuntimePatches, StoreFormat, WorkspacePathBinding,
+    AgentRuntimeSpec, CatalogDocument, EndpointCounters, FailoverSetting, FeedAppendRequest,
+    LogPosition, Member, MemberPreset, MemberStatus, MembershipView, ModelProfileBinding,
+    NodeBindings, NodeClass, NodeEvent, NodeInfo, NodeOptions, PeerAddress, PeerPresence,
+    PlacementStatus, QuiesceOutcome, RuntimeInfo, RuntimePatches, StoreFormat, TakeoverOutcome,
+    UncertainAction, WorkspacePathBinding,
 };
 pub use stream::{
     CatalogEvent, CatalogEventListener, MembershipListener, NodeEventListener, PresenceListener,

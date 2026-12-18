@@ -140,6 +140,10 @@ private class UniffiAgentControl(private val node: CoreNode) : CoreNodeAgentCont
     override suspend fun createAgent(agent: AgentId) = node.createAgent(agent.value)
 
     override suspend fun moveAgent(agent: AgentId, target: CoreNodeId) = node.moveAgent(agent.value, target.hex)
+
+    override suspend fun takeOverAgent(agent: AgentId) = node.takeOverAgent(agent.value)
+
+    override suspend fun failoverSetting(agent: AgentId) = node.failoverSetting(agent.value)
 }
 
 /** A cold flow over one core stream: subscribes on collection, cancels the task when it ends. */

@@ -49,7 +49,10 @@ mod fenced_projection;
 mod install_intent;
 mod move_seal;
 mod pending_fences;
+mod takeover;
 mod target_projection;
+
+pub use takeover::TakenOver;
 
 /// Checkpoint after this many entries (E4).
 const CHECKPOINT_EVERY_ENTRIES: u64 = 500;
@@ -76,6 +79,8 @@ pub(crate) enum Command {
         options: MoveOptions,
         reply: Reply<Epoch>,
     },
+    /// A user takes the agent over by hand (placement-v1 P-45).
+    TakeOver(Reply<TakenOver>),
     /// Add a subagent whose files ride in this log.
     AddSubagent(AgentId),
     /// The log changed (replication or membership).
@@ -194,6 +199,22 @@ impl AgentHandle {
             reply,
         })
         .await
+    }
+
+    /// Takes the agent over on this node by hand (placement-v1 P-45): claims it with
+    /// `epoch_open {reason: takeover}` over this node's canonical tip, installs the line and
+    /// starts the runtime. The failover mode, candidate list and unreachable window do not apply:
+    /// the user decided.
+    ///
+    /// # Errors
+    ///
+    /// [`NodeError::Refused`] with `unknown_agent` (no copy of the log), `busy` (a move, claim or
+    /// startup is in progress), `already_holder`, `no_takeover`, `no_execute`, `not_active` or
+    /// `quorum_unsupported` (see [`core_placement::TakeoverRefusal`]). Another [`NodeError`] when
+    /// the install fails after the claim was written; the claim then stands and the node keeps
+    /// retrying the install.
+    pub async fn take_over(&self) -> Result<TakenOver, NodeError> {
+        self.request(Command::TakeOver).await
     }
 
     /// Adds a subagent whose files ride in this agent's log.
@@ -634,6 +655,10 @@ impl<S: Store + 'static> Actor<S> {
                 options,
                 reply,
             } => self.start_move(target, options, reply).await,
+            Command::TakeOver(reply) => {
+                let result = self.take_over().await;
+                let _ = reply.send(result);
+            }
             Command::AddSubagent(agent) => {
                 if let Some(holder) = &mut self.holder {
                     holder.exporter.add_subagent(agent.as_str());
@@ -2195,17 +2220,10 @@ impl<S: Store + 'static> Actor<S> {
         votes: Vec<core_proto::bcbor::Value>,
     ) -> Result<(), NodeError> {
         let open = EpochOpen {
-            agent_id: None,
-            reason: Reason::Failover,
-            prior_epoch: Some(record.epoch),
             votes,
-            store_format: core_log::allowlist::STORE_FORMAT,
-            runtime_parity: Some(self.inner.parity.clone()),
-            prior_head_seen: Some(record.tip),
-            uncertain: Vec::new(),
+            ..self.open_over(record, Reason::Failover)
         };
-        install_intent::claim(&self.inner, self.log_id, &open, record.tip)?;
-        self.install_pending(None, None).await
+        self.claim_and_install(record, &open).await
     }
 
     /// Start only after the claimed backend is installed, verified and marked complete.

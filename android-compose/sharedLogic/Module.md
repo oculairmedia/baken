@@ -529,6 +529,8 @@ Shared requests, responses and failure details for the admin-only placement, ado
 
 The execution picker's host binding (`ExecutionPickerSource`, `executionPickerSource`): a host publishes its core node and gets the picker factory of the open agent. The roster is the node's own membership stream, placement is read when a picker starts being observed, after each membership change and once after each move, and Move now is `CoreNodeHandle.moveAgent`; nothing polls and no member is asked. A loopback node offers no move.
 
+Manual takeover and the failover setting (`node.agent.takeover`, `docs/reference/contracts/placement/placement-v1.md` P-45 and P-46): `CoreNodeHandle.takeOverAgent` takes an agent over by hand and lists the tool calls the old holder left unfinished, `failoverSetting` reads whether another device takes over by itself or only on request, and `TakeoverText` is the one set of plain words for both, so every host says the same thing. Strings and a model only; no screen is built here.
+
 # Package com.letta.mobile.data.node.host
 
 Per-OS bindings of a node's ports on JVM hosts: App Server process identity that survives PID reuse, the local tools endpoint's transport, and how `agent_message_send` is sent (a `meridian` subprocess on Linux, in-process on Windows). Hosts pick one set by OS and compose through [NodeHostBindings](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.node.host/-node-host-bindings/index.html), never naming a platform's implementation.

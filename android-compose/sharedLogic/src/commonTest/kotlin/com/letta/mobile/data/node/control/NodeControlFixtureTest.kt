@@ -14,7 +14,7 @@ class NodeControlFixtureTest {
     @Test
     fun everyControlMessageRoundTrips() {
         val fixtures = Json.parseToJsonElement(nodeControlContractText).jsonObject
-        val methods = setOf("node.agent.move", "node.agent.adopt", "node.placement.get")
+        val methods = setOf("node.agent.move", "node.agent.adopt", "node.agent.takeover", "node.placement.get")
         assertEquals(methods, fixtures.keys)
         for ((method, fixture) in fixtures) {
             val cases = fixture.jsonObject
@@ -27,6 +27,7 @@ class NodeControlFixtureTest {
             when (method) {
                 "node.agent.move" -> roundTrip(response, MoveResponse.serializer())
                 "node.agent.adopt" -> roundTrip(response, AdoptResponse.serializer())
+                "node.agent.takeover" -> checkTakeovers(response.jsonArray)
                 "node.placement.get" -> checkPlacements(response.jsonArray)
             }
         }
@@ -43,6 +44,12 @@ class NodeControlFixtureTest {
             ControlError("Unknown method: $method"),
         )
         assertEquals(emptySet(), required - replies.toSet(), "Missing $method refusals")
+    }
+
+    private fun checkTakeovers(response: JsonArray) {
+        val replies = roundTrip(response, TakeoverResponse.serializer())
+        assertTrue(replies.any { it.uncertain.isEmpty() }, "a takeover with nothing left in doubt")
+        assertTrue(replies.any { it.uncertain.isNotEmpty() }, "a takeover that lists what may repeat")
     }
 
     private fun checkPlacements(response: JsonArray) {

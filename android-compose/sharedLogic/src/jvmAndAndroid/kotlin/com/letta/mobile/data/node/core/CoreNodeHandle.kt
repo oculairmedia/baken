@@ -2,6 +2,7 @@ package com.letta.mobile.data.node.core
 
 import com.letta.mobile.core.ffi.CatalogDocument
 import com.letta.mobile.core.ffi.CatalogEvent
+import com.letta.mobile.core.ffi.FailoverSetting
 import com.letta.mobile.core.ffi.MembershipView
 import com.letta.mobile.core.ffi.NodeEvent
 import com.letta.mobile.core.ffi.NodeInfo
@@ -9,6 +10,7 @@ import com.letta.mobile.core.ffi.PeerPresence
 import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.core.ffi.SignedMembershipOp
+import com.letta.mobile.core.ffi.TakeoverOutcome
 import com.letta.mobile.data.model.AgentId
 import kotlinx.coroutines.flow.Flow
 
@@ -105,4 +107,18 @@ interface CoreNodeAgentControl {
      * Cancelling the caller stops the wait, never the move.
      */
     suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong
+
+    /**
+     * Takes [agent] over on this node by hand (placement-v1 P-45): the user decided, so the failover mode and
+     * window do not apply. The core claims the agent over its copy of the log, installs it and starts the runtime.
+     * Returns the epoch opened and the tool calls the old holder left unfinished. Fails `CoreException.Refused` with
+     * `unknown_agent`, `busy`, `already_holder`, `no_takeover`, `no_execute`, `not_active` or `quorum_unsupported`.
+     */
+    suspend fun takeOverAgent(agent: AgentId): TakeoverOutcome
+
+    /**
+     * What happens when the node holding [agent] goes away: [FailoverSetting.Automatic] after a window, or
+     * [FailoverSetting.Manual] when only a user takes over. Null when this node has no copy of the agent's log.
+     */
+    suspend fun failoverSetting(agent: AgentId): FailoverSetting?
 }

@@ -260,6 +260,40 @@ pub fn sign_rotate(
     })
 }
 
+/// An op setting the failover policy: automatic after a window, or manual (placement-v1 P-46).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct FailoverPolicyRequest {
+    /// The constellation id, hex.
+    pub constellation: String,
+    /// The issuer's current op DAG heads, hex (a running node's `CoreNode.membership_heads`).
+    pub parents: Vec<String>,
+    /// What the constellation chose.
+    pub setting: crate::records::FailoverSetting,
+    /// The op's timestamp (informational).
+    pub ts_ms: u64,
+}
+
+/// Sets the failover policy: a `policy_set` op issued by the admin whose key is
+/// `issuer_secret_key`, stating exactly the setting (every other policy knob takes its default).
+/// The core accepts it only from an active `admin.full` holder.
+///
+/// # Errors
+///
+/// [`CoreError::InvalidArgument`] when a key, id or parent does not parse.
+#[uniffi::export]
+pub fn sign_failover_policy(
+    issuer_secret_key: Vec<u8>,
+    request: FailoverPolicyRequest,
+) -> Result<SignedMembershipOp, CoreError> {
+    let at = OpPosition::new(&request.constellation, &request.parents, request.ts_ms);
+    let setting = core_placement::FailoverSetting::from(request.setting);
+    sign_member_op(&issuer_secret_key, at, |_, _| {
+        Ok(OpPayload::PolicySet {
+            policy: setting.policy_value(),
+        })
+    })
+}
+
 fn op_id(what: &str, text: &str) -> Result<OpId, CoreError> {
     parse_hex32(what, text).map(OpId::from_bytes)
 }

@@ -14,6 +14,8 @@
 //!   recovery.
 //! - [`parity`]: I6 runtime parity matching (an unknown runtime matches nothing).
 //! - [`failover`]: the failover policy evaluator, self-fence and startup rules.
+//! - [`takeover`]: manual takeover (who may, what it leaves uncertain) and the automatic-or-manual
+//!   [`FailoverSetting`].
 //! - [`fenced`]: the fenced-holder report and its assessment.
 //! - [`feed`]: the feed v1 placement amendment.
 //! - [`wire`]: `baken/place/1` messages.
@@ -27,6 +29,7 @@ pub mod judge;
 pub mod parity;
 pub mod pipeline;
 pub mod record;
+pub mod takeover;
 pub mod vote;
 pub mod voter;
 pub mod wire;
@@ -37,6 +40,7 @@ pub use fenced::{FencedAssessment, FencedReport};
 pub use judge::{ClaimVerdict, MembershipJudge};
 pub use pipeline::{MoveSource, MoveTarget, SourceRecovery, TargetRecovery};
 pub use record::{Gate, PlacementRecord};
+pub use takeover::{FailoverSetting, TakeoverRefusal};
 pub use vote::{ClaimVote, SignedVote, VoteError};
 pub use voter::{ClaimRequest, Refusal, Tally};
 pub use wire::PlaceMessage;

@@ -1,0 +1,42 @@
+[
+  {
+    "error": "unknown_agent"
+  },
+  {
+    "error": "already_holder"
+  },
+  {
+    "error": "no_takeover"
+  },
+  {
+    "error": "no_execute"
+  },
+  {
+    "error": "not_active"
+  },
+  {
+    "error": "busy"
+  },
+  {
+    "error": "quorum_unsupported"
+  },
+  {
+    "error": "core_off"
+  },
+  {
+    "error": "permission_denied"
+  },
+  {
+    "error": "invalid_params"
+  },
+  {
+    "error": "forbidden",
+    "capability": "admin.full"
+  },
+  {
+    "error": "forbidden: agent not in this device's scope"
+  },
+  {
+    "error": "Unknown method: node.agent.takeover"
+  }
+]

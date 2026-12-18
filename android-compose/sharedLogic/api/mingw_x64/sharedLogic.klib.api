@@ -15582,6 +15582,27 @@ sealed interface com.letta.mobile.data.node.carrier/NodeCredential { // com.lett
     }
 }
 
+sealed interface com.letta.mobile.data.node.control/FailoverChoice { // com.letta.mobile.data.node.control/FailoverChoice|null[0]
+    final class Automatic : com.letta.mobile.data.node.control/FailoverChoice { // com.letta.mobile.data.node.control/FailoverChoice.Automatic|null[0]
+        constructor <init>(kotlin/Long) // com.letta.mobile.data.node.control/FailoverChoice.Automatic.<init>|<init>(kotlin.Long){}[0]
+
+        final val afterMs // com.letta.mobile.data.node.control/FailoverChoice.Automatic.afterMs|{}afterMs[0]
+            final fun <get-afterMs>(): kotlin/Long // com.letta.mobile.data.node.control/FailoverChoice.Automatic.afterMs.<get-afterMs>|<get-afterMs>(){}[0]
+
+        final fun component1(): kotlin/Long // com.letta.mobile.data.node.control/FailoverChoice.Automatic.component1|component1(){}[0]
+        final fun copy(kotlin/Long = ...): com.letta.mobile.data.node.control/FailoverChoice.Automatic // com.letta.mobile.data.node.control/FailoverChoice.Automatic.copy|copy(kotlin.Long){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.control/FailoverChoice.Automatic.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.control/FailoverChoice.Automatic.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.node.control/FailoverChoice.Automatic.toString|toString(){}[0]
+    }
+
+    final object Manual : com.letta.mobile.data.node.control/FailoverChoice { // com.letta.mobile.data.node.control/FailoverChoice.Manual|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.control/FailoverChoice.Manual.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.control/FailoverChoice.Manual.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.node.control/FailoverChoice.Manual.toString|toString(){}[0]
+    }
+}
+
 sealed interface com.letta.mobile.data.node.info/NodeHandshakeResult { // com.letta.mobile.data.node.info/NodeHandshakeResult|null[0]
     final class Checked : com.letta.mobile.data.node.info/NodeHandshakeResult { // com.letta.mobile.data.node.info/NodeHandshakeResult.Checked|null[0]
         constructor <init>(com.letta.mobile.data.node.info/NodeCompatibility) // com.letta.mobile.data.node.info/NodeHandshakeResult.Checked.<init>|<init>(com.letta.mobile.data.node.info.NodeCompatibility){}[0]
@@ -58952,6 +58973,44 @@ final class com.letta.mobile.data.node.control/ExecutionTarget { // com.letta.mo
     final fun toString(): kotlin/String // com.letta.mobile.data.node.control/ExecutionTarget.toString|toString(){}[0]
 }
 
+final class com.letta.mobile.data.node.control/TakeoverPrompt { // com.letta.mobile.data.node.control/TakeoverPrompt|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String?) // com.letta.mobile.data.node.control/TakeoverPrompt.<init>|<init>(kotlin.String;kotlin.String;kotlin.String?){}[0]
+
+    final val body // com.letta.mobile.data.node.control/TakeoverPrompt.body|{}body[0]
+        final fun <get-body>(): kotlin/String // com.letta.mobile.data.node.control/TakeoverPrompt.body.<get-body>|<get-body>(){}[0]
+    final val mayRepeat // com.letta.mobile.data.node.control/TakeoverPrompt.mayRepeat|{}mayRepeat[0]
+        final fun <get-mayRepeat>(): kotlin/String? // com.letta.mobile.data.node.control/TakeoverPrompt.mayRepeat.<get-mayRepeat>|<get-mayRepeat>(){}[0]
+    final val title // com.letta.mobile.data.node.control/TakeoverPrompt.title|{}title[0]
+        final fun <get-title>(): kotlin/String // com.letta.mobile.data.node.control/TakeoverPrompt.title.<get-title>|<get-title>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.node.control/TakeoverPrompt.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.node.control/TakeoverPrompt.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // com.letta.mobile.data.node.control/TakeoverPrompt.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String? = ...): com.letta.mobile.data.node.control/TakeoverPrompt // com.letta.mobile.data.node.control/TakeoverPrompt.copy|copy(kotlin.String;kotlin.String;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.control/TakeoverPrompt.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.control/TakeoverPrompt.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.node.control/TakeoverPrompt.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.node.control/UncertainToolCall { // com.letta.mobile.data.node.control/UncertainToolCall|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String) // com.letta.mobile.data.node.control/UncertainToolCall.<init>|<init>(kotlin.String;kotlin.String;kotlin.String){}[0]
+
+    final val conversationId // com.letta.mobile.data.node.control/UncertainToolCall.conversationId|{}conversationId[0]
+        final fun <get-conversationId>(): kotlin/String // com.letta.mobile.data.node.control/UncertainToolCall.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
+    final val idempotencyKey // com.letta.mobile.data.node.control/UncertainToolCall.idempotencyKey|{}idempotencyKey[0]
+        final fun <get-idempotencyKey>(): kotlin/String // com.letta.mobile.data.node.control/UncertainToolCall.idempotencyKey.<get-idempotencyKey>|<get-idempotencyKey>(){}[0]
+    final val toolCallId // com.letta.mobile.data.node.control/UncertainToolCall.toolCallId|{}toolCallId[0]
+        final fun <get-toolCallId>(): kotlin/String // com.letta.mobile.data.node.control/UncertainToolCall.toolCallId.<get-toolCallId>|<get-toolCallId>(){}[0]
+
+    final fun component1(): kotlin/String // com.letta.mobile.data.node.control/UncertainToolCall.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.node.control/UncertainToolCall.component2|component2(){}[0]
+    final fun component3(): kotlin/String // com.letta.mobile.data.node.control/UncertainToolCall.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ...): com.letta.mobile.data.node.control/UncertainToolCall // com.letta.mobile.data.node.control/UncertainToolCall.copy|copy(kotlin.String;kotlin.String;kotlin.String){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.control/UncertainToolCall.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.control/UncertainToolCall.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.node.control/UncertainToolCall.toString|toString(){}[0]
+}
+
 final class com.letta.mobile.data.node.diagnostics/CoreDiagnostics { // com.letta.mobile.data.node.diagnostics/CoreDiagnostics|null[0]
     constructor <init>(kotlin/String, kotlin/String, kotlin.collections/List<com.letta.mobile.data.node.diagnostics/CoreMemberDiagnostics>) // com.letta.mobile.data.node.diagnostics/CoreDiagnostics.<init>|<init>(kotlin.String;kotlin.String;kotlin.collections.List<com.letta.mobile.data.node.diagnostics.CoreMemberDiagnostics>){}[0]
 
@@ -89528,6 +89587,14 @@ final object com.letta.mobile.data.node.carrier/NodeCarrierWire { // com.letta.m
         final fun <get-TOKEN>(): kotlin/String // com.letta.mobile.data.node.carrier/NodeCarrierWire.TOKEN.<get-TOKEN>|<get-TOKEN>(){}[0]
     final const val TYPE // com.letta.mobile.data.node.carrier/NodeCarrierWire.TYPE|{}TYPE[0]
         final fun <get-TYPE>(): kotlin/String // com.letta.mobile.data.node.carrier/NodeCarrierWire.TYPE.<get-TYPE>|<get-TYPE>(){}[0]
+}
+
+final object com.letta.mobile.data.node.control/TakeoverText { // com.letta.mobile.data.node.control/TakeoverText|null[0]
+    final fun confirm(kotlin/String, kotlin.collections/List<com.letta.mobile.data.node.control/UncertainToolCall>): com.letta.mobile.data.node.control/TakeoverPrompt // com.letta.mobile.data.node.control/TakeoverText.confirm|confirm(kotlin.String;kotlin.collections.List<com.letta.mobile.data.node.control.UncertainToolCall>){}[0]
+    final fun refusal(kotlin/String): kotlin/String // com.letta.mobile.data.node.control/TakeoverText.refusal|refusal(kotlin.String){}[0]
+    final fun setting(com.letta.mobile.data.node.control/FailoverChoice): kotlin/String // com.letta.mobile.data.node.control/TakeoverText.setting|setting(com.letta.mobile.data.node.control.FailoverChoice){}[0]
+    final fun uncertainList(kotlin.collections/List<com.letta.mobile.data.node.control/UncertainToolCall>): kotlin.collections/List<kotlin/String> // com.letta.mobile.data.node.control/TakeoverText.uncertainList|uncertainList(kotlin.collections.List<com.letta.mobile.data.node.control.UncertainToolCall>){}[0]
+    final fun window(kotlin/Long): kotlin/String // com.letta.mobile.data.node.control/TakeoverText.window|window(kotlin.Long){}[0]
 }
 
 final object com.letta.mobile.data.node.info/NodeCompatibilityRule { // com.letta.mobile.data.node.info/NodeCompatibilityRule|null[0]

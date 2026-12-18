@@ -23,6 +23,9 @@ use core_store::BindingKey;
 #[path = "bridge_presence_tests.rs"]
 mod presence;
 
+#[path = "bridge_takeover_tests.rs"]
+mod takeover;
+
 struct IdleHost;
 
 #[async_trait]
