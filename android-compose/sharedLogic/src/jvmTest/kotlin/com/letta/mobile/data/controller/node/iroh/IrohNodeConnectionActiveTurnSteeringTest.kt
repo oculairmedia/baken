@@ -6,6 +6,9 @@ import com.letta.mobile.data.controller.node.FakeAppServerController
 import com.letta.mobile.data.model.MessageId
 import com.letta.mobile.data.runtime.delivery.ActiveTurnInputSubmission
 import com.letta.mobile.data.runtime.delivery.InputAcceptance
+import com.letta.mobile.data.runtime.toAcknowledgement
+import com.letta.mobile.data.runtime.toInputAcceptance
+import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerInputMessage
 import com.letta.mobile.data.transport.appserver.AppServerInputPayload
@@ -20,10 +23,12 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class IrohNodeConnectionActiveTurnSteeringTest {
@@ -140,6 +145,36 @@ class IrohNodeConnectionActiveTurnSteeringTest {
         val retry = wire.outbound.map { AppServerProtocol.json.parseToJsonElement(it).jsonObject }
             .single { it["request_id"] == JsonPrimitive("req-retry") }
         assertEquals(JsonPrimitive(true), retry["accepted"])
+        controller.release.complete(Unit)
+        wire.inbound.close()
+    }
+
+    @Test
+    fun aSteeredInputRefusedByANamedHolderIsAcknowledgedLikeTheRelayPath() = runTest {
+        val holder = "b".repeat(64)
+        val refusal = """
+            {"type":"input_accepted","request_id":"upstream","runtime":{"agent_id":"agent-steer","conversation_id":"conv-steer"},
+             "accepted":false,"error":"not_holder: agent lives on $holder",
+             "placement":{"agent_id":"agent-steer","holder_node_id":"$holder","epoch":{"n":2,"claimant":"$holder"},"state":"active"}}
+        """.trimIndent()
+        val ack = assertIs<AppServerInboundFrame.InputAccepted>(AppServerProtocol.decodeFrame(refusal).frame)
+        val failure = assertIs<InputAcceptance.HeldElsewhere>(ack.toInputAcceptance(ack.placementRefusal))
+        val controller = RecordingSteeringController(steeringResult = ActiveTurnInputSubmission.Rejected(failure))
+        val wire = serveConnection(peer, controller, testTurnHost())
+        wire.inbound.send(input(runtime, "req-owner", "cm-owner", "Start"))
+        advanceTimeBy(100)
+        runCurrent()
+
+        wire.inbound.send(input(runtime, "req-steer", "cm-steer", "Continue"))
+        advanceTimeBy(100)
+        runCurrent()
+
+        val relayed = Json.parseToJsonElement(inputAcceptedFrame("req-steer", runtime, failure.toAcknowledgement())).jsonObject
+        val steered = wire.outbound.map { AppServerProtocol.json.parseToJsonElement(it).jsonObject }
+            .single { it["request_id"] == JsonPrimitive("req-steer") }
+        assertEquals(relayed, steered)
+        assertEquals(JsonPrimitive("not_holder: agent lives on $holder"), steered["error"])
+        assertTrue("placement" in steered)
         controller.release.complete(Unit)
         wire.inbound.close()
     }

@@ -54,6 +54,7 @@ internal val InputAcceptance.Failure.releaseReason: String
         is InputAcceptance.SendFailed -> TurnReleaseReason.INPUT_SEND_FAILED
         InputAcceptance.Unconfirmed -> TurnReleaseReason.INPUT_UNCONFIRMED
         is InputAcceptance.Rejected,
+        is InputAcceptance.HeldElsewhere,
         is InputAcceptance.ConnectionLost,
         is InputAcceptance.NotEnqueued,
         -> TurnReleaseReason.INPUT_REJECTED
@@ -119,11 +120,17 @@ private suspend fun AppServerClient.awaitAckWithin(
 internal fun AppServerInboundFrame.InputAccepted.toInputAcceptance(
     placement: InputPlacementRefusal? = null,
 ): InputAcceptance = when {
-    !accepted -> InputAcceptance.Rejected(error?.takeIf { it.isNotBlank() } ?: INPUT_REJECTED_FALLBACK_ERROR, placement)
+    !accepted -> refusal(error?.takeIf { it.isNotBlank() } ?: INPUT_REJECTED_FALLBACK_ERROR, placement)
     queued -> InputAcceptance.Queued
     // "started", or an absent/unknown disposition on an accepted input: treat as
     // running so the watchdog keeps guarding it.
     else -> InputAcceptance.Started
+}
+
+/** A refusal that names a stable holder on another core is typed; every other one stays a plain rejection. */
+private fun refusal(error: String, placement: InputPlacementRefusal?): InputAcceptance.Failure {
+    val holder = placement?.heldBy ?: return InputAcceptance.Rejected(error, placement)
+    return InputAcceptance.HeldElsewhere(error, holder, placement)
 }
 
 /**

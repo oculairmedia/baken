@@ -9,8 +9,20 @@ import kotlinx.serialization.json.longOrNull
 /**
  * Only a negative host acknowledgement can authorize a delayed send. Keep just the contract fields for
  * a downstream relay. A core holder ID identifies a writer, with no binding to a shell connection.
+ * [heldBy] is set only for a stable `active` placement on another core (N-4.6a "send to the holder").
  */
-internal class InputPlacementRefusal(val fields: JsonObject, val retryAfterMs: Long?)
+internal class InputPlacementRefusal(
+    val fields: JsonObject,
+    val retryAfterMs: Long?,
+    val heldBy: ForeignHolder? = null,
+)
+
+/**
+ * The core that holds the agent and the epoch it holds it in, as a P-63 refusal names them. Both are
+ * core keys: never a shell address to dial. Only a session the caller already authenticated, confirmed
+ * against this exact holder and epoch, may receive the input again.
+ */
+internal data class ForeignHolder(val node: String, val epoch: Long, val claimant: String)
 
 /** Decode the original node-protocol-v1 N-4.6a envelope before unknown keys or malformed scalar types are lost. */
 internal fun JsonObject.inputPlacementRefusal(): InputPlacementRefusal? {
@@ -43,7 +55,16 @@ private fun JsonObject.placement(agent: String, error: String?): InputPlacementR
     if (!validHolder(holder) || !validDelay(moving)) return null
     val keys = setOf("agent_id", "holder_node_id", "state", "retry_after_ms")
     val placement = JsonObject(filterKeys { it in keys } + ("epoch" to epoch))
-    return InputPlacementRefusal(buildJsonObject { put("placement", placement) }, RETRY_AFTER_MS.takeIf { moving })
+    val fields = buildJsonObject { put("placement", placement) }
+    val heldBy = holder?.takeUnless { moving }?.let { epoch.heldBy(it) }
+    return InputPlacementRefusal(fields, RETRY_AFTER_MS.takeIf { moving }, heldBy)
+}
+
+/** [validHolder] admits a holder only for `active` or `moving`, and [validEpoch] already checked both fields. */
+private fun JsonObject.heldBy(node: String): ForeignHolder? {
+    val n = (this["n"] as? JsonPrimitive)?.longOrNull ?: return null
+    val claimant = text("claimant") ?: return null
+    return ForeignHolder(node, n, claimant)
 }
 
 private fun JsonObject.validHolder(holder: String?): Boolean = when (text("state")) {

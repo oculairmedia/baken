@@ -7,6 +7,8 @@ import com.letta.mobile.data.node.core.CoreNodeAgentControl
 import com.letta.mobile.data.node.core.CoreNodeId
 import com.letta.mobile.data.node.core.CorePlacementGate
 import com.letta.mobile.data.node.placement.refusals
+import com.letta.mobile.data.runtime.delivery.ForeignHolder
+import com.letta.mobile.data.runtime.delivery.InputAcceptance
 import com.letta.mobile.data.runtime.toAcknowledgement
 import com.letta.mobile.data.runtime.toInputAcceptance
 import com.letta.mobile.data.transport.appserver.AppServerCommand
@@ -103,6 +105,22 @@ class IrohNodeConnectionPlacementGateTest {
             val relayed = inputAcceptedFrame("relay-id", runtime, ack.toInputAcceptance(ack.placementRefusal).toAcknowledgement())
             val expected = JsonObject(answer + ("request_id" to JsonPrimitive("relay-id")))
             assertEquals(expected, Json.parseToJsonElement(relayed).jsonObject, name)
+        }
+    }
+
+    /** The client side of the same fixture: only a stable holder on another core is typed as held elsewhere. */
+    @Test
+    fun onlyTheHeldElsewhereCaseNamesAHolderToTheClient() {
+        for ((name, case) in cases) {
+            val answer = case.getValue("answer") as? JsonObject ?: continue
+            val ack = assertIs<AppServerInboundFrame.InputAccepted>(AppServerProtocol.decodeFrame(answer.toString()).frame)
+            val acceptance = ack.toInputAcceptance(ack.placementRefusal)
+            if (name == "held_elsewhere") {
+                val held = assertIs<InputAcceptance.HeldElsewhere>(acceptance, name)
+                assertEquals(ForeignHolder("b".repeat(64), epoch = 2, claimant = "b".repeat(64)), held.holder)
+            } else {
+                assertTrue(acceptance !is InputAcceptance.HeldElsewhere, name)
+            }
         }
     }
 

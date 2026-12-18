@@ -29,6 +29,17 @@ internal sealed interface InputAcceptance {
     }
 
     /**
+     * `accepted=false` with a stable placement on another core (node-protocol-v1 N-4.6a, placement-v1 P-63):
+     * the input never ran here and belongs to [holder]. This engine routes nowhere; the session layer that
+     * owns several authenticated hosts decides whether one of them is that holder. The turn's text stays the
+     * enqueue failure a person already reads, and [placement] keeps the contract fields a relay forwards.
+     */
+    data class HeldElsewhere(val error: String, val holder: ForeignHolder, val placement: InputPlacementRefusal) : Failure {
+        override val failureReason: String get() = "$INPUT_NOT_ENQUEUED_MARKER$error"
+        override val kind: String get() = "held_elsewhere"
+    }
+
+    /**
      * The transport lost the connection generation before the ack arrived. The
      * input may or may not have reached the server, but no frame for it can reach
      * this lease any more.

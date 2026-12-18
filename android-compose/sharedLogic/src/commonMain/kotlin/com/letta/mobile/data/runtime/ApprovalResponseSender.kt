@@ -111,6 +111,7 @@ internal class ApprovalResponseSender(
         return when (val acceptance = client.sendInputAwaitingAcceptance(command, requestIdFactory())) {
             InputAcceptance.Started, InputAcceptance.Queued -> ApprovalSubmitResult.Accepted
             is InputAcceptance.Rejected -> ApprovalSubmitResult.Rejected(acceptance.error)
+            is InputAcceptance.HeldElsewhere -> ApprovalSubmitResult.Rejected(acceptance.error)
             is InputAcceptance.ConnectionLost -> ApprovalSubmitResult.Unacknowledged("connection_lost")
             // Only the turn engine's own send path produces this; listed so the when stays exhaustive.
             is InputAcceptance.SendFailed -> ApprovalSubmitResult.Unacknowledged(acceptance.kind)

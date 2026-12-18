@@ -228,7 +228,11 @@ that their fields pass through unchanged.
   and nothing is sent to the runtime. A resend of a turn already running on this node is acknowledged as before whatever
   the gate says: that turn is the one a move's quiesce waits for. An input without `request_id` that the gate refuses
   gets no answer. No client keeps a lock of its own: the node's answer is the only gate. Frames:
-  `input-placement-refusal-v1.json`.
+  `input-placement-refusal-v1.json`. Client side: a correlated refusal (same `request_id` and `runtime`) with
+  `state` `active` and a non-null holder (fixture case `held_elsewhere`) ends the turn as a typed held-elsewhere failure
+  carrying `holder_node_id` and `epoch`; no other case does. `holder_node_id` is a core key, never a shell address: the
+  turn engine dials nothing and sends nothing again. Only a session layer that already holds an authenticated session
+  whose core is that holder in that epoch may resend the same prompt (same `client_message_id`) there.
 - **N-4.6b Running turn on viewer attach.** When an authenticated viewer joins a conversation with a bound
   running turn, the host replays `update_loop_status` with the exact `runtime.agent_id` and
   `runtime.conversation_id`. Its `loop_status` contains `status:"PROCESSING_API_RESPONSE"`, `active_run_ids:[R]` and,

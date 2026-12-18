@@ -1,5 +1,6 @@
 package com.letta.mobile.data.runtime
 
+import com.letta.mobile.data.runtime.delivery.ForeignHolder
 import com.letta.mobile.data.runtime.delivery.InputAcceptance
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
@@ -24,6 +25,9 @@ data class TurnInputAcknowledgement(
 ) {
     /** Structured placement fields for a relay to return under its own request ID and scope. */
     internal var placementFields: JsonObject? = null
+
+    /** The stable holder on another core a refusal named; null for every other outcome. Never a dial address. */
+    internal var heldElsewhere: ForeignHolder? = null
 
     companion object {
         const val STARTED = "started"
@@ -100,6 +104,10 @@ internal fun InputAcceptance.toAcknowledgement(): TurnInputAcknowledgement = whe
     InputAcceptance.Started -> TurnInputAcknowledgement.Started
     InputAcceptance.Queued -> TurnInputAcknowledgement.Queued
     is InputAcceptance.Rejected -> TurnInputAcknowledgement.rejected(error).also { it.placementFields = placement?.fields }
+    is InputAcceptance.HeldElsewhere -> TurnInputAcknowledgement.rejected(error).also {
+        it.placementFields = placement.fields
+        it.heldElsewhere = holder
+    }
     is InputAcceptance.Failure -> TurnInputAcknowledgement.rejected(failureReason)
     // The input was sent; only the upstream ack is missing, and the turn runs as it did pre-ack.
     is InputAcceptance.Unacknowledged -> TurnInputAcknowledgement.Started
