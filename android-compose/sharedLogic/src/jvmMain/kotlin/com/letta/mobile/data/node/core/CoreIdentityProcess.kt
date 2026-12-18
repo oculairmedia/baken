@@ -69,8 +69,14 @@ class CoreIdentityProcess internal constructor(
         if (networked) gate.runningNode = { node.value }
     }
 
+    /** The cron fence is announced before the App Server can fire an occurrence (runtime-host-v1 RH-3b.1). */
+    private val cronFence: AutoCloseable?
+
     init {
         runtime.bindPlacement(placementGate)
+        cronFence = runCatching { runtime.serveCronFence(processScope, ProcessHandle.current().pid()) }
+            .onFailure { System.err.println("[$TAG] cron fence unavailable (${it.javaClass.simpleName})") }
+            .getOrNull()
     }
 
     /** Resolves the read-only diagnostics port only while the native handle is bound. */
@@ -80,7 +86,10 @@ class CoreIdentityProcess internal constructor(
     fun start() = activation.start()
 
     /** Withdraws the binding and finishes native shutdown before process exit. */
-    suspend fun shutdown() = activation.shutdown()
+    suspend fun shutdown() {
+        cronFence?.close()
+        activation.shutdown()
+    }
 
     private companion object {
         const val TAG = "BakenCoreIdentity"

@@ -13,6 +13,9 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Turn-level control of the running letta-code App Server, which the core asks for around moves
@@ -58,6 +61,7 @@ class LocalAppServerRuntimeHost(
     private val runtimeInfo: () -> RuntimeInfo,
     private val launchBackendDir: () -> File,
     private val turns: RuntimeTurnControl = RuntimeTurnControl.Untracked,
+    private val cron: CronPlacementFence? = null,
 ) : RuntimeHost {
     private val leases = ConcurrentHashMap<String, LocalAppServerLease>()
 
@@ -71,11 +75,24 @@ class LocalAppServerRuntimeHost(
     }
 
     override suspend fun stop(agent: String) {
+        cron?.reopen(AgentId(agent))
         leases.remove(agent)?.close()
     }
 
+    /**
+     * RH-5 and RH-3b.4: closes the cron fence for [agent] first, so the scheduler queues and starts no occurrence
+     * from here on, then waits for the occurrences already in flight to settle and for the agent's turns.
+     */
     override suspend fun quiesce(agent: String, timeoutMs: ULong): QuiesceOutcome = hostCall {
-        val idle = turns.quiesce(AgentId(agent), timeoutMs.toLong().coerceAtLeast(0).milliseconds)
+        val id = AgentId(agent)
+        val timeout = timeoutMs.toLong().coerceAtLeast(0).milliseconds
+        val started = TimeSource.Monotonic.markNow()
+        cron?.close(id)
+        val settled = cron == null || cron.inFlight(id).isEmpty() || withTimeoutOrNull(timeout) {
+            while (cron.inFlight(id).isNotEmpty()) delay(CRON_POLL)
+            true
+        } == true
+        val idle = settled && turns.quiesce(id, (timeout - started.elapsedNow()).coerceAtLeast(Duration.ZERO))
         if (idle) QuiesceOutcome.IDLE else QuiesceOutcome.BUSY
     }
 
@@ -103,4 +120,5 @@ class LocalAppServerRuntimeHost(
 }
 
 private const val BACKEND_DIR_ENV = "LETTA_LOCAL_BACKEND_DIR"
+private val CRON_POLL = 50.milliseconds
 private const val BACKEND_DIR_MISMATCH = "backend_dir_mismatch"
