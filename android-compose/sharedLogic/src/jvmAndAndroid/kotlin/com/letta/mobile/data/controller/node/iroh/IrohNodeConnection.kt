@@ -1190,7 +1190,8 @@ class IrohNodeConnection internal constructor(
             is ActiveTurnInputSubmission.Accepted -> result.disposition.toAcknowledgement()
             is ActiveTurnInputSubmission.Unacknowledged -> null
             is ActiveTurnInputSubmission.NotActive -> TurnInputAcknowledgement.rejected(result.reason)
-            is ActiveTurnInputSubmission.Rejected -> TurnInputAcknowledgement.rejected(result.failure.failureReason)
+            // The relay mapping: a placed refusal keeps its raw error and placement fields; other failures keep their text.
+            is ActiveTurnInputSubmission.Rejected -> result.failure.toAcknowledgement()
         }
         if (ack != null) input.requestId?.let { writeControl(inputAcceptedFrame(it, input.runtime, ack)) }
         Telemetry.event(
