@@ -111,3 +111,82 @@ def test_the_rule_forbids_answering_a_delegated_question_yourself():
     ([01:07]); the agent's answer came at [01:21] (letta-mobile-rw9lv)."""
     from amphion_plugin.context import DELEGATION_RULE
     assert "do not answer that question yourself, not even with a guess" in DELEGATION_RULE
+
+
+def test_only_a_request_to_hear_it_again_counts_not_any_again():
+    """CodeRabbit on #3126: "Will it snow again tomorrow?" is a new question, not a request to repeat."""
+    from amphion_plugin.session import ASKS_AGAIN
+    for asks in ("can you say that again", "say it again please", "repeat that", "sorry, I didn't catch that", "pardon?",
+                 "what did you just say", "one more time"):
+        assert ASKS_AGAIN.search(asks), asks
+    for new in ("Will it snow again tomorrow?", "is it raining again", "again, what about Vancouver"):
+        assert not ASKS_AGAIN.search(new), new
+
+
+async def heard_it_again(h, fake, model, answer):
+    """The user asks to hear ``answer`` again, the model says it (let through), then says it once more (cut)."""
+    await fake.caption("can you say that again")
+    await fake.caption_final("can you say that again")
+    await h.expect("user.transcript.final")
+    allowed = await model.say(answer)
+    extra = await model.say(answer)
+    return allowed, extra
+
+
+async def test_the_exemption_covers_only_the_reply_that_answers_the_request(call, fake):
+    answer = "It is minus three and clear."
+    h = await open_call(call, fake)
+    model = Speaker(h, fake)
+    await model.say(answer)
+    allowed, extra = await heard_it_again(h, fake, model, answer)
+    assert audio_of(h, allowed) and unheard(h, extra)
+
+
+async def test_a_typed_request_to_hear_it_again_lets_the_repeat_through(call, fake):
+    answer = "It is minus three and clear."
+    h = await open_call(call, fake, extensions=["input_control"])
+    model = Speaker(h, fake)
+    await model.say(answer)
+    await h.send({"type": "input.text", "role": "user", "text": "say that again"})
+    await wait_until(lambda: any(i.get("text") == "say that again" for i in fake.inputs), what="typed line forwarded")
+    again = await model.say(answer)
+    assert audio_of(h, again) and h.of("reply.done")[1]["status"] == "completed"
+
+
+async def test_a_cut_repeat_shows_no_text_at_all(call, fake):
+    """CodeRabbit on #3126: while a streaming reply may be a repeat its text is withheld with its audio, so a cut one leaves no
+    partial text for the host to keep."""
+    sentence = "There is no snow on the ground now, and a dusting is possible this weekend."
+    h = await open_call(call, fake)
+    model = Speaker(h, fake)
+    await model.say(sentence)
+    await fake.push({"type": "reply.started", "frame": 20})
+    for delta in ("There is no snow ", "on the ground now, ", "and a dusting is possible this weekend."):
+        await fake.push({"type": "reply.text", "frame": 21, "delta": delta})
+    await wait_until(lambda: len(h.of("reply.done")) == 2, what="the repeat cut")
+    assert text_of(h, h.of("reply.started")[1]) == []
+
+
+async def test_a_reply_that_diverges_sends_its_withheld_text_once(call, fake):
+    h = await open_call(call, fake)
+    model = Speaker(h, fake)
+    await model.say("There is no snow on the ground now.")
+    await fake.push({"type": "reply.started", "frame": 20})
+    for delta in ("There is no ", "rain either."):
+        await fake.push({"type": "reply.text", "frame": 21, "delta": delta})
+    await fake.push({"type": "reply.done", "frame": 22, "reason": "eos", "text": "There is no rain either."})
+    await wait_until(lambda: len(h.of("reply.done")) == 2, what="second reply done")
+    texts = text_of(h, h.of("reply.started")[1])
+    assert "".join(t["delta"] for t in texts) == "There is no rain either."
+    assert h.of("reply.done")[1]["status"] == "completed"
+
+
+async def test_a_backchannel_while_the_user_is_still_speaking_is_never_cut(call, fake):
+    """CodeRabbit on #3126: a duplex reply that starts before speech_end ("Okay." over the user) is not a repeat to cut."""
+    h = await open_call(call, fake)
+    model = Speaker(h, fake)
+    await model.say("Okay.")
+    await fake.caption("so the thing is")
+    await h.expect("user.speech_started")
+    over = await model.say("Okay.")
+    assert audio_of(h, over) and h.of("reply.done")[1]["status"] == "completed"

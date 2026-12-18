@@ -78,7 +78,9 @@ def answer_unvoiced(answer: str) -> str:
 REPEAT_WINDOW = 4
 MAX_HELD_PATCHES = 10
 #: A user line that asks for the last reply again: the guard stands aside for the reply that answers it.
-ASKS_AGAIN = re.compile(r"\b(again|repeat|come again|say that|say it|pardon|what did you say|didn'?t (hear|catch))\b", re.I)
+ASKS_AGAIN = re.compile(
+    r"\b(say (that|it|this) (again|once more)|repeat (that|it|this|yourself|the answer)|can you repeat|come again|pardon|"
+    r"what did you (just )?say|(didn'?t|did not) (hear|catch)|one more time)\b", re.I)
 
 
 def normalize_reply(text: str) -> str:
@@ -138,8 +140,11 @@ class Reply:
         self.late_dropped = 0     # model patches that arrived after this reply was cut: counted, never forwarded
         self.answer_gen: int | None = None   # Session.answer_gen when it started with an answer owed: only that answer can it voice
         self.cut_by: str | None = None   # signal that ended it: yield | vad | partial | host_cancel | host_truncate | repeat | model
-        self.hold = False                # its text so far begins like a recent reply: audio waits in ``held`` until that is settled
+        self.hold = False                # its text so far begins like a recent reply: audio and text wait until that is settled
         self.held: list[bytes] = []
+        self.held_text = ""              # reply.text deltas withheld with the audio: sent once if it diverges, dropped if cut
+        self.guarded = True              # the repeat guard applies: decided when it starts (not while the user is still speaking,
+                                         # and not for the one reply that answers a request to hear it again)
 
 
 class Session:
@@ -855,6 +860,7 @@ class Session:
         if f['role'] == 'user':
             self._reset_result_scope()
             self._cancel_goodbye()
+            self.asked_again = ASKS_AGAIN.search(text) is not None
         await self.upstream.send(json.dumps({"type": "input.text", "role": f["role"], "text": text}))
 
     async def _on_host_result(self, f: dict) -> None:
@@ -1018,9 +1024,16 @@ class Session:
         if r is None or not isinstance(f.get("delta"), str):
             return
         r.text += f["delta"]
+        r.held_text += f["delta"]
         await self._check_repeat(r)
-        if not r.closed:
-            await self.emit({"type": "reply.text", "response_id": r.response_id, "item_id": r.item_id, "delta": f["delta"]})
+        if not r.closed and not r.hold:
+            await self._flush_text(r)
+
+    async def _flush_text(self, r: Reply) -> None:
+        """Text withheld while the reply might be a repeat goes out once, as one delta."""
+        delta, r.held_text = r.held_text, ""
+        if delta:
+            await self.emit({"type": "reply.text", "response_id": r.response_id, "item_id": r.item_id, "delta": delta})
 
     async def _on_reply_done(self, f: dict) -> None:
         r = self._open_reply()
@@ -1044,6 +1057,8 @@ class Session:
             self.last_ended_user = None
         r = self.reply = Reply(self.reply_n, item)
         r.answer_gen = self.answer_gen if self.unvoiced is not None else None
+        r.guarded = self.current_user is None and not self.asked_again   # a duplex backchannel over the user is never guarded
+        self.asked_again = False                    # the exemption is for the one reply that answers the request
         r.encoder = Pcm48ToOggOpus(self.out_rate)
         self.item_samples[r.item_id] = 0
         self.played_samples[r.item_id] = 0
@@ -1096,12 +1111,13 @@ class Session:
         plugin before the audio that says it, which is what makes the wait possible. A user line that asked for the reply again
         lets it through. Returns True when it cut ``r``."""
         words = normalize_reply(r.text)
-        if not words or r.closed or self.asked_again:
+        if not words or r.closed or not r.guarded:
             return False
         if words in self.recent_replies:
             log.info("repeated reply suppressed")
             await self._cut(r, "repeat", "cancelled")
             r.held.clear()
+            r.held_text = ""
             return True
         if any(old.startswith(words) for old in self.recent_replies):
             r.hold = True
@@ -1122,6 +1138,8 @@ class Session:
 
     async def _release_held(self, r: Reply) -> None:
         r.hold = False
+        if not r.closed:
+            await self._flush_text(r)
         held, r.held = r.held, []
         for pcm in held:
             if r.closed or r.muted:
