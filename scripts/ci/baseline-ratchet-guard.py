@@ -28,6 +28,8 @@ from pathlib import Path
 from typing import Callable
 from xml.etree import ElementTree
 
+from package_rename_base import base_text
+
 DEFAULT_CONFIG = "scripts/ci/ratchet-baselines.txt"
 DETEKT_KIND = "detekt"
 DETEKT_BASELINE_GLOB = "android-compose/**/detekt-baseline.xml"
@@ -139,7 +141,8 @@ def git_show(root: Path, sha: str, path: str) -> str | None:
         raise ValueError(f"not a commit sha: '{sha}'")
     spec = f"{sha}:{safe_path(path)}"
     result = subprocess.run(["git", "-C", str(root), "show", "--end-of-options", spec], capture_output=True, text=True, encoding="utf-8")
-    return result.stdout if result.returncode == 0 else None
+    # Compare in renamed form: the package rename alone moves no baseline line (letta-mobile-j7trt).
+    return base_text(result.stdout) if result.returncode == 0 else None
 
 
 def dropped_ratchets(config_name: str, base_config: dict[str, str], config: dict[str, str]) -> list[str]:

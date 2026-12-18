@@ -12,6 +12,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from package_rename_base import base_text  # noqa: E402
+
 MONITORED_MODULES = (":core:runtime", ":plugin-api", ":sharedLogic")
 BASELINE = "scripts/ci/api-doc-undocumented-baseline.txt"
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
@@ -118,7 +121,7 @@ def previous_baseline(root, baseline, diff_base):
     if not tree.stdout.strip():
         return None  # First introduction is explicit; subsequent versions may only shrink.
     prior = subprocess.run(["git", "show", f"{commit}:{relative}"], cwd=root, capture_output=True, text=True, encoding="utf-8", check=True)
-    return read_baseline(prior.stdout)
+    return read_baseline(base_text(prior.stdout))  # renamed form (letta-mobile-j7trt)
 
 
 def parse_arguments(argv):
