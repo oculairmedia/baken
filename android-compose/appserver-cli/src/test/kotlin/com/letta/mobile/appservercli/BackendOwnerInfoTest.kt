@@ -11,7 +11,7 @@ class BackendOwnerInfoTest {
             pid = 12345,
             startTimeMs = 1_700_000_000_000,
             backendDir = "/opt/backend/root",
-            unit = "meridian-appserver.service",
+            unit = "baken-appserver.service",
             acquiredAtIso = "2026-07-22T23:00:00Z",
         )
         assertEquals(info, BackendOwnerInfo.fromJson(info.toJson()))

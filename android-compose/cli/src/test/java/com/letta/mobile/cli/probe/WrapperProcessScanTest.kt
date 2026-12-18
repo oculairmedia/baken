@@ -9,7 +9,7 @@ class WrapperProcessScanTest {
     @Test
     fun `parses systemctl show output`() {
         val info = WrapperProcessScan.parseShow(
-            "meridian-iroh-wrapper",
+            "baken-iroh-wrapper",
             """
             MainPID=8421
             ExecMainStartTimestamp=Fri 2026-07-31 09:12:44 UTC
@@ -18,7 +18,7 @@ class WrapperProcessScanTest {
         )
         assertEquals(8421, info?.pid)
         assertEquals("Fri 2026-07-31 09:12:44 UTC", info?.startTimestamp)
-        assertEquals("meridian-iroh-wrapper", info?.unit)
+        assertEquals("baken-iroh-wrapper", info?.unit)
     }
 
     @Test
@@ -44,7 +44,7 @@ class WrapperProcessScanTest {
 
     @Test
     fun `default unit is the production wrapper`() {
-        assertEquals("meridian-iroh-wrapper", WrapperProcessScan.DEFAULT_UNIT)
+        assertEquals("baken-iroh-wrapper", WrapperProcessScan.DEFAULT_UNIT)
     }
 
     /**

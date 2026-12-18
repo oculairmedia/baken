@@ -59,42 +59,47 @@ swap activity and separate evidence of V8 heap/GC pressure, as described below.
 
 | File | Purpose |
 |---|---|
-| `meridian-stall-watchdog.service` | Samples App Server WS round-trip latency; captures evidence on a stall |
+| `baken-stall-watchdog.service` | Samples App Server WS round-trip latency; captures evidence on a stall |
 | `stall-watchdog.sh` | The sampling loop |
 | `appserver-probe.cjs` | Dependency-free RFC6455 probe (raw `net`/`crypto`) |
 | `appserver-probe.test.cjs` | Local RFC6455 fixture tests for upgrade validation, framing, and correlation |
-| `meridian-builds.slice` | Resource domain for agent-spawned builds |
+| `baken-builds.slice` | Resource domain for agent-spawned builds |
 | `adopt-builds.sh` | Migrates build daemons out of the App Server cgroup |
-| `meridian-build-adopter.{service,timer}` | Runs the adopter every 60s |
-| `meridian-appserver.memory-protection.conf` | `MemoryLow=3G` drop-in |
-| `meridian-iroh-wrapper.memory-protection.conf` | `MemoryLow=1500M` drop-in |
+| `baken-build-adopter.{service,timer}` | Runs the adopter every 60s |
+| `baken-appserver.memory-protection.conf` | `MemoryLow=3G` drop-in |
+| `baken-iroh-wrapper.memory-protection.conf` | `MemoryLow=1500M` drop-in |
 
 Run the probe regression tests with
 `node --test scripts/deploy/appserver-probe.test.cjs`.
 
 ## Install
 
+A host still running the pre-rebrand `meridian-*` units is renamed first with
+`scripts/deploy/cutover-to-baken.sh` (dry run by default; `--apply` detached through
+`systemd-run`, automatic rollback, `--rollback <journal>` to undo; tested by
+`cutover-to-baken.test.sh`). `install-baken.sh` refuses to run until then.
+
 ```bash
 # 1. Scripts
-install -m 0755 -D scripts/deploy/adopt-builds.sh      /usr/local/lib/meridian/adopt-builds.sh
-install -m 0755 -D scripts/deploy/stall-watchdog.sh    /usr/local/lib/meridian/stall-watchdog.sh
-install -m 0755 -D scripts/deploy/appserver-probe.cjs  /usr/local/lib/meridian/appserver-probe.cjs
+install -m 0755 -D scripts/deploy/adopt-builds.sh      /usr/local/lib/baken/adopt-builds.sh
+install -m 0755 -D scripts/deploy/stall-watchdog.sh    /usr/local/lib/baken/stall-watchdog.sh
+install -m 0755 -D scripts/deploy/appserver-probe.cjs  /usr/local/lib/baken/appserver-probe.cjs
 
 # 2. Units
-install -m 0644 scripts/deploy/meridian-builds.slice           /etc/systemd/system/
-install -m 0644 scripts/deploy/meridian-build-adopter.service  /etc/systemd/system/
-install -m 0644 scripts/deploy/meridian-build-adopter.timer    /etc/systemd/system/
-install -m 0644 scripts/deploy/meridian-stall-watchdog.service /etc/systemd/system/
+install -m 0644 scripts/deploy/baken-builds.slice           /etc/systemd/system/
+install -m 0644 scripts/deploy/baken-build-adopter.service  /etc/systemd/system/
+install -m 0644 scripts/deploy/baken-build-adopter.timer    /etc/systemd/system/
+install -m 0644 scripts/deploy/baken-stall-watchdog.service /etc/systemd/system/
 
 # 3. Memory protection drop-ins (note the .d/ directory names differ from the filenames)
-install -m 0644 -D scripts/deploy/meridian-appserver.memory-protection.conf \
-  /etc/systemd/system/meridian-appserver.service.d/memory-protection.conf
-install -m 0644 -D scripts/deploy/meridian-iroh-wrapper.memory-protection.conf \
-  /etc/systemd/system/meridian-iroh-wrapper.service.d/memory-protection.conf
+install -m 0644 -D scripts/deploy/baken-appserver.memory-protection.conf \
+  /etc/systemd/system/baken-appserver.service.d/memory-protection.conf
+install -m 0644 -D scripts/deploy/baken-iroh-wrapper.memory-protection.conf \
+  /etc/systemd/system/baken-iroh-wrapper.service.d/memory-protection.conf
 
 systemctl daemon-reload
-systemctl enable --now meridian-stall-watchdog.service
-systemctl enable --now meridian-build-adopter.timer
+systemctl enable --now baken-stall-watchdog.service
+systemctl enable --now baken-build-adopter.timer
 ```
 
 `MemoryLow` is a cgroup attribute, so `daemon-reload` applies it **live** — the
@@ -122,7 +127,7 @@ event's swap data does not imply that V8 was near its heap ceiling.
 Build isolation and `MemoryLow=3G` address host reclaim pressure by protecting a
 realistic App Server working set and moving build memory into its own cgroup.
 They do not increase the V8 heap or prevent full GC. The V8 mitigation needs a
-manual edit to `/etc/meridian/appserver.env` (there is no template for it in this
+manual edit to `/etc/baken/appserver.env` (there is no template for it in this
 repo because that file holds provider credentials):
 
 ```
@@ -149,28 +154,28 @@ but GC/heap telemetry is required to confirm V8 pressure.
 
 ### Build memory budget
 
-`meridian-builds.slice` uses `MemoryHigh=infinity` and `MemoryMax=24G`.
+`baken-builds.slice` uses `MemoryHigh=infinity` and `MemoryMax=24G`.
 The former removes the soft reclaim/throttling threshold; the latter retains
 a hard runaway limit. `CPUWeight=20` and `IOWeight=20` are unchanged so batch
 work still yields to production under contention. This is not an unlimited
 memory allocation or a recommendation to increase build concurrency.
 
 The live host may have persistent overrides in
-`/etc/systemd/system.control/meridian-builds.slice.d/` set with
+`/etc/systemd/system.control/baken-builds.slice.d/` set with
 `systemctl set-property`. Inspect effective properties as well as the source
 unit; do not remove overrides or restart active builds merely to reconcile
 the unit file. Apply or verify the approved budget without a restart:
 
 ```sh
-systemctl set-property meridian-builds.slice MemoryHigh=infinity MemoryMax=24G
-systemctl show meridian-builds.slice -p MemoryHigh -p MemoryMax -p CPUWeight -p IOWeight
-cat /sys/fs/cgroup/meridian.slice/meridian-builds.slice/memory.events
+systemctl set-property baken-builds.slice MemoryHigh=infinity MemoryMax=24G
+systemctl show baken-builds.slice -p MemoryHigh -p MemoryMax -p CPUWeight -p IOWeight
+cat /sys/fs/cgroup/baken.slice/baken-builds.slice/memory.events
 ```
 
 Rollback to the previous budget (can reintroduce reclaim pressure):
 
 ```sh
-systemctl set-property meridian-builds.slice MemoryHigh=8G MemoryMax=12G
+systemctl set-property baken-builds.slice MemoryHigh=8G MemoryMax=12G
 ```
 
 Measure a necessary real build, not a synthetic heavy benchmark: record its
@@ -183,16 +188,16 @@ Retained swap usage alone does not establish current reclaim pressure.
 Without a comparable pre-change gate/cache/concurrency sample, label the result
 a new baseline, not a measured speedup.
 
-- `/var/log/meridian-probe-latency.log` — correlated `app_server_info_response`
+- `/var/log/baken-probe-latency.log` — correlated `app_server_info_response`
   round-trip time series. **Healthy baseline is 5–9ms.** `reply=` is measured
   from the validated WebSocket upgrade, not process start. A `FAIL` with
   `connect=` set but `upgrade=-1` means the kernel accepted the socket but Node
   did not complete the upgrade within the probe deadline; host and process
   evidence is still required to explain why.
-- `/var/log/meridian-stalls/<ts>/` — thread dumps and host state. Two wrapper
+- `/var/log/baken-stalls/<ts>/` — thread dumps and host state. Two wrapper
   dumps 5s apart: **diff them**. Identical stacks = genuinely stuck; moved =
   merely busy. One dump cannot tell those apart, which is the whole question.
-- `/var/log/meridian-iroh-wrapper-gc.log` — GC and safepoint pauses.
+- `/var/log/baken-iroh-wrapper-gc.log` — GC and safepoint pauses.
 
 On the next occurrence, correlate the latency series with wrapper, host and GC evidence.
 A spike can implicate the App Server path or shared host pressure; it does not prove
@@ -215,14 +220,14 @@ but does not by itself establish a wrapper root cause.
   radius is every command every agent runs). cgroup v2 permits moving a running
   process by writing its PID to the target `cgroup.procs`, and memory charging
   follows it — verified: a 300MB allocation inside the adopted cgroup moved
-  `meridian-builds.slice` `memory.current` 0 → 300MB → 0, even though
+  `baken-builds.slice` `memory.current` 0 → 300MB → 0, even though
   `cgroup.subtree_control` is empty and the leaf has no controller files
   (charges fall to the nearest controller-enabled ancestor).
 - **The adopter uses a strict allowlist** and never touches the App Server's
   MainPID. Short-lived agent shell commands stay where they are; only the
   long-lived build JVMs move.
 - **Side benefit:** once adopted, builds survive an App Server restart.
-  `meridian-appserver` uses `KillMode=control-group`, so it otherwise reaps
+  `baken-appserver` uses `KillMode=control-group`, so it otherwise reaps
   in-flight builds sharing its cgroup.
 - **Not fixed here:** the upstream wall-clock pong timeout. These changes attack
   the trigger (memory pressure), not the escalation from "slow" to "session torn

@@ -158,7 +158,7 @@ The merged set is written to `agent-addresses.kv` (LF-only,
    {4}-[0-9a-f]{4}-[0-9a-f]{12}$` — with a documented PM source-form
    conversion at manifest load. Anything else raises `ValueError` before
    any write.
-5. **Do not touch `paired-peers.json`** (`/etc/meridian/paired-peers.json`).
+5. **Do not touch `paired-peers.json`** (`/etc/baken/paired-peers.json`).
    That's runtime session-paired state written by the wrapper as peers dial
    in. This seed writes a separate file.
 

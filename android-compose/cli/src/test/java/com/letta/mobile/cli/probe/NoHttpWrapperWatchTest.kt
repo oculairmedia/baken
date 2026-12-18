@@ -156,14 +156,14 @@ class NoHttpWrapperWatchTest {
 
     /**
      * Regression guard for the red-main bug: on a GitHub runner there is no
-     * `meridian-iroh-wrapper` unit, but the DEPLOYMENT gate must still treat an
+     * `baken-iroh-wrapper` unit, but the DEPLOYMENT gate must still treat an
      * unresolvable unit as fatal. Making this green again would reintroduce the
      * lgns8.21.9 false-green on the production host.
      */
     @Test
     fun `deployment mode with an unresolvable unit still fails hard`(@TempDir root: File) {
         val watch = NoHttpWrapperWatch(
-            unit = "meridian-iroh-wrapper",
+            unit = "baken-iroh-wrapper",
             port = 8291,
             procRoot = root.path,
             resolve = { null }, // systemd absent / unit not found
@@ -176,7 +176,7 @@ class NoHttpWrapperWatchTest {
 
         assertNull(evidence.pid)
         assertEquals(
-            listOf("no_http_wrapper_pid_unresolved:meridian-iroh-wrapper"),
+            listOf("no_http_wrapper_pid_unresolved:baken-iroh-wrapper"),
             evidence.violations(),
         )
     }
@@ -232,7 +232,7 @@ class NoHttpWrapperWatchTest {
     @Test
     fun `hermetic mode never resolves a systemd unit`(@TempDir root: File) {
         val watch = NoHttpWrapperWatch(
-            unit = "meridian-iroh-wrapper",
+            unit = "baken-iroh-wrapper",
             port = 8291,
             procRoot = root.path,
             resolve = { error("hermetic mode must never consult systemd") },
@@ -243,7 +243,7 @@ class NoHttpWrapperWatchTest {
         watch.sample()
 
         assertEquals(
-            listOf("no_http_wrapper_pid_unresolved:meridian-iroh-wrapper"),
+            listOf("no_http_wrapper_pid_unresolved:baken-iroh-wrapper"),
             watch.finish().violations(),
         )
     }

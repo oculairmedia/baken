@@ -10,8 +10,8 @@ plugins {
 // ---------------------------------------------------------------------------
 // letta-mobile-zsgad: the packaged Iroh wrapper distribution.
 // ---------------------------------------------------------------------------
-// The production `meridian-iroh-wrapper.service` used to launch the wrapper from
-// a captured `java -cp "$(cat /etc/meridian/iroh-wrapper-classpath.txt)"` string:
+// The production `baken-iroh-wrapper.service` used to launch the wrapper from
+// a captured `java -cp "$(cat /etc/baken/iroh-wrapper-classpath.txt)"` string:
 // 280 entries pointing into gitignored `build/intermediates/` directories of a
 // git worktree plus `~/.gradle` caches. Deleting that worktree (or bumping a
 // dependency version) silently broke the service on the next restart.
@@ -45,7 +45,7 @@ java {
 }
 
 // The deployment runbook requires the release artifact to carry the git commit
-// it was built from, so an operator can map /opt/meridian/iroh-wrapper/current
+// it was built from, so an operator can map /opt/baken/iroh-wrapper/current
 // back to a tree. Falls back to "dev" outside a git checkout (or on a shallow
 // export) rather than failing the build; `installDist` is unaffected either way
 // because it installs into build/install/<applicationName>.

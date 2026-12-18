@@ -46,5 +46,5 @@ test('--install registers the hook once and keeps the rest of settings.json', ()
 
   const settings = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.deepEqual(settings.permissions, { allow: ['Read'] });
-  assert.deepEqual(settings.hooks.PermissionRequest, [other, hookEntry('/usr/local/lib/meridian/meridian-permission-hook.cjs')]);
+  assert.deepEqual(settings.hooks.PermissionRequest, [other, hookEntry('/usr/local/lib/baken/meridian-permission-hook.cjs')]);
 });

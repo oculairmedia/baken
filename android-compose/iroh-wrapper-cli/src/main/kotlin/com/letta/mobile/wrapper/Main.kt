@@ -12,7 +12,7 @@ import com.letta.mobile.cli.commands.PairCommand
 /**
  * Root command of the packaged Iroh wrapper distribution (letta-mobile-zsgad).
  *
- * Deliberately narrow: this binary is what `meridian-iroh-wrapper.service` runs
+ * Deliberately narrow: this binary is what `baken-iroh-wrapper.service` runs
  * in production, so it carries ONLY the wrapper command and none of the probe /
  * REST / profile tooling that `:cli`'s `meridian` CLI exposes for development.
  * A smaller surface means a smaller `lib/` and no accidental dependency on the

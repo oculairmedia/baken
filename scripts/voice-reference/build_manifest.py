@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Write docs/reference/contracts/fixtures/voice-live-reference/manifest.json from the run
-directories under /opt/meridian/voice-reference and the pinned components on this host.
+directories under /opt/baken/voice-reference and the pinned components on this host.
 
-usage: build_manifest.py [--store /opt/meridian/voice-reference] [--out <manifest.json>]
+usage: build_manifest.py [--store /opt/baken/voice-reference] [--out <manifest.json>]
 Read-only with respect to every service and source tree it pins (hashes files, reads git revs).
 """
 import hashlib, json, os, socket, subprocess, sys
@@ -20,7 +20,7 @@ def opt(k, d):
     return a[a.index(k) + 1] if k in a else d
 
 
-STORE = opt("--store", "/opt/meridian/voice-reference")
+STORE = opt("--store", "/opt/baken/voice-reference")
 store = Path(STORE).resolve(strict=True)
 input_dir = descendant(store, "inputs")
 run_dir = descendant(store, "runs")
@@ -268,8 +268,8 @@ def caveats():
 def rerun():
     """Commands that regenerate the pack."""
     return [
-        "node scripts/voice-reference/run.mjs call8443 /opt/meridian/voice-reference/inputs/mic_8443_tea_coffee_48k.wav <out> --hold-s 22",
-        "node scripts/voice-reference/run.mjs handsfree8444 /opt/meridian/voice-reference/inputs/mic_8444_tea_coffee_48k.wav <out> --hold-s 22 [--history <json list of wavs>] [--interrupt <wav> --interrupt-at-24k 84000] [--gap-quiet-s 3]",
+        "node scripts/voice-reference/run.mjs call8443 /opt/baken/voice-reference/inputs/mic_8443_tea_coffee_48k.wav <out> --hold-s 22",
+        "node scripts/voice-reference/run.mjs handsfree8444 /opt/baken/voice-reference/inputs/mic_8444_tea_coffee_48k.wav <out> --hold-s 22 [--history <json list of wavs>] [--interrupt <wav> --interrupt-at-24k 84000] [--gap-quiet-s 3]",
         "python3 scripts/voice-reference/trace.py <out> [--expect-topic tea,coffee]   # needs numpy",
         "python3 scripts/voice-reference/build_manifest.py",
     ]

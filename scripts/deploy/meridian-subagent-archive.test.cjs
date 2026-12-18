@@ -111,7 +111,7 @@ test('an agent that cannot move completely stays whole in the store', () => {
 test('a running letta server is detected from /proc', () => {
   const proc = fs.mkdtempSync(path.join(os.tmpdir(), 'subarchive-proc-'));
   const cmdline = (pid, argv) => write(path.join(proc, String(pid), 'cmdline'), `${argv.join('\0')}\0`, 0);
-  cmdline(10, ['node', '/usr/local/lib/meridian/meridian-subagent-archive.cjs', '--apply']);
+  cmdline(10, ['node', '/usr/local/lib/baken/meridian-subagent-archive.cjs', '--apply']);
   cmdline(11, ['node', '/root/.bun/bin/letta', 'conversations', 'list']);
   assert.equal(appServerRunning(proc), false);
 

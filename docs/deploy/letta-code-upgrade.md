@@ -16,7 +16,7 @@ node scripts/appserver/letta-code-upgrade.mjs apply  <new>   # rewrites the repo
 `survey` installs `<new>` to scratch without lifecycle scripts (or uses `--package-root <dir>`) and
 reports engines, the dependency diff against the pin, the npm integrity, every added and removed
 command/message union member, a dry run of the repo runtime-patch loader and of the host loader
-(`--host-loader`, default `/opt/meridian/runtime-patches/current`, read only) naming each skipped
+(`--host-loader`, default `/opt/baken/runtime-patches/current`, read only) naming each skipped
 patch, and the Android embedded `letta.js` patch pipeline in staging order. `--json` for machines.
 READY needs every loader to apply at least one patch with none skipped and the host loader to apply
 as many as the repo loader on the same bundle. A host loader named with `--host-loader` that does not
@@ -74,7 +74,7 @@ via PATH. `/usr/local/bin/node` is **shared with other services (steel-mcp)**: n
 Subagent children resolve `letta` through the service PATH, so **every** `letta` on that PATH must
 resolve to the pinned install — a stray global (a self-updated one, or a direct symlink the cutover
 does not own, like `/usr/local/bin/letta`) leaves subagents running a different, unpatched bundle
-while the server runs the pin. `/etc/meridian/appserver.env` must set `DISABLE_AUTOUPDATER=1`
+while the server runs the pin. `/etc/baken/appserver.env` must set `DISABLE_AUTOUPDATER=1`
 (the cutover refuses to start without it: an enabled updater re-creates exactly that stray).
 
 1. **Stage the merged runtime-patch loader first** ([appserver-runtime-patches.md](appserver-runtime-patches.md))
@@ -82,13 +82,13 @@ while the server runs the pin. `/etc/meridian/appserver.env` must set `DISABLE_A
    (48 for 0.34.98 and 49 for 0.34.70); `survey` prints it as the repo loader's `applied=`.
 2. **Install side by side** (this leaves the shell in the install directory; the commands below use absolute paths):
    `mkdir -p /root/letta-code-<new> && cd $_ && npm install --no-audit --no-fund @letta-ai/letta-code@<new>`.
-3. **Service Node, if the engines floor needs it**: the official tarball, verified against `SHASUMS256.txt`, into `/opt/meridian/node/v<ver>/`.
+3. **Service Node, if the engines floor needs it**: the official tarball, verified against `SHASUMS256.txt`, into `/opt/baken/node/v<ver>/`.
 4. **Pre-flight on the exact install**, with `<letta.js>` = `/root/letta-code-<new>/node_modules/@letta-ai/letta-code/letta.js`:
    `~/.nvm/versions/node/v24.22.1/bin/node <checkout>/scripts/appserver/letta-code-upgrade.mjs survey <new> --package-root /root/letta-code-<new>`
    must report READY; `<service node> <letta.js> --version`; and
-   `LETTA_BIN=<letta.js> bash /usr/local/lib/meridian/check-image-support.sh` (sharp at the pinned version, a successful probe resize).
+   `LETTA_BIN=<letta.js> bash /usr/local/lib/baken/check-image-support.sh` (sharp at the pinned version, a successful probe resize).
 5. **Check who else uses the symlink**: `grep -rl /root/.bun/bin/letta /etc/systemd`, and resolve
-   `letta` on the service PATH (`PATH` from `/etc/meridian/appserver.env`): every hit must point at
+   `letta` on the service PATH (`PATH` from `/etc/baken/appserver.env`): every hit must point at
    the pinned install, and must be moved with the cutover when it does not follow the managed
    symlink. The runtime-patch loader also reports a wrong bundle itself, logging
    `[letta-code-patch] ERROR: bundle mismatch ...` (and refusing to load it with
@@ -99,7 +99,7 @@ while the server runs the pin. `/etc/meridian/appserver.env` must set `DISABLE_A
    ```bash
    install -m 0755 <checkout>/scripts/deploy/letta-code-host-cutover.sh /usr/local/sbin/
    systemd-run --unit=letta-code-cutover --collect --no-block \
-     env EXPECTED_PATCHES=48 /usr/local/sbin/letta-code-host-cutover.sh <old> <new> /opt/meridian/node/v<ver>/bin
+     env EXPECTED_PATCHES=48 /usr/local/sbin/letta-code-host-cutover.sh <old> <new> /opt/baken/node/v<ver>/bin
    ```
    `EXPECTED_PATCHES` has no default and the script refuses to start (exit 64, before changing anything)
    unless it is a positive integer: use the `applied=N` of the REPO loader line the pre-flight `survey` printed (the host
@@ -119,5 +119,5 @@ while the server runs the pin. `/etc/meridian/appserver.env` must set `DISABLE_A
    `readlink /proc/<pid>/exe`, `/proc/<pid>/environ`. The bead closes on Emmanuel's live confirmation.
 
 Rollback (the script prints the exact line):
-`cp -a /etc/meridian/appserver.env.pre-letta-code-<new>-<ts> /etc/meridian/appserver.env && ln -sfn /root/letta-code-<old>/node_modules/@letta-ai/letta-code/letta.js /root/.bun/bin/letta && systemctl restart meridian-appserver`.
+`cp -a /etc/baken/appserver.env.pre-letta-code-<new>-<ts> /etc/baken/appserver.env && ln -sfn /root/letta-code-<old>/node_modules/@letta-ai/letta-code/letta.js /root/.bun/bin/letta && systemctl restart baken-appserver`.
 Keep the old install and Node until the next upgrade.

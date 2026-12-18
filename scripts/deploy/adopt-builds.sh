@@ -2,7 +2,7 @@
 # Meridian build adopter (letta-mobile-jsfrn, 2026-08-23).
 #
 # Agents spawn Gradle/Kotlin builds from inside the App Server, so those JVMs
-# inherit meridian-appserver.service's cgroup. Observed during the incident:
+# inherit baken-appserver.service's cgroup. Observed during the incident:
 #   gradle daemon   -Xmx4g   RSS 1.09GB
 #   kotlin compiler -Xmx2g   RSS 1.00GB
 # android-compose/gradle.properties configures 4g + 4g, so a single build can put
@@ -10,7 +10,7 @@
 #   1. It drives a busy 48GB host into swap. The 15:50:48 capture combined high
 #      swap-in (si=4540), connect=3ms/upgrade timeout, and 70-83% idle CPU --
 #      evidence of acute host reclaim/page-in pressure, not a Node busy loop.
-#   2. meridian-appserver uses KillMode=control-group, so restarting the App
+#   2. baken-appserver uses KillMode=control-group, so restarting the App
 #      Server REAPS in-flight builds (confirmed during the 16:28 restart).
 #
 # Rather than patching the generated Gradle wrapper (regenerating it would silently
@@ -18,17 +18,17 @@
 # every command an agent runs), this migrates the daemons after the fact.
 # cgroup v2 permits moving a running process by writing its PID to the target's
 # cgroup.procs, and memory charging follows it -- verified: a 300MB allocation in
-# the adopted cgroup showed up as meridian-builds.slice memory.current 0 -> 300 -> 0.
+# the adopted cgroup showed up as baken-builds.slice memory.current 0 -> 300 -> 0.
 #
 # Migration is one-way and safe to repeat: already-adopted processes are simply
 # not found in the App Server cgroup on the next pass.
 
 set -uo pipefail
 
-APPSERVER_CG=/sys/fs/cgroup/system.slice/meridian-appserver.service
-TARGET_SLICE=/sys/fs/cgroup/meridian.slice/meridian-builds.slice
+APPSERVER_CG=/sys/fs/cgroup/system.slice/baken-appserver.service
+TARGET_SLICE=/sys/fs/cgroup/baken.slice/baken-builds.slice
 TARGET_CG="$TARGET_SLICE/adopted"
-TAG=meridian-build-adopter
+TAG=baken-build-adopter
 
 log() { logger -t "$TAG" "$*"; echo "$(date -Is) [$TAG] $*"; }
 
@@ -37,13 +37,13 @@ log() { logger -t "$TAG" "$*"; echo "$(date -Is) [$TAG] $*"; }
 # The slice cgroup only materializes once systemd has used it; create the leaf on
 # demand so this survives a reboot without needing the slice to be started first.
 if [ ! -d "$TARGET_SLICE" ]; then
-    systemctl start meridian-builds.slice 2>/dev/null || true
+    systemctl start baken-builds.slice 2>/dev/null || true
 fi
-[ -d "$TARGET_SLICE" ] || { log "WARN meridian-builds.slice cgroup unavailable; skipping"; exit 0; }
+[ -d "$TARGET_SLICE" ] || { log "WARN baken-builds.slice cgroup unavailable; skipping"; exit 0; }
 mkdir -p "$TARGET_CG" 2>/dev/null || { log "WARN cannot create $TARGET_CG; skipping"; exit 0; }
 
 # Never migrate the App Server itself, whatever else matches.
-MAIN_PID="$(systemctl show meridian-appserver.service -p MainPID --value 2>/dev/null || echo 0)"
+MAIN_PID="$(systemctl show baken-appserver.service -p MainPID --value 2>/dev/null || echo 0)"
 
 # Strict allowlist. This deliberately does NOT adopt arbitrary children of the App
 # Server -- only the long-lived build JVMs that are the actual memory hogs. An

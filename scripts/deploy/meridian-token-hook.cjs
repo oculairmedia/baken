@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // letta-code PreToolUse hook: give a shell call that runs `meridian` its per-call capability token
-// (letta-mobile-by4vm.44). Installed as /usr/local/lib/meridian/meridian-token-hook.cjs, next to
+// (letta-mobile-by4vm.44). Installed as /usr/local/lib/baken/meridian-token-hook.cjs, next to
 // meridian-shim.cjs and meridian-permission-hook.cjs, and registered in the App Server user's
-// ~/.letta/settings.json by install-meridian.sh.
+// ~/.letta/settings.json by install-baken.sh.
 //
 // Why: the wrapper used to attribute a `meridian` call by the LETTA_AGENT_ID / LETTA_CONVERSATION_ID
 // the shell sent, which the agent can override. Now letta-code runs this hook right before it
@@ -26,7 +26,7 @@ const { PROTOCOL, resolveEndpoint, call } = require('./meridian-shim.cjs');
 const { SHELL_TOOLS, install, EXIT_ALLOW, EXIT_NO_OPINION } = require('./meridian-permission-hook.cjs');
 
 const HOOK_MARKER = 'meridian-token-hook';
-const INSTALLED_PATH = path.join('/usr/local/lib/meridian', 'meridian-token-hook.cjs');
+const INSTALLED_PATH = path.join('/usr/local/lib/baken', 'meridian-token-hook.cjs');
 // Same rule as MeridianShellCallSignal.runsMeridian on the host: `meridian` as the program word.
 const MERIDIAN_WORD = /(?:^|[\s/;&|(`$])meridian(?:$|[\s;&|)])/;
 const TOKEN = /^[0-9a-f]{64}$/;

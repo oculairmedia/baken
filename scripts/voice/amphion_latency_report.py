@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable, NamedTuple, Optional, Union
 
-DEFAULT_LOG = "/var/log/meridian-iroh-wrapper.log"
+DEFAULT_LOG = "/var/log/baken-iroh-wrapper.log"
 
 # "key=value" pairs as the telemetry formatter writes them (values: bare words or quoted).
 ATTR = re.compile(r"(\w+)=(\"[^\"]*\"|\S+)")

@@ -24,8 +24,8 @@
 #
 # What it does NOT do
 # -------------------
-#   * Does NOT touch `/opt/meridian/bin/cron-sensing-check.sh`.
-#   * Does NOT restart `meridian-cron-sensing.service`.
+#   * Does NOT touch `/opt/baken/bin/cron-sensing-check.sh`.
+#   * Does NOT restart `baken-cron-sensing.service`.
 #   * Does NOT call `letta cron add` against a non-PM-heartbeat schedule.
 #   * Does NOT add any HTTP/WS/RPC layer.
 #

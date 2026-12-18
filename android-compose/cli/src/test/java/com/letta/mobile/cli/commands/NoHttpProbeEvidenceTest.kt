@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test
 class NoHttpProbeEvidenceTest {
     /** A clean, fully attributable window; each test varies one field via copy(). */
     private val cleanEvidence = NoHttpWrapperEvidence(
-        unit = "meridian-iroh-wrapper",
+        unit = "baken-iroh-wrapper",
         pid = 4242,
         serviceStartTimestamp = "Fri 2026-07-31 09:12:44 UTC",
         windowStartMs = 1_000,
@@ -35,7 +35,7 @@ class NoHttpProbeEvidenceTest {
 
         assertEquals(emptyList<String>(), turn.scenarioViolations)
         assertTrue("no_http_wrapper_pid=4242" in turn.notes, "${turn.notes}")
-        assertTrue("no_http_wrapper_unit=meridian-iroh-wrapper" in turn.notes, "${turn.notes}")
+        assertTrue("no_http_wrapper_unit=baken-iroh-wrapper" in turn.notes, "${turn.notes}")
         assertTrue("no_http_wrapper_window_ms=5000" in turn.notes, "${turn.notes}")
         assertTrue("no_http_wrapper_sample_interval_ms=100" in turn.notes, "${turn.notes}")
     }
@@ -52,7 +52,7 @@ class NoHttpProbeEvidenceTest {
         val turn = NoHttpProbeScenario.annotateNoHttp(baseTurn, listOf(0, 0), cleanEvidence.copy(pidChanged = true))
 
         assertTrue(
-            "no_http_wrapper_pid_changed:meridian-iroh-wrapper" in turn.scenarioViolations,
+            "no_http_wrapper_pid_changed:baken-iroh-wrapper" in turn.scenarioViolations,
             "${turn.scenarioViolations}",
         )
     }
@@ -63,7 +63,7 @@ class NoHttpProbeEvidenceTest {
         val turn = NoHttpProbeScenario.annotateNoHttp(baseTurn, emptyList(), unresolved)
 
         assertTrue(
-            "no_http_wrapper_pid_unresolved:meridian-iroh-wrapper" in turn.scenarioViolations,
+            "no_http_wrapper_pid_unresolved:baken-iroh-wrapper" in turn.scenarioViolations,
             "${turn.scenarioViolations}",
         )
     }
@@ -83,7 +83,7 @@ class NoHttpProbeEvidenceTest {
 
         assertTrue("no_http_scan_unsupported_platform" in turn.notes, "${turn.notes}")
         assertTrue(
-            "no_http_wrapper_scan_unavailable:meridian-iroh-wrapper" in turn.scenarioViolations,
+            "no_http_wrapper_scan_unavailable:baken-iroh-wrapper" in turn.scenarioViolations,
             "${turn.scenarioViolations}",
         )
     }

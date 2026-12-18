@@ -14,8 +14,8 @@ digest applied the same patches; `node.info` reports it as `runtime_patches.patc
 
 With `LETTA_PATCH_STATUS_FILE` set, the loader also writes the same summary line (without the
 `[letta-code-patch]` prefix) to that file, replacing it through a rename. The wrapper reads it with
-`--runtime-patch-status-file`, because a separate `meridian-iroh-wrapper` unit cannot see the App
-Server's stderr. The repository units use `/run/meridian-appserver/lcp-patches.status`: systemd
+`--runtime-patch-status-file`, because a separate `baken-iroh-wrapper` unit cannot see the App
+Server's stderr. The repository units use `/run/baken-appserver/lcp-patches.status`: systemd
 removes that runtime directory when the App Server stops, so a summary from an earlier boot is never
 read. A write failure only logs a `WARN`; the App Server still starts. Tests:
 `test/patch-loader-ids-digest.test.ts`.
@@ -39,8 +39,8 @@ the service PATH resolves must be the pin, and under the service's `NODE_OPTIONS
 
 Moved on 2026-11-04 from the deprecated `letta-code-parallel` repo
 (`oculairmedia/letta-code-admin-shim`, `admin-shim/scripts/`), byte-identical to its deployed
-commit `6354a12`. The deployed host still loads the old path until `/etc/meridian/appserver.env`
-is repointed and `meridian-appserver` restarted.
+commit `6354a12`. The deployed host still loads the old path until `/etc/baken/appserver.env`
+is repointed and `baken-appserver` restarted.
 
 ## Host install
 
@@ -48,10 +48,10 @@ Install both `.mjs` files from a main commit into an immutable directory and poi
 the same shape as wrapper releases; `NODE_OPTIONS` loads `…/runtime-patches/current/`:
 
 ```bash
-REL=/opt/meridian/runtime-patches/$(git rev-parse --short=9 HEAD)
+REL=/opt/baken/runtime-patches/$(git rev-parse --short=9 HEAD)
 install -D -m 0644 -t "$REL" scripts/appserver/runtime-patches/letta-code-patch-{register,loader}.mjs
-ln -sfn "$REL" /opt/meridian/runtime-patches/current
-systemctl restart meridian-appserver   # then confirm `lcp-patches applied=N skipped=0`
+ln -sfn "$REL" /opt/baken/runtime-patches/current
+systemctl restart baken-appserver   # then confirm `lcp-patches applied=N skipped=0`
 ```
 
 Model profiles also need the mod in the node's config dir, see [Model profiles](#model-profiles).

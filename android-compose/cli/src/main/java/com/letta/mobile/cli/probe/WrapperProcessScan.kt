@@ -55,7 +55,7 @@ enum class WrapperScanMode(val cliValue: String) {
 
 object WrapperProcessScan {
     /** Production wrapper unit; overridable so other deployments can gate too. */
-    const val DEFAULT_UNIT: String = "meridian-iroh-wrapper"
+    const val DEFAULT_UNIT: String = "baken-iroh-wrapper"
 
     /**
      * Resolves [unit]'s MainPID and start timestamp. [show] is injectable so

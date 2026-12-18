@@ -7,7 +7,7 @@
 // survey is read-only: it installs the release to a scratch directory without lifecycle scripts
 // (unless --package-root names an install), then reports engines, the dependency diff against the
 // pinned release, the npm integrity, the full command/message union diff, a dry run of the repo
-// runtime-patch loader and of the host loader (read-only, default /opt/meridian/runtime-patches/current)
+// runtime-patch loader and of the host loader (read-only, default /opt/baken/runtime-patches/current)
 // naming every skipped patch, and a dry run of the Android embedded letta.js patches in pipeline
 // order. It exits 1 when any patch skips or fails, a union member was removed, a loader applied
 // no patch, the host loader applied fewer patches than the repo loader on the same bundle, or a
@@ -41,7 +41,7 @@ const PIN_FILE = "android-compose/letta-code-runtime/letta-code-runtime.properti
 const MATRIX = join(fixtureRoot, "app-server-v2-contract-matrix.json");
 const INVENTORY = join(fixtureRoot, "installed-protocol-v2-inventory.json");
 const REPO_LOADER = "scripts/appserver/runtime-patches/letta-code-patch-loader.mjs";
-const HOST_LOADER_DIR = "/opt/meridian/runtime-patches/current";
+const HOST_LOADER_DIR = "/opt/baken/runtime-patches/current";
 const EMBEDDED_PATCH_DIR = "android-compose/letta-code-runtime/patches";
 const EMBEDDED_TASK = "android-compose/build-logic/src/main/kotlin/com/letta/mobile/embedded/PrepareEmbeddedLettaCodeAssetsTask.kt";
 const TOOL_GROUP_PATCH = "scripts/patch-embedded-letta-code-tool-groups.cjs";

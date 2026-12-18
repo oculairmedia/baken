@@ -45,7 +45,7 @@
 #
 # USAGE
 #   seed-agent-address-book.py --dry-run
-#   seed-agent-address-book.py --from-manifest /etc/meridian/agent-address-book.manifest.json
+#   seed-agent-address-book.py --from-manifest /etc/baken/agent-address-book.manifest.json
 #   seed-agent-address-book.py --from-manifest <p> --stub-sql   # no docker
 #   seed-agent-address-book.py --force                           # ignore .seedDone
 

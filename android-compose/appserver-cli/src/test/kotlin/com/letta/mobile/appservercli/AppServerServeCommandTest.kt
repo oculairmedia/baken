@@ -35,10 +35,10 @@ class AppServerServeCommandTest {
     @Test
     fun `fence acquires a clear backend root and names self`(@TempDir dir: Path) {
         val preflight = BackendOwnershipPreflight(FakeLiveness(mapOf(100L to 7_000L)), selfPid = 100)
-        val fence = acquireBackendFence(dir.toString(), "meridian-appserver.service", preflight)
+        val fence = acquireBackendFence(dir.toString(), "baken-appserver.service", preflight)
         fence.use {
             assertEquals(100L, it.info.pid)
-            assertEquals("meridian-appserver.service", it.info.unit)
+            assertEquals("baken-appserver.service", it.info.unit)
         }
         // Clean close removes the sidecar.
         assertFalse(Files.exists(dir.resolve(BackendOwnershipPreflight.OWNER_FILENAME)))
