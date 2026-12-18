@@ -3963,21 +3963,18 @@ export const CRON_FENCE_SOURCE = String.raw`function cronFence(env, builtins) {
 
     // RH-3b.2: at most 256 ids and 64 KiB per request line. Batches stay well inside both.
     batches(list) {
-      const out = [];
-      let batch = [];
-      let bytes = 0;
+      const out = [{ ids: [], bytes: 0 }];
       for (const id of list) {
         const size = Buffer.byteLength(JSON.stringify(id)) + 1;
-        if (batch.length && (batch.length === 256 || bytes + size > 48 * 1024)) {
-          out.push(batch);
-          batch = [];
-          bytes = 0;
-        }
-        batch.push(id);
-        bytes += size;
+        if (!this.fits(out.at(-1), size)) out.push({ ids: [], bytes: 0 });
+        out.at(-1).ids.push(id);
+        out.at(-1).bytes += size;
       }
-      if (batch.length) out.push(batch);
-      return out;
+      return out.map((batch) => batch.ids).filter((ids) => ids.length);
+    }
+
+    fits(batch, size) {
+      return batch.ids.length < 256 && batch.bytes + size <= 48 * 1024;
     }
 
     byAgent() {

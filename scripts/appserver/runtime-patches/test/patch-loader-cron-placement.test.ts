@@ -39,14 +39,19 @@ async function fakeFence(answer: (request: Request) => Answer | null) {
       if (newline < 0) return;
       const request = JSON.parse(buffer.slice(0, newline)) as Request;
       requests.push(request);
-      const oversized = request.occurrence_ids.length > 256 || Buffer.byteLength(buffer) > 64 * 1024;
-      const reply = request.token !== token || oversized ? { decision: "denied" }
-        : request.action === "settle" && !dropSettles ? { decision: "ok" } : request.action === "settle" ? null : answer(request);
+      const reply = hostReply(request, buffer);
       // A null reply is a host that took the request but never answered it (a lost reply).
       if (reply === null) socket.destroy();
       else socket.end(JSON.stringify(reply) + "\n");
     });
   });
+  // RH-3b.2: a wrong token or an oversized request is denied; a settle is acknowledged unless dropped.
+  function hostReply(request: Request, line: string): Answer | null {
+    const oversized = request.occurrence_ids.length > 256 || Buffer.byteLength(line) > 64 * 1024;
+    if (request.token !== token || oversized) return { decision: "denied" };
+    if (request.action !== "settle") return answer(request);
+    return dropSettles ? null : { decision: "ok" };
+  }
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = (server.address() as { port: number }).port;
   const announce = (pid = process.pid) =>
