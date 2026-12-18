@@ -517,6 +517,19 @@ pub fn put_node<T: Transactable>(doc: &mut T, node: &NewNode) -> Result<(), Cata
     Ok(())
 }
 
+/// Checks a node's key and every value as [`put_node`] would, without writing anything.
+///
+/// # Errors
+///
+/// [`CatalogError::Refused`] for a value that fails the secrets and paths check.
+pub fn check_node(node: &NewNode) -> Result<(), CatalogError> {
+    check_key("/conversations", &node.id)?;
+    refuse_findings(
+        &format!("/conversations/{}", node.id),
+        &Value::Object(to_map(node)),
+    )
+}
+
 /// Project signed divergence records into the current holder's document. A
 /// replay must never replace a conversation, including a hidden or deleted one.
 /// Check every concurrent container, not only the map that won the conflict.

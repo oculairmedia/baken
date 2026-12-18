@@ -257,6 +257,29 @@ fixture:
 When a root container is missing or not a map, a writer finds the newest change at which it was a map,
 creates a fresh map at the key and copies the entries it held then.
 
+### 6.4 Client branches
+
+A fork, an edit-and-resend, a rerun or an aside a person makes is recorded by the agent's holder as a
+`fork`, `edit`, `rerun` or `aside` node whose `parentId` is the conversation it was made from. No client
+keeps a lineage of its own. The request (`BranchRequest`) is `{agentId, conversationId, parentId, kind,
+messageId?}`: `messageId` is the fork's last shared message, the edited or re-sent prompt (required for
+`edit` and `rerun`), or the aside's anchor. `createdBy` is the holder; `forkPoint` carries only
+`lastSharedMessageId` (a fork or an aside) until R1 positions reach clients.
+
+- Only the holder with `node.execute` and `catalog.write` records, checked again inside the document
+  transaction. Any member reads the tree from its replica, found through `agents[a].docUrl`.
+- A parent the tree lacks (a conversation older than the tree) is inserted as a `root` in the same
+  transaction. Both nodes pass §6.2 before either is written.
+- The same branch recorded again changes nothing. A conversation already held (live, deleted or
+  retired) under another parent or kind is refused, as is a self-parented branch, a branch of another
+  agent's conversation, and every other kind (`subagent` and `divergence` have their own writers).
+- Two writers that record branches while apart converge: each node is keyed by its conversation id
+  and immutable once written, so the merged tree is the union of both sides.
+
+Fixture: `lineage/branches.json` lists each request with its outcome (`recorded`, `unchanged`,
+`refused`) and the resulting tree. core-catalog's `tests/lineage.rs` runs it against the writer, and the
+host's `catalog.lineage.record` contract maps its `params` to the same requests.
+
 ## 7. Rollover
 
 - Triggers: saved size over 2 MiB; more than half an agent doc's nodes deleted; a breaking change.

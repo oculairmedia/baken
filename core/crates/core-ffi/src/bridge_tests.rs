@@ -1187,3 +1187,58 @@ async fn only_genesis_creates_the_shell_and_entries_round_trip_through_the_catal
     pair.a.stop().await.expect("stop a");
     pair.b.stop().await.expect("stop b");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_holder_records_a_branch_that_every_member_reads_in_the_tree() {
+    let pair = move_pair("agent-branch", None).await;
+    let request = |id: &str| {
+        serde_json::json!({
+            "agentId": "agent-branch", "conversationId": id, "parentId": "conv-root",
+            "kind": "fork", "messageId": "message-1",
+        })
+        .to_string()
+    };
+    assert!(matches!(
+        pair.a.catalog_record_branch("{}".into()).await,
+        Err(CoreError::InvalidArgument { .. })
+    ));
+    assert!(matches!(
+        pair.b.catalog_record_branch(request("conv-b")).await,
+        Err(CoreError::Refused { .. })
+    ));
+    assert!(
+        pair.a
+            .catalog_record_branch(request("conv-a"))
+            .await
+            .expect("record")
+    );
+    assert!(
+        !pair
+            .a
+            .catalog_record_branch(request("conv-a"))
+            .await
+            .expect("again")
+    );
+    let mut parent = None;
+    for _ in 0..300 {
+        let tree = pair
+            .b
+            .catalog_session_tree_json("agent-branch".into())
+            .await
+            .ok()
+            .flatten();
+        if let Some(json) = tree {
+            let view: serde_json::Value = serde_json::from_str(&json).expect("agent JSON");
+            parent = view["conversations"]["conv-a"]["parentId"]
+                .as_str()
+                .map(str::to_owned);
+        }
+        if parent.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(parent.as_deref(), Some("conv-root"));
+    pair.a.stop().await.expect("stop a");
+    pair.b.stop().await.expect("stop b");
+}

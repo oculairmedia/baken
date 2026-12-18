@@ -1,7 +1,8 @@
 //! The catalog placement copy on real nodes over the in-process carrier: the genesis node
 //! materializes the constellation root, the holder writes the agent's verified placement copy on
 //! create, any node enumerates the agent and its holder from the catalog, and the copy follows a
-//! move to the new holder.
+//! move to the new holder; and two nodes that create agents and record branches while apart
+//! converge on one roster and one session tree per agent once they meet again.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -11,11 +12,14 @@ use std::time::Duration;
 use async_trait::async_trait;
 use core_carrier::in_process::InProcessNetwork;
 use core_carrier::{NodeAddr, VerifiedPeer};
+use core_catalog::lineage::BranchRequest;
+use core_catalog::model::NodeKind;
 use core_catalog::view::PlacementView;
+use core_catalog::{CatalogView, DocClass, DocUrl, ViewContext};
 use core_membership::{CatalogRoot, Op, OpHeader, OpId, OpPayload, Preset, SignedOp};
 use core_node::{
-    AgentRuntime, AppServerEndpoint, MoveOptions, Node, NodeConfig, Quiesce, RuntimeError,
-    RuntimeHost, RuntimeInfo,
+    AgentRuntime, AppServerEndpoint, MoveOptions, Node, NodeConfig, NodeError, Quiesce,
+    RuntimeError, RuntimeHost, RuntimeInfo,
 };
 use core_projection::Gitoxide;
 use core_projection::testing::FixtureStore;
@@ -224,6 +228,143 @@ async fn the_holders_placement_copy_reaches_every_node_and_follows_a_move() {
         assert_eq!(moved.epoch_n, 2);
         assert_eq!(moved.effective_epoch_n, Some(2));
     }
+
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+/// The fixture store for `agent`: the projection fixture with its agent id replaced.
+fn agent_store(agent: &str) -> FixtureStore {
+    let mut fixture: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(contract_path("projection/projection-v1-store.json"))
+            .expect("fixture"),
+    )
+    .expect("json");
+    fixture["agent"] = serde_json::Value::String(agent.to_owned());
+    FixtureStore::from_json(&fixture)
+}
+
+fn branch(agent: &AgentId, id: &str, parent: &str, kind: NodeKind) -> BranchRequest {
+    BranchRequest {
+        agent_id: agent.as_str().to_owned(),
+        conversation_id: id.to_owned(),
+        parent_id: parent.to_owned(),
+        kind,
+        message_id: Some("message-1".into()),
+    }
+}
+
+/// The agents the node's constellation directory lists, and each agent's tree as
+/// `(conversation, parent, kind)`.
+async fn roster(
+    node: &TestNode,
+) -> Option<BTreeMap<String, Vec<(String, Option<String>, String)>>> {
+    let documents = node.node.store().read(|txn| txn.catalog_docs()).ok()?;
+    let mut out = BTreeMap::new();
+    for document in documents
+        .iter()
+        .filter(|d| d.class == DocClass::Agent.as_str())
+    {
+        let url = DocUrl::new(document.doc_id);
+        let Ok(CatalogView::Agent(view)) = node
+            .node
+            .catalog()
+            .view(&url, &ViewContext::default())
+            .await
+        else {
+            return None;
+        };
+        let tree = view
+            .conversations
+            .values()
+            .map(|n| {
+                (
+                    n.id.clone(),
+                    n.parent_id.clone(),
+                    n.kind.as_str().to_owned(),
+                )
+            })
+            .collect();
+        out.insert(view.agent_id, tree);
+    }
+    let listed = node.node.catalog_placements().await.ok()?;
+    (listed.len() == out.len()).then_some(out)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_nodes_converge_on_one_roster_after_branching_apart() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let network = InProcessNetwork::new();
+    let a = start(1, dir.path(), &network).await;
+    let b = start(2, dir.path(), &network).await;
+    a.node.connect(NodeAddr::new(id(2))).await.expect("connect");
+    b.node.connect(NodeAddr::new(id(1))).await.expect("connect");
+
+    let first = AgentId::new("agent-lineage-a");
+    agent_store(first.as_str())
+        .write(&Gitoxide, &a.backend)
+        .expect("store a");
+    a.node.create_agent(&first).await.expect("create on a");
+    catalog_shows("A's agent on B", &b, &first, |p| p.holder == id(1).to_hex()).await;
+
+    // Apart: each node creates and branches its own agent.
+    network.partition(VerifiedPeer::Node(id(1)), VerifiedPeer::Node(id(2)));
+    let second = AgentId::new("agent-lineage-b");
+    agent_store(second.as_str())
+        .write(&Gitoxide, &b.backend)
+        .expect("store b");
+    b.node.create_agent(&second).await.expect("create on b");
+    for request in [
+        branch(&first, "conv-a1", "conv-a", NodeKind::Fork),
+        branch(&first, "conv-a2", "conv-a1", NodeKind::Edit),
+    ] {
+        assert!(a.node.record_branch(request).await.expect("a records"));
+    }
+    for request in [
+        branch(&second, "conv-b1", "conv-b", NodeKind::Rerun),
+        branch(&second, "conv-b2", "conv-b", NodeKind::Aside),
+    ] {
+        assert!(b.node.record_branch(request).await.expect("b records"));
+    }
+    // Only an agent's holder records its branches.
+    assert!(matches!(
+        b.node
+            .record_branch(branch(&first, "conv-x", "conv-a", NodeKind::Fork))
+            .await,
+        Err(NodeError::Refused(_))
+    ));
+
+    network.heal_all();
+    let mut last = (None, None);
+    for _ in 0..600 {
+        last = (roster(&a).await, roster(&b).await);
+        if last.0.as_ref().is_some_and(|r| r.len() == 2) && last.0 == last.1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let (on_a, on_b) = last;
+    assert_eq!(on_a, on_b, "both nodes hold one roster");
+    let tree = |agent: &AgentId| on_a.as_ref().expect("roster")[agent.as_str()].clone();
+    let edge = |id: &str, parent: Option<&str>, kind: &str| {
+        (id.to_owned(), parent.map(str::to_owned), kind.to_owned())
+    };
+    assert_eq!(
+        tree(&first),
+        vec![
+            edge("conv-a", None, "root"),
+            edge("conv-a1", Some("conv-a"), "fork"),
+            edge("conv-a2", Some("conv-a1"), "edit"),
+        ]
+    );
+    assert_eq!(
+        tree(&second),
+        vec![
+            edge("conv-b", None, "root"),
+            edge("conv-b1", Some("conv-b"), "rerun"),
+            edge("conv-b2", Some("conv-b"), "aside"),
+        ]
+    );
 
     a.node.shutdown().await;
     b.node.shutdown().await;
