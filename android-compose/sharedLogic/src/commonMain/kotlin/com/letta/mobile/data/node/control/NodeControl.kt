@@ -22,6 +22,17 @@ internal data class AdoptResponse(@SerialName("node_id") val nodeId: String, val
 @Serializable
 internal data class MoveResponse(val epoch: ControlEpoch)
 
+/** A tool call the old holder started and never finished: after a takeover it may run again. */
+@Serializable
+internal data class ControlUncertainAction(
+    @SerialName("idempotency_key") val idempotencyKey: String,
+    @SerialName("tool_call_id") val toolCallId: String,
+    @SerialName("conversation_id") val conversationId: String,
+)
+
+@Serializable
+internal data class TakeoverResponse(val epoch: ControlEpoch, val uncertain: List<ControlUncertainAction>)
+
 @Serializable
 internal data class ControlError(
     val error: String,

@@ -928,6 +928,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_func_sign_add_member_op(
     ): Int
+    external fun uniffi_baken_core_checksum_func_sign_failover_policy(
+    ): Int
     external fun uniffi_baken_core_checksum_func_sign_genesis_op(
     ): Int
     external fun uniffi_baken_core_checksum_func_sign_grant(
@@ -980,6 +982,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_create_agent(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_failover_setting(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_flush(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_info(
@@ -1013,6 +1017,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_baken_core_checksum_method_corenode_subscribe_node_events(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_subscribe_presence(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_take_over_agent(
     ): Int
     external fun uniffi_baken_core_checksum_method_catalogeventlistener_on_event(
     ): Int
@@ -1123,6 +1129,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_create_agent(`ptr`: Long,`agentId`: RustBuffer.ByValue,
     ): Long
+    external fun uniffi_baken_core_fn_method_corenode_failover_setting(`ptr`: Long,`agentId`: RustBuffer.ByValue,
+    ): Long
     external fun uniffi_baken_core_fn_method_corenode_flush(`ptr`: Long,`agentId`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_info(`ptr`: Long,uniffi_out_err: Pointer, 
@@ -1156,6 +1164,8 @@ internal object UniffiLib {
     external fun uniffi_baken_core_fn_method_corenode_subscribe_node_events(`ptr`: Long,`listener`: Long,uniffi_out_err: Pointer, 
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_subscribe_presence(`ptr`: Long,`listener`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_baken_core_fn_method_corenode_take_over_agent(`ptr`: Long,`agentId`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_baken_core_fn_clone_catalogeventlistener(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
@@ -1210,6 +1220,8 @@ internal object UniffiLib {
     external fun uniffi_baken_core_fn_func_node_id_of_secret_key(`secretKey`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_func_sign_add_member_op(`issuerSecretKey`: RustBuffer.ByValue,`request`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_baken_core_fn_func_sign_failover_policy(`issuerSecretKey`: RustBuffer.ByValue,`request`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_func_sign_genesis_op(`secretKey`: RustBuffer.ByValue,`request`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1350,6 +1362,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_func_sign_add_member_op() and 0xFFFF) != 45542) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_baken_core_checksum_func_sign_failover_policy() and 0xFFFF) != 28780) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_func_sign_genesis_op() and 0xFFFF) != 57331) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1428,6 +1443,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_create_agent() and 0xFFFF) != 10495) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_failover_setting() and 0xFFFF) != 10680) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_method_corenode_flush() and 0xFFFF) != 29928) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1477,6 +1495,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_subscribe_presence() and 0xFFFF) != 3109) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_take_over_agent() and 0xFFFF) != 20912) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_catalogeventlistener_on_event() and 0xFFFF) != 53239) {
@@ -2532,6 +2553,17 @@ public interface CoreNodeInterface {
     suspend fun `createAgent`(`agentId`: kotlin.String)
     
     /**
+     * What happens when the node holding `agent_id` goes away: a candidate takes over by itself
+     * after a window, or only a user does (placement-v1 P-46). `None` when this node has no copy
+     * of the agent's log.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::Store`] or [`CoreError::Log`].
+     */
+    suspend fun `failoverSetting`(`agentId`: kotlin.String): FailoverSetting?
+    
+    /**
      * Flush local changes and return the resulting canonical tip.
      *
      * # Errors
@@ -2704,6 +2736,23 @@ public interface CoreNodeInterface {
      * [`CoreError::NotRunning`].
      */
     fun `subscribePresence`(`listener`: PresenceListener): TaskHandle
+    
+    /**
+     * Takes `agent_id` over on this node by hand (placement-v1 P-45): the user decided, so the
+     * failover mode and unreachable window do not apply. The node claims the agent over its copy
+     * of the canonical tip, installs the line, starts the runtime and becomes the holder. The
+     * outcome lists the tool calls the old holder started and never finished, so the user can be
+     * told what may run again.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`]; [`CoreError::Refused`] with a stable `reason`: `unknown_agent`,
+     * `busy`, `already_holder`, `no_takeover`, `no_execute`, `not_active` or `quorum_unsupported`;
+     * [`CoreError::RuntimeHost`], [`CoreError::Projection`], [`CoreError::Store`] or
+     * [`CoreError::Log`] when the install fails after the claim was written (the node keeps
+     * retrying it).
+     */
+    suspend fun `takeOverAgent`(`agentId`: kotlin.String): TakeoverOutcome
     
     companion object
 }
@@ -3144,6 +3193,37 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
 
     
     /**
+     * What happens when the node holding `agent_id` goes away: a candidate takes over by itself
+     * after a window, or only a user does (placement-v1 P-46). `None` when this node has no copy
+     * of the agent's log.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::Store`] or [`CoreError::Log`].
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `failoverSetting`(`agentId`: kotlin.String) : FailoverSetting? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_failover_setting(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`agentId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalTypeFailoverSetting.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * Flush local changes and return the resulting canonical tip.
      *
      * # Errors
@@ -3562,6 +3642,43 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
     )
     }
     
+
+    
+    /**
+     * Takes `agent_id` over on this node by hand (placement-v1 P-45): the user decided, so the
+     * failover mode and unreachable window do not apply. The node claims the agent over its copy
+     * of the canonical tip, installs the line, starts the runtime and becomes the holder. The
+     * outcome lists the tool calls the old holder started and never finished, so the user can be
+     * told what may run again.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`]; [`CoreError::Refused`] with a stable `reason`: `unknown_agent`,
+     * `busy`, `already_holder`, `no_takeover`, `no_execute`, `not_active` or `quorum_unsupported`;
+     * [`CoreError::RuntimeHost`], [`CoreError::Projection`], [`CoreError::Store`] or
+     * [`CoreError::Log`] when the install fails after the claim was written (the node keeps
+     * retrying it).
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `takeOverAgent`(`agentId`: kotlin.String) : TakeoverOutcome {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_take_over_agent(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`agentId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeTakeoverOutcome.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
 
     
 
@@ -6881,6 +6998,69 @@ public object FfiConverterTypeEndpointCounters: FfiConverterRustBuffer<EndpointC
 
 
 /**
+ * An op setting the failover policy: automatic after a window, or manual (placement-v1 P-46).
+ */
+data class FailoverPolicyRequest (
+    /**
+     * The constellation id, hex.
+     */
+    var `constellation`: kotlin.String
+    , 
+    /**
+     * The issuer's current op DAG heads, hex (a running node's `CoreNode.membership_heads`).
+     */
+    var `parents`: List<kotlin.String>
+    , 
+    /**
+     * What the constellation chose.
+     */
+    var `setting`: FailoverSetting
+    , 
+    /**
+     * The op's timestamp (informational).
+     */
+    var `tsMs`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFailoverPolicyRequest: FfiConverterRustBuffer<FailoverPolicyRequest> {
+    override fun read(buf: ByteBuffer): FailoverPolicyRequest {
+        return FailoverPolicyRequest(
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterTypeFailoverSetting.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: FailoverPolicyRequest) = (
+            FfiConverterString.allocationSize(value.`constellation`) +
+            FfiConverterSequenceString.allocationSize(value.`parents`) +
+            FfiConverterTypeFailoverSetting.allocationSize(value.`setting`) +
+            FfiConverterULong.allocationSize(value.`tsMs`)
+    )
+
+    override fun write(value: FailoverPolicyRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`constellation`, buf)
+            FfiConverterSequenceString.write(value.`parents`, buf)
+            FfiConverterTypeFailoverSetting.write(value.`setting`, buf)
+            FfiConverterULong.write(value.`tsMs`, buf)
+    }
+}
+
+
+
+/**
  * One conversation feed entry. The actor assigns its sequence and maintains the journal index.
  */
 data class FeedAppendRequest (
@@ -8178,6 +8358,117 @@ public object FfiConverterTypeStoreFormat: FfiConverterRustBuffer<StoreFormat> {
 
 
 /**
+ * What a manual takeover opened.
+ */
+data class TakeoverOutcome (
+    /**
+     * The epoch number the takeover opened.
+     */
+    var `epochN`: kotlin.ULong
+    , 
+    /**
+     * The new holder of that epoch (this node), hex.
+     */
+    var `epochClaimant`: kotlin.String
+    , 
+    /**
+     * Calls that may or may not have taken effect, ordered by idempotency key.
+     */
+    var `uncertain`: List<UncertainAction>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTakeoverOutcome: FfiConverterRustBuffer<TakeoverOutcome> {
+    override fun read(buf: ByteBuffer): TakeoverOutcome {
+        return TakeoverOutcome(
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeUncertainAction.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TakeoverOutcome) = (
+            FfiConverterULong.allocationSize(value.`epochN`) +
+            FfiConverterString.allocationSize(value.`epochClaimant`) +
+            FfiConverterSequenceTypeUncertainAction.allocationSize(value.`uncertain`)
+    )
+
+    override fun write(value: TakeoverOutcome, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`epochN`, buf)
+            FfiConverterString.write(value.`epochClaimant`, buf)
+            FfiConverterSequenceTypeUncertainAction.write(value.`uncertain`, buf)
+    }
+}
+
+
+
+/**
+ * A tool call the old holder started and never reported finished. After a takeover it may or may
+ * not have taken effect, so the user is told it may run again.
+ */
+data class UncertainAction (
+    /**
+     * The idempotency key the call carried.
+     */
+    var `idempotencyKey`: kotlin.String
+    , 
+    /**
+     * The tool call.
+     */
+    var `toolCallId`: kotlin.String
+    , 
+    /**
+     * The conversation it ran in.
+     */
+    var `conversationId`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUncertainAction: FfiConverterRustBuffer<UncertainAction> {
+    override fun read(buf: ByteBuffer): UncertainAction {
+        return UncertainAction(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: UncertainAction) = (
+            FfiConverterString.allocationSize(value.`idempotencyKey`) +
+            FfiConverterString.allocationSize(value.`toolCallId`) +
+            FfiConverterString.allocationSize(value.`conversationId`)
+    )
+
+    override fun write(value: UncertainAction, buf: ByteBuffer) {
+            FfiConverterString.write(value.`idempotencyKey`, buf)
+            FfiConverterString.write(value.`toolCallId`, buf)
+            FfiConverterString.write(value.`conversationId`, buf)
+    }
+}
+
+
+
+/**
  * The local directory for a replicated workspace id.
  */
 data class WorkspacePathBinding (
@@ -8754,6 +9045,91 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
     }
 
 }
+
+
+
+/**
+ * What happens when the node holding an agent goes away (placement-v1 P-46).
+ */
+sealed class FailoverSetting {
+    
+    /**
+     * A candidate takes the agent over by itself after the holder has been unreachable this long.
+     */
+    data class Automatic(
+        /**
+         * The unreachable window in milliseconds.
+         */
+        val `afterMs`: kotlin.ULong) : FailoverSetting()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Only a user takes the agent over, with `take_over_agent`.
+     */
+    object Manual : FailoverSetting()
+    
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFailoverSetting : FfiConverterRustBuffer<FailoverSetting>{
+    override fun read(buf: ByteBuffer): FailoverSetting {
+        return when(buf.getInt()) {
+            1 -> FailoverSetting.Automatic(
+                FfiConverterULong.read(buf),
+                )
+            2 -> FailoverSetting.Manual
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: FailoverSetting): ULong = when(value) {
+        is FailoverSetting.Automatic -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterULong.allocationSize(value.`afterMs`)
+            )
+        }
+        is FailoverSetting.Manual -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: FailoverSetting, buf: ByteBuffer) {
+        when(value) {
+            is FailoverSetting.Automatic -> {
+                buf.putInt(1)
+                FfiConverterULong.write(value.`afterMs`, buf)
+                Unit
+            }
+            is FailoverSetting.Manual -> {
+                buf.putInt(2)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
 
 
 
@@ -9531,6 +9907,38 @@ public object FfiConverterOptionalTypePlacementStatus: FfiConverterRustBuffer<Pl
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeFailoverSetting: FfiConverterRustBuffer<FailoverSetting?> {
+    override fun read(buf: ByteBuffer): FailoverSetting? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeFailoverSetting.read(buf)
+    }
+
+    override fun allocationSize(value: FailoverSetting?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeFailoverSetting.allocationSize(value)
+        }
+    }
+
+    override fun write(value: FailoverSetting?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeFailoverSetting.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalSequenceString: FfiConverterRustBuffer<List<kotlin.String>?> {
     override fun read(buf: ByteBuffer): List<kotlin.String>? {
         if (buf.get().toInt() == 0) {
@@ -9759,6 +10167,34 @@ public object FfiConverterSequenceTypeSignedMembershipOp: FfiConverterRustBuffer
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeUncertainAction: FfiConverterRustBuffer<List<UncertainAction>> {
+    override fun read(buf: ByteBuffer): List<UncertainAction> {
+        val len = buf.getInt()
+        return List<UncertainAction>(len) {
+            FfiConverterTypeUncertainAction.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<UncertainAction>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeUncertainAction.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<UncertainAction>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeUncertainAction.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeWorkspacePathBinding: FfiConverterRustBuffer<List<WorkspacePathBinding>> {
     override fun read(buf: ByteBuffer): List<WorkspacePathBinding> {
         val len = buf.getInt()
@@ -9896,6 +10332,28 @@ public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.Str
         
         FfiConverterByteArray.lower(`issuerSecretKey`),
         FfiConverterTypeAddMemberRequest.lower(`request`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Sets the failover policy: a `policy_set` op issued by the admin whose key is
+         * `issuer_secret_key`, stating exactly the setting (every other policy knob takes its default).
+         * The core accepts it only from an active `admin.full` holder.
+         *
+         * # Errors
+         *
+         * [`CoreError::InvalidArgument`] when a key, id or parent does not parse.
+         */
+    @Throws(CoreException::class) fun `signFailoverPolicy`(`issuerSecretKey`: kotlin.ByteArray, `request`: FailoverPolicyRequest): SignedMembershipOp {
+            return FfiConverterTypeSignedMembershipOp.lift(
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_func_sign_failover_policy(
+    
+        
+        FfiConverterByteArray.lower(`issuerSecretKey`),
+        FfiConverterTypeFailoverPolicyRequest.lower(`request`),_status)
 }
     )
     }

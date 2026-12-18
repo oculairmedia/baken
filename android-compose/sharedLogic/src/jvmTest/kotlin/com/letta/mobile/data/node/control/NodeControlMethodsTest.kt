@@ -10,6 +10,8 @@ import com.letta.mobile.core.ffi.PeerAddress
 import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.core.ffi.RuntimePatches
 import com.letta.mobile.core.ffi.StoreFormat
+import com.letta.mobile.core.ffi.TakeoverOutcome
+import com.letta.mobile.core.ffi.UncertainAction
 import com.letta.mobile.data.controller.node.iroh.AdminRpcInvocation
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRegistry
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
@@ -22,6 +24,7 @@ import java.lang.reflect.Proxy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -32,6 +35,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class NodeControlMethodsTest {
     private val fixture = Json.parseToJsonElement(nodeControlContractText).jsonObject
@@ -280,6 +284,44 @@ class NodeControlMethodsTest {
         assertEquals(2, core.moves)
     }
 
+    @Test
+    fun aTakeoverAnswersWithTheEpochAndWhatMayRepeat() = host.runTest {
+        assertEquals(expected(TAKEOVER, 0), call(TAKEOVER)["result"])
+        core.takenOver = TakeoverOutcome(3uL, SOURCE, listOf(UncertainAction("key-send-mail", "toolu_send_mail", "conv-1")))
+        assertEquals(expected(TAKEOVER, 1), call(TAKEOVER)["result"])
+        assertEquals(2, core.takeovers)
+    }
+
+    @Test
+    fun everyRefusalTheCoreNamesReachesTheCallerAsItsContractCode() = host.runTest {
+        val named = fixture.getValue(TAKEOVER).jsonObject.getValue("errors").jsonArray
+            .mapNotNull { it.jsonObject["error"]?.jsonPrimitive?.content }.toSet()
+        for (code in listOf("unknown_agent", "already_holder", "no_takeover", "no_execute", "not_active", "busy", "quorum_unsupported")) {
+            assertTrue(code in named, "$code is in the errors fixture")
+            core.takeoverRefusal = code
+            assertRefusal(TAKEOVER, code, call(TAKEOVER))
+        }
+    }
+
+    @Test
+    fun aRefusalTheContractDoesNotNameIsAHostFaultNotACode() = host.runTest {
+        core.takeoverRefusal = "something_new"
+        val reply = call(TAKEOVER)
+        assertEquals(JsonPrimitive(false), reply["success"])
+        assertTrue(reply["error"] != JsonPrimitive("something_new"))
+    }
+
+    @Test
+    fun aTakeoverNeedsTheSameUnrestrictedAdminAsAMove() = host.runTest {
+        for (denied in listOf(owner.copy(pairedDevice = false), owner.copy(authorizedAgentIds = setOf("agent-move-check")))) {
+            call(TAKEOVER, denied)
+        }
+        assertEquals(0, core.takeovers)
+    }
+
+    private fun expected(method: String, index: Int) =
+        fixture.getValue(method).jsonObject.getValue("response").jsonArray[index]
+
     private fun expected(method: String) = fixture.getValue(method).jsonObject.getValue("response").jsonArray.first()
 
     private fun assertRefusal(method: String, error: String, reply: JsonObject) {
@@ -354,6 +396,16 @@ class NodeControlMethodsTest {
             status = PlacementStatus(agent.value, SOURCE, 1uL, SOURCE, "active", null, "active", 1uL)
         }
 
+        var takeovers = 0
+        var takeoverRefusal: String? = null
+        var takenOver: TakeoverOutcome = TakeoverOutcome(2uL, SOURCE, emptyList())
+
+        override suspend fun takeOverAgent(agent: AgentId): TakeoverOutcome {
+            takeovers++
+            takeoverRefusal?.let { throw CoreException.Refused(it) }
+            return takenOver
+        }
+
         override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong {
             moves++
             preparing.complete(Unit)
@@ -373,6 +425,7 @@ class NodeControlMethodsTest {
         const val GET = "node.placement.get"
         const val ADOPT = "node.agent.adopt"
         const val MOVE = "node.agent.move"
+        const val TAKEOVER = "node.agent.takeover"
         val SOURCE = "01".repeat(32)
         val TARGET = "02".repeat(32)
 

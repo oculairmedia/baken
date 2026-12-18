@@ -13,7 +13,10 @@ impl<S: Store + 'static> Node<S> {
     /// ([`FailoverSetting::Manual`]). `None` when this node has no copy of the agent's log.
     ///
     /// The answer comes from the membership policy every replica holds and the classes the
-    /// node knows its peers have, so it never needs the holder to be reachable.
+    /// node knows its peers have ([`crate::NodeConfig::peer_classes`]), so it never needs the
+    /// holder to be reachable. A node that does not know a peer's class does not count that peer
+    /// as an automatic candidate (placement-v1 P-40), so ask the node that would claim: the
+    /// holder reads `Manual` whenever it knows no other node's class.
     ///
     /// # Errors
     ///

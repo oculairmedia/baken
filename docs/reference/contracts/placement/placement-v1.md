@@ -205,7 +205,8 @@ Defaults (open questions Q4, Q5, Q12): no quorum; `after_ms` 5 min and `stagger_
   with the policy's window. So the default is automatic between desktop and always-on nodes and manual when the only
   candidate is a phone, with no extra key. `FailoverSetting::policy_value` is the `policy_set` value that states a
   setting (key 0, and key 1 when automatic); admins sign it with the existing `policy_set` op. Nothing else decides
-  whether failover is automatic.
+  whether failover is automatic. The reading is from one node's point of view: it counts only peers whose class that
+  node knows (P-40), so the holder, which usually knows no peer class, reads `Manual`; ask the replica that would claim.
 
 ## 7. The fenced-holder report
 

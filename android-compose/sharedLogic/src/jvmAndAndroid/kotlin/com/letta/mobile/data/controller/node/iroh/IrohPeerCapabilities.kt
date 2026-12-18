@@ -33,8 +33,9 @@ object IrohPeerCapabilities {
     internal const val NODE_TELEPORT_TARGETS = "node.teleport.targets"
     internal const val NODE_AGENT_ADOPT = "node.agent.adopt"
     internal const val NODE_AGENT_MOVE = "node.agent.move"
+    internal const val NODE_AGENT_TAKEOVER = "node.agent.takeover"
     private val NODE_CONTROL_METHODS = setOf(
-        NODE_PLACEMENT_GET, NODE_TELEPORT_TARGETS, NODE_AGENT_ADOPT, NODE_AGENT_MOVE,
+        NODE_PLACEMENT_GET, NODE_TELEPORT_TARGETS, NODE_AGENT_ADOPT, NODE_AGENT_MOVE, NODE_AGENT_TAKEOVER,
     )
 
     private val NOTEBOOK_METHODS = setOf(

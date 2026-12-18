@@ -56,6 +56,9 @@ internal class NodeControlMethods(
         router.registerScoped(IrohPeerCapabilities.NODE_AGENT_ADOPT) { params, context ->
             serve(context) { node -> adopt(node, agent(params), context) }
         }
+        router.registerScoped(IrohPeerCapabilities.NODE_AGENT_TAKEOVER) { params, context ->
+            serve(context) { node -> takeOver(node, agent(params), context) }
+        }
         router.registerScoped(IrohPeerCapabilities.NODE_AGENT_MOVE) { params, context ->
             serve(context) { node ->
                 val request = decode<MoveRequest>(params)
@@ -179,6 +182,24 @@ internal class NodeControlMethods(
         return MoveResponse(ControlEpoch(epoch, target))
     }
 
+    private suspend fun takeOver(
+        node: CoreNodeHandle,
+        id: AgentId,
+        context: AdminRpcRequestContext,
+    ): TakeoverResponse {
+        requireCurrent(node, context)
+        val outcome = try {
+            node.takeOverAgent(id)
+        } catch (failure: CoreException.Refused) {
+            // A refusal the contract does not name is a host fault, never a code the caller could act on.
+            if (failure.reason in TAKEOVER_REFUSALS) adminError(failure.reason) else throw failure
+        }
+        return TakeoverResponse(
+            ControlEpoch(outcome.epochN, outcome.epochClaimant),
+            outcome.uncertain.map { ControlUncertainAction(it.idempotencyKey, it.toolCallId, it.conversationId) },
+        )
+    }
+
     private inline fun <reified T> decode(params: JsonObject?): T = try {
         Json.decodeFromJsonElement<T>(params ?: adminError("invalid_params"))
     } catch (_: SerializationException) {
@@ -194,6 +215,11 @@ internal class NodeControlMethods(
         agentId, holderNodeId, epoch(), state, retryAfterMs?.toLong(),
     )
 }
+
+/** The refusals node.agent.takeover v1 names (the core's own codes, placement-v1 P-45). */
+private val TAKEOVER_REFUSALS = setOf(
+    "unknown_agent", "already_holder", "no_takeover", "no_execute", "not_active", "busy", "quorum_unsupported",
+)
 
 private fun PlacementStatus.isActiveFor(agent: AgentId): Boolean =
     agentId == agent.value && gate == "active" && state == "active"

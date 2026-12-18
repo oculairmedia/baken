@@ -22,9 +22,9 @@ use crate::error::CoreError;
 use crate::hooks::{HostAdapter, PlatformEvents, PlatformHooks, RuntimeHost};
 use crate::ops::{SignedMembershipOp, decode_envelopes};
 use crate::records::{
-    CatalogDocument, FeedAppendRequest, LogPosition, MembershipView, NodeEvent, NodeInfo,
-    NodeOptions, PeerAddress, PeerPresence, PlacementStatus, parse_hex32, parse_node_id,
-    presence_view,
+    CatalogDocument, FailoverSetting, FeedAppendRequest, LogPosition, MembershipView, NodeEvent,
+    NodeInfo, NodeOptions, PeerAddress, PeerPresence, PlacementStatus, TakeoverOutcome,
+    parse_hex32, parse_node_id, presence_view,
 };
 use crate::stream::{
     CatalogEvent, CatalogEventListener, MembershipListener, NodeEventListener, PresenceListener,
@@ -655,6 +655,47 @@ impl CoreNode {
         })
         .await??;
         Ok(())
+    }
+
+    /// Takes `agent_id` over on this node by hand (placement-v1 P-45): the user decided, so the
+    /// failover mode and unreachable window do not apply. The node claims the agent over its copy
+    /// of the canonical tip, installs the line, starts the runtime and becomes the holder. The
+    /// outcome lists the tool calls the old holder started and never finished, so the user can be
+    /// told what may run again.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`]; [`CoreError::Refused`] with a stable `reason`: `unknown_agent`,
+    /// `busy`, `already_holder`, `no_takeover`, `no_execute`, `not_active` or `quorum_unsupported`;
+    /// [`CoreError::RuntimeHost`], [`CoreError::Projection`], [`CoreError::Store`] or
+    /// [`CoreError::Log`] when the install fails after the claim was written (the node keeps
+    /// retrying it).
+    pub async fn take_over_agent(&self, agent_id: String) -> Result<TakeoverOutcome, CoreError> {
+        let running = self.current()?;
+        let handle = running.node.agent(&AgentId::new(agent_id));
+        let taken = hop(&running.runtime, async move { handle.take_over().await }).await??;
+        Ok(TakeoverOutcome::from(&taken))
+    }
+
+    /// What happens when the node holding `agent_id` goes away: a candidate takes over by itself
+    /// after a window, or only a user does (placement-v1 P-46). `None` when this node has no copy
+    /// of the agent's log.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`], [`CoreError::Store`] or [`CoreError::Log`].
+    pub async fn failover_setting(
+        &self,
+        agent_id: String,
+    ) -> Result<Option<FailoverSetting>, CoreError> {
+        let running = self.current()?;
+        let task = Arc::clone(&running);
+        let agent = AgentId::new(agent_id);
+        let setting = hop(&running.runtime, async move {
+            task.node.failover_setting(&agent)
+        })
+        .await??;
+        Ok(setting.map(FailoverSetting::from))
     }
 
     /// Moves `agent_id`, which this node holds, to the member `target` (node id, hex): quiesce,

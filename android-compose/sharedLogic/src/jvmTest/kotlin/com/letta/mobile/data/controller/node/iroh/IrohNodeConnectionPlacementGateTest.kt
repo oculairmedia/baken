@@ -1,7 +1,9 @@
 package com.letta.mobile.data.controller.node.iroh
 
 import com.letta.mobile.core.ffi.CoreException
+import com.letta.mobile.core.ffi.FailoverSetting
 import com.letta.mobile.core.ffi.PlacementStatus
+import com.letta.mobile.core.ffi.TakeoverOutcome
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.node.core.CoreNodeAgentControl
 import com.letta.mobile.data.node.core.CoreNodeId
@@ -62,6 +64,8 @@ class IrohNodeConnectionPlacementGateTest {
         override suspend fun placement(agent: AgentId): PlacementStatus? = answer()
         override suspend fun createAgent(agent: AgentId): Unit = unused()
         override suspend fun moveAgent(agent: AgentId, target: CoreNodeId): ULong = unused()
+        override suspend fun takeOverAgent(agent: AgentId): TakeoverOutcome = unused()
+        override suspend fun failoverSetting(agent: AgentId): FailoverSetting? = unused()
 
         private fun unused(): Nothing =
             throw UnsupportedOperationException("the placement gate reads placement only")

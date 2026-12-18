@@ -2243,14 +2243,7 @@ impl<S: Store + 'static> Actor<S> {
         let view = self.inner.membership.view();
         check_takeover(&record, &view, &self.me())
             .map_err(|refusal| NodeError::Refused(refusal.code().into()))?;
-        // A move, a vote round, a startup probe or an unfinished install owns the actor's state.
-        if self.holder.is_some()
-            || self.source.is_some()
-            || self.target.is_some()
-            || self.probe.is_some()
-            || self.claim.is_some()
-            || self.pending_install
-        {
+        if self.owns_placement_work() {
             return Err(NodeError::Refused("busy".into()));
         }
         let line = self.inner.canonical(self.log_id, None)?;
@@ -2264,6 +2257,15 @@ impl<S: Store + 'static> Actor<S> {
             .record()
             .map_or_else(|| claim_epoch(&record, &self.me()), |opened| opened.epoch);
         Ok(TakenOver { epoch, uncertain })
+    }
+
+    /// Whether a hold, a move, a vote round, a startup probe or an unfinished install is in
+    /// progress: any of them owns the actor's placement state, so a takeover must wait.
+    fn owns_placement_work(&self) -> bool {
+        let moving = self.source.is_some() || self.target.is_some();
+        let starting = self.probe.is_some() || self.pending_install;
+        let holding = self.holder.is_some() || self.claim.is_some();
+        moving || starting || holding
     }
 
     /// An `epoch_open` over `record`'s canonical tip with no votes and no uncertain actions.

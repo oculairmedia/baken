@@ -477,6 +477,77 @@ impl PlacementStatus {
     }
 }
 
+/// What happens when the node holding an agent goes away (placement-v1 P-46).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum FailoverSetting {
+    /// A candidate takes the agent over by itself after the holder has been unreachable this long.
+    Automatic {
+        /// The unreachable window in milliseconds.
+        after_ms: u64,
+    },
+    /// Only a user takes the agent over, with `take_over_agent`.
+    Manual,
+}
+
+impl From<core_placement::FailoverSetting> for FailoverSetting {
+    fn from(setting: core_placement::FailoverSetting) -> Self {
+        match setting {
+            core_placement::FailoverSetting::Automatic { after_ms } => Self::Automatic { after_ms },
+            core_placement::FailoverSetting::Manual => Self::Manual,
+        }
+    }
+}
+
+impl From<FailoverSetting> for core_placement::FailoverSetting {
+    fn from(setting: FailoverSetting) -> Self {
+        match setting {
+            FailoverSetting::Automatic { after_ms } => Self::Automatic { after_ms },
+            FailoverSetting::Manual => Self::Manual,
+        }
+    }
+}
+
+/// A tool call the old holder started and never reported finished. After a takeover it may or may
+/// not have taken effect, so the user is told it may run again.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct UncertainAction {
+    /// The idempotency key the call carried.
+    pub idempotency_key: String,
+    /// The tool call.
+    pub tool_call_id: String,
+    /// The conversation it ran in.
+    pub conversation_id: String,
+}
+
+/// What a manual takeover opened.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct TakeoverOutcome {
+    /// The epoch number the takeover opened.
+    pub epoch_n: u64,
+    /// The new holder of that epoch (this node), hex.
+    pub epoch_claimant: String,
+    /// Calls that may or may not have taken effect, ordered by idempotency key.
+    pub uncertain: Vec<UncertainAction>,
+}
+
+impl From<&core_node::TakenOver> for TakeoverOutcome {
+    fn from(taken: &core_node::TakenOver) -> Self {
+        Self {
+            epoch_n: taken.epoch.n,
+            epoch_claimant: taken.epoch.claimant.to_hex(),
+            uncertain: taken
+                .uncertain
+                .iter()
+                .map(|action| UncertainAction {
+                    idempotency_key: action.idempotency_key.clone(),
+                    tool_call_id: action.tool_call_id.clone(),
+                    conversation_id: action.conversation_id.as_str().to_owned(),
+                })
+                .collect(),
+        }
+    }
+}
+
 /// One document the node's catalog registry lists.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct CatalogDocument {
