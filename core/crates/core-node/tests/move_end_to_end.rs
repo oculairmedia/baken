@@ -675,6 +675,9 @@ mod grants;
 #[path = "move_end_to_end/refusal.rs"]
 mod refusal;
 
+#[path = "move_end_to_end/move_check.rs"]
+mod move_check;
+
 /// Failover and the returning holder: A is partitioned while it writes a turn; B claims by
 /// failover, materializes and holds; on healing, A sees B's epoch, stops (F4) and reports
 /// `fenced`, and B records A's stranded tail as a divergence.

@@ -1036,6 +1036,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_move_agent(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_move_check(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_node_id(
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_placement(
@@ -1203,6 +1205,8 @@ internal object UniffiLib {
     external fun uniffi_baken_core_fn_method_corenode_membership_ops(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_baken_core_fn_method_corenode_move_agent(`ptr`: Long,`agentId`: RustBuffer.ByValue,`target`: RustBuffer.ByValue,
+    ): Long
+    external fun uniffi_baken_core_fn_method_corenode_move_check(`ptr`: Long,`agentId`: RustBuffer.ByValue,`targets`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_node_id(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1558,6 +1562,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_move_agent() and 0xFFFF) != 57592) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_move_check() and 0xFFFF) != 37311) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_corenode_node_id() and 0xFFFF) != 26599) {
@@ -2818,6 +2825,18 @@ public interface CoreNodeInterface {
     suspend fun `moveAgent`(`agentId`: kotlin.String, `target`: kotlin.String): kotlin.ULong
     
     /**
+     * The read-only move check of `agent_id` against each of `targets` (placement-v1 A2), in order. Only the holder
+     * asks, and only members it sees online with `node.execute` and `store`; the others read unanswered with nothing
+     * sent. Returns within about 2 s. It changes nothing on either node.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] for a bad node id, [`CoreError::Refused`] when this
+     * node does not hold the agent.
+     */
+    suspend fun `moveCheck`(`agentId`: kotlin.String, `targets`: List<kotlin.String>): List<MoveCheck>
+    
+    /**
      * The node id, hex.
      *
      * # Errors
@@ -3819,6 +3838,39 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
         { future -> UniffiLib.ffi_baken_core_rust_future_free_u64(future) },
         // lift function
         { FfiConverterULong.lift(it) },
+        // Error FFI converter
+        CoreException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * The read-only move check of `agent_id` against each of `targets` (placement-v1 A2), in order. Only the holder
+     * asks, and only members it sees online with `node.execute` and `store`; the others read unanswered with nothing
+     * sent. Returns within about 2 s. It changes nothing on either node.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] for a bad node id, [`CoreError::Refused`] when this
+     * node does not hold the agent.
+     */
+    @Throws(CoreException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `moveCheck`(`agentId`: kotlin.String, `targets`: List<kotlin.String>) : List<MoveCheck> {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_baken_core_fn_method_corenode_move_check(
+                uniffiHandle,
+                
+        FfiConverterString.lower(`agentId`),
+        FfiConverterSequenceString.lower(`targets`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_baken_core_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_baken_core_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_baken_core_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeMoveCheck.lift(it) },
         // Error FFI converter
         CoreException.ErrorHandler,
     )
@@ -8408,6 +8460,70 @@ public object FfiConverterTypeModelProfileBinding: FfiConverterRustBuffer<ModelP
 
 
 /**
+ * A member's answer to the read-only move check (placement-v1 A2): `reason` is the first P-31 refusal code, or null
+ * when it would accept a `prepare`; `detail` is that refusal's bounded list (A1-10).
+ */
+data class MoveCheck (
+    /**
+     * The member, lowercase hex.
+     */
+    var `target`: kotlin.String
+    , 
+    /**
+     * Whether the member answered in time. False for an offline member, an older node or a timeout.
+     */
+    var `answered`: kotlin.Boolean
+    , 
+    /**
+     * The refusal code, or null when it would prepare (or did not answer).
+     */
+    var `reason`: kotlin.String?
+    , 
+    /**
+     * The refusal's bounded list.
+     */
+    var `detail`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMoveCheck: FfiConverterRustBuffer<MoveCheck> {
+    override fun read(buf: ByteBuffer): MoveCheck {
+        return MoveCheck(
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MoveCheck) = (
+            FfiConverterString.allocationSize(value.`target`) +
+            FfiConverterBoolean.allocationSize(value.`answered`) +
+            FfiConverterOptionalString.allocationSize(value.`reason`) +
+            FfiConverterSequenceString.allocationSize(value.`detail`)
+    )
+
+    override fun write(value: MoveCheck, buf: ByteBuffer) {
+            FfiConverterString.write(value.`target`, buf)
+            FfiConverterBoolean.write(value.`answered`, buf)
+            FfiConverterOptionalString.write(value.`reason`, buf)
+            FfiConverterSequenceString.write(value.`detail`, buf)
+    }
+}
+
+
+
+/**
  * A complete replacement for the node-local bindings at start (RH-11).
  */
 data class NodeBindings (
@@ -11034,6 +11150,34 @@ public object FfiConverterSequenceTypeModelProfileBinding: FfiConverterRustBuffe
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeModelProfileBinding.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMoveCheck: FfiConverterRustBuffer<List<MoveCheck>> {
+    override fun read(buf: ByteBuffer): List<MoveCheck> {
+        val len = buf.getInt()
+        return List<MoveCheck>(len) {
+            FfiConverterTypeMoveCheck.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MoveCheck>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMoveCheck.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MoveCheck>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMoveCheck.write(it, buf)
         }
     }
 }

@@ -186,6 +186,10 @@ pub(crate) struct Inner<S> {
     pub(crate) agent_doc_creation: tokio::sync::Mutex<()>,
     /// Holder logs awaiting a signed divergence payload for the session tree.
     pub(crate) pending_catalog: Mutex<BTreeSet<LogId>>,
+    /// Move checks this node sent and awaits, by nonce (placement-v1 A2-5).
+    pub(crate) checks: crate::move_check::Checks,
+    /// A move check's target facts per (log, canonical tip) (A2-7).
+    pub(crate) facts_cache: crate::move_check::FactsCache,
     pub(crate) backend_jobs: BackendJobs,
 }
 
@@ -637,6 +641,29 @@ impl<S: Store + 'static> Inner<S> {
 
     fn on_place(self: &Arc<Self>, peer: NodeId, message: PlaceMessage) {
         self.heard(peer);
+        // Placement-v1 A2 is answered at the node: a check never reaches an actor's move state (MV-1).
+        let message = match message {
+            PlaceMessage::MoveCheck {
+                log_id,
+                store_format,
+                runtime_parity,
+                nonce,
+            } => {
+                self.answer_move_check(peer, log_id, store_format, &runtime_parity, nonce);
+                return;
+            }
+            PlaceMessage::MoveCheckResult {
+                nonce,
+                reason,
+                detail,
+            } => {
+                let reason = (!reason.is_empty()).then_some(reason);
+                self.checks
+                    .on_result(peer, nonce, crate::MoveCheckAnswer { reason, detail });
+                return;
+            }
+            other => other,
+        };
         let log_id = match &message {
             PlaceMessage::MoveRequest { log_id, .. }
             | PlaceMessage::Prepare { log_id, .. }
@@ -654,6 +681,109 @@ impl<S: Store + 'static> Inner<S> {
                 message,
             });
         }
+    }
+
+    /// The target side of a move check (A2-2, A2-3): answers only the holder of record, runs prepare's checks except
+    /// `bad_epoch` against facts cached per canonical tip, and changes nothing (MV-2).
+    fn answer_move_check(
+        self: &Arc<Self>,
+        from: NodeId,
+        log_id: LogId,
+        store_format: u64,
+        runtime_parity: &str,
+        nonce: u64,
+    ) {
+        let Ok(Some(record)) = self.record(log_id) else {
+            return;
+        };
+        if !record.may_append(&from) {
+            return;
+        }
+        let tip = Some(record.tip);
+        let facts = match self.facts_cache.get(log_id, tip) {
+            Some(facts) => facts,
+            None => match self.target_facts(log_id, tip) {
+                Ok(facts) => {
+                    self.facts_cache.put(log_id, tip, facts.clone());
+                    facts
+                }
+                Err(_) => return,
+            },
+        };
+        let view = self.membership.view();
+        let refusal = core_placement::pipeline::check_move(
+            store_format,
+            runtime_parity,
+            &view,
+            &self.id,
+            &facts,
+        )
+        .err();
+        let reason = refusal
+            .as_ref()
+            .map(|r| r.code().to_owned())
+            .unwrap_or_default();
+        let detail = refusal.map(|r| r.detail()).unwrap_or_default();
+        self.send_place(
+            from,
+            &PlaceMessage::MoveCheckResult {
+                nonce,
+                reason,
+                detail,
+            },
+        );
+    }
+
+    /// The holder side of one move check (A2-1, A2-5): only an online, eligible member is asked, one check per
+    /// (log, target) is in flight, and no answer within the timeout is `None`.
+    async fn check_target(
+        self: &Arc<Self>,
+        log_id: LogId,
+        target: NodeId,
+    ) -> Option<crate::MoveCheckAnswer> {
+        if target == self.id || !self.may_check(&target) {
+            return None;
+        }
+        let (nonce, answer, publish) = match self.checks.begin(log_id, target) {
+            crate::move_check::Begin::Join(shared) => {
+                return crate::move_check::joined(shared).await;
+            }
+            crate::move_check::Begin::Start {
+                nonce,
+                answer,
+                publish,
+            } => (nonce, answer, publish),
+        };
+        self.send_place(
+            target,
+            &PlaceMessage::MoveCheck {
+                log_id,
+                store_format: core_log::allowlist::STORE_FORMAT,
+                runtime_parity: self.parity.clone(),
+                nonce,
+            },
+        );
+        let result = tokio::time::timeout(crate::CHECK_TIMEOUT, answer)
+            .await
+            .ok()
+            .and_then(Result::ok);
+        self.checks
+            .finish(log_id, target, nonce, &publish, result.clone());
+        result
+    }
+
+    /// A member the holder may check: active with `node.execute` and `store`, and online by this node's presence.
+    fn may_check(&self, target: &NodeId) -> bool {
+        let view = self.membership.view();
+        let eligible = view.status(target) == Some(core_membership::MemberStatus::Active)
+            && view.has_capability(target, Capability::NODE_EXECUTE)
+            && view.has_capability(target, Capability::STORE);
+        eligible
+            && self
+                .presence
+                .view()
+                .iter()
+                .any(|peer| peer.node == *target && peer.online)
     }
 
     /// node.info for this node.
@@ -816,6 +946,8 @@ impl<S: Store + 'static> Node<S> {
             shell_creation: tokio::sync::Mutex::new(()),
             agent_doc_creation: tokio::sync::Mutex::new(()),
             pending_catalog: Mutex::new(BTreeSet::new()),
+            checks: crate::move_check::Checks::default(),
+            facts_cache: crate::move_check::FactsCache::default(),
             backend_jobs: backend_lease.jobs(),
         });
         resume_actors(&runtime, &inner).await?;
@@ -824,6 +956,36 @@ impl<S: Store + 'static> Node<S> {
             runtime: Some(runtime),
             _backend_lease: backend_lease,
         })
+    }
+
+    /// The read-only move check of `agent` against each of `targets` (placement-v1 A2): an answer per target, `None`
+    /// when there is none. Only the holder of record asks, and only members its presence view shows online with
+    /// `node.execute` and `store` (A2-1); the rest read `None` with nothing sent. All checks run at once and the call
+    /// returns within [`crate::CHECK_TIMEOUT`]. A check changes nothing on either node.
+    ///
+    /// # Errors
+    ///
+    /// [`NodeError::Refused`] (`not_holder`) when this node does not hold the agent; a store error reading it.
+    pub fn move_check(
+        &self,
+        agent: &AgentId,
+        targets: Vec<NodeId>,
+    ) -> impl std::future::Future<Output = Result<Vec<Option<crate::MoveCheckAnswer>>, NodeError>>
+    + Send
+    + 'static {
+        let inner = Arc::clone(&self.inner);
+        let log_id = core_log::hashes::log_id(agent);
+        async move {
+            let record = inner.record(log_id)?;
+            if !record.is_some_and(|r| r.may_append(&inner.id)) {
+                return Err(NodeError::Refused("not_holder".into()));
+            }
+            let checks = targets.into_iter().map(|target| {
+                let inner = Arc::clone(&inner);
+                async move { inner.check_target(log_id, target).await }
+            });
+            Ok(futures::future::join_all(checks).await)
+        }
     }
 
     /// This node's id.

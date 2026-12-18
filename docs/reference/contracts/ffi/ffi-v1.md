@@ -99,6 +99,11 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
   to peers. A refused move carries the placement abort code in `reason` and the target's bounded findings in
   `detail`, in order. Local aborts have an empty list. (Additive) `refusal` is the target's P-31 code when `reason`
   is `refused` and null for every other reason.
+- F-8c (Additive, placement-v1 A2) `move_check(agent_id, targets) -> [MoveCheck {target, answered, reason?, detail}]`
+  asks each target the read-only move check, in order. Only the holder asks, and only members it sees online with
+  `node.execute` and `store`; others read `answered: false` with nothing sent. `reason` is the first P-31 code or null
+  when the target would prepare. It returns within about 2 s and changes nothing. `Refused { reason: "not_holder" }`
+  when this node does not hold the agent.
 - F-8b (Additive) `move_agent` refuses a request it cannot begin with `Refused { reason }`, where `reason` is
   `not_holder` (this node does not hold the agent), `busy` (it is already moving the agent), `same_node` or
   `target_ineligible` (the target is not an active member with `node.execute` and `store`).

@@ -30,6 +30,8 @@ mod takeover;
 
 #[path = "bridge_lineage_tests.rs"]
 mod lineage;
+#[path = "bridge_move_check_tests.rs"]
+mod move_check;
 
 #[path = "bridge_held_tests.rs"]
 mod held;
