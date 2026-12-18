@@ -2,16 +2,18 @@ package com.letta.mobile.data.node.core
 
 import com.letta.mobile.core.ffi.CatalogDocument
 import com.letta.mobile.core.ffi.CatalogEvent
+import com.letta.mobile.core.ffi.CoreBinding
 import com.letta.mobile.core.ffi.FailoverSetting
 import com.letta.mobile.core.ffi.MembershipView
 import com.letta.mobile.core.ffi.NodeEvent
 import com.letta.mobile.core.ffi.NodeInfo
-import com.letta.mobile.core.ffi.PeerPresence
 import com.letta.mobile.core.ffi.PeerAddress
+import com.letta.mobile.core.ffi.PeerPresence
 import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.core.ffi.SignedMembershipOp
 import com.letta.mobile.core.ffi.TakeoverOutcome
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.transport.identity.TransportPeerId
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -39,6 +41,9 @@ interface CoreNodeHandle : CoreNodeMembershipControl, CoreNodeAgentControl, Auto
 
     /** node.info v1 for this node. */
     suspend fun info(): NodeInfo
+
+    /** The core's signed binding of its id to the shell endpoint [endpoint] (node.info info-v1 "Core binding"). */
+    suspend fun coreBinding(endpoint: TransportPeerId): CoreBinding
 
     /** The documents the node's catalog registry lists. */
     suspend fun catalogDocuments(): List<CatalogDocument>

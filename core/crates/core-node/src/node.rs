@@ -1098,6 +1098,12 @@ impl<S: Store + 'static> Node<S> {
         self.inner.info()
     }
 
+    /// This core's node.info core binding to the shell endpoint `endpoint` (info-v1 "Core binding").
+    #[must_use]
+    pub fn core_binding(&self, endpoint: &NodeId) -> crate::binding::CoreBinding {
+        crate::binding::sign_core_binding(&self.inner.key, endpoint)
+    }
+
     /// Local transport counters, kept separate from the network node.info response.
     #[must_use]
     pub fn endpoint_counters(&self) -> Option<core_carrier::EndpointCounters> {

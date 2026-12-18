@@ -22,8 +22,8 @@ use crate::error::CoreError;
 use crate::hooks::{HostAdapter, PlatformEvents, PlatformHooks, RuntimeHost};
 use crate::ops::{SignedMembershipOp, decode_envelopes};
 use crate::records::{
-    CatalogDocument, FailoverSetting, FeedAppendRequest, LogPosition, MembershipView, NodeEvent,
-    NodeInfo, NodeOptions, PeerAddress, PeerPresence, PlacementStatus, TakeoverOutcome,
+    CatalogDocument, CoreBinding, FailoverSetting, FeedAppendRequest, LogPosition, MembershipView,
+    NodeEvent, NodeInfo, NodeOptions, PeerAddress, PeerPresence, PlacementStatus, TakeoverOutcome,
     parse_hex32, parse_node_id, presence_view,
 };
 use crate::stream::{
@@ -399,6 +399,18 @@ impl CoreNode {
         let mut info = NodeInfo::from(running.node.info());
         info.endpoint_counters = running.node.endpoint_counters().map(Into::into);
         Ok(info)
+    }
+
+    /// This core's node.info core binding to the shell endpoint `endpoint_id` (lowercase hex): the
+    /// core signs; the caller never sees its key.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::NotRunning`], [`CoreError::InvalidArgument`] when `endpoint_id` is not a
+    /// canonical node id.
+    pub fn core_binding(&self, endpoint_id: String) -> Result<CoreBinding, CoreError> {
+        let endpoint = parse_node_id(&endpoint_id)?;
+        Ok(self.current()?.node.core_binding(&endpoint).into())
     }
 
     /// The I6 runtime parity this node reports (`letta-code@<version>+lcp:<sha256>`).

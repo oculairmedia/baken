@@ -58,6 +58,7 @@ address text form. Ids cross as lowercase hex strings, agent ids as their text.
 | `is_running()`, `node_id()`, `address()` | | `address` is the id plus, on iroh, the endpoint's direct addresses and relay |
 | `async connect(peer)` | `suspend` | `Node::connect`: a log session and a catalog sync kept with redial (node-v1 N-4) |
 | `info()`, `runtime_parity()` | | node.info v1 (node-v1 §5) with optional local `endpoint_counters`, and the I6 parity string |
+| `core_binding(endpoint_id) -> CoreBinding` | `coreBinding` | node.info's core binding ([info-v1](../node.info/info-v1.md) "Core binding"): the running core signs its id bound to the given shell endpoint id with its own key; `InvalidArgument` for a non-canonical id, `NotRunning` when stopped |
 | `membership()` | | the membership view snapshot |
 | `async append_feed(agent_id, entry) -> u64` | `suspend appendFeed` | The active holder with `node.execute` appends a feed v1 JSON object verbatim and returns the assigned conversation feed sequence. The request carries `conversation_id`, `turn`, `kind`, `entry` bytes and optional `replaces_feed_seq`. |
 | `async flush(agent_id) -> LogPosition` | `suspend flush` | The active holder with `node.execute` exports outstanding changes and returns the canonical `seq` and entry `hash` in hex. |

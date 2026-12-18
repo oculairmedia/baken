@@ -230,6 +230,25 @@ public class com/letta/mobile/core/ffi/CatalogEventListenerImpl : com/letta/mobi
 public final class com/letta/mobile/core/ffi/CatalogEventListenerImpl$Companion {
 }
 
+public final class com/letta/mobile/core/ffi/CoreBinding {
+	public static final field Companion Lcom/letta/mobile/core/ffi/CoreBinding$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/core/ffi/CoreBinding;
+	public static synthetic fun copy$default (Lcom/letta/mobile/core/ffi/CoreBinding;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/core/ffi/CoreBinding;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCoreNodeId ()Ljava/lang/String;
+	public final fun getSignature ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun setCoreNodeId (Ljava/lang/String;)V
+	public final fun setSignature (Ljava/lang/String;)V
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/core/ffi/CoreBinding$Companion {
+}
+
 public abstract class com/letta/mobile/core/ffi/CoreException : java/lang/Exception {
 	public static final field ErrorHandler Lcom/letta/mobile/core/ffi/CoreException$ErrorHandler;
 }
@@ -330,6 +349,7 @@ public class com/letta/mobile/core/ffi/CoreNode : com/letta/mobile/core/ffi/Core
 	public fun checkpoint (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun close ()V
 	public fun connect (Lcom/letta/mobile/core/ffi/PeerAddress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun coreBinding (Ljava/lang/String;)Lcom/letta/mobile/core/ffi/CoreBinding;
 	public fun createAgent (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun destroy ()V
 	public fun failoverSetting (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -371,6 +391,7 @@ public abstract interface class com/letta/mobile/core/ffi/CoreNodeInterface {
 	public abstract fun catalogWriteShell (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun checkpoint (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun connect (Lcom/letta/mobile/core/ffi/PeerAddress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun coreBinding (Ljava/lang/String;)Lcom/letta/mobile/core/ffi/CoreBinding;
 	public abstract fun createAgent (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun failoverSetting (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun flush (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -1078,6 +1099,26 @@ public final class com/letta/mobile/core/ffi/FfiConverterTypeCatalogEventListene
 	public fun read (Ljava/nio/ByteBuffer;)Lcom/letta/mobile/core/ffi/CatalogEventListener;
 	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
 	public fun write (Lcom/letta/mobile/core/ffi/CatalogEventListener;Ljava/nio/ByteBuffer;)V
+	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
+}
+
+public final class com/letta/mobile/core/ffi/FfiConverterTypeCoreBinding : com/letta/mobile/core/ffi/FfiConverterRustBuffer {
+	public static final field INSTANCE Lcom/letta/mobile/core/ffi/FfiConverterTypeCoreBinding;
+	public fun allocationSize-I7RO_PI (Lcom/letta/mobile/core/ffi/CoreBinding;)J
+	public synthetic fun allocationSize-I7RO_PI (Ljava/lang/Object;)J
+	public fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/CoreBinding;
+	public synthetic fun lift (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public synthetic fun lift (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Lcom/letta/mobile/core/ffi/CoreBinding;
+	public synthetic fun liftFromRustBuffer (Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;)Ljava/lang/Object;
+	public fun lower (Lcom/letta/mobile/core/ffi/CoreBinding;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lower (Ljava/lang/Object;)Ljava/lang/Object;
+	public fun lowerIntoRustBuffer (Lcom/letta/mobile/core/ffi/CoreBinding;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public synthetic fun lowerIntoRustBuffer (Ljava/lang/Object;)Lcom/letta/mobile/core/ffi/RustBuffer$ByValue;
+	public fun read (Ljava/nio/ByteBuffer;)Lcom/letta/mobile/core/ffi/CoreBinding;
+	public synthetic fun read (Ljava/nio/ByteBuffer;)Ljava/lang/Object;
+	public fun write (Lcom/letta/mobile/core/ffi/CoreBinding;Ljava/nio/ByteBuffer;)V
 	public synthetic fun write (Ljava/lang/Object;Ljava/nio/ByteBuffer;)V
 }
 
@@ -42567,6 +42608,7 @@ public abstract interface class com/letta/mobile/data/node/core/CoreNodeHandle :
 	public abstract fun catalogEvents ()Lkotlinx/coroutines/flow/Flow;
 	public abstract fun catalogViewJson (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun connect (Lcom/letta/mobile/core/ffi/PeerAddress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun coreBinding-s8TOfBE (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun isRunning ()Z
 	public abstract fun nodeEvents ()Lkotlinx/coroutines/flow/Flow;
@@ -42830,6 +42872,7 @@ public final class com/letta/mobile/data/node/core/UniffiCoreNode : com/letta/mo
 	public fun catalogViewJson (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun close ()V
 	public fun connect (Lcom/letta/mobile/core/ffi/PeerAddress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun coreBinding-s8TOfBE (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun createAgent-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun failoverSetting-gfLNG5k (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -43053,6 +43096,15 @@ public final class com/letta/mobile/data/node/host/StoreAuthorizedMailboxPort : 
 	public fun read-AUj9QbE (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public abstract interface class com/letta/mobile/data/node/info/Ed25519Verifier {
+	public abstract fun verify ([B[B[B)Z
+}
+
+public final class com/letta/mobile/data/node/info/IrohEd25519Verifier : com/letta/mobile/data/node/info/Ed25519Verifier {
+	public static final field INSTANCE Lcom/letta/mobile/data/node/info/IrohEd25519Verifier;
+	public fun verify ([B[B[B)Z
+}
+
 public final class com/letta/mobile/data/node/info/NodeAvailability : java/lang/Enum {
 	public static final field COMPATIBLE Lcom/letta/mobile/data/node/info/NodeAvailability;
 	public static final field LIMITED Lcom/letta/mobile/data/node/info/NodeAvailability;
@@ -43106,6 +43158,42 @@ public final class com/letta/mobile/data/node/info/NodeCompatibilityRule {
 	public static final field INSTANCE Lcom/letta/mobile/data/node/info/NodeCompatibilityRule;
 	public final fun evaluate (Lcom/letta/mobile/data/node/info/NodeInfo;Lcom/letta/mobile/data/node/info/NodeInfo;Lcom/letta/mobile/data/node/info/StoreFormatVersion;)Lcom/letta/mobile/data/node/info/NodeCompatibility;
 	public static synthetic fun evaluate$default (Lcom/letta/mobile/data/node/info/NodeCompatibilityRule;Lcom/letta/mobile/data/node/info/NodeInfo;Lcom/letta/mobile/data/node/info/NodeInfo;Lcom/letta/mobile/data/node/info/StoreFormatVersion;ILjava/lang/Object;)Lcom/letta/mobile/data/node/info/NodeCompatibility;
+}
+
+public final class com/letta/mobile/data/node/info/NodeCoreBinding {
+	public static final field Companion Lcom/letta/mobile/data/node/info/NodeCoreBinding$Companion;
+	public static final field DOMAIN Ljava/lang/String;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lcom/letta/mobile/data/node/info/NodeCoreBinding;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/info/NodeCoreBinding;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/node/info/NodeCoreBinding;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCoreNodeId ()Ljava/lang/String;
+	public final fun getSignature ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun message-d-y-eOs (Ljava/lang/String;)[B
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class com/letta/mobile/data/node/info/NodeCoreBinding$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lcom/letta/mobile/data/node/info/NodeCoreBinding$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/node/info/NodeCoreBinding;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/node/info/NodeCoreBinding;)V
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/node/info/NodeCoreBinding$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class com/letta/mobile/data/node/info/NodeCoreBindingVerifier {
+	public fun <init> (Lcom/letta/mobile/data/node/info/Ed25519Verifier;)V
+	public final fun verifiedCoreNodeId-joqfJc8 (Ljava/lang/String;Lcom/letta/mobile/data/node/info/NodeInfo;)Ljava/lang/String;
 }
 
 public final class com/letta/mobile/data/node/info/NodeFacts {
@@ -43190,8 +43278,8 @@ public final class com/letta/mobile/data/node/info/NodeIncompatibilityKind : jav
 public final class com/letta/mobile/data/node/info/NodeInfo {
 	public static final field Companion Lcom/letta/mobile/data/node/info/NodeInfo$Companion;
 	public fun <init> ()V
-	public fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/info/StoreFormatVersion;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/node/info/RuntimePatchSet;)V
-	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/info/StoreFormatVersion;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/node/info/RuntimePatchSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/info/StoreFormatVersion;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/node/info/RuntimePatchSet;Lcom/letta/mobile/data/node/info/NodeCoreBinding;)V
+	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/info/StoreFormatVersion;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/node/info/RuntimePatchSet;Lcom/letta/mobile/data/node/info/NodeCoreBinding;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
@@ -43200,12 +43288,14 @@ public final class com/letta/mobile/data/node/info/NodeInfo {
 	public final fun component6 ()Ljava/util/List;
 	public final fun component7 ()Ljava/util/List;
 	public final fun component8 ()Lcom/letta/mobile/data/node/info/RuntimePatchSet;
-	public final fun copy (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/info/StoreFormatVersion;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/node/info/RuntimePatchSet;)Lcom/letta/mobile/data/node/info/NodeInfo;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/info/NodeInfo;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/info/StoreFormatVersion;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/node/info/RuntimePatchSet;ILjava/lang/Object;)Lcom/letta/mobile/data/node/info/NodeInfo;
+	public final fun component9 ()Lcom/letta/mobile/data/node/info/NodeCoreBinding;
+	public final fun copy (ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/info/StoreFormatVersion;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/node/info/RuntimePatchSet;Lcom/letta/mobile/data/node/info/NodeCoreBinding;)Lcom/letta/mobile/data/node/info/NodeInfo;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/info/NodeInfo;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/letta/mobile/data/node/info/StoreFormatVersion;Ljava/util/List;Ljava/util/List;Lcom/letta/mobile/data/node/info/RuntimePatchSet;Lcom/letta/mobile/data/node/info/NodeCoreBinding;ILjava/lang/Object;)Lcom/letta/mobile/data/node/info/NodeInfo;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAppVersion ()Ljava/lang/String;
 	public final fun getCapabilities ()Ljava/util/List;
 	public final fun getCapabilitySet ()Ljava/util/Set;
+	public final fun getCoreBinding ()Lcom/letta/mobile/data/node/info/NodeCoreBinding;
 	public final fun getKnowsLettaCodeVersion ()Z
 	public final fun getLettaCodeVersion ()Ljava/lang/String;
 	public final fun getModels ()Ljava/util/List;
@@ -43237,8 +43327,8 @@ public abstract interface class com/letta/mobile/data/node/info/NodeInfoRpc {
 }
 
 public final class com/letta/mobile/data/node/info/NodeInfoService {
-	public fun <init> (Lcom/letta/mobile/data/node/info/NodeFacts;Lcom/letta/mobile/data/node/info/NodeRuntimeFacts;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/node/info/NodeFacts;Lcom/letta/mobile/data/node/info/NodeRuntimeFacts;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/node/info/NodeFacts;Lcom/letta/mobile/data/node/info/NodeRuntimeFacts;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/node/info/NodeFacts;Lcom/letta/mobile/data/node/info/NodeRuntimeFacts;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun read (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun readJson (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

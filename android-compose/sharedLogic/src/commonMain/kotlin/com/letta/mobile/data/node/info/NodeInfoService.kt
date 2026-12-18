@@ -64,11 +64,14 @@ object NodeOs {
 
 /**
  * Builds the node's [NodeInfo] from its [facts] and its live [runtime]. Every free-text value is
- * reduced to a version-like token, so neither a secret nor a host path can reach the wire.
+ * reduced to a version-like token, so neither a secret nor a host path can reach the wire. [coreBinding]
+ * is the running core's signed binding to this node's endpoint, or null when the node cannot bind one;
+ * a failing read omits the field and never fails the answer.
  */
 class NodeInfoService(
     private val facts: NodeFacts,
     private val runtime: NodeRuntimeFacts = NodeRuntimeFacts.None,
+    private val coreBinding: suspend () -> NodeCoreBinding? = { null },
 ) {
     /** The node as it is now. Never throws for a missing or failing App Server: those fields read unknown or empty. */
     suspend fun read(): NodeInfo = NodeInfo(
@@ -79,6 +82,7 @@ class NodeInfoService(
         capabilities = NodeCapability.entries.filter { it in facts.capabilities }.map { it.wireName },
         models = models(),
         runtimePatches = patches(),
+        coreBinding = binding(),
     )
 
     /** [read] as the admin_rpc result element, every field present. */
@@ -90,6 +94,14 @@ class NodeInfoService(
         throw cancelled
     } catch (_: Exception) {
         emptyList()
+    }
+
+    private suspend fun binding(): NodeCoreBinding? = try {
+        coreBinding()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
 
     private fun patches(): RuntimePatchSet {

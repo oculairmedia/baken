@@ -1,0 +1,89 @@
+{
+  "description": "node.info v1 core binding (info-v1.md, 'Core binding'). The message is SHA-256 of the UTF-8 domain, one 0x00 byte, the 32 core node id bytes and the 32 session endpoint id bytes; the signature is Ed25519 (RFC 8032, strict verification) by the core node key over that 32-byte message. Keys are RFC 8032 seeds of 32 repeated bytes: core 0x07, endpoint 0x09, other endpoint 0x0a, other core 0x08. session_endpoint_id is the id the client's own transport authenticated, never a response field. verified_core_node_id is what a verifier returns (null: unverified).",
+  "domain": "baken 2026-12-18 node.info core binding v1",
+  "core_seed_byte": 7,
+  "core_node_id": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+  "endpoint_id": "fd1724385aa0c75b64fb78cd602fa1d991fdebf76b13c58ed702eac835e9f618",
+  "message_sha256": "370c3ffadc80f9978be7940032cf9e98ce8897cb3f92fe7e7d3d78e68652ca13",
+  "signature": "2740d784a627748776279b8e4df440b7e20a80a1f10a56a3ca160d8ee6166a9734e142cf92c3f008260b32f031cdc3e5f638587361ca3eda9d64c4a23a631907",
+  "cases": [
+    {
+      "name": "real_node",
+      "session_endpoint_id": "fd1724385aa0c75b64fb78cd602fa1d991fdebf76b13c58ed702eac835e9f618",
+      "core_binding": {
+        "core_node_id": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+        "signature": "2740d784a627748776279b8e4df440b7e20a80a1f10a56a3ca160d8ee6166a9734e142cf92c3f008260b32f031cdc3e5f638587361ca3eda9d64c4a23a631907"
+      },
+      "verified_core_node_id": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c"
+    },
+    {
+      "name": "swapped_core_id",
+      "session_endpoint_id": "fd1724385aa0c75b64fb78cd602fa1d991fdebf76b13c58ed702eac835e9f618",
+      "core_binding": {
+        "core_node_id": "1398f62c6d1a457c51ba6a4b5f3dbd2f69fca93216218dc8997e416bd17d93ca",
+        "signature": "2740d784a627748776279b8e4df440b7e20a80a1f10a56a3ca160d8ee6166a9734e142cf92c3f008260b32f031cdc3e5f638587361ca3eda9d64c4a23a631907"
+      },
+      "verified_core_node_id": null
+    },
+    {
+      "name": "bound_to_another_session",
+      "session_endpoint_id": "43a72e714401762df66b68c26dfbdf2682aaec9f2474eca4613e424a0fbafd3c",
+      "core_binding": {
+        "core_node_id": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+        "signature": "2740d784a627748776279b8e4df440b7e20a80a1f10a56a3ca160d8ee6166a9734e142cf92c3f008260b32f031cdc3e5f638587361ca3eda9d64c4a23a631907"
+      },
+      "verified_core_node_id": null
+    },
+    {
+      "name": "signed_by_another_core",
+      "session_endpoint_id": "fd1724385aa0c75b64fb78cd602fa1d991fdebf76b13c58ed702eac835e9f618",
+      "core_binding": {
+        "core_node_id": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+        "signature": "eaecfdf9b22a88a2262286e15569a8fd6b35240f4773224b157b0275d9f2b2f7315d7d4831bb207c937f5237f7ce80dc0784d37b8edce9c0d545c8c655b5220c"
+      },
+      "verified_core_node_id": null
+    },
+    {
+      "name": "flipped_signature_bit",
+      "session_endpoint_id": "fd1724385aa0c75b64fb78cd602fa1d991fdebf76b13c58ed702eac835e9f618",
+      "core_binding": {
+        "core_node_id": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+        "signature": "2740d784a627748776279b8e4df440b7e20a80a1f10a56a3ca160d8ee6166a9734e142cf92c3f008260b32f031cdc3e5f638587361ca3eda9d64c4a23a631906"
+      },
+      "verified_core_node_id": null
+    },
+    {
+      "name": "uppercase_core_id",
+      "session_endpoint_id": "fd1724385aa0c75b64fb78cd602fa1d991fdebf76b13c58ed702eac835e9f618",
+      "core_binding": {
+        "core_node_id": "EA4A6C63E29C520ABEF5507B132EC5F9954776AEBEBE7B92421EEA691446D22C",
+        "signature": "2740d784a627748776279b8e4df440b7e20a80a1f10a56a3ca160d8ee6166a9734e142cf92c3f008260b32f031cdc3e5f638587361ca3eda9d64c4a23a631907"
+      },
+      "verified_core_node_id": null
+    },
+    {
+      "name": "truncated_signature",
+      "session_endpoint_id": "fd1724385aa0c75b64fb78cd602fa1d991fdebf76b13c58ed702eac835e9f618",
+      "core_binding": {
+        "core_node_id": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+        "signature": "2740d784a627748776279b8e4df440b7e20a80a1f10a56a3ca160d8ee6166a9734e142cf92c3f008260b32f031cdc3e5f638587361ca3eda9d64c4a23a6319"
+      },
+      "verified_core_node_id": null
+    },
+    {
+      "name": "session_not_an_endpoint_id",
+      "session_endpoint_id": "local-node",
+      "core_binding": {
+        "core_node_id": "ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c",
+        "signature": "2740d784a627748776279b8e4df440b7e20a80a1f10a56a3ca160d8ee6166a9734e142cf92c3f008260b32f031cdc3e5f638587361ca3eda9d64c4a23a631907"
+      },
+      "verified_core_node_id": null
+    },
+    {
+      "name": "old_node_without_binding",
+      "session_endpoint_id": "fd1724385aa0c75b64fb78cd602fa1d991fdebf76b13c58ed702eac835e9f618",
+      "core_binding": null,
+      "verified_core_node_id": null
+    }
+  ]
+}

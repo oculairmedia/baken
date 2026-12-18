@@ -2,6 +2,7 @@ package com.letta.mobile.data.controller.node.iroh
 
 import com.letta.mobile.data.controller.node.iroh.auth.IrohAuthPolicy
 import com.letta.mobile.data.node.info.NodeCapability
+import com.letta.mobile.data.node.info.NodeCoreBinding
 import com.letta.mobile.data.node.info.NodeFacts
 import com.letta.mobile.data.node.info.NodeInfo
 import com.letta.mobile.data.node.info.NodeInfoWire
@@ -69,6 +70,25 @@ class NodeInfoRouteTest {
         router.moveCheckCounters = { error("ordinary peer must not sample counters") }
         assertEquals(before, info(router, JsonObject(mapOf("future" to JsonPrimitive(true)))))
         assertEquals(before, info(router, null))
+    }
+
+    @Test
+    fun anyPeerReadsTheCoreBindingWhenTheHostCanBindOne() = runTest {
+        val router = AdminRpcRegistry.buildRouter()
+        assertFalse("core_binding" in info(router, null).getValue("result").jsonObject, "no core, no field")
+
+        val binding = NodeCoreBinding("a".repeat(64), "b".repeat(128))
+        router.coreBinding = { binding }
+        val narrow = AdminRpcRequestContext(authenticated = true, grantedCapabilities = setOf(IrohPeerCapabilities.WORKACTIVITY_REPORT))
+        val reply = Json.parseToJsonElement(router.dispatch(AdminRpcInvocation("r", NodeInfoWire.METHOD, null, narrow))).jsonObject
+        val wire = reply.getValue("result").jsonObject.getValue("core_binding").jsonObject
+        assertEquals(JsonPrimitive(binding.coreNodeId), wire["core_node_id"])
+        assertEquals(JsonPrimitive(binding.signature), wire["signature"])
+
+        router.coreBinding = { error("core failed mid-read") }
+        val failed = info(router, null)
+        assertEquals(JsonPrimitive(true), failed["success"], "a failing binding never fails node.info")
+        assertFalse("core_binding" in failed.getValue("result").jsonObject)
     }
 
     private suspend fun info(router: AdminRpcRouter, params: JsonObject?): JsonObject {

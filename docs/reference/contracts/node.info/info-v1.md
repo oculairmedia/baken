@@ -38,6 +38,8 @@
     directory before they start (`$LETTA_MODS_DIR`, else `$LETTA_CONFIG_DIR/mods`, else
     `$HOME/.letta/mods`), so a `profile/<id>` model resolves through this node's binding
     (`LETTA_MODEL_PROFILES`, `LETTA_MODEL_PROFILE_BINDINGS`) the way it does on a host.
+- `core_binding` (object, optional): present only when the node runs a Rust core that is up and the host knows its
+  own endpoint id. See "Core binding" below. Absent on a node without a core, and on nodes that predate the field.
 - Every free-text value is reduced to a version-like token; no secret, hostname or host path is returned.
 - Errors: none specific. A failing App Server makes its fields read `unknown` or empty, never a failure.
 - Old peers: a node without this method answers the router's unknown-method error, or `forbidden`
@@ -72,3 +74,35 @@ A malformed measurement request fails with `invalid_params`. A missing grant or 
 `permission_denied`. An absent or replaced core or unavailable measurement fails with `core_off`.
 Older nodes that ignore the option return an ordinary response, which cannot satisfy a measurement.
 The Rust peer protocol's ordinary `node.info` never publishes the counters.
+
+## Core binding
+
+A `not_holder` refusal (node-protocol-v1 N-4.6a) names the holder by its core node id. The client needs to know which
+core each of its sessions reaches so it can match that id to a session it already has. It never dials an id taken
+from a refusal. `core_binding` lets a node vouch for its core without an admin grant:
+`{"core_node_id":"<64 lowercase hex>","signature":"<128 lowercase hex>"}`.
+
+- Message: the SHA-256 of the UTF-8 domain `baken 2026-12-18 node.info core binding v1`, one `0x00` byte, the 32 bytes
+  of `core_node_id`, then the 32 bytes of the endpoint id of the shell that answered (the Iroh endpoint the client
+  authenticated).
+- Signature: Ed25519 (RFC 8032) over that 32-byte message by the core's node key. That is the key whose public key is
+  `core_node_id`. The core signs. The shell only passes its own endpoint id in, and never sees the core key.
+- Verification (client, shared `NodeCoreBindingVerifier`): the session endpoint id comes from the client's own
+  transport. It is the endpoint id the client dialled and the QUIC handshake proved, never a response field. The
+  client rebuilds the message from that endpoint id and the reported `core_node_id`, then verifies the signature
+  strictly under `core_node_id`. Only a verifying binding yields a core node id for that session. Otherwise the
+  session has none. This covers a missing field (an old node), a non-canonical id, a malformed signature, a session
+  without an endpoint id, and a failed check. An unverified binding is never treated as an error, and it never
+  blocks the session.
+- What it proves: the holder of the core key bound that core to this endpoint. A peer cannot claim another node's
+  core. A swapped `core_node_id` fails, and so does a binding copied from another endpoint, because the endpoint id is
+  in the message. It does not prove the binding is current. A host that once ran a core can replay that core's
+  binding, so clients re-read it on every new session and keep no binding across sessions.
+- Who may read it: anyone who may read node.info. A core node id is a public key, and constellation members already
+  exchange it.
+- A host that cannot bind (no running core, the core stopped mid-read, no bound endpoint) omits the field and keeps
+  the rest of the answer. The answer never fails because of the binding.
+
+Vectors: `core-binding-vectors-v1.json` beside this file. Rust (core-node) signs and checks against them. Kotlin
+(sharedLogic jvmTest) verifies every case, and `BakenCoreBindingContractTest` has the real core, keyed with the
+vectors' seed, sign the same binding across the bridge.

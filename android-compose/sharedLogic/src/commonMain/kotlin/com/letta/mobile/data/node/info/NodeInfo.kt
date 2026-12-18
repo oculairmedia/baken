@@ -1,5 +1,7 @@
 package com.letta.mobile.data.node.info
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -138,6 +140,9 @@ data class RuntimePatchSet(
  * @property capabilities the [NodeCapability] wire names it advertises; names this build does not know are kept.
  * @property models the model handles its App Server offers.
  * @property runtimePatches the letta-code runtime patch set its App Server applied.
+ * @property coreBinding the node's Rust core bound to the answering endpoint, when it runs one; unverified as read.
+ *   Only [NodeCoreBindingVerifier] turns it into a core id, and never for a session other than the one that read it.
+ *   A field of the wrong shape reads null and the rest of the answer is kept (info-v1 "Core binding").
  */
 @Serializable
 data class NodeInfo(
@@ -149,6 +154,11 @@ data class NodeInfo(
     val capabilities: List<String> = emptyList(),
     val models: List<String> = emptyList(),
     @SerialName("runtime_patches") val runtimePatches: RuntimePatchSet = RuntimePatchSet.UNKNOWN,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @Serializable(with = TolerantCoreBindingSerializer::class)
+    @SerialName("core_binding")
+    val coreBinding: NodeCoreBinding? = null,
 ) {
     /** The advertised capabilities this build knows. */
     val capabilitySet: Set<NodeCapability> get() = capabilities.mapNotNullTo(mutableSetOf(), NodeCapability::fromWire)

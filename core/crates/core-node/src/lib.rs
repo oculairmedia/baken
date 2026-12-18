@@ -18,10 +18,12 @@
 //!   catalog document, and [`Node::catalog_placements`] lists agents with their verified holders;
 //! - the [`RuntimeHost`] that supervises letta-code, implemented outside the core.
 //!
-//! [`info`] builds node.info and the I6 runtime parity string.
+//! [`info`] builds node.info and the I6 runtime parity string; [`binding`] signs and checks the
+//! node.info core binding.
 
 pub mod actor;
 mod backend_lease;
+pub mod binding;
 mod blob;
 mod catalog_copy;
 pub mod clock;

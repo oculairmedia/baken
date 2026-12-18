@@ -7,6 +7,7 @@ import com.letta.mobile.data.controller.node.iroh.timing.AdminRpcPhaseTimings
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
 import com.letta.mobile.data.model.IdFormats
+import com.letta.mobile.data.node.info.NodeCoreBinding
 import com.letta.mobile.data.transport.iroh.AdminRpcErrors
 import com.letta.mobile.util.Telemetry
 import kotlinx.coroutines.CancellationException
@@ -107,6 +108,9 @@ class AdminRpcRouter(
 
     /** The host control binding checks the live administrator and samples the running core on each call. */
     internal var moveCheckCounters: (suspend (AdminRpcRequestContext) -> JsonObject)? = null
+
+    /** The running core's binding to this host's endpoint for node.info (info-v1 "Core binding"); null binds none. */
+    internal var coreBinding: (suspend () -> NodeCoreBinding?)? = null
 
     /**
      * The agent that owns a conversation, from the host's own records (never from request parameters): given the
