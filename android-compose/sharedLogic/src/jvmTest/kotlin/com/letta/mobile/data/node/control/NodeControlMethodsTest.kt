@@ -29,6 +29,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
@@ -356,6 +357,29 @@ class NodeControlMethodsTest {
     }
 
     @Test
+    fun aRouteMoveToTheTargetOfAPickerMoveJoinsItAndAnotherTargetIsBusy() = host.runTest {
+        assertEquals(expected(ADOPT), call(ADOPT)["result"])
+        val picker = CoreExecution(core, reachesPeers = true)
+        val local = async(start = CoroutineStart.UNDISPATCHED) { picker.moveNow(AgentId("agent-move-check"), CoreNodeId(TARGET)) }
+        core.preparing.await()
+        core.status = core.status!!.copy(gate = "moving")
+        val joined = async(start = CoroutineStart.UNDISPATCHED) { call(MOVE) }
+        val other = request(MOVE).toMutableMap().apply { put("target_node_id", JsonPrimitive(OTHER)) }
+        assertEquals(JsonPrimitive("busy"), call(MOVE, params = JsonObject(other))["error"], "NC-5: another target")
+        core.finish.complete(Unit)
+        assertEquals(expected(MOVE), joined.await()["result"], "NC-2: the same target joins the picker's move")
+        assertTrue(local.await().isSuccess)
+        assertEquals(1, core.moves)
+    }
+
+    @Test
+    fun aPresenceViewThatNeverAnswersEndsInPresenceUnavailable() = host.runTest {
+        core.status = PlacementStatus("agent-move-check", SOURCE, 1uL, SOURCE, "active", null, "active", 1uL)
+        core.presenceNeverAnswers = true
+        assertEquals(JsonPrimitive("presence_unavailable"), call(TARGETS)["error"])
+    }
+
+    @Test
     fun aSecondMoveToAnotherTargetWhileOneWaitsIsBusy() = host.runTest {
         core.status = PlacementStatus("agent-move-check", SOURCE, 1uL, SOURCE, "active", null, "moving", 1uL)
         assertEquals(JsonPrimitive("busy"), call(MOVE)["error"], "NC-5: the holder is moving the agent")
@@ -453,9 +477,11 @@ class NodeControlMethodsTest {
         }
 
         var duringPresence: () -> Unit = {}
+        var presenceNeverAnswers = false
 
         override fun presenceViews(): Flow<List<PeerPresence>> = flow {
             duringPresence()
+            if (presenceNeverAnswers) awaitCancellation()
             emit(presence)
         }
 
@@ -504,6 +530,7 @@ class NodeControlMethodsTest {
         const val TARGETS = "node.move.targets"
         val SOURCE = "01".repeat(32)
         val TARGET = "02".repeat(32)
+        val OTHER = "07".repeat(32)
 
         fun unused(): CoreNodeHandle = Proxy.newProxyInstance(
             CoreNodeHandle::class.java.classLoader,

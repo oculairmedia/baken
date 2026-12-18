@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
@@ -76,7 +77,10 @@ internal class CoreExecution(
     override suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit> {
         if (!begin(agent)) return Result.success(Unit)
         try {
-            return runCatchingCancellable { node.moveAgent(agent, target) }.map { }.recoverRefusal()
+            val request = MoveRequest(agent.value, target.hex)
+            return runCatchingCancellable {
+                coroutineScope { coreMoves.join(node, request, this) { node.moveAgent(agent, target) } }
+            }.map { }.recoverRefusal()
         } finally {
             // The picker keeps reading "moving" until it holds what the core says now, so it never offers the old holder's
             // move again. A failed read is kept as such: the placement stays unknown until a read succeeds.
@@ -132,6 +136,13 @@ internal class CoreExecution(
     private suspend fun readPlacement(agent: AgentId): Result<AgentPlacement?> =
         runCatchingCancellable { node.placement(agent)?.toAgentPlacement() }
 }
+
+/**
+ * The one owner of the moves this process's cores are running: a picker's Move now and a paired device's
+ * node.agent.move both go through it, so a request for the move already running toward the same target joins it
+ * (move-check-v1 NC-2) whoever started it. Cancelling a wait never cancels the core's move (CoreNodeHandle.moveAgent).
+ */
+internal val coreMoves = MoveRequests<CoreNodeHandle, ULong>()
 
 /** A move the core refused keeps its stable code: the target's P-31 code, or the holder's request refusal. */
 private fun Result<Unit>.recoverRefusal(): Result<Unit> = recoverCatching { cause ->

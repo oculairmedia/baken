@@ -24,7 +24,9 @@ import com.letta.mobile.data.node.membership.ConstellationRoster
 import com.letta.mobile.data.node.membership.toRoster
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -39,14 +41,12 @@ private val STARTUP_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a
 
 /** Host routes for unscoped admin pairings only. Resolve the running core afresh on every call. */
 internal class NodeControlMethods(
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val current: () -> CoreNodeHandle?,
     // Membership proves eligibility only. No native peer probe session is available at present.
     private val probes: TeleportProbeSessions? = null,
     private val exists: suspend (String) -> Boolean,
 ) {
-    private val moves = MoveRequests<CoreNodeHandle, MoveResponse>(scope)
-
     fun install(router: AdminRpcRouter) {
         router.moveCheckCounters = ::moveCheckCounters
         router.registerScoped(IrohPeerCapabilities.NODE_PLACEMENT_GET) { params, context ->
@@ -75,7 +75,7 @@ internal class NodeControlMethods(
             serve(context) { node ->
                 val request = decode<MoveRequest>(params)
                 if (request.agentId.isBlank()) adminError("invalid_params")
-                moves.join(node, request) { move(node, request, context) }
+                move(node, request, context)
             }
         }
     }
@@ -182,21 +182,16 @@ internal class NodeControlMethods(
     ): MoveResponse {
         val id = AgentId(request.agentId)
         val target = request.targetNodeId
-        // NC-5: a holder already moving the agent answers busy; a move to the same target joined it in MoveRequests.
         when (node.placement(id)?.gate) {
             "active" -> Unit
-            "moving" -> adminError("busy")
+            // NC-2 and NC-5: join the move running toward this target, whoever started it; any other target is busy.
+            "moving" -> return awaitMove(target) { coreMoves.joinIfRunning(node, request) ?: adminError("busy") }
             else -> adminError("not_holder")
         }
         val active = node.membership().members.any { it.nodeId == target && it.status == MemberStatus.ACTIVE }
         if (!active || target == node.address().nodeId) adminError("unknown_target")
         requireCurrent(node, context)
-        val epoch = try {
-            node.moveAgent(id, CoreNodeId(target))
-        } catch (refused: CoreException.Refused) {
-            adminError(moveRefusal(refused.reason))
-        }
-        return MoveResponse(ControlEpoch(epoch, target))
+        return awaitMove(target) { coreMoves.join(node, request, scope) { node.moveAgent(id, CoreNodeId(target)) } }
     }
 
     private suspend fun takeOver(
@@ -224,7 +219,8 @@ internal class NodeControlMethods(
     private suspend fun moveTargets(node: CoreNodeHandle, agent: AgentId, context: AdminRpcRequestContext): MoveTargetsResponse {
         val (before, _) = node.heldTargets(agent) ?: adminError("not_holder")
         requireCurrent(node, context)
-        val peers = node.presenceViews().first()
+        // A core that never publishes its presence must not hold the request open (MT-2).
+        val peers = withTimeoutOrNull(PRESENCE_READ_TIMEOUT) { node.presenceViews().first() } ?: adminError("presence_unavailable")
         // MT-7: whatever changed after the first read, including the holder itself, is scope_changed.
         val (after, roster) = node.heldTargets(agent, peers) ?: adminError("scope_changed")
         requireCurrent(node, context)
@@ -273,6 +269,9 @@ private fun AdminRpcRequestContext.unrestrictedAdminEndpoint(): String? {
 }
 
 /** The core's refusal of a move that never began, as node.agent.move names it (move-check-v1 NC-5). */
+/** How long node.move.targets waits for the core's presence view before answering `presence_unavailable`. */
+private val PRESENCE_READ_TIMEOUT = 5.seconds
+
 private fun moveRefusal(code: String): String = code.takeIf { it in DISTINCT_REFUSALS } ?: "not_holder"
 
 private val DISTINCT_REFUSALS = setOf("busy", "target_ineligible")
@@ -294,4 +293,14 @@ private suspend fun CoreNodeHandle.heldTargets(
     val view = membership()
     val roster = view.toRoster(self, peers)
     return MoveTargets.of(roster, view.heads, status.toAgentPlacement())?.let { it to roster }
+}
+
+/** The answer once [move] returns the opened epoch; a core refusal is its node.agent.move code (NC-5). */
+private suspend fun awaitMove(target: String, move: suspend () -> ULong): MoveResponse {
+    val epoch = try {
+        move()
+    } catch (refused: CoreException.Refused) {
+        adminError(moveRefusal(refused.reason))
+    }
+    return MoveResponse(ControlEpoch(epoch, target))
 }

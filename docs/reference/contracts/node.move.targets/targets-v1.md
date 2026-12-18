@@ -30,6 +30,8 @@ endpoint still has unrestricted access.
   target's `online` are unchanged.
 - MT-7 Read the placement and membership again after the presence read. A change of epoch, holder or heads in
   between answers `scope_changed`. A caller may simply ask again.
+- MT-8 The presence read is bounded (5 s). A core that publishes no presence view in that time answers
+  `presence_unavailable`; nothing is cached and a caller may ask again.
 
 | Error | Meaning |
 | --- | --- |
@@ -40,7 +42,8 @@ endpoint still has unrestricted access.
 | `core_off` | No current running core, including replacement during the request. |
 | `invalid_params` | The request is malformed. Supply only `agent_id`. |
 | `not_holder` | The serving node has no active placement for the agent or is not its active holder. |
-| `scope_changed` | The placement epoch or the membership heads changed during the request. |
+| `scope_changed` | The placement epoch, the holder or the membership heads changed during the request. |
+| `presence_unavailable` | The core published no presence view within the bound (MT-8). |
 
 The request, response and error samples sit beside this file (`request-v1.json`, `response-v1.json`,
 `errors-v1.json`). See [Move check v1](../node/move-check-v1.md) for the move itself.

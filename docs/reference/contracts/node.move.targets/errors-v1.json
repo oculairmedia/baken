@@ -6,6 +6,9 @@
     "error": "scope_changed"
   },
   {
+    "error": "presence_unavailable"
+  },
+  {
     "error": "core_off"
   },
   {

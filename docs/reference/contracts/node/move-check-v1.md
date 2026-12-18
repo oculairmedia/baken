@@ -13,7 +13,7 @@ Each method has its own directory under docs/reference/contracts with `request-v
 | `node.move.targets` | `{agent_id}` | `{epoch, heads, targets: [{node_id, name, online, check}]}`, served by the holder only; see [node.move.targets v1](../node.move.targets/targets-v1.md) |
 
 - NC-1 All of them answer `core_off` when the node runs without the core.
-- NC-2 `node.agent.move` is idempotent per `(agent_id, target_node_id)` while a move is running: a second call joins the first.
+- NC-2 `node.agent.move` is idempotent per `(agent_id, target_node_id)` while a move is running: a second call joins the first, whether the first came from this method or from the holder's own execution picker.
 - NC-3 Ids cross as lowercase hex (nodes) and text (agents), as in ffi-v1.
 - NC-4 (additive) When `reason` is `refused`, `move_aborted` also carries `refusal`: the target's P-31 code
   (`not_eligible`, `bad_epoch`, `store_format`, `runtime_parity`, `missing_profiles`, `h1_violations`,
