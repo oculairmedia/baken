@@ -63,7 +63,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * at every viewport the shell draws (360, 700, 760, 1200 dp).
  */
 class ShellDivergenceForkTest {
-    private val fixture = Json.parseToJsonElement(contract("catalog-v1/lineage/divergence.json")).jsonObject
+    private val fixture = divergenceFixture()
     private val rows = fixture.getValue("expectedRows").jsonArray.map { it.jsonObject }
     private val continued = rows.first { "provenance_writer" !in it }
     private val stranded = rows.first { "provenance_writer" in it }
@@ -120,12 +120,12 @@ class ShellDivergenceForkTest {
             val continuedTitle = onNodeWithText(continued.text("title"), useUnmergedTree = true).bounds()
             val strandedTitle = onNodeWithText(stranded.text("title"), useUnmergedTree = true).bounds()
             val line = onNodeWithText(provenance, useUnmergedTree = true)
-            library.assertHolds(continuedTitle, "continued line at $width")
-            library.assertHolds(strandedTitle, "stranded line at $width")
-            library.assertHolds(line.bounds(), "provenance at $width")
+            library.assertHolds(continuedTitle, width)
+            library.assertHolds(strandedTitle, width)
+            library.assertHolds(line.bounds(), width)
             assertTrue(continuedTitle.bottom <= strandedTitle.top + SLACK, "the stranded line follows the one it split from at $width")
             assertTrue(line.bounds().top >= strandedTitle.bottom - SLACK, "provenance under its title at $width")
-            assertOneLine(line, "provenance at $width")
+            assertOneLine(line, width)
         }
     }
 
@@ -138,6 +138,37 @@ class ShellDivergenceForkTest {
             onNodeWithText(stranded.text("title"), useUnmergedTree = true).performClick()
         }
         assertEquals(listOf(continued.text("opens"), stranded.text("opens"), stranded.text("id")), opened, "at $width")
+    }
+
+    @Test
+    fun archivedBranchIsNotDuplicatedAndSyntheticBranchWithholdsRename() {
+        val archivedBranch = Conversation(
+            id = ConversationId(stranded.text("id")),
+            agentId = AgentId("agent-a"),
+            summary = stranded.text("title"),
+            updatedAt = "2026-12-18T11:00:00Z",
+            archived = true,
+        )
+        val withArchived = ShellNavDrawerMapping.state(
+            ShellNavDrawerInput(
+                agent = ShellPanelAgent(name = "Ada", agentId = "agent-a"),
+                agents = listOf("agent-a" to "Ada"),
+                conversations = conversations + archivedBranch,
+                conversationParents = parents,
+            ),
+            now,
+        )
+        assertEquals(listOf(continued.text("id")), withArchived.panel.conversations.map { it.id })
+        assertEquals(listOf(stranded.text("id")), withArchived.panel.archivedConversations.map { it.id })
+        assertEquals(false, withArchived.panel.archivedConversations.single().divergence?.synthetic)
+
+        val syntheticRow = drawer.panel.conversations.first { it.id == stranded.text("id") }
+        assertEquals(true, syntheticRow.divergence?.synthetic)
+        val actions = conversationRowActions(
+            syntheticRow,
+            ShellAgentPanelActions(onRenameConversation = { _, _ -> }),
+        )
+        assertEquals(null, actions.onRename)
     }
 
     /** The panel as a window of [width] dp draws it: beside the rail when wide, in the drawer when compact. */
@@ -166,17 +197,17 @@ class ShellDivergenceForkTest {
         Rect(it.left.value, it.top.value, it.right.value, it.bottom.value)
     }
 
-    private fun Rect.assertHolds(inner: Rect, what: String) {
+    private fun Rect.assertHolds(inner: Rect, width: Int) {
         val across = inner.left >= left - SLACK && inner.right <= right + SLACK
         val down = inner.top >= top - SLACK && inner.bottom <= bottom + SLACK
-        assertTrue(across && down, "$what $inner is outside $this")
+        assertTrue(across && down, "at $width $inner is outside $this")
     }
 
     /** The text is laid out on one line; at a narrow width it may end in an ellipsis, never wrap. */
-    private fun assertOneLine(node: SemanticsNodeInteraction, what: String) {
+    private fun assertOneLine(node: SemanticsNodeInteraction, width: Int) {
         val layouts = mutableListOf<TextLayoutResult>()
         node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-        assertEquals(1, layouts.single().lineCount, "$what should be one line")
+        assertEquals(1, layouts.single().lineCount, "provenance at $width should be one line")
     }
 
     /** A stand-in host: each row's menu entries as plain buttons under the row, as ShellConversationOptionsTest draws them. */
@@ -207,10 +238,12 @@ class ShellDivergenceForkTest {
         const val SLACK = 0.5f
         val WIDTHS = listOf(360, 700, 760, 1200)
 
-        fun contract(path: String): String {
+        const val FIXTURE_PATH = "docs/reference/contracts/catalog-v1/lineage/divergence.json"
+
+        fun divergenceFixture(): JsonObject {
             val root = generateSequence(File(System.getProperty("user.dir"))) { it.parentFile }
-                .first { File(it, "docs/reference/contracts/$path").isFile }
-            return File(root, "docs/reference/contracts/$path").readText()
+                .first { File(it, FIXTURE_PATH).isFile }
+            return Json.parseToJsonElement(File(root, FIXTURE_PATH).readText()).jsonObject
         }
     }
 }

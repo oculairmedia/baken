@@ -75,6 +75,7 @@ object ShellSidebarMapping {
     /** The agent panel a host's [input] draws, its times relative to [now]. */
     fun panelState(input: ShellSidebarInput, now: Instant): ShellAgentPanelState {
         val timeLabel = { raw: String -> TimeLabels.ageLabel(raw, now) }
+        val knownIds = (input.conversations + input.archivedConversations).mapTo(mutableSetOf()) { it.id }
         return ShellAgentPanelState(
             agent = input.agent,
             mode = input.mode,
@@ -82,8 +83,8 @@ object ShellSidebarMapping {
             selectedSection = input.selectedSection,
             settingsSelected = input.settingsSelected,
             archiveFilter = input.archiveFilter,
-            conversations = conversationRows(input.conversations, input.marks, provenanceAt(now), timeLabel),
-            archivedConversations = conversationRows(input.archivedConversations, input.marks, provenanceAt(now), timeLabel),
+            conversations = conversationRows(input.conversations, input.marks, provenanceAt(now), timeLabel, knownIds),
+            archivedConversations = conversationRows(input.archivedConversations, input.marks, provenanceAt(now), timeLabel, knownIds),
             chatOptions = input.chatOptions,
             canvases = canvasRows(
                 input.canvases,
@@ -135,9 +136,18 @@ object ShellSidebarMapping {
         marks: ShellConversationMarks,
         provenance: (LineageDivergence) -> String,
         timeLabel: (String) -> String,
+    ): List<ShellConversationRowModel> = conversationRows(conversations, marks, provenance, timeLabel, emptySet())
+
+    internal fun conversationRows(
+        conversations: List<ChatConversationSummary>,
+        marks: ShellConversationMarks,
+        provenance: (LineageDivergence) -> String,
+        timeLabel: (String) -> String,
+        knownIds: Set<String>,
     ): List<ShellConversationRowModel> {
+        val hostListed = conversations.mapTo(mutableSetOf()) { it.id }
         val divergences = ShellDivergenceRows(marks.parentIds.divergenceBranches(), provenance)
-        val listed = divergences.withStrandedLines(conversations)
+        val listed = divergences.withStrandedLines(conversations, knownIds)
         val titles = listed.associate { it.id to it.displayTitle() }
         val ordered = ConversationListOrder.arrange(listed, ConversationListGroups(marks.pinnedIds, marks.settledIds)) { it.id }
         return ordered.map { conversation ->
@@ -156,7 +166,7 @@ object ShellSidebarMapping {
                 settled = conversation.id in marks.settledIds,
                 marker = marks.markers[conversation.id],
                 forkedFrom = marks.parentIds[conversation.id]?.let { parent -> titles[parent.conversationId] ?: UNLISTED_PARENT },
-                divergence = divergences.row(conversation.id),
+                divergence = divergences.row(conversation.id, synthetic = conversation.id !in hostListed),
             )
         }
     }

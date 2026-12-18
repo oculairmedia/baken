@@ -8597,7 +8597,7 @@ final class com.letta.mobile.ui.shell.sidebar/ShellConversationMarks { // com.le
 }
 
 final class com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions { // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions|null[0]
-    constructor <init>(kotlin/Function0<kotlin/Unit>, kotlin/Function0<kotlin/Unit>, kotlin/Function1<kotlin/String, kotlin/Unit>? = ..., com.letta.mobile.data.chat.runtime/ConversationDeleteBehavior = ..., com.letta.mobile.ui.shell.sidebar/ShellConversationMarkActions? = ..., kotlin/Function1<kotlin/String?, kotlin/Unit>? = ..., kotlin/Boolean = ..., kotlin/Function0<kotlin/Unit>? = ...) // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.<init>|<init>(kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.Unit>;kotlin.Function1<kotlin.String,kotlin.Unit>?;com.letta.mobile.data.chat.runtime.ConversationDeleteBehavior;com.letta.mobile.ui.shell.sidebar.ShellConversationMarkActions?;kotlin.Function1<kotlin.String?,kotlin.Unit>?;kotlin.Boolean;kotlin.Function0<kotlin.Unit>?){}[0]
+    constructor <init>(kotlin/Function0<kotlin/Unit>, kotlin/Function0<kotlin/Unit>, kotlin/Function1<kotlin/String, kotlin/Unit>? = ..., com.letta.mobile.data.chat.runtime/ConversationDeleteBehavior = ..., com.letta.mobile.ui.shell.sidebar/ShellConversationMarkActions? = ..., kotlin/Function1<kotlin/String?, kotlin/Unit>? = ..., kotlin/Boolean = ..., kotlin/Function0<kotlin/Unit>? = ..., kotlin/Function1<kotlin/String, kotlin/Unit>? = ...) // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.<init>|<init>(kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.Unit>;kotlin.Function1<kotlin.String,kotlin.Unit>?;com.letta.mobile.data.chat.runtime.ConversationDeleteBehavior;com.letta.mobile.ui.shell.sidebar.ShellConversationMarkActions?;kotlin.Function1<kotlin.String?,kotlin.Unit>?;kotlin.Boolean;kotlin.Function0<kotlin.Unit>?;kotlin.Function1<kotlin.String,kotlin.Unit>?){}[0]
 
     final val allowArchive // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.allowArchive|{}allowArchive[0]
         final fun <get-allowArchive>(): kotlin/Boolean // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.allowArchive.<get-allowArchive>|<get-allowArchive>(){}[0]
@@ -8611,6 +8611,8 @@ final class com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions { // c
         final fun <get-onDelete>(): kotlin/Function0<kotlin/Unit> // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.onDelete.<get-onDelete>|<get-onDelete>(){}[0]
     final val onFork // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.onFork|{}onFork[0]
         final fun <get-onFork>(): kotlin/Function1<kotlin/String?, kotlin/Unit>? // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.onFork.<get-onFork>|<get-onFork>(){}[0]
+    final val onOpenConversation // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.onOpenConversation|{}onOpenConversation[0]
+        final fun <get-onOpenConversation>(): kotlin/Function1<kotlin/String, kotlin/Unit>? // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.onOpenConversation.<get-onOpenConversation>|<get-onOpenConversation>(){}[0]
     final val onOpenOtherLine // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.onOpenOtherLine|{}onOpenOtherLine[0]
         final fun <get-onOpenOtherLine>(): kotlin/Function0<kotlin/Unit>? // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.onOpenOtherLine.<get-onOpenOtherLine>|<get-onOpenOtherLine>(){}[0]
     final val onRename // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.onRename|{}onRename[0]
@@ -8624,7 +8626,8 @@ final class com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions { // c
     final fun component6(): kotlin/Function1<kotlin/String?, kotlin/Unit>? // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.component6|component6(){}[0]
     final fun component7(): kotlin/Boolean // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.component7|component7(){}[0]
     final fun component8(): kotlin/Function0<kotlin/Unit>? // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.component8|component8(){}[0]
-    final fun copy(kotlin/Function0<kotlin/Unit> = ..., kotlin/Function0<kotlin/Unit> = ..., kotlin/Function1<kotlin/String, kotlin/Unit>? = ..., com.letta.mobile.data.chat.runtime/ConversationDeleteBehavior = ..., com.letta.mobile.ui.shell.sidebar/ShellConversationMarkActions? = ..., kotlin/Function1<kotlin/String?, kotlin/Unit>? = ..., kotlin/Boolean = ..., kotlin/Function0<kotlin/Unit>? = ...): com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.copy|copy(kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.Unit>;kotlin.Function1<kotlin.String,kotlin.Unit>?;com.letta.mobile.data.chat.runtime.ConversationDeleteBehavior;com.letta.mobile.ui.shell.sidebar.ShellConversationMarkActions?;kotlin.Function1<kotlin.String?,kotlin.Unit>?;kotlin.Boolean;kotlin.Function0<kotlin.Unit>?){}[0]
+    final fun component9(): kotlin/Function1<kotlin/String, kotlin/Unit>? // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.component9|component9(){}[0]
+    final fun copy(kotlin/Function0<kotlin/Unit> = ..., kotlin/Function0<kotlin/Unit> = ..., kotlin/Function1<kotlin/String, kotlin/Unit>? = ..., com.letta.mobile.data.chat.runtime/ConversationDeleteBehavior = ..., com.letta.mobile.ui.shell.sidebar/ShellConversationMarkActions? = ..., kotlin/Function1<kotlin/String?, kotlin/Unit>? = ..., kotlin/Boolean = ..., kotlin/Function0<kotlin/Unit>? = ..., kotlin/Function1<kotlin/String, kotlin/Unit>? = ...): com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.copy|copy(kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.Unit>;kotlin.Function1<kotlin.String,kotlin.Unit>?;com.letta.mobile.data.chat.runtime.ConversationDeleteBehavior;com.letta.mobile.ui.shell.sidebar.ShellConversationMarkActions?;kotlin.Function1<kotlin.String?,kotlin.Unit>?;kotlin.Boolean;kotlin.Function0<kotlin.Unit>?;kotlin.Function1<kotlin.String,kotlin.Unit>?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.ui.shell.sidebar/ShellConversationRowActions.toString|toString(){}[0]
@@ -8688,8 +8691,10 @@ final class com.letta.mobile.ui.shell.sidebar/ShellConversationRowModel { // com
 }
 
 final class com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow { // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow|null[0]
-    constructor <init>(kotlin/String?, kotlin/String, kotlin/String, kotlin/Boolean) // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.<init>|<init>(kotlin.String?;kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+    constructor <init>(kotlin/String?, kotlin/String, kotlin/String, kotlin/Boolean, kotlin/Boolean = ..., kotlin.collections/List<kotlin/Pair<kotlin/String, kotlin/String>> = ...) // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.<init>|<init>(kotlin.String?;kotlin.String;kotlin.String;kotlin.Boolean;kotlin.Boolean;kotlin.collections.List<kotlin.Pair<kotlin.String,kotlin.String>>){}[0]
 
+    final val extraOtherLines // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.extraOtherLines|{}extraOtherLines[0]
+        final fun <get-extraOtherLines>(): kotlin.collections/List<kotlin/Pair<kotlin/String, kotlin/String>> // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.extraOtherLines.<get-extraOtherLines>|<get-extraOtherLines>(){}[0]
     final val openOtherLabel // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.openOtherLabel|{}openOtherLabel[0]
         final fun <get-openOtherLabel>(): kotlin/String // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.openOtherLabel.<get-openOtherLabel>|<get-openOtherLabel>(){}[0]
     final val otherId // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.otherId|{}otherId[0]
@@ -8698,12 +8703,16 @@ final class com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow { // com.letta.
         final fun <get-provenance>(): kotlin/String? // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.provenance.<get-provenance>|<get-provenance>(){}[0]
     final val stranded // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.stranded|{}stranded[0]
         final fun <get-stranded>(): kotlin/Boolean // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.stranded.<get-stranded>|<get-stranded>(){}[0]
+    final val synthetic // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.synthetic|{}synthetic[0]
+        final fun <get-synthetic>(): kotlin/Boolean // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.synthetic.<get-synthetic>|<get-synthetic>(){}[0]
 
     final fun component1(): kotlin/String? // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.component1|component1(){}[0]
     final fun component2(): kotlin/String // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.component2|component2(){}[0]
     final fun component3(): kotlin/String // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.component3|component3(){}[0]
     final fun component4(): kotlin/Boolean // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.component4|component4(){}[0]
-    final fun copy(kotlin/String? = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ...): com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.copy|copy(kotlin.String?;kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+    final fun component5(): kotlin/Boolean // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.component5|component5(){}[0]
+    final fun component6(): kotlin.collections/List<kotlin/Pair<kotlin/String, kotlin/String>> // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.component6|component6(){}[0]
+    final fun copy(kotlin/String? = ..., kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ..., kotlin/Boolean = ..., kotlin.collections/List<kotlin/Pair<kotlin/String, kotlin/String>> = ...): com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.copy|copy(kotlin.String?;kotlin.String;kotlin.String;kotlin.Boolean;kotlin.Boolean;kotlin.collections.List<kotlin.Pair<kotlin.String,kotlin.String>>){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.letta.mobile.ui.shell.sidebar/ShellDivergenceRow.toString|toString(){}[0]

@@ -89,6 +89,7 @@ object ShellNavDrawerMapping {
         )
         val timeLabel = { raw: String -> TimeLabels.ageLabel(raw, now) }
         val provenance = ShellSidebarMapping.provenanceAt(now)
+        val knownIds = summaries.mapTo(mutableSetOf()) { it.id }
         val panel = ShellAgentPanelState(
             agent = input.agent.copy(identity = input.agent.identity ?: agentId?.let { input.identities[it] }),
             hiddenSections = input.hiddenSections,
@@ -98,9 +99,16 @@ object ShellNavDrawerMapping {
                 marks = marks,
                 timeLabel = timeLabel,
                 provenance = provenance,
+                knownIds = knownIds,
             ),
             canvases = canvasRows(input, now),
-            archivedConversations = ShellSidebarMapping.conversationRows(summaries.filter { it.archived }, marks, provenance, timeLabel),
+            archivedConversations = ShellSidebarMapping.conversationRows(
+                summaries.filter { it.archived },
+                marks,
+                provenance,
+                timeLabel,
+                knownIds,
+            ),
             chatOptions = input.chatOptions,
         )
         return ShellNavDrawerState(rail = rail, panel = panel)

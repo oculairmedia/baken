@@ -73,6 +73,10 @@ data class ShellDivergenceRow(
     val openOtherLabel: String,
     /** This row is the stranded line (the branch), not the one that continued. */
     val stranded: Boolean,
+    /** Synthesized from the catalog tree because the host does not list the stranded branch yet. */
+    val synthetic: Boolean = false,
+    /** Additional branch targets (`conversationId` to menu label) when a continued row has multiple divergences. */
+    val extraOtherLines: List<Pair<String, String>> = emptyList(),
 )
 
 /** One canvas row in the panel's library. */

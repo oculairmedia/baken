@@ -17,11 +17,14 @@ internal class ShellDivergenceRows(
 ) {
     /**
      * [conversations] with each divergence's stranded line after the line it split from, when the
-     * host does not list it yet; its title names the node that wrote it.
+     * host does not list it yet (including in [knownIds], e.g. archived); its title names the node that wrote it.
      */
-    fun withStrandedLines(conversations: List<ChatConversationSummary>): List<ChatConversationSummary> {
+    fun withStrandedLines(
+        conversations: List<ChatConversationSummary>,
+        knownIds: Set<String> = emptySet(),
+    ): List<ChatConversationSummary> {
         if (branches.isEmpty()) return conversations
-        val listed = conversations.mapTo(mutableSetOf()) { it.id }
+        val listed = conversations.mapTo(knownIds.toMutableSet()) { it.id }
         val missing = branches.filter { it.branchId !in listed }.groupBy(DivergenceBranch::continuedId)
         return conversations.flatMap { conversation ->
             listOf(conversation) + missing[conversation.id].orEmpty().map { strandedLine(conversation, it) }
@@ -29,21 +32,25 @@ internal class ShellDivergenceRows(
     }
 
     /** [id]'s part in a divergence, or null when it is in none. */
-    fun row(id: String): ShellDivergenceRow? {
+    fun row(id: String, synthetic: Boolean = false): ShellDivergenceRow? {
         branches.firstOrNull { it.branchId == id }?.let { branch ->
             return ShellDivergenceRow(
                 provenance = provenance(branch.divergence),
                 otherId = branch.continuedId,
                 openOtherLabel = LineageProvenance.openOther(branch.divergence, fromBranch = true),
                 stranded = true,
+                synthetic = synthetic,
             )
         }
-        val branch = branches.firstOrNull { it.continuedId == id } ?: return null
+        val matching = branches.filter { it.continuedId == id }
+        val first = matching.firstOrNull() ?: return null
+        val extras = matching.drop(1).map { it.branchId to LineageProvenance.openOther(it.divergence, fromBranch = false) }
         return ShellDivergenceRow(
             provenance = null,
-            otherId = branch.branchId,
-            openOtherLabel = LineageProvenance.openOther(branch.divergence, fromBranch = false),
+            otherId = first.branchId,
+            openOtherLabel = LineageProvenance.openOther(first.divergence, fromBranch = false),
             stranded = false,
+            extraOtherLines = extras,
         )
     }
 

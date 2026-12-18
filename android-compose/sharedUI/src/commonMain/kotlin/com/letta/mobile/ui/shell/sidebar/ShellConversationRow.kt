@@ -91,6 +91,8 @@ data class ShellConversationRowActions(
     val allowArchive: Boolean = true,
     /** Opens the other line of the divergence this row is part of; null when it is in none. */
     val onOpenOtherLine: (() -> Unit)? = null,
+    /** Opens any conversation id from extra divergence branch actions on a continued row. */
+    val onOpenConversation: ((String) -> Unit)? = null,
 )
 
 /** The delete confirm dialog's wording: honest about what delete does on this backend. */
@@ -184,10 +186,14 @@ internal fun ShellConversationRowModel.shellConversationMenu(
 ): List<LettaMenuItem> {
     val model = this
     val marks = actions.marks
-    val otherLine = model.divergence?.let { line ->
-        actions.onOpenOtherLine?.takeUnless { model.deleting }?.let { LettaMenuItem(line.openOtherLabel, onClick = it) }
-    }
-    return listOfNotNull(otherLine) + ShellRowMenus.conversation(
+    val otherLines = model.divergence?.takeUnless { model.deleting }?.let { line ->
+        val first = actions.onOpenOtherLine?.let { LettaMenuItem(line.openOtherLabel, onClick = it) }
+        val extras = actions.onOpenConversation?.let { open ->
+            line.extraOtherLines.map { (id, label) -> LettaMenuItem(label) { open(id) } }
+        }.orEmpty()
+        listOfNotNull(first) + extras
+    }.orEmpty()
+    return otherLines + ShellRowMenus.conversation(
         archived = model.archived,
         deleting = model.deleting,
         deleteBehavior = actions.deleteBehavior,
