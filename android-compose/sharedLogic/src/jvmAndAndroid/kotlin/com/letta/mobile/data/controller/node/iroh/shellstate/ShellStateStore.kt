@@ -75,6 +75,19 @@ internal class ShellStateRefusal(val code: String, cause: Throwable? = null) : E
 internal class ShellStateWrite(val snapshot: ShellStateSnapshot, val changed: Boolean)
 
 /**
+ * Where a host keeps its shell state document: [ShellStateStore] over its own file, or the catalog shell document
+ * when the host's core is that document's only writer ([CatalogShellStateBackend]). Both answer the v1 contract
+ * identically; a refusal is a [ShellStateRefusal].
+ */
+internal interface ShellStateBackend {
+    /** The document now. */
+    suspend fun snapshot(): ShellStateSnapshot
+
+    /** Applies all of [changes] on behalf of [actor], or none. */
+    suspend fun propose(changes: List<ShellStateChange>, actor: ShellStateActor): ShellStateWrite
+}
+
+/**
  * The host's one shell state document. Writes are serialized, so every revision is issued exactly once.
  * The document revision goes up by one per accepted proposal that changed something, and every entry
  * that proposal wrote takes that revision, so an entry's revision never repeats, even when it is
@@ -85,16 +98,16 @@ internal class ShellStateStore(
     private val persistence: ShellStatePersistence,
     private val lock: Mutex = Mutex(),
     private val clock: () -> Long = System::currentTimeMillis,
-) {
+) : ShellStateBackend {
     /** The document now. */
-    suspend fun snapshot(): ShellStateSnapshot = lock.withLock { persistence.read() }
+    override suspend fun snapshot(): ShellStateSnapshot = lock.withLock { persistence.read() }
 
     /**
      * Applies all of [changes] on behalf of [actor], or none: refuses with a revision conflict when any
      * change's expected revision is not that entry's current one, and with `too_large` when the result
      * would pass a size limit. Changes that leave an entry as it is write nothing.
      */
-    suspend fun propose(changes: List<ShellStateChange>, actor: ShellStateActor): ShellStateWrite = lock.withLock {
+    override suspend fun propose(changes: List<ShellStateChange>, actor: ShellStateActor): ShellStateWrite = lock.withLock {
         val stored = persistence.read()
         requireCurrent(stored, changes)
         val effective = changes.filter { stored.entries[it.key]?.value != it.value }

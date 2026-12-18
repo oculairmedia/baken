@@ -101,6 +101,9 @@ class NodeComposition(
 
     internal var runningCore: () -> CoreNodeHandle? = { null }
 
+    /** The catalog shell this host serves shell state and pins from, when its running core writes it. */
+    private val shellWriter = CatalogShellWriter { runningCore() }
+
     private val connector = NodeAppServerConnector(ports, config.requestTimeoutMs, scope)
 
     /** The node's Iroh endpoint with every protocol handler in [parts]; the host creates (binds) it. */
@@ -298,8 +301,10 @@ class NodeComposition(
             // The shared speech setup lives beside the model exposure decisions, its key in an owner-only
             // file; each agent's voice core is read from its own `voice` memory block.
             voiceRoutes = VoiceEndpointRoutes.forHost(stateDir, extras.voiceMemoryDir),
-            pinsRoutes = AgentPinsRoutes.forHost(stateDir, publishers.pins),
-            shellStateRoutes = ShellStateRoutes.forHost(stateDir, publishers.shellState),
+            // Where this host's core writes the catalog shell (it is the genesis node), shell state and pins live
+            // there (catalog-v1 §6.5); otherwise in the host's own files.
+            pinsRoutes = AgentPinsRoutes.forHost(stateDir, publishers.pins, shellWriter::catalog),
+            shellStateRoutes = ShellStateRoutes.forHost(stateDir, publishers.shellState, shellWriter::catalog),
             // Non-LLM service credentials live beside them too; the secrets in an owner-only file.
             serviceCredentialRoutes = ServiceCredentialRoutes.forHost(stateDir),
             feedRoutes = FeedRoutes.forHost(feedJournal, pushes = true),

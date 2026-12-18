@@ -1,5 +1,6 @@
 package com.letta.mobile.data.controller.node.iroh.shellstate
 
+import com.letta.mobile.data.node.core.shell.CoreCatalogShell
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
@@ -31,9 +32,15 @@ import kotlinx.serialization.json.longOrNull
  */
 object ShellStateRoutes {
     /** The routes for a host keeping its document in `shell-state.json` in [stateDirectory], pushing through [publisher]. */
-    fun forHost(stateDirectory: Path, publisher: ShellStatePublisher): AdminRpcRoutes {
+    fun forHost(
+        stateDirectory: Path,
+        publisher: ShellStatePublisher,
+        /** The catalog shell when this host's core is its only writer, resolved per request; null keeps the file. */
+        catalog: suspend () -> CoreCatalogShell? = { null },
+    ): AdminRpcRoutes {
         val file = stateDirectory.resolve(STATE_FILE)
-        return ShellStateRouteSet(ShellStateStore(FileShellStatePersistence(file), HostStateFileLocks.forFile(file)), publisher)
+        val files = ShellStateStore(FileShellStatePersistence(file), HostStateFileLocks.forFile(file))
+        return ShellStateRouteSet(SelectedShellStateBackend(files, catalog), publisher)
     }
 
     /**
@@ -56,7 +63,7 @@ object ShellStateRoutes {
  * and counts: never a key or a value.
  */
 internal class ShellStateRouteSet(
-    private val store: ShellStateStore,
+    private val store: ShellStateBackend,
     private val publisher: ShellStatePublisher,
 ) : AdminRpcRoutes {
     override fun register(router: AdminRpcRouter) {

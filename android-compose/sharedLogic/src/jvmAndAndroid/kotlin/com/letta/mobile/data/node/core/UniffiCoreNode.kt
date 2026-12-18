@@ -21,6 +21,8 @@ import com.letta.mobile.core.ffi.SignedMembershipOp
 import com.letta.mobile.core.ffi.TaskHandle
 import com.letta.mobile.core.ffi.Transport
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.core.shell.CoreCatalogShell
+import com.letta.mobile.data.node.core.shell.CoreShellWrite
 import com.letta.mobile.data.transport.identity.TransportPeerId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +75,20 @@ class UniffiCoreNode internal constructor(
     override suspend fun catalogRecordBranch(requestJson: String): Boolean = node.catalogRecordBranch(requestJson)
 
     override suspend fun catalogSessionTreeJson(agent: AgentId): String? = node.catalogSessionTreeJson(agent.value)
+
+    override val catalogShell: CoreCatalogShell = object : CoreCatalogShell {
+        override suspend fun create() {
+            node.catalogCreateShell()
+        }
+
+        override suspend fun stateJson(): String = node.catalogShellStateJson()
+
+        override suspend fun pinsJson(): String = node.catalogShellPinsJson()
+
+        override suspend fun propose(write: CoreShellWrite): String = node.catalogShellPropose(write.paramsJson, write.asker)
+
+        override suspend fun setPins(write: CoreShellWrite): String = node.catalogShellSetPins(write.paramsJson, write.asker)
+    }
 
     override fun catalogEvents(): Flow<CatalogEvent> = coreStream<CatalogEvent>(blocking) { channel ->
         node.subscribeCatalogEvents(

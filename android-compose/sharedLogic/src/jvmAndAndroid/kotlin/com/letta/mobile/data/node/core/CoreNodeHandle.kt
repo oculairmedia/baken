@@ -13,6 +13,7 @@ import com.letta.mobile.core.ffi.PlacementStatus
 import com.letta.mobile.core.ffi.SignedMembershipOp
 import com.letta.mobile.core.ffi.TakeoverOutcome
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.node.core.shell.CoreCatalogShell
 import com.letta.mobile.data.transport.identity.TransportPeerId
 import kotlinx.coroutines.flow.Flow
 
@@ -59,6 +60,9 @@ interface CoreNodeHandle : CoreNodeMembershipControl, CoreNodeAgentControl, Auto
 
     /** [agent]'s session tree (catalog-v1 §3.4 agent view) as JSON, or null while it has not reached this node. */
     suspend fun catalogSessionTreeJson(agent: AgentId): String?
+
+    /** The catalog shell (catalog-v1 §6.5) as the shell-state and pins v1 wire; only the genesis node writes it. */
+    val catalogShell: CoreCatalogShell
 
     /** Catalog events (violations, closed links). */
     fun catalogEvents(): Flow<CatalogEvent>

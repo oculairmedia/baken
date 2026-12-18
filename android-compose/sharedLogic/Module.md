@@ -563,6 +563,11 @@ What a node tells a peer about itself and how a peer judges the answer: the `nod
 
 The Rust core node (the `baken_core` combined library) behind the CoreNodeHandle interface: suspend calls, cold callbackFlow streams over the core's listener and TaskHandle streams, and the Kotlin sides of the core's two foreign traits, a RuntimeHost over LocalAppServerHost and PlatformHooks over the node key store and the platform's foreground and network signals. The host's quiesce and abort_turn answer from the App Server turns in flight (TrackedRuntimeTurnControl over the AppServerTurnLedger each turn engine exposes, gathered in a TurnLedgerRegistry). The generated UniFFI bindings live in `com.letta.mobile.core.ffi` and are used only from here. CorePlacementGate reads the core's placement gate for the node's turn input. CoreNodeActivation verifies the host identity and active membership before publishing a loopback-only handle. Desktop uses the bundled runtime when enabled. Android runs an opt-in phone node with NoRuntimeHost, process foreground and default-network signals, and a private no-backup store. The contract is `docs/reference/contracts/ffi/ffi-v1.md`.
 
+
+# Package com.letta.mobile.data.node.core.shell
+
+The catalog shell document as the shell-state v1 and pins v1 wire, read from and written through the Rust core (catalog-v1 §6.5): `CoreCatalogShell` over the core's exports and `CoreShellWrite`, one write's params and asker. Only the constellation's genesis node writes the shell; host routes pick it over their own files while their core is that node.
+
 # Package com.letta.mobile.data.node.core.runtime
 
 Runtime bindings for the shared core node. The host supplies the backend directory, tracked turns and application server. The bindings read runtime version, patch status and model profiles for placement.

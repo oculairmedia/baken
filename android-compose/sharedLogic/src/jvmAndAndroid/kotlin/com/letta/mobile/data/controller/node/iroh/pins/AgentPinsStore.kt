@@ -63,6 +63,19 @@ internal class AgentPinsRefusal(val code: String, cause: Throwable? = null) : Ex
 internal class AgentPinsWrite(val snapshot: AgentPinsSnapshot, val changed: Boolean)
 
 /**
+ * Where a host keeps its pinned agents: [AgentPinsStore] over its own file, or the catalog shell document when the
+ * host's core is that document's only writer ([CatalogAgentPinsBackend]). Both answer the v1 contract identically; a
+ * refusal is an [AgentPinsRefusal].
+ */
+internal interface AgentPinsBackend {
+    /** The list now. */
+    suspend fun snapshot(): AgentPinsSnapshot
+
+    /** Replaces the list when [expectedRevision] is current; else refuses with a revision conflict. */
+    suspend fun set(agentIds: List<AgentId>, expectedRevision: Long): AgentPinsWrite
+}
+
+/**
  * The host's one list of pinned agents. Writes are serialized, so revisions are issued exactly once. Stores
  * over one file must share [lock] (see [HostStateFileLocks]), or two of them could accept writes against the
  * same revision and one would overwrite the other.
@@ -70,12 +83,12 @@ internal class AgentPinsWrite(val snapshot: AgentPinsSnapshot, val changed: Bool
 internal class AgentPinsStore(
     private val persistence: AgentPinsPersistence,
     private val lock: Mutex = Mutex(),
-) {
+) : AgentPinsBackend {
     /** The list now. */
-    suspend fun snapshot(): AgentPinsSnapshot = lock.withLock { persistence.read() }
+    override suspend fun snapshot(): AgentPinsSnapshot = lock.withLock { persistence.read() }
 
     /** Replaces the list when [expectedRevision] is current; else refuses with a revision conflict. */
-    suspend fun set(agentIds: List<AgentId>, expectedRevision: Long): AgentPinsWrite = lock.withLock {
+    override suspend fun set(agentIds: List<AgentId>, expectedRevision: Long): AgentPinsWrite = lock.withLock {
         val stored = persistence.read()
         if (stored.revision != expectedRevision) throw AgentPinsRefusal(AgentPinsWire.REVISION_CONFLICT)
         if (stored.agentIds == agentIds) return@withLock AgentPinsWrite(stored, changed = false)
