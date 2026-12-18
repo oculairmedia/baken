@@ -54,8 +54,8 @@ data class MeridianToolsConfig(
         /** The default per-conversation rate limit. */
         const val DEFAULT_CALLS_PER_MINUTE = 120
 
-        /** `~/.letta/meridian/tools.endpoint`, where the `meridian` shim looks for the TCP descriptor. */
+        /** `~/.baken/meridian/tools.endpoint`, where the `meridian` shim looks for the TCP descriptor. */
         fun defaultEndpointFile(): String =
-            "${System.getProperty("user.home") ?: "."}/.letta/meridian/tools.endpoint"
+            com.letta.mobile.data.bakenhome.BakenHome.file("meridian/tools.endpoint").path
     }
 }

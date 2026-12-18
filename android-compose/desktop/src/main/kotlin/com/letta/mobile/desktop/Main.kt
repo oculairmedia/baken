@@ -84,8 +84,8 @@ fun main(args: Array<String>) = kotlinx.coroutines.runBlocking { // owns the pro
         keepWindowsAwtHeadful()
         dev.nucleusframework.graalvm.GraalVmInitializer.initialize()
     }
-    if (Platform.Current == Platform.Linux && System.getProperty("nucleus.app.id") == null)
-        System.setProperty("nucleus.app.id", LINUX_APP_ID)
+    if (Platform.Current == Platform.Linux) System.getProperty("nucleus.app.id") ?: System.setProperty("nucleus.app.id", LINUX_APP_ID)
+    com.letta.mobile.data.bakenhome.BakenHomeMigration.runAtStartup() // older data moves into ~/.baken first
     val backend = DesktopLocalBackendDirectorySettings.readEffectiveDirectory(DesktopFileSecureSettingsStore())
     if (!DesktopNodeLaunch.claim(backend, args)) return@runBlocking
     com.letta.mobile.util.flight.installDesktopTelemetry(DESKTOP_APP_NAME, this).use {

@@ -120,7 +120,7 @@ suspend fun CoroutineScope.withCoreIdentity(
     val env = System.getenv("BAKEN_CORE_NODE")
     val networked = CoreNodeLaunch.networkRequested(property, env)
     val requested = networked || CoreNodeLaunch.identityRequested(property, env)
-    val directory = File(System.getProperty("user.home"), ".letta-mobile/core-node")
+    val directory = com.letta.mobile.data.bakenhome.BakenHome.file("core-node")
     val core = if (requested) CoreIdentityProcess(this, keys, directory, signals, runtime(), networked) else null
     try {
         run(core)

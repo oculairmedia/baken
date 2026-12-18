@@ -227,9 +227,9 @@ class DesktopCanonicalTimelineRuntimeTest {
         clientVersion = { "test" },
     )
 
-    @Test fun theLedgerLivesUnderLettaMobileHome() {
+    @Test fun theLedgerLivesUnderBakenHome() {
         assertEquals(
-            listOf(".letta-mobile", "timeline-ledger"),
+            listOf(".baken", "timeline-ledger"),
             defaultDesktopTimelineLedgerDirectory().toList().takeLast(2).map { it.toString() },
         )
     }

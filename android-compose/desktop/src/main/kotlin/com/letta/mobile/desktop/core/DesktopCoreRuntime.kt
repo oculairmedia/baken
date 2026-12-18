@@ -31,7 +31,7 @@ internal object DesktopCoreRuntime : CoreNodeRuntimeBindings() {
     override fun launchEnvironment(): Map<String, String> =
         System.getenv() + DesktopRuntimeLaunchPreference.currentContext().environment
 
-    override fun runtimeProfileDirectory(): File = File(System.getProperty("user.home"), ".letta-mobile/runtime/model-profiles")
+    override fun runtimeProfileDirectory(): File = com.letta.mobile.data.bakenhome.BakenHome.file("runtime/model-profiles")
 
     /** The core node's runtime; from now on every App Server spawn gets this node's profile files (RH-12a). */
     fun activate(): CoreNodeRuntime = create().also { DesktopRuntimeLaunchPreference.coreRuntime = this }

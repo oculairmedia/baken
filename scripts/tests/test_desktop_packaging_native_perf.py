@@ -95,7 +95,7 @@ class NativePerfTests(unittest.TestCase):
                 native_perf.measure_core_identity_launch(launch, "off")
                 self.assertEqual(["-Dother=1"], run.call_args.args[0].extra)
                 self.assertNotIn("BAKEN_CORE_NODE", run.call_args.args[0].env)
-                (evidence / "home" / ".letta-mobile" / "core-node").mkdir(parents=True)
+                (evidence / "home" / ".baken" / "core-node").mkdir(parents=True)
                 with self.assertRaisesRegex(RuntimeError, "default launch created"):
                     native_perf.measure_core_identity_launch(launch, "off")
 
@@ -112,7 +112,7 @@ class NativePerfTests(unittest.TestCase):
     def test_vault_reset_requires_a_fresh_genesis(self):
         with tempfile.TemporaryDirectory() as tmp:
             evidence = pathlib.Path(tmp)
-            state = evidence / "core-identity-1" / "home" / ".letta-mobile"
+            state = evidence / "core-identity-1" / "home" / ".baken"
             initial = state / "core-node" / ("0" * 64)
             initial.mkdir(parents=True)
             (initial / "genesis-v1.txt").write_bytes(b"original")

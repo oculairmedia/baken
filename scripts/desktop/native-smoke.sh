@@ -21,7 +21,7 @@ rm -f "$marker" "$probes"
 pid=$!
 collect() {
   kill -9 "$pid" 2>/dev/null || true
-  cp -f "$evidence"/home/.letta-mobile/logs/*.log "$evidence"/ 2>/dev/null || true
+  cp -f "$evidence"/home/.baken/logs/*.log "$evidence"/ 2>/dev/null || true
 }
 trap collect EXIT
 

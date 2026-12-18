@@ -9,7 +9,7 @@ import java.io.File
 /**
  * The app's durable canvas delivery record ([CanvasDeliveryStore]) in one JSON file, rewritten
  * atomically (temporary file, then rename) on every change, so a queued edit survives a crash or a
- * restart. Used by Android (app files) and desktop (`~/.letta/canvas`) alike.
+ * restart. Used by Android (app files) and desktop (`~/.baken/canvas`) alike.
  *
  * Every read and write runs on [io], never on the caller's dispatcher: the relay client advances a
  * cursor for each op it applies, and that must not touch the disk on whatever thread delivered it.

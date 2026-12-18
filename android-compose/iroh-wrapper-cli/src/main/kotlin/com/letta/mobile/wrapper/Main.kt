@@ -64,6 +64,8 @@ object Main {
                 println(USAGE)
                 return
             }
+            // Before any command opens host state: data from before the rebrand moves into ~/.baken once.
+            com.letta.mobile.data.bakenhome.BakenHomeMigration.runAtStartup()
             buildIrohWrapperCli().main(args)
         }
     }

@@ -117,11 +117,11 @@ class FileModelExposureStore(private val file: File) : ModelExposureStore {
         /**
          * [override] when set; otherwise beside `host-canvases.json`, i.e. the
          * sibling of the canvas op-log dir ([canvasOpsDir], default
-         * `~/.letta/canvas-relay/topics`) — both are host-owned JSON state.
+         * `~/.baken/canvas-relay/topics`) — both are host-owned JSON state.
          */
         fun resolvePath(override: String?, canvasOpsDir: String?): String {
             if (!override.isNullOrBlank()) return override
-            val opsDir = canvasOpsDir?.let(::File) ?: File(File(System.getProperty("user.home") ?: "."), ".letta/canvas-relay/topics")
+            val opsDir = canvasOpsDir?.let(::File) ?: com.letta.mobile.data.bakenhome.BakenHome.file("canvas-relay/topics")
             return File(opsDir.absoluteFile.parentFile, FILE_NAME).path
         }
     }

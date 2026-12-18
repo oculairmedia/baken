@@ -183,7 +183,7 @@ class DesktopPortableGitTest {
     fun portableGitCmdSitsUnderTheVersionedAppDataDir() {
         val home = File(root, "home")
         assertEquals(
-            File(home, ".letta-mobile/portable-git/2.51.0/cmd"),
+            File(home, ".baken/portable-git/2.51.0/cmd"),
             portableGitCmdDirectory(home),
         )
     }

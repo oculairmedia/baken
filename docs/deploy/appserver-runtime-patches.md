@@ -58,7 +58,7 @@ Model profiles also need the mod in the node's config dir, see [Model profiles](
 
 The desktop and Android runtimes ship the same files and need no install step. The desktop
 bundles them in `lcp-runtime-patches/` beside `letta-code-runtime`, registers the loader through
-`NODE_OPTIONS`, and writes the boot summary to `~/.letta-mobile/runtime/lcp-patches.status`. The
+`NODE_OPTIONS`, and writes the boot summary to `~/.baken/runtime/lcp-patches.status`. The
 Android asset build applies the loader's steps to letta.js before shipping it and fails when any
 step is skipped; the summary ships beside letta.js as `lcp-patches.status`. Both copy
 `mods/profile-provider.mjs` into letta-code's global mods directory before each start

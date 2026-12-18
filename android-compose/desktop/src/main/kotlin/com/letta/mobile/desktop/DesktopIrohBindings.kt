@@ -35,7 +35,6 @@ import com.letta.mobile.desktop.chat.DesktopAppServerChatGateways
 import com.letta.mobile.desktop.data.DesktopCanonicalSendInstall
 import com.letta.mobile.desktop.data.DesktopCanonicalTimelineHost
 import com.letta.mobile.desktop.data.DesktopDataBindings
-import java.nio.file.Path
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
@@ -76,7 +75,7 @@ private fun createIrohTransport(config: LettaConfig, runtime: DesktopChatRuntime
         secretKeyStore = { com.letta.mobile.desktop.security.DesktopIrohIdentity.loadOrCreate() },
         notebookStore = DesktopNotebookCanvasStore.notebooks,
         notebookPeers = {
-            NotebookPeerProvisioning.read(Path.of(System.getProperty("user.home"), ".letta-mobile", "notebooks", "peers.json"))
+            NotebookPeerProvisioning.read(com.letta.mobile.data.bakenhome.BakenHome.path("notebooks", "peers.json"))
         },
     ).also { transport ->
         // Canvases ride beside the App Server on the same host, so every app on it shares them.

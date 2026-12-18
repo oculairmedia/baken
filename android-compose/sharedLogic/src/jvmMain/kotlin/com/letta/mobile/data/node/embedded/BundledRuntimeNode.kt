@@ -55,7 +55,7 @@ open class BundledRuntimeNode(
     private val backendDirectory: () -> File,
     private val appServer: suspend () -> LocalAppServerLease?,
     private val logFile: File,
-    val stateDirectory: File = File(System.getProperty("user.home"), ".letta-mobile/node"),
+    val stateDirectory: File = com.letta.mobile.data.bakenhome.BakenHome.file("node"),
     private val runtimePatchStatusFile: File? = null,
     private val peers: EmbeddedNodePeers = EmbeddedNodePeers.None,
 ) {

@@ -45,7 +45,7 @@ class MeridianToolsOptions : OptionGroup(name = "Meridian CLI endpoint (jna0o.4)
     private val endpointFile by option(
         "--meridian-tools-endpoint-file",
         envvar = "MERIDIAN_TOOLS_ENDPOINT_FILE",
-        help = "Where the TCP fallback writes its port and bearer token (mode 0600). Default ~/.letta/meridian/tools.endpoint.",
+        help = "Where the TCP fallback writes its port and bearer token (mode 0600). Default ~/.baken/meridian/tools.endpoint.",
     )
 
     private val binding by option(

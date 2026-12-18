@@ -77,7 +77,7 @@ class PluginHostWiringTest {
         val flags = PluginHostFlags()
         assertFalse(flags.off)
         assertTrue(PluginHostFlags("OFF").off)
-        assertEquals(Path.of("/home/u", ".letta", "plugins"), flags.root("/home/u"))
+        assertEquals(Path.of("/home/u", ".baken", "plugins"), flags.root("/home/u"))
         assertEquals(Path.of("/x/p"), PluginHostFlags(dir = "/x/p").root("/home/u"))
     }
 }

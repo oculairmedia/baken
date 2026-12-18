@@ -145,7 +145,7 @@ of `RuntimeHost`. Amends node-v1 N-14, N-19 and N-21. Fixture: `runtime-host-v1.
   the mod reads, each kept only with the type the mod reads: `name` (string), `contextWindow` and `maxTokens`
   (positive numbers), `reasoning` (boolean), `input` (array of strings); keys sorted, compact. Neither file carries
   anything else: no `model_settings`, credential, header, URL or unknown field of the operator's files. The files
-  live in a node-local directory of the host (desktop: `~/.letta-mobile/runtime/model-profiles`; the headless
+  live in a node-local directory of the host (desktop: `~/.baken/runtime/model-profiles`; the headless
   wrapper: `runtime-profiles` in its core node directory) and are replaced atomically. When a write fails the spawn
   gets both variables blank, so no profile resolves rather than a stale one. With the core node off the host writes
   nothing and the App Server inherits the operator's variables unchanged.

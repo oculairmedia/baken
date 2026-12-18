@@ -19,5 +19,5 @@ internal class DesktopCoreSliceLauncher(private val signals: PlatformSignals) : 
 
     override fun signals(): PlatformSignals = signals
 
-    override fun dataDir(): File = File(System.getProperty("user.home"), ".letta-mobile/core-slice")
+    override fun dataDir(): File = com.letta.mobile.data.bakenhome.BakenHome.file("core-slice")
 }
