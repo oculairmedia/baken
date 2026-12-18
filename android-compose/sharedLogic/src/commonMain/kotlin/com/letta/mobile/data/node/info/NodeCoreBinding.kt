@@ -2,8 +2,15 @@ package com.letta.mobile.data.node.info
 
 import com.letta.mobile.data.hash.Sha256
 import com.letta.mobile.data.transport.identity.TransportPeerId
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.nullable
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonDecoder
 
 /**
  * node.info's `core_binding` (info-v1 "Core binding"): the node's Rust core id and the core's Ed25519
@@ -82,5 +89,31 @@ class NodeCoreBindingVerifier(private val ed25519: Ed25519Verifier) {
 
     private companion object {
         const val CORE_ID_BYTES = 32
+    }
+}
+
+/**
+ * Decodes node.info's optional `core_binding` without ever failing the answer: a value of the wrong shape (not an
+ * object, a missing or non-string field) reads null, as an absent one does, so the rest of node.info still decodes.
+ * Only the field's shape is checked here; [NodeCoreBindingVerifier] judges the content.
+ */
+internal object TolerantCoreBindingSerializer : KSerializer<NodeCoreBinding?> {
+    private val strict = NodeCoreBinding.serializer()
+
+    @OptIn(ExperimentalSerializationApi::class)
+    override val descriptor: SerialDescriptor = strict.descriptor.nullable
+
+    override fun serialize(encoder: Encoder, value: NodeCoreBinding?) {
+        encoder.encodeNullableSerializableValue(strict, value)
+    }
+
+    override fun deserialize(decoder: Decoder): NodeCoreBinding? {
+        val json = decoder as? JsonDecoder ?: return decoder.decodeNullableSerializableValue(strict)
+        val element = json.decodeJsonElement()
+        return try {
+            json.json.decodeFromJsonElement(strict, element)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
     }
 }

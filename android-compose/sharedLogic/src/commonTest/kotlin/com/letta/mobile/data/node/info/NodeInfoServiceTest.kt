@@ -1,13 +1,17 @@
 package com.letta.mobile.data.node.info
 
 import com.letta.mobile.data.rpcwire.AdminRpcErrors
+import com.letta.mobile.data.serialization.LettaJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 class NodeInfoServiceTest {
@@ -182,6 +186,41 @@ class NodeInfoServiceTest {
         val result = NodeHandshake(NodeInfoRpc { _, _ -> wire }) { throw IllegalStateException("forbidden") }.run()
 
         assertIs<NodeHandshakeResult.Checked>(result)
+    }
+
+    @Test
+    fun aMalformedCoreBindingIsDiscardedAndTheRestOfTheAnswerKept() = runTest {
+        val facts = NodeFacts(appVersion = "1.2.3", capabilities = setOf(NodeCapability.CATALOG))
+        val base = NodeInfoService(facts).readJson().jsonObject
+        val expected = LettaJson.adminRpc.decodeFromJsonElement(NodeInfo.serializer(), base)
+        val malformed: List<JsonElement> = listOf(
+            JsonObject(emptyMap()),
+            JsonObject(mapOf("core_node_id" to JsonPrimitive(7), "signature" to JsonArray(emptyList()))),
+            JsonObject(mapOf("core_node_id" to JsonPrimitive("a".repeat(64)))),
+            JsonPrimitive("not an object"),
+            JsonArray(emptyList()),
+        )
+        for (binding in malformed) {
+            val wire = JsonObject(base + ("core_binding" to binding))
+            val info = LettaJson.adminRpc.decodeFromJsonElement(NodeInfo.serializer(), wire)
+            assertEquals(expected, info, "core_binding=$binding")
+            assertIs<NodeHandshakeResult.Checked>(NodeHandshake(NodeInfoRpc { _, _ -> wire }).run(), "core_binding=$binding")
+        }
+    }
+
+    @Test
+    fun aWellFormedCoreBindingStillDecodes() {
+        val binding = NodeCoreBinding("a".repeat(64), "b".repeat(128))
+        val wire = JsonObject(
+            mapOf(
+                "schema" to JsonPrimitive(1),
+                "core_binding" to JsonObject(
+                    mapOf("core_node_id" to JsonPrimitive(binding.coreNodeId), "signature" to JsonPrimitive(binding.signature)),
+                ),
+            ),
+        )
+        assertEquals(binding, LettaJson.adminRpc.decodeFromJsonElement(NodeInfo.serializer(), wire).coreBinding)
+        assertNull(LettaJson.adminRpc.decodeFromJsonElement(NodeInfo.serializer(), JsonObject(wire - "core_binding")).coreBinding)
     }
 
     @Test
