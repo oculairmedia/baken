@@ -116,9 +116,11 @@ fn prepare_install(
 }
 
 fn verify_move(line: &[(Pos, Payload)], materialized: &Materialized) -> Result<(), NodeError> {
-    if matches!(line.last(), Some((_, Payload::EpochOpen(open))) if open.reason == Reason::Failover)
-    {
-        // A failover can include new data after the last checkpoint.
+    if matches!(
+        line.last(),
+        Some((_, Payload::EpochOpen(open))) if matches!(open.reason, Reason::Failover | Reason::Takeover)
+    ) {
+        // A failover or a takeover can include new data after the last checkpoint.
         return Ok(());
     }
     // The checked stage represents exactly the verified prefix. Even a pruned

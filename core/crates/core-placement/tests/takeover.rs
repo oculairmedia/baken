@@ -78,7 +78,7 @@ fn takeover_cases() {
 fn setting_cases() {
     let fixture = fixture();
     let cases = fixture["setting"].as_array().expect("setting cases");
-    assert!(cases.len() >= 8);
+    assert!(cases.len() >= 9);
     for case in cases {
         let name = case["name"].as_str().expect("name");
         let view = members_of(case).view();
@@ -96,8 +96,8 @@ fn setting_cases() {
                 .collect(),
             complete_seq: BTreeMap::new(),
         };
-        let holder = named(case["holder"].as_str().expect("holder"));
-        let got = match FailoverSetting::of(&view, &agent(), &facts, &holder) {
+        let holder = case["holder"].as_str().map(named);
+        let got = match FailoverSetting::of(&view, &agent(), &facts, holder.as_ref()) {
             FailoverSetting::Manual => serde_json::json!({"setting": "manual"}),
             FailoverSetting::Automatic { after_ms } => {
                 serde_json::json!({"setting": "automatic", "after_ms": after_ms})
@@ -127,7 +127,7 @@ fn a_setting_round_trips_through_the_policy_it_writes() {
             complete_seq: BTreeMap::new(),
         };
         assert_eq!(
-            FailoverSetting::of(&view, &agent(), &facts, &node(1)),
+            FailoverSetting::of(&view, &agent(), &facts, Some(&node(1))),
             setting
         );
     }

@@ -31,12 +31,21 @@ pub enum FailoverSetting {
 }
 
 impl FailoverSetting {
-    /// The setting `view`'s policy gives `agent` while `holder` holds it: manual when the mode is
-    /// manual or no node other than the holder could claim automatically (for example the only
-    /// other member is a phone), else automatic with the policy's window.
+    /// The setting `view`'s policy gives `agent` while `holder` holds it: manual when nobody holds
+    /// it (P-41: a placeless agent never fails over), when the mode is manual, or when no node other
+    /// than the holder could claim automatically (for example the only other member is a phone);
+    /// else automatic with the policy's window.
     #[must_use]
-    pub fn of(view: &MembershipView, agent: &AgentId, facts: &PeerFacts, holder: &NodeId) -> Self {
+    pub fn of(
+        view: &MembershipView,
+        agent: &AgentId,
+        facts: &PeerFacts,
+        holder: Option<&NodeId>,
+    ) -> Self {
         let policy = view.policy();
+        let Some(holder) = holder else {
+            return Self::Manual;
+        };
         if effective_mode(policy, Some(agent)) == FailoverMode::Manual {
             return Self::Manual;
         }

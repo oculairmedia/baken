@@ -25,6 +25,7 @@ mod backend_lease;
 mod blob;
 mod catalog_copy;
 pub mod clock;
+mod failover_setting;
 pub mod host;
 pub mod info;
 pub mod membership;
@@ -33,7 +34,7 @@ pub mod presence;
 mod teleport;
 pub mod wire;
 
-pub use actor::{AgentHandle, FeedEntry};
+pub use actor::{AgentHandle, FeedEntry, TakenOver};
 pub use core_carrier::LinkActivity;
 pub use core_placement::pipeline::MoveOptions;
 pub use host::{AgentRuntime, AppServerEndpoint, Quiesce, RuntimeError, RuntimeHost, RuntimeInfo};

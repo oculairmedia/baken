@@ -1,7 +1,7 @@
 {
  "version": 1,
  "description": "Manual takeover and the automatic-or-manual failover setting. See placement-v1.md P-45 and P-46.",
- "keys": "Nk is the Ed25519 key whose RFC 8032 seed is the byte k repeated 32 times; N1 founds the constellation with every capability. `takeover` cases name the node (`me`) and the placement; `setting` cases name the holder whose failure would trigger failover",
+ "keys": "Nk is the Ed25519 key whose RFC 8032 seed is the byte k repeated 32 times; N1 founds the constellation with every capability. `takeover` cases name the node (`me`) and the placement; `setting` cases name the holder whose failure would trigger failover; a null `holder` means no node holds the agent",
  "takeover": [
   {
    "name": "manual_mode_does_not_stop_a_takeover",
@@ -396,6 +396,24 @@
    "expect": {
     "setting": "manual"
    }
+  },
+  {
+   "name": "nobody_holds_the_agent",
+   "members": [
+    {
+     "op": "add",
+     "node": "N2",
+     "preset": "desktop_node"
+    }
+   ],
+   "classes": {
+    "N2": "desktop"
+   },
+   "holder": null,
+   "expect": {
+    "setting": "manual"
+   },
+   "note": "a placeless or superseded agent never fails over (P-41); only a user places it"
   }
  ]
 }

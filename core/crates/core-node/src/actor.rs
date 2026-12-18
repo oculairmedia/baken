@@ -31,6 +31,7 @@ use core_placement::pipeline::{
     SourcePhase, TargetAction, TargetEvent, TargetFacts, TargetPhase, check_prepare, check_request,
     recover_source, recover_target,
 };
+use core_placement::takeover::{check_takeover, uncertain_actions};
 use core_placement::voter::{CastError, ClaimRequest, Tally, VoterView, cast_vote};
 use core_placement::{PlaceMessage, PlacementRecord, SignedVote, SourceRecovery, TargetRecovery};
 use core_projection::exporter::StreamingExporter;
@@ -76,6 +77,8 @@ pub(crate) enum Command {
         options: MoveOptions,
         reply: Reply<Epoch>,
     },
+    /// A user takes the agent over by hand (placement-v1 P-45).
+    TakeOver(Reply<TakenOver>),
     /// Add a subagent whose files ride in this log.
     AddSubagent(AgentId),
     /// The log changed (replication or membership).
@@ -104,6 +107,16 @@ pub struct FeedEntry {
     pub entry: Vec<u8>,
     /// A cumulative snapshot this one supersedes.
     pub replaces_feed_seq: Option<u64>,
+}
+
+/// What a manual takeover opened: the new epoch, and the tool actions the old holder started and
+/// never finished (placement-v1 P-45). The same actions are in the signed `epoch_open`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TakenOver {
+    /// The epoch the takeover opened.
+    pub epoch: Epoch,
+    /// Actions that may or may not have taken effect, ordered by idempotency key.
+    pub uncertain: Vec<core_log::payload::Action>,
 }
 
 /// The handle of one agent's actor.
@@ -194,6 +207,22 @@ impl AgentHandle {
             reply,
         })
         .await
+    }
+
+    /// Takes the agent over on this node by hand (placement-v1 P-45): claims it with
+    /// `epoch_open {reason: takeover}` over this node's canonical tip, installs the line and
+    /// starts the runtime. The failover mode, candidate list and unreachable window do not apply:
+    /// the user decided.
+    ///
+    /// # Errors
+    ///
+    /// [`NodeError::Refused`] with `unknown_agent` (no copy of the log), `busy` (a move, claim or
+    /// startup is in progress), `already_holder`, `no_takeover`, `no_execute`, `not_active` or
+    /// `quorum_unsupported` (see [`core_placement::TakeoverRefusal`]). Another [`NodeError`] when
+    /// the install fails after the claim was written; the claim then stands and the node keeps
+    /// retrying the install.
+    pub async fn take_over(&self) -> Result<TakenOver, NodeError> {
+        self.request(Command::TakeOver).await
     }
 
     /// Adds a subagent whose files ride in this agent's log.
@@ -634,6 +663,10 @@ impl<S: Store + 'static> Actor<S> {
                 options,
                 reply,
             } => self.start_move(target, options, reply).await,
+            Command::TakeOver(reply) => {
+                let result = self.take_over().await;
+                let _ = reply.send(result);
+            }
             Command::AddSubagent(agent) => {
                 if let Some(holder) = &mut self.holder {
                     holder.exporter.add_subagent(agent.as_str());
@@ -2195,16 +2228,64 @@ impl<S: Store + 'static> Actor<S> {
         votes: Vec<core_proto::bcbor::Value>,
     ) -> Result<(), NodeError> {
         let open = EpochOpen {
-            agent_id: None,
-            reason: Reason::Failover,
-            prior_epoch: Some(record.epoch),
             votes,
+            ..self.open_over(record, Reason::Failover)
+        };
+        self.claim_and_install(record, &open).await
+    }
+
+    /// The claim a user asked for (placement-v1 P-45), checked against membership first so the
+    /// node never writes a claim every replica would refuse.
+    async fn take_over(&mut self) -> Result<TakenOver, NodeError> {
+        let record = self
+            .record()
+            .ok_or_else(|| NodeError::Refused("unknown_agent".into()))?;
+        let view = self.inner.membership.view();
+        check_takeover(&record, &view, &self.me())
+            .map_err(|refusal| NodeError::Refused(refusal.code().into()))?;
+        // A move, a vote round, a startup probe or an unfinished install owns the actor's state.
+        if self.holder.is_some()
+            || self.source.is_some()
+            || self.target.is_some()
+            || self.probe.is_some()
+            || self.claim.is_some()
+            || self.pending_install
+        {
+            return Err(NodeError::Refused("busy".into()));
+        }
+        let line = self.inner.canonical(self.log_id, None)?;
+        let uncertain = uncertain_actions(&line);
+        let open = EpochOpen {
+            uncertain: uncertain.clone(),
+            ..self.open_over(&record, Reason::Takeover)
+        };
+        self.claim_and_install(&record, &open).await?;
+        let epoch = self
+            .record()
+            .map_or_else(|| claim_epoch(&record, &self.me()), |opened| opened.epoch);
+        Ok(TakenOver { epoch, uncertain })
+    }
+
+    /// An `epoch_open` over `record`'s canonical tip with no votes and no uncertain actions.
+    fn open_over(&self, record: &PlacementRecord, reason: Reason) -> EpochOpen {
+        EpochOpen {
+            agent_id: None,
+            reason,
+            prior_epoch: Some(record.epoch),
+            votes: Vec::new(),
             store_format: core_log::allowlist::STORE_FORMAT,
             runtime_parity: Some(self.inner.parity.clone()),
             prior_head_seen: Some(record.tip),
             uncertain: Vec::new(),
-        };
-        install_intent::claim(&self.inner, self.log_id, &open, record.tip)?;
+        }
+    }
+
+    async fn claim_and_install(
+        &mut self,
+        record: &PlacementRecord,
+        open: &EpochOpen,
+    ) -> Result<(), NodeError> {
+        install_intent::claim(&self.inner, self.log_id, open, record.tip)?;
         self.install_pending(None, None).await
     }
 

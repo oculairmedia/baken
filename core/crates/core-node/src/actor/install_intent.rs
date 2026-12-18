@@ -90,7 +90,12 @@ impl PendingInstall {
             let Some((pos, Payload::EpochOpen(claim))) = line.last() else {
                 return Err(NodeError::Refused("install open missing".into()));
             };
-            if pos.hash != open || !matches!(claim.reason, Reason::Move | Reason::Failover) {
+            if pos.hash != open
+                || !matches!(
+                    claim.reason,
+                    Reason::Move | Reason::Failover | Reason::Takeover
+                )
+            {
                 return Err(NodeError::Refused("unexpected install open".into()));
             }
             Ok(Some(Self { open, line }))

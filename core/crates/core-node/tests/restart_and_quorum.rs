@@ -40,6 +40,9 @@ mod probe_peer;
 #[path = "restart_and_quorum/seal_delivery.rs"]
 mod seal_delivery;
 
+#[path = "restart_and_quorum/takeover.rs"]
+mod takeover;
+
 /// A runtime host that runs nothing and records its calls; while `refuse_start` is set, starting
 /// a runtime fails.
 #[derive(Default)]
