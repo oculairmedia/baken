@@ -2,6 +2,7 @@ package com.letta.mobile.data.bakenhome
 
 import java.io.File
 import java.nio.file.Path
+import java.nio.file.Paths
 
 /**
  * Baken's own directory in the user's home, `~/.baken`, on every JVM host (desktop app, Iroh wrapper, CLI).
@@ -29,5 +30,5 @@ object BakenHome {
     fun file(relative: String, home: String = userHome()): File = File(root(home), relative)
 
     /** `~/.baken/<segments...>` as a [Path]. */
-    fun path(vararg segments: String): Path = Path.of(userHome(), DIRECTORY, *segments)
+    fun path(vararg segments: String): Path = Paths.get(userHome(), DIRECTORY, *segments)
 }
