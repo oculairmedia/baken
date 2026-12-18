@@ -10,7 +10,13 @@ import com.letta.mobile.data.chat.runtime.displayTitle
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.CanvasId
 import com.letta.mobile.util.time.TimeLabels
+import com.letta.mobile.data.catalog.lineage.ConversationParent
+import com.letta.mobile.data.catalog.lineage.LineageDivergence
+import com.letta.mobile.data.catalog.lineage.LineageProvenance
+import com.letta.mobile.data.catalog.lineage.divergenceBranches
+import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlinx.datetime.TimeZone
 import com.letta.mobile.data.lanes.ConversationLane
 
 /** Which conversations a host marks: the open one, the one whose agent is working, those being deleted. */
@@ -20,8 +26,11 @@ data class ShellConversationMarks(
     val deletingIds: Set<String> = emptySet(),
     /** Pinned conversations, listed first. */
     val pinnedIds: Set<String> = emptySet(),
-    /** Each branch's source conversation id, from the host's catalog session tree (catalog-v1 §6.4), for "Forked from …". */
-    val parentIds: Map<String, String> = emptyMap(),
+    /**
+     * Each branch's parent, from the host's catalog session tree (catalog-v1 §6.4), for "Forked from …";
+     * a divergence's parent also says which node wrote its stranded line and when.
+     */
+    val parentIds: Map<String, ConversationParent> = emptyMap(),
     /** Settled conversations, listed after the active ones. */
     val settledIds: Set<String> = emptySet(),
     /** Each marked conversation's emoji. */
@@ -65,7 +74,11 @@ data class ShellCanvasScope(
 object ShellSidebarMapping {
     /** The agent panel a host's [input] draws, its times relative to [now]. */
     fun panelState(input: ShellSidebarInput, now: Instant): ShellAgentPanelState {
-        val timeLabel = { raw: String -> TimeLabels.ageLabel(raw, now) }
+        val context = ConversationRowContext(
+            provenance = provenanceAt(now),
+            timeLabel = { raw: String -> TimeLabels.ageLabel(raw, now) },
+            knownIds = (input.conversations + input.archivedConversations).mapTo(mutableSetOf()) { it.id },
+        )
         return ShellAgentPanelState(
             agent = input.agent,
             mode = input.mode,
@@ -73,8 +86,8 @@ object ShellSidebarMapping {
             selectedSection = input.selectedSection,
             settingsSelected = input.settingsSelected,
             archiveFilter = input.archiveFilter,
-            conversations = conversationRows(input.conversations, input.marks, timeLabel),
-            archivedConversations = conversationRows(input.archivedConversations, input.marks, timeLabel),
+            conversations = conversationRows(input.conversations, input.marks, context),
+            archivedConversations = conversationRows(input.archivedConversations, input.marks, context),
             chatOptions = input.chatOptions,
             canvases = canvasRows(
                 input.canvases,
@@ -118,15 +131,38 @@ object ShellSidebarMapping {
         conversations: List<ChatConversationSummary>,
         marks: ShellConversationMarks,
         timeLabel: (String) -> String,
+    ): List<ShellConversationRowModel> = conversationRows(conversations, marks, provenanceAt(Clock.System.now()), timeLabel)
+
+    /** [conversationRows] with a divergence's provenance line written by [provenance]. */
+    fun conversationRows(
+        conversations: List<ChatConversationSummary>,
+        marks: ShellConversationMarks,
+        provenance: (LineageDivergence) -> String,
+        timeLabel: (String) -> String,
+    ): List<ShellConversationRowModel> = conversationRows(conversations, marks, ConversationRowContext(provenance, timeLabel))
+
+    internal class ConversationRowContext(
+        val provenance: (LineageDivergence) -> String,
+        val timeLabel: (String) -> String,
+        val knownIds: Set<String> = emptySet(),
+    )
+
+    internal fun conversationRows(
+        conversations: List<ChatConversationSummary>,
+        marks: ShellConversationMarks,
+        context: ConversationRowContext,
     ): List<ShellConversationRowModel> {
-        val titles = conversations.associate { it.id to it.displayTitle() }
-        val ordered = ConversationListOrder.arrange(conversations, ConversationListGroups(marks.pinnedIds, marks.settledIds)) { it.id }
+        val hostListed = conversations.mapTo(mutableSetOf()) { it.id }
+        val divergences = ShellDivergenceRows(marks.parentIds.divergenceBranches(), context.provenance)
+        val listed = divergences.withStrandedLines(conversations, context.knownIds)
+        val titles = listed.associate { it.id to it.displayTitle() }
+        val ordered = ConversationListOrder.arrange(listed, ConversationListGroups(marks.pinnedIds, marks.settledIds)) { it.id }
         return ordered.map { conversation ->
             ShellConversationRowModel(
                 id = conversation.id,
                 title = conversation.displayTitle(),
                 preview = cleanPreview(conversation.lastMessagePreview),
-                timeLabel = timeLabel(conversation.updatedAtLabel),
+                timeLabel = context.timeLabel(conversation.updatedAtLabel),
                 selected = conversation.id == marks.selectedId,
                 thinking = conversation.id == marks.thinkingId,
                 deleting = conversation.id in marks.deletingIds,
@@ -136,10 +172,15 @@ object ShellSidebarMapping {
                 pinned = conversation.id in marks.pinnedIds,
                 settled = conversation.id in marks.settledIds,
                 marker = marks.markers[conversation.id],
-                forkedFrom = marks.parentIds[conversation.id]?.let { parent -> titles[parent] ?: UNLISTED_PARENT },
+                forkedFrom = marks.parentIds[conversation.id]?.let { parent -> titles[parent.conversationId] ?: UNLISTED_PARENT },
+                divergence = divergences.row(conversation.id, synthetic = conversation.id !in hostListed),
             )
         }
     }
+
+    /** A divergence's provenance line as of [now], in this device's zone. */
+    fun provenanceAt(now: Instant): (LineageDivergence) -> String =
+        { LineageProvenance.line(it, now, TimeZone.currentSystemDefault()) }
 
     /** A fork whose source is not in the list (archived, another agent's, or gone). */
     const val UNLISTED_PARENT = "an earlier chat"

@@ -1,8 +1,8 @@
 package com.letta.mobile.data.chat.conversations
 
+import com.letta.mobile.data.catalog.lineage.ConversationParent
 import com.letta.mobile.data.chat.branch.BranchSource
 import com.letta.mobile.data.chat.branch.CatalogLineage
-import com.letta.mobile.data.chat.branch.ConversationParent
 import com.letta.mobile.data.chat.branch.PendingDraft
 import com.letta.mobile.data.chat.recompile.ConversationRecompileController
 import com.letta.mobile.data.chat.recompile.ConversationRecompileGateway
@@ -201,6 +201,9 @@ class ConversationManagement(
             val deleted = runCatchingCancellable { gateway.deleteConversation(conversation.value) }
                 .onFailure { failure -> if (!host.isClosed) host.showError(failure.message ?: DELETE_FAILED) }
                 .isSuccess
+            if (deleted && gateway.deleteBehavior != ConversationDeleteBehavior.MovesToArchived) {
+                lineage.forget(conversation)
+            }
             host.endDelete(conversation, gateway.deleteBehavior.takeIf { deleted })
         }
     }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.letta.mobile.avatar.core.model.MascotIdentity
 import com.letta.mobile.data.agents.RecentAgentsPolicy
 import com.letta.mobile.data.canvas.CanvasDocument
+import com.letta.mobile.data.catalog.lineage.ConversationParent
 import com.letta.mobile.data.model.CanvasId
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.Conversation
@@ -185,8 +186,8 @@ data class ShellDrawerConversations(
     val conversations: List<Conversation> = emptyList(),
     val archiveFilter: ShellArchiveFilter = ShellArchiveFilter.Active,
     val pinnedIds: Set<String> = emptySet(),
-    /** Each fork's source conversation id. */
-    val parentIds: Map<String, String> = emptyMap(),
+    /** Each branch's parent in the catalog session tree (a divergence's with its provenance). */
+    val parentIds: Map<String, ConversationParent> = emptyMap(),
     /** Settled conversations (listed last) and each conversation's marker. */
     val settledIds: Set<String> = emptySet(),
     val markers: Map<String, String> = emptyMap(),

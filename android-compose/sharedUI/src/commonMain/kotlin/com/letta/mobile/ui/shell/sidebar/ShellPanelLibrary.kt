@@ -268,7 +268,7 @@ private fun chatRename(rename: (id: String, title: String) -> Unit) = RosterRena
     menuLabel = null,
     placeholder = CHAT_NAME_PLACEHOLDER,
     fieldTag = ShellConversationTags.RENAME_FIELD,
-    canRename = { it is ShellPanelItem.Chat },
+    canRename = { it is ShellPanelItem.Chat && it.model.divergence?.synthetic != true },
 )
 
 private fun canvasArchiveToggle(canvas: ShellCanvasRowModel, actions: ShellAgentPanelActions): (() -> Unit)? =
@@ -280,7 +280,12 @@ internal fun conversationRowActions(conversation: ShellConversationRowModel, act
         onArchiveToggle = { actions.onArchiveConversation(conversation.id, !conversation.archived) },
         onDelete = { actions.onDeleteConversation(conversation.id) },
         deleteBehavior = actions.deleteBehavior,
-        onRename = actions.onRenameConversation?.let { rename -> { title -> rename(conversation.id, title) } },
+        onRename = actions.onRenameConversation
+            ?.takeIf { conversation.divergence?.synthetic != true }
+            ?.let { rename -> { title -> rename(conversation.id, title) } },
         marks = actions.conversationMarks,
         onFork = actions.onForkConversation?.let { fork -> { name -> fork(conversation.id, name) } },
+        allowArchive = conversation.divergence?.synthetic != true,
+        onOpenOtherLine = conversation.divergence?.let { line -> { actions.onConversationSelected(line.otherId) } },
+        onOpenConversation = actions.onConversationSelected,
     )

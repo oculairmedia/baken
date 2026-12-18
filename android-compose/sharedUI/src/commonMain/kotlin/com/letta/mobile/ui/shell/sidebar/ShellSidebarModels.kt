@@ -55,10 +55,29 @@ data class ShellConversationRowModel(
     val forkedFrom: String? = null,
     val unreadCount: Int = 0,
     val lane: ConversationLane? = null,
+    /** One line of a divergence-as-fork (catalog-v1 §3.4): who wrote it and when, and the other line to open. */
+    val divergence: ShellDivergenceRow? = null,
 ) {
-    /** The line under the title: where a fork came from, else the latest message. */
-    val subtitle: String get() = forkedFrom?.let { "Forked from $it" } ?: preview
+    /** The line under the title: a divergence's provenance, else where a fork came from, else the latest message. */
+    val subtitle: String get() = divergence?.provenance ?: forkedFrom?.let { "Forked from $it" } ?: preview
 }
+
+/**
+ * A row that is one line of a divergence: the stranded line's [provenance] is the quiet "Diverged on
+ * … at …" line (null on the line that continued), and its menu's [openOtherLabel] opens the other line, [otherId].
+ */
+@Immutable
+data class ShellDivergenceRow(
+    val provenance: String?,
+    val otherId: String,
+    val openOtherLabel: String,
+    /** This row is the stranded line (the branch), not the one that continued. */
+    val stranded: Boolean,
+    /** Synthesized from the catalog tree because the host does not list the stranded branch yet. */
+    val synthetic: Boolean = false,
+    /** Additional branch targets (`conversationId` to menu label) when a continued row has multiple divergences. */
+    val extraOtherLines: List<Pair<String, String>> = emptyList(),
+)
 
 /** One canvas row in the panel's library. */
 @Immutable

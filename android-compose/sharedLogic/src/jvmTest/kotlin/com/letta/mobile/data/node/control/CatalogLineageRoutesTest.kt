@@ -1,6 +1,9 @@
 package com.letta.mobile.data.node.control
 
 import com.letta.mobile.core.ffi.CoreException
+import com.letta.mobile.core.ffi.Member
+import com.letta.mobile.core.ffi.MemberStatus
+import com.letta.mobile.core.ffi.MembershipView
 import com.letta.mobile.data.catalog.lineage.CatalogLineageWire
 import com.letta.mobile.data.controller.node.iroh.AdminRpcInvocation
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRequestContext
@@ -74,6 +77,22 @@ class CatalogLineageRoutesTest {
         assertEquals(branches.sortedBy { it.getValue("conversation_id").jsonPrimitive.content }, branches)
     }
 
+    /** `lineage/divergence.json`: a two-node divergence answers with its writer, named from membership, and its time. */
+    @Test
+    fun aDivergenceAnswersWhichNodeWroteItAndWhen() = runTest {
+        val divergence = Json.parseToJsonElement(contract("catalog-v1/lineage/divergence.json")).jsonObject
+        val view = contract(divergence.getValue("view").jsonPrimitive.content)
+        core.view = Json.parseToJsonElement(view).jsonObject.getValue("expectedView").toString()
+        core.members = divergence.getValue("members").jsonArray.map { it.jsonObject }.map { member ->
+            val name = member.getValue("name").jsonPrimitive.content
+            Member(member.getValue("node_id").jsonPrimitive.content, MemberStatus.ACTIVE, null, name, emptyList())
+        }
+
+        val reply = call(CatalogLineageWire.GET, buildJsonObject { put("agent_id", "agent-a") })
+
+        assertEquals(divergence.getValue("expectedResult"), reply["result"])
+    }
+
     @Test
     fun aTreeNotYetHereIsUnavailableAndOffTheHolderIsRefused() = runTest {
         core.view = null
@@ -112,6 +131,7 @@ class CatalogLineageRoutesTest {
         val requests = mutableListOf<String>()
         var outcome = "recorded"
         var view: String? = null
+        var members: List<Member>? = null
 
         override suspend fun catalogRecordBranch(requestJson: String): Boolean {
             requests += requestJson
@@ -124,6 +144,9 @@ class CatalogLineageRoutesTest {
         }
 
         override suspend fun catalogSessionTreeJson(agent: AgentId): String? = view
+
+        override suspend fun membership(): MembershipView =
+            MembershipView("constellation", null, false, emptyList(), members ?: throw CoreException.Catalog("no membership"))
     }
 
     private companion object {

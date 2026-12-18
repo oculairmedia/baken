@@ -1,6 +1,7 @@
 package com.letta.mobile.data.chat.branch
 
 import com.letta.mobile.data.catalog.lineage.CatalogLineageWire
+import com.letta.mobile.data.catalog.lineage.ConversationParent
 import com.letta.mobile.data.catalog.lineage.LineageEdge
 import com.letta.mobile.data.catalog.lineage.LineageKind
 import com.letta.mobile.data.catalog.lineage.LineageRecordParams
@@ -19,9 +20,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
-
-/** The conversation a branch was made from, and how, as the agent's catalog session tree records it. */
-data class ConversationParent(val conversationId: String, val kind: LineageKind)
 
 /** One client branch to record: [conversation] made from [parent] of [agent], at [message] when it has one. */
 data class LineageBranch(
@@ -93,13 +91,30 @@ class CatalogLineage(private val link: () -> CatalogLineageLink?) {
         if (tree?.available == true) replace(agent, tree.branches)
     }
 
+    /** Drops cached edges for [conversation] after permanent deletion so it is not re-synthesized. */
+    internal fun forget(conversation: ConversationId) {
+        val id = conversation.value
+        trees.update { current ->
+            current.mapValues { (_, edges) ->
+                edges.filterNot { (it.divergence?.branchConversationId ?: it.conversationId) == id }
+            }
+        }
+        rebuildParents()
+    }
+
     private fun remember(agent: AgentId, edge: LineageEdge) =
         replace(agent, trees.value[agent].orEmpty().filterNot { it.conversationId == edge.conversationId } + edge)
 
     private fun replace(agent: AgentId, edges: List<LineageEdge>) {
         trees.update { it + (agent to edges) }
+        rebuildParents()
+    }
+
+    private fun rebuildParents() {
+        // A divergence's stranded line lives in its branch conversation, so that is the one with the parent.
         _parents.value = trees.value.values.flatten().associate { edge ->
-            edge.conversationId to ConversationParent(edge.parentId, LineageKind.fromWire(edge.kind))
+            (edge.divergence?.branchConversationId ?: edge.conversationId) to
+                ConversationParent(edge.parentId, LineageKind.fromWire(edge.kind), edge.divergence)
         }
     }
 

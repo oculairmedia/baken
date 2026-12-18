@@ -10,6 +10,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.letta.mobile.data.catalog.lineage.ConversationParent
 import com.letta.mobile.data.model.Agent
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.visibleInLists
@@ -48,7 +49,7 @@ import kotlinx.coroutines.launch
 class ShellTimelineConversationList internal constructor(
     val state: TimelineConversationsState,
     val pinnedIds: Set<String>,
-    val parentIds: Map<String, String>,
+    val parentIds: Map<String, ConversationParent>,
     val archiveFilter: ShellArchiveFilter,
     private val owner: TimelineConversations?,
     private val onArchiveFilterChange: (ShellArchiveFilter) -> Unit,
@@ -106,7 +107,7 @@ fun rememberShellTimelineConversationList(
     return ShellTimelineConversationList(
         state = state,
         pinnedIds = pinned,
-        parentIds = parents.mapValues { it.value.conversationId },
+        parentIds = parents,
         archiveFilter = filter,
         owner = owner,
         onArchiveFilterChange = { filter = it },

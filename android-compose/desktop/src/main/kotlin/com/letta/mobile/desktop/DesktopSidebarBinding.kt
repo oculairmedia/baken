@@ -5,6 +5,7 @@ import com.letta.mobile.util.runCatchingCancellable
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.letta.mobile.data.canvas.CanvasDocument
+import com.letta.mobile.data.catalog.lineage.ConversationParent
 import com.letta.mobile.data.canvas.CanvasLibrary
 import com.letta.mobile.data.chat.runtime.ConversationDeleteBehavior
 import com.letta.mobile.data.chat.runtime.ConversationSummary
@@ -47,8 +48,8 @@ import kotlin.time.Clock
 internal data class DesktopSidebarMarks(
     val deletingIds: Set<String> = emptySet(),
     val pinnedIds: Set<String> = emptySet(),
-    /** Each branch's source conversation, from the host's catalog session tree (catalog-v1 §6.4), for "Forked from …". */
-    val parentIds: Map<String, String> = emptyMap(),
+    /** Each branch's parent, from the host's catalog session tree (catalog-v1 §6.4): "Forked from …" and divergences. */
+    val parentIds: Map<String, ConversationParent> = emptyMap(),
     val settledIds: Set<String> = emptySet(),
     val markers: Map<String, String> = emptyMap(),
 )
