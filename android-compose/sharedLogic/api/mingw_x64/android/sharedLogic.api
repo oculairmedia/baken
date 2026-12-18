@@ -42817,46 +42817,6 @@ public final class com/letta/mobile/data/node/core/CorePlatformHooks : com/letta
 	public fun nodeSecretKey (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
-public abstract interface class com/letta/mobile/data/node/core/CronFenceAnswer {
-	public static final field Companion Lcom/letta/mobile/data/node/core/CronFenceAnswer$Companion;
-	public static final field MOVING Ljava/lang/String;
-	public static final field NOT_HOLDER Ljava/lang/String;
-	public static final field UNAVAILABLE Ljava/lang/String;
-}
-
-public final class com/letta/mobile/data/node/core/CronFenceAnswer$Admit : com/letta/mobile/data/node/core/CronFenceAnswer {
-	public static final field INSTANCE Lcom/letta/mobile/data/node/core/CronFenceAnswer$Admit;
-	public fun equals (Ljava/lang/Object;)Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/letta/mobile/data/node/core/CronFenceAnswer$Companion {
-	public static final field MOVING Ljava/lang/String;
-	public static final field NOT_HOLDER Ljava/lang/String;
-	public static final field UNAVAILABLE Ljava/lang/String;
-}
-
-public final class com/letta/mobile/data/node/core/CronFenceAnswer$Skip : com/letta/mobile/data/node/core/CronFenceAnswer {
-	public fun <init> (Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Lcom/letta/mobile/data/node/core/CronFenceAnswer$Skip;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/core/CronFenceAnswer$Skip;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/node/core/CronFenceAnswer$Skip;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getReason ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/letta/mobile/data/node/core/CronPlacementFence {
-	public fun <init> ()V
-	public final fun ask-DyZ_QuM (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun close-qkT7gGE (Ljava/lang/String;)V
-	public final fun inFlight-qkT7gGE (Ljava/lang/String;)Ljava/util/Set;
-	public final fun reopen-qkT7gGE (Ljava/lang/String;)Ljava/lang/Long;
-	public final fun settle (Ljava/lang/String;Ljava/util/List;)V
-}
-
 public final class com/letta/mobile/data/node/core/EngineTurnLedger : com/letta/mobile/data/node/core/AppServerTurnLedger {
 	public fun <init> (Lcom/letta/mobile/data/runtime/AppServerTurnEngine;)V
 	public fun abort-eAxutHE (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -42864,8 +42824,8 @@ public final class com/letta/mobile/data/node/core/EngineTurnLedger : com/letta/
 }
 
 public final class com/letta/mobile/data/node/core/LocalAppServerRuntimeHost : com/letta/mobile/core/ffi/RuntimeHost {
-	public fun <init> (Lcom/letta/mobile/data/runtime/host/LocalAppServerHost;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/core/RuntimeTurnControl;Lcom/letta/mobile/data/node/core/CronPlacementFence;)V
-	public synthetic fun <init> (Lcom/letta/mobile/data/runtime/host/LocalAppServerHost;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/core/RuntimeTurnControl;Lcom/letta/mobile/data/node/core/CronPlacementFence;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lcom/letta/mobile/data/runtime/host/LocalAppServerHost;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/core/RuntimeTurnControl;Lcom/letta/mobile/data/node/core/cron/CronPlacementFence;)V
+	public synthetic fun <init> (Lcom/letta/mobile/data/runtime/host/LocalAppServerHost;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lcom/letta/mobile/data/node/core/RuntimeTurnControl;Lcom/letta/mobile/data/node/core/cron/CronPlacementFence;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun abortTurn (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun checkpoint (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun endpoint ()Ljava/lang/String;
@@ -42970,6 +42930,46 @@ public final class com/letta/mobile/data/node/core/UniffiCoreNode : com/letta/mo
 
 public final class com/letta/mobile/data/node/core/UniffiCoreNode$Companion {
 	public final fun create (Lcom/letta/mobile/core/ffi/NodeOptions;Lcom/letta/mobile/core/ffi/Transport;Lcom/letta/mobile/core/ffi/RuntimeHost;Lcom/letta/mobile/core/ffi/PlatformHooks;)Lcom/letta/mobile/data/node/core/UniffiCoreNode;
+}
+
+public abstract interface class com/letta/mobile/data/node/core/cron/CronFenceAnswer {
+	public static final field Companion Lcom/letta/mobile/data/node/core/cron/CronFenceAnswer$Companion;
+	public static final field MOVING Ljava/lang/String;
+	public static final field NOT_HOLDER Ljava/lang/String;
+	public static final field UNAVAILABLE Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/core/cron/CronFenceAnswer$Admit : com/letta/mobile/data/node/core/cron/CronFenceAnswer {
+	public static final field INSTANCE Lcom/letta/mobile/data/node/core/cron/CronFenceAnswer$Admit;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/core/cron/CronFenceAnswer$Companion {
+	public static final field MOVING Ljava/lang/String;
+	public static final field NOT_HOLDER Ljava/lang/String;
+	public static final field UNAVAILABLE Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/core/cron/CronFenceAnswer$Skip : com/letta/mobile/data/node/core/cron/CronFenceAnswer {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lcom/letta/mobile/data/node/core/cron/CronFenceAnswer$Skip;
+	public static synthetic fun copy$default (Lcom/letta/mobile/data/node/core/cron/CronFenceAnswer$Skip;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/node/core/cron/CronFenceAnswer$Skip;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getReason ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/letta/mobile/data/node/core/cron/CronPlacementFence {
+	public fun <init> ()V
+	public final fun ask-DyZ_QuM (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun close-qkT7gGE (Ljava/lang/String;)V
+	public final fun inFlight-qkT7gGE (Ljava/lang/String;)Ljava/util/Set;
+	public final fun reopen-qkT7gGE (Ljava/lang/String;)Ljava/lang/Long;
+	public final fun settle (Ljava/lang/String;Ljava/util/List;)V
 }
 
 public abstract class com/letta/mobile/data/node/core/runtime/CoreNodeRuntimeBindings {
