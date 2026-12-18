@@ -1,7 +1,10 @@
 package com.letta.mobile.data.runtime
 
 import com.letta.mobile.data.model.AgentId
+import com.letta.mobile.data.runtime.delivery.ForeignHolder
 import com.letta.mobile.data.runtime.delivery.INPUT_DELIVERY_GATE_MS
+import com.letta.mobile.data.runtime.delivery.INPUT_NOT_ENQUEUED_MARKER
+import com.letta.mobile.data.runtime.delivery.InputAcceptance
 import com.letta.mobile.data.transport.appserver.AppServerChannel
 import com.letta.mobile.data.transport.appserver.AppServerCommand
 import com.letta.mobile.data.transport.appserver.AppServerInboundFrame
@@ -11,6 +14,7 @@ import com.letta.mobile.data.transport.appserver.AppServerRuntimeScope
 import com.letta.mobile.runtime.BackendId
 import com.letta.mobile.runtime.ConversationId
 import com.letta.mobile.runtime.RuntimeEventDraft
+import com.letta.mobile.runtime.RuntimeEventPayload
 import com.letta.mobile.runtime.RuntimeId
 import com.letta.mobile.runtime.RuntimeRunStatus
 import com.letta.mobile.runtime.ToolApprovalDecision
@@ -172,12 +176,73 @@ class AppServerTurnEnginePlacementRetryTest {
 
     @Test
     fun aStableForeignHolderIsReportedWithoutDiallingOrResending() = runTest {
-        val foreign = moving.replace("moving", "active").replace(",\"retry_after_ms\":2000", "")
-        val client = RefusingHost { foreign }
+        val client = RefusingHost { foreignActive }
         start(client).join()
         assertEquals(1, client.inputs.size)
-        assertTrue("placement" in requireNotNull(client.acks.single().placementFields))
+        assertEquals(0, client.plainInputs)
+        assertEquals(0L, testScheduler.currentTime)
+        val ack = client.acks.single()
+        assertTrue("placement" in requireNotNull(ack.placementFields))
+        assertEquals(ForeignHolder(other, epoch = 2, claimant = other), ack.heldElsewhere)
+        val failed = assertIs<RuntimeEventPayload.RunLifecycleChanged>(client.drafts.last().payload)
+        assertEquals(RuntimeRunStatus.Failed, failed.status)
+        assertEquals("${INPUT_NOT_ENQUEUED_MARKER}not_holder: agent lives on $other", failed.reason)
     }
+
+    @Test
+    fun aHeldElsewhereRefusalIsTypedWithTheHolderAndEpochButRoutesNowhere() = runTest {
+        val client = RefusingHost { foreignActive }
+        val acceptance = client.sendInputAwaitingAcceptance(promptInput(), "request-x")
+        val held = assertIs<InputAcceptance.HeldElsewhere>(acceptance)
+        assertEquals(ForeignHolder(other, epoch = 2, claimant = other), held.holder)
+        assertEquals("held_elsewhere", held.kind)
+        assertEquals(TurnReleaseReason.INPUT_REJECTED, held.releaseReason)
+        assertEquals(1, client.inputs.size)
+    }
+
+    @Test
+    fun onlyAStableActiveHolderIsHeldElsewhere() = runTest {
+        val notHeldElsewhere = listOf(
+            moving,
+            UNAVAILABLE_FIELDS,
+            placeless,
+            placeless.replace("placeless", "superseded_unknown"),
+            foreignActive.replace("\"n\":2", "\"n\":0"),
+            foreignActive.replace("agent-1", "agent-2"),
+            foreignActive.replaceFirst(other, "c".repeat(64)),
+            "$foreignActive,\"retry_after_ms\":2000",
+        )
+        for (refusal in notHeldElsewhere) {
+            val acceptance = RefusingHost { refusal }.sendInputAwaitingAcceptance(promptInput(), "request-x")
+            assertTrue(acceptance !is InputAcceptance.HeldElsewhere, refusal)
+        }
+    }
+
+    @Test
+    fun aHeldElsewhereAckForAnotherRequestOrScopeIsNotTyped() = runTest {
+        val hosts = listOf(
+            RefusingHost { foreignActive }.apply { ackRequest = "previous-request" },
+            RefusingHost { foreignActive }.apply { ackConversation = "another-chat" },
+        )
+        for (host in hosts) {
+            val acceptance = host.sendInputAwaitingAcceptance(promptInput(), "request-x")
+            assertIs<InputAcceptance.Rejected>(acceptance)
+            assertNull(acceptance.placement)
+        }
+    }
+
+    @Test
+    fun anApprovalRefusedByAForeignHolderStaysAPlainRejection() = runTest {
+        val decision = ToolApprovalDecision(
+            ToolApprovalId("approval-1"), ToolCallId("call-1"), ToolApprovalDecisionValue.Denied, ToolApprovalScope.Once,
+        )
+        val client = RefusingHost { foreignActive }
+        start(client, command.copy(input = TurnInput.ToolApprovalResponse(decision))).join()
+        assertEquals(1, client.inputs.size)
+        assertNull(client.acks.single().heldElsewhere)
+    }
+
+    private fun promptInput(): AppServerCommand.Input = command.toInputCommand(scope, externalToolRegistry = null)
 
     @Test
     fun mismatchedScopeOrRequestAndAReusedRequestIdDoNotReplay() = runTest {
@@ -320,6 +385,17 @@ class AppServerTurnEnginePlacementRetryTest {
         const val ACCEPTED_FIELDS = """"accepted":true,"disposition":"started""""
         const val UNAVAILABLE_FIELDS = """"accepted":false,"error":"placement_unavailable","retry_after_ms":2000"""
         val holder = "a".repeat(64)
+        val other = "b".repeat(64)
+        val foreignActive = """
+            "accepted":false,"error":"not_holder: agent lives on $other",
+            "placement":{"agent_id":"agent-1","holder_node_id":"$other",
+            "epoch":{"n":2,"claimant":"$other"},"state":"active"}
+        """.trimIndent().replace("\n", "")
+        val placeless = """
+            "accepted":false,"error":"not_holder: agent lives on none",
+            "placement":{"agent_id":"agent-1","holder_node_id":null,
+            "epoch":{"n":3,"claimant":"$other"},"state":"placeless"}
+        """.trimIndent().replace("\n", "")
         val moving = """
             "accepted":false,"error":"not_holder: agent lives on $holder",
             "placement":{"agent_id":"agent-1","holder_node_id":"$holder",
