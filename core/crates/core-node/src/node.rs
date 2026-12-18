@@ -497,7 +497,11 @@ impl<S: Store + 'static> Inner<S> {
             // replication-v1 R-2: heads count under the authenticated peer, never the id a frame names.
             SessionEvent::Inventory { logs, .. } => self.replication.inventory(peer, logs),
             SessionEvent::HeadAnnounced { log_id, epoch, pos } => {
-                self.replication.announced(*log_id, peer, *epoch, pos.seq);
+                let head = crate::replication::AnnouncedHead {
+                    epoch: *epoch,
+                    seq: pos.seq,
+                };
+                self.replication.announced(*log_id, peer, head);
             }
             SessionEvent::MembershipDiffers => self.push_members(peer, MemberStatus::Active),
             _ => {}

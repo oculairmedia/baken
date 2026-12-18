@@ -86,6 +86,15 @@ pub fn behind_by(heads: &Heads, may_hold: impl Fn(&NodeId) -> bool, local: Local
         .unwrap_or(0)
 }
 
+/// One segment head a peer announced for a log.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AnnouncedHead {
+    /// The segment's epoch.
+    pub epoch: Epoch,
+    /// The head's sequence number.
+    pub seq: u64,
+}
+
 impl Replication {
     /// An empty tracker for node `me`, whose own heads never count.
     #[must_use]
@@ -100,9 +109,9 @@ impl Replication {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// `peer` announced the head `seq` of `log_id`'s segment `epoch` on its own session (R-2).
+    /// `peer` announced `head` of `log_id` on its own session (R-2).
     /// Only the highest seq per peer and epoch is kept; a lower one changes nothing.
-    pub fn announced(&self, log_id: LogId, peer: NodeId, epoch: Epoch, seq: u64) {
+    pub fn announced(&self, log_id: LogId, peer: NodeId, head: AnnouncedHead) {
         if peer == self.me {
             return;
         }
@@ -116,9 +125,9 @@ impl Replication {
             .or_default()
             .entry(peer)
             .or_default()
-            .entry(epoch)
-            .or_insert(seq);
-        *best = (*best).max(seq);
+            .entry(head.epoch)
+            .or_insert(head.seq);
+        *best = (*best).max(head.seq);
         wake(&mut state, log_id);
     }
 
@@ -126,7 +135,11 @@ impl Replication {
     pub fn inventory(&self, peer: NodeId, logs: &[AgentHave]) {
         for have in logs {
             for segment in &have.segments {
-                self.announced(have.log_id, peer, segment.epoch, segment.head.seq);
+                let head = AnnouncedHead {
+                    epoch: segment.epoch,
+                    seq: segment.head.seq,
+                };
+                self.announced(have.log_id, peer, head);
             }
         }
     }
@@ -185,7 +198,7 @@ fn wake(state: &mut State, log_id: LogId) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Heads, LocalCopy, Replication, behind_by};
+    use super::{AnnouncedHead, Heads, LocalCopy, Replication, behind_by};
     use core_proto::{Epoch, NodeId};
     use core_store::LogId;
     use core_testkit::load_value;
@@ -213,7 +226,11 @@ mod tests {
         for head in case["heads"].as_array().expect("heads") {
             let peer = id(fixture, &head["peer"]);
             let segment = epoch(fixture, &head["epoch"]);
-            replication.announced(log(), peer, segment, head["seq"].as_u64().expect("seq"));
+            let head = AnnouncedHead {
+                epoch: segment,
+                seq: head["seq"].as_u64().expect("seq"),
+            };
+            replication.announced(log(), peer, head);
         }
         let may_hold: Vec<NodeId> = case["may_hold"]
             .as_array()
@@ -260,8 +277,10 @@ mod tests {
         replication.announced(
             log(),
             NodeId::from_bytes([2; 32]),
-            Epoch::genesis(NodeId::from_bytes([2; 32])),
-            4,
+            AnnouncedHead {
+                epoch: Epoch::genesis(NodeId::from_bytes([2; 32])),
+                seq: 4,
+            },
         );
         assert!(wakes.has_changed().expect("open"));
         wakes.mark_unchanged();
@@ -287,10 +306,10 @@ mod tests {
         let peer = NodeId::from_bytes([2; 32]);
         let epoch = Epoch::genesis(peer);
         let replication = Replication::new(me);
-        replication.announced(log(), me, epoch, 9);
+        replication.announced(log(), me, AnnouncedHead { epoch, seq: 9 });
         assert!(replication.heads(log()).is_empty());
-        replication.announced(log(), peer, epoch, 9);
-        replication.announced(log(), peer, epoch, 3);
+        replication.announced(log(), peer, AnnouncedHead { epoch, seq: 9 });
+        replication.announced(log(), peer, AnnouncedHead { epoch, seq: 3 });
         assert_eq!(replication.heads(log())[&peer][&epoch], 9);
     }
 

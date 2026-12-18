@@ -214,19 +214,22 @@ private fun ShellPanelHeader(frame: ShellPanelFrame) {
     val state = frame.state
     if (state.home && LocalHostTitlesPage.current) return
     if (!state.home && state.agent.name.isBlank()) return
-    val agentCard = frame.agentCard
     Column(Modifier.fillMaxWidth().padding(start = LettaDimens.Space.hair, bottom = LettaDimens.Space.lg)) {
         Box(Modifier.fillMaxWidth()) {
             ShellPanelTitleSlot(state = state, onEditAgent = frame.actions.onEditAgent, modifier = Modifier.fillMaxWidth())
             if (!state.home) Box(Modifier.align(Alignment.TopEnd)) { ShellAgentOverflowMenu(frame) }
         }
-        val placement = LocalAgentPlacementBadge.current
-        if (placement != null && !state.home) {
-            Box(Modifier.fillMaxWidth().padding(top = LettaDimens.Space.xs), contentAlignment = Alignment.Center) { placement() }
-        }
-        if (agentCard != null && !state.home) {
-            Box(Modifier.fillMaxWidth().padding(top = LettaDimens.Space.sm).testTag(ShellAgentPanelTags.AGENT_CARD)) { agentCard() }
-        }
+        if (!state.home) ShellPanelAgentExtras(frame.agentCard)
+    }
+}
+
+@Composable
+private fun ShellPanelAgentExtras(agentCard: (@Composable () -> Unit)?) {
+    LocalAgentPlacementBadge.current?.let { placement ->
+        Box(Modifier.fillMaxWidth().padding(top = LettaDimens.Space.xs), contentAlignment = Alignment.Center) { placement() }
+    }
+    agentCard?.let { card ->
+        Box(Modifier.fillMaxWidth().padding(top = LettaDimens.Space.sm).testTag(ShellAgentPanelTags.AGENT_CARD)) { card() }
     }
 }
 
