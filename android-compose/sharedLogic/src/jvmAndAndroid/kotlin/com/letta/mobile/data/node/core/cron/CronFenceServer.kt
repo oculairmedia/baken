@@ -115,7 +115,8 @@ internal class CronFenceServer private constructor(
                 } catch (_: SocketException) {
                     break
                 }
-                launch { slots.withPermit { peer.use { answer(it, responder) } } }
+                val handler = launch { peer.use { slots.withPermit { answer(it, responder) } } }
+                handler.invokeOnCompletion { cause -> if (cause != null) runCatching { peer.close() } }
             }
         }
 

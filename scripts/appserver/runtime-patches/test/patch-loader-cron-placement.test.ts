@@ -339,3 +339,96 @@ test("an announcement that parses to a non-object fails closed", async () => {
     await f.close();
   }
 });
+
+test("known admission stays pending settlement when announcement becomes unreadable before start", async () => {
+  const f = await fakeFence(() => ({ decision: "admit" }));
+  try {
+    assert.deepEqual(await f.fence.ask("admit", "agent-alpha", ["t@1"]), { decision: "admit" });
+    writeFileSync(join(f.backend, ".baken-cron-fence.json"), "{broken");
+    assert.deepEqual(await f.fence.ask("start", "agent-alpha", ["t@1"]),
+      { decision: "skip", reason: "placement_unavailable" });
+    // First-time admission while unreadable should not be queued for settlement.
+    assert.deepEqual(await f.fence.ask("admit", "agent-alpha", ["t@unseen"]),
+      { decision: "skip", reason: "placement_unavailable" });
+    f.announce();
+    await f.fence.settle([]);
+    assert.deepEqual(settled(f.requests), ["t@1"], "only the previously admitted occurrence is settled");
+  } finally {
+    await f.close();
+  }
+});
+
+test("replay filter failure releases rows already admitted in the same batch", async () => {
+  let calls = 0;
+  const f = await fakeFence(() => (++calls === 1 ? { decision: "admit" } : { decision: "skip", reason: "not_holder" }));
+  try {
+    const { createCronFire, cronOccurrenceId } = patchedCronFire();
+    const fire = createCronFire({
+      fence: f.fence,
+      transaction: async (edit: (draft: unknown, publish: () => Promise<void>) => Promise<void>) =>
+        edit({ data: { tasks: [] }, changed: false }, async () => {}),
+      log: {
+        async claim(rows: Row[]) { return rows.map((r) => r.id); },
+        async claimed() { return []; },
+        async drop() { throw new Error("journal drop failed"); },
+        async started() {},
+      },
+      accepts: () => true,
+      enqueue: () => true,
+      projected() {},
+      async skipped() {},
+      fenceSkipped: async () => {},
+    });
+    const at1 = new Date(Date.UTC(2026, 11, 18, 4, 1));
+    const at2 = new Date(Date.UTC(2026, 11, 18, 4, 2));
+    const a: Row = { id: cronOccurrenceId("task1", at1, "automatic"), taskId: "task1", agentId: "agent-alpha", conversationId: "default", text: "a", at: at1.toISOString(), trigger: "automatic" };
+    const b: Row = { id: cronOccurrenceId("task1", at2, "automatic"), taskId: "task1", agentId: "agent-alpha", conversationId: "default", text: "b", at: at2.toISOString(), trigger: "automatic" };
+    await assert.rejects(fire.submit([a, b], true), /journal drop failed/);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.deepEqual(settled(f.requests), [a.id], "admitted row A was released when dropping B failed");
+  } finally {
+    await f.close();
+  }
+});
+
+test("a refused automatic one-shot logs outcome skipped and skips marking a rescheduled task missed", async () => {
+  const source = patched().source;
+  const start = source.indexOf("async function __lcpCronSkip(");
+  const end = source.indexOf("async function handleMissedOneShot(");
+  assert.ok(start >= 0 && end > start, "__lcpCronSkip slice");
+  const logs: Array<Record<string, unknown>> = [];
+  const task: Record<string, unknown> = {
+    id: "task-one", agent_id: "agent-alpha", conversation_id: "default",
+    recurring: false, status: "active", scheduled_for: "2026-12-18T05:00:00.000Z", missed_count: 0,
+  };
+  const make = new Function("getTask", "updateTask", "appendCronRunLog", "getCronRunLogPath", "debugWarn",
+    `${source.slice(start, end)}\nreturn __lcpCronSkip;`);
+  let rescheduleBeforeUpdate = false;
+  const skip = make(
+    async () => ({ ...task }),
+    async (_id: string, mutate: (t: Record<string, unknown>) => void, pred: (t: Record<string, unknown>) => boolean) => {
+      if (rescheduleBeforeUpdate) task.scheduled_for = "2026-12-18T06:00:00.000Z";
+      if (!pred(task)) return null;
+      mutate(task);
+      return task;
+    },
+    async (_path: string, entry: Record<string, unknown>) => { logs.push(entry); },
+    () => "/tmp/log",
+    () => {},
+  ) as (taskId: string, row: Record<string, unknown>, reason: string) => Promise<void>;
+
+  // Rescheduled between read and update: must not mark the new schedule missed.
+  rescheduleBeforeUpdate = true;
+  await skip("task-one", { id: "task-one@2026-12-18T05:00:00.000Z", at: "2026-12-18T05:00:00.000Z", trigger: "automatic" }, "not_holder");
+  assert.equal(task.status, "active", "rescheduled one-shot stays active");
+  assert.equal(logs[0].status, "skipped");
+  assert.equal(logs[0].outcome, "skipped");
+
+  // Unchanged schedule: task ends missed, run log records skipped per RH-3b.5.
+  rescheduleBeforeUpdate = false;
+  await skip("task-one", { id: "task-one@2026-12-18T06:00:00.000Z", at: "2026-12-18T06:00:00.000Z", trigger: "automatic" }, "not_holder");
+  assert.equal(task.status, "missed", "unchanged one-shot is marked missed");
+  assert.equal(task.last_run_outcome, "missed");
+  assert.equal(logs[1].status, "skipped");
+  assert.equal(logs[1].outcome, "skipped");
+});

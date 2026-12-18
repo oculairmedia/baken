@@ -3912,12 +3912,16 @@ export const CRON_FENCE_SOURCE = String.raw`function cronFence(env, builtins) {
       const agent = agentId ?? this.admitted.get(ids[0]);
       const fence = this.host.find();
       if (fence === null) return ADMIT;
+      const prior = ids.filter((id) => this.admitted.has(id)).map((id) => [id, this.admitted.get(id)]);
       const reply = await this.host.send(fence, { action, agent_id: agent, occurrence_ids: ids });
       const answer = this.answerOf(reply);
       ids.forEach((id) => this.admitted.delete(id));
       if (answer === ADMIT) ids.forEach((id) => this.admitted.set(id, agent));
-      // No answer: the host may hold the occurrence in flight. It stays skipped here and is settled.
-      if (reply === null && fence !== "unavailable") await this.pend(agent, ids);
+      // No answer: the host may hold the occurrence in flight. Record compensation now and flush in the background.
+      if (reply === null) {
+        const compensate = fence === "unavailable" ? prior : ids.map((id) => [id, agent]);
+        if (compensate.length) this.pendEntries(compensate);
+      }
       return answer;
     }
 
@@ -3937,9 +3941,9 @@ export const CRON_FENCE_SOURCE = String.raw`function cronFence(env, builtins) {
       this.settle(ids).catch(() => this.scheduleRetry());
     }
 
-    pend(agent, ids) {
-      ids.forEach((id) => this.unsettled.set(id, agent));
-      return this.flush();
+    pendEntries(entries) {
+      for (const [id, agent] of entries) this.unsettled.set(id, agent);
+      this.flush();
     }
 
     // Serialized, so a retry and a new settle never send the same occurrence twice at once. A
@@ -4039,17 +4043,23 @@ const CRON_PLACEMENT_SITES = [
 +  ${CRON_PLACEMENT_MARK}: ask the fence for every row before it is claimed.
 +  async function __lcpCronFenced(rows, replay) {
 +    const kept = [];
-+    for (const row of rows) {
-+      const answer = options.fence ? await options.fence.ask("admit", row.agentId, [row.id]) : { decision: "admit" };
-+      if (answer.decision === "admit") {
-+        kept.push(row);
-+        continue;
++    try {
++      for (const row of rows) {
++        const answer = options.fence ? await options.fence.ask("admit", row.agentId, [row.id]) : { decision: "admit" };
++        if (answer.decision === "admit") {
++          kept.push(row);
++          continue;
++        }
++        await options.fenceSkipped?.(row, answer.reason);
++        if (replay)
++          await log3?.drop([row.id]);
 +      }
-+      await options.fenceSkipped?.(row, answer.reason);
-+      if (replay)
-+        await log3?.drop([row.id]);
++      return kept;
++    } catch (error65) {
++      if (kept.length)
++        options.fence?.release(kept.map((row) => row.id));
++      throw error65;
 +    }
-+    return kept;
 +  }
 `),
   // Fence before queueing; an admitted row the claim did not take is over at once.
@@ -4124,8 +4134,11 @@ const CRON_PLACEMENT_SITES = [
 +    async fenceRefusedStart(ids, reason) {
 +      for (const id of ids) {
 +        const at = id.indexOf("@");
-+        if (at > 0)
-+          await __lcpCronSkip(id.slice(0, at), { id, trigger: id.startsWith("manual:", at + 1) ? "manual" : "automatic" }, reason);
++        if (at > 0) {
++          const suffix = id.slice(at + 1);
++          const manual = suffix.startsWith("manual:");
++          await __lcpCronSkip(id.slice(0, at), { id, trigger: manual ? "manual" : "automatic", at: manual ? undefined : suffix }, reason);
++        }
 +      }
 +    },
 `),
@@ -4142,8 +4155,9 @@ const CRON_PLACEMENT_SITES = [
 +async function __lcpCronSkip(taskId, row, reason) {
 +  try {
 +    const task = await getTask(taskId);
-+    const oneShot = task && !task.recurring && row.trigger !== "manual" && task.status === "active";
-+    const updated = oneShot ? await updateTask(taskId, (t2) => {
++    const scheduledFor = row.at ?? task?.scheduled_for;
++    const oneShot = task && !task.recurring && row.trigger !== "manual" && task.status === "active" && (!row.at || task.scheduled_for === row.at);
++    if (oneShot) await updateTask(taskId, (t2) => {
 +      const now2 = new Date().toISOString();
 +      t2.status = "missed";
 +      t2.missed_at = now2;
@@ -4153,13 +4167,13 @@ const CRON_PLACEMENT_SITES = [
 +      t2.last_run_error = null;
 +      t2.last_missed_at = t2.scheduled_for;
 +      t2.missed_count++;
-+    }, (t2) => !t2.recurring && t2.status === "active") : null;
++    }, (t2) => !t2.recurring && t2.status === "active" && t2.scheduled_for === scheduledFor);
 +    await appendCronRunLog(getCronRunLogPath(taskId), {
 +      ts: Date.now(),
 +      jobId: taskId,
 +      action: "finished",
 +      status: "skipped",
-+      outcome: updated ? "missed" : "skipped",
++      outcome: "skipped",
 +      reason,
 +      queueItemId: row.id,
 +      agentId: row.agentId ?? task?.agent_id,

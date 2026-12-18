@@ -160,6 +160,33 @@ class CronPlacementFenceTest {
     }
 
     @Test
+    fun `a retired session completing a refused read does not re-adopt or clear the new session`() = runTest {
+        val readingA = CompletableDeferred<Unit>()
+        val resumeA = CompletableDeferred<InputAdmission>()
+        var first = true
+        val fence = CronPlacementFence().apply {
+            gate = AgentPlacementGate {
+                if (first) {
+                    first = false
+                    readingA.complete(Unit)
+                    resumeA.await()
+                } else {
+                    InputAdmission.Admit
+                }
+            }
+        }
+        val retiredAsk = async { fence.ask(session, agent, ids("task@1")) }
+        readingA.await()
+
+        assertEquals(CronFenceAnswer.Admit, fence.ask(CronSession("app-server-2"), agent, ids("task@2")))
+        assertEquals(setOf(CronOccurrenceId("task@2")), fence.inFlight(agent))
+
+        resumeA.complete(refused(state = "active", moving = false))
+        assertEquals(CronFenceAnswer.Skip(CronSkipReason.UNAVAILABLE), retiredAsk.await())
+        assertEquals(setOf(CronOccurrenceId("task@2")), fence.inFlight(agent), "new session stays in flight")
+    }
+
+    @Test
     fun `an occurrence never settled stops holding quiesce after the TTL`() = runTest {
         val clock = TestTimeSource()
         val fence = CronPlacementFence(ttl = 10.seconds, clock = clock).apply {

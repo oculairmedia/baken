@@ -77,9 +77,12 @@ class CronPlacementFence(
     suspend fun ask(session: CronSession, agent: AgentId, ids: List<CronOccurrenceId>): CronFenceAnswer {
         val closedBefore = register(session, agent, ids)
         val admission = read(agent)
-        val answer = synchronized(lock) { decide(agent, closedBefore, admission) }
-        if (answer != CronFenceAnswer.Admit) settle(session, ids)
-        return answer
+        return synchronized(lock) {
+            if (this.session != session) return@synchronized CronFenceAnswer.Skip(CronSkipReason.UNAVAILABLE)
+            val answer = decide(agent, closedBefore, admission)
+            if (answer != CronFenceAnswer.Admit) ids.forEach(running::remove)
+            answer
+        }
     }
 
     /** The occurrences [ids] are over in the App Server process [session]. */
