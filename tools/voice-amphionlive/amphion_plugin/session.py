@@ -1044,6 +1044,16 @@ class Session:
             r.text = f["text"]
         await self._close_reply(r, status, stopped=status != "completed")
 
+    def _new_reply(self, item: str | None) -> Reply:
+        """A reply the model just started, with what it is checked against: the owed answer it may voice, and whether the repeat
+        guard applies (not to a duplex backchannel over the user, nor to the one reply answering a request to hear it again)."""
+        r = Reply(self.reply_n, item)
+        r.answer_gen = self.answer_gen if self.unvoiced is not None else None
+        r.guarded = self.current_user is None and not self.asked_again
+        self.asked_again = False                    # the exemption is for the one reply that answers the request
+        r.encoder = Pcm48ToOggOpus(self.out_rate)
+        return r
+
     async def _start_reply(self) -> None:
         if self.reply is not None and not self.reply.closed:
             await self._close_reply(self.reply, "incomplete", stopped=True)
@@ -1055,11 +1065,7 @@ class Session:
             item = None
         elif item is not None and item == self.last_ended_user:
             self.last_ended_user = None
-        r = self.reply = Reply(self.reply_n, item)
-        r.answer_gen = self.answer_gen if self.unvoiced is not None else None
-        r.guarded = self.current_user is None and not self.asked_again   # a duplex backchannel over the user is never guarded
-        self.asked_again = False                    # the exemption is for the one reply that answers the request
-        r.encoder = Pcm48ToOggOpus(self.out_rate)
+        r = self.reply = self._new_reply(item)
         self.item_samples[r.item_id] = 0
         self.played_samples[r.item_id] = 0
         ev = {"type": "reply.started", "response_id": r.response_id, "item_id": r.item_id}
