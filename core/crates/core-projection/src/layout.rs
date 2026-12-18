@@ -147,7 +147,9 @@ fn node_local_file(segments: &[&str]) -> Option<NodeLocal> {
         ["approvals.json" | "permissions.json" | "ws-token"] => NodeLocal::Grants,
         ["runs" | "search" | "mobile-conversation-cursors", _, ..]
         | ["state.db" | "state.db-wal" | "state.db-shm" | "state.db-journal"] => NodeLocal::Runtime,
-        [".baken-node.lock" | ".baken-cron-fence.json" | ".shim-server-id"] => NodeLocal::Housekeeping,
+        [".baken-node.lock" | ".baken-cron-fence.json" | ".shim-server-id"] => {
+            NodeLocal::Housekeeping
+        }
         [CONVERSATIONS_DIR, _, "system-prompt.json" | "manifest.json"] => NodeLocal::Cache,
         [
             CONVERSATIONS_DIR,
