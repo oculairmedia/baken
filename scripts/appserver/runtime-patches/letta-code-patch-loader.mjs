@@ -3927,14 +3927,21 @@ export const CRON_FENCE_SOURCE = String.raw`function cronFence(env, builtins) {
       await this.flush();
     }
 
+    // Fire-and-forget form for the scheduler's synchronous hooks. A failed send never loses the
+    // occurrence: it stays in unsettled and the retry timer sends it again.
+    release(ids) {
+      this.settle(ids).catch(() => this.scheduleRetry());
+    }
+
     pend(agent, ids) {
       ids.forEach((id) => this.unsettled.set(id, agent));
       return this.flush();
     }
 
-    // Serialized, so a retry and a new settle never send the same occurrence twice at once.
+    // Serialized, so a retry and a new settle never send the same occurrence twice at once. A
+    // failed round leaves the queue usable and the occurrences pending.
     flush() {
-      this.flushing = this.flushing.then(() => this.sendPending());
+      this.flushing = this.flushing.then(() => this.sendPending()).catch(() => this.scheduleRetry());
       return this.flushing;
     }
 
@@ -3958,7 +3965,7 @@ export const CRON_FENCE_SOURCE = String.raw`function cronFence(env, builtins) {
       if (!this.unsettled.size || this.retry) return;
       this.retry = setTimeout(() => {
         this.retry = null;
-        this.flush();
+        this.release([]);
       }, 1000);
       this.retry.unref?.();
     }
@@ -3969,7 +3976,7 @@ export const CRON_FENCE_SOURCE = String.raw`function cronFence(env, builtins) {
       const timer = setInterval(() => {
         if (live()) return;
         clearInterval(timer);
-        this.settle(ids);
+        this.release(ids);
       }, 250);
       timer.unref?.();
     }
@@ -3987,225 +3994,162 @@ globalThis.__lcpCronFence ??= (() => {
   if (!getBuiltin) {
     process.stderr.write("[lcp-cron-placement] WARN: process.getBuiltinModule unavailable; every cron occurrence is skipped\\n");
     const refuse = { decision: "skip", reason: "placement_unavailable" };
-    return { session: "none", ask: async () => refuse, settle: async () => {} };
+    return { session: "none", ask: async () => refuse, settle: async () => {}, release: () => {}, watch: () => {} };
   }
   return (${CRON_FENCE_SOURCE})(process.env, getBuiltin);
 })();
 `;
 
-// Each site is matched exactly once in the pinned 0.34.98 bundle; the lines are joined with "\n".
-const lines = (...rows) => rows.join("\n") + "\n";
+// Each site is matched exactly once in the pinned 0.34.98 bundle. A site is written as one hunk:
+// " " keeps an anchor line, "-" removes it and "+" adds a line. The token is the kept and removed
+// lines, the replacement the kept and added ones, so no anchor line is written twice.
+function hunk(text) {
+  const rows = text.replace(/^\n/, "").replace(/\n$/, "").split("\n");
+  const pick = (keep) => rows.filter((row) => keep.includes(row[0])).map((row) => row.slice(1)).join("\n") + "\n";
+  return { token: pick(" -"), replacement: pick(" +") };
+}
 const CRON_PLACEMENT_SITES = [
-  // Ask the fence for every row before the claim transaction. A refused row is skipped and
-  // recorded; a refused replay is dropped from the occurrence journal.
-  {
-    token: lines(
-      "function createCronFire(options) {",
-      "  const { log: log3 } = options;",
-    ),
-    replacement: lines(
-      "function createCronFire(options) {",
-      "  const { log: log3 } = options;",
-      `  ${CRON_PLACEMENT_MARK}: ask the fence for every row before it is claimed.`,
-      "  async function __lcpCronFenced(rows, replay) {",
-      "    const kept = [];",
-      "    for (const row of rows) {",
-      '      const answer = options.fence ? await options.fence.ask("admit", row.agentId, [row.id]) : { decision: "admit" };',
-      '      if (answer.decision === "admit") {',
-      "        kept.push(row);",
-      "        continue;",
-      "      }",
-      "      await options.fenceSkipped?.(row, answer.reason);",
-      "      if (replay)",
-      "        await log3?.drop([row.id]);",
-      "    }",
-      "    return kept;",
-      "  }",
-    ),
-  },
+  // Ask the fence for every row before it is claimed. A refused row is skipped and recorded; a
+  // refused replay is dropped from the occurrence journal.
+  hunk(`
+ function createCronFire(options) {
+   const { log: log3 } = options;
++  ${CRON_PLACEMENT_MARK}: ask the fence for every row before it is claimed.
++  async function __lcpCronFenced(rows, replay) {
++    const kept = [];
++    for (const row of rows) {
++      const answer = options.fence ? await options.fence.ask("admit", row.agentId, [row.id]) : { decision: "admit" };
++      if (answer.decision === "admit") {
++        kept.push(row);
++        continue;
++      }
++      await options.fenceSkipped?.(row, answer.reason);
++      if (replay)
++        await log3?.drop([row.id]);
++    }
++    return kept;
++  }
+`),
   // Fence before queueing; an admitted row the claim did not take is over at once.
-  {
-    token: lines(
-      "  function submit2(rows, replay = false) {",
-      "    if (!rows.length)",
-      "      return Promise.resolve(new Set);",
-      "    const result3 = new Promise((resolve49, reject2) => pending4.push({ rows, replay, resolve: resolve49, reject: reject2 }));",
-      "    kick();",
-      "    return result3;",
-      "  }",
-    ),
-    replacement: lines(
-      "  async function submit2(rows, replay = false) {",
-      "    if (!rows.length)",
-      "      return new Set;",
-      "    rows = await __lcpCronFenced(rows, replay);",
-      "    if (!rows.length)",
-      "      return new Set;",
-      "    const result3 = new Promise((resolve49, reject2) => pending4.push({ rows, replay, resolve: resolve49, reject: reject2 }));",
-      "    kick();",
-      "    return result3.then((ok) => {",
-      "      options.fence?.settle(rows.filter((row) => !ok.has(row.id)).map((row) => row.id));",
-      "      return ok;",
-      "    }, (error65) => {",
-      "      options.fence?.settle(rows.map((row) => row.id));",
-      "      throw error65;",
-      "    });",
-      "  }",
-    ),
-  },
-  // A released, cancelled or dispatched occurrence is over: the scheduler's acknowledgement.
-  {
-    token: lines(
-      "  function release(ids) {",
-      "    for (const id of ids) {",
-      "      if (!settled.has(id))",
-      "        queued2.delete(id);",
-      "    }",
-      "  }",
-    ),
-    replacement: lines(
-      "  function release(ids) {",
-      "    for (const id of ids) {",
-      "      if (!settled.has(id))",
-      "        queued2.delete(id);",
-      "    }",
-      "    options.fence?.settle(ids);",
-      "  }",
-    ),
-  },
-  {
-    token: lines(
-      "    cancel(ids) {",
-      "      return settle3(ids, () => log3?.drop(ids));",
-      "    },",
-    ),
-    replacement: lines(
-      "    cancel(ids) {",
-      "      return settle3(ids, () => log3?.drop(ids)).finally(() => options.fence?.settle(ids));",
-      "    },",
-    ),
-  },
-  {
-    token: lines(
-      "    afterDispatch(ids) {",
-      "      const batch = ids.map((id) => [id, queued2.get(id)]);",
-      "      return () => {",
-    ),
-    replacement: lines(
-      "    afterDispatch(ids) {",
-      "      const batch = ids.map((id) => [id, queued2.get(id)]);",
-      "      return () => {",
-      "        options.fence?.settle(ids);",
-    ),
-  },
+  hunk(`
+-  function submit2(rows, replay = false) {
++  async function submit2(rows, replay = false) {
+     if (!rows.length)
+-      return Promise.resolve(new Set);
++      return new Set;
++    rows = await __lcpCronFenced(rows, replay);
++    if (!rows.length)
++      return new Set;
+     const result3 = new Promise((resolve49, reject2) => pending4.push({ rows, replay, resolve: resolve49, reject: reject2 }));
+     kick();
+-    return result3;
++    return result3.then((ok) => {
++      options.fence?.release(rows.filter((row) => !ok.has(row.id)).map((row) => row.id));
++      return ok;
++    }, (error65) => {
++      options.fence?.release(rows.map((row) => row.id));
++      throw error65;
++    });
+`),
+  // A released, cancelled, dispatched or withdrawn occurrence is over: the scheduler's acknowledgement.
+  hunk(`
+   function release(ids) {
+     for (const id of ids) {
+       if (!settled.has(id))
+         queued2.delete(id);
+     }
++    options.fence?.release(ids);
+`),
+  hunk(`
+     cancel(ids) {
+-      return settle3(ids, () => log3?.drop(ids));
++      return settle3(ids, () => log3?.drop(ids)).finally(() => options.fence?.release(ids));
+`),
+  hunk(`
+     afterDispatch(ids) {
+       const batch = ids.map((id) => [id, queued2.get(id)]);
+       return () => {
++        options.fence?.release(ids);
+`),
   // Ask again before the turn starts: the agent may have moved since the occurrence was queued.
-  {
-    token: lines(
-      "    started(ids, turn) {",
-      "      return settle3(ids, () => {",
-      "        if (options.canStart?.(turn) === false)",
-      '          throw new Error("Cron occurrence turn lease changed");',
-      "        return log3?.started(ids, turn);",
-      "      });",
-      "    },",
-    ),
-    replacement: lines(
-      "    async started(ids, turn) {",
-      "      const agentId = turn?.runtime?.agentId ?? turn?.message?.agentId;",
-      '      const answer = options.fence ? await options.fence.ask("start", agentId, ids) : { decision: "admit" };',
-      '      if (answer.decision !== "admit") {',
-      "        await options.fenceRefusedStart?.(ids, answer.reason);",
-      "        await log3?.drop(ids);",
-      "        release(ids);",
-      '        throw new Error("Cron occurrence skipped: " + answer.reason);',
-      "      }",
-      "      await settle3(ids, () => {",
-      "        if (options.canStart?.(turn) === false)",
-      '          throw new Error("Cron occurrence turn lease changed");',
-      "        return log3?.started(ids, turn);",
-      "      });",
-      "      options.fence?.watch(ids, () => turn.runtime.turnLifecycle.isCurrent(turn.lease));",
-      "    },",
-    ),
-  },
+  hunk(`
+-    started(ids, turn) {
++    async started(ids, turn) {
++      const agentId = turn?.runtime?.agentId ?? turn?.message?.agentId;
++      const answer = options.fence ? await options.fence.ask("start", agentId, ids) : { decision: "admit" };
++      if (answer.decision !== "admit") {
++        await options.fenceRefusedStart?.(ids, answer.reason);
++        await log3?.drop(ids);
++        release(ids);
++        throw new Error("Cron occurrence skipped: " + answer.reason);
++      }
+-      return settle3(ids, () => {
++      await settle3(ids, () => {
+         if (options.canStart?.(turn) === false)
+           throw new Error("Cron occurrence turn lease changed");
+         return log3?.started(ids, turn);
+       });
++      options.fence?.watch(ids, () => turn.runtime.turnLifecycle.isCurrent(turn.lease));
+     },
+`),
   // The scheduler's fire options: the fence and how a refusal is recorded.
-  {
-    token: lines(
-      "  const listener = getActiveRuntime();",
-      "  const queueItems = new Map;",
-      "  const fire = createCronFire({",
-    ),
-    replacement: lines(
-      "  const listener = getActiveRuntime();",
-      "  const queueItems = new Map;",
-      "  const fire = createCronFire({",
-      "    fence: globalThis.__lcpCronFence,",
-      "    fenceSkipped: (row, reason) => __lcpCronSkip(row.taskId, row, reason),",
-      "    async fenceRefusedStart(ids, reason) {",
-      "      for (const id of ids) {",
-      '        const at = id.indexOf("@");',
-      "        if (at > 0)",
-      '          await __lcpCronSkip(id.slice(0, at), { id, trigger: id.startsWith("manual:", at + 1) ? "manual" : "automatic" }, reason);',
-      "      }",
-      "    },",
-    ),
-  },
-  {
-    token: lines(
-      "    withdraw(row) {",
-      "      const item = queueItems.get(row.id);",
-      "      item?.queue.withdrawItem(item.id);",
-      "      queueItems.delete(row.id);",
-      "    },",
-    ),
-    replacement: lines(
-      "    withdraw(row) {",
-      "      const item = queueItems.get(row.id);",
-      "      item?.queue.withdrawItem(item.id);",
-      "      queueItems.delete(row.id);",
-      "      globalThis.__lcpCronFence?.settle([row.id]);",
-      "    },",
-    ),
-  },
+  hunk(`
+   const listener = getActiveRuntime();
+   const queueItems = new Map;
+   const fire = createCronFire({
++    fence: globalThis.__lcpCronFence,
++    fenceSkipped: (row, reason) => __lcpCronSkip(row.taskId, row, reason),
++    async fenceRefusedStart(ids, reason) {
++      for (const id of ids) {
++        const at = id.indexOf("@");
++        if (at > 0)
++          await __lcpCronSkip(id.slice(0, at), { id, trigger: id.startsWith("manual:", at + 1) ? "manual" : "automatic" }, reason);
++      }
++    },
+`),
+  hunk(`
+     withdraw(row) {
+       const item = queueItems.get(row.id);
+       item?.queue.withdrawItem(item.id);
+       queueItems.delete(row.id);
++      globalThis.__lcpCronFence?.release([row.id]);
+`),
   // RH-3b.5: a fenced occurrence is skipped and recorded; an automatic one-shot ends missed.
-  {
-    token: lines("async function handleMissedOneShot(task, now2) {"),
-    replacement: lines(
-      `${CRON_PLACEMENT_MARK}: record a fenced occurrence as skipped (RH-3b.5).`,
-      "async function __lcpCronSkip(taskId, row, reason) {",
-      "  try {",
-      "    const task = await getTask(taskId);",
-      '    const oneShot = task && !task.recurring && row.trigger !== "manual" && task.status === "active";',
-      "    const updated = oneShot ? await updateTask(taskId, (t2) => {",
-      "      const now2 = new Date().toISOString();",
-      '      t2.status = "missed";',
-      "      t2.missed_at = now2;",
-      "      t2.last_run_at = now2;",
-      '      t2.last_run_outcome = "missed";',
-      "      t2.last_run_reason = reason;",
-      "      t2.last_run_error = null;",
-      "      t2.last_missed_at = t2.scheduled_for;",
-      "      t2.missed_count++;",
-      '    }, (t2) => !t2.recurring && t2.status === "active") : null;',
-      "    await appendCronRunLog(getCronRunLogPath(taskId), {",
-      "      ts: Date.now(),",
-      "      jobId: taskId,",
-      '      action: "finished",',
-      '      status: "skipped",',
-      '      outcome: updated ? "missed" : "skipped",',
-      "      reason,",
-      "      queueItemId: row.id,",
-      "      agentId: row.agentId ?? task?.agent_id,",
-      "      conversationId: row.conversationId ?? task?.conversation_id,",
-      "      scheduledFor: task?.scheduled_for ?? undefined",
-      "    });",
-      "  } catch (error65) {",
-      '    debugWarn("Cron", "Error recording a skipped occurrence of task " + taskId + ":", error65 instanceof Error ? error65.message : error65);',
-      "  }",
-      "}",
-      "async function handleMissedOneShot(task, now2) {",
-    ),
-  },
+  hunk(`
++${CRON_PLACEMENT_MARK}: record a fenced occurrence as skipped (RH-3b.5).
++async function __lcpCronSkip(taskId, row, reason) {
++  try {
++    const task = await getTask(taskId);
++    const oneShot = task && !task.recurring && row.trigger !== "manual" && task.status === "active";
++    const updated = oneShot ? await updateTask(taskId, (t2) => {
++      const now2 = new Date().toISOString();
++      t2.status = "missed";
++      t2.missed_at = now2;
++      t2.last_run_at = now2;
++      t2.last_run_outcome = "missed";
++      t2.last_run_reason = reason;
++      t2.last_run_error = null;
++      t2.last_missed_at = t2.scheduled_for;
++      t2.missed_count++;
++    }, (t2) => !t2.recurring && t2.status === "active") : null;
++    await appendCronRunLog(getCronRunLogPath(taskId), {
++      ts: Date.now(),
++      jobId: taskId,
++      action: "finished",
++      status: "skipped",
++      outcome: updated ? "missed" : "skipped",
++      reason,
++      queueItemId: row.id,
++      agentId: row.agentId ?? task?.agent_id,
++      conversationId: row.conversationId ?? task?.conversation_id,
++      scheduledFor: task?.scheduled_for ?? undefined
++    });
++  } catch (error65) {
++    debugWarn("Cron", "Error recording a skipped occurrence of task " + taskId + ":", error65 instanceof Error ? error65.message : error65);
++  }
++}
+ async function handleMissedOneShot(task, now2) {
+`),
 ];
 
 function cronPlacement(state) {

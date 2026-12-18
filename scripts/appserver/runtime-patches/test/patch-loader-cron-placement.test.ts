@@ -21,6 +21,7 @@ type Request = { op: string; token: string; session: string; action: string; age
 const cronFenceFactory = new Function(`return (${CRON_FENCE_SOURCE})`)() as (env: Record<string, string>, builtins: (id: string) => unknown) => {
   ask(action: string, agentId: string, ids: string[]): Promise<Answer>;
   settle(ids: string[]): Promise<void>;
+  release(ids: string[]): void;
 };
 
 /** A host fence on loopback announced in a temporary backend, answering with [answer]. */
