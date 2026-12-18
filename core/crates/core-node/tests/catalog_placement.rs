@@ -431,6 +431,7 @@ async fn branches_recorded_right_after_create_share_the_one_listed_document() {
     let tree = roster(&a).await.expect("one listed document");
     assert_eq!(tree[agent.as_str()].len(), 5, "root and the four forks");
     a.node.shutdown().await;
+}
 
 /// The pinned agents `node`'s replica of the shell lists, once the shell has reached it.
 async fn pins_on(node: &TestNode) -> Option<serde_json::Value> {
