@@ -44,7 +44,6 @@ import com.letta.mobile.ui.components.line.LineDisclosure
 import com.letta.mobile.ui.haptics.LettaHapticCue
 import com.letta.mobile.ui.haptics.LocalHaptics
 import com.letta.mobile.ui.theme.tokens.LettaSpaceTokens
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.heightIn
 
 /**
@@ -61,9 +60,8 @@ internal fun Modifier.disclosureToggle(
     stateDescription: String? = null,
     preservePointerFocus: Boolean = false,
 ): Modifier {
-    val labels = disclosure.labels
-    val spoken = stateDescription ?: stringResource(if (disclosure.expanded) labels.expandedState else labels.collapsedState)
-    val action = stringResource(if (disclosure.expanded) labels.collapse else labels.expand)
+    val spoken = stateDescription ?: disclosureStateWord(disclosure)
+    val action = disclosureActionWord(disclosure)
     val focus = LocalFocusManager.current
     val haptics = LocalHaptics.current
     val flip = {
@@ -172,8 +170,7 @@ internal fun DisclosureRow(
     ) {
         content()
         if (disclosure != null) {
-            val action = words.chevronDescription
-                ?: stringResource(if (disclosure.expanded) disclosure.labels.collapse else disclosure.labels.expand)
+            val action = words.chevronDescription ?: disclosureActionWord(disclosure)
             DisclosureChevron(expanded = disclosure.expanded, compact = style.compactChevron, contentDescription = action)
         }
     }
@@ -185,7 +182,7 @@ internal fun DisclosureRow(
  */
 @Composable
 internal fun DisclosureButton(disclosure: LineDisclosure, modifier: Modifier = Modifier) {
-    val action = stringResource(if (disclosure.expanded) disclosure.labels.collapse else disclosure.labels.expand)
+    val action = disclosureActionWord(disclosure)
     Box(
         modifier = modifier
             .sizeIn(minWidth = LettaSpaceTokens.xxl, minHeight = LettaSpaceTokens.xxl)
