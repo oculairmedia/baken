@@ -3,11 +3,19 @@ package com.letta.mobile.data.controller.node.iroh.voice.v2.routes
 import com.letta.mobile.data.transport.identity.TransportPeerId
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRouter
 import com.letta.mobile.data.controller.node.iroh.AdminRpcRoutes
+import com.letta.mobile.data.controller.node.iroh.LocalBackendAdminStore
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.ActiveVoiceDevices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.PushedDeviceEvents
 import com.letta.mobile.data.controller.node.iroh.voice.v2.device.VoiceV2DeviceRoutes
+import com.letta.mobile.data.controller.node.iroh.voice.AgentBlockFiles
+import com.letta.mobile.data.controller.node.iroh.voice.FileVoiceKeyStore
+import com.letta.mobile.data.controller.node.iroh.voice.FileVoiceSetupPersistence
+import com.letta.mobile.data.controller.node.iroh.voice.VoiceCores
 import com.letta.mobile.data.controller.node.iroh.voice.VoiceGrantsReader
-import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AgentMemoryBlocks
+import com.letta.mobile.data.controller.node.iroh.voice.VoiceSetupStore
+import com.letta.mobile.data.controller.node.iroh.voice.upstream.KtorVoiceSpeechUpstream
+import com.letta.mobile.data.controller.node.iroh.voice.v2.synthesis.VoiceTurnSpeech
+import com.letta.mobile.data.controller.node.iroh.voice.v2.synthesis.VoiceTurnServices
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceConversations
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.localBackendMemory
 import com.letta.mobile.data.controller.node.iroh.voice.v2.turn.AppServerVoiceTurns
@@ -36,20 +44,20 @@ internal class VoiceV2Routes(
     private val excerptDecision: VoiceDecisionModel?,
     private val grants: VoiceGrantsReader,
     /** The agents' memory, where a live call reads who the agent is in its own words; null reads none. */
-    private val memory: AgentMemoryBlocks? = null,
+    private val services: VoiceTurnServices,
 ) : AdminRpcRoutes {
     override fun register(router: AdminRpcRouter) {
         configuration.register(router)
         VoiceV2DeviceRoutes(devices).register(router)
         if (client == null || live == null) return
         val arbiter = AtomicBoolean()
-        val conversations = AppServerVoiceConversations(client, memory = memory)
+        val conversations = AppServerVoiceConversations(client, memory = services.memory)
         val appServerTurns = AppServerVoiceTurns(client, client.events)
         val turns = VoiceTurnCoordinator(
             devices, scope, conversations, appServerTurns,
             configuration::settings, grants, arbiter, decision, true,
         )
-        turns.register(router)
+        turns.register(router, services.speech)
         live.register(
             router, devices, arbiter,
             VoiceLiveAppServer(conversations, appServerTurns, excerptDecision, decision, AppServerVoiceCallJournal(client), client.events),
@@ -90,9 +98,22 @@ internal class VoiceV2Routes(
                     scope.coroutineContext[Job]?.invokeOnCompletion { engine.close() }
                     JevVoiceDecisionModel(engine) { ServiceTarget("http://127.0.0.1:$port", "", emptyMap()) }
                 }
+            val turnSpeech = if (client != null && live != null) {
+                val speechUpstream = KtorVoiceSpeechUpstream()
+                scope.coroutineContext[Job]?.invokeOnCompletion { speechUpstream.close() }
+                val speechStore = VoiceSetupStore(
+                    FileVoiceSetupPersistence(stateDirectory.resolve("voice-setup.json")),
+                    FileVoiceKeyStore(stateDirectory.resolve("voice-speech-key")),
+                    System::currentTimeMillis,
+                )
+                val coreFiles = memoryDir?.let(::LocalBackendAdminStore)?.let { store ->
+                    AgentBlockFiles { agentId, label -> store.agentBlockFile(agentId, label) }
+                }
+                VoiceTurnSpeech(speechStore, speechUpstream, VoiceCores(files = coreFiles))
+            } else null
             return VoiceV2Routes(
                 VoiceV2ConfigurationRoutes(stateDirectory), devices, scope, client, live, decision, excerptDecision,
-                VoiceGrantsReader.forHost(stateDirectory), memoryDir?.let(::localBackendMemory),
+                VoiceGrantsReader.forHost(stateDirectory), VoiceTurnServices(memoryDir?.let(::localBackendMemory), turnSpeech),
             )
         }
     }

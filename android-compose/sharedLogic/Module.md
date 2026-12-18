@@ -1454,6 +1454,10 @@ Defines storage contracts for voice v2 configuration and supplies the effective 
 
 Defines the host interfaces for voice sidecar services and wake asset catalogs.
 
+# Package com.letta.mobile.data.controller.node.iroh.voice.v2.synthesis
+
+Host-side reply synthesis for voice turns. Checks the synthesis grant, decodes streamed WAV audio and emits bounded PCM frames at cumulative sample positions.
+
 # Package com.letta.mobile.data.controller.node.iroh.voice.v2.turn
 
 Coordinates individual voice turns and defines how the host routes and tracks them.
