@@ -27,6 +27,16 @@ class MoveRefusals internal constructor(
 
     /** The same refusals with no failure shown; the next choice clears [last]. */
     internal fun cleared(): MoveRefusals = MoveRefusals(byNode, null)
+
+    /**
+     * These refusals without any whose scope no longer holds under [targets] (MT-6): a change clears a refusal for
+     * good, so a later return to the old epoch, heads or presence does not bring it back. Returns this when nothing
+     * changed.
+     */
+    internal fun pruned(targets: MoveTargets?): MoveRefusals {
+        val kept = byNode.filter { (node, scope) -> targets?.scope(node) == scope }
+        return if (kept.size == byNode.size) this else MoveRefusals(kept, last)
+    }
 }
 
 /** Holder-side refusals say nothing about the target, so they never block its row. */

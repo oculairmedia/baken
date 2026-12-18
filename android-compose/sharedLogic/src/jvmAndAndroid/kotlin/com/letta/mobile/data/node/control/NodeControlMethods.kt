@@ -177,7 +177,12 @@ internal class NodeControlMethods(
     ): MoveResponse {
         val id = AgentId(request.agentId)
         val target = request.targetNodeId
-        if (node.placement(id)?.gate != "active") adminError("not_holder")
+        // NC-5: a holder already moving the agent answers busy; a move to the same target joined it in MoveRequests.
+        when (node.placement(id)?.gate) {
+            "active" -> Unit
+            "moving" -> adminError("busy")
+            else -> adminError("not_holder")
+        }
         val active = node.membership().members.any { it.nodeId == target && it.status == MemberStatus.ACTIVE }
         if (!active || target == node.address().nodeId) adminError("unknown_target")
         requireCurrent(node, context)
@@ -212,10 +217,11 @@ internal class NodeControlMethods(
      * A changed epoch, holder or heads across the presence read answers `scope_changed`.
      */
     private suspend fun moveTargets(node: CoreNodeHandle, agent: AgentId, context: AdminRpcRequestContext): MoveTargetsResponse {
-        val (before, _) = node.heldTargets(agent)
+        val (before, _) = node.heldTargets(agent) ?: adminError("not_holder")
         requireCurrent(node, context)
         val peers = node.presenceViews().first()
-        val (after, roster) = node.heldTargets(agent, peers)
+        // MT-7: whatever changed after the first read, including the holder itself, is scope_changed.
+        val (after, roster) = node.heldTargets(agent, peers) ?: adminError("scope_changed")
         requireCurrent(node, context)
         if (before.scopeOfRequest() != after.scopeOfRequest()) adminError("scope_changed")
         return after.toResponse(roster)
@@ -273,15 +279,14 @@ private fun MoveTargets.toResponse(roster: ConstellationRoster): MoveTargetsResp
     return MoveTargetsResponse(ControlEpoch(epochN.toULong(), epochClaimant), heads.sorted(), rows)
 }
 
-/** The holder's move targets for [agent] with the roster they name members from; `not_holder` anywhere else (MT-1). */
+/** The holder's move targets for [agent] with the roster they name members from; null when this node is not its holder (MT-1). */
 private suspend fun CoreNodeHandle.heldTargets(
     agent: AgentId,
     peers: List<PeerPresence> = emptyList(),
-): Pair<MoveTargets, ConstellationRoster> {
+): Pair<MoveTargets, ConstellationRoster>? {
     val self = CoreNodeId(address().nodeId)
-    val status = placement(agent)?.takeIf { it.isActiveFor(agent) && it.isHeldBy(self) } ?: adminError("not_holder")
+    val status = placement(agent)?.takeIf { it.isActiveFor(agent) && it.isHeldBy(self) } ?: return null
     val view = membership()
     val roster = view.toRoster(self, peers)
-    val targets = MoveTargets.of(roster, view.heads, status.toAgentPlacement()) ?: adminError("not_holder")
-    return targets to roster
+    return MoveTargets.of(roster, view.heads, status.toAgentPlacement())?.let { it to roster }
 }

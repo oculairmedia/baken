@@ -154,6 +154,27 @@ class ExecutionPickerTest {
         assertTrue(picker.state.value.target(server)!!.action(ExecutionAction.MOVE_NOW).enabled)
     }
 
+    @Test
+    fun aRefusalLiftedByAPresenceChangeDoesNotComeBackWhenThePresenceReturns() = runTest {
+        val host = Host(moved = Result.failure(MoveRefusedException("no_replica")))
+        val flow = MutableStateFlow(input())
+        val picker = ExecutionPicker(agent, flow, host, backgroundScope)
+        picker.state.launchIn(backgroundScope)
+        runCurrent()
+        picker.choose(server, ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertEquals(ExecutionBlock.MOVE_REFUSED, picker.state.value.target(server)!!.action(ExecutionAction.MOVE_NOW).blockedBy)
+
+        flow.value = input().copy(moveTargets = targets.copy(online = mapOf(server to false)))
+        runCurrent()
+        flow.value = input()
+        runCurrent()
+        assertTrue(
+            picker.state.value.target(server)!!.action(ExecutionAction.MOVE_NOW).enabled,
+            "MT-6: a changed scope clears the refusal; reconnecting does not restore it",
+        )
+    }
+
     private companion object {
         const val HEX = 64
     }

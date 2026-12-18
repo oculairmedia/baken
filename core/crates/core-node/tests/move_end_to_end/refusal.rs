@@ -51,7 +51,10 @@ async fn a_refused_prepare_changes_nothing_on_either_node() {
         .await
         .expect("the same move goes through: nothing was left behind");
     gate_reads(&b.node, &agent, Gate::Active, "B to hold the agent").await;
-    assert_eq!(tip(&a.node, &agent), tip(&b.node, &agent));
+    super::eventually("A to replicate B's epoch open", || {
+        tip(&a.node, &agent) == tip(&b.node, &agent)
+    })
+    .await;
     a.node.shutdown().await;
     b.node.shutdown().await;
 }

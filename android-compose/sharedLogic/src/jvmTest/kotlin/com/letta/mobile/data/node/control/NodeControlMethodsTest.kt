@@ -30,7 +30,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -346,6 +346,25 @@ class NodeControlMethodsTest {
     }
 
     @Test
+    fun aHolderThatChangesBetweenTheTwoReadsIsScopeChangedNotNotHolder() = host.runTest {
+        core.status = PlacementStatus("agent-move-check", SOURCE, 1uL, SOURCE, "active", null, "active", 1uL)
+        core.targetCapabilities = listOf("node.execute", "store")
+        core.duringPresence = {
+            core.status = PlacementStatus("agent-move-check", TARGET, 2uL, TARGET, "active", null, "not_holder", 2uL)
+        }
+        assertEquals(JsonPrimitive("scope_changed"), call(TARGETS)["error"], "MT-7")
+    }
+
+    @Test
+    fun aSecondMoveToAnotherTargetWhileOneWaitsIsBusy() = host.runTest {
+        core.status = PlacementStatus("agent-move-check", SOURCE, 1uL, SOURCE, "active", null, "moving", 1uL)
+        assertEquals(JsonPrimitive("busy"), call(MOVE)["error"], "NC-5: the holder is moving the agent")
+        core.status = PlacementStatus("agent-move-check", TARGET, 2uL, TARGET, "active", null, "not_holder", 2uL)
+        assertEquals(JsonPrimitive("not_holder"), call(MOVE)["error"])
+        assertEquals(0, core.moves)
+    }
+
+    @Test
     fun aRefusedMoveNamesItsCauseInsteadOfNotHolder() = host.runTest {
         assertEquals(expected(ADOPT), call(ADOPT)["result"])
         core.finish.complete(Unit)
@@ -433,7 +452,12 @@ class NodeControlMethodsTest {
             return MembershipView("home", null, false, heads, members)
         }
 
-        override fun presenceViews(): Flow<List<PeerPresence>> = flowOf(presence)
+        var duringPresence: () -> Unit = {}
+
+        override fun presenceViews(): Flow<List<PeerPresence>> = flow {
+            duringPresence()
+            emit(presence)
+        }
 
         override suspend fun connect(peer: PeerAddress) {
             connects++

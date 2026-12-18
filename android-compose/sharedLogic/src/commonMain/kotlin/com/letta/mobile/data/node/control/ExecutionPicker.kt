@@ -47,7 +47,10 @@ class ExecutionPicker(
     /** The picker as it is now. */
     val state: StateFlow<ExecutionPickerState> = combine(input, failure, refusals) { read, failed, refused ->
         latest.value = read
-        read.toState(failed, refused)
+        // MT-6: a refusal whose scope changed is cleared for good, not just hidden until the scope returns.
+        val current = refused.pruned(read.moveTargets)
+        if (current !== refused) refusals.compareAndSet(refused, current)
+        read.toState(failed, current)
     }.stateIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), loading())
 
     /** Asks the host for where the agent lives again; the way out of an unknown placement. */
