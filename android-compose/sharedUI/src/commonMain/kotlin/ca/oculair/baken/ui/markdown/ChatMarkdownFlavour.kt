@@ -107,9 +107,13 @@ internal class PandocDollarMathParser : SequentialParser {
  */
 fun prepareChatMarkdown(text: String): String {
     val unix = if ('\r' in text) text.replace("\r\n", "\n").replace('\r', '\n') else text
-    if ('|' !in unix || '\n' !in unix) return unix
-    val lines = unix.split('\n')
-    val out = StringBuilder(unix.length + TABLE_SEPARATION_SLACK)
+    return if ('|' in unix && '\n' in unix) separateTablesFromProse(unix) else unix
+}
+
+/** [text] (with `\n` line endings) with a blank line before every table header directly under prose. */
+private fun separateTablesFromProse(text: String): String {
+    val lines = text.split('\n')
+    val out = StringBuilder(text.length + TABLE_SEPARATION_SLACK)
     var scan = PrepareScan(fence = fenceAfter(lines.first(), null), inTable = headsTable(lines, 0))
     out.append(lines.first())
     for (index in 1 until lines.size) {
