@@ -37,9 +37,9 @@ pub(crate) fn transport_config(
     let Some(timeout) = config.idle_timeout else {
         return Ok(None);
     };
-    if timeout.is_zero() {
+    if timeout < Duration::from_millis(1) {
         return Err(IrohCarrierError::IdleTimeout(
-            "idle_timeout must be non-zero".to_owned(),
+            "idle_timeout must be at least 1 ms".to_owned(),
         ));
     }
     let idle = IdleTimeout::try_from(timeout)
@@ -231,6 +231,17 @@ mod tests {
             transport_config(&zero),
             Err(IrohCarrierError::IdleTimeout(_))
         ));
+
+        let sub_ms = default
+            .clone()
+            .with_idle_timeout(Duration::from_micros(500));
+        assert!(matches!(
+            transport_config(&sub_ms),
+            Err(IrohCarrierError::IdleTimeout(_))
+        ));
+
+        let one_ms = default.clone().with_idle_timeout(Duration::from_millis(1));
+        assert!(transport_config(&one_ms).unwrap().is_some());
 
         let short = default.with_idle_timeout(Duration::from_millis(500));
         assert!(transport_config(&short).unwrap().is_some());
