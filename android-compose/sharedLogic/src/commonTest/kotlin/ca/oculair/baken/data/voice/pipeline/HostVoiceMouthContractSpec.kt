@@ -57,7 +57,7 @@ internal interface MouthHarness {
 /** The real mouth: [VoiceHostMouth] over a [HostTurns] whose host streams the scripted sentences and audio. */
 internal class VoiceHostMouthHarness(
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
-    collectorDispatcher: CoroutineDispatcher = dispatcher,
+    collectorDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
 ) : MouthHarness {
     private val simulator = HostSimulator()
     private val scope = CoroutineScope(dispatcher)
