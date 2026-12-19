@@ -184,7 +184,8 @@ class PendingJoins(
             runCatching { entry.finish(JoinFrame.Refused) }.exceptionOrNull()?.let(failure::addSuppressed)
             throw failure
         }
-        entry.finish(JoinFrame.Admitted)
+        // Tell the device what it holds, so it can say so: the role (when its grant is exactly one) and its agents.
+        entry.finish(JoinFrame.Admitted(JoinScope.roleOf(pairing, peer.capabilities)?.wire, peer.agentIds?.sorted()))
         entry.event("join.admitted")
         return peer
     }
@@ -326,6 +327,10 @@ private fun dialFailed(request: JoinRequest, e: Exception): Nothing {
 
 /** The agents a joining device may use: what its approver picked, never more than the approver holds. */
 internal object JoinScope {
+    /** The join role [capabilities] is, as the host defines it; null when it is neither (or a mix). */
+    fun roleOf(pairing: IrohPairingService, capabilities: Set<String>): JoinAccess? =
+        JoinAccess.entries.firstOrNull { pairing.roles()[it.wire]?.minus(IrohPeerCapabilities.ADMIN_FULL) == capabilities }
+
     /** [peer] limited to the agents in [picked] it could already use; a request that leaves it none is refused. */
     fun narrow(pairing: IrohPairingService, peer: PairedPeer, picked: Set<String>?): PairedPeer {
         val scope = picked ?: return peer

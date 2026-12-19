@@ -25,9 +25,16 @@ sealed interface JoinFrame {
         override fun toString(): String = "Welcome(<redacted>)"
     }
 
+    /**
+     * The host let the device in. A host that knows what it granted says so: [access] (the role's wire name) and the
+     * [agentIds] it may use (absent: every agent its approver may use). Older hosts send neither; both are optional.
+     */
     @Serializable
     @SerialName("admitted")
-    data object Admitted : JoinFrame
+    data class Admitted(
+        @SerialName("access") val access: String? = null,
+        @SerialName("agent_ids") val agentIds: List<String>? = null,
+    ) : JoinFrame
 
     @Serializable
     @SerialName("refused")

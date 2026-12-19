@@ -59,8 +59,15 @@ class InstallAndPairBindings(
     val nearbyJoins: () -> Boolean get() = nearby.joins
 }
 
-/** Local-network pairing: this device's search ([hosts], absent without the binding) and the host's [joins] switch. */
-class Nearby(val hosts: NearbyPairing? = null, val joins: () -> Boolean = { false })
+/**
+ * Local-network pairing: this device's search ([hosts], absent without the binding), whether the host takes nearby
+ * [joins], and whether it can apply picked agents in the admission ([pickAgents]).
+ */
+class Nearby(
+    val hosts: NearbyPairing? = null,
+    val joins: () -> Boolean = { false },
+    val pickAgents: () -> Boolean = { false },
+)
 
 /** A search port and the requester bound to the selected direct address. */
 class NearbyPairing(val port: NearbyHostDiscoveryPort, val requester: (NearbyHost) -> NearbyRequester?)

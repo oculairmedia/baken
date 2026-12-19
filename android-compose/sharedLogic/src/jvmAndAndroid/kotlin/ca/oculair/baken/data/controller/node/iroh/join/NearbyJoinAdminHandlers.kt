@@ -18,6 +18,8 @@ import kotlinx.serialization.json.put
 internal object NearbyJoinAdminHandlers {
     fun register(router: AdminRpcRouter, coordinator: NearbyJoinCoordinator) {
         router.featureCapabilities += NearbyJoinAdminWire.CAPABILITY
+        // pair.join.confirm (JoinAdminHandlers) applies picked agents in the admission and echoes them.
+        router.featureCapabilities += NearbyJoinAdminWire.PICK_AGENTS_CAPABILITY
         router.registerScoped(NearbyJoinAdminWire.REQUESTS) { _, context ->
             val caller = callerOf(context)
             buildJsonObject {

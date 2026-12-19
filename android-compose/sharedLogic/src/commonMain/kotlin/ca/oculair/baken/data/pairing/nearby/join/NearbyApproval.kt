@@ -23,6 +23,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.jvm.JvmInline
 
+/** What a confirmed join gave the new device, as the host applied it; [agentIds] null means every agent it may use. */
+data class JoinGrant(val capabilities: Set<String> = emptySet(), val agentIds: Set<String>? = null)
+
 /** An opaque nearby-join request identifier. */
 @JvmInline
 value class NearbyApprovalId private constructor(val value: String) {
@@ -57,7 +60,14 @@ sealed interface NearbyApprovalState {
     data object Loading : NearbyApprovalState
     data class Requests(val requests: List<NearbyApprovalRequest>) : NearbyApprovalState
     data class Comparing(val claim: NearbyApprovalClaim) : NearbyApprovalState
-    data class Confirmed(val name: String) : NearbyApprovalState
+    /** [name] was admitted with [grant], as the host reports it. */
+    data class Confirmed(val name: String, val grant: JoinGrant = JoinGrant()) : NearbyApprovalState
+
+    /**
+     * The host admitted [name] but did not apply the picked agents (it predates picking them): this approval is not
+     * reported as done, and the person is told the Baken needs an update to pick agents.
+     */
+    data class PickNotApplied(val name: String) : NearbyApprovalState
     data class Rejected(val name: String) : NearbyApprovalState
     data class Error(val message: String) : NearbyApprovalState
 }
@@ -96,8 +106,9 @@ class NearbyApproval(private val rpc: suspend (method: String, params: JsonObjec
     /**
      * Confirms the claim the person compared. [access] is what the approving device chose for the new one (null keeps
      * what it asked for) and [agentIds] the agents it picked (null: all it may use itself); the host applies both in
-     * the one admission, capped at the approver's own. Only a host advertising [NearbyJoinAdminWire.CAPABILITY] takes
-     * picked agents, so callers offer them only there: nothing narrows a device after it was admitted.
+     * the one admission, capped at the approver's own, and echoes the agents it applied. Nothing narrows a device after
+     * admission, so a pick the host does not echo is never shown as confirmed: [NearbyApprovalState.PickNotApplied]
+     * (the approver's Baken needs an update to pick agents).
      */
     suspend fun approve(access: JoinAccess? = null, agentIds: Set<String>? = null) {
         val claim = (_state.value as? NearbyApprovalState.Comparing)?.claim ?: return
@@ -105,9 +116,22 @@ class NearbyApproval(private val rpc: suspend (method: String, params: JsonObjec
         apply(runCatching {
             val result = call(JoinAdminWire.CONFIRM, decisionParams(claim, access, agentIds))
             check(result.text(JoinAdminWire.NODE_ID) == claim.requester.hex) { CONFIRM_FAILED }
-            NearbyApprovalState.Confirmed(claim.name)
+            val picked = agentIds?.takeIf { it.isNotEmpty() }
+            when {
+                picked == null -> NearbyApprovalState.Confirmed(claim.name, result.grant())
+                result.appliedAgents()?.let(picked::containsAll) == true -> NearbyApprovalState.Confirmed(claim.name, result.grant())
+                else -> NearbyApprovalState.PickNotApplied(claim.name)
+            }
         })
     }
+
+    private fun JsonObject.appliedAgents(): Set<String>? =
+        (get(JoinAdminWire.AGENT_IDS) as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }?.toSet()
+
+    private fun JsonObject.grant(): JoinGrant = JoinGrant(
+        capabilities = (get(JoinAdminWire.CAPABILITIES) as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }?.toSet().orEmpty(),
+        agentIds = appliedAgents(),
+    )
 
     /** Rejects a claimed request; a cancel failure remains visible because rejection was not confirmed. */
     suspend fun reject() {

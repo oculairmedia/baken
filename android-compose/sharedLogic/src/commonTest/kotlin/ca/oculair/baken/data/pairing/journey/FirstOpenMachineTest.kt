@@ -6,6 +6,8 @@ import ca.oculair.baken.data.pairing.PairingState
 import ca.oculair.baken.data.pairing.join.ComparisonCode
 import ca.oculair.baken.data.pairing.join.HostNonce
 import ca.oculair.baken.data.pairing.join.JoinFixtures
+import ca.oculair.baken.data.pairing.join.JoinAccess
+import ca.oculair.baken.data.pairing.nearby.join.AdmittedGrant
 import ca.oculair.baken.data.pairing.nearby.join.NearbyRequesterState
 import ca.oculair.baken.data.pairing.nearby.join.NearbyRequesterState.Failure
 import kotlin.test.Test
@@ -35,8 +37,9 @@ class FirstOpenMachineTest {
         assertEquals(FirstOpenStep.Listening, listening.then(nearby(NearbyRequesterState.WaitingForApproval(host))))
         val comparing = listening.then(nearby(NearbyRequesterState.Comparing(host, code)))
         assertEquals(FirstOpenStep.CheckCode(code), comparing)
-        val inside = comparing.then(nearby(NearbyRequesterState.Admitted(host)))
-        assertEquals(FirstOpenStep.YoureIn, inside)
+        val grant = AdmittedGrant(JoinAccess.CHAT, setOf("a1"))
+        val inside = comparing.then(nearby(NearbyRequesterState.Admitted(host, grant)))
+        assertEquals(FirstOpenStep.YoureIn(grant), inside)
         assertEquals(FirstOpenStep.Done, inside.then(FirstOpenEvent.OpenAgents))
     }
 
@@ -50,7 +53,7 @@ class FirstOpenMachineTest {
         for (fallback in listOf(FirstOpenStep.ScanCode, FirstOpenStep.PasteLink)) {
             assertEquals(fallback, fallback.then(FirstOpenEvent.Link(PairingState.ConfirmHost(host.hex, 0L))))
             assertEquals(fallback, fallback.then(FirstOpenEvent.Link(PairingState.Pairing("fp"))))
-            assertEquals(FirstOpenStep.YoureIn, fallback.then(FirstOpenEvent.Link(paired)))
+            assertEquals(FirstOpenStep.YoureIn(), fallback.then(FirstOpenEvent.Link(paired)))
             assertEquals(FirstOpenStep.Listening, fallback.then(FirstOpenEvent.Back))
         }
     }
@@ -137,7 +140,7 @@ class FirstOpenMachineTest {
         assertEquals(FirstOpenStep.Welcome, FirstOpenStep.Welcome.then(admitted, FirstOpenEvent.CodesDiffer, FirstOpenEvent.NothingNearby))
         assertEquals(FirstOpenStep.SetUpHere, FirstOpenStep.SetUpHere.then(admitted, FirstOpenEvent.CameraOff, FirstOpenEvent.OpenAgents))
         assertEquals(FirstOpenStep.Listening, FirstOpenStep.Listening.then(FirstOpenEvent.Link(PairingState.Failed(PairingError.EXPIRED))))
-        assertEquals(FirstOpenStep.YoureIn, FirstOpenStep.YoureIn.then(FirstOpenEvent.Back, FirstOpenEvent.SetUpFinished))
+        assertEquals(FirstOpenStep.YoureIn(), FirstOpenStep.YoureIn().then(FirstOpenEvent.Back, FirstOpenEvent.SetUpFinished))
         assertEquals(FirstOpenStep.Welcome, FirstOpenStep.Welcome.then(FirstOpenEvent.Forward))
     }
 

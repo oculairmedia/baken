@@ -35,6 +35,7 @@ class FirstOpenJourneyTest {
         val saved = mutableListOf<PairedHost>()
         var setUpFails = false
         var pendingTaken = false
+        var setUpCancelled = false
 
         override val firstOpen = true
         override val canSetUpHere = true
@@ -58,7 +59,12 @@ class FirstOpenJourneyTest {
         }
 
         override suspend fun setUpHere() {
-            saveGate.await()
+            try {
+                saveGate.await()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                setUpCancelled = true
+                throw cancelled
+            }
             if (setUpFails) error("no runtime")
         }
 
@@ -88,6 +94,21 @@ class FirstOpenJourneyTest {
             connecting.join()
             assertEquals(FirstOpenStep.SetUpHere, journey.step.value, "a stale ${if (fails) "failure" else "success"}")
         }
+    }
+
+    @Test
+    fun backCancelsASetupStillRunning() = runTest {
+        val ports = Ports()
+        val journey = FirstOpenJourney(ports)
+        journey.send(FirstOpenEvent.SetUpHere)
+        journey.send(FirstOpenEvent.OwnServer)
+        val connecting = launch { journey.connect("ws://box:4500") }
+        testScheduler.runCurrent()
+        journey.send(FirstOpenEvent.Back)
+        testScheduler.runCurrent()
+        connecting.join()
+        assertTrue(ports.setUpCancelled, "Back cancels the operation it leaves")
+        assertEquals(FirstOpenStep.SetUpHere, journey.step.value)
     }
 
     @Test

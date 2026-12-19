@@ -23,6 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -77,7 +78,7 @@ class NearbyJoinCoordinatorTest {
 
             assertEquals(IrohPeerCapabilities.CHAT_ROLE, peer.capabilities)
             assertEquals(setOf("agent-1"), peer.agentIds)
-            assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(channel.receive())))
+            assertEquals(JoinFrame.Admitted("chat", listOf("agent-1")), JoinFrame.decode(checkNotNull(channel.receive())))
             assertEquals(0, world.coordinator.retained)
         }
     }
@@ -106,7 +107,9 @@ class NearbyJoinCoordinatorTest {
             val peer = world.coordinator.confirm(id, claimant, NearbyJoinCoordinator.Decision(nonce, chosen))
 
             assertEquals(granted, peer.capabilities, "$approverGrant choosing $chosen")
-            assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(channel.receive())))
+            // The device is told the role it actually holds, which is what it may say on "You're in".
+            val told = assertIs<JoinFrame.Admitted>(JoinFrame.decode(checkNotNull(channel.receive())))
+            assertEquals(if (granted == IrohPeerCapabilities.CHAT_ROLE) "chat" else "desktop", told.access)
         }
     }
 
@@ -126,7 +129,7 @@ class NearbyJoinCoordinatorTest {
 
         assertEquals(setOf("agent-1"), peer.agentIds)
         assertEquals(setOf("agent-1"), world.pairing.peer(JoinFixtures.browser.hex)?.agentIds)
-        assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(channel.receive())))
+        assertEquals(JoinFrame.Admitted("chat", listOf("agent-1")), JoinFrame.decode(checkNotNull(channel.receive())))
     }
 
     @Test

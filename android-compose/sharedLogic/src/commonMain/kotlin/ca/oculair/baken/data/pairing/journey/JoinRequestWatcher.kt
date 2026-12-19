@@ -40,6 +40,12 @@ sealed interface JoinRequestCard {
     /** [name] was added. */
     data class Added(val name: String) : JoinRequestCard
 
+    /**
+     * The approver picked agents but its Baken cannot apply a pick in the admission: nothing is confirmed as picked,
+     * and the request stays open so the person can choose Everything or Chat only instead.
+     */
+    data class PickNeedsUpdate(val name: String, val code: ComparisonCode) : JoinRequestCard
+
     /** "Not me": the request was turned away and nothing was added. */
     data object Dismissed : JoinRequestCard
 
@@ -61,6 +67,8 @@ class JoinRequestWatcher(
     private val interval: Duration = DEFAULT_INTERVAL,
     /** Wall-clock epoch seconds: a card whose claim has expired on the host is taken down. */
     private val nowSec: () -> Long = { 0L },
+    /** Whether the connected Baken applies picked agents in the admission (it advertises it). */
+    private val canPickAgents: () -> Boolean = { true },
 ) {
     private var lastFailure: ApproveFailure? = null
 
@@ -102,7 +110,7 @@ class JoinRequestWatcher(
      * device gave up), or this device is no longer connected to a Baken that takes joins. Later requests then show.
      */
     fun dropEnded(connected: Boolean = true) {
-        if (_card.value !is JoinRequestCard.Asking) return
+        if (!_card.value.open()) return
         val expiry = (approval.state.value as? NearbyApprovalState.Comparing)?.claim?.expiresAtSec ?: 0L
         val expired = expiry > 0L && nowSec() >= expiry
         if (expired || !connected) close()
@@ -128,19 +136,32 @@ class JoinRequestWatcher(
     /** Approve with [choice]; [agentIds] are the agents picked when [choice] is [JoinAccessChoice.PICK_AGENTS]. */
     suspend fun approve(choice: JoinAccessChoice, agentIds: Set<String> = emptySet()) {
         if (_card.value !is JoinRequestCard.Asking) return
+        val asking = _card.value as JoinRequestCard.Asking
+        if (choice == JoinAccessChoice.PICK_AGENTS && !canPickAgents()) {
+            // Never send a pick the host would ignore: the device would be admitted wider than chosen.
+            _card.value = JoinRequestCard.PickNeedsUpdate(asking.name, asking.code)
+            return
+        }
         lastFailure = null
         _card.value = JoinRequestCard.Working
         val picked = agentIds.takeIf { choice == JoinAccessChoice.PICK_AGENTS && it.isNotEmpty() }
         approval.approve(choice.access, picked)
         _card.value = when (val state = approval.state.value) {
             is NearbyApprovalState.Confirmed -> JoinRequestCard.Added(state.name)
+            is NearbyApprovalState.PickNotApplied -> JoinRequestCard.Failed(notAllowed = false)
             else -> failed()
         }
     }
 
+    /** Back from "needs an update" to the same request, to choose Everything or Chat only. */
+    fun choose() {
+        val waiting = _card.value as? JoinRequestCard.PickNeedsUpdate ?: return
+        _card.value = JoinRequestCard.Asking(waiting.name, waiting.code)
+    }
+
     /** "Not me": turn the request away. */
     suspend fun notMe() {
-        if (_card.value !is JoinRequestCard.Asking) return
+        if (!_card.value.open()) return
         _card.value = JoinRequestCard.Working
         approval.reject()
         _card.value = if (approval.state.value is NearbyApprovalState.Rejected) JoinRequestCard.Dismissed else failed()
@@ -157,6 +178,9 @@ class JoinRequestWatcher(
         approval.dismiss()
         _card.value = JoinRequestCard.None
     }
+
+    /** A request still waiting on this person: asking, or asking again after a pick the Baken cannot apply. */
+    private fun JoinRequestCard.open(): Boolean = this is JoinRequestCard.Asking || this is JoinRequestCard.PickNeedsUpdate
 
     companion object {
         val DEFAULT_INTERVAL: Duration = 3.seconds

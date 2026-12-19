@@ -45,6 +45,7 @@ fun installAndPairBindings(ports: PairingPorts, shell: PairingShellPorts): Insta
         nearby = Nearby(
             hosts = ports.nearbyHostDiscovery?.let { NearbyPairing(it, ports::requesterFor) },
             joins = { NearbyJoinAdminWire.CAPABILITY in ports.hostCapabilities() },
+            pickAgents = { NearbyJoinAdminWire.PICK_AGENTS_CAPABILITY in ports.hostCapabilities() },
         ),
     )
 }

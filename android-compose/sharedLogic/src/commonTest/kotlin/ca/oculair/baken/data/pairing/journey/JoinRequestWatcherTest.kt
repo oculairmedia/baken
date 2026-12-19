@@ -96,6 +96,20 @@ class JoinRequestWatcherTest {
     }
 
     @Test
+    fun aBakenThatCannotApplyAPickIsNeverSentOneAndTheRequestStaysOpen() = runTest {
+        val host = Host()
+        val watcher = JoinRequestWatcher(host.rpc, canPickAgents = { false })
+        watcher.lookOnce()
+        watcher.approve(JoinAccessChoice.PICK_AGENTS, setOf("a1"))
+        assertIs<JoinRequestCard.PickNeedsUpdate>(watcher.card.value)
+        assertFalse(host.calls.any { it.first == JoinAdminWire.CONFIRM }, "nothing admitted wider than chosen")
+        watcher.choose()
+        watcher.approve(JoinAccessChoice.CHAT_ONLY)
+        assertEquals(JoinRequestCard.Added("Pixel 9 Pro"), watcher.card.value)
+        assertEquals("chat", host.params(JoinAdminWire.CONFIRM).getValue(JoinAdminWire.ACCESS).jsonPrimitive.content)
+    }
+
+    @Test
     fun aClaimThatEndedOnTheHostIsTakenDownSoLaterRequestsShow() = runTest {
         var now = 0L
         val host = Host()

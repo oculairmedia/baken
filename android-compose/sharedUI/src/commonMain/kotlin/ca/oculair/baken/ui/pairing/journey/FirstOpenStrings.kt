@@ -2,7 +2,9 @@ package ca.oculair.baken.ui.pairing.journey
 
 import ca.oculair.baken.data.model.DisplayNames
 import ca.oculair.baken.data.pairing.journey.FirstOpenFailure
+import ca.oculair.baken.data.pairing.join.JoinAccess
 import ca.oculair.baken.data.pairing.journey.JoinAccessChoice
+import ca.oculair.baken.data.pairing.nearby.join.AdmittedGrant
 
 /**
  * The words of the first pairing journey, exactly as the owner-approved prototype has them.
@@ -34,7 +36,7 @@ object FirstOpenStrings {
 
     // You're in.
     const val YOURE_IN = "You're in"
-    const val YOURE_IN_BODY = "This device is now one of your devices. What it can use was chosen on your other device."
+    const val YOURE_IN_BODY = "This device is now one of your devices. Your other device chose what it can use."
     const val OPEN_AGENTS = "Open my agents"
 
     // Fallbacks.
@@ -66,13 +68,30 @@ object FirstOpenStrings {
     const val DISMISSED = "Request dismissed. Nothing was added."
     const val SEE_DEVICES = "See devices"
     const val DONE = "Done"
-    const val APPROVE_FAILED = "That couldn't be finished. Check Devices to see whether it was added."
+    const val APPROVE_FAILED = "That didn't finish, so it may or may not have been added. Check Devices."
     const val REQUEST_ENDED = "That request has ended. Nothing was added."
+    const val PICK_NEEDS_UPDATE = "This Baken needs an update to pick agents."
+    const val CHOOSE_AGAIN = "Choose again"
+    const val PICK_NEEDS_UPDATE_BODY = "Choose Everything or Chat only for now, or update Baken on your server first."
     const val PICK_AGENTS_HINT = "Choose the agents it may use"
 
     fun wantsToJoin(name: String) = "$name wants to join"
 
     fun added(name: String) = "$name added"
+
+    /** What "You're in" says this device can use, from what the host reported; the neutral line when it did not say. */
+    fun youreIn(grant: AdmittedGrant?): String {
+        val agents = grant?.agentIds
+        return when {
+            grant == null -> YOURE_IN_BODY
+            agents != null -> "This device can use ${agentCount(agents.size)} on your $NAME."
+            grant.access == JoinAccess.DESKTOP -> "This device can use everything on your $NAME."
+            grant.access == JoinAccess.CHAT -> "This device can chat with your agents on your $NAME."
+            else -> YOURE_IN_BODY
+        }
+    }
+
+    private fun agentCount(count: Int) = if (count == 1) "1 agent" else "$count agents"
 
     fun accessLabel(choice: JoinAccessChoice): String = when (choice) {
         JoinAccessChoice.EVERYTHING -> "Everything"
@@ -138,4 +157,5 @@ object FirstOpenTags {
     const val JOIN_APPROVE = "join_request_approve"
     const val JOIN_NOT_ME = "join_request_not_me"
     const val JOIN_DONE = "join_request_done"
+    const val JOIN_CHOOSE_AGAIN = "join_request_choose_again"
 }

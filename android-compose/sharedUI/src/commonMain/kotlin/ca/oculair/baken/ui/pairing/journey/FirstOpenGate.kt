@@ -114,7 +114,9 @@ private fun FirstOpenEffects(journey: FirstOpenJourney, step: FirstOpenStep, cam
 fun JoinRequestOverlay(bindings: InstallAndPairBindings?) {
     val rpc = bindings?.rpc ?: return
     val scope = rememberCoroutineScope()
-    val watcher = remember(rpc) { JoinRequestWatcher(rpc, nowSec = { bindings.nowMs() / MS_PER_SEC }) }
+    val watcher = remember(rpc) {
+        JoinRequestWatcher(rpc, nowSec = { bindings.nowMs() / MS_PER_SEC }, canPickAgents = bindings.nearby.pickAgents)
+    }
     // Only a host that takes nearby joins is asked; the host's capabilities arrive once it is connected.
     LaunchedEffect(watcher) { watcher.watch(bindings.nearbyJoins) }
     val card by watcher.card.collectAsState()
@@ -130,6 +132,7 @@ fun JoinRequestOverlay(bindings: InstallAndPairBindings?) {
                 onApprove = { choice, agents -> scope.launch { watcher.approve(choice, agents) } },
                 onNotMe = { scope.launch { watcher.notMe() } },
                 onDone = watcher::close,
+                onChooseAgain = watcher::choose,
             ),
         )
     }

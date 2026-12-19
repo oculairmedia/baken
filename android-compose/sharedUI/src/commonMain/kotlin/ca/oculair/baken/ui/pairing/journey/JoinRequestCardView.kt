@@ -62,6 +62,7 @@ fun JoinRequestCardView(
                 is JoinRequestCard.Added -> Outcome(FirstOpenStrings.added(card.name), actions, seeDevices = true)
                 JoinRequestCard.Dismissed -> Outcome(FirstOpenStrings.DISMISSED, actions)
                 is JoinRequestCard.Failed -> Failed(card, actions)
+                is JoinRequestCard.PickNeedsUpdate -> PickNeedsUpdate(card, actions)
                 JoinRequestCard.None -> Unit
             }
         }
@@ -125,5 +126,21 @@ private fun Failed(card: JoinRequestCard.Failed, actions: JoinRequestActions) {
     } else {
         Text(if (card.ended) FirstOpenStrings.REQUEST_ENDED else FirstOpenStrings.APPROVE_FAILED, style = LettaTextStyles.titleSemibold)
         TextButton(onClick = actions.onDone, modifier = Modifier.testTag(FirstOpenTags.JOIN_DONE)) { Text(FirstOpenStrings.DONE) }
+    }
+}
+
+/** The Baken cannot apply a pick: nothing was confirmed; choose Everything or Chat only, or turn it away. */
+@Composable
+private fun PickNeedsUpdate(card: JoinRequestCard.PickNeedsUpdate, actions: JoinRequestActions) {
+    Text(FirstOpenStrings.PICK_NEEDS_UPDATE, style = LettaTextStyles.titleSemibold)
+    Text(FirstOpenStrings.PICK_NEEDS_UPDATE_BODY, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SixDigits(card.code, Modifier.testTag(FirstOpenTags.JOIN_CODE))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
+        FilledTonalButton(onClick = actions.onNotMe, modifier = Modifier.weight(1f).testTag(FirstOpenTags.JOIN_NOT_ME)) {
+            Text(FirstOpenStrings.NOT_ME)
+        }
+        Button(onClick = actions.onChooseAgain, modifier = Modifier.weight(1f).testTag(FirstOpenTags.JOIN_CHOOSE_AGAIN)) {
+            Text(FirstOpenStrings.CHOOSE_AGAIN)
+        }
     }
 }

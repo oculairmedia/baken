@@ -9,11 +9,15 @@ object NearbyJoinAdminWire {
 
     /**
      * Advertised in the host's capabilities only while it takes nearby joins (requests from devices on the same local
-     * network). A host advertising it applies an approver's chosen access and picked agents in the one confirmation
-     * that admits the device, so nothing has to narrow a device after the fact. A client looks for join requests, and
-     * offers picked agents, only on a host that advertises it.
+     * network). A client looks for join requests only on a host that advertises it.
      */
     const val CAPABILITY = "pair.join.nearby.v1"
+
+    /**
+     * Advertised by a host that applies an approver's picked agents inside the admitting confirmation and echoes them.
+     * An approver offers Pick agents only to such a host, so a device is never admitted wider than was chosen.
+     */
+    const val PICK_AGENTS_CAPABILITY = "pair.join.pick_agents.v1"
 
     const val REQUESTS_KEY = "requests"
     const val REQUEST_ID = "requestId"

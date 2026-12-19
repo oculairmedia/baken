@@ -37,6 +37,8 @@ class JoinRequestActions(
     val onDone: () -> Unit,
     /** "See devices" after one was added; null where the host has no Devices page to open. */
     val onSeeDevices: (() -> Unit)? = null,
+    /** Back to the request after "needs an update to pick agents", to choose Everything or Chat only. */
+    val onChooseAgain: () -> Unit = {},
 )
 
 /** What a first-open screen draws from besides its step. */
@@ -58,7 +60,8 @@ fun FirstOpenStepScreen(step: FirstOpenStep, inputs: FirstOpenInputs, actions: F
             FirstOpenStep.Welcome -> Welcome(actions)
             FirstOpenStep.Listening -> Listening(actions)
             is FirstOpenStep.CheckCode -> CheckCode(step, actions)
-            FirstOpenStep.YoureIn, FirstOpenStep.Done -> YoureIn(actions)
+            is FirstOpenStep.YoureIn -> YoureIn(step, actions)
+            FirstOpenStep.Done -> YoureIn(FirstOpenStep.YoureIn(), actions)
             FirstOpenStep.ScanCode -> Fallback(Copy(FirstOpenStrings.SCAN_TITLE, FirstOpenStrings.SCAN_BODY), inputs, actions)
             FirstOpenStep.PasteLink -> Fallback(Copy(FirstOpenStrings.PASTE_TITLE, FirstOpenStrings.PASTE_BODY), inputs, actions)
             FirstOpenStep.SetUpHere -> SetUpHere(inputs, actions)
@@ -100,9 +103,9 @@ private fun CheckCode(step: FirstOpenStep.CheckCode, actions: FirstOpenActions) 
 }
 
 @Composable
-private fun YoureIn(actions: FirstOpenActions) {
+private fun YoureIn(step: FirstOpenStep.YoureIn, actions: FirstOpenActions) {
     ResultMark(ok = true)
-    Heading(Copy(FirstOpenStrings.YOURE_IN, FirstOpenStrings.YOURE_IN_BODY), centered = true)
+    Heading(Copy(FirstOpenStrings.YOURE_IN, FirstOpenStrings.youreIn(step.grant)), centered = true)
     PrimaryAction(actions.event(FirstOpenStrings.OPEN_AGENTS, FirstOpenTags.OPEN_AGENTS, FirstOpenEvent.OpenAgents))
 }
 

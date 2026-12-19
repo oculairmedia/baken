@@ -23,6 +23,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -88,7 +89,7 @@ class NearbyJoinAdminHandlersTest {
             },
         )
         assertTrue(confirmed.getValue("success").jsonPrimitive.boolean, confirmed.toString())
-        assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(requesterChannel.receive())))
+        assertIs<JoinFrame.Admitted>(JoinFrame.decode(checkNotNull(requesterChannel.receive())))
     }
 
     @Test
@@ -102,6 +103,7 @@ class NearbyJoinAdminHandlersTest {
         )
         val router = AdminRpcRouter().also { NearbyJoinAdminHandlers.register(it, coordinator) }
         assertTrue(NearbyJoinAdminWire.CAPABILITY in router.featureCapabilities, "a host taking nearby joins says so")
+        assertTrue(NearbyJoinAdminWire.PICK_AGENTS_CAPABILITY in router.featureCapabilities, "and that it applies picks")
         assertFalse(NearbyJoinAdminWire.CAPABILITY in AdminRpcRouter().featureCapabilities)
         val unpaired = claimant.copy(pairedDevice = false)
         val response = router.call(NearbyJoinAdminWire.REQUESTS, unpaired, buildJsonObject {})

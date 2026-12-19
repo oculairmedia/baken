@@ -11,6 +11,7 @@ import ca.oculair.baken.data.pairing.nearby.NearbyHostDiscovery
 import ca.oculair.baken.data.pairing.nearby.NearbyHostDiscoveryState
 import ca.oculair.baken.data.pairing.nearby.join.NearbyRequester
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,6 +67,14 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
             before = current
             machine.next(current, event)
         }
+        if (before != after) left(before, after)
+    }
+
+    /** What leaving [before] for [after] ends: the operation the old screen started. */
+    private fun left(before: FirstOpenStep, after: FirstOpenStep) {
+        // Back (or any move) cancels a setup the old screen started; its late result is never applied.
+        setUp?.cancel()
+        setUp = null
         when {
             // Arriving on a fallback: a link that already failed belongs to an earlier attempt, so start clean.
             !before.linking() && after.linking() && link.state.value is PairingState.Failed -> link.reset()
@@ -74,6 +83,9 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
             before.linking() && !after.linking() -> link.cancel()
         }
     }
+
+    /** The setup operation (Set up here / Connect) of the screen showing now; null when none runs. */
+    private var setUp: Job? = null
 
     private fun FirstOpenStep.linking() = this == FirstOpenStep.ScanCode || this == FirstOpenStep.PasteLink
 
@@ -115,18 +127,23 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
      * Runs one setup [step] and reports its outcome only to the screen that started it: a result that arrives after the
      * person moved on (Back from Advanced to Set up here) changes nothing.
      */
-    private suspend fun finishSetUp(step: suspend () -> Unit) {
+    private suspend fun finishSetUp(step: suspend () -> Unit) = coroutineScope {
         val started = _step.value
-        val done = try {
-            step()
-            true
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            false
+        val operation = launch {
+            val done = try {
+                step()
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            val outcome = if (done) FirstOpenEvent.SetUpFinished else FirstOpenEvent.SetUpFailed
+            _step.update { current -> if (current == started) machine.next(current, outcome) else current }
         }
-        val outcome = if (done) FirstOpenEvent.SetUpFinished else FirstOpenEvent.SetUpFailed
-        _step.update { current -> if (current == started) machine.next(current, outcome) else current }
+        setUp = operation
+        operation.join()
+        if (setUp === operation) setUp = null
     }
 
     /**
@@ -136,6 +153,7 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
     fun takePendingLink() {
         val pending = ports.takePendingLink() ?: return
         send(FirstOpenEvent.PasteInstead)
+        // Straight to the confirm step: the trust prompt for this link's host.
         link.submit(pending)
     }
 

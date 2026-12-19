@@ -28,7 +28,9 @@ import androidx.compose.ui.unit.dp
 import ca.oculair.baken.data.pairing.PairingState
 import ca.oculair.baken.data.pairing.join.ComparisonCode
 import ca.oculair.baken.data.pairing.join.HostNonce
+import ca.oculair.baken.data.pairing.join.JoinAccess
 import ca.oculair.baken.data.pairing.join.JoinNodeId
+import ca.oculair.baken.data.pairing.nearby.join.AdmittedGrant
 import ca.oculair.baken.data.pairing.join.JoinNonce
 import ca.oculair.baken.data.pairing.join.JoinRequest
 import ca.oculair.baken.data.pairing.journey.FirstOpenEvent
@@ -90,7 +92,15 @@ class FirstOpenScreensRenderTest {
             listOf(FirstOpenStrings.LISTEN_TITLE, FirstOpenStrings.LISTENING, FirstOpenStrings.SCAN_INSTEAD, FirstOpenStrings.PASTE_A_LINK),
         ),
         Triple("check-code", FirstOpenStep.CheckCode(code), listOf(FirstOpenStrings.CHECK_TITLE, FirstOpenStrings.CHECK_HINT)),
-        Triple("youre-in", FirstOpenStep.YoureIn, listOf(FirstOpenStrings.YOURE_IN, FirstOpenStrings.OPEN_AGENTS)),
+        Triple("youre-in", FirstOpenStep.YoureIn(), listOf(FirstOpenStrings.YOURE_IN, FirstOpenStrings.YOURE_IN_BODY)),
+        Triple(
+            "youre-in-chat", FirstOpenStep.YoureIn(AdmittedGrant(JoinAccess.CHAT, null)),
+            listOf(FirstOpenStrings.youreIn(AdmittedGrant(JoinAccess.CHAT, null)), FirstOpenStrings.OPEN_AGENTS),
+        ),
+        Triple(
+            "youre-in-picked", FirstOpenStep.YoureIn(AdmittedGrant(JoinAccess.DESKTOP, setOf("a1", "a2"))),
+            listOf("This device can use 2 agents"),
+        ),
         Triple("scan", FirstOpenStep.ScanCode, listOf(FirstOpenStrings.SCAN_TITLE, FirstOpenStrings.SCAN_BODY)),
         Triple("paste", FirstOpenStep.PasteLink, listOf(FirstOpenStrings.PASTE_TITLE, FirstOpenStrings.PASTE_BODY)),
         Triple(
@@ -187,6 +197,7 @@ class FirstOpenScreensRenderTest {
         "card-dismissed" to JoinRequestCard.Dismissed,
         "card-not-allowed" to JoinRequestCard.Failed(notAllowed = true),
         "card-failed" to JoinRequestCard.Failed(notAllowed = false),
+        "card-pick-needs-update" to JoinRequestCard.PickNeedsUpdate("Pixel 9 Pro", code),
     )
 
     @Test

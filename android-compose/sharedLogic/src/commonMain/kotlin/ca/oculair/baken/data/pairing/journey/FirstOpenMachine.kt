@@ -3,6 +3,7 @@ package ca.oculair.baken.data.pairing.journey
 import ca.oculair.baken.data.pairing.PairingError
 import ca.oculair.baken.data.pairing.PairingState
 import ca.oculair.baken.data.pairing.join.ComparisonCode
+import ca.oculair.baken.data.pairing.nearby.join.AdmittedGrant
 import ca.oculair.baken.data.pairing.nearby.join.NearbyRequesterState
 
 /**
@@ -20,8 +21,11 @@ sealed interface FirstOpenStep {
     /** A device of yours answered: both screens show [code]; approval happens on the other device. */
     data class CheckCode(val code: ComparisonCode) : FirstOpenStep
 
-    /** The other device approved; this one is in. */
-    data object YoureIn : FirstOpenStep
+    /**
+     * The other device approved; this one is in, with [grant] as the host reported it (null when it did not say: an
+     * older host, or a link, whose grant the inviter set).
+     */
+    data class YoureIn(val grant: AdmittedGrant? = null) : FirstOpenStep
 
     /** The fallback: scan the code your other device shows under Devices, Add a device. */
     data object ScanCode : FirstOpenStep
@@ -140,7 +144,7 @@ class FirstOpenMachine(private val canListen: Boolean = true, private val canSca
             FirstOpenEvent.CameraOff -> failed(FirstOpenFailure.CAMERA_OFF).takeIf { step == FirstOpenStep.ScanCode }
             FirstOpenEvent.SetUpFinished -> FirstOpenStep.Done.takeIf { step.settingUp() }
             FirstOpenEvent.SetUpFailed -> FirstOpenStep.Failed(FirstOpenFailure.CANT_REACH, retry = step).takeIf { step.settingUp() }
-            FirstOpenEvent.OpenAgents -> FirstOpenStep.Done.takeIf { step == FirstOpenStep.YoureIn }
+            FirstOpenEvent.OpenAgents -> FirstOpenStep.Done.takeIf { step is FirstOpenStep.YoureIn }
             else -> null
         }
         return next ?: step
@@ -149,13 +153,13 @@ class FirstOpenMachine(private val canListen: Boolean = true, private val canSca
     private fun back(step: FirstOpenStep): FirstOpenStep = when (step) {
         FirstOpenStep.Advanced -> FirstOpenStep.SetUpHere
         FirstOpenStep.ScanCode, FirstOpenStep.PasteLink -> join().takeIf { it != step } ?: FirstOpenStep.Welcome
-        FirstOpenStep.YoureIn, FirstOpenStep.Done -> step
+        is FirstOpenStep.YoureIn, FirstOpenStep.Done -> step
         else -> FirstOpenStep.Welcome
     }
 
     private fun nearby(step: FirstOpenStep, state: NearbyRequesterState): FirstOpenStep = when (state) {
         is NearbyRequesterState.Comparing -> FirstOpenStep.CheckCode(state.code)
-        is NearbyRequesterState.Admitted -> FirstOpenStep.YoureIn
+        is NearbyRequesterState.Admitted -> FirstOpenStep.YoureIn(state.grant)
         is NearbyRequesterState.Refused -> failed(FirstOpenFailure.NOT_ME)
         is NearbyRequesterState.Failed -> failed(nearbyFailure(state.reason))
         else -> step
@@ -171,7 +175,7 @@ class FirstOpenMachine(private val canListen: Boolean = true, private val canSca
      * only one that has not); its failures and the trust prompt belong to the scan and paste screens.
      */
     private fun link(step: FirstOpenStep, state: PairingState): FirstOpenStep = when {
-        state is PairingState.Paired -> if (step == FirstOpenStep.Done) step else FirstOpenStep.YoureIn
+        state is PairingState.Paired -> if (step == FirstOpenStep.Done) step else FirstOpenStep.YoureIn()
         state is PairingState.Failed && step.linking() -> linkFailure(state.error)?.let(::failed) ?: step
         else -> step
     }
