@@ -86,21 +86,26 @@ data class AgentProfileSheetState(
 ) {
     /** The validated selection ready to apply, or null while incomplete or invalid. */
     fun selectionOrNull(): ProfileSelection? {
-        if (!open || loading || saving) return null
-        return if (creating) {
-            val id = newId.trim()
-            val binding = newBinding.trim()
-            if (!isValidProfileId(id) || binding.isEmpty()) return null
-            ProfileSelection.Create(
-                profileId = id,
-                displayName = newName.trim().ifEmpty { id },
-                localBinding = binding,
-            )
-        } else {
-            val id = selectedProfileId?.trim()?.takeIf(::isValidProfileId) ?: return null
-            ProfileSelection.Existing(id)
-        }
+        if (!open) return null
+        if (loading) return null
+        if (saving) return null
+        return if (creating) createSelectionOrNull() else existingSelectionOrNull()
     }
+
+    private fun createSelectionOrNull(): ProfileSelection? {
+        val id = newId.trim()
+        val binding = newBinding.trim()
+        if (!isValidProfileId(id)) return null
+        if (binding.isEmpty()) return null
+        return ProfileSelection.Create(
+            profileId = id,
+            displayName = newName.trim().ifEmpty { id },
+            localBinding = binding,
+        )
+    }
+
+    private fun existingSelectionOrNull(): ProfileSelection? =
+        selectedProfileId?.trim()?.takeIf(::isValidProfileId)?.let(ProfileSelection::Existing)
 
     /** Whether the confirm button is enabled. */
     val canConfirm: Boolean get() = selectionOrNull() != null
