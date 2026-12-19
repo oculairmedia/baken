@@ -2233,7 +2233,6 @@
 :sharedLogic com.letta.mobile.data.transport.appserver/AppServerInboundFrame.TurnFinished/turnId/#/ (common)
 :sharedLogic com.letta.mobile.data.transport.appserver/AppServerInboundFrame.TurnFinished/type/#/ (common)
 :sharedLogic com.letta.mobile.data.transport.appserver/AppServerInboundFrame.TurnFinished/usage/#/ (common)
-:sharedLogic com.letta.mobile.data.transport.appserver/AppServerInboundFrame.Unknown/ (common)
 :sharedLogic com.letta.mobile.data.transport.appserver/AppServerInboundFrame.Unknown/raw/#/ (common)
 :sharedLogic com.letta.mobile.data.transport.appserver/AppServerInboundFrame.Unknown/requestId/#/ (common)
 :sharedLogic com.letta.mobile.data.transport.appserver/AppServerInboundFrame.Unknown/runtime/#/ (common)

@@ -1005,7 +1005,9 @@ sealed interface AppServerInboundFrame {
         @Transient override val runtime: AppServerRuntimeScope? = null
     }
 
+    /** Its serial name is pinned to the original class name, so a package move cannot change it. */
     @Serializable
+    @SerialName("com.letta.mobile.data.transport.appserver.AppServerInboundFrame.Unknown")
     data class Unknown(
         override val type: String?,
         val raw: JsonObject,
@@ -1025,6 +1027,7 @@ sealed interface AppServerInboundFrame {
      * the only part safe to log/trace/fan out.
      */
     @Serializable
+    @SerialName("com.letta.mobile.data.transport.appserver.AppServerInboundFrame.DecodeFailure")
     data class DecodeFailure(
         @SerialName("declared_type") val declaredType: String?,
         val raw: JsonObject? = null,

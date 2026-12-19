@@ -4,6 +4,7 @@ package com.letta.mobile.data.swarm
 
 import com.letta.mobile.data.model.AgentId
 import com.letta.mobile.data.model.ConversationId
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.jvm.JvmInline
 import kotlin.uuid.ExperimentalUuidApi
@@ -44,13 +45,20 @@ value class AgentRef(val value: String) {
     override fun toString(): String = value
 }
 
-/** Where a send goes: an existing conversation of the agent, or a new one created for it. */
+/**
+ * Where a send goes: an existing conversation of the agent, or a new one created for it.
+ *
+ * Outbox entries on disk carry the subtype's serial name. The names are pinned to the class names they
+ * were first written under, so moving the package leaves stored entries readable.
+ */
 @Serializable
 sealed interface ConversationTarget {
     @Serializable
+    @SerialName("com.letta.mobile.data.swarm.ConversationTarget.Existing")
     data class Existing(val id: ConversationId) : ConversationTarget
 
     @Serializable
+    @SerialName("com.letta.mobile.data.swarm.ConversationTarget.New")
     data object New : ConversationTarget
 }
 

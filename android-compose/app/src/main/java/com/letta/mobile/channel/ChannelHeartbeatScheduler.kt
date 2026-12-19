@@ -36,11 +36,8 @@ class ChannelHeartbeatScheduler @Inject constructor(
             .build()
 
         val workManager = WorkManager.getInstance(context)
-        workManager.enqueueUniquePeriodicWork(
-            PERIODIC_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
-            periodicWork,
-        )
+        // UPDATE rewrites the worker class name WorkManager stored (letta-mobile-j7trt); KEEP never would.
+        workManager.enqueueUniquePeriodicWork(PERIODIC_WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, periodicWork)
         workManager.enqueueUniqueWork(
             IMMEDIATE_WORK_NAME,
             ExistingWorkPolicy.REPLACE,
