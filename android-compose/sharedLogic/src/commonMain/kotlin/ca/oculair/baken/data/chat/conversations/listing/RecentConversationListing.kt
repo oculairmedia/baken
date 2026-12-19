@@ -10,7 +10,7 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.ConversationRecency
-import ca.oculair.baken.data.model.HiddenListFilter
+import ca.oculair.baken.data.model.visibleConversationsInLists
 import ca.oculair.baken.data.model.visibleInLists
 import ca.oculair.baken.util.AgentConversationFleet
 import ca.oculair.baken.util.AgentConversationFleetPaging
@@ -277,12 +277,17 @@ internal class RecentConversationListing(
         }
     }
 
-    /** A row of an unloaded agent replaces its recents entry; archived or hidden rows leave the recents. */
+    /**
+     * A row of an unloaded agent replaces its recents entry using the shared visibility rule
+     * ([visibleConversationsInLists]), preserving hidden-owner and archive exclusions.
+     */
     private fun mergeRecent(row: Conversation, roster: List<Agent>) {
-        val hidden = isHiddenOwner(row.agentId, roster) || HiddenListFilter.isHidden(row)
-        val shown = if (row.archived == true || hidden) emptyList() else listOf(row)
-        recents = (shown + recents.filterNot { it.id == row.id })
-            .sortedWith(ConversationRecency.newestFirst).take(RECENTS_LIMIT)
+        val otherRecents = recents.filterNot { it.id == row.id }
+        val candidate = if (row.archived == true || isHiddenOwner(row.agentId, roster)) emptyList() else listOf(row)
+        recents = (candidate + otherRecents)
+            .visibleConversationsInLists()
+            .sortedWith(ConversationRecency.newestFirst)
+            .take(RECENTS_LIMIT)
     }
 
     private companion object {

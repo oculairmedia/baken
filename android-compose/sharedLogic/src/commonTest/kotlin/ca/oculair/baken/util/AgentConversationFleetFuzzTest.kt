@@ -3,6 +3,7 @@ package ca.oculair.baken.util
 import ca.oculair.baken.data.model.Agent
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.Conversation
+import ca.oculair.baken.data.model.ConversationClass
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.ConversationRecency
 import kotlinx.coroutines.test.runTest
@@ -33,7 +34,24 @@ class AgentConversationFleetFuzzTest {
         assertEquals(expectedCases, totalCases, "Every generated fleet scenario must run")
     }
 
+    @Test
+    fun seededRegressionFreshAgentHiddenFirstConversationMatchesOracle() = runTest {
+        val seed = 160150944677889L
+        val scenarioIndex = 11
+        runFleetScenario(FleetFuzzScenario(seed, scenarioIndex, scenarioRandom(seed, scenarioIndex)))
+    }
+
     companion object {
+        private val BACKGROUND_THREAD_TAGS = setOf("worker", "subagent", "quick-ask", "quick_ask")
+        private val BACKGROUND_THREAD_PREFIXES = listOf(
+            "type:",
+            "parent:",
+            "worker:",
+            "subagent:",
+            "quick-ask:",
+            "quick_ask:",
+        )
+
         internal suspend fun runFleetPaginationCampaign(seeds: List<Long>, scenariosPerSeed: Int): Int {
             val harness = AgentConversationFleetFuzzTest()
             var totalCases = 0
@@ -183,16 +201,36 @@ class AgentConversationFleetFuzzTest {
         }
     }
 
-    /** Every list-visible row stored for visible agents (hidden rows excluded). */
+    /**
+     * Every list-visible row stored for visible agents: if an agent has at least one non-hidden
+     * conversation, hidden rows stay out; otherwise at most one eligible hidden row (not archived,
+     * not autonomous, no worker/subagent/quick-ask tag) is expected, the first in listing order.
+     */
     private fun expectedVisibleIds(
         visibleAgents: List<Agent>,
         store: Map<AgentId, List<Conversation>>,
     ): Set<ConversationId> =
         visibleAgents.flatMap { agent ->
-            store[agent.id].orEmpty()
-                .filter { it.agentId == agent.id && it.hidden != true }
-                .map { it.id }
+            val own = store[agent.id].orEmpty().filter { it.agentId == agent.id }
+            val visible = own.filter { it.hidden != true }
+            if (visible.isNotEmpty()) {
+                visible.map { it.id }
+            } else {
+                listOfNotNull(own.firstOrNull(::isEligibleHiddenFirstConversation)?.id)
+            }
         }.toSet()
+
+    private fun isEligibleHiddenFirstConversation(conversation: Conversation): Boolean =
+        conversation.archived != true &&
+            conversation.agentId.value.isNotBlank() &&
+            conversation.effectiveClass != ConversationClass.AUTONOMOUS &&
+            conversation.tags.none { rawTag ->
+                val tag = rawTag.trim().lowercase()
+                tag == "lane:work" ||
+                    tag in BACKGROUND_THREAD_TAGS ||
+                    BACKGROUND_THREAD_PREFIXES.any(tag::startsWith) ||
+                    tag.substringAfter(':', missingDelimiterValue = "") in BACKGROUND_THREAD_TAGS
+            }
 
     /**
      * Worst-case loadMore steps: sum per agent of pages still unread after refresh eager pass.
