@@ -59,7 +59,7 @@ class MermaidNativeJniSymbolContractTest {
         val dynsym = sections.firstOrNull { it.type == SHT_DYNSYM }
             ?: error("ELF binary has no SHT_DYNSYM section")
         val dynstr = sections[dynsym.link]
-        return parseDefinedSymbols(buf, bytes, dynsym, dynstr, is64Bit)
+        return parseDefinedSymbols(buf, dynsym, dynstr, is64Bit)
     }
 
     private fun isElfMagic(bytes: ByteArray): Boolean =
@@ -96,11 +96,11 @@ class MermaidNativeJniSymbolContractTest {
 
     private fun parseDefinedSymbols(
         buf: ByteBuffer,
-        bytes: ByteArray,
         dynsym: ElfSection,
         dynstr: ElfSection,
         is64Bit: Boolean,
     ): Set<String> {
+        val bytes = buf.array()
         val entrySize = dynsym.entsize.takeIf { it > 0 } ?: if (is64Bit) ELF64_SYM_SIZE else ELF32_SYM_SIZE
         val shndxOffset = if (is64Bit) ELF64_ST_SHNDX else ELF32_ST_SHNDX
         val count = dynsym.size / entrySize
