@@ -39,6 +39,8 @@ internal object NearbyJoinAdminHandlers {
                 put(NearbyJoinAdminWire.NAME, claimed.request.displayName)
                 put(NearbyJoinAdminWire.CREATED_AT_SEC, claimed.request.createdAtSec)
                 put(NearbyJoinAdminWire.EXPIRES_AT_SEC, claimed.request.expiresAtSec)
+                // Relative, so the approver times the claim out without comparing clocks across devices.
+                put(NearbyJoinAdminWire.EXPIRES_IN_SEC, claimed.remainingMs / MS_PER_SEC)
                 put(NearbyJoinAdminWire.REQUESTED_ACCESS, claimed.request.requestedAccess.wire)
             }
         }
@@ -63,6 +65,8 @@ internal object NearbyJoinAdminHandlers {
         put(NearbyJoinAdminWire.REQUESTED_ACCESS, request.requestedAccess.wire)
         put(NearbyJoinAdminWire.CLAIMED, false)
     }
+
+    private const val MS_PER_SEC = 1_000L
 
     private fun JsonObject?.requireRequestId(): String =
         this?.get(NearbyJoinAdminWire.REQUEST_ID)?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }

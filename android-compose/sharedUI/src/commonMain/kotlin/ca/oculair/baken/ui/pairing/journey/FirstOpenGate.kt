@@ -22,8 +22,8 @@ import ca.oculair.baken.data.pairing.journey.FirstOpenFailure
 import ca.oculair.baken.data.pairing.journey.FirstOpenJourney
 import ca.oculair.baken.data.pairing.journey.FirstOpenPorts
 import ca.oculair.baken.data.pairing.journey.FirstOpenStep
-import ca.oculair.baken.data.pairing.journey.JoinRequestCard
-import ca.oculair.baken.data.pairing.journey.JoinRequestWatcher
+import ca.oculair.baken.data.pairing.journey.approve.JoinRequestCard
+import ca.oculair.baken.data.pairing.journey.approve.JoinRequestWatcher
 import ca.oculair.baken.ui.pairing.CameraAccess
 import ca.oculair.baken.ui.pairing.InstallAndPairBindings
 import ca.oculair.baken.ui.pairing.PairingScan
@@ -32,6 +32,7 @@ import ca.oculair.baken.ui.pairing.pairingScanActions
 import ca.oculair.baken.ui.pairing.rememberTickingNow
 import ca.oculair.baken.ui.theme.LettaDimens
 import kotlinx.coroutines.launch
+import kotlin.time.TimeSource
 
 /**
  * Pairing journey 1 in front of the app: a device that has never been set up ([FirstOpenPorts.firstOpen]) opens on
@@ -63,6 +64,7 @@ private fun FirstOpenFlow(ports: FirstOpenPorts, camera: ScanCamera, onDone: () 
     val step by journey.step.collectAsState()
     val link by journey.link.state.collectAsState()
     FirstOpenEffects(journey, step, camera.access, onDone)
+    LaunchedEffect(step == FirstOpenStep.ChooseModel) { if (step == FirstOpenStep.ChooseModel) ports.models?.refresh() }
     val scan = PairingScan(
         state = link,
         camera = if (step == FirstOpenStep.PasteLink) ScanCamera.Unavailable else camera,
@@ -73,6 +75,7 @@ private fun FirstOpenFlow(ports: FirstOpenPorts, camera: ScanCamera, onDone: () 
         nowMs = rememberTickingNow(ports.pairing::nowMs, active = link is PairingState.ConfirmHost),
         deviceName = ports.pairing.deviceName,
         canSetUpHere = ports.canSetUpHere,
+        models = ports.models?.models?.collectAsState()?.value.orEmpty(),
     )
     val actions = FirstOpenActions(
         send = journey::send,
@@ -80,6 +83,10 @@ private fun FirstOpenFlow(ports: FirstOpenPorts, camera: ScanCamera, onDone: () 
         onSetUpHere = { scope.launch { journey.setUpHere() } },
         onConnect = { address -> scope.launch { journey.connect(address) } },
         onOpenSettings = camera.onOpenSettings,
+        model = ModelActions(
+            onDownload = { ports.models?.download(it) },
+            onUse = { model -> scope.launch { journey.setUpWith(model) } },
+        ),
     )
     FirstOpenStepScreen(step, inputs, actions)
 }
@@ -90,10 +97,9 @@ private fun FirstOpenEffects(journey: FirstOpenJourney, step: FirstOpenStep, cam
     // Listening and comparing are one request: leaving Listening for the code must not cancel it.
     val joining = step == FirstOpenStep.Listening || step is FirstOpenStep.CheckCode
     LaunchedEffect(journey, joining) { if (joining) journey.listen() }
-    LaunchedEffect(journey) {
-        journey.takePendingLink()
-        journey.followLink()
-    }
+    LaunchedEffect(journey) { journey.followLink() }
+    // A link that opened the app, and any opened again while the journey shows: each taken once, at its trust prompt.
+    LaunchedEffect(journey) { journey.linkArrivals.collect { journey.takePendingLink() } }
     LaunchedEffect(step, camera) {
         val cameraOff = (step as? FirstOpenStep.Failed)?.failure == FirstOpenFailure.CAMERA_OFF
         when {
@@ -115,7 +121,7 @@ fun JoinRequestOverlay(bindings: InstallAndPairBindings?) {
     val rpc = bindings?.rpc ?: return
     val scope = rememberCoroutineScope()
     val watcher = remember(rpc) {
-        JoinRequestWatcher(rpc, nowSec = { bindings.nowMs() / MS_PER_SEC }, canPickAgents = bindings.nearby.pickAgents)
+        JoinRequestWatcher(rpc, elapsedSec = ::monotonicSec, canPickAgents = bindings.nearby.pickAgents)
     }
     // Only a host that takes nearby joins is asked; the host's capabilities arrive once it is connected.
     LaunchedEffect(watcher) { watcher.watch(bindings.nearbyJoins) }
@@ -138,4 +144,7 @@ fun JoinRequestOverlay(bindings: InstallAndPairBindings?) {
     }
 }
 
-private const val MS_PER_SEC = 1_000L
+private val started = TimeSource.Monotonic.markNow()
+
+/** This device's own seconds since start: only compared with itself (never with another device's clock). */
+private fun monotonicSec(): Long = started.elapsedNow().inWholeSeconds

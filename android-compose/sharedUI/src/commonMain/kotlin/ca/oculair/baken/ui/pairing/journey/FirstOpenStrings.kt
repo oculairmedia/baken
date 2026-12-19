@@ -3,7 +3,7 @@ package ca.oculair.baken.ui.pairing.journey
 import ca.oculair.baken.data.model.DisplayNames
 import ca.oculair.baken.data.pairing.journey.FirstOpenFailure
 import ca.oculair.baken.data.pairing.join.JoinAccess
-import ca.oculair.baken.data.pairing.journey.JoinAccessChoice
+import ca.oculair.baken.data.pairing.journey.approve.JoinAccessChoice
 import ca.oculair.baken.data.pairing.nearby.join.AdmittedGrant
 
 /**
@@ -59,6 +59,14 @@ object FirstOpenStrings {
     const val SERVER_ADDRESS = "Server address"
     const val SERVER_HINT = "iroh://… or ws://…"
     const val CONNECT = "Connect"
+
+    // Choose a model (setting up here on a device that runs its agents on a model it holds).
+    const val MODEL_TITLE = "Choose a model to finish"
+    const val MODEL_BODY = "Your agents run on this device, so it needs a model. Download one, then finish."
+    const val MODEL_NONE = "No models are available yet. Check this device's connection, or use your own server."
+    const val DOWNLOAD = "Download"
+    const val DOWNLOADING = "Downloading…"
+    const val USE_MODEL = "Finish with this model"
     const val BACK = "Back"
 
     // The device that already has access.
@@ -108,7 +116,7 @@ object FirstOpenStrings {
             "Try again",
             secondary = SCAN_INSTEAD,
         )
-        FirstOpenFailure.CODE_EXPIRED -> FailureCopy("This code expired", "Codes last 5 minutes.", "Show a new code")
+        FirstOpenFailure.CODE_EXPIRED -> FailureCopy("This code expired", "Codes only last a few minutes. Try again.", "Show a new code")
         FirstOpenFailure.CAMERA_OFF -> FailureCopy(
             "Camera access is off",
             "Turn it on in settings to scan, or paste the link instead.",
@@ -158,4 +166,6 @@ object FirstOpenTags {
     const val JOIN_NOT_ME = "join_request_not_me"
     const val JOIN_DONE = "join_request_done"
     const val JOIN_CHOOSE_AGAIN = "join_request_choose_again"
+    const val JOIN_AGENTS = "join_request_agents"
+    const val MODEL_ROW = "first_open_model_"
 }

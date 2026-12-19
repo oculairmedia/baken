@@ -27,7 +27,8 @@ internal class NearbyJoinCoordinator(
     private val scope: CoroutineScope,
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
-    data class Claimed(val request: NearbyJoinQueue.Request, val started: PendingJoins.Started)
+    /** A claimed request; [remainingMs] is how long the host still waits for the decision, by the host's own clock. */
+    data class Claimed(val request: NearbyJoinQueue.Request, val started: PendingJoins.Started, val remainingMs: Long = 0L)
 
     private sealed interface State {
         val admission: NearbyJoinQueue.Queued
@@ -114,7 +115,7 @@ internal class NearbyJoinCoordinator(
             withContext(NonCancellable) { pending.cancel(started.pendingId, claimant) }
             fail(NearbyJoinQueue.Result.EXPIRED)
         }
-        return Claimed(request, started)
+        return Claimed(request, started, (inbound.admission.deadlineMs - nowMs()).coerceAtLeast(0L))
     }
 
     /**

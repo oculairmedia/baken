@@ -25,6 +25,9 @@ object NearbyJoinAdminWire {
     const val NAME = "name"
     const val CREATED_AT_SEC = "createdAtSec"
     const val EXPIRES_AT_SEC = "expiresAtSec"
+
+    /** On a claim: seconds the host still waits for the decision, by its own clock (no cross-device comparison). */
+    const val EXPIRES_IN_SEC = "expiresInSec"
     const val REQUESTED_ACCESS = "requestedAccess"
     const val CLAIMED = "claimed"
     const val HOST_NODE_ID = "hostNodeId"

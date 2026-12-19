@@ -11,7 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import ca.oculair.baken.data.pairing.journey.FirstOpenEvent
 import ca.oculair.baken.data.pairing.journey.FirstOpenFailure
 import ca.oculair.baken.data.pairing.journey.FirstOpenStep
-import ca.oculair.baken.data.pairing.journey.JoinAccessChoice
+import ca.oculair.baken.data.pairing.journey.approve.JoinAccessChoice
+import ca.oculair.baken.data.pairing.journey.SetUpModel
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.pairing.PairingScan
 import ca.oculair.baken.ui.pairing.PairingScanContent
@@ -27,7 +28,12 @@ class FirstOpenActions(
     val onConnect: (address: String) -> Unit,
     /** "Open settings" when the camera is off. */
     val onOpenSettings: () -> Unit = {},
+    /** On Choose a model: download one, or finish setting up with one that is downloaded. */
+    val model: ModelActions = ModelActions(),
 )
+
+/** What the model step can do with one model. */
+class ModelActions(val onDownload: (SetUpModel) -> Unit = {}, val onUse: (SetUpModel) -> Unit = {})
 
 /** What the join card can do. */
 class JoinRequestActions(
@@ -50,6 +56,8 @@ class FirstOpenInputs(
     val deviceName: String,
     /** Whether "Set up Baken here" can make this device the first one; without it, only Advanced. */
     val canSetUpHere: Boolean = true,
+    /** The on-device models to choose from, where setting up here needs one; empty otherwise. */
+    val models: List<SetUpModel> = emptyList(),
 )
 
 /** The screen for [step]: every screen of journey 1, as the prototype draws it. */
@@ -66,6 +74,7 @@ fun FirstOpenStepScreen(step: FirstOpenStep, inputs: FirstOpenInputs, actions: F
             FirstOpenStep.PasteLink -> Fallback(Copy(FirstOpenStrings.PASTE_TITLE, FirstOpenStrings.PASTE_BODY), inputs, actions)
             FirstOpenStep.SetUpHere -> SetUpHere(inputs, actions)
             FirstOpenStep.Advanced -> Advanced(actions)
+            FirstOpenStep.ChooseModel -> ChooseModel(inputs.models, actions)
             is FirstOpenStep.Failed -> FailureScreen(step.failure, actions)
         }
     }
@@ -140,6 +149,42 @@ private fun Advanced(actions: FirstOpenActions) {
     })
     QuietAction(actions.back())
 }
+
+/** Setting up here needs a model on the device: each model, downloaded or not; finishing needs a downloaded one. */
+@Composable
+private fun ChooseModel(models: List<SetUpModel>, actions: FirstOpenActions) {
+    Heading(Copy(FirstOpenStrings.MODEL_TITLE, FirstOpenStrings.MODEL_BODY))
+    if (models.isEmpty()) Hint(FirstOpenStrings.MODEL_NONE)
+    models.forEach { model -> ModelRow(model, actions.model) }
+    QuietAction(actions.event(FirstOpenStrings.OWN_SERVER, FirstOpenTags.OWN_SERVER, FirstOpenEvent.OwnServer))
+    QuietAction(actions.back())
+}
+
+@Composable
+private fun ModelRow(model: SetUpModel, actions: ModelActions) {
+    val state = model.state
+    val tag = FirstOpenTags.MODEL_ROW + model.id
+    NamedCard(Copy(model.name, sizeLabel(model.sizeBytes)), Modifier.testTag(tag))
+    when (state) {
+        SetUpModel.State.Ready -> PrimaryAction(Action(FirstOpenStrings.USE_MODEL, "$tag-use") { actions.onUse(model) })
+        is SetUpModel.State.Downloading -> Hint(FirstOpenStrings.DOWNLOADING)
+        is SetUpModel.State.Failed -> {
+            Hint(state.message)
+            SecondaryAction(Action(FirstOpenStrings.DOWNLOAD, "$tag-download") { actions.onDownload(model) })
+        }
+        SetUpModel.State.NotDownloaded ->
+            SecondaryAction(Action(FirstOpenStrings.DOWNLOAD, "$tag-download") { actions.onDownload(model) })
+    }
+}
+
+private fun sizeLabel(bytes: Long): String {
+    val gb = bytes / BYTES_PER_GB
+    val tenths = bytes % BYTES_PER_GB * TENTHS / BYTES_PER_GB
+    return "$gb.$tenths GB"
+}
+
+private const val BYTES_PER_GB = 1_000_000_000L
+private const val TENTHS = 10
 
 /** Every failure: what happened in plain words, and one way forward (two doors where the prototype has two). */
 @Composable

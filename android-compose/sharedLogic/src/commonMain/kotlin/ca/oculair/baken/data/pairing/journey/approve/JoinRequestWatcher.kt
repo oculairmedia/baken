@@ -1,4 +1,4 @@
-package ca.oculair.baken.data.pairing.journey
+package ca.oculair.baken.data.pairing.journey.approve
 
 import ca.oculair.baken.data.pairing.join.ComparisonCode
 import ca.oculair.baken.data.pairing.join.JoinAccess
@@ -65,8 +65,11 @@ sealed interface JoinRequestCard {
 class JoinRequestWatcher(
     rpc: AdminRpcInvoker,
     private val interval: Duration = DEFAULT_INTERVAL,
-    /** Wall-clock epoch seconds: a card whose claim has expired on the host is taken down. */
-    private val nowSec: () -> Long = { 0L },
+    /**
+     * This device's own monotonic time in seconds, only ever compared with itself: a claim is timed out from the moment
+     * it was claimed for the [NearbyApprovalClaim.expiresInSec] the host still waited then.
+     */
+    private val elapsedSec: () -> Long = { 0L },
     /** Whether the connected Baken applies picked agents in the admission (it advertises it). */
     private val canPickAgents: () -> Boolean = { true },
 ) {
@@ -91,13 +94,16 @@ class JoinRequestWatcher(
 
     /**
      * Looks for requests every [interval] while [available] (connected to a Baken that takes nearby joins) until
-     * cancelled, or until your Baken says this device may not add others or has no joins.
+     * cancelled. A refusal ("may not add others", or a Baken without joins) stops the asking only for that connection:
+     * once [available] goes false and true again (disconnected, or switched to another host) it starts afresh.
      */
     suspend fun watch(available: () -> Boolean = { true }) {
+        var refused = false
         while (true) {
             val connected = available()
+            if (!connected) refused = false
             dropEnded(connected)
-            if (shouldLook(connected) && !lookOnce()) return
+            if (!refused && shouldLook(connected)) refused = !lookOnce()
             delay(interval)
         }
     }
@@ -111,10 +117,13 @@ class JoinRequestWatcher(
      */
     fun dropEnded(connected: Boolean = true) {
         if (!_card.value.open()) return
-        val expiry = (approval.state.value as? NearbyApprovalState.Comparing)?.claim?.expiresAtSec ?: 0L
-        val expired = expiry > 0L && nowSec() >= expiry
+        val deadline = claimDeadlineSec
+        val expired = deadline != null && elapsedSec() >= deadline
         if (expired || !connected) close()
     }
+
+    /** When, on this device's own clock, the host stops waiting for the shown claim; null when it did not say. */
+    private var claimDeadlineSec: Long? = null
 
     /** One look: false when this device may not add others, or your Baken takes no joins, and should stop asking. */
     suspend fun lookOnce(): Boolean {
@@ -123,7 +132,10 @@ class JoinRequestWatcher(
         val waiting = (approval.state.value as? NearbyApprovalState.Requests)?.requests?.firstOrNull()
         if (waiting != null) approval.claim(waiting.id)
         when (val state = approval.state.value) {
-            is NearbyApprovalState.Comparing -> _card.value = JoinRequestCard.Asking(state.claim.name, state.claim.comparisonCode)
+            is NearbyApprovalState.Comparing -> {
+                claimDeadlineSec = state.claim.expiresInSec.takeIf { it > 0L }?.let { elapsedSec() + it }
+                _card.value = JoinRequestCard.Asking(state.claim.name, state.claim.comparisonCode)
+            }
             is NearbyApprovalState.Error -> {
                 approval.dismiss()
                 if (lastFailure == ApproveFailure.NOT_ALLOWED || unsupported) return false

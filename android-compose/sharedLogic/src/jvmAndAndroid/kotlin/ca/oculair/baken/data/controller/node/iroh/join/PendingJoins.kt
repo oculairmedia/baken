@@ -331,13 +331,13 @@ internal object JoinScope {
     fun roleOf(pairing: IrohPairingService, capabilities: Set<String>): JoinAccess? =
         JoinAccess.entries.firstOrNull { pairing.roles()[it.wire]?.minus(IrohPeerCapabilities.ADMIN_FULL) == capabilities }
 
-    /** [peer] limited to the agents in [picked] it could already use; a request that leaves it none is refused. */
+    /**
+     * [peer] limited to the agents in [picked] it could already use, narrowed inside the pairing store's one locked
+     * update; a request that leaves it none is refused.
+     */
     fun narrow(pairing: IrohPairingService, peer: PairedPeer, picked: Set<String>?): PairedPeer {
         val scope = picked ?: return peer
-        val kept = peer.agentIds?.let(scope::intersect) ?: scope
-        if (kept.isEmpty()) refuse(JoinRefusalCode.NOT_ALLOWED)
-        if (kept == peer.agentIds) return peer
-        return pairing.setAgentScope(peer.nodeId, kept) ?: refuse(JoinRefusalCode.NOT_ALLOWED)
+        return pairing.narrowAgentScope(peer.nodeId, scope) ?: refuse(JoinRefusalCode.NOT_ALLOWED)
     }
 
     /** The agents the new device may use: the picked ones inside the approver's own scope, or that scope. */

@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
@@ -23,8 +26,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import ca.oculair.baken.data.pairing.journey.JoinAccessChoice
-import ca.oculair.baken.data.pairing.journey.JoinRequestCard
+import ca.oculair.baken.data.pairing.journey.approve.JoinAccessChoice
+import ca.oculair.baken.data.pairing.journey.approve.JoinRequestCard
 import ca.oculair.baken.ui.components.choice.LettaSegment
 import ca.oculair.baken.ui.components.choice.LettaSegmentedChoice
 import ca.oculair.baken.ui.components.choice.LettaSegmentedControl
@@ -32,6 +35,7 @@ import ca.oculair.baken.ui.components.foundation.LettaSpinner
 import ca.oculair.baken.ui.pairing.AgentChoice
 import ca.oculair.baken.ui.pairing.AgentScopePicker
 import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.tokens.LettaSurfaceSizes
 import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
 
 /**
@@ -88,7 +92,13 @@ private fun Asking(card: JoinRequestCard.Asking, agents: List<AgentChoice>, acti
     )
     if (choice == JoinAccessChoice.PICK_AGENTS) {
         Text(FirstOpenStrings.PICK_AGENTS_HINT, style = MaterialTheme.typography.bodySmall)
-        AgentScopePicker(agents, picked) { picked = it }
+        // Bounded and scrolling, so many chosen agents never push Not me and Approve out of the card.
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = LettaSurfaceSizes.agentPickerListMaxHeight)
+                .verticalScroll(rememberScrollState()).testTag(FirstOpenTags.JOIN_AGENTS),
+        ) {
+            AgentScopePicker(agents, picked) { picked = it }
+        }
     }
     val ready = choice != JoinAccessChoice.PICK_AGENTS || picked.isNotEmpty()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {

@@ -51,8 +51,8 @@ data class NearbyApprovalClaim(
     val comparisonCode: ComparisonCode,
     /** The host's nonce for this claim. Confirm and cancel echo it so a decision binds to this one approval. */
     val hostNonce: HostNonce,
-    /** When the host stops waiting for a decision (epoch seconds); 0 when the host did not say. */
-    val expiresAtSec: Long = 0L,
+    /** How long the host still waits for a decision, in seconds by its own clock when it was claimed; 0: not said. */
+    val expiresInSec: Long = 0L,
 )
 
 sealed interface NearbyApprovalState {
@@ -203,7 +203,7 @@ class NearbyApproval(private val rpc: suspend (method: String, params: JsonObjec
             access,
             ComparisonCode.of(host, request, hostNonce),
             hostNonce,
-            value.long(NearbyJoinAdminWire.EXPIRES_AT_SEC),
+            value.long(NearbyJoinAdminWire.EXPIRES_IN_SEC),
         )
     }.getOrNull()
 

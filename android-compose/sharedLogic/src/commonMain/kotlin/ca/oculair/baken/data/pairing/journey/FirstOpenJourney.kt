@@ -11,12 +11,14 @@ import ca.oculair.baken.data.pairing.nearby.NearbyHostDiscovery
 import ca.oculair.baken.data.pairing.nearby.NearbyHostDiscoveryState
 import ca.oculair.baken.data.pairing.nearby.join.NearbyRequester
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -36,14 +38,23 @@ interface FirstOpenPorts {
     /** Whether this device can run Baken itself and so become the first one. */
     val canSetUpHere: Boolean
 
-    /** Makes this device the first one of a new Baken (the owner's call for "Set up Baken here"). */
-    suspend fun setUpHere()
+    /**
+     * Makes this device the first one of a new Baken (the owner's call for "Set up Baken here"), running [model] on the
+     * device: a model from [models] that is already downloaded, or null where the platform needs none.
+     */
+    suspend fun setUpHere(model: SetUpModel? = null)
+
+    /** The on-device models setup can run, where this device runs its agents on a model it holds; null otherwise. */
+    val models: SetUpModels? get() = null
 
     /** "I run my own server": saves [address] as the server and switches to it. */
     suspend fun connect(address: String)
 
     /** A pairing link opened from outside the app before it was set up, taken once; null when there is none. */
     fun takePendingLink(): String? = null
+
+    /** Ticks when such a link arrives while the journey shows (a link opened again with the app already up). */
+    val linkArrivals: Flow<Int> get() = emptyFlow()
 }
 
 /**
@@ -55,6 +66,9 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
     private val machine = FirstOpenMachine(canListen = discovery != null, canScan = canScan)
     private val _step = MutableStateFlow<FirstOpenStep>(FirstOpenStep.Welcome)
     val step: StateFlow<FirstOpenStep> = _step.asStateFlow()
+
+    /** Ticks for each pairing link that opens the app (the first one already there): take it with [takePendingLink]. */
+    val linkArrivals: Flow<Int> = ports.linkArrivals.onStart { emit(0) }
 
     /** The scan-or-paste join, the same flow the scanner uses. */
     val link: PairingFlow = PairingComposition(ports.pairing).joinFlow()
@@ -70,11 +84,8 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
         if (before != after) left(before, after)
     }
 
-    /** What leaving [before] for [after] ends: the operation the old screen started. */
+    /** What leaving [before] for [after] ends: a link pairing the old screen started. */
     private fun left(before: FirstOpenStep, after: FirstOpenStep) {
-        // Back (or any move) cancels a setup the old screen started; its late result is never applied.
-        setUp?.cancel()
-        setUp = null
         when {
             // Arriving on a fallback: a link that already failed belongs to an earlier attempt, so start clean.
             !before.linking() && after.linking() && link.state.value is PairingState.Failed -> link.reset()
@@ -84,8 +95,6 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
         }
     }
 
-    /** The setup operation (Set up here / Connect) of the screen showing now; null when none runs. */
-    private var setUp: Job? = null
 
     private fun FirstOpenStep.linking() = this == FirstOpenStep.ScanCode || this == FirstOpenStep.PasteLink
 
@@ -117,20 +126,32 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
     }
 
 
-    /** "Set up Baken here" -> Continue: this device becomes the first one. */
-    suspend fun setUpHere() = finishSetUp { ports.setUpHere() }
+    /**
+     * "Set up Baken here" -> Continue. Where this device runs its agents on a model it holds, it first needs one, so
+     * Continue goes to choosing a model and setup finishes only with a downloaded one ([setUpWith]).
+     */
+    suspend fun setUpHere() {
+        if (ports.models != null) send(FirstOpenEvent.ChooseModel) else finishSetUp { ports.setUpHere() }
+    }
+
+    /** Finishes setting up here on [model]; a model not yet downloaded never completes setup. */
+    suspend fun setUpWith(model: SetUpModel) {
+        if (model.state !is SetUpModel.State.Ready) return
+        finishSetUp { ports.setUpHere(model) }
+    }
 
     /** Advanced -> Connect: this device uses the server at [address]. */
     suspend fun connect(address: String) = finishSetUp { ports.connect(address.trim()) }
 
     /**
-     * Runs one setup [step] and reports its outcome only to the screen that started it: a result that arrives after the
-     * person moved on (Back from Advanced to Set up here) changes nothing.
+     * Runs one setup [step]: saving the backend this device will use. A save that has started always finishes (a half
+     * stored config would leave the device behind Welcome with a backend chosen), and a stored one is done wherever the
+     * person has gone since. A failure reaches only the screen that started it; after Back it changes nothing.
      */
-    private suspend fun finishSetUp(step: suspend () -> Unit) = coroutineScope {
+    private suspend fun finishSetUp(step: suspend () -> Unit) {
         val started = _step.value
-        val operation = launch {
-            val done = try {
+        val done = withContext(NonCancellable) {
+            try {
                 step()
                 true
             } catch (cancelled: CancellationException) {
@@ -138,12 +159,14 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
             } catch (_: Exception) {
                 false
             }
-            val outcome = if (done) FirstOpenEvent.SetUpFinished else FirstOpenEvent.SetUpFailed
-            _step.update { current -> if (current == started) machine.next(current, outcome) else current }
         }
-        setUp = operation
-        operation.join()
-        if (setUp === operation) setUp = null
+        _step.update { current ->
+            when {
+                done -> FirstOpenStep.Done
+                current == started -> machine.next(current, FirstOpenEvent.SetUpFailed)
+                else -> current
+            }
+        }
     }
 
     /**

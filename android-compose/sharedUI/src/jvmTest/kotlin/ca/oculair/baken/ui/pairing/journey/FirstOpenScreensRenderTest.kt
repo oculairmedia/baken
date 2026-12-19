@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
@@ -36,15 +37,18 @@ import ca.oculair.baken.data.pairing.join.JoinRequest
 import ca.oculair.baken.data.pairing.journey.FirstOpenEvent
 import ca.oculair.baken.data.pairing.journey.FirstOpenFailure
 import ca.oculair.baken.data.pairing.journey.FirstOpenStep
-import ca.oculair.baken.data.pairing.journey.JoinAccessChoice
-import ca.oculair.baken.data.pairing.journey.JoinRequestCard
+import ca.oculair.baken.data.pairing.journey.approve.JoinAccessChoice
+import ca.oculair.baken.data.pairing.journey.approve.JoinRequestCard
+import ca.oculair.baken.data.pairing.journey.SetUpModel
 import ca.oculair.baken.ui.pairing.AgentChoice
 import ca.oculair.baken.ui.pairing.CameraAccess
 import ca.oculair.baken.ui.pairing.JoinStrings
 import ca.oculair.baken.ui.pairing.PairingScan
 import ca.oculair.baken.ui.pairing.PairingScanActions
+import ca.oculair.baken.ui.pairing.PairingTags
 import ca.oculair.baken.ui.pairing.ScanCamera
 import ca.oculair.baken.ui.theme.SharedMaterialTheme
+import ca.oculair.baken.ui.theme.tokens.LettaSurfaceSizes
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
@@ -79,6 +83,10 @@ class FirstOpenScreensRenderTest {
         scan = PairingScan(PairingState.Idle, ScanCamera(camera), PairingScanActions({}, {}, {}, {}, {}, {})),
         nowMs = 0L,
         deviceName = "Emmanuel's Pixel 9 Pro",
+        models = listOf(
+            SetUpModel("gemma", "Gemma 3n", 3_100_000_000L, SetUpModel.State.NotDownloaded),
+            SetUpModel("qwen", "Qwen 3 1.7B", 1_700_000_000L, SetUpModel.State.Ready),
+        ),
     )
 
     /** Each step the prototype draws, with the words that must be on it. */
@@ -108,6 +116,7 @@ class FirstOpenScreensRenderTest {
             listOf(FirstOpenStrings.SET_UP_TITLE, FirstOpenStrings.NAME_DEVICE, FirstOpenStrings.OWN_SERVER),
         ),
         Triple("advanced", FirstOpenStep.Advanced, listOf(FirstOpenStrings.ADVANCED_TITLE, FirstOpenStrings.SERVER_ADDRESS)),
+        Triple("choose-model", FirstOpenStep.ChooseModel, listOf(FirstOpenStrings.MODEL_TITLE, "Gemma 3n", FirstOpenStrings.USE_MODEL)),
     ) + FirstOpenFailure.entries.map { failure ->
         val copy = FirstOpenStrings.failure(failure)
         val words = listOfNotNull(copy.title, copy.body, copy.action, copy.secondary)
@@ -209,6 +218,46 @@ class FirstOpenScreensRenderTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun manyPickedAgentsWithLongNamesNeverPushTheButtonsOutAt360() = runDesktopComposeUiTest(width = 360, height = 640) {
+        val many = (1..24).map { AgentChoice("a$it", "A long agent name for the household, number $it") }
+        setContent {
+            SharedMaterialTheme(darkTheme = false) {
+                Box(Modifier.size(360.dp, 640.dp).testTag(FRAME)) {
+                    JoinRequestCardView(JoinRequestCard.Asking("Pixel 9 Pro", code), many, cardActions)
+                }
+            }
+        }
+        onNodeWithTag(FirstOpenTags.JOIN_ACCESS + JoinAccessChoice.PICK_AGENTS.name).performClick()
+        // Every agent chosen: 24 long chips above the list.
+        onNodeWithTag(PairingTags.INVITE_SELECT_ALL_AGENTS, useUnmergedTree = true).performScrollTo().performClick()
+        waitForIdle()
+        val out = File("build/first-open-renders").apply { mkdirs() }.resolve("card-many-agents-360.png")
+        ImageIO.write(onNodeWithTag(FRAME).captureToImage().toAwtImage(), "png", out)
+        val frame = bounds(FRAME)
+        val approve = bounds(FirstOpenTags.JOIN_APPROVE)
+        val notMe = bounds(FirstOpenTags.JOIN_NOT_ME)
+        assertTrue(approve.bottom <= frame.bottom + TOLERANCE && notMe.bottom <= frame.bottom + TOLERANCE, "buttons in view: $approve")
+        val agentsArea = bounds(FirstOpenTags.JOIN_AGENTS)
+        assertTrue(agentsArea.bottom - agentsArea.top <= LettaSurfaceSizes.agentPickerListMaxHeight + TOLERANCE, "agent area bounded")
+        onNodeWithTag(FirstOpenTags.JOIN_APPROVE).assertIsEnabled()
+    }
+
+    @Test
+    fun aFewPickedAgentsStillFitWithoutScrolling() = runDesktopComposeUiTest(width = 360, height = 640) {
+        setContent {
+            SharedMaterialTheme(darkTheme = false) {
+                Box(Modifier.size(360.dp, 640.dp).testTag(FRAME)) {
+                    JoinRequestCardView(JoinRequestCard.Asking("Pixel 9 Pro", code), agents, cardActions)
+                }
+            }
+        }
+        onNodeWithTag(FirstOpenTags.JOIN_ACCESS + JoinAccessChoice.PICK_AGENTS.name).performClick()
+        onNodeWithText("Meridian").performClick()
+        waitForIdle()
+        assertTrue(bounds(FirstOpenTags.JOIN_APPROVE).bottom <= bounds(FRAME).bottom + TOLERANCE)
     }
 
     @Test

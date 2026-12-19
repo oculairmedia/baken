@@ -36,6 +36,9 @@ sealed interface FirstOpenStep {
     /** This device becomes the first one of a new Baken. */
     data object SetUpHere : FirstOpenStep
 
+    /** Setting up here needs a model on the device: choose one (and download it) to finish. */
+    data object ChooseModel : FirstOpenStep
+
     /** "I run my own server": the server address, the only place it is asked for. */
     data object Advanced : FirstOpenStep
 
@@ -74,6 +77,9 @@ enum class FirstOpenFailure {
 sealed interface FirstOpenEvent {
     data object AlreadyUseBaken : FirstOpenEvent
     data object SetUpHere : FirstOpenEvent
+
+    /** Continue on "Set up Baken here" where a model is needed first. */
+    data object ChooseModel : FirstOpenEvent
     data object OwnServer : FirstOpenEvent
     data object ScanInstead : FirstOpenEvent
     data object PasteInstead : FirstOpenEvent
@@ -129,6 +135,7 @@ class FirstOpenMachine(private val canListen: Boolean = true, private val canSca
     private fun choice(step: FirstOpenStep, event: FirstOpenEvent): FirstOpenStep = when (event) {
         FirstOpenEvent.AlreadyUseBaken -> join()
         FirstOpenEvent.SetUpHere -> FirstOpenStep.SetUpHere
+        FirstOpenEvent.ChooseModel -> if (step == FirstOpenStep.SetUpHere) FirstOpenStep.ChooseModel else step
         FirstOpenEvent.OwnServer -> FirstOpenStep.Advanced
         FirstOpenEvent.ScanInstead -> FirstOpenStep.ScanCode
         FirstOpenEvent.PasteInstead -> FirstOpenStep.PasteLink
@@ -151,7 +158,7 @@ class FirstOpenMachine(private val canListen: Boolean = true, private val canSca
     }
 
     private fun back(step: FirstOpenStep): FirstOpenStep = when (step) {
-        FirstOpenStep.Advanced -> FirstOpenStep.SetUpHere
+        FirstOpenStep.Advanced, FirstOpenStep.ChooseModel -> FirstOpenStep.SetUpHere
         FirstOpenStep.ScanCode, FirstOpenStep.PasteLink -> join().takeIf { it != step } ?: FirstOpenStep.Welcome
         is FirstOpenStep.YoureIn, FirstOpenStep.Done -> step
         else -> FirstOpenStep.Welcome
@@ -198,7 +205,8 @@ class FirstOpenMachine(private val canListen: Boolean = true, private val canSca
 
     private fun FirstOpenStep.joining() = this == FirstOpenStep.Listening || this is FirstOpenStep.CheckCode
 
-    private fun FirstOpenStep.settingUp() = this == FirstOpenStep.SetUpHere || this == FirstOpenStep.Advanced
+    private fun FirstOpenStep.settingUp() =
+        this == FirstOpenStep.SetUpHere || this == FirstOpenStep.Advanced || this == FirstOpenStep.ChooseModel
 
     private fun FirstOpenStep.linking() = this == FirstOpenStep.ScanCode || this == FirstOpenStep.PasteLink
 }

@@ -4,6 +4,7 @@ import ca.oculair.baken.data.chat.runtime.BackendConfigPolicy
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.pairing.confirmed.ConfirmedHostSession
 import ca.oculair.baken.data.pairing.journey.FirstOpenPorts
+import ca.oculair.baken.data.pairing.journey.SetUpModel
 
 /**
  * What the desktop gives the first-open journey: a desktop that has never chosen a backend ([hasChosen] false) opens
@@ -21,7 +22,7 @@ internal class DesktopFirstOpenPorts(
 
     override val canSetUpHere: Boolean = true
 
-    override suspend fun setUpHere() = save(firstDevice)
+    override suspend fun setUpHere(model: SetUpModel?) = save(firstDevice)
 
     override suspend fun connect(address: String) {
         val url = address.trim()

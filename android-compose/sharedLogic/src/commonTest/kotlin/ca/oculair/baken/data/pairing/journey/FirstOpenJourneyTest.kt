@@ -58,7 +58,7 @@ class FirstOpenJourneyTest {
             override fun nowMs(): Long = 1_000L
         }
 
-        override suspend fun setUpHere() {
+        override suspend fun setUpHere(model: SetUpModel?) {
             try {
                 saveGate.await()
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -66,11 +66,27 @@ class FirstOpenJourneyTest {
                 throw cancelled
             }
             if (setUpFails) error("no runtime")
+            usedModel = model
         }
 
-        override suspend fun connect(address: String) = setUpHere()
+        override suspend fun connect(address: String) = setUpHere(null)
 
-        override fun takePendingLink(): String? = pending.also { pendingTaken = true }
+        var nextLink: String? = pending
+        var linkArrivalFlow: kotlinx.coroutines.flow.Flow<Int> = kotlinx.coroutines.flow.emptyFlow()
+        var usedModel: SetUpModel? = null
+        override var models: SetUpModels? = null
+
+        override val linkArrivals: kotlinx.coroutines.flow.Flow<Int> get() = linkArrivalFlow
+
+        override fun takePendingLink(): String? = nextLink.also { pendingTaken = true; nextLink = null }
+    }
+
+    private class FakeModels : SetUpModels {
+        val notYet = SetUpModel("m1", "Gemma", 2_000_000_000L, SetUpModel.State.NotDownloaded)
+        val ready = SetUpModel("m2", "Qwen", 1_500_000_000L, SetUpModel.State.Ready)
+        override val models = kotlinx.coroutines.flow.MutableStateFlow(listOf(notYet, ready))
+        override fun download(model: SetUpModel) = Unit
+        override fun cancel(model: SetUpModel) = Unit
     }
 
     private fun link(): String {
@@ -81,23 +97,22 @@ class FirstOpenJourneyTest {
     }
 
     @Test
-    fun aSetupResultReachesOnlyTheScreenThatStartedIt() = runTest {
-        for (fails in listOf(false, true)) {
-            val ports = Ports().apply { setUpFails = fails }
-            val journey = FirstOpenJourney(ports)
-            journey.send(FirstOpenEvent.SetUpHere)
-            journey.send(FirstOpenEvent.OwnServer)
-            val connecting = launch { journey.connect("ws://box:4500") }
-            testScheduler.runCurrent()
-            journey.send(FirstOpenEvent.Back)
-            ports.saveGate.complete(Unit)
-            connecting.join()
-            assertEquals(FirstOpenStep.SetUpHere, journey.step.value, "a stale ${if (fails) "failure" else "success"}")
-        }
+    fun aFailureReachesOnlyTheScreenThatStartedIt() = runTest {
+        val ports = Ports().apply { setUpFails = true }
+        val journey = FirstOpenJourney(ports)
+        journey.send(FirstOpenEvent.SetUpHere)
+        journey.send(FirstOpenEvent.OwnServer)
+        val connecting = launch { journey.connect("ws://box:4500") }
+        testScheduler.runCurrent()
+        // The failure lands after the person left Advanced: it changes nothing on Set up here.
+        journey.send(FirstOpenEvent.Back)
+        ports.saveGate.complete(Unit)
+        connecting.join()
+        assertEquals(FirstOpenStep.SetUpHere, journey.step.value)
     }
 
     @Test
-    fun backCancelsASetupStillRunning() = runTest {
+    fun aSetupThatAlreadyStoredItsConfigIsDoneEvenAfterBack() = runTest {
         val ports = Ports()
         val journey = FirstOpenJourney(ports)
         journey.send(FirstOpenEvent.SetUpHere)
@@ -105,10 +120,25 @@ class FirstOpenJourneyTest {
         val connecting = launch { journey.connect("ws://box:4500") }
         testScheduler.runCurrent()
         journey.send(FirstOpenEvent.Back)
-        testScheduler.runCurrent()
+        ports.saveGate.complete(Unit)
         connecting.join()
-        assertTrue(ports.setUpCancelled, "Back cancels the operation it leaves")
-        assertEquals(FirstOpenStep.SetUpHere, journey.step.value)
+        assertEquals(FirstOpenStep.Done, journey.step.value, "a stored backend is not left behind Welcome")
+    }
+
+    @Test
+    fun aSaveAlreadyRunningWhenBackComesFinishesAndIsNotCancelled() = runTest {
+        val ports = Ports()
+        val journey = FirstOpenJourney(ports)
+        journey.send(FirstOpenEvent.SetUpHere)
+        journey.send(FirstOpenEvent.OwnServer)
+        val connecting = launch { journey.connect("ws://box:4500") }
+        testScheduler.runCurrent()
+        journey.send(FirstOpenEvent.Back)
+        connecting.cancel()
+        ports.saveGate.complete(Unit)
+        connecting.join()
+        assertTrue(!ports.setUpCancelled, "a started save is never cut off half stored")
+        assertEquals(FirstOpenStep.Done, journey.step.value)
     }
 
     @Test
@@ -121,6 +151,43 @@ class FirstOpenJourneyTest {
         FirstOpenJourney(failing).apply { send(FirstOpenEvent.SetUpHere); send(FirstOpenEvent.OwnServer); connect("box") }.also {
             assertEquals(FirstOpenStep.Failed(FirstOpenFailure.CANT_REACH, retry = FirstOpenStep.Advanced), it.step.value)
         }
+    }
+
+    @Test
+    fun settingUpOnADeviceThatNeedsAModelFinishesOnlyWithADownloadedOne() = runTest {
+        val models = FakeModels()
+        val ports = Ports().apply { this.models = models; saveGate.complete(Unit) }
+        val journey = FirstOpenJourney(ports)
+        journey.send(FirstOpenEvent.SetUpHere)
+        journey.setUpHere()
+        assertEquals(FirstOpenStep.ChooseModel, journey.step.value, "Continue asks for a model first")
+
+        journey.setUpWith(models.notYet)
+        assertEquals(FirstOpenStep.ChooseModel, journey.step.value, "a model not downloaded never completes setup")
+        assertEquals(null, ports.usedModel)
+
+        journey.setUpWith(models.ready)
+        assertEquals(FirstOpenStep.Done, journey.step.value)
+        assertEquals(models.ready, ports.usedModel)
+    }
+
+    @Test
+    fun aLinkOpenedAgainWhileTheJourneyShowsIsTakenOnce() = runTest {
+        val arrivals = kotlinx.coroutines.flow.MutableStateFlow(0)
+        val ports = Ports(pending = null).apply { linkArrivalFlow = arrivals }
+        val journey = FirstOpenJourney(ports)
+        val taking = backgroundScope.launch { journey.linkArrivals.collect { journey.takePendingLink() } }
+        testScheduler.runCurrent()
+        assertEquals(FirstOpenStep.Welcome, journey.step.value)
+
+        ports.nextLink = link()
+        arrivals.value += 1
+        testScheduler.runCurrent()
+        taking.cancel()
+
+        assertEquals(FirstOpenStep.PasteLink, journey.step.value)
+        assertIs<PairingState.ConfirmHost>(journey.link.state.value)
+        assertEquals(null, ports.nextLink, "taken once")
     }
 
     @Test

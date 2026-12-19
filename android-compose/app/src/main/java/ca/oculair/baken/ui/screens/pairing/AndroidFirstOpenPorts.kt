@@ -2,8 +2,14 @@ package ca.oculair.baken.ui.screens.pairing
 
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.pairing.journey.FirstOpenPorts
+import ca.oculair.baken.data.pairing.journey.SetUpModel
+import ca.oculair.baken.data.pairing.journey.SetUpModels
 import ca.oculair.baken.data.repository.SettingsRepository
+import ca.oculair.baken.runtime.local.modelcatalog.EmbeddedModelDownloadState
+import ca.oculair.baken.runtime.local.modelcatalog.EmbeddedModelRepository
 import ca.oculair.meridian.BuildConfig
+import ca.oculair.baken.data.session.ProcessScope
+import kotlinx.coroutines.CoroutineScope
 import javax.inject.Inject
 
 /**
@@ -14,23 +20,43 @@ import javax.inject.Inject
 class AndroidFirstOpenPorts @Inject constructor(
     private val settings: SettingsRepository,
     override val pairing: AndroidPairingPorts,
+    catalog: EmbeddedModelRepository,
+    @ProcessScope scope: CoroutineScope,
 ) : FirstOpenPorts {
+    private val onDevice = AndroidSetUpModels(catalog, scope)
+
+    /** The phone runs its agents on a model it holds, so setting up here first needs one from the catalog. */
+    override val models: SetUpModels = onDevice
+
     override val firstOpen: Boolean = settings.activeConfig.value == null && settings.configs.value.isEmpty()
 
     override val canSetUpHere: Boolean = BuildConfig.EMBEDDED_LETTACODE_NATIVE_ENABLED && BuildConfig.EMBEDDED_LETTACODE_ASSETS_ENABLED
 
-    override suspend fun setUpHere() = settings.saveConfig(
-        LettaConfig(
-            id = FIRST_DEVICE_CONFIG_ID,
-            mode = LettaConfig.Mode.LOCAL,
-            serverUrl = LOCAL_RUNTIME_URL,
-            localModelHandle = LOCAL_MODEL_HANDLE,
-            localModelRuntime = LOCAL_MODEL_RUNTIME,
-        ),
-    )
+    /**
+     * The same local config Settings saves for a downloaded catalog model (ConfigViewModel.selectEmbeddedModel): its
+     * file, handle, accelerator and token limit, and no custom provider. Without a downloaded model nothing is saved.
+     */
+    override suspend fun setUpHere(model: SetUpModel?) {
+        val item = model?.let(onDevice::itemOf) ?: error("Choose a model to finish")
+        val path = (item.state as? EmbeddedModelDownloadState.Downloaded)?.localPath ?: error("The model is not downloaded")
+        settings.saveConfig(
+            LettaConfig(
+                id = FIRST_DEVICE_CONFIG_ID,
+                mode = LettaConfig.Mode.LOCAL,
+                serverUrl = LOCAL_RUNTIME_URL,
+                localModelPath = path,
+                localModelHandle = item.entry.modelId,
+                localModelRuntime = LOCAL_MODEL_RUNTIME,
+                localModelAccelerator = item.entry.primaryAccelerator,
+                localModelMaxTokens = item.entry.defaultConfig.maxTokens,
+            ),
+        )
+    }
 
     /** A baken://pair link that opened the app before it was set up (staged in memory by the launch intent). */
     override fun takePendingLink(): String? = PendingPairLink.take()
+
+    override val linkArrivals = PendingPairLink.arrivals
 
     override suspend fun connect(address: String) {
         val url = if (address.contains("://")) address else "https://$address"
@@ -43,7 +69,6 @@ class AndroidFirstOpenPorts @Inject constructor(
 
         // The on-device runtime's config, as Settings' local mode saves it (ConfigViewModel's defaults).
         const val LOCAL_RUNTIME_URL = "local-lettacode://device"
-        const val LOCAL_MODEL_HANDLE = "local/model"
         const val LOCAL_MODEL_RUNTIME = "litert-lm"
     }
 }

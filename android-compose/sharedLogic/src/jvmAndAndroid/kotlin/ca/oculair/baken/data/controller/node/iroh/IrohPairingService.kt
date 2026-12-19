@@ -248,6 +248,22 @@ class IrohPairingService(
         return updated
     }
 
+    /**
+     * Narrow a paired peer's agent scope to the agents in [picked] it already has, read and written in the store's one
+     * locked update, so a concurrent change can never be overwritten with a wider scope. Returns the peer as narrowed
+     * (unchanged when it already fits), or null when it is not paired or would be left with no agent.
+     */
+    fun narrowAgentScope(nodeId: String, picked: Set<String>): PairedPeer? {
+        var emptied = false
+        val updated = updatePeer({ it.nodeId == nodeId }) { peer ->
+            val kept = peer.agentIds?.let(picked::intersect) ?: picked
+            if (kept.isEmpty()) peer.also { emptied = true } else peer.copy(agentIds = kept)
+        }
+        if (updated == null || emptied) return null
+        Telemetry.event("IrohPairing", "peer.agents_narrowed", "nodeId" attr nodeId)
+        return updated
+    }
+
     /** Replace a paired peer's agent scope (null = every agent). */
     fun setAgentScope(nodeId: String, agentIds: Set<String>?): PairedPeer? {
         val updated = updatePeer({ it.nodeId == nodeId }) { it.copy(agentIds = agentIds) } ?: return null

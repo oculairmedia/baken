@@ -1,4 +1,4 @@
-package ca.oculair.baken.data.pairing.journey
+package ca.oculair.baken.data.pairing.journey.approve
 
 import ca.oculair.baken.data.pairing.join.JoinAdminWire
 import ca.oculair.baken.data.pairing.join.JoinFixtures
@@ -111,20 +111,32 @@ class JoinRequestWatcherTest {
 
     @Test
     fun aClaimThatEndedOnTheHostIsTakenDownSoLaterRequestsShow() = runTest {
-        var now = 0L
+        // This device's own clock starts far from the requester's: only the host's remaining 90 s matters.
+        var elapsed = 5_000_000L
         val host = Host()
-        val watcher = JoinRequestWatcher(host.rpc, nowSec = { now })
+        val watcher = JoinRequestWatcher(host.rpc, elapsedSec = { elapsed })
         watcher.lookOnce()
         assertIs<JoinRequestCard.Asking>(watcher.card.value)
-        now = JoinFixtures.request.createdAtSec + 30
+        elapsed += 30
         watcher.dropEnded()
         assertIs<JoinRequestCard.Asking>(watcher.card.value)
-        now = JoinFixtures.request.createdAtSec + 120
+        elapsed += 60
         watcher.dropEnded()
         assertEquals(JoinRequestCard.None, watcher.card.value)
         watcher.lookOnce()
         watcher.dropEnded(connected = false)
         assertEquals(JoinRequestCard.None, watcher.card.value)
+    }
+
+    @Test
+    fun aClockFarPastTheRequestersExpiryDoesNotDropAFreshClaim() = runTest {
+        // This device's clock already reads past the requester's absolute expiresAtSec; the host still waits 90 s.
+        val skewed = JoinFixtures.request.createdAtSec + 365L * 24 * 3600
+        val host = Host()
+        val watcher = JoinRequestWatcher(host.rpc, elapsedSec = { skewed })
+        watcher.lookOnce()
+        watcher.dropEnded()
+        assertIs<JoinRequestCard.Asking>(watcher.card.value)
     }
 
     @Test
@@ -142,11 +154,30 @@ class JoinRequestWatcherTest {
     @Test
     fun aDeviceThatMayNotAddOthersStopsAskingAndShowsNoCard() = runTest {
         val host = Host().apply { refuse = JoinRefusalCode.NOT_ALLOWED.message }
-        val watcher = JoinRequestWatcher(host.rpc)
+        val watcher = JoinRequestWatcher(host.rpc, interval = kotlin.time.Duration.parse("1s"))
         assertFalse(watcher.lookOnce())
-        watcher.watch()
+        val watching = backgroundScope.launch { watcher.watch() }
+        testScheduler.advanceTimeBy(10_500)
+        watching.cancel()
         assertEquals(JoinRequestCard.None, watcher.card.value)
-        assertEquals(2, host.calls.size)
+        assertEquals(2, host.calls.size, "one refused look by hand, one by watch, then no more asking")
+    }
+
+    @Test
+    fun switchingToAnotherHostStartsWatchingAgain() = runTest {
+        val host = Host().apply { refuse = JoinRefusalCode.NOT_ALLOWED.message }
+        var connected = true
+        val watcher = JoinRequestWatcher(host.rpc, interval = kotlin.time.Duration.parse("1s"))
+        val watching = backgroundScope.launch { watcher.watch { connected } }
+        testScheduler.advanceTimeBy(3_500)
+        // The next Baken lets this device add others.
+        connected = false
+        host.refuse = null
+        testScheduler.advanceTimeBy(1_000)
+        connected = true
+        testScheduler.advanceTimeBy(2_000)
+        watching.cancel()
+        assertIs<JoinRequestCard.Asking>(watcher.card.value)
     }
 
     @Test
@@ -209,6 +240,7 @@ class JoinRequestWatcherTest {
             put("name", "Pixel 9 Pro")
             put("createdAtSec", JoinFixtures.request.createdAtSec)
             put("expiresAtSec", JoinFixtures.request.createdAtSec + 90)
+            put("expiresInSec", 90)
             put("requestedAccess", "chat")
         }
     }

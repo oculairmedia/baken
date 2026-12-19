@@ -39,6 +39,10 @@ Requester and approver state machines for authenticated nearby pairing, includin
 
 The first open on a new device: the journey's state machine (Welcome, listening for your devices, comparing the code, the scan and paste fallbacks, setting up here, Advanced, and every failure with its one way forward), the journey over a platform's ports, and the watcher that shows a device with access, unprompted, that another one wants to join.
 
+# Package ca.oculair.baken.data.pairing.journey.approve
+
+The device that already has access in the first-open journey: the watcher that shows, unprompted, that another device wants to join (only on a Baken that takes nearby joins), and the access the approver chooses for it.
+
 # Package ca.oculair.baken.data.pairing.join.machine
 
 Browser and approving-device state machines for the explicit browser-join flow.

@@ -40,6 +40,7 @@ import ca.oculair.baken.ui.components.foundation.LettaIconStyle
 import ca.oculair.baken.ui.components.foundation.LettaSpinner
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.pairing.JoinStrings
+import ca.oculair.baken.ui.shell.scaffold.LettaPageScaffold
 import ca.oculair.baken.ui.shell.tokens.ShellDimens
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.shellBrandMark
@@ -52,16 +53,19 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
  */
 @Composable
 internal fun FirstOpenPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Box(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag(FirstOpenTags.SCREEN),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Column(
-            Modifier.widthIn(max = LettaDimens.Pane.modalWidth).fillMaxWidth().padding(LettaDimens.Space.xl),
-            verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.lg),
+    // The page scaffold owns the edge-to-edge insets (system bars, cutouts, the keyboard on Advanced).
+    LettaPageScaffold(modifier = modifier.testTag(FirstOpenTags.SCREEN)) { padding ->
+        Box(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            BrandRow()
-            content()
+            Column(
+                Modifier.widthIn(max = LettaDimens.Pane.modalWidth).fillMaxWidth().padding(LettaDimens.Space.xl),
+                verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.lg),
+            ) {
+                BrandRow()
+                content()
+            }
         }
     }
 }

@@ -12,16 +12,17 @@ import java.util.concurrent.atomic.AtomicReference
  */
 object PendingPairLink {
     private val pending = AtomicReference<String?>(null)
-
+    /** Bumped on every accepted link, so a screen already showing can take one that arrives later. */
+    val arrivals = kotlinx.coroutines.flow.MutableStateFlow(0)
     /** Accepts [raw] only when it is a pairing link or a browser's sign-in code; returns whether it was taken. */
     fun offer(raw: String?): Boolean {
         val value = raw?.trim()?.takeIf { PairLink.isPairLink(it) || JoinApproval.isJoinCode(it) } ?: return false
         pending.set(value)
+        arrivals.value += 1
         return true
     }
 
     /** The waiting link, left in place. */
     fun peek(): String? = pending.get()
-
     fun take(): String? = pending.getAndSet(null)
 }
