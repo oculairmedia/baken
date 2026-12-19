@@ -23,7 +23,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -89,7 +88,9 @@ class NearbyJoinAdminHandlersTest {
             },
         )
         assertTrue(confirmed.getValue("success").jsonPrimitive.boolean, confirmed.toString())
-        assertIs<JoinFrame.Admitted>(JoinFrame.decode(checkNotNull(requesterChannel.receive())))
+        // The requester asked for desktop and the approver chose nothing, so it gets the chat role its approver
+        // holds, scoped to the approver's one agent: exactly what the frame says.
+        assertEquals(JoinFrame.Admitted("chat", listOf("agent-1")), JoinFrame.decode(checkNotNull(requesterChannel.receive())))
     }
 
     @Test

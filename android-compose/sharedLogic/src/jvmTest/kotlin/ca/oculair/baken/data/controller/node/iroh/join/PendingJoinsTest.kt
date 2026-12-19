@@ -31,7 +31,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -227,7 +226,8 @@ class PendingJoinsTest {
             if (elapsed < lifetime) {
                 joins.confirm(id, admin.nodeId, JoinAccess.CHAT)
                 assertTrue(host.pairing.isPaired(JoinFixtures.browser.hex))
-                assertIs<JoinFrame.Admitted>(JoinFrame.decode(checkNotNull(browser.receive())))
+                // Admitted with exactly the role confirmed (chat) and no agent limit (the admin approver has none).
+                assertEquals(JoinFrame.Admitted("chat"), JoinFrame.decode(checkNotNull(browser.receive())))
             } else {
                 val confirm = refusal { joins.confirm(id, admin.nodeId, JoinAccess.CHAT) }
                 val first = async(start = CoroutineStart.UNDISPATCHED) { confirm() }
