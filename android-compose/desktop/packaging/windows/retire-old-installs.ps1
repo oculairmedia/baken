@@ -16,57 +16,96 @@ param(
 )
 $ErrorActionPreference = 'SilentlyContinue'
 
-function Rooted([string]$path) {
+function ConvertTo-RootedDir([string]$path) {
     if (-not $path) { return $null }
     return $path.Trim().Trim('"').TrimEnd('\') + '\'
 }
 
-$programs = Join-Path $env:LOCALAPPDATA 'Programs'
-$keep = @((Rooted (Join-Path $programs 'letta-code')), (Rooted (Join-Path $programs 'baken')))
-if ($NewDir) { $keep += Rooted $NewDir }
+function Split-PathList([string]$list) {
+    return @($list -split ';' | Where-Object { $_.Trim() })
+}
 
-$roots = @()
-foreach ($dir in ($OldDirs -split ';')) { if ($dir.Trim()) { $roots += Rooted $dir } }
-foreach ($name in @('letta-desktop', 'meridian-desktop')) { $roots += Rooted (Join-Path $programs $name) }
-Get-ChildItem -LiteralPath $programs -Directory -Filter 'Baken-native-*' | ForEach-Object { $roots += Rooted $_.FullName }
-$roots = @($roots | Where-Object { $root = $_; -not ($keep | Where-Object { $root -ieq $_ }) } | Select-Object -Unique)
+function Get-ProgramsDir {
+    return Join-Path $env:LOCALAPPDATA 'Programs'
+}
 
-function Test-OldInstallPath([string]$path) {
+# The directories that are never touched: Letta Code, the new Baken install and -NewDir.
+function Get-KeptDirs([string]$newDir) {
+    $programs = Get-ProgramsDir
+    $keep = @((ConvertTo-RootedDir (Join-Path $programs 'letta-code')), (ConvertTo-RootedDir (Join-Path $programs 'baken')))
+    if ($newDir) { $keep += ConvertTo-RootedDir $newDir }
+    return $keep
+}
+
+function Test-StartsWithAny([string]$path, [string[]]$prefixes) {
+    $match = $prefixes | Where-Object { $path.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }
+    return [bool]$match
+}
+
+# The old install directories: -OldDirs plus the known names under Programs, minus the kept ones.
+function Get-OldInstallDirs([string]$oldDirs, [string[]]$keep) {
+    $programs = Get-ProgramsDir
+    $native = Get-ChildItem -LiteralPath $programs -Directory -Filter 'Baken-native-*' | ForEach-Object { $_.FullName }
+    $candidates = @(Split-PathList $oldDirs) + @('letta-desktop', 'meridian-desktop' | ForEach-Object { Join-Path $programs $_ }) + @($native)
+    $roots = $candidates | ForEach-Object { ConvertTo-RootedDir $_ } | Where-Object { $_ -and -not ($keep -icontains $_) }
+    return @($roots | Select-Object -Unique)
+}
+
+# True for a path inside an old install directory; the kept directories win.
+function Test-OldInstallPath([string]$path, [string[]]$keep, [string[]]$roots) {
     if (-not $path) { return $false }
-    foreach ($k in $keep) { if ($path.StartsWith($k, [StringComparison]::OrdinalIgnoreCase)) { return $false } }
-    foreach ($r in $roots) { if ($path.StartsWith($r, [StringComparison]::OrdinalIgnoreCase)) { return $true } }
-    return $false
+    if (Test-StartsWithAny $path $keep) { return $false }
+    return Test-StartsWithAny $path $roots
 }
 
-function Get-OldProcesses {
-    @(Get-CimInstance -ClassName Win32_Process | Where-Object { Test-OldInstallPath $_.ExecutablePath })
+function Get-OldInstallProcesses([string[]]$keep, [string[]]$roots) {
+    return @(Get-CimInstance -ClassName Win32_Process | Where-Object { Test-OldInstallPath $_.ExecutablePath $keep $roots })
 }
 
-switch ($Action) {
-    'Stop' {
-        foreach ($process in (Get-OldProcesses)) {
-            Write-Output "stopping $($process.ProcessId) $($process.ExecutablePath)"
-            Stop-Process -Id $process.ProcessId -Force
-        }
-        $deadline = (Get-Date).AddSeconds(15)
-        while ((Get-OldProcesses).Count -gt 0 -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+function Stop-OldInstallProcesses([string[]]$keep, [string[]]$roots) {
+    foreach ($process in (Get-OldInstallProcesses $keep $roots)) {
+        Write-Output "stopping $($process.ProcessId) $($process.ExecutablePath)"
+        Stop-Process -Id $process.ProcessId -Force
     }
-    'Shortcuts' {
-        $shell = New-Object -ComObject WScript.Shell
-        foreach ($place in ($Places -split ';')) {
-            if (-not $place.Trim() -or -not (Test-Path -LiteralPath $place)) { continue }
-            Get-ChildItem -LiteralPath $place -Recurse -File -Filter '*.lnk' | ForEach-Object {
-                $target = $shell.CreateShortcut($_.FullName).TargetPath
-                if (Test-OldInstallPath $target) {
-                    Write-Output "removing $($_.FullName) -> $target"
-                    Remove-Item -LiteralPath $_.FullName -Force
-                    $parent = $_.Directory
-                    if ($parent.FullName -ne (Rooted $place).TrimEnd('\') -and -not (Get-ChildItem -LiteralPath $parent.FullName -Force)) {
-                        Remove-Item -LiteralPath $parent.FullName -Force
-                    }
-                }
-            }
-        }
+    $deadline = (Get-Date).AddSeconds(15)
+    while ((Get-OldInstallProcesses $keep $roots).Count -gt 0 -and (Get-Date) -lt $deadline) {
+        Start-Sleep -Milliseconds 250
     }
 }
+
+function Remove-EmptyShortcutDir([System.IO.DirectoryInfo]$dir, [string]$place) {
+    if ($dir.FullName -eq (ConvertTo-RootedDir $place).TrimEnd('\')) { return }
+    if (Get-ChildItem -LiteralPath $dir.FullName -Force) { return }
+    Remove-Item -LiteralPath $dir.FullName -Force
+}
+
+function Remove-StaleShortcutsIn([string]$place, $shell, [string[]]$keep, [string[]]$roots) {
+    if (-not (Test-Path -LiteralPath $place)) { return }
+    $links = Get-ChildItem -LiteralPath $place -Recurse -File -Filter '*.lnk'
+    foreach ($link in $links) {
+        $target = $shell.CreateShortcut($link.FullName).TargetPath
+        if (-not (Test-OldInstallPath $target $keep $roots)) { continue }
+        Write-Output "removing $($link.FullName) -> $target"
+        Remove-Item -LiteralPath $link.FullName -Force
+        Remove-EmptyShortcutDir $link.Directory $place
+    }
+}
+
+function Remove-StaleShortcuts([string]$places, [string[]]$keep, [string[]]$roots) {
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($place in (Split-PathList $places)) {
+        Remove-StaleShortcutsIn $place $shell $keep $roots
+    }
+}
+
+function Main {
+    $keep = Get-KeptDirs $NewDir
+    $roots = Get-OldInstallDirs $OldDirs $keep
+    switch ($Action) {
+        'Stop' { Stop-OldInstallProcesses $keep $roots }
+        'Shortcuts' { Remove-StaleShortcuts $Places $keep $roots }
+    }
+}
+
+Main
 exit 0
