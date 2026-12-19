@@ -113,6 +113,14 @@ class DesktopPackagingContractTests(LinuxPackageFixtures, unittest.TestCase):
         for gone in ['windows-installer:', 'linux-desktop:']:
             self.assertNotIn(gone, desktop)
 
+    def test_native_installers_upload_after_smoke_and_before_perf_gate(self):
+        workflow = (REPO / '.github/workflows/desktop-graalvm.yml').read_text()
+        smoke = workflow.index('name: Smoke the native binary (window up, Iroh ready)')
+        upload = workflow.index('name: Upload the native installers')
+        gate = workflow.index('name: Gate the measurements against the perf ratchet')
+        self.assertLess(smoke, upload)
+        self.assertLess(upload, gate)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

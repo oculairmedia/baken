@@ -421,26 +421,10 @@ jobs:
             python3 ../scripts/desktop/native-perf.py '${{ steps.native.outputs.exe }}' \
             "$RUNNER_TEMP/native-perf" --core-identity-ab --runs "$CORE_IDENTITY_RUNS"
 
-      - name: Gate the measurements against the perf ratchet
-        run: |
-          python "$GITHUB_WORKSPACE/android-compose/perf/test_check_desktop_native_perf.py"
-          python perf/check_desktop_native_perf.py "$RUNNER_TEMP/native-perf/perf.json"
-
-      - name: Upload the native perf evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: desktop-native-perf-${{ matrix.key }}-${{ github.run_number }}
-          path: |
-            ${{ runner.temp }}/native-perf/perf.json
-            ${{ runner.temp }}/native-perf/run-*/perf-report.txt
-            ${{ runner.temp }}/native-perf/run-*/stdout.log
-            ${{ runner.temp }}/native-perf/core-identity-ab.json
-            ${{ runner.temp }}/native-perf/core-*/stdout.log
-          if-no-files-found: warn
-
       # The installers keep electron-builder's names (baken-<version>-<os>-<arch>.<ext>): the updater
-      # picks one by extension and arch from latest.yml, and the JVM fallback is renamed instead.
+      # picks one by extension and arch from latest.yml. Upload them after smoke succeeds and before
+      # the perf ratchet gate so a noisy Windows perf overrun still fails the job loudly without
+      # withholding the smoke-verified installer artifact (nxjen / tu3e6).
       - name: Collect the native installers
         shell: pwsh
         run: |
@@ -470,6 +454,24 @@ jobs:
           name: desktop-native-${{ matrix.key }}
           path: ${{ runner.temp }}/native-release/*
           if-no-files-found: error
+
+      - name: Gate the measurements against the perf ratchet
+        run: |
+          python "$GITHUB_WORKSPACE/android-compose/perf/test_check_desktop_native_perf.py"
+          python perf/check_desktop_native_perf.py "$RUNNER_TEMP/native-perf/perf.json"
+
+      - name: Upload the native perf evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-native-perf-${{ matrix.key }}-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/native-perf/perf.json
+            ${{ runner.temp }}/native-perf/run-*/perf-report.txt
+            ${{ runner.temp }}/native-perf/run-*/stdout.log
+            ${{ runner.temp }}/native-perf/core-identity-ab.json
+            ${{ runner.temp }}/native-perf/core-*/stdout.log
+          if-no-files-found: warn
 
   matched-route-walk:
     name: Route-walk ${{ matrix.mode }}
