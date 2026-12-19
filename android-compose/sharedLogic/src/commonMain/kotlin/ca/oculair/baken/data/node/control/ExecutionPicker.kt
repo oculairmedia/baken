@@ -57,6 +57,23 @@ class ExecutionPicker(
     fun retryPlacement() = actions.refresh(agent)
 
     /**
+     * Clears any sticky refusal for [node] and starts a move to it (used after resolving a `missing_profiles` refusal
+     * by assigning a profile to the agent).
+     */
+    fun retryMove(node: CoreNodeId) {
+        failure.value = null
+        refusals.update { it.without(node) }
+        val scopeAtChoice = latest.value?.moveTargets?.scope(node)
+        scope.launch {
+            val outcome = actions.moveNow(agent, node)
+            outcome.exceptionOrNull()?.let { cause ->
+                if (cause is CancellationException) throw cause
+                failed(node, ExecutionAction.MOVE_NOW, cause, scopeAtChoice)
+            }
+        }
+    }
+
+    /**
      * Runs [action] on [node] when the current state offers it. A click on an action the state no longer offers does
      * nothing: the host would refuse it, and no request is sent.
      */

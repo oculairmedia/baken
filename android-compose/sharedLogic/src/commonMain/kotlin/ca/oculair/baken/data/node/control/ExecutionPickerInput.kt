@@ -92,6 +92,7 @@ private class Evaluation(
             refused(member),
         )
         val run = listOfNotNull(unavailable, inFlight(), alreadyHere(holds), turnRoutingMissing())
+        val refusalCode = refusalCode(member)
         return ExecutionTarget(
             node = member.id,
             name = member.name ?: "Device ${member.id.hex.take(SHORT_ID)}",
@@ -102,8 +103,16 @@ private class Evaluation(
                 ExecutionActionState(ExecutionAction.RUN_NEXT_TURN, run.firstOrNull()),
                 ExecutionActionState(ExecutionAction.MOVE_NOW, move.firstOrNull()),
             ),
-            refusal = input.moveTargets?.refusalOf(member.id)?.reason?.let(::refusalText),
+            refusal = refusalCode?.let(::refusalText),
+            refusalCode = refusalCode,
         )
+    }
+
+    private fun refusalCode(member: ConstellationMember): String? {
+        val targets = input.moveTargets ?: return null
+        targets.refusalOf(member.id)?.reason?.let { return it }
+        val scope = targets.scope(member.id) ?: return null
+        return refusals.codeFor(member.id, scope)
     }
 
     private fun unavailable(member: ConstellationMember, self: Boolean): ExecutionBlock? = when (member.state) {
