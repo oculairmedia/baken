@@ -103,43 +103,75 @@ internal class PandocDollarMathParser : SequentialParser {
  * blank lines unrecognised), and a blank line opened before a table that directly follows a line of
  * prose. GFM lets a table interrupt a paragraph, but the parser the renderer uses does not, so
  * `Here's the math:` followed by the table on the next line rendered as one paragraph of pipes.
- * Lines inside a code fence are left alone.
+ * Lines inside a code fence, and headers indented as code, are left alone.
  */
 fun prepareChatMarkdown(text: String): String {
     val unix = if ('\r' in text) text.replace("\r\n", "\n").replace('\r', '\n') else text
     if ('|' !in unix || '\n' !in unix) return unix
     val lines = unix.split('\n')
     val out = StringBuilder(unix.length + TABLE_SEPARATION_SLACK)
-    var fence: Char? = null
-    lines.forEachIndexed { index, line ->
-        if (index > 0) out.append('\n')
-        if (fence == null && index > 0 && opensTableAfterProse(lines, index)) out.append('\n')
-        fence = fenceAfter(line, fence)
-        out.append(line)
+    var scan = PrepareScan(fence = fenceAfter(lines.first(), null), inTable = headsTable(lines, 0))
+    out.append(lines.first())
+    for (index in 1 until lines.size) {
+        val heads = scan.fence == null && headsTable(lines, index)
+        out.append('\n')
+        if (heads && scan.followsProse(lines[index - 1])) out.append('\n')
+        scan = PrepareScan(
+            fence = fenceAfter(lines[index], scan.fence),
+            inTable = heads || (scan.inTable && '|' in lines[index]),
+        )
+        out.append(lines[index])
     }
     return out.toString()
 }
 
-/** True when line [index] heads a table (a separator row follows) and the line before it is prose. */
-private fun opensTableAfterProse(lines: List<String>, index: Int): Boolean {
-    val previous = lines[index - 1]
-    if (previous.isBlank() || '|' in previous) return false
+/**
+ * Where [prepareChatMarkdown] is after a line: the open code fence (null when none), and whether
+ * that line was in a table.
+ */
+private data class PrepareScan(val fence: String?, val inTable: Boolean) {
+    /** True when [previous], the line just scanned, is prose: not blank, and not a table's. */
+    fun followsProse(previous: String): Boolean = !inTable && previous.isNotBlank()
+}
+
+/** True when line [index] heads a table: a pipe row, not indented as code, over a separator row. */
+private fun headsTable(lines: List<String>, index: Int): Boolean {
     val line = lines[index]
     val next = lines.getOrNull(index + 1) ?: return false
+    if (line.leadingSpaces() >= CODE_INDENT) return false
     return '|' in line && lineLooksLikeTableSeparator(next, 0, next.length)
 }
 
-/** The fence character open after [line], given the one open before it ([open]; null when none). */
-private fun fenceAfter(line: String, open: Char?): Char? {
-    val trimmed = line.trimStart()
-    val marker = trimmed.firstOrNull()?.takeIf { it == '`' || it == '~' } ?: return open
-    if (!trimmed.startsWith(marker.toString().repeat(FENCE_MIN))) return open
-    return when (open) {
-        null -> marker
-        marker -> null
+/**
+ * The code fence open after [line], given the one open before it ([open], null when none): an
+ * opening run of three or more backticks or tildes, indented less than code. Only a run of the same
+ * character, at least as long, with nothing after it, closes it.
+ */
+private fun fenceAfter(line: String, open: String?): String? {
+    val run = fenceRun(line) ?: return open
+    return when {
+        open == null -> run
+        closesFence(line, run, open) -> null
         else -> open
     }
 }
 
+/** The run of three or more backticks or tildes that starts [line], indented less than code; else null. */
+private fun fenceRun(line: String): String? {
+    if (line.leadingSpaces() >= CODE_INDENT) return null
+    val trimmed = line.trimStart()
+    val marker = trimmed.firstOrNull()?.takeIf { it == '`' || it == '~' } ?: return null
+    return trimmed.takeWhile { it == marker }.takeIf { it.length >= FENCE_MIN }
+}
+
+/** True when [run], starting [line], closes the [open] fence: same character, at least as long, nothing after. */
+private fun closesFence(line: String, run: String, open: String): Boolean {
+    if (run.first() != open.first() || run.length < open.length) return false
+    return line.trimStart().drop(run.length).isBlank()
+}
+
+private fun String.leadingSpaces(): Int = takeWhile { it == ' ' }.length
+
 private const val FENCE_MIN = 3
+private const val CODE_INDENT = 4
 private const val TABLE_SEPARATION_SLACK = 8

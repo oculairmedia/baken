@@ -86,6 +86,28 @@ class ChatMarkdownTablesAndCurrencyTest {
     }
 
     @Test
+    fun `prepare separates a table from prose that itself has a pipe`() {
+        val underPipedProse = "Choose A | B:\n| a | b |\n|---|---|\n| 1 | 2 |"
+        assertEquals("Choose A | B:\n\n| a | b |\n|---|---|\n| 1 | 2 |", prepareChatMarkdown(underPipedProse))
+        val table = "| a | b |\n|---|---|\n| 1 | 2 |\n| x | y |\n|---|---|"
+        assertEquals(table, prepareChatMarkdown(table), "a separator-shaped row inside a table opens nothing")
+    }
+
+    @Test
+    fun `prepare leaves a header indented as code alone`() {
+        val code = "Example:\n    | a | b |\n    |---|---|"
+        assertEquals(code, prepareChatMarkdown(code))
+    }
+
+    @Test
+    fun `prepare closes a code fence only on a matching run at least as long`() {
+        val code = "````\n```\nnote\n| a | b |\n|---|---|\n````\nafter\n| c |\n|---|"
+        assertEquals("````\n```\nnote\n| a | b |\n|---|---|\n````\nafter\n\n| c |\n|---|", prepareChatMarkdown(code))
+        val info = "```\n``` kotlin\nnote\n| a |\n|---|\n```"
+        assertEquals(info, prepareChatMarkdown(info), "a fence line with an info string does not close")
+    }
+
+    @Test
     fun `prices on one line stay text and keep the bold between them`() {
         assertCurrencyStaysText("It costs \$1,560 vs \$2,040.")
         assertCurrencyStaysText("That's \$16/TB and **72 TB for about \$2,040** total.")

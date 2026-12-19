@@ -552,10 +552,7 @@ private fun MarkdownTextRaw(
     val type = MaterialTheme.typography
     val currentDensity = LocalDensity.current
     val scaledDensity = remember(currentDensity, fontScale) {
-        Density(
-            density = currentDensity.density,
-            fontScale = currentDensity.fontScale * fontScale,
-        )
+        Density(density = currentDensity.density, fontScale = currentDensity.fontScale * fontScale)
     }
 
     CompositionLocalProvider(LocalDensity provides scaledDensity) {
