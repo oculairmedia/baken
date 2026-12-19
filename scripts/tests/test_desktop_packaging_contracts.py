@@ -76,7 +76,7 @@ class DesktopPackagingContractTests(LinuxPackageFixtures, unittest.TestCase):
         for asset in ['release-assets/*.yml', 'release-assets/*.tar']:
             self.assertIn(asset, release)
         # No JVM desktop packages are built or published (2026-12-19): every desktop deliverable is native.
-        for gone in ['desktop-installers:', 'linux-desktop:', '-jvm', 'release-assets/exe/*.exe', 'release-assets/msi/*.msi']:
+        for gone in ['desktop-installers:', 'linux-desktop:', '-jvm.AppImage', '-jvm.exe', '-jvm.msi', "+ '-jvm' +", 'release-assets/exe/*.exe', 'release-assets/msi/*.msi']:
             self.assertNotIn(gone, release)
         self.assertIn('needs: [android-apk, desktop-native, server-wrapper]', release)
         # The native installers are the release build and the only update targets.

@@ -379,6 +379,20 @@ jobs:
           UPDATE_YML_PATH: ${{ steps.generate-update-metadata.outputs.update-yml-path }}
         run: cp -- "$UPDATE_YML_PATH/$CHANNEL.yml" "$UPDATE_YML_PATH/$CHANNEL-linux.yml" release-assets/
 
+      - name: Remove stale JVM assets from an earlier publication of this tag
+        # Releases before 2026-12-19 also attached -jvm desktop packages; a rerun of such a tag must not keep them.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.android-apk.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -- '-jvm' | while read -r asset; do
+              gh release delete-asset "$TAG" "$asset" --repo "$GITHUB_REPOSITORY" --yes
+            done || true
+          fi
+
       - name: Create release with auto-generated notes
         uses: softprops/action-gh-release@v2
         with:

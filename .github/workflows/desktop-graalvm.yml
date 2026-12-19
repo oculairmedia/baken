@@ -170,6 +170,7 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/scripts/ci/apt-install-retry.sh" fakeroot
 
       - name: Restore the rive-runtime build (Windows)
+        id: rive-sdk
         if: runner.os == 'Windows' && !inputs.cold_rive
         uses: actions/cache/restore@v4
         with:
@@ -177,6 +178,7 @@ jobs:
           key: ${{ runner.os }}-rive-runtime-sdk-${{ hashFiles('android-compose/avatar/renderer-rive/native/desktop/rive-runtime.version', 'android-compose/avatar/renderer-rive/native/desktop/tools/**', 'android-compose/avatar/renderer-rive/native/desktop/build-bridge.sh') }}
 
       - name: Restore the rive-runtime build (Linux)
+        id: rive-linux
         if: runner.os == 'Linux'
         uses: actions/cache/restore@v4
         with:
@@ -194,6 +196,21 @@ jobs:
             echo "LETTA_RIVE_BRIDGE=$RUNNER_TEMP/rive-out/librive_desktop_bridge.so" >> "$GITHUB_ENV"
           fi
 
+      # This job is the only writer of the Rive caches now (the JVM desktop jobs that saved them are gone).
+      - name: Save the rive-runtime build (Windows, main pushes only)
+        if: success() && runner.os == 'Windows' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rive-sdk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: D:\rb\work\sdk
+          key: ${{ steps.rive-sdk.outputs.cache-primary-key }}
+
+      - name: Save the rive-runtime build (Linux, main pushes only)
+        if: success() && runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rive-linux.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/rive-linux
+          key: ${{ steps.rive-linux.outputs.cache-primary-key }}
+
       # The native packaging refuses to run without the Rust core staged (desktop/build.gradle.kts,
       # stageDesktopBakenCore). This job owns the core cache for desktop builds now (the JVM desktop jobs
       # that used to save it are gone): main pushes save it, dispatch and tag builds only restore.
@@ -201,7 +218,7 @@ jobs:
         id: core
         uses: ./.github/actions/baken-core
         with:
-          save-cache: ${{ github.ref == 'refs/heads/main' }}
+          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
       - name: Re-trace the reachability metadata (route walk under the agent)
         if: ${{ inputs.retrace }}

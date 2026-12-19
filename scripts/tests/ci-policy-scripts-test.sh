@@ -1090,7 +1090,8 @@ assert_contains "$release_workflow" 'release-assets/*.apk'
 # The release publishes the native desktop installers only (no JVM packages since 2026-12-19).
 assert_contains "$release_workflow" 'release-assets/native/*.exe'
 assert_contains "$release_workflow" 'release-assets/native/*.msi'
-assert_not_contains "$release_workflow" '-jvm'
+assert_not_contains "$release_workflow" '-jvm.AppImage'
+assert_not_contains "$release_workflow" "'-jvm' +"
 
 # Docs freshness: the real docs pass, and each source of truth the check reads
 # (settings.gradle.kts, branch-protection CHECKS, links) fails it when it drifts.

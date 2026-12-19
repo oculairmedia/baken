@@ -15,7 +15,7 @@ Release packaging is defined by [release.yml](../.github/workflows/release.yml).
 The retained packaging notes below describe its full/lite Android outputs;
 verify the actual workflow run and attached assets for each release.
 
-## Desktop runtime: native image first, JVM fallback
+## Desktop runtime: native image only
 
 The desktop release build is the GraalVM native image
 ([desktop-graalvm.yml](../.github/workflows/desktop-graalvm.yml), called by
@@ -24,9 +24,9 @@ launched in CI until its window opens and an Iroh endpoint is up.
 The public GitHub release publishes `<channel>.yml` for Windows and
 `<channel>-linux.yml` for Linux, using the `latest`, `alpha` or `beta` channel.
 The NSIS installer ships with its matching `.exe.blockmap`. The AppImage
-carries its own blockmap. The JVM distributions remain attached as `-jvm`
-fallbacks outside the updater feed. Native Windows updates close the running
-process, install the update, and relaunch.
+carries its own blockmap. No JVM desktop distribution is built or attached
+(2026-12-19). Native Windows updates close the running process, install the
+update, and relaunch. `:desktop:run` remains the JVM development entry point.
 
 Select `linux_deb` when dispatching the release workflow to include the
 optional native DEB alongside AppImage. It declares the system GStreamer
@@ -127,34 +127,21 @@ and installation are performed by the PM after verified merge.
 
 Packaging implementation and acceptance:
 
-- `:desktop:packageDistributionForCurrentOS` selects AppImage on Linux and
-  preserves EXE/MSI on Windows. Nucleus **2.1.5** provides the AppImage backend
-  ([upstream source](https://github.com/NucleusFramework/Nucleus/blob/v2.1.5/plugin-build/plugin/src/main/kotlin/dev/nucleusframework/desktop/application/dsl/TargetFormat.kt)).
-- The Linux Node archive SHA-256 comes from
-  [Node's versioned checksum manifest](https://nodejs.org/dist/v24.13.1/SHASUMS256.txt).
-  The Linux JBR SHA-512 comes from
-  [JetBrains' matching archive checksum](https://cache-redirector.jetbrains.com/intellij-jbr/jbrsdk-25.0.4-linux-x64-b508.27.tar.gz.checksum).
-  Archive hashes are pinned in `desktop/build.gradle.kts`; Windows pins stay intact.
-- `desktop.yml` and `release.yml` build on Linux, extract the actual AppImage,
-  validate its desktop entry, inspect all loose ELF files and the selected JNI
-  members of universal JARs, check dynamic-library resolution, load required JNI
-  using the packaged JVM, run the bundled Node/AppServer CLI and require a visible
-  app window under Xvfb/software rendering, Openbox and a private D-Bus session
-  after relocation to a path with spaces. Startup errors, X errors and new JVM
-  crash logs fail acceptance; CI uploads smoke diagnostics even after a failure.
-  The package binds the existing explicit runtime properties using `$APPDIR`;
-  the smoke verifies those expand to real bundled files, without development paths.
-- Run `python3 scripts/tests/test_desktop_packaging.py` for lightweight fixtures.
-  After a build slot is authorized, run the Gradle packaging task above, then
-  `xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash scripts/desktop/linux-package-smoke.sh <AppImage>` from the
-  repository root. Preserve Linux and Windows workflow evidence before release;
-  passing fixtures alone is not packaged-build acceptance. Failed smoke runs retain
-  their extracted tree and logs, printing the evidence directory; set
-  `LETTA_KEEP_PACKAGE_SMOKE=1` to retain successful runs too.
-- The PR desktop workflow also opens the Windows packaged app with its shipped
-  runtime, requires its first window to remain open, and rejects startup errors
-  and JVM crash logs. This complements the existing EXE/MSI build and size gates;
-  the Windows updater metadata and installer identity remain unchanged.
+- The release build is the GraalVM native image built by
+  [desktop-graalvm.yml](../.github/workflows/desktop-graalvm.yml), called from
+  `desktop.yml` (main pushes) and `release.yml` (tags): Windows EXE/MSI and the
+  Linux x86-64 AppImage.
+- Each native build is launched in CI until its main window opens and an Iroh
+  endpoint comes up (`scripts/desktop/native-smoke.ps1` / `native-smoke.sh`), then
+  measured with the perf harness (`scripts/desktop/native-perf.py`) and gated by
+  `android-compose/perf/check_desktop_native_perf.py`. Smoke and perf evidence is
+  uploaded as workflow artifacts even after a failure.
+- Run `python3 -m unittest discover -s scripts/tests -p 'test_desktop_packaging*.py'`
+  for the packaging contract fixtures. Passing fixtures alone is not packaged-build
+  acceptance: preserve the Linux and Windows native workflow evidence before release.
+- The Windows updater metadata and installer identity (`upgradeUuid`) remain
+  unchanged; the installer retires older Meridian/Letta desktop installs
+  (`desktop/packaging/windows/retire-meridian-desktop.nsh`).
 
 ## Historical REST/SSE checklist (retained record)
 
