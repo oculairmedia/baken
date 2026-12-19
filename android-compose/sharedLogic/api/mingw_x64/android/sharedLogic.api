@@ -42698,6 +42698,7 @@ public final class ca/oculair/baken/data/node/control/ExecutionPicker {
 	public synthetic fun <init> (Ljava/lang/String;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/node/control/ExecutionPickerActions;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun choose-uV5Xx9E (Ljava/lang/String;Lca/oculair/baken/data/node/control/ExecutionAction;)V
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun retryMove-oB9vvd4 (Ljava/lang/String;)V
 	public final fun retryPlacement ()V
 }
 
@@ -42775,8 +42776,8 @@ public final class ca/oculair/baken/data/node/control/ExecutionPickerState {
 }
 
 public final class ca/oculair/baken/data/node/control/ExecutionTarget {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZZLca/oculair/baken/data/node/control/ExecutionBlock;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZZLca/oculair/baken/data/node/control/ExecutionBlock;Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZZLca/oculair/baken/data/node/control/ExecutionBlock;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ZZLca/oculair/baken/data/node/control/ExecutionBlock;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun action (Lca/oculair/baken/data/node/control/ExecutionAction;)Lca/oculair/baken/data/node/control/ExecutionActionState;
 	public final fun component1-nBo4vHs ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
@@ -42785,14 +42786,17 @@ public final class ca/oculair/baken/data/node/control/ExecutionTarget {
 	public final fun component5 ()Lca/oculair/baken/data/node/control/ExecutionBlock;
 	public final fun component6 ()Ljava/util/List;
 	public final fun component7 ()Ljava/lang/String;
-	public final fun copy-q8JFvO4 (Ljava/lang/String;Ljava/lang/String;ZZLca/oculair/baken/data/node/control/ExecutionBlock;Ljava/util/List;Ljava/lang/String;)Lca/oculair/baken/data/node/control/ExecutionTarget;
-	public static synthetic fun copy-q8JFvO4$default (Lca/oculair/baken/data/node/control/ExecutionTarget;Ljava/lang/String;Ljava/lang/String;ZZLca/oculair/baken/data/node/control/ExecutionBlock;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/node/control/ExecutionTarget;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun copy-L_zyj_4 (Ljava/lang/String;Ljava/lang/String;ZZLca/oculair/baken/data/node/control/ExecutionBlock;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/node/control/ExecutionTarget;
+	public static synthetic fun copy-L_zyj_4$default (Lca/oculair/baken/data/node/control/ExecutionTarget;Ljava/lang/String;Ljava/lang/String;ZZLca/oculair/baken/data/node/control/ExecutionBlock;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/node/control/ExecutionTarget;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getActions ()Ljava/util/List;
 	public final fun getAvailable ()Z
 	public final fun getName ()Ljava/lang/String;
+	public final fun getNeedsProfile ()Z
 	public final fun getNode-nBo4vHs ()Ljava/lang/String;
 	public final fun getRefusal ()Ljava/lang/String;
+	public final fun getRefusalCode ()Ljava/lang/String;
 	public final fun getUnavailable ()Lca/oculair/baken/data/node/control/ExecutionBlock;
 	public fun hashCode ()I
 	public final fun isCurrentExecutor ()Z
@@ -42823,6 +42827,10 @@ public final class ca/oculair/baken/data/node/control/FailoverChoice$Manual : ca
 
 public final class ca/oculair/baken/data/node/control/MoveRefusals {
 	public final fun getLast ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/node/control/MoveRefusalsKt {
+	public static final field MISSING_PROFILES_CODE Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/data/node/control/MoveRefusedException : java/lang/Exception {
@@ -42909,6 +42917,132 @@ public final class ca/oculair/baken/data/node/control/UncertainToolCall {
 	public final fun getConversationId ()Ljava/lang/String;
 	public final fun getIdempotencyKey ()Ljava/lang/String;
 	public final fun getToolCallId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class ca/oculair/baken/data/node/control/profile/AgentProfileActions {
+	public abstract fun applyProfile-gtzAh7E (Ljava/lang/String;Lca/oculair/baken/data/node/control/profile/ProfileSelection;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun loadContext-xk4vi1c (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/data/node/control/profile/AgentProfileAssigner {
+	public fun <init> (Lca/oculair/baken/data/node/control/profile/AgentProfileActions;Lkotlinx/coroutines/CoroutineScope;)V
+	public final fun cancel ()V
+	public final fun confirm (Lkotlin/jvm/functions/Function1;)V
+	public final fun editCreate (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public static synthetic fun editCreate$default (Lca/oculair/baken/data/node/control/profile/AgentProfileAssigner;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
+	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun open-57PmsPY (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun selectExisting (Ljava/lang/String;)V
+	public final fun setCreating (Z)V
+}
+
+public final class ca/oculair/baken/data/node/control/profile/AgentProfileAssignerKt {
+	public static final fun isValidProfileId (Ljava/lang/String;)Z
+}
+
+public final class ca/oculair/baken/data/node/control/profile/AgentProfileContext {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-sQ8UIJA ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy-eyoZST0 (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lca/oculair/baken/data/node/control/profile/AgentProfileContext;
+	public static synthetic fun copy-eyoZST0$default (Lca/oculair/baken/data/node/control/profile/AgentProfileContext;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lca/oculair/baken/data/node/control/profile/AgentProfileContext;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgent-sQ8UIJA ()Ljava/lang/String;
+	public final fun getCurrentHandle ()Ljava/lang/String;
+	public final fun getProfiles ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/node/control/profile/AgentProfileSheetState {
+	public fun <init> ()V
+	public synthetic fun <init> (ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/util/List;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/util/List;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Z
+	public final fun component10 ()Z
+	public final fun component11 ()Ljava/lang/String;
+	public final fun component12 ()Ljava/lang/String;
+	public final fun component13 ()Ljava/lang/String;
+	public final fun component14 ()Ljava/lang/String;
+	public final fun component2-I8ngx40 ()Ljava/lang/String;
+	public final fun component3-fmt5pcg ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Z
+	public final fun component6 ()Z
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/util/List;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy-LJKPj-o (ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/util/List;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/node/control/profile/AgentProfileSheetState;
+	public static synthetic fun copy-LJKPj-o$default (Lca/oculair/baken/data/node/control/profile/AgentProfileSheetState;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;ZZLjava/lang/String;Ljava/util/List;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/node/control/profile/AgentProfileSheetState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgent-I8ngx40 ()Ljava/lang/String;
+	public final fun getCanConfirm ()Z
+	public final fun getCreating ()Z
+	public final fun getCurrentHandle ()Ljava/lang/String;
+	public final fun getError ()Ljava/lang/String;
+	public final fun getLoading ()Z
+	public final fun getNewBinding ()Ljava/lang/String;
+	public final fun getNewId ()Ljava/lang/String;
+	public final fun getNewName ()Ljava/lang/String;
+	public final fun getOpen ()Z
+	public final fun getProfiles ()Ljava/util/List;
+	public final fun getSaving ()Z
+	public final fun getSelectedProfileId ()Ljava/lang/String;
+	public final fun getTarget-fmt5pcg ()Ljava/lang/String;
+	public final fun getTargetName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun selectionOrNull ()Lca/oculair/baken/data/node/control/profile/ProfileSelection;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/node/control/profile/ModelProfileOption {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/Boolean;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;)Lca/oculair/baken/data/node/control/profile/ModelProfileOption;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/node/control/profile/ModelProfileOption;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;ILjava/lang/Object;)Lca/oculair/baken/data/node/control/profile/ModelProfileOption;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getConfiguredLocally ()Z
+	public final fun getConfiguredOnTarget ()Ljava/lang/Boolean;
+	public final fun getDisplayName ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLocalBinding ()Ljava/lang/String;
+	public final fun getQualifiedHandle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class ca/oculair/baken/data/node/control/profile/ProfileSelection {
+}
+
+public final class ca/oculair/baken/data/node/control/profile/ProfileSelection$Create : ca/oculair/baken/data/node/control/profile/ProfileSelection {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/node/control/profile/ProfileSelection$Create;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/node/control/profile/ProfileSelection$Create;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/node/control/profile/ProfileSelection$Create;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDisplayName ()Ljava/lang/String;
+	public final fun getLocalBinding ()Ljava/lang/String;
+	public final fun getProfileId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/node/control/profile/ProfileSelection$Existing : ca/oculair/baken/data/node/control/profile/ProfileSelection {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lca/oculair/baken/data/node/control/profile/ProfileSelection$Existing;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/node/control/profile/ProfileSelection$Existing;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/node/control/profile/ProfileSelection$Existing;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getProfileId ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

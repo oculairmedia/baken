@@ -8402,6 +8402,10 @@ public final class ca/oculair/baken/ui/shell/execution/ShellExecutionModuleKt {
 	public static final fun getLocalShellExecution ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
+public final class ca/oculair/baken/ui/shell/execution/ShellExecutionProfileSheetKt {
+	public static final fun getLocalAgentProfileActions ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+}
+
 public abstract interface class ca/oculair/baken/ui/shell/header/HeaderAction {
 }
 
