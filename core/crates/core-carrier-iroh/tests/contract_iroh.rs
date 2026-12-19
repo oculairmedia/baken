@@ -23,6 +23,45 @@ struct UdpCutProxy {
     stop: Arc<AtomicBool>,
 }
 
+fn forward_packet(
+    socket: &UdpSocket,
+    target: SocketAddr,
+    client: &mut Option<SocketAddr>,
+    from: SocketAddr,
+    payload: &[u8],
+) {
+    if from == target {
+        if let Some(peer) = *client {
+            let _ = socket.send_to(payload, peer);
+        }
+        return;
+    }
+    *client = Some(from);
+    let _ = socket.send_to(payload, target);
+}
+
+fn run_proxy_loop(socket: &UdpSocket, target: SocketAddr, forward: &AtomicBool, stop: &AtomicBool) {
+    let mut buf = vec![0_u8; 65_535];
+    let mut client: Option<SocketAddr> = None;
+    while !stop.load(Ordering::Relaxed) {
+        let (len, from) = match socket.recv_from(&mut buf) {
+            Ok(packet) => packet,
+            Err(err)
+                if matches!(
+                    err.kind(),
+                    ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted
+                ) =>
+            {
+                continue;
+            }
+            Err(_) => break,
+        };
+        if forward.load(Ordering::Acquire) {
+            forward_packet(socket, target, &mut client, from, &buf[..len]);
+        }
+    }
+}
+
 impl UdpCutProxy {
     fn start(target: SocketAddr) -> Self {
         let socket = UdpSocket::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
@@ -36,33 +75,7 @@ impl UdpCutProxy {
         let thread_forward = Arc::clone(&forward);
         let thread_stop = Arc::clone(&stop);
         std::thread::spawn(move || {
-            let mut buf = vec![0_u8; 65_535];
-            let mut client: Option<SocketAddr> = None;
-            while !thread_stop.load(Ordering::Relaxed) {
-                let (len, from) = match socket.recv_from(&mut buf) {
-                    Ok(packet) => packet,
-                    Err(err)
-                        if matches!(
-                            err.kind(),
-                            ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted
-                        ) =>
-                    {
-                        continue;
-                    }
-                    Err(_) => break,
-                };
-                if !thread_forward.load(Ordering::Acquire) {
-                    continue;
-                }
-                if from == target {
-                    if let Some(peer) = client {
-                        let _ = socket.send_to(&buf[..len], peer);
-                    }
-                } else {
-                    client = Some(from);
-                    let _ = socket.send_to(&buf[..len], target);
-                }
-            }
+            run_proxy_loop(&socket, target, &thread_forward, &thread_stop);
         });
         Self {
             addr,
