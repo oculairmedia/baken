@@ -23,9 +23,10 @@ sealed interface FirstOpenStep {
 
     /**
      * The other device approved; this one is in, with [grant] as the host reported it (null when it did not say: an
-     * older host, or a link, whose grant the inviter set).
+     * older host, or a link, whose grant the inviter set). [ignoredLinks] other pairing links that were still waiting
+     * were dropped, because this device is now set up.
      */
-    data class YoureIn(val grant: AdmittedGrant? = null) : FirstOpenStep
+    data class YoureIn(val grant: AdmittedGrant? = null, val ignoredLinks: Int = 0) : FirstOpenStep
 
     /** The fallback: scan the code your other device shows under Devices, Add a device. */
     data object ScanCode : FirstOpenStep
@@ -97,8 +98,8 @@ sealed interface FirstOpenEvent {
     /** The nearby join moved on. */
     data class Nearby(val state: NearbyRequesterState) : FirstOpenEvent
 
-    /** A scanned or pasted link moved on. */
-    data class Link(val state: PairingState) : FirstOpenEvent
+    /** A scanned or pasted link moved on; [ignoredLinks] other links were dropped when it paired. */
+    data class Link(val state: PairingState, val ignoredLinks: Int = 0) : FirstOpenEvent
 
     /** The failure's one way forward was taken. */
     data object Forward : FirstOpenEvent
@@ -120,7 +121,7 @@ sealed interface FirstOpenEvent {
 class FirstOpenMachine(private val canListen: Boolean = true, private val canScan: Boolean = true) {
     fun next(step: FirstOpenStep, event: FirstOpenEvent): FirstOpenStep = when (event) {
         is FirstOpenEvent.Nearby -> if (step.joining()) nearby(step, event.state) else step
-        is FirstOpenEvent.Link -> link(step, event.state)
+        is FirstOpenEvent.Link -> link(step, event.state, event.ignoredLinks)
         FirstOpenEvent.Forward -> (step as? FirstOpenStep.Failed)?.let { it.retry ?: forward(it.failure) } ?: step
         else -> choice(step, event)
     }
@@ -181,8 +182,8 @@ class FirstOpenMachine(private val canListen: Boolean = true, private val canSca
      * A link's outcome. A pairing that committed is in wherever the person has gone since (leaving a fallback withdraws
      * only one that has not); its failures and the trust prompt belong to the scan and paste screens.
      */
-    private fun link(step: FirstOpenStep, state: PairingState): FirstOpenStep = when {
-        state is PairingState.Paired -> if (step == FirstOpenStep.Done) step else FirstOpenStep.YoureIn()
+    private fun link(step: FirstOpenStep, state: PairingState, ignoredLinks: Int = 0): FirstOpenStep = when {
+        state is PairingState.Paired -> if (step == FirstOpenStep.Done) step else FirstOpenStep.YoureIn(ignoredLinks = ignoredLinks)
         state is PairingState.Failed && step.linking() -> linkFailure(state.error)?.let(::failed) ?: step
         else -> step
     }

@@ -37,6 +37,9 @@ class FirstOpenJourneyTest {
         var pendingTaken = false
         var setUpCancelled = false
 
+        /** The device's clock; moved forward to expire links. */
+        var now = 1_000L
+
         override val firstOpen = true
         override val canSetUpHere = true
         override val pairing: PairingPorts = object : PairingPorts {
@@ -55,7 +58,7 @@ class FirstOpenJourneyTest {
             override val deviceName = "Pixel 9 Pro"
             override val adminRpc = null
             override val qrEncoder = QrEncoder { QrModules(1) { _, _ -> true } }
-            override fun nowMs(): Long = 1_000L
+            override fun nowMs(): Long = now
         }
 
         override suspend fun setUpHere(model: SetUpModel?) {
@@ -89,9 +92,9 @@ class FirstOpenJourneyTest {
         override fun cancel(model: SetUpModel) = Unit
     }
 
-    private fun link(nodeId: String = this.nodeId): String {
+    private fun link(nodeId: String = this.nodeId, expires: Long = 100_000L): String {
         val secret = "invite:" + "5".repeat(64)
-        val json = """{"version":1,"node_id":"$nodeId","signed_secret":"$secret","expires_at_ms":100000,"signature":"s"}"""
+        val json = """{"version":1,"node_id":"$nodeId","signed_secret":"$secret","expires_at_ms":$expires,"signature":"s"}"""
         val envelope = "letta-qr-v1." + Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(json.encodeToByteArray())
         return PairLink(envelope, "h:1").encode()
     }
@@ -212,6 +215,60 @@ class FirstOpenJourneyTest {
         following.cancel()
         val second = assertIs<PairingState.ConfirmHost>(journey.link.state.value)
         assertEquals("cd".repeat(30) + "abef", second.nodeId)
+    }
+
+    @Test
+    fun queuedLinksThatFailTheSameWayStillReachTheNextGoodOne() = runTest {
+        // Prompt A is open; B and C queue. A expires, B is expired too (the same Failed state), C is fresh.
+        val arrivals = kotlinx.coroutines.flow.MutableStateFlow(0)
+        val ports = Ports(pending = link()).apply { linkArrivalFlow = arrivals }
+        val journey = FirstOpenJourney(ports)
+        val taking = backgroundScope.launch { journey.linkArrivals.collect { journey.takePendingLink() } }
+        val following = backgroundScope.launch { journey.followLink() }
+        testScheduler.runCurrent()
+        assertIs<PairingState.ConfirmHost>(journey.link.state.value)
+        val later = 10_000_000L
+        for (queued in listOf(link(nodeId = "cd".repeat(30) + "abef"), link(nodeId = "ef".repeat(30) + "abcd", expires = later * 2))) {
+            ports.nextLink = queued
+            arrivals.value += 1
+            testScheduler.runCurrent()
+        }
+
+        // Time passes: A and B (both expiring at 100 s) are now expired; C (expiring at 20 000 s) is still fresh.
+        // A is confirmed and fails as expired; B then fails with that very same state, which a state flow does
+        // not emit again.
+        ports.now = later
+        assertIs<PairingState.Failed>(journey.link.confirm())
+        testScheduler.runCurrent()
+        taking.cancel()
+        following.cancel()
+
+        val shown = assertIs<PairingState.ConfirmHost>(journey.link.state.value, "the queue moved past B to C")
+        assertEquals("ef".repeat(30) + "abcd", shown.nodeId)
+        assertEquals(FirstOpenStep.PasteLink, journey.step.value, "C's prompt shows; A's expiry did not end the journey")
+    }
+
+    @Test
+    fun linksStillQueuedWhenAPairingSucceedsAreDroppedAndSaidSo() = runTest {
+        val arrivals = kotlinx.coroutines.flow.MutableStateFlow(0)
+        val ports = Ports(pending = link()).apply { linkArrivalFlow = arrivals }
+        val journey = FirstOpenJourney(ports)
+        val taking = backgroundScope.launch { journey.linkArrivals.collect { journey.takePendingLink() } }
+        val following = backgroundScope.launch { journey.followLink() }
+        testScheduler.runCurrent()
+        ports.nextLink = link(nodeId = "cd".repeat(30) + "abef")
+        arrivals.value += 1
+        testScheduler.runCurrent()
+
+        ports.redeemGate.complete(Unit)
+        val outcome = journey.link.confirm()
+        testScheduler.runCurrent()
+        taking.cancel()
+        following.cancel()
+
+        assertIs<PairingState.Paired>(outcome)
+        assertEquals(FirstOpenStep.YoureIn(ignoredLinks = 1), journey.step.value)
+        assertEquals(listOf(nodeId), ports.saved.map { it.nodeId }, "only the first link paired; the waiting one was not used")
     }
 
     @Test

@@ -16605,13 +16605,16 @@ sealed interface ca.oculair.baken.data.pairing.journey.approve/JoinRequestCard {
 
 sealed interface ca.oculair.baken.data.pairing.journey/FirstOpenEvent { // ca.oculair.baken.data.pairing.journey/FirstOpenEvent|null[0]
     final class Link : ca.oculair.baken.data.pairing.journey/FirstOpenEvent { // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link|null[0]
-        constructor <init>(ca.oculair.baken.data.pairing/PairingState) // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link.<init>|<init>(ca.oculair.baken.data.pairing.PairingState){}[0]
+        constructor <init>(ca.oculair.baken.data.pairing/PairingState, kotlin/Int = ...) // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link.<init>|<init>(ca.oculair.baken.data.pairing.PairingState;kotlin.Int){}[0]
 
+        final val ignoredLinks // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link.ignoredLinks|{}ignoredLinks[0]
+            final fun <get-ignoredLinks>(): kotlin/Int // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link.ignoredLinks.<get-ignoredLinks>|<get-ignoredLinks>(){}[0]
         final val state // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link.state|{}state[0]
             final fun <get-state>(): ca.oculair.baken.data.pairing/PairingState // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link.state.<get-state>|<get-state>(){}[0]
 
         final fun component1(): ca.oculair.baken.data.pairing/PairingState // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link.component1|component1(){}[0]
-        final fun copy(ca.oculair.baken.data.pairing/PairingState = ...): ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link.copy|copy(ca.oculair.baken.data.pairing.PairingState){}[0]
+        final fun component2(): kotlin/Int // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link.component2|component2(){}[0]
+        final fun copy(ca.oculair.baken.data.pairing/PairingState = ..., kotlin/Int = ...): ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link.copy|copy(ca.oculair.baken.data.pairing.PairingState;kotlin.Int){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link.toString|toString(){}[0]
@@ -16746,13 +16749,16 @@ sealed interface ca.oculair.baken.data.pairing.journey/FirstOpenStep { // ca.ocu
     }
 
     final class YoureIn : ca.oculair.baken.data.pairing.journey/FirstOpenStep { // ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn|null[0]
-        constructor <init>(ca.oculair.baken.data.pairing.nearby.join/AdmittedGrant? = ...) // ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn.<init>|<init>(ca.oculair.baken.data.pairing.nearby.join.AdmittedGrant?){}[0]
+        constructor <init>(ca.oculair.baken.data.pairing.nearby.join/AdmittedGrant? = ..., kotlin/Int = ...) // ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn.<init>|<init>(ca.oculair.baken.data.pairing.nearby.join.AdmittedGrant?;kotlin.Int){}[0]
 
         final val grant // ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn.grant|{}grant[0]
             final fun <get-grant>(): ca.oculair.baken.data.pairing.nearby.join/AdmittedGrant? // ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn.grant.<get-grant>|<get-grant>(){}[0]
+        final val ignoredLinks // ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn.ignoredLinks|{}ignoredLinks[0]
+            final fun <get-ignoredLinks>(): kotlin/Int // ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn.ignoredLinks.<get-ignoredLinks>|<get-ignoredLinks>(){}[0]
 
         final fun component1(): ca.oculair.baken.data.pairing.nearby.join/AdmittedGrant? // ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn.component1|component1(){}[0]
-        final fun copy(ca.oculair.baken.data.pairing.nearby.join/AdmittedGrant? = ...): ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn // ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn.copy|copy(ca.oculair.baken.data.pairing.nearby.join.AdmittedGrant?){}[0]
+        final fun component2(): kotlin/Int // ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn.component2|component2(){}[0]
+        final fun copy(ca.oculair.baken.data.pairing.nearby.join/AdmittedGrant? = ..., kotlin/Int = ...): ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn // ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn.copy|copy(ca.oculair.baken.data.pairing.nearby.join.AdmittedGrant?;kotlin.Int){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.pairing.journey/FirstOpenStep.YoureIn.toString|toString(){}[0]

@@ -106,6 +106,10 @@ class FirstOpenScreensRenderTest {
             listOf(FirstOpenStrings.youreIn(AdmittedGrant(JoinAccess.CHAT, null)), FirstOpenStrings.OPEN_AGENTS),
         ),
         Triple(
+            "youre-in-ignored-link", FirstOpenStep.YoureIn(ignoredLinks = 1),
+            listOf(FirstOpenStrings.ignoredLinks(1), FirstOpenStrings.OPEN_AGENTS),
+        ),
+        Triple(
             "youre-in-picked", FirstOpenStep.YoureIn(AdmittedGrant(JoinAccess.DESKTOP, setOf("a1", "a2"))),
             listOf("This device can use 2 agents"),
         ),

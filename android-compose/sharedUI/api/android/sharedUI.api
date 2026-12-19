@@ -6625,6 +6625,7 @@ public final class ca/oculair/baken/ui/pairing/journey/FirstOpenStrings {
 	public final fun added (Ljava/lang/String;)Ljava/lang/String;
 	public final fun failure (Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;)Lca/oculair/baken/ui/pairing/journey/FailureCopy;
 	public final fun getNOT_ALLOWED ()Lca/oculair/baken/ui/pairing/journey/FailureCopy;
+	public final fun ignoredLinks (I)Ljava/lang/String;
 	public final fun wantsToJoin (Ljava/lang/String;)Ljava/lang/String;
 	public final fun youreIn (Lca/oculair/baken/data/pairing/nearby/join/AdmittedGrant;)Ljava/lang/String;
 }

@@ -39,6 +39,13 @@ object FirstOpenStrings {
     const val YOURE_IN_BODY = "This device is now one of your devices. Your other device chose what it can use."
     const val OPEN_AGENTS = "Open my agents"
 
+    /** Said on "You're in" when other pairing links were still waiting: they were not used. */
+    fun ignoredLinks(count: Int) = if (count == 1) {
+        "Another pairing link was ignored because this device is now set up."
+    } else {
+        "$count other pairing links were ignored because this device is now set up."
+    }
+
     // Fallbacks.
     const val SCAN_TITLE = "Scan the code"
     const val SCAN_BODY = "On your other device, open Devices → Add a device."

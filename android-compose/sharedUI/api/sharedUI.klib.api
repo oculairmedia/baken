@@ -11556,6 +11556,7 @@ final object ca.oculair.baken.ui.pairing.journey/FirstOpenStrings { // ca.oculai
     final fun accessLabel(ca.oculair.baken.data.pairing.journey.approve/JoinAccessChoice): kotlin/String // ca.oculair.baken.ui.pairing.journey/FirstOpenStrings.accessLabel|accessLabel(ca.oculair.baken.data.pairing.journey.approve.JoinAccessChoice){}[0]
     final fun added(kotlin/String): kotlin/String // ca.oculair.baken.ui.pairing.journey/FirstOpenStrings.added|added(kotlin.String){}[0]
     final fun failure(ca.oculair.baken.data.pairing.journey/FirstOpenFailure): ca.oculair.baken.ui.pairing.journey/FailureCopy // ca.oculair.baken.ui.pairing.journey/FirstOpenStrings.failure|failure(ca.oculair.baken.data.pairing.journey.FirstOpenFailure){}[0]
+    final fun ignoredLinks(kotlin/Int): kotlin/String // ca.oculair.baken.ui.pairing.journey/FirstOpenStrings.ignoredLinks|ignoredLinks(kotlin.Int){}[0]
     final fun wantsToJoin(kotlin/String): kotlin/String // ca.oculair.baken.ui.pairing.journey/FirstOpenStrings.wantsToJoin|wantsToJoin(kotlin.String){}[0]
     final fun youreIn(ca.oculair.baken.data.pairing.nearby.join/AdmittedGrant?): kotlin/String // ca.oculair.baken.ui.pairing.journey/FirstOpenStrings.youreIn|youreIn(ca.oculair.baken.data.pairing.nearby.join.AdmittedGrant?){}[0]
 }

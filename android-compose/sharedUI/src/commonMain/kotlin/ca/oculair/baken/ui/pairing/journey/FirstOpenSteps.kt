@@ -115,6 +115,7 @@ private fun CheckCode(step: FirstOpenStep.CheckCode, actions: FirstOpenActions) 
 private fun YoureIn(step: FirstOpenStep.YoureIn, actions: FirstOpenActions) {
     ResultMark(ok = true)
     Heading(Copy(FirstOpenStrings.YOURE_IN, FirstOpenStrings.youreIn(step.grant)), centered = true)
+    if (step.ignoredLinks > 0) Hint(FirstOpenStrings.ignoredLinks(step.ignoredLinks))
     PrimaryAction(actions.event(FirstOpenStrings.OPEN_AGENTS, FirstOpenTags.OPEN_AGENTS, FirstOpenEvent.OpenAgents))
 }
 

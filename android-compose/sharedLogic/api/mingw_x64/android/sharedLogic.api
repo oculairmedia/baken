@@ -46236,11 +46236,14 @@ public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$Forward 
 }
 
 public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$Link : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
-	public fun <init> (Lca/oculair/baken/data/pairing/PairingState;)V
+	public fun <init> (Lca/oculair/baken/data/pairing/PairingState;I)V
+	public synthetic fun <init> (Lca/oculair/baken/data/pairing/PairingState;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lca/oculair/baken/data/pairing/PairingState;
-	public final fun copy (Lca/oculair/baken/data/pairing/PairingState;)Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Link;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Link;Lca/oculair/baken/data/pairing/PairingState;ILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Link;
+	public final fun component2 ()I
+	public final fun copy (Lca/oculair/baken/data/pairing/PairingState;I)Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Link;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Link;Lca/oculair/baken/data/pairing/PairingState;IILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Link;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getIgnoredLinks ()I
 	public final fun getState ()Lca/oculair/baken/data/pairing/PairingState;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -46454,13 +46457,15 @@ public final class ca/oculair/baken/data/pairing/journey/FirstOpenStep$Welcome :
 
 public final class ca/oculair/baken/data/pairing/journey/FirstOpenStep$YoureIn : ca/oculair/baken/data/pairing/journey/FirstOpenStep {
 	public fun <init> ()V
-	public fun <init> (Lca/oculair/baken/data/pairing/nearby/join/AdmittedGrant;)V
-	public synthetic fun <init> (Lca/oculair/baken/data/pairing/nearby/join/AdmittedGrant;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lca/oculair/baken/data/pairing/nearby/join/AdmittedGrant;I)V
+	public synthetic fun <init> (Lca/oculair/baken/data/pairing/nearby/join/AdmittedGrant;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lca/oculair/baken/data/pairing/nearby/join/AdmittedGrant;
-	public final fun copy (Lca/oculair/baken/data/pairing/nearby/join/AdmittedGrant;)Lca/oculair/baken/data/pairing/journey/FirstOpenStep$YoureIn;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/pairing/journey/FirstOpenStep$YoureIn;Lca/oculair/baken/data/pairing/nearby/join/AdmittedGrant;ILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/FirstOpenStep$YoureIn;
+	public final fun component2 ()I
+	public final fun copy (Lca/oculair/baken/data/pairing/nearby/join/AdmittedGrant;I)Lca/oculair/baken/data/pairing/journey/FirstOpenStep$YoureIn;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/pairing/journey/FirstOpenStep$YoureIn;Lca/oculair/baken/data/pairing/nearby/join/AdmittedGrant;IILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/FirstOpenStep$YoureIn;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getGrant ()Lca/oculair/baken/data/pairing/nearby/join/AdmittedGrant;
+	public final fun getIgnoredLinks ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
