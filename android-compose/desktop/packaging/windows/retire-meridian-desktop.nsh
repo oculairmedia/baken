@@ -28,6 +28,7 @@
 
 Var bakenRetiredAny
 Var bakenOldDirs
+Var bakenStoppedCurrent
 
 !macro bakenRetirePs ACTION
   nsExec::Exec /TIMEOUT=${BAKEN_POWERSHELL_TIMEOUT} `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\retire-old-installs.ps1" -Action ${ACTION} -OldDirs "$bakenOldDirs" -NewDir "$INSTDIR" -Places "$SMPROGRAMS;$DESKTOP"`
@@ -145,6 +146,29 @@ Var bakenOldDirs
   Pop $R4
 !macroend
 
+!macro customInit
+  Push $R0
+  Push $R9
+  StrCpy $bakenStoppedCurrent "0"
+  ReadEnvStr $R0 NUCLEUS_HOT_UPDATE
+  ; Stop a running baken.exe inside $INSTDIR before overwriting files on a non-hot-update upgrade.
+  ; Scoped strictly to $INSTDIR (never a global taskkill on baken.exe) with a bounded wait.
+  ${if} $R0 != "1"
+    InitPluginsDir
+    File "/oname=$PLUGINSDIR\retire-old-installs.ps1" "${BAKEN_RETIRE_DIR}\retire-old-installs.ps1"
+    Delete "$PLUGINSDIR\baken-stopped.flag"
+    nsExec::Exec /TIMEOUT=${BAKEN_POWERSHELL_TIMEOUT} `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\retire-old-installs.ps1" -Action StopCurrent -NewDir "$INSTDIR" -StoppedMarker "$PLUGINSDIR\baken-stopped.flag"`
+    Pop $R9
+    DetailPrint "retire-old-installs StopCurrent: $R9"
+    ${if} ${FileExists} "$PLUGINSDIR\baken-stopped.flag"
+      StrCpy $bakenStoppedCurrent "1"
+      Delete "$PLUGINSDIR\baken-stopped.flag"
+    ${endif}
+  ${endif}
+  Pop $R9
+  Pop $R0
+!macroend
+
 !macro customInstall
   !insertmacro nucleusPinAotJarTimestamps
   !insertmacro bakenRetireOldInstalls
@@ -155,10 +179,14 @@ Var bakenOldDirs
   WriteRegStr SHELL_CONTEXT "Software\Classes\baken\DefaultIcon" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
   WriteRegStr SHELL_CONTEXT "Software\Classes\baken\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
   ; The old app's updater ran this silently and will relaunch the launcher it knew, which is gone: start
-  ; Baken in its place. An interactive install already offers to run it.
+  ; Baken in its place. On a silent Baken-to-Baken upgrade where a running Baken in $INSTDIR was stopped,
+  ; relaunch the upgraded Baken too. An interactive install already offers to run it.
   ${if} $bakenRetiredAny == "1"
   ${andIf} ${Silent}
   ${andIf} ${isUpdated}
+    Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
+  ${elseIf} $bakenStoppedCurrent == "1"
+  ${andIf} ${Silent}
     Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
   ${endif}
 !macroend

@@ -70,6 +70,28 @@ class RetireOldInstallsNsisTest(unittest.TestCase):
     def test_updater_flow_relaunches_baken(self):
         self.assertRegex(self.nsh_code, r'\$\{andIf\} \$\{Silent\}\s*\n\s*\$\{andIf\} \$\{isUpdated\}\s*\n\s*Exec ')
 
+    def test_current_baken_in_instdir_is_stopped_path_scoped_and_relaunched_on_silent_upgrade(self):
+        self.assertIn('!macro customInit', self.nsh_code)
+        init_macro = self.nsh_code[
+            self.nsh_code.index('!macro customInit'):self.nsh_code.index('!macro customInstall')
+        ]
+        self.assertIn('NUCLEUS_HOT_UPDATE', init_macro)
+        self.assertIn('-Action StopCurrent', init_macro)
+        self.assertIn('-NewDir "$INSTDIR"', init_macro)
+        self.assertIn('-StoppedMarker "$PLUGINSDIR\\baken-stopped.flag"', init_macro)
+        self.assertIn('/TIMEOUT=', init_macro)
+        self.assertNotIn('/IM "baken.exe"', init_macro)
+        self.assertRegex(
+            self.nsh_code,
+            r'\$\{elseIf\} \$bakenStoppedCurrent == "1"\s*\n\s*\$\{andIf\} \$\{Silent\}\s*\n\s*Exec \'"\$INSTDIR\\\$\{APP_EXECUTABLE_FILENAME\}"\'',
+        )
+        self.assertIn("'StopCurrent'", self.ps1)
+        self.assertIn('function Test-CurrentInstallExecutable', self.ps1)
+        self.assertIn('function Stop-CurrentInstallProcesses', self.ps1)
+        stop_current = self.ps1[self.ps1.index('function Stop-CurrentInstallProcesses'):]
+        self.assertIn('.AddSeconds(15)', stop_current)
+        self.assertIn('Set-Content -LiteralPath $stoppedMarker', stop_current)
+
 
 if __name__ == '__main__':
     unittest.main()
