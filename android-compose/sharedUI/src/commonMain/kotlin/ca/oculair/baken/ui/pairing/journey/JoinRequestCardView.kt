@@ -74,7 +74,7 @@ private fun Asking(card: JoinRequestCard.Asking, agents: List<AgentChoice>, acti
     var picked by rememberSaveable { mutableStateOf(emptySet<String>()) }
     Text(FirstOpenStrings.wantsToJoin(card.name), style = LettaTextStyles.titleMediumSemibold)
     Text(FirstOpenStrings.CHECK_PHONE, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    SixDigits(card.code, FirstOpenTags.JOIN_CODE)
+    SixDigits(card.code, Modifier.testTag(FirstOpenTags.JOIN_CODE))
     LettaSegmentedControl(
         LettaSegmentedChoice(
             segments = JoinAccessChoice.entries.map { LettaSegment(it.name, FirstOpenStrings.accessLabel(it)) },
@@ -123,7 +123,7 @@ private fun Failed(card: JoinRequestCard.Failed, actions: JoinRequestActions) {
         Text(copy.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = actions.onDone, modifier = Modifier.testTag(FirstOpenTags.JOIN_DONE)) { Text(copy.action) }
     } else {
-        Text(FirstOpenStrings.APPROVE_FAILED, style = LettaTextStyles.titleSemibold)
+        Text(if (card.ended) FirstOpenStrings.REQUEST_ENDED else FirstOpenStrings.APPROVE_FAILED, style = LettaTextStyles.titleSemibold)
         TextButton(onClick = actions.onDone, modifier = Modifier.testTag(FirstOpenTags.JOIN_DONE)) { Text(FirstOpenStrings.DONE) }
     }
 }

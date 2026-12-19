@@ -43,8 +43,11 @@ sealed interface JoinRequestCard {
     /** "Not me": the request was turned away and nothing was added. */
     data object Dismissed : JoinRequestCard
 
-    /** The decision did not go through; [notAllowed] when this device may not add others. */
-    data class Failed(val notAllowed: Boolean) : JoinRequestCard
+    /**
+     * The decision did not go through: [notAllowed] when this device may not add others, [ended] when the request
+     * had already ended on the other device. Otherwise whether it went through is unknown: check Devices.
+     */
+    data class Failed(val notAllowed: Boolean, val ended: Boolean = false) : JoinRequestCard
 }
 
 /**
@@ -53,7 +56,12 @@ sealed interface JoinRequestCard {
  * leaves the decision to the person. Nothing is approved without Approve. A device that may not add others stops
  * asking at the first refusal and never shows a card.
  */
-class JoinRequestWatcher(rpc: AdminRpcInvoker, private val interval: Duration = DEFAULT_INTERVAL) {
+class JoinRequestWatcher(
+    rpc: AdminRpcInvoker,
+    private val interval: Duration = DEFAULT_INTERVAL,
+    /** Wall-clock epoch seconds: a card whose claim has expired on the host is taken down. */
+    private val nowSec: () -> Long = { 0L },
+) {
     private var lastFailure: ApproveFailure? = null
 
     /** Your Baken has no nearby joins (a host without them answers "Unknown method"). */
@@ -79,9 +87,21 @@ class JoinRequestWatcher(rpc: AdminRpcInvoker, private val interval: Duration = 
      */
     suspend fun watch(available: () -> Boolean = { true }) {
         while (true) {
+            dropEnded(available())
             if (_card.value == JoinRequestCard.None && available() && !lookOnce()) return
             delay(interval)
         }
+    }
+
+    /**
+     * Takes an asking card down once its claim has ended: the host stopped waiting (the request expired or the other
+     * device gave up), or this device is no longer connected to a Baken that takes joins. Later requests then show.
+     */
+    fun dropEnded(connected: Boolean = true) {
+        if (_card.value !is JoinRequestCard.Asking) return
+        val expiry = (approval.state.value as? NearbyApprovalState.Comparing)?.claim?.expiresAtSec ?: 0L
+        val expired = expiry > 0L && nowSec() >= expiry
+        if (expired || !connected) close()
     }
 
     /** One look: false when this device may not add others, or your Baken takes no joins, and should stop asking. */
@@ -110,7 +130,7 @@ class JoinRequestWatcher(rpc: AdminRpcInvoker, private val interval: Duration = 
         approval.approve(choice.access, picked)
         _card.value = when (val state = approval.state.value) {
             is NearbyApprovalState.Confirmed -> JoinRequestCard.Added(state.name)
-            else -> JoinRequestCard.Failed(notAllowed = lastFailure == ApproveFailure.NOT_ALLOWED)
+            else -> failed()
         }
     }
 
@@ -119,12 +139,14 @@ class JoinRequestWatcher(rpc: AdminRpcInvoker, private val interval: Duration = 
         if (_card.value !is JoinRequestCard.Asking) return
         _card.value = JoinRequestCard.Working
         approval.reject()
-        _card.value = if (approval.state.value is NearbyApprovalState.Rejected) {
-            JoinRequestCard.Dismissed
-        } else {
-            JoinRequestCard.Failed(notAllowed = false)
-        }
+        _card.value = if (approval.state.value is NearbyApprovalState.Rejected) JoinRequestCard.Dismissed else failed()
     }
+
+    /** A decision that did not go through: not allowed, the request already ended, or something else. */
+    private fun failed(): JoinRequestCard.Failed = JoinRequestCard.Failed(
+        notAllowed = lastFailure == ApproveFailure.NOT_ALLOWED,
+        ended = lastFailure == ApproveFailure.EXPIRED || lastFailure == ApproveFailure.BROWSER_UNREACHABLE,
+    )
 
     /** Closes a finished card and goes back to looking. */
     fun close() {

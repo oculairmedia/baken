@@ -7719,6 +7719,7 @@ abstract interface ca.oculair.baken.data.pairing.journey/FirstOpenPorts { // ca.
 
     abstract suspend fun connect(kotlin/String) // ca.oculair.baken.data.pairing.journey/FirstOpenPorts.connect|connect(kotlin.String){}[0]
     abstract suspend fun setUpHere() // ca.oculair.baken.data.pairing.journey/FirstOpenPorts.setUpHere|setUpHere(){}[0]
+    open fun takePendingLink(): kotlin/String? // ca.oculair.baken.data.pairing.journey/FirstOpenPorts.takePendingLink|takePendingLink(){}[0]
 }
 
 abstract interface ca.oculair.baken.data.pairing.nearby/NearbyHostDiscoveryPort { // ca.oculair.baken.data.pairing.nearby/NearbyHostDiscoveryPort|null[0]
@@ -16701,13 +16702,16 @@ sealed interface ca.oculair.baken.data.pairing.journey/JoinRequestCard { // ca.o
     }
 
     final class Failed : ca.oculair.baken.data.pairing.journey/JoinRequestCard { // ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed|null[0]
-        constructor <init>(kotlin/Boolean) // ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed.<init>|<init>(kotlin.Boolean){}[0]
+        constructor <init>(kotlin/Boolean, kotlin/Boolean = ...) // ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed.<init>|<init>(kotlin.Boolean;kotlin.Boolean){}[0]
 
+        final val ended // ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed.ended|{}ended[0]
+            final fun <get-ended>(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed.ended.<get-ended>|<get-ended>(){}[0]
         final val notAllowed // ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed.notAllowed|{}notAllowed[0]
             final fun <get-notAllowed>(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed.notAllowed.<get-notAllowed>|<get-notAllowed>(){}[0]
 
         final fun component1(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed.component1|component1(){}[0]
-        final fun copy(kotlin/Boolean = ...): ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed // ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed.copy|copy(kotlin.Boolean){}[0]
+        final fun component2(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed.component2|component2(){}[0]
+        final fun copy(kotlin/Boolean = ..., kotlin/Boolean = ...): ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed // ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed.copy|copy(kotlin.Boolean;kotlin.Boolean){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.pairing.journey/JoinRequestCard.Failed.toString|toString(){}[0]
@@ -60739,6 +60743,7 @@ final class ca.oculair.baken.data.pairing.journey/FirstOpenJourney { // ca.ocula
         final fun <get-step>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.pairing.journey/FirstOpenStep> // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.step.<get-step>|<get-step>(){}[0]
 
     final fun send(ca.oculair.baken.data.pairing.journey/FirstOpenEvent) // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.send|send(ca.oculair.baken.data.pairing.journey.FirstOpenEvent){}[0]
+    final fun takePendingLink() // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.takePendingLink|takePendingLink(){}[0]
     final suspend fun codesDiffer() // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.codesDiffer|codesDiffer(){}[0]
     final suspend fun connect(kotlin/String) // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.connect|connect(kotlin.String){}[0]
     final suspend fun followLink() // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.followLink|followLink(){}[0]
@@ -60754,12 +60759,13 @@ final class ca.oculair.baken.data.pairing.journey/FirstOpenMachine { // ca.ocula
 }
 
 final class ca.oculair.baken.data.pairing.journey/JoinRequestWatcher { // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher|null[0]
-    constructor <init>(ca.oculair.baken.data.repository.modelcontrol/AdminRpcInvoker, kotlin.time/Duration = ...) // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.<init>|<init>(ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker;kotlin.time.Duration){}[0]
+    constructor <init>(ca.oculair.baken.data.repository.modelcontrol/AdminRpcInvoker, kotlin.time/Duration = ..., kotlin/Function0<kotlin/Long> = ...) // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.<init>|<init>(ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker;kotlin.time.Duration;kotlin.Function0<kotlin.Long>){}[0]
 
     final val card // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.card|{}card[0]
         final fun <get-card>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.pairing.journey/JoinRequestCard> // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.card.<get-card>|<get-card>(){}[0]
 
     final fun close() // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.close|close(){}[0]
+    final fun dropEnded(kotlin/Boolean = ...) // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.dropEnded|dropEnded(kotlin.Boolean){}[0]
     final suspend fun approve(ca.oculair.baken.data.pairing.journey/JoinAccessChoice, kotlin.collections/Set<kotlin/String> = ...) // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.approve|approve(ca.oculair.baken.data.pairing.journey.JoinAccessChoice;kotlin.collections.Set<kotlin.String>){}[0]
     final suspend fun lookOnce(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.lookOnce|lookOnce(){}[0]
     final suspend fun notMe() // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.notMe|notMe(){}[0]
@@ -60785,12 +60791,14 @@ final class ca.oculair.baken.data.pairing.nearby.join/NearbyApproval { // ca.ocu
 }
 
 final class ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim { // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim|null[0]
-    constructor <init>(ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalId, ca.oculair.baken.data.pairing.join/JoinNodeId, kotlin/String, ca.oculair.baken.data.pairing.join/JoinAccess, ca.oculair.baken.data.pairing.join/ComparisonCode, ca.oculair.baken.data.pairing.join/HostNonce) // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.<init>|<init>(ca.oculair.baken.data.pairing.nearby.join.NearbyApprovalId;ca.oculair.baken.data.pairing.join.JoinNodeId;kotlin.String;ca.oculair.baken.data.pairing.join.JoinAccess;ca.oculair.baken.data.pairing.join.ComparisonCode;ca.oculair.baken.data.pairing.join.HostNonce){}[0]
+    constructor <init>(ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalId, ca.oculair.baken.data.pairing.join/JoinNodeId, kotlin/String, ca.oculair.baken.data.pairing.join/JoinAccess, ca.oculair.baken.data.pairing.join/ComparisonCode, ca.oculair.baken.data.pairing.join/HostNonce, kotlin/Long = ...) // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.<init>|<init>(ca.oculair.baken.data.pairing.nearby.join.NearbyApprovalId;ca.oculair.baken.data.pairing.join.JoinNodeId;kotlin.String;ca.oculair.baken.data.pairing.join.JoinAccess;ca.oculair.baken.data.pairing.join.ComparisonCode;ca.oculair.baken.data.pairing.join.HostNonce;kotlin.Long){}[0]
 
     final val access // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.access|{}access[0]
         final fun <get-access>(): ca.oculair.baken.data.pairing.join/JoinAccess // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.access.<get-access>|<get-access>(){}[0]
     final val comparisonCode // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.comparisonCode|{}comparisonCode[0]
         final fun <get-comparisonCode>(): ca.oculair.baken.data.pairing.join/ComparisonCode // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.comparisonCode.<get-comparisonCode>|<get-comparisonCode>(){}[0]
+    final val expiresAtSec // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.expiresAtSec|{}expiresAtSec[0]
+        final fun <get-expiresAtSec>(): kotlin/Long // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.expiresAtSec.<get-expiresAtSec>|<get-expiresAtSec>(){}[0]
     final val hostNonce // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.hostNonce|{}hostNonce[0]
         final fun <get-hostNonce>(): ca.oculair.baken.data.pairing.join/HostNonce // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.hostNonce.<get-hostNonce>|<get-hostNonce>(){}[0]
     final val id // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.id|{}id[0]
@@ -60806,7 +60814,8 @@ final class ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim { // c
     final fun component4(): ca.oculair.baken.data.pairing.join/JoinAccess // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.component4|component4(){}[0]
     final fun component5(): ca.oculair.baken.data.pairing.join/ComparisonCode // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.component5|component5(){}[0]
     final fun component6(): ca.oculair.baken.data.pairing.join/HostNonce // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.component6|component6(){}[0]
-    final fun copy(ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalId = ..., ca.oculair.baken.data.pairing.join/JoinNodeId = ..., kotlin/String = ..., ca.oculair.baken.data.pairing.join/JoinAccess = ..., ca.oculair.baken.data.pairing.join/ComparisonCode = ..., ca.oculair.baken.data.pairing.join/HostNonce = ...): ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.copy|copy(ca.oculair.baken.data.pairing.nearby.join.NearbyApprovalId;ca.oculair.baken.data.pairing.join.JoinNodeId;kotlin.String;ca.oculair.baken.data.pairing.join.JoinAccess;ca.oculair.baken.data.pairing.join.ComparisonCode;ca.oculair.baken.data.pairing.join.HostNonce){}[0]
+    final fun component7(): kotlin/Long // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.component7|component7(){}[0]
+    final fun copy(ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalId = ..., ca.oculair.baken.data.pairing.join/JoinNodeId = ..., kotlin/String = ..., ca.oculair.baken.data.pairing.join/JoinAccess = ..., ca.oculair.baken.data.pairing.join/ComparisonCode = ..., ca.oculair.baken.data.pairing.join/HostNonce = ..., kotlin/Long = ...): ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.copy|copy(ca.oculair.baken.data.pairing.nearby.join.NearbyApprovalId;ca.oculair.baken.data.pairing.join.JoinNodeId;kotlin.String;ca.oculair.baken.data.pairing.join.JoinAccess;ca.oculair.baken.data.pairing.join.ComparisonCode;ca.oculair.baken.data.pairing.join.HostNonce;kotlin.Long){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.pairing.nearby.join/NearbyApprovalClaim.toString|toString(){}[0]

@@ -29,6 +29,9 @@ class AndroidFirstOpenPorts @Inject constructor(
         ),
     )
 
+    /** A baken://pair link that opened the app before it was set up (staged in memory by the launch intent). */
+    override fun takePendingLink(): String? = PendingPairLink.take()
+
     override suspend fun connect(address: String) {
         val url = if (address.contains("://")) address else "https://$address"
         settings.saveConfig(LettaConfig(id = OWN_SERVER_CONFIG_ID, mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = url))

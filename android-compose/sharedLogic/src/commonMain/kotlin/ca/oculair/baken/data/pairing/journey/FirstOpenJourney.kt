@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -39,6 +40,9 @@ interface FirstOpenPorts {
 
     /** "I run my own server": saves [address] as the server and switches to it. */
     suspend fun connect(address: String)
+
+    /** A pairing link opened from outside the app before it was set up, taken once; null when there is none. */
+    fun takePendingLink(): String? = null
 }
 
 /**
@@ -57,8 +61,21 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
     private var requester: NearbyRequester? = null
 
     fun send(event: FirstOpenEvent) {
-        _step.update { machine.next(it, event) }
+        var before: FirstOpenStep = FirstOpenStep.Welcome
+        val after = _step.updateAndGet { current ->
+            before = current
+            machine.next(current, event)
+        }
+        when {
+            // Arriving on a fallback: a link that already failed belongs to an earlier attempt, so start clean.
+            !before.linking() && after.linking() && link.state.value is PairingState.Failed -> link.reset()
+            // Leaving the fallbacks withdraws a link pairing that has not committed, so the active Baken never changes
+            // behind another screen; one that already committed finishes and still moves the journey on.
+            before.linking() && !after.linking() -> link.cancel()
+        }
     }
+
+    private fun FirstOpenStep.linking() = this == FirstOpenStep.ScanCode || this == FirstOpenStep.PasteLink
 
     /**
      * While this device is listening: looks for one of your devices nearby and asks it to let this one in, asking for
@@ -82,12 +99,11 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
         }
     }
 
-    /** Follows the scanned or pasted link while this device is on a fallback screen. */
+    /** Follows the scanned or pasted link for as long as the journey shows. */
     suspend fun followLink() {
-        // A link that already failed belongs to an earlier attempt: start this one clean.
-        if (link.state.value is PairingState.Failed) link.reset()
         link.state.collect { send(FirstOpenEvent.Link(it)) }
     }
+
 
     /** "Set up Baken here" -> Continue: this device becomes the first one. */
     suspend fun setUpHere() = finishSetUp { ports.setUpHere() }
@@ -95,7 +111,12 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
     /** Advanced -> Connect: this device uses the server at [address]. */
     suspend fun connect(address: String) = finishSetUp { ports.connect(address.trim()) }
 
+    /**
+     * Runs one setup [step] and reports its outcome only to the screen that started it: a result that arrives after the
+     * person moved on (Back from Advanced to Set up here) changes nothing.
+     */
     private suspend fun finishSetUp(step: suspend () -> Unit) {
+        val started = _step.value
         val done = try {
             step()
             true
@@ -104,8 +125,20 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
         } catch (_: Exception) {
             false
         }
-        send(if (done) FirstOpenEvent.SetUpFinished else FirstOpenEvent.SetUpFailed)
+        val outcome = if (done) FirstOpenEvent.SetUpFinished else FirstOpenEvent.SetUpFailed
+        _step.update { current -> if (current == started) machine.next(current, outcome) else current }
     }
+
+    /**
+     * A link opened from outside the app before setup: the journey opens on pasting it, stopped at the trust prompt
+     * (nothing is dialled until the person confirms). Without one it stays on Welcome.
+     */
+    fun takePendingLink() {
+        val pending = ports.takePendingLink() ?: return
+        send(FirstOpenEvent.PasteInstead)
+        link.submit(pending)
+    }
+
 
     /** "The codes are different": stops the request; nothing is joined. */
     suspend fun codesDiffer() {

@@ -11484,6 +11484,8 @@ final object ca.oculair.baken.ui.pairing.journey/FirstOpenStrings { // ca.oculai
         final fun <get-PASTE_TITLE>(): kotlin/String // ca.oculair.baken.ui.pairing.journey/FirstOpenStrings.PASTE_TITLE.<get-PASTE_TITLE>|<get-PASTE_TITLE>(){}[0]
     final const val PICK_AGENTS_HINT // ca.oculair.baken.ui.pairing.journey/FirstOpenStrings.PICK_AGENTS_HINT|{}PICK_AGENTS_HINT[0]
         final fun <get-PICK_AGENTS_HINT>(): kotlin/String // ca.oculair.baken.ui.pairing.journey/FirstOpenStrings.PICK_AGENTS_HINT.<get-PICK_AGENTS_HINT>|<get-PICK_AGENTS_HINT>(){}[0]
+    final const val REQUEST_ENDED // ca.oculair.baken.ui.pairing.journey/FirstOpenStrings.REQUEST_ENDED|{}REQUEST_ENDED[0]
+        final fun <get-REQUEST_ENDED>(): kotlin/String // ca.oculair.baken.ui.pairing.journey/FirstOpenStrings.REQUEST_ENDED.<get-REQUEST_ENDED>|<get-REQUEST_ENDED>(){}[0]
     final const val SCAN_BODY // ca.oculair.baken.ui.pairing.journey/FirstOpenStrings.SCAN_BODY|{}SCAN_BODY[0]
         final fun <get-SCAN_BODY>(): kotlin/String // ca.oculair.baken.ui.pairing.journey/FirstOpenStrings.SCAN_BODY.<get-SCAN_BODY>|<get-SCAN_BODY>(){}[0]
     final const val SCAN_INSTEAD // ca.oculair.baken.ui.pairing.journey/FirstOpenStrings.SCAN_INSTEAD|{}SCAN_INSTEAD[0]

@@ -6800,6 +6800,7 @@ public final class ca/oculair/baken/ui/pairing/journey/FirstOpenStrings {
 	public static final field PASTE_LINK_INSTEAD Ljava/lang/String;
 	public static final field PASTE_TITLE Ljava/lang/String;
 	public static final field PICK_AGENTS_HINT Ljava/lang/String;
+	public static final field REQUEST_ENDED Ljava/lang/String;
 	public static final field SCAN_BODY Ljava/lang/String;
 	public static final field SCAN_INSTEAD Ljava/lang/String;
 	public static final field SCAN_TITLE Ljava/lang/String;

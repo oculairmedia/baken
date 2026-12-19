@@ -74,20 +74,26 @@ private fun BrandRow() {
     }
 }
 
-/** The page title and the sentence under it. */
+/** A screen's words: its title and, under it, the sentence that says what to do. */
+internal class Copy(val title: String, val body: String? = null)
+
+/** One thing the person can do: what it says, its test tag, and what it does. */
+internal class Action(val text: String, val tag: String, val enabled: Boolean = true, val onClick: () -> Unit)
+
+/** The page title and the sentence under it, centred over a result. */
 @Composable
-internal fun Heading(title: String, body: String? = null, centered: Boolean = false) {
+internal fun Heading(copy: Copy, centered: Boolean = false) {
     val align = if (centered) TextAlign.Center else TextAlign.Start
-    Text(title, style = LettaTextStyles.pageTitle, textAlign = align, modifier = Modifier.fillMaxWidth())
-    body?.let {
+    Text(copy.title, style = LettaTextStyles.pageTitle, textAlign = align, modifier = Modifier.fillMaxWidth())
+    copy.body?.let {
         Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align, modifier = Modifier.fillMaxWidth())
     }
 }
 
-/** One of Welcome's two big choices. */
+/** One of Welcome's two big choices: its [icon], its [copy] (the choice and who it is for) and its [action]. */
 @Composable
-internal fun ChoiceCard(icon: ImageVector, title: String, detail: String, tag: String, onClick: () -> Unit) {
-    LettaCard(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag(tag)) {
+internal fun ChoiceCard(icon: ImageVector, copy: Copy, action: Action) {
+    LettaCard(onClick = action.onClick, modifier = Modifier.fillMaxWidth().testTag(action.tag)) {
         Row(
             Modifier.padding(LettaDimens.Space.lg),
             verticalAlignment = Alignment.CenterVertically,
@@ -95,8 +101,10 @@ internal fun ChoiceCard(icon: ImageVector, title: String, detail: String, tag: S
         ) {
             LettaIcon(icon, contentDescription = null, style = LettaIconStyle(size = LettaControlTokens.iconButton))
             Column(verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
-                Text(title, style = LettaTextStyles.titleSemibold)
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(copy.title, style = LettaTextStyles.titleSemibold)
+                copy.body?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
@@ -104,12 +112,12 @@ internal fun ChoiceCard(icon: ImageVector, title: String, detail: String, tag: S
 
 /** The six digits both screens show, read digit by digit by screen readers. */
 @Composable
-internal fun SixDigits(code: ComparisonCode, tag: String) {
+internal fun SixDigits(code: ComparisonCode, modifier: Modifier) {
     Text(
         JoinStrings.spaced(code),
         style = LettaTextStyles.monoCode,
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().testTag(tag).semantics {
+        modifier = modifier.fillMaxWidth().semantics {
             liveRegion = LiveRegionMode.Polite
             this.contentDescription = JoinStrings.spoken(code)
         },
@@ -118,29 +126,31 @@ internal fun SixDigits(code: ComparisonCode, tag: String) {
 
 /** The main action, full width. */
 @Composable
-internal fun PrimaryAction(text: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag(tag)) { Text(text) }
+internal fun PrimaryAction(action: Action) {
+    Button(onClick = action.onClick, enabled = action.enabled, modifier = Modifier.fillMaxWidth().testTag(action.tag)) {
+        Text(action.text)
+    }
 }
 
 /** The quieter second way, full width. */
 @Composable
-internal fun SecondaryAction(text: String, tag: String, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag(tag)) { Text(text) }
+internal fun SecondaryAction(action: Action) {
+    FilledTonalButton(onClick = action.onClick, modifier = Modifier.fillMaxWidth().testTag(action.tag)) { Text(action.text) }
 }
 
 /** A text action under the others. */
 @Composable
-internal fun QuietAction(text: String, tag: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag(tag)) { Text(text) }
+internal fun QuietAction(action: Action) {
+    TextButton(onClick = action.onClick, modifier = Modifier.fillMaxWidth().testTag(action.tag)) { Text(action.text) }
 }
 
-/** The searching mark: a spinner the size of the prototype's pulse. */
+/** The searching mark: a spinner the size of the prototype's pulse, over what is happening. */
 @Composable
-internal fun SearchingMark(label: String) {
+internal fun SearchingMark(copy: Copy) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         LettaSpinner(size = ShellDimens.heroMark)
         Text(
-            label,
+            copy.title,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = LettaDimens.Space.md).testTag(FirstOpenTags.LISTENING),
@@ -163,34 +173,34 @@ internal fun ResultMark(ok: Boolean) {
     }
 }
 
-/** A card with a title over a value (the name this device goes by). */
+/** A card with a title over a value (the name this device goes by); [valueModifier] tags the value. */
 @Composable
-internal fun NamedCard(title: String, value: String, tag: String) {
+internal fun NamedCard(copy: Copy, valueModifier: Modifier) {
     LettaCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(LettaDimens.Space.lg), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
-            Text(title, style = LettaTextStyles.titleSemibold)
-            Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(tag))
+            Text(copy.title, style = LettaTextStyles.titleSemibold)
+            copy.body?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = valueModifier) }
         }
     }
 }
 
-/** A labelled text field (the server address). */
+/** A text field: [copy] is its label and placeholder, [field] its text; [modifier] tags it. */
 @Composable
-internal fun LabelledField(label: String, value: String, tag: String, hint: String? = null, onChange: (String) -> Unit) {
+internal fun LabelledField(copy: Copy, field: FieldState, modifier: Modifier) {
     OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = { Text(label) },
-        placeholder = hint?.let { { Text(it) } },
+        value = field.text,
+        onValueChange = field.set,
+        label = { Text(copy.title) },
+        placeholder = copy.body?.let { { Text(it) } },
         singleLine = true,
-        modifier = Modifier.fillMaxWidth().testTag(tag),
+        modifier = modifier.fillMaxWidth(),
     )
 }
 
 /** Remembers a field's text across recomposition and rotation. */
 @Composable
-internal fun rememberField(initial: String = ""): FieldState {
-    var text by rememberSaveable { mutableStateOf(initial) }
+internal fun rememberField(): FieldState {
+    var text by rememberSaveable { mutableStateOf("") }
     return FieldState(text) { text = it }
 }
 

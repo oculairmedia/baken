@@ -90,8 +90,10 @@ private fun FirstOpenEffects(journey: FirstOpenJourney, step: FirstOpenStep, cam
     // Listening and comparing are one request: leaving Listening for the code must not cancel it.
     val joining = step == FirstOpenStep.Listening || step is FirstOpenStep.CheckCode
     LaunchedEffect(journey, joining) { if (joining) journey.listen() }
-    val linking = step == FirstOpenStep.ScanCode || step == FirstOpenStep.PasteLink
-    LaunchedEffect(journey, linking) { if (linking) journey.followLink() }
+    LaunchedEffect(journey) {
+        journey.takePendingLink()
+        journey.followLink()
+    }
     LaunchedEffect(step, camera) {
         val cameraOff = (step as? FirstOpenStep.Failed)?.failure == FirstOpenFailure.CAMERA_OFF
         when {
@@ -112,7 +114,7 @@ private fun FirstOpenEffects(journey: FirstOpenJourney, step: FirstOpenStep, cam
 fun JoinRequestOverlay(bindings: InstallAndPairBindings?) {
     val rpc = bindings?.rpc ?: return
     val scope = rememberCoroutineScope()
-    val watcher = remember(rpc) { JoinRequestWatcher(rpc) }
+    val watcher = remember(rpc) { JoinRequestWatcher(rpc, nowSec = { bindings.nowMs() / MS_PER_SEC }) }
     // Only a host that takes nearby joins is asked; the host's capabilities arrive once it is connected.
     LaunchedEffect(watcher) { watcher.watch(bindings.nearbyJoins) }
     val card by watcher.card.collectAsState()
@@ -132,3 +134,5 @@ fun JoinRequestOverlay(bindings: InstallAndPairBindings?) {
         )
     }
 }
+
+private const val MS_PER_SEC = 1_000L

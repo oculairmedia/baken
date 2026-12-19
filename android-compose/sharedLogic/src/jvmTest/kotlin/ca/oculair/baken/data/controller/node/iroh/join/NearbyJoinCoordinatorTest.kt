@@ -111,6 +111,25 @@ class NearbyJoinCoordinatorTest {
     }
 
     @Test
+    fun pickedAgentsNarrowAnAlreadyPairedDeviceAndNeverWidenIt() = runTest {
+        val world = World(this)
+        world.pairing.setAgentScope(claimant.value, setOf("agent-1", "agent-2"))
+        world.pairing.admit(JoinFixtures.browser, "Phone", IrohPeerCapabilities.CHAT_ROLE, setOf("agent-1", "agent-2"))
+        val requester = world.network.listen(JoinFixtures.browser)
+        val id = world.enqueue().requestId
+        val channel = requester.accept()
+        val nonce = world.coordinator.claim(id, claimant).started.hostNonce
+        assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
+
+        val decision = NearbyJoinCoordinator.Decision(nonce, JoinAccess.CHAT, setOf("agent-1", "agent-9"))
+        val peer = world.coordinator.confirm(id, claimant, decision)
+
+        assertEquals(setOf("agent-1"), peer.agentIds)
+        assertEquals(setOf("agent-1"), world.pairing.peer(JoinFixtures.browser.hex)?.agentIds)
+        assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(channel.receive())))
+    }
+
+    @Test
     fun emptyGrantRefusesAndClosesWelcomedChannel() = runTest {
         for (authorization in listOf(IrohPeerCapabilities.DEVICES_APPROVE, IrohPeerCapabilities.ADMIN_FULL)) {
             val world = World(this)

@@ -64,7 +64,11 @@ object JoinAdminWire {
     /** {link} -> {pending_id, host_node_id, host_nonce, browser_node_id, name}. Dials the browser. */
     const val ADMIT = "pair.join.admit"
 
-    /** {pending_id | requestId+host_nonce, access, agent_ids?} -> {node_id, name, capabilities, agent_ids?}. Stores the grant. */
+    /**
+     * Stores a joining device's grant. A browser sign-in sends {pending_id, access}. A nearby join sends
+     * {requestId, hostNonce, access?, agent_ids?} (the claim's camel-case keys from [NearbyJoinAdminWire]). Both return
+     * {node_id, name, capabilities, agent_ids?}.
+     */
     const val CONFIRM = "pair.join.confirm"
 
     /** {pending_id} -> {cancelled}. Tells the browser no. */

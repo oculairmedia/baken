@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
  * device that may not add others or a Baken without nearby joins.
  */
 class JoinRequestWatcherTest {
-    private class Host(private val confirmEchoesAgents: Boolean = true) {
+    private class Host {
         val calls = mutableListOf<Pair<String, JsonObject>>()
         var waiting = true
         var refuse: String? = null
@@ -44,10 +44,9 @@ class JoinRequestWatcherTest {
                 JoinAdminWire.CONFIRM -> buildJsonObject {
                     put(JoinAdminWire.NODE_ID, JoinFixtures.browser.hex)
                     val agents = params[JoinAdminWire.AGENT_IDS]
-                    if (confirmEchoesAgents && agents != null) put(JoinAdminWire.AGENT_IDS, agents)
+                    if (agents != null) put(JoinAdminWire.AGENT_IDS, agents)
                 }
                 JoinAdminWire.CANCEL -> buildJsonObject { put(JoinAdminWire.CANCELLED, true) }
-                "pair.peer.set_agents" -> buildJsonObject { put("nodeId", JoinFixtures.browser.hex) }
                 else -> error("unexpected $method")
             }
         }
@@ -89,18 +88,29 @@ class JoinRequestWatcherTest {
     }
 
     @Test
-    fun pickedAgentsTravelWithTheApprovalAndAnOlderHostIsToldStraightAfter() = runTest {
-        val current = Host()
-        JoinRequestWatcher(current.rpc).apply { lookOnce(); approve(JoinAccessChoice.PICK_AGENTS, setOf("a2", "a1")) }
-        assertEquals(agents("a1", "a2"), current.params(JoinAdminWire.CONFIRM)[JoinAdminWire.AGENT_IDS])
-        assertFalse(current.calls.any { it.first == "pair.peer.set_agents" })
+    fun pickedAgentsTravelInTheOneApprovalAndNothingNarrowsAfterAdmission() = runTest {
+        val host = Host()
+        JoinRequestWatcher(host.rpc).apply { lookOnce(); approve(JoinAccessChoice.PICK_AGENTS, setOf("a2", "a1")) }
+        assertEquals(agents("a1", "a2"), host.params(JoinAdminWire.CONFIRM)[JoinAdminWire.AGENT_IDS])
+        assertFalse(host.calls.any { it.first == "pair.peer.set_agents" })
+    }
 
-        val older = Host(confirmEchoesAgents = false)
-        val watcher = JoinRequestWatcher(older.rpc)
+    @Test
+    fun aClaimThatEndedOnTheHostIsTakenDownSoLaterRequestsShow() = runTest {
+        var now = 0L
+        val host = Host()
+        val watcher = JoinRequestWatcher(host.rpc, nowSec = { now })
         watcher.lookOnce()
-        watcher.approve(JoinAccessChoice.PICK_AGENTS, setOf("a1"))
-        assertEquals(JoinRequestCard.Added("Pixel 9 Pro"), watcher.card.value)
-        assertEquals(agents("a1"), older.params("pair.peer.set_agents")[JoinAdminWire.AGENT_IDS])
+        assertIs<JoinRequestCard.Asking>(watcher.card.value)
+        now = JoinFixtures.request.createdAtSec + 30
+        watcher.dropEnded()
+        assertIs<JoinRequestCard.Asking>(watcher.card.value)
+        now = JoinFixtures.request.createdAtSec + 120
+        watcher.dropEnded()
+        assertEquals(JoinRequestCard.None, watcher.card.value)
+        watcher.lookOnce()
+        watcher.dropEnded(connected = false)
+        assertEquals(JoinRequestCard.None, watcher.card.value)
     }
 
     @Test
@@ -132,14 +142,19 @@ class JoinRequestWatcherTest {
     }
 
     @Test
-    fun aRefusedApprovalSaysSoAndOnlyANotAllowedOneSaysWhy() = runTest {
-        for ((refusal, notAllowed) in listOf(JoinRefusalCode.NOT_ALLOWED.message to true, "boom" to false)) {
+    fun aRefusedApprovalSaysWhyOnlyWhenItKnows() = runTest {
+        val cases = listOf(
+            JoinRefusalCode.NOT_ALLOWED.message to JoinRequestCard.Failed(notAllowed = true),
+            JoinRefusalCode.EXPIRED.message to JoinRequestCard.Failed(notAllowed = false, ended = true),
+            "boom" to JoinRequestCard.Failed(notAllowed = false),
+        )
+        for ((refusal, expected) in cases) {
             val host = Host()
             val watcher = JoinRequestWatcher(host.rpc)
             watcher.lookOnce()
             host.refuse = refusal
             watcher.approve(JoinAccessChoice.EVERYTHING)
-            assertEquals(JoinRequestCard.Failed(notAllowed), watcher.card.value)
+            assertEquals(expected, watcher.card.value, refusal)
         }
     }
 
@@ -179,6 +194,7 @@ class JoinRequestWatcherTest {
             put("requesterNonce", JoinFixtures.request.nonce.text)
             put("name", "Pixel 9 Pro")
             put("createdAtSec", JoinFixtures.request.createdAtSec)
+            put("expiresAtSec", JoinFixtures.request.createdAtSec + 90)
             put("requestedAccess", "chat")
         }
     }

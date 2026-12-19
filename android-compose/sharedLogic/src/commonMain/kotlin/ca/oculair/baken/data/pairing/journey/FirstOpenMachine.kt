@@ -110,7 +110,7 @@ sealed interface FirstOpenEvent {
 class FirstOpenMachine(private val canListen: Boolean = true, private val canScan: Boolean = true) {
     fun next(step: FirstOpenStep, event: FirstOpenEvent): FirstOpenStep = when (event) {
         is FirstOpenEvent.Nearby -> if (step.joining()) nearby(step, event.state) else step
-        is FirstOpenEvent.Link -> if (step.linking()) link(step, event.state) else step
+        is FirstOpenEvent.Link -> link(step, event.state)
         FirstOpenEvent.Forward -> (step as? FirstOpenStep.Failed)?.let { it.retry ?: forward(it.failure) } ?: step
         else -> choice(step, event)
     }
@@ -166,10 +166,13 @@ class FirstOpenMachine(private val canListen: Boolean = true, private val canSca
         else -> FirstOpenFailure.CANT_REACH
     }
 
-    /** A link's outcome: the trust prompt and its errors stay on the scan screen; these leave it. */
+    /**
+     * A link's outcome. A pairing that committed is in wherever the person has gone since (leaving a fallback withdraws
+     * only one that has not); its failures and the trust prompt belong to the scan and paste screens.
+     */
     private fun link(step: FirstOpenStep, state: PairingState): FirstOpenStep = when {
-        state is PairingState.Paired -> FirstOpenStep.YoureIn
-        state is PairingState.Failed -> linkFailure(state.error)?.let(::failed) ?: step
+        state is PairingState.Paired -> if (step == FirstOpenStep.Done) step else FirstOpenStep.YoureIn
+        state is PairingState.Failed && step.linking() -> linkFailure(state.error)?.let(::failed) ?: step
         else -> step
     }
 

@@ -46811,6 +46811,7 @@ public final class ca/oculair/baken/data/pairing/journey/FirstOpenJourney {
 	public final fun listen (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun send (Lca/oculair/baken/data/pairing/journey/FirstOpenEvent;)V
 	public final fun setUpHere (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun takePendingLink ()V
 }
 
 public final class ca/oculair/baken/data/pairing/journey/FirstOpenMachine {
@@ -46827,6 +46828,11 @@ public abstract interface class ca/oculair/baken/data/pairing/journey/FirstOpenP
 	public abstract fun getFirstOpen ()Z
 	public abstract fun getPairing ()Lca/oculair/baken/data/pairing/composition/PairingPorts;
 	public abstract fun setUpHere (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun takePendingLink ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenPorts$DefaultImpls {
+	public static fun takePendingLink (Lca/oculair/baken/data/pairing/journey/FirstOpenPorts;)Ljava/lang/String;
 }
 
 public abstract interface class ca/oculair/baken/data/pairing/journey/FirstOpenStep {
@@ -46958,11 +46964,14 @@ public final class ca/oculair/baken/data/pairing/journey/JoinRequestCard$Dismiss
 }
 
 public final class ca/oculair/baken/data/pairing/journey/JoinRequestCard$Failed : ca/oculair/baken/data/pairing/journey/JoinRequestCard {
-	public fun <init> (Z)V
+	public fun <init> (ZZ)V
+	public synthetic fun <init> (ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
-	public final fun copy (Z)Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Failed;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Failed;ZILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Failed;
+	public final fun component2 ()Z
+	public final fun copy (ZZ)Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Failed;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Failed;ZZILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Failed;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnded ()Z
 	public final fun getNotAllowed ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -46984,11 +46993,13 @@ public final class ca/oculair/baken/data/pairing/journey/JoinRequestCard$Working
 
 public final class ca/oculair/baken/data/pairing/journey/JoinRequestWatcher {
 	public static final field Companion Lca/oculair/baken/data/pairing/journey/JoinRequestWatcher$Companion;
-	public synthetic fun <init> (Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;JLkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;JLkotlin/jvm/functions/Function0;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun approve (Lca/oculair/baken/data/pairing/journey/JoinAccessChoice;Ljava/util/Set;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun approve$default (Lca/oculair/baken/data/pairing/journey/JoinRequestWatcher;Lca/oculair/baken/data/pairing/journey/JoinAccessChoice;Ljava/util/Set;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun close ()V
+	public final fun dropEnded (Z)V
+	public static synthetic fun dropEnded$default (Lca/oculair/baken/data/pairing/journey/JoinRequestWatcher;ZILjava/lang/Object;)V
 	public final fun getCard ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun lookOnce (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun notMe (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -47118,18 +47129,21 @@ public final class ca/oculair/baken/data/pairing/nearby/join/NearbyApproval {
 }
 
 public final class ca/oculair/baken/data/pairing/nearby/join/NearbyApprovalClaim {
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/join/JoinAccess;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/join/JoinAccess;Ljava/lang/String;Ljava/lang/String;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/join/JoinAccess;Ljava/lang/String;Ljava/lang/String;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-hSzF_4M ()Ljava/lang/String;
 	public final fun component2-4O8D5LQ ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Lca/oculair/baken/data/pairing/join/JoinAccess;
 	public final fun component5-wSKo8ZM ()Ljava/lang/String;
 	public final fun component6-LRpRJRE ()Ljava/lang/String;
-	public final fun copy-fTWlG44 (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/join/JoinAccess;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/pairing/nearby/join/NearbyApprovalClaim;
-	public static synthetic fun copy-fTWlG44$default (Lca/oculair/baken/data/pairing/nearby/join/NearbyApprovalClaim;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/join/JoinAccess;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/pairing/nearby/join/NearbyApprovalClaim;
+	public final fun component7 ()J
+	public final fun copy-LDxMEFY (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/join/JoinAccess;Ljava/lang/String;Ljava/lang/String;J)Lca/oculair/baken/data/pairing/nearby/join/NearbyApprovalClaim;
+	public static synthetic fun copy-LDxMEFY$default (Lca/oculair/baken/data/pairing/nearby/join/NearbyApprovalClaim;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/join/JoinAccess;Ljava/lang/String;Ljava/lang/String;JILjava/lang/Object;)Lca/oculair/baken/data/pairing/nearby/join/NearbyApprovalClaim;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAccess ()Lca/oculair/baken/data/pairing/join/JoinAccess;
 	public final fun getComparisonCode-wSKo8ZM ()Ljava/lang/String;
+	public final fun getExpiresAtSec ()J
 	public final fun getHostNonce-LRpRJRE ()Ljava/lang/String;
 	public final fun getId-hSzF_4M ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;

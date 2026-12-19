@@ -34,7 +34,7 @@ object FirstOpenStrings {
 
     // You're in.
     const val YOURE_IN = "You're in"
-    const val YOURE_IN_BODY = "This device can use everything on your $NAME."
+    const val YOURE_IN_BODY = "This device is now one of your devices. What it can use was chosen on your other device."
     const val OPEN_AGENTS = "Open my agents"
 
     // Fallbacks.
@@ -66,7 +66,8 @@ object FirstOpenStrings {
     const val DISMISSED = "Request dismissed. Nothing was added."
     const val SEE_DEVICES = "See devices"
     const val DONE = "Done"
-    const val APPROVE_FAILED = "That didn't go through. Nothing was added."
+    const val APPROVE_FAILED = "That couldn't be finished. Check Devices to see whether it was added."
+    const val REQUEST_ENDED = "That request has ended. Nothing was added."
     const val PICK_AGENTS_HINT = "Choose the agents it may use"
 
     fun wantsToJoin(name: String) = "$name wants to join"
