@@ -15,7 +15,9 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -53,9 +55,12 @@ internal interface MouthHarness {
 }
 
 /** The real mouth: [VoiceHostMouth] over a [HostTurns] whose host streams the scripted sentences and audio. */
-internal class VoiceHostMouthHarness : MouthHarness {
+internal class VoiceHostMouthHarness(
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    collectorDispatcher: CoroutineDispatcher = dispatcher,
+) : MouthHarness {
     private val simulator = HostSimulator()
-    private val scope = CoroutineScope(Dispatchers.Default)
+    private val scope = CoroutineScope(dispatcher)
     private val turns = HostTurns(simulator, scope)
     private val speaker = RecordingSpeaker()
     private val seen = SeenEvents<VoiceMouthEvent>()
@@ -66,7 +71,9 @@ internal class VoiceHostMouthHarness : MouthHarness {
     override val played: List<Int> get() = speaker.streams.toList()
 
     init {
-        collecting = scope.launch { mouth.events.collect { seen.add(it) } }
+        collecting = scope.launch(collectorDispatcher, start = CoroutineStart.UNDISPATCHED) {
+            mouth.events.collect { seen.add(it) }
+        }
     }
 
     override suspend fun host(sentences: List<SaidSentence>) {
