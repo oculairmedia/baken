@@ -22,6 +22,7 @@ import ca.oculair.baken.data.node.core.CoreNodeId
 import ca.oculair.baken.data.node.core.toAgentPlacement
 import ca.oculair.baken.data.node.membership.ConstellationRoster
 import ca.oculair.baken.data.node.membership.toRoster
+import ca.oculair.baken.data.node.placement.remote.serveRemotePlacementView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -58,6 +59,9 @@ internal class NodeControlMethods(
                 requireCurrent(node, context)
                 PlacementResponse(status?.placement(), status?.gate ?: "ungoverned", nodeId)
             }
+        }
+        router.registerScoped(IrohPeerCapabilities.NODE_PLACEMENT_VIEW) { params, context ->
+            serveRemotePlacementView(params, context, current)
         }
         router.registerScoped(IrohPeerCapabilities.NODE_TELEPORT_TARGETS) { params, context ->
             serve(context) { node -> targets(node, decode<TeleportTargetsRequest>(params), router, context) }
