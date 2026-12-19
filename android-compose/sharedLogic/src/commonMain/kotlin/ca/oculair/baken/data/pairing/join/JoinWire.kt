@@ -25,9 +25,16 @@ sealed interface JoinFrame {
         override fun toString(): String = "Welcome(<redacted>)"
     }
 
+    /**
+     * The host let the device in. A host that knows what it granted says so: [access] (the role's wire name) and the
+     * [agentIds] it may use (absent: every agent its approver may use). Older hosts send neither; both are optional.
+     */
     @Serializable
     @SerialName("admitted")
-    data object Admitted : JoinFrame
+    data class Admitted(
+        @SerialName("access") val access: String? = null,
+        @SerialName("agent_ids") val agentIds: List<String>? = null,
+    ) : JoinFrame
 
     @Serializable
     @SerialName("refused")
@@ -64,7 +71,11 @@ object JoinAdminWire {
     /** {link} -> {pending_id, host_node_id, host_nonce, browser_node_id, name}. Dials the browser. */
     const val ADMIT = "pair.join.admit"
 
-    /** {pending_id, access} -> {node_id, name, capabilities}. Stores the browser's grant. */
+    /**
+     * Stores a joining device's grant. A browser sign-in sends {pending_id, access}. A nearby join sends
+     * {requestId, hostNonce, access?, agent_ids?} (the claim's camel-case keys from [NearbyJoinAdminWire]). Both return
+     * {node_id, name, capabilities, agent_ids?}.
+     */
     const val CONFIRM = "pair.join.confirm"
 
     /** {pending_id} -> {cancelled}. Tells the browser no. */
@@ -79,6 +90,9 @@ object JoinAdminWire {
     const val BROWSER_NODE_ID = "browser_node_id"
     const val NAME = "name"
     const val ACCESS = "access"
+
+    /** Optional on a nearby confirm: the agents the approver picked for the new device; echoed in the result. */
+    const val AGENT_IDS = "agent_ids"
     const val NODE_ID = "node_id"
     const val CAPABILITIES = "capabilities"
     const val CANCELLED = "cancelled"

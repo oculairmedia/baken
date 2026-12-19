@@ -89,7 +89,7 @@ class PendingJoinsTest {
         assertEquals(JoinFixtures.browser.hex, peer.nodeId)
         assertEquals("Chrome on Windows", peer.name)
         assertEquals(IrohPeerCapabilities.DEFAULT_DESKTOP_ROLE, peer.capabilities)
-        assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(channel.receive())))
+        assertEquals(JoinFrame.Admitted("desktop"), JoinFrame.decode(checkNotNull(channel.receive())))
         assertTrue(host.pairing.isPaired(JoinFixtures.browser.hex))
         assertEquals(0, host.joins.waiting)
     }
@@ -226,7 +226,8 @@ class PendingJoinsTest {
             if (elapsed < lifetime) {
                 joins.confirm(id, admin.nodeId, JoinAccess.CHAT)
                 assertTrue(host.pairing.isPaired(JoinFixtures.browser.hex))
-                assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(browser.receive())))
+                // Admitted with exactly the role confirmed (chat) and no agent limit (the admin approver has none).
+                assertEquals(JoinFrame.Admitted("chat"), JoinFrame.decode(checkNotNull(browser.receive())))
             } else {
                 val confirm = refusal { joins.confirm(id, admin.nodeId, JoinAccess.CHAT) }
                 val first = async(start = CoroutineStart.UNDISPATCHED) { confirm() }

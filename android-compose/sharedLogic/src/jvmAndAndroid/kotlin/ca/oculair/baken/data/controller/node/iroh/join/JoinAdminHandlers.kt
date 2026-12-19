@@ -10,6 +10,7 @@ import ca.oculair.baken.data.pairing.join.JoinRefusalCode
 import ca.oculair.baken.data.pairing.join.NearbyJoinAdminWire
 import ca.oculair.baken.data.pairing.join.PendingJoinId
 import ca.oculair.baken.data.transport.identity.TransportPeerId
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
@@ -39,16 +40,21 @@ object JoinAdminHandlers {
         }
         router.registerScoped(JoinAdminWire.CONFIRM) { params, context ->
             val requestId = params.stringOrNull("requestId")?.let(::NearbyRequestId)
+            val chosen = JoinAccess.of(params?.get(JoinAdminWire.ACCESS)?.jsonPrimitive?.contentOrNull)
             val peer = if (requestId != null && nearby != null) {
-                nearby.confirm(requestId, NearbyJoinAdminHandlers.callerOf(context), params.requireHostNonce())
+                // The approving device picks the access; without a choice the requester's own request stands.
+                val decision = NearbyJoinCoordinator.Decision(params.requireHostNonce(), chosen, params.agentIdsOrNull())
+                nearby.confirm(requestId, NearbyJoinAdminHandlers.callerOf(context), decision)
             } else {
-                val access = JoinAccess.of(params?.get(JoinAdminWire.ACCESS)?.jsonPrimitive?.contentOrNull) ?: JoinAccess.CHAT
+                val access = chosen ?: JoinAccess.CHAT
                 joins.confirm(PendingJoinId(params.requireString(JoinAdminWire.PENDING_ID)), approverOf(context).nodeId, access)
             }
             buildJsonObject {
                 put(JoinAdminWire.NODE_ID, peer.nodeId)
                 put(JoinAdminWire.NAME, peer.name)
                 put(JoinAdminWire.CAPABILITIES, buildJsonArray { peer.capabilities.sorted().forEach { add(JsonPrimitive(it)) } })
+                // Echoed so the approver can tell its picked agents were applied (an older host leaves this out).
+                peer.agentIds?.let { ids -> put(JoinAdminWire.AGENT_IDS, JsonArray(ids.sorted().map(::JsonPrimitive))) }
             }
         }
         router.registerScoped(JoinAdminWire.CANCEL) { params, context ->
@@ -72,6 +78,11 @@ object JoinAdminHandlers {
         if (nodeId == null || context.grantedCapabilities.isEmpty()) adminError(JoinRefusalCode.NOT_ALLOWED.message)
         return PendingJoins.Approver(nodeId, context.grantedCapabilities, context.authorizedAgentIds)
     }
+
+    /** The agents the approver picked; absent or empty keeps its own scope. */
+    private fun JsonObject?.agentIdsOrNull(): Set<String>? =
+        (this?.get(JoinAdminWire.AGENT_IDS) as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull?.takeIf(String::isNotBlank) }
+            ?.toSet()?.takeIf { it.isNotEmpty() }
 
     private fun JsonObject?.stringOrNull(key: String): String? =
         this?.get(key)?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }

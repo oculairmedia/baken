@@ -146,7 +146,7 @@ class ConfirmedBrowserJoinTest {
         override val self = JoinFixtures.browser
         var identity = self
         var terminalHost = host
-        var terminal: JoinFrame = JoinFrame.Admitted
+        var terminal: JoinFrame = JoinFrame.Admitted()
         var beforeDecision: () -> Unit = {}
         var stage: suspend () -> Unit = {}
         var failWrite = false

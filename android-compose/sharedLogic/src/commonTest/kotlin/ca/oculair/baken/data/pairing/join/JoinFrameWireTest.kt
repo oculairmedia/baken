@@ -9,7 +9,7 @@ class JoinFrameWireTest {
     fun encodesEveryFrameWithTheExistingWireDiscriminator() {
         val frames = listOf(
             JoinFrame.Welcome("abc", "def") to """{"t":"welcome","nonce":"abc","host_nonce":"def"}""",
-            JoinFrame.Admitted to """{"t":"admitted"}""",
+            JoinFrame.Admitted() to """{"t":"admitted"}""",
             JoinFrame.Refused to """{"t":"refused"}""",
             JoinFrame.Mismatch to """{"t":"mismatch"}""",
         )
@@ -23,7 +23,7 @@ class JoinFrameWireTest {
     fun decodesTheRustWelcomeFixtureAndRejectsUnknownFrames() {
         val rustWelcome = """{"t":"welcome","nonce":"abc","host_nonce":"def"}"""
         assertEquals(JoinFrame.Welcome("abc", "def"), JoinFrame.decode(rustWelcome))
-        assertEquals(JoinFrame.Admitted, JoinFrame.decode("""{"t":"admitted","future":true}"""))
+        assertEquals(JoinFrame.Admitted(), JoinFrame.decode("""{"t":"admitted","future":true}"""))
         assertNull(JoinFrame.decode("""{"t":"unknown"}"""))
     }
 }

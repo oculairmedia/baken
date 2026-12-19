@@ -156,20 +156,31 @@ class PendingJoins(
         } ?: refuse(JoinRefusalCode.EXPIRED)
     }
 
-    suspend fun confirm(pendingId: PendingJoinId, approverId: TransportPeerId, access: JoinAccess): PairedPeer {
+    /**
+     * Admits the pending device with [access], limited to [agentIds] when the approver picked agents (null keeps the
+     * approver's own scope). Both are capped at what the approver holds itself.
+     */
+    suspend fun confirm(
+        pendingId: PendingJoinId,
+        approverId: TransportPeerId,
+        access: JoinAccess,
+        agentIds: Set<String>? = null,
+    ): PairedPeer {
         val entry = take(pendingId, approverId)
         val peer = runCatching {
-            pairing.peer(entry.request.browser.hex) ?: pairing.admit(
-                nodeId = entry.request.browser,
-                name = entry.request.displayName,
-                capabilities = grantFor(access, entry.approver),
-                agentIds = entry.approver.agentIds,
-            )
+            // One locked step admits the device only if it is not paired yet, so a concurrent admission is never
+            // overwritten; an already-paired one keeps its record and picked agents only ever narrow it.
+            val (stored, admitted) = pairing.admitIfAbsent(entry.request.browser, entry.request.displayName) {
+                grantFor(access, entry.approver) to JoinScope.of(agentIds, entry.approver)
+            }
+            val picked = agentIds?.let { JoinScope.of(it, entry.approver) }
+            if (admitted || picked == null) stored else JoinScope.narrow(pairing, entry.request.browser, picked)
         }.getOrElse { failure ->
             runCatching { entry.finish(JoinFrame.Refused) }.exceptionOrNull()?.let(failure::addSuppressed)
             throw failure
         }
-        entry.finish(JoinFrame.Admitted)
+        // Tell the device what it holds, so it can say so: the role (when its grant is exactly one) and its agents.
+        entry.finish(JoinFrame.Admitted(JoinScope.roleOf(pairing, peer.capabilities)?.wire, peer.agentIds?.sorted()))
         entry.event("join.admitted")
         return peer
     }
@@ -307,4 +318,28 @@ private fun dialFailed(request: JoinRequest, e: Exception): Nothing {
         "error" attr (e::class.simpleName ?: "error"),
     )
     refuse(JoinRefusalCode.UNREACHABLE)
+}
+
+/** The agents a joining device may use: what its approver picked, never more than the approver holds. */
+internal object JoinScope {
+    /** The join role [capabilities] is, as the host defines it; null when it is neither (or a mix). */
+    fun roleOf(pairing: IrohPairingService, capabilities: Set<String>): JoinAccess? =
+        JoinAccess.entries.firstOrNull { pairing.roles()[it.wire]?.minus(IrohPeerCapabilities.ADMIN_FULL) == capabilities }
+
+    /**
+     * The paired [device] limited to the agents in [picked] it could already use, narrowed inside the pairing store's
+     * one locked update; a request that leaves it none is refused.
+     */
+    fun narrow(pairing: IrohPairingService, device: JoinNodeId, picked: Set<String>?): PairedPeer {
+        val scope = picked ?: return pairing.peer(device.hex) ?: refuse(JoinRefusalCode.NOT_ALLOWED)
+        return pairing.narrowAgentScope(device, scope) ?: refuse(JoinRefusalCode.NOT_ALLOWED)
+    }
+
+    /** The agents the new device may use: the picked ones inside the approver's own scope, or that scope. */
+    fun of(picked: Set<String>?, approver: PendingJoins.Approver): Set<String>? {
+        if (picked == null) return approver.agentIds
+        val scope = approver.agentIds?.let(picked::intersect) ?: picked
+        if (scope.isEmpty()) refuse(JoinRefusalCode.NOT_ALLOWED)
+        return scope
+    }
 }

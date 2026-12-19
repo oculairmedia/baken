@@ -49,8 +49,24 @@ class InstallAndPairBindings(
     val links: PairingLinks = PairingLinks(),
     /** This device's own NodeId (groups "This device" in the list); null when unknown. */
     val selfNodeId: suspend () -> String? = { null },
-    /** Optional, native bounded discovery; absent on platforms without the binding. */
-    val nearbyHosts: NearbyPairing? = null,
+    /** Optional, native bounded discovery, and whether the connected host takes nearby joins. */
+    val nearby: Nearby = Nearby(),
+) {
+    /** Native bounded discovery; absent on platforms without the binding. */
+    val nearbyHosts: NearbyPairing? get() = nearby.hosts
+
+    /** Whether the connected host takes join requests from devices on the local network (it advertises them). */
+    val nearbyJoins: () -> Boolean get() = nearby.joins
+}
+
+/**
+ * Local-network pairing: this device's search ([hosts], absent without the binding), whether the host takes nearby
+ * [joins], and whether it can apply picked agents in the admission ([pickAgents]).
+ */
+class Nearby(
+    val hosts: NearbyPairing? = null,
+    val joins: () -> Boolean = { false },
+    val pickAgents: () -> Boolean = { false },
 )
 
 /** A search port and the requester bound to the selected direct address. */

@@ -4,6 +4,7 @@ import ca.oculair.baken.data.controller.node.iroh.IrohPairingService
 import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
 import ca.oculair.baken.data.controller.node.iroh.PairedPeer
 import ca.oculair.baken.data.pairing.join.HostNonce
+import ca.oculair.baken.data.pairing.join.JoinAccess
 import ca.oculair.baken.data.pairing.join.JoinChannel
 import ca.oculair.baken.data.pairing.join.JoinFrame
 import ca.oculair.baken.data.pairing.join.JoinNodeId
@@ -26,7 +27,8 @@ internal class NearbyJoinCoordinator(
     private val scope: CoroutineScope,
     private val nowMs: () -> Long = System::currentTimeMillis,
 ) {
-    data class Claimed(val request: NearbyJoinQueue.Request, val started: PendingJoins.Started)
+    /** A claimed request; [remainingMs] is how long the host still waits for the decision, by the host's own clock. */
+    data class Claimed(val request: NearbyJoinQueue.Request, val started: PendingJoins.Started, val remainingMs: Long = 0L)
 
     private sealed interface State {
         val admission: NearbyJoinQueue.Queued
@@ -113,13 +115,23 @@ internal class NearbyJoinCoordinator(
             withContext(NonCancellable) { pending.cancel(started.pendingId, claimant) }
             fail(NearbyJoinQueue.Result.EXPIRED)
         }
-        return Claimed(request, started)
+        return Claimed(request, started, (inbound.admission.deadlineMs - nowMs()).coerceAtLeast(0L))
     }
 
-    suspend fun confirm(requestId: NearbyRequestId, claimant: TransportPeerId, nonce: HostNonce): PairedPeer {
+    /**
+     * The approver's decision on a claim it reviewed: the [nonce] that claim returned, and the [access] the approver
+     * chose for the new device (null keeps the requester's own request), and the [agentIds] it picked (null: its own
+     * scope). The grant and the scope are still capped at the approver's.
+     */
+    data class Decision(val nonce: HostNonce, val access: JoinAccess? = null, val agentIds: Set<String>? = null)
+
+    suspend fun confirm(requestId: NearbyRequestId, claimant: TransportPeerId, nonce: HostNonce): PairedPeer =
+        confirm(requestId, claimant, Decision(nonce))
+
+    suspend fun confirm(requestId: NearbyRequestId, claimant: TransportPeerId, decision: Decision): PairedPeer {
         // Expiry can suspend while refusing a previous channel. Never re-select by ID after that.
         val active = owned(requestId, claimant)
-        if (active.hostNonce != nonce) fail(NearbyJoinQueue.Result.NOT_ALLOWED)
+        if (active.hostNonce != decision.nonce) fail(NearbyJoinQueue.Result.NOT_ALLOWED)
         cleanupExpired()
         val current = currentApprover(claimant)
         if (current != active.reviewed) {
@@ -130,7 +142,7 @@ internal class NearbyJoinCoordinator(
             if (states[requestId] !== active) fail(NearbyJoinQueue.Result.EXPIRED)
             queue.complete(active.admission, claimant).also { states.remove(requestId) }
         }
-        return pending.confirm(active.pendingId, claimant, request.requestedAccess)
+        return pending.confirm(active.pendingId, claimant, decision.access ?: request.requestedAccess, decision.agentIds)
     }
 
     suspend fun cancelClaim(requestId: NearbyRequestId, claimant: TransportPeerId, nonce: HostNonce): Boolean {

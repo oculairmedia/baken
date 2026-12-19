@@ -2,9 +2,11 @@ package ca.oculair.baken.ui.pairing.composition
 
 import ca.oculair.baken.data.pairing.composition.PairingComposition
 import ca.oculair.baken.data.pairing.composition.PairingPorts
+import ca.oculair.baken.data.pairing.join.NearbyJoinAdminWire
 import ca.oculair.baken.ui.pairing.AgentChoice
 import ca.oculair.baken.ui.pairing.InstallAndPairBindings
 import ca.oculair.baken.ui.pairing.PairingLinks
+import ca.oculair.baken.ui.pairing.Nearby
 import ca.oculair.baken.ui.pairing.NearbyPairing
 
 /**
@@ -40,6 +42,10 @@ fun installAndPairBindings(ports: PairingPorts, shell: PairingShellPorts): Insta
         nowMs = pairing::nowMs,
         links = PairingLinks(shell.pendingLink, shell::consumePendingLink, shell::shareLink),
         selfNodeId = pairing::selfNodeId,
-        nearbyHosts = ports.nearbyHostDiscovery?.let { NearbyPairing(it, ports::requesterFor) },
+        nearby = Nearby(
+            hosts = ports.nearbyHostDiscovery?.let { NearbyPairing(it, ports::requesterFor) },
+            joins = { NearbyJoinAdminWire.CAPABILITY in ports.hostCapabilities() },
+            pickAgents = { NearbyJoinAdminWire.PICK_AGENTS_CAPABILITY in ports.hostCapabilities() },
+        ),
     )
 }

@@ -26,7 +26,7 @@ class NearbyRequesterTest {
         val requester = requester(channel, PairedHostStore { saved += it })
         channel.inbound += ack("000102030405060708090a0b0c0d0e0f")
         channel.inbound += welcome(request.nonce.text, hostNonce.text)
-        channel.inbound += JoinFrame.encode(JoinFrame.Admitted)
+        channel.inbound += JoinFrame.encode(JoinFrame.Admitted())
 
         requester.request(host, JoinAccess.CHAT)
 
@@ -36,12 +36,25 @@ class NearbyRequesterTest {
     }
 
     @Test
+    fun theAdmittedGrantTheHostReportsReachesTheNewDevice() = runTest {
+        val channel = FakeChannel(host)
+        val requester = requester(channel, PairedHostStore { })
+        channel.inbound += ack("000102030405060708090a0b0c0d0e0f")
+        channel.inbound += welcome(request.nonce.text, hostNonce.text)
+        channel.inbound += JoinFrame.encode(JoinFrame.Admitted("chat", listOf("a1")))
+
+        requester.request(host, JoinAccess.CHAT)
+
+        assertEquals(NearbyRequesterState.Admitted(host, AdmittedGrant(JoinAccess.CHAT, setOf("a1"))), requester.state.value)
+    }
+
+    @Test
     fun admissionBeforeWelcomeIsProtocolFailure() = runTest {
         val channel = FakeChannel(host)
         var saved = false
         val requester = requester(channel, PairedHostStore { saved = true })
         channel.inbound += ack("000102030405060708090a0b0c0d0e0f")
-        channel.inbound += JoinFrame.encode(JoinFrame.Admitted)
+        channel.inbound += JoinFrame.encode(JoinFrame.Admitted())
 
         requester.request(host, JoinAccess.CHAT)
 
@@ -103,7 +116,7 @@ class NearbyRequesterTest {
 
         requester.cancel()
         channel.deliver(welcome(request.nonce.text, hostNonce.text))
-        channel.deliver(JoinFrame.encode(JoinFrame.Admitted))
+        channel.deliver(JoinFrame.encode(JoinFrame.Admitted()))
         running.await()
 
         assertEquals(NearbyRequesterState.Cancelled(host), requester.state.value)

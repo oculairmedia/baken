@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.pairing.nearby.join
 
+import ca.oculair.baken.data.pairing.join.JoinAccess
 import ca.oculair.baken.data.pairing.join.JoinAdminWire
 import ca.oculair.baken.data.pairing.join.JoinFixtures
 import ca.oculair.baken.data.pairing.join.NearbyJoinAdminWire
@@ -62,6 +63,27 @@ class NearbyApprovalTest {
             calls,
         )
         assertEquals(NearbyApprovalState.Confirmed("Nearby Browser"), approval.state.value)
+    }
+
+    @Test
+    fun pickedAgentsThatTheHostDidNotApplyAreNeverReportedAsConfirmed() = runTest {
+        val calls = mutableListOf<String>()
+        val approval = NearbyApproval { method, _ ->
+            calls += method
+            when (method) {
+                NearbyJoinAdminWire.REQUESTS -> requestsResult()
+                NearbyJoinAdminWire.CLAIM -> claimed("one")
+                // A host that ignores agent_ids answers without echoing them.
+                JoinAdminWire.CONFIRM -> buildJsonObject { put(JoinAdminWire.NODE_ID, JoinFixtures.request.browser.hex) }
+                else -> error("unexpected $method")
+            }
+        }
+        approval.load()
+        approval.claim(id("one"))
+        approval.approve(JoinAccess.DESKTOP, setOf("a1"))
+
+        assertEquals(NearbyApprovalState.PickNotApplied("Nearby Browser"), approval.state.value)
+        assertEquals(listOf(NearbyJoinAdminWire.REQUESTS, NearbyJoinAdminWire.CLAIM, JoinAdminWire.CONFIRM), calls)
     }
 
     @Test

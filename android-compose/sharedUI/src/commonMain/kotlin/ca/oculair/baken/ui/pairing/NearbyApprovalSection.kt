@@ -59,6 +59,8 @@ internal fun NearbyApprovalSection(rpc: AdminRpcInvoker) {
             is NearbyApprovalState.Comparing -> Comparison(current, approval)
             is NearbyApprovalState.Confirmed -> result("${current.name} was approved.", approval)
             is NearbyApprovalState.Rejected -> result("${current.name} was rejected.", approval)
+            is NearbyApprovalState.PickNotApplied ->
+                result("This Baken needs an update to pick agents. Check Devices for ${current.name}.", approval)
             is NearbyApprovalState.Error -> {
                 Text(current.message, style = MaterialTheme.typography.bodySmall)
                 TextButton(

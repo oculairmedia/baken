@@ -61,7 +61,7 @@ fun QrScanScreen(
 }
 
 @Composable
-private fun rememberAndroidScanCamera(): ScanCamera {
+internal fun rememberAndroidScanCamera(): ScanCamera {
     val context = LocalContext.current
     var access by remember {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
