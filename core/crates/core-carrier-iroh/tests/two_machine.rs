@@ -22,6 +22,7 @@ async fn bind(bind: &str, relays: &[&str], protocols: Protocols) -> IrohNode {
         secret_key: IrohConfig::random_secret_key(),
         bind: bind.parse().expect("a socket address"),
         relays: relays.iter().map(|relay| (*relay).to_owned()).collect(),
+        idle_timeout: None,
     };
     IrohNode::bind(config, protocols).await.expect("bind")
 }
