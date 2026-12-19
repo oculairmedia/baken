@@ -16620,6 +16620,19 @@ sealed interface ca.oculair.baken.data.pairing.journey/FirstOpenEvent { // ca.oc
         final fun toString(): kotlin/String // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Link.toString|toString(){}[0]
     }
 
+    final class LinkIgnored : ca.oculair.baken.data.pairing.journey/FirstOpenEvent { // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.LinkIgnored|null[0]
+        constructor <init>(kotlin/Int) // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.LinkIgnored.<init>|<init>(kotlin.Int){}[0]
+
+        final val total // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.LinkIgnored.total|{}total[0]
+            final fun <get-total>(): kotlin/Int // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.LinkIgnored.total.<get-total>|<get-total>(){}[0]
+
+        final fun component1(): kotlin/Int // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.LinkIgnored.component1|component1(){}[0]
+        final fun copy(kotlin/Int = ...): ca.oculair.baken.data.pairing.journey/FirstOpenEvent.LinkIgnored // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.LinkIgnored.copy|copy(kotlin.Int){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.LinkIgnored.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.LinkIgnored.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.LinkIgnored.toString|toString(){}[0]
+    }
+
     final class Nearby : ca.oculair.baken.data.pairing.journey/FirstOpenEvent { // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Nearby|null[0]
         constructor <init>(ca.oculair.baken.data.pairing.nearby.join/NearbyRequesterState) // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Nearby.<init>|<init>(ca.oculair.baken.data.pairing.nearby.join.NearbyRequesterState){}[0]
 

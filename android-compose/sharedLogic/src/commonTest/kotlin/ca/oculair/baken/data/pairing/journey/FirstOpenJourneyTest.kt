@@ -272,6 +272,53 @@ class FirstOpenJourneyTest {
     }
 
     @Test
+    fun aLinkArrivingAfterThePairingSucceededNeverReplacesYoureIn() = runTest {
+        val arrivals = kotlinx.coroutines.flow.MutableStateFlow(0)
+        val ports = Ports(pending = link()).apply { linkArrivalFlow = arrivals }
+        val journey = FirstOpenJourney(ports)
+        val taking = backgroundScope.launch { journey.linkArrivals.collect { journey.takePendingLink() } }
+        val following = backgroundScope.launch { journey.followLink() }
+        testScheduler.runCurrent()
+        ports.redeemGate.complete(Unit)
+        assertIs<PairingState.Paired>(journey.link.confirm())
+        testScheduler.runCurrent()
+        assertEquals(FirstOpenStep.YoureIn(), journey.step.value)
+        // Leaving the paste screen for "You're in" cleared the flow back to Idle; the device is still set up.
+        assertEquals(PairingState.Idle, journey.link.state.value)
+
+        ports.nextLink = link(nodeId = "cd".repeat(30) + "abef")
+        arrivals.value += 1
+        testScheduler.runCurrent()
+        taking.cancel()
+        following.cancel()
+
+        assertEquals(FirstOpenStep.YoureIn(ignoredLinks = 1), journey.step.value)
+        assertEquals(PairingState.Idle, journey.link.state.value, "no new prompt was opened")
+    }
+
+    @Test
+    fun whenTheLastQueuedLinkFailsLikeThePreviousOneThatFailureReachesTheScreen() = runTest {
+        // Prompt A and the only queued link B both expire: the queue drains on B's failure, which equals A's.
+        val arrivals = kotlinx.coroutines.flow.MutableStateFlow(0)
+        val ports = Ports(pending = link()).apply { linkArrivalFlow = arrivals }
+        val journey = FirstOpenJourney(ports)
+        val taking = backgroundScope.launch { journey.linkArrivals.collect { journey.takePendingLink() } }
+        val following = backgroundScope.launch { journey.followLink() }
+        testScheduler.runCurrent()
+        ports.nextLink = link(nodeId = "cd".repeat(30) + "abef")
+        arrivals.value += 1
+        testScheduler.runCurrent()
+
+        ports.now = 10_000_000L
+        assertIs<PairingState.Failed>(journey.link.confirm())
+        testScheduler.runCurrent()
+        taking.cancel()
+        following.cancel()
+
+        assertEquals(FirstOpenStep.Failed(FirstOpenFailure.CODE_EXPIRED), journey.step.value)
+    }
+
+    @Test
     fun aLinkThatOpenedTheAppStopsAtTheTrustPromptAndWithoutOneItIsWelcome() {
         val linked = FirstOpenJourney(Ports(pending = link())).apply { takePendingLink() }
         assertEquals(FirstOpenStep.PasteLink, linked.step.value)

@@ -122,10 +122,10 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
 
     /** Follows the scanned or pasted link for as long as the journey shows. */
     suspend fun followLink() {
-        link.state.collect {
+        link.state.collect { state ->
             // A prompt that settled with a queued link behind it hands over to that link: its own failure no longer
-            // ends the journey, the next prompt simply shows.
-            if (!links.settled(it)) send(FirstOpenEvent.Link(it, ignoredLinks = links.ignored))
+            // ends the journey. When the queue drains on a failure, that failure is what the screen hears.
+            links.settled(state)?.let { send(FirstOpenEvent.Link(it, ignoredLinks = links.ignored)) }
         }
     }
 
@@ -179,7 +179,8 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
      */
     fun takePendingLink() {
         val pending = ports.takePendingLink() ?: return
-        links.offer(pending)
+        // A link after the pairing succeeded is only counted; "You're in" learns how many were ignored.
+        if (!links.offer(pending)) send(FirstOpenEvent.LinkIgnored(links.ignored))
     }
 
     /** Opened links, one trust prompt at a time. */
@@ -213,48 +214,62 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
 /**
  * Pairing links opened from outside the app, shown one trust prompt at a time: a link that arrives while another prompt
  * is open (or pairing) waits its turn and never replaces the prompt under the person. The queue advances from each
- * link's own result, so links that fail the same way one after another (two expired codes) never stall it. Once a
- * pairing succeeds the device is set up: links still waiting are dropped, and [ignored] says how many.
+ * link's own result, so links that fail the same way one after another (two expired codes) never stall it, and the
+ * failure it drains on is reported. Once a pairing succeeds the device is set up ([setUp], kept for good, whatever the
+ * pairing flow shows later): links still waiting, and any that arrive after, are dropped, and [ignored] says how many.
  */
 private class LinkQueue(private val flow: PairingFlow, private val onShow: () -> Unit) {
     private val waiting = ArrayDeque<String>()
 
-    /** Links dropped because a pairing succeeded while they waited. */
+    /** A pairing succeeded: this device is set up, and no later link may open a prompt. */
+    private var setUp = false
+
+    /** Links dropped because a pairing succeeded before or while they waited. */
     var ignored = 0
         private set
 
-    fun offer(pending: String) {
-        if (flow.state.value is PairingState.Paired) ignored += 1
-        else if (flow.state.value.free()) showNext(pending) else waiting += pending
-    }
-
-    /**
-     * The flow moved on: a pairing that succeeded drops the rest; one that settled without pairing (cancelled or
-     * failed) hands the prompt to the next waiting link. True when it did, so that settling is not reported.
-     */
-    fun settled(state: PairingState): Boolean {
-        if (state is PairingState.Paired) {
-            ignored += waiting.size
-            waiting.clear()
+    /** Takes [pending]: shown now, queued behind the open prompt, or (false) ignored because the device is set up. */
+    fun offer(pending: String): Boolean {
+        if (setUp) {
+            ignored += 1
             return false
         }
-        val next = waiting.takeIf { state.free() }?.removeFirstOrNull() ?: return false
-        showNext(next)
+        if (flow.state.value.free()) showNext(pending) else waiting += pending
         return true
     }
 
     /**
-     * Shows [pending]; a link whose own submission fails straight away (expired, damaged) settles at once, so the next
-     * one is shown from that result rather than from a state change that equal failures never emit.
+     * The flow moved to [state]. Answers what the journey should hear, or null when nothing: a pairing that succeeded
+     * sets the device up and drops the rest; one that settled without pairing (cancelled or failed) hands the prompt
+     * to the next waiting link, and when the waiting links all fail at once the last failure is heard instead.
      */
-    private fun showNext(pending: String) {
+    fun settled(state: PairingState): PairingState? {
+        if (setUp) return null
+        if (state is PairingState.Paired) {
+            setUp = true
+            ignored += waiting.size
+            waiting.clear()
+            return state
+        }
+        val next = waiting.takeIf { state.free() }?.removeFirstOrNull() ?: return state
+        return showNext(next).takeIf { it is PairingState.Failed }
+    }
+
+    /**
+     * Shows [pending]; a link whose own submission fails straight away (expired, damaged) settles at once, so the next
+     * one is shown from that result rather than from a state change that equal failures never emit. Answers the last
+     * submission's result: a prompt, or the failure the queue drained on.
+     */
+    private fun showNext(pending: String): PairingState {
         var next: String? = pending
+        var result: PairingState = flow.state.value
         while (next != null) {
             onShow()
             // Straight to the confirm step: the trust prompt for this link's host.
-            val result = flow.submit(next)
+            result = flow.submit(next)
             next = if (result is PairingState.Failed) waiting.removeFirstOrNull() else null
         }
+        return result
     }
 
     private fun PairingState.free() = this is PairingState.Idle || this is PairingState.Failed

@@ -101,6 +101,9 @@ sealed interface FirstOpenEvent {
     /** A scanned or pasted link moved on; [ignoredLinks] other links were dropped when it paired. */
     data class Link(val state: PairingState, val ignoredLinks: Int = 0) : FirstOpenEvent
 
+    /** A pairing link arrived after this device was set up; [total] have been ignored so far. */
+    data class LinkIgnored(val total: Int) : FirstOpenEvent
+
     /** The failure's one way forward was taken. */
     data object Forward : FirstOpenEvent
 
@@ -122,6 +125,7 @@ class FirstOpenMachine(private val canListen: Boolean = true, private val canSca
     fun next(step: FirstOpenStep, event: FirstOpenEvent): FirstOpenStep = when (event) {
         is FirstOpenEvent.Nearby -> if (step.joining()) nearby(step, event.state) else step
         is FirstOpenEvent.Link -> link(step, event.state, event.ignoredLinks)
+        is FirstOpenEvent.LinkIgnored -> if (step is FirstOpenStep.YoureIn) step.copy(ignoredLinks = event.total) else step
         FirstOpenEvent.Forward -> (step as? FirstOpenStep.Failed)?.let { it.retry ?: forward(it.failure) } ?: step
         else -> choice(step, event)
     }
