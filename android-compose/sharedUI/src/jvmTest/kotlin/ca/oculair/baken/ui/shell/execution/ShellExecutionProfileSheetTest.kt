@@ -152,8 +152,7 @@ class ShellExecutionProfileSheetTest {
         }
     }
 
-    @Test
-    fun pickingExistingProfileConfirmsAndStartsMove() {
+    private fun verifyConfirmFlow(expected: ProfileSelection, chooseInSheet: ComposeUiTest.() -> Unit) {
         val harness = Harness()
         mount(760.dp, harness) {
             onNodeWithTag(ExecutionPickerTags.useProfile(TargetNode), useUnmergedTree = true).performClick()
@@ -161,34 +160,26 @@ class ShellExecutionProfileSheetTest {
                 onAllNodesWithTag(UseProfileSheetTags.CURRENT_HANDLE, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
             onNodeWithText("anthropic/claude-sonnet-4-5", useUnmergedTree = true).assertExists()
-            onNodeWithTag(UseProfileSheetTags.PROFILE_PREFIX + "main", useUnmergedTree = true).performClick()
+            chooseInSheet()
             onNodeWithTag(UseProfileSheetTags.CONFIRM, useUnmergedTree = true).performClick()
             waitUntil(timeoutMillis = 10_000) { harness.moved.isNotEmpty() }
 
-            assertEquals(listOf<ProfileSelection>(ProfileSelection.Existing("main")), harness.applied)
+            assertEquals(listOf(expected), harness.applied)
             assertEquals(listOf(TargetNode), harness.moved)
         }
     }
 
     @Test
-    fun creatingProfileConfirmsAndStartsMove() {
-        val harness = Harness()
-        mount(760.dp, harness) {
-            onNodeWithTag(ExecutionPickerTags.useProfile(TargetNode), useUnmergedTree = true).performClick()
-            waitUntil(timeoutMillis = 10_000) {
-                onAllNodesWithTag(UseProfileSheetTags.CREATE_TOGGLE, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-            }
-            onNodeWithTag(UseProfileSheetTags.CREATE_TOGGLE, useUnmergedTree = true).performClick()
-            onNodeWithTag(UseProfileSheetTags.CREATE_ID, useUnmergedTree = true).performTextInput("work")
-            onNodeWithTag(UseProfileSheetTags.CONFIRM, useUnmergedTree = true).performClick()
-            waitUntil(timeoutMillis = 10_000) { harness.moved.isNotEmpty() }
+    fun pickingExistingProfileConfirmsAndStartsMove() = verifyConfirmFlow(ProfileSelection.Existing("main")) {
+        onNodeWithTag(UseProfileSheetTags.PROFILE_PREFIX + "main", useUnmergedTree = true).performClick()
+    }
 
-            assertEquals(
-                listOf<ProfileSelection>(ProfileSelection.Create("work", "work", "anthropic/claude-sonnet-4-5")),
-                harness.applied,
-            )
-            assertEquals(listOf(TargetNode), harness.moved)
-        }
+    @Test
+    fun creatingProfileConfirmsAndStartsMove() = verifyConfirmFlow(
+        ProfileSelection.Create("work", "work", "anthropic/claude-sonnet-4-5"),
+    ) {
+        onNodeWithTag(UseProfileSheetTags.CREATE_TOGGLE, useUnmergedTree = true).performClick()
+        onNodeWithTag(UseProfileSheetTags.CREATE_ID, useUnmergedTree = true).performTextInput("work")
     }
 
     @Test

@@ -45,22 +45,23 @@ class AgentProfileAssignerTest {
 
     private fun placement() = AgentPlacement(agent, localNode.hex, 1, localNode.hex, "active", null)
 
+    private fun targetWithRefusal(code: String) = ExecutionPickerInput(
+        agent = agent,
+        roster = roster(),
+        placement = placement(),
+        moveTargets = MoveTargets(
+            epochN = 1,
+            epochClaimant = localNode.hex,
+            heads = emptySet(),
+            online = mapOf(targetNode to true),
+            checks = mapOf(targetNode to TargetCheck(code)),
+        ),
+        canMove = true,
+    ).toState().target(targetNode)!!
+
     @Test
     fun missingProfilesPreCheckSetsNeedsProfileOnTarget() {
-        val input = ExecutionPickerInput(
-            agent = agent,
-            roster = roster(),
-            placement = placement(),
-            moveTargets = MoveTargets(
-                epochN = 1,
-                epochClaimant = localNode.hex,
-                heads = emptySet(),
-                online = mapOf(targetNode to true),
-                checks = mapOf(targetNode to TargetCheck(MISSING_PROFILES_CODE)),
-            ),
-            canMove = true,
-        )
-        val target = input.toState().target(targetNode)!!
+        val target = targetWithRefusal(MISSING_PROFILES_CODE)
         assertEquals(ExecutionBlock.MOVE_REFUSED, target.action(ExecutionAction.MOVE_NOW).blockedBy)
         assertEquals(MISSING_PROFILES_CODE, target.refusalCode)
         assertTrue(target.needsProfile)
@@ -68,20 +69,7 @@ class AgentProfileAssignerTest {
 
     @Test
     fun otherRefusalsNeverSetNeedsProfile() {
-        val input = ExecutionPickerInput(
-            agent = agent,
-            roster = roster(),
-            placement = placement(),
-            moveTargets = MoveTargets(
-                epochN = 1,
-                epochClaimant = localNode.hex,
-                heads = emptySet(),
-                online = mapOf(targetNode to true),
-                checks = mapOf(targetNode to TargetCheck("runtime_parity")),
-            ),
-            canMove = true,
-        )
-        val target = input.toState().target(targetNode)!!
+        val target = targetWithRefusal("runtime_parity")
         assertEquals("runtime_parity", target.refusalCode)
         assertFalse(target.needsProfile)
     }
@@ -136,46 +124,38 @@ class AgentProfileAssignerTest {
         assertTrue(applied.isEmpty())
     }
 
-    @Test
-    fun confirmExistingProfileUpdatesAgentThenMoves() = runTest {
+    private fun verifyConfirmedSelection(
+        expected: ProfileSelection,
+        prepare: AgentProfileAssigner.() -> Unit,
+    ) = runTest {
         val applied = mutableListOf<ProfileSelection>()
         val movedTo = mutableListOf<CoreNodeId>()
         val assigner = AgentProfileAssigner(fakeActions(applied = applied), this)
 
         assigner.open(agent, targetNode, "windows-desktop")
         advanceUntilIdle()
-        assigner.selectExisting("main")
+        assigner.prepare()
         assertTrue(assigner.state.value.canConfirm)
 
         assigner.confirm { movedTo += it }
         advanceUntilIdle()
 
-        assertEquals(listOf<ProfileSelection>(ProfileSelection.Existing("main")), applied)
+        assertEquals(listOf(expected), applied)
         assertEquals(listOf(targetNode), movedTo)
         assertFalse(assigner.state.value.open)
     }
 
     @Test
-    fun confirmCreateProfileCreatesAndUpdatesThenMoves() = runTest {
-        val applied = mutableListOf<ProfileSelection>()
-        val movedTo = mutableListOf<CoreNodeId>()
-        val assigner = AgentProfileAssigner(fakeActions(applied = applied), this)
+    fun confirmExistingProfileUpdatesAgentThenMoves() = verifyConfirmedSelection(ProfileSelection.Existing("main")) {
+        selectExisting("main")
+    }
 
-        assigner.open(agent, targetNode, "windows-desktop")
-        advanceUntilIdle()
-        assigner.setCreating(true)
-        assigner.editCreate(id = "coding", displayName = "Coding", localBinding = "anthropic/claude-sonnet-4-5")
-        assertTrue(assigner.state.value.canConfirm)
-
-        assigner.confirm { movedTo += it }
-        advanceUntilIdle()
-
-        assertEquals(
-            listOf<ProfileSelection>(ProfileSelection.Create("coding", "Coding", "anthropic/claude-sonnet-4-5")),
-            applied,
-        )
-        assertEquals(listOf(targetNode), movedTo)
-        assertFalse(assigner.state.value.open)
+    @Test
+    fun confirmCreateProfileCreatesAndUpdatesThenMoves() = verifyConfirmedSelection(
+        ProfileSelection.Create("coding", "Coding", "anthropic/claude-sonnet-4-5"),
+    ) {
+        setCreating(true)
+        editCreate(id = "coding", displayName = "Coding", localBinding = "anthropic/claude-sonnet-4-5")
     }
 
     @Test
