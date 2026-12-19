@@ -17,23 +17,8 @@ class HiddenListFilterTest {
     private fun agent(id: String, hidden: Boolean?, vararg tags: String) =
         Agent(id = AgentId(id), name = id, hidden = hidden, tags = persistentListOf(*tags))
 
-    private fun conversation(
-        id: String,
-        hidden: Boolean?,
-        agentId: String = "agent-1",
-        summary: String? = null,
-        tags: List<String> = emptyList(),
-        conversationClass: ConversationClass? = null,
-        archived: Boolean? = null,
-    ) = Conversation(
-        id = ConversationId(id),
-        agentId = AgentId(agentId),
-        summary = summary,
-        hidden = hidden,
-        tags = tags,
-        conversationClass = conversationClass,
-        archived = archived,
-    )
+    private fun conversation(id: String, hidden: Boolean?) =
+        Conversation(id = ConversationId(id), agentId = AgentId("agent-1"), hidden = hidden)
 
     @Test
     fun hiddenConversationIsExcludedFromTheList() {
@@ -42,36 +27,24 @@ class HiddenListFilterTest {
     }
 
     @Test
-    fun freshAgentFirstAgentStartedConversationIsVisibleWithDerivedTitle() {
-        val fresh = conversation(
-            id = "local-conv-first",
-            hidden = true,
-            agentId = "agent-media-steward",
-            summary = null,
-        )
-        val listed = listOf(fresh).visibleConversationsInLists()
-        assertEquals(listOf("local-conv-first"), listed.map { it.id.value })
-        assertEquals("Started by an agent", listed.single().summary)
-        assertEquals(true, listed.single().hidden)
-    }
-
-    @Test
-    fun freshAgentFirstAgentStartedConversationKeepsExistingSummary() {
-        val fresh = conversation(
-            id = "local-conv-named",
-            hidden = true,
-            agentId = "agent-media-steward",
+    fun freshAgentFirstAgentStartedConversationIsVisibleAndDerivesMissingTitle() {
+        val untitled = conversation("local-conv-first", hidden = true).copy(agentId = AgentId("agent-media-steward"))
+        val named = conversation("local-conv-named", hidden = true).copy(
+            agentId = AgentId("agent-named"),
             summary = "Audit library duplicates",
         )
-        val listed = listOf(fresh).visibleConversationsInLists()
-        assertEquals(listOf("local-conv-named"), listed.map { it.id.value })
-        assertEquals("Audit library duplicates", listed.single().summary)
+        val listed = listOf(untitled, named).visibleConversationsInLists()
+        assertEquals(listOf("local-conv-first", "local-conv-named"), listed.map { it.id.value })
+        assertEquals("Started by an agent", listed[0].summary)
+        assertEquals(true, listed[0].hidden)
+        assertEquals("Audit library duplicates", listed[1].summary)
     }
 
     @Test
     fun agentWithVisibleConversationKeepsHiddenAgentStartedThreadsHidden() {
-        val visible = conversation("conv-owner", hidden = false, agentId = "agent-meridian", summary = "Home")
-        val agentStarted = conversation("conv-hidden-agent", hidden = true, agentId = "agent-meridian", summary = null)
+        val ownerId = AgentId("agent-meridian")
+        val visible = conversation("conv-owner", hidden = false).copy(agentId = ownerId, summary = "Home")
+        val agentStarted = conversation("conv-hidden-agent", hidden = true).copy(agentId = ownerId)
         val listed = listOf(agentStarted, visible).visibleConversationsInLists()
         assertEquals(listOf("conv-owner"), listed.map { it.id.value })
     }
@@ -79,13 +52,16 @@ class HiddenListFilterTest {
     @Test
     fun workerSubagentAndQuickAskThreadsStayHiddenEvenForFreshAgent() {
         val list = listOf(
-            conversation("conv-work-lane", hidden = true, agentId = "agent-a", tags = listOf("lane:work")),
-            conversation("conv-worker-tag", hidden = true, agentId = "agent-b", tags = listOf("role:worker")),
-            conversation("conv-subagent-tag", hidden = true, agentId = "agent-c", tags = listOf("role:subagent")),
-            conversation("conv-parent-tag", hidden = true, agentId = "agent-d", tags = listOf("parent:agent-root")),
-            conversation("conv-quick-ask", hidden = true, agentId = "agent-e", tags = listOf("quick-ask")),
-            conversation("conv-autonomous", hidden = true, agentId = "agent-f", conversationClass = ConversationClass.AUTONOMOUS),
-            conversation("conv-archived", hidden = true, agentId = "agent-g", archived = true),
+            conversation("conv-work-lane", hidden = true).copy(agentId = AgentId("agent-a"), tags = listOf("lane:work")),
+            conversation("conv-worker-tag", hidden = true).copy(agentId = AgentId("agent-b"), tags = listOf("role:worker")),
+            conversation("conv-subagent-tag", hidden = true).copy(agentId = AgentId("agent-c"), tags = listOf("role:subagent")),
+            conversation("conv-parent-tag", hidden = true).copy(agentId = AgentId("agent-d"), tags = listOf("parent:agent-root")),
+            conversation("conv-quick-ask", hidden = true).copy(agentId = AgentId("agent-e"), tags = listOf("quick-ask")),
+            conversation("conv-autonomous", hidden = true).copy(
+                agentId = AgentId("agent-f"),
+                conversationClass = ConversationClass.AUTONOMOUS,
+            ),
+            conversation("conv-archived", hidden = true).copy(agentId = AgentId("agent-g"), archived = true),
         )
         assertEquals(emptyList(), list.visibleConversationsInLists())
     }
