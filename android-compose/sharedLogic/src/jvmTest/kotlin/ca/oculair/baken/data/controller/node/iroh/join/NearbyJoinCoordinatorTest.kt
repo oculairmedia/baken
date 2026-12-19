@@ -23,6 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -77,9 +78,58 @@ class NearbyJoinCoordinatorTest {
 
             assertEquals(IrohPeerCapabilities.CHAT_ROLE, peer.capabilities)
             assertEquals(setOf("agent-1"), peer.agentIds)
-            assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(channel.receive())))
+            assertEquals(JoinFrame.Admitted("chat", listOf("agent-1")), JoinFrame.decode(checkNotNull(channel.receive())))
             assertEquals(0, world.coordinator.retained)
         }
+    }
+
+    @Test
+    fun theApproverChoosesTheAccessAndItStaysCappedAtTheApproversOwn() = runTest {
+        // The requester asked for desktop; the approver picks Chat only, or Everything (the desktop role).
+        val desktopApprover = IrohPeerCapabilities.DEFAULT_DESKTOP_ROLE + IrohPeerCapabilities.DEVICES_APPROVE
+        val chatApprover = IrohPeerCapabilities.CHAT_ROLE + IrohPeerCapabilities.DEVICES_APPROVE
+        val cases = listOf(
+            Triple(desktopApprover, JoinAccess.CHAT, IrohPeerCapabilities.CHAT_ROLE),
+            Triple(desktopApprover, JoinAccess.DESKTOP, IrohPeerCapabilities.DEFAULT_DESKTOP_ROLE),
+            // Everything grants no more than the approver holds itself; a nearby join never lends admin.full.
+            Triple(chatApprover, JoinAccess.DESKTOP, IrohPeerCapabilities.CHAT_ROLE),
+            Triple(IrohPeerCapabilities.CHAT_ROLE + IrohPeerCapabilities.ADMIN_FULL, JoinAccess.DESKTOP, IrohPeerCapabilities.CHAT_ROLE),
+        )
+        for ((approverGrant, chosen, granted) in cases) {
+            val world = World(this)
+            world.pairing.setCapabilities(claimant.value, approverGrant)
+            val requester = world.network.listen(JoinFixtures.browser)
+            val id = world.enqueue().requestId
+            val channel = requester.accept()
+            val nonce = world.coordinator.claim(id, claimant).started.hostNonce
+            assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
+
+            val peer = world.coordinator.confirm(id, claimant, NearbyJoinCoordinator.Decision(nonce, chosen))
+
+            assertEquals(granted, peer.capabilities, "$approverGrant choosing $chosen")
+            // The device is told the role it actually holds, which is what it may say on "You're in".
+            val told = assertIs<JoinFrame.Admitted>(JoinFrame.decode(checkNotNull(channel.receive())))
+            assertEquals(if (granted == IrohPeerCapabilities.CHAT_ROLE) "chat" else "desktop", told.access)
+        }
+    }
+
+    @Test
+    fun pickedAgentsNarrowAnAlreadyPairedDeviceAndNeverWidenIt() = runTest {
+        val world = World(this)
+        world.pairing.setAgentScope(claimant.value, setOf("agent-1", "agent-2"))
+        world.pairing.admit(JoinFixtures.browser, "Phone", IrohPeerCapabilities.CHAT_ROLE, setOf("agent-1", "agent-2"))
+        val requester = world.network.listen(JoinFixtures.browser)
+        val id = world.enqueue().requestId
+        val channel = requester.accept()
+        val nonce = world.coordinator.claim(id, claimant).started.hostNonce
+        assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
+
+        val decision = NearbyJoinCoordinator.Decision(nonce, JoinAccess.CHAT, setOf("agent-1", "agent-9"))
+        val peer = world.coordinator.confirm(id, claimant, decision)
+
+        assertEquals(setOf("agent-1"), peer.agentIds)
+        assertEquals(setOf("agent-1"), world.pairing.peer(JoinFixtures.browser.hex)?.agentIds)
+        assertEquals(JoinFrame.Admitted("chat", listOf("agent-1")), JoinFrame.decode(checkNotNull(channel.receive())))
     }
 
     @Test

@@ -157,6 +157,9 @@ class DesktopLettaConfigStore(
 
     override suspend fun loadActiveConfig(): LettaConfig = load()
 
+    /** False until this desktop has chosen a backend once: set up here, joined a Baken, or picked a server. */
+    val hasChosen: Boolean get() = settingsStore.getString(KEY_MODE) != null
+
     fun save(config: LettaConfig) {
         val normalized = config.normalized()
         settingsStore.putString(KEY_ID, normalized.id)

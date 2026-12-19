@@ -35,7 +35,10 @@ internal class WebPairingPorts(
     override val hostStore: WebPairedHostStore,
     override val adminRpc: AdminRpcInvoker?,
     scope: CoroutineScope,
+    private val capabilities: () -> Set<String> = { emptySet() },
 ) : PairingPorts, PairingShellPorts {
+    override fun hostCapabilities(): Set<String> = capabilities()
+
     override val confirmedHosts = ca.oculair.baken.data.pairing.confirmed.ConfirmedHostSession()
 
     // Pairing links go through the Web Share API in [scope], and to the clipboard where the browser

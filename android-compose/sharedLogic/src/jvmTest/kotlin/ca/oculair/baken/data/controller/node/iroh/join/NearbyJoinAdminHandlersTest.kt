@@ -88,7 +88,9 @@ class NearbyJoinAdminHandlersTest {
             },
         )
         assertTrue(confirmed.getValue("success").jsonPrimitive.boolean, confirmed.toString())
-        assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(requesterChannel.receive())))
+        // The requester asked for desktop and the approver chose nothing, so it gets the chat role its approver
+        // holds, scoped to the approver's one agent: exactly what the frame says.
+        assertEquals(JoinFrame.Admitted("chat", listOf("agent-1")), JoinFrame.decode(checkNotNull(requesterChannel.receive())))
     }
 
     @Test
@@ -101,6 +103,9 @@ class NearbyJoinAdminHandlersTest {
             backgroundScope,
         )
         val router = AdminRpcRouter().also { NearbyJoinAdminHandlers.register(it, coordinator) }
+        assertTrue(NearbyJoinAdminWire.CAPABILITY in router.featureCapabilities, "a host taking nearby joins says so")
+        assertTrue(NearbyJoinAdminWire.PICK_AGENTS_CAPABILITY in router.featureCapabilities, "and that it applies picks")
+        assertFalse(NearbyJoinAdminWire.CAPABILITY in AdminRpcRouter().featureCapabilities)
         val unpaired = claimant.copy(pairedDevice = false)
         val response = router.call(NearbyJoinAdminWire.REQUESTS, unpaired, buildJsonObject {})
         assertFalse(response.getValue("success").jsonPrimitive.boolean)

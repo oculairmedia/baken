@@ -31,7 +31,10 @@ internal class DesktopPairingPorts(
     override val confirmedHosts: ca.oculair.baken.data.pairing.confirmed.ConfirmedHostSession,
     private val applyConfig: (LettaConfig) -> Unit,
     override val adminRpc: AdminRpcInvoker?,
+    private val capabilities: () -> Set<String> = { emptySet() },
 ) : PairingPorts {
+    override fun hostCapabilities(): Set<String> = capabilities()
+
     override suspend fun loadIdentityKey(): ByteArray = DesktopIrohIdentity.loadOrCreate()
 
     override val network: PairingNetwork = IrohPairingNetwork()

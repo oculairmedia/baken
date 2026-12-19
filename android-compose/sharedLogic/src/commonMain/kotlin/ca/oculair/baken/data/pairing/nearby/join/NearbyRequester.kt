@@ -22,6 +22,12 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
+/** What the host says it gave this device on admission: the [access] role and the [agentIds] (null: every agent). */
+data class AdmittedGrant(val access: JoinAccess?, val agentIds: Set<String>?)
+
+private fun JoinFrame.Admitted.grant(): AdmittedGrant? =
+    if (access == null && agentIds == null) null else AdmittedGrant(JoinAccess.of(access), agentIds?.toSet())
+
 fun interface NearbyRequesterDialer {
     suspend fun dial(host: JoinNodeId): JoinChannel
 }
@@ -31,7 +37,8 @@ sealed interface NearbyRequesterState {
     data class Requesting(val host: JoinNodeId) : NearbyRequesterState
     data class WaitingForApproval(val host: JoinNodeId) : NearbyRequesterState
     data class Comparing(val host: JoinNodeId, val code: ComparisonCode) : NearbyRequesterState
-    data class Admitted(val host: JoinNodeId) : NearbyRequesterState
+    /** Let in by [host]; [grant] is what it says it gave this device, null when it does not say (an older host). */
+    data class Admitted(val host: JoinNodeId, val grant: AdmittedGrant? = null) : NearbyRequesterState
     data class Refused(val host: JoinNodeId) : NearbyRequesterState
     data class Failed(val host: JoinNodeId, val reason: Failure) : NearbyRequesterState
     data class Cancelled(val host: JoinNodeId) : NearbyRequesterState
@@ -168,7 +175,7 @@ class NearbyRequester(
             frame: JoinFrame?,
         ): FramePhase = when {
             phase == FramePhase.AWAITING_WELCOME && frame is JoinFrame.Welcome -> welcome(attempt, request, frame)
-            phase == FramePhase.COMPARING && frame == JoinFrame.Admitted -> admitted(attempt, request.host)
+            phase == FramePhase.COMPARING && frame is JoinFrame.Admitted -> admitted(attempt, request.host, frame)
             phase == FramePhase.COMPARING && frame == JoinFrame.Refused -> refused(attempt, request.host)
             else -> protocolFailure(attempt, request.host)
         }
@@ -187,8 +194,8 @@ class NearbyRequester(
             return FramePhase.COMPARING
         }
 
-        private suspend fun admitted(attempt: Long, host: JoinNodeId): FramePhase {
-            saveAdmitted(attempt, host)
+        private suspend fun admitted(attempt: Long, host: JoinNodeId, frame: JoinFrame.Admitted): FramePhase {
+            saveAdmitted(attempt, host, frame)
             return FramePhase.DONE
         }
 
@@ -203,13 +210,13 @@ class NearbyRequester(
         }
     }
 
-    private suspend fun saveAdmitted(attempt: Long, host: JoinNodeId) {
+    private suspend fun saveAdmitted(attempt: Long, host: JoinNodeId, frame: JoinFrame.Admitted) {
         if (!isCurrent(attempt)) return
         try {
             lifecycle.withLock {
                 if (generation != attempt) return
                 saveHost(host)
-                if (generation == attempt) _state.value = NearbyRequesterState.Admitted(host)
+                if (generation == attempt) _state.value = NearbyRequesterState.Admitted(host, frame.grant())
             }
         } catch (cancel: CancellationException) {
             throw cancel

@@ -84,6 +84,7 @@ import ca.oculair.baken.ui.shell.shortcuts.ProvideShortcutHub
 import ca.oculair.baken.ui.shell.mouseNavigationButtons
 import ca.oculair.baken.ui.shell.shortcuts.rememberShellShortcuts
 import ca.oculair.baken.ui.shell.sidebar.ShellAgentPanel
+import ca.oculair.baken.ui.pairing.journey.JoinRequestOverlay
 import ca.oculair.baken.ui.theme.LettaDimens
 import kotlinx.coroutines.flow.drop
 import ca.oculair.baken.ui.components.LocalConversationLanes
@@ -179,6 +180,8 @@ private fun WorkspaceSurface(
                                                 WorkspaceColumn(WorkspaceFrame(pinnedState, host, host.drawer, fit))
                                             }
                                             host.slots.overlays()
+                                            // Journey 1: another device wants to join, shown unprompted on every client.
+                                            JoinRequestOverlay(LocalShellPairing.current)
                                         }
                                     }
                                 }

@@ -48,10 +48,10 @@ abstract class JoinTransportContract {
                 val accepted = async { rig.listener.accept() }
                 val hostEnd = rig.dialer.dial(rig.listener.self)
                 hostEnd.send(WELCOME)
-                hostEnd.send(JoinFrame.encode(JoinFrame.Admitted))
+                hostEnd.send(JoinFrame.encode(JoinFrame.Admitted()))
                 val browserEnd = accepted.await()
                 assertEquals(WELCOME, browserEnd.receive())
-                assertEquals(JoinFrame.Admitted, browserEnd.receive()?.let(JoinFrame::decode))
+                assertEquals(JoinFrame.Admitted(), browserEnd.receive()?.let(JoinFrame::decode))
                 browserEnd.send(JoinFrame.encode(JoinFrame.Mismatch))
                 assertEquals(JoinFrame.Mismatch, hostEnd.receive()?.let(JoinFrame::decode))
                 hostEnd.close()

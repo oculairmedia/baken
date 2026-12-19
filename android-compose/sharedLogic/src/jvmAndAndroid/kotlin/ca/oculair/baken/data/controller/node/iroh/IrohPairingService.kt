@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.transport.identity.TransportPeerId
 import ca.oculair.baken.data.pairing.join.JoinNodeId
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.util.Telemetry
@@ -161,11 +162,33 @@ class IrohPairingService(
      * The caller has already checked the approver's right and capped [capabilities] at its own grant.
      */
     fun admit(nodeId: JoinNodeId, name: String, capabilities: Set<String>, agentIds: Set<String>?): PairedPeer {
+        val peer = admittedPeer(nodeId, name, capabilities, agentIds)
+        store.save(peer)
+        return peer.also(::reportAdmitted)
+    }
+
+    /**
+     * Admits [nodeId] only if it is not paired yet, checked and stored in the store's one locked step, so a concurrent
+     * admission is never overwritten. [grant] (capabilities, agent scope) is worked out only when it is admitted: an
+     * already-paired device keeps its record. Answers the stored record, and whether this call stored it.
+     */
+    fun admitIfAbsent(nodeId: JoinNodeId, name: String, grant: () -> Pair<Set<String>, Set<String>?>): Pair<PairedPeer, Boolean> {
+        var created: PairedPeer? = null
+        val stored = store.saveIfAbsent(TransportPeerId(nodeId.hex)) {
+            val (capabilities, agentIds) = grant()
+            admittedPeer(nodeId, name, capabilities, agentIds).also { created = it }
+        }
+        val admitted = stored === created
+        if (admitted) reportAdmitted(stored)
+        return stored to admitted
+    }
+
+    private fun admittedPeer(nodeId: JoinNodeId, name: String, capabilities: Set<String>, agentIds: Set<String>?): PairedPeer {
         val unknown = capabilities - IrohPeerCapabilities.ALL
         require(unknown.isEmpty() && capabilities.isNotEmpty()) { "an admitted grant names known capabilities" }
         require(IrohPeerCapabilities.ADMIN_FULL !in capabilities) { "an admitted device is never an administrator" }
         val now = nowMs()
-        val peer = PairedPeer(
+        return PairedPeer(
             nodeId = nodeId.hex,
             name = name.trim().take(MAX_NAME_CHARS).ifBlank { "Browser" },
             pairedAtMs = now,
@@ -173,14 +196,15 @@ class IrohPairingService(
             agentIds = agentIds,
             lastSeenAtMs = now,
         )
-        store.save(peer)
+    }
+
+    private fun reportAdmitted(peer: PairedPeer) {
         Telemetry.event(
             "IrohPairing", "peer.admitted",
-            "nodeId" attr nodeId.hex,
-            "capabilities" attr capabilities.sorted().joinToString(","),
-            "agentScoped" attr (agentIds != null),
+            "nodeId" attr peer.nodeId,
+            "capabilities" attr peer.capabilities.sorted().joinToString(","),
+            "agentScoped" attr (peer.agentIds != null),
         )
-        return peer
     }
 
     fun listPeers(): List<PairedPeer> = store.list()
@@ -245,6 +269,22 @@ class IrohPairingService(
     fun setCapabilities(nodeId: String, capabilities: Set<String>): PairedPeer? {
         val updated = updatePeer({ it.nodeId == nodeId }) { it.copy(capabilities = capabilities) } ?: return null
         Telemetry.event("IrohPairing", "peer.capabilities_set", "nodeId" attr nodeId)
+        return updated
+    }
+
+    /**
+     * Narrow a paired peer's agent scope to the agents in [picked] it already has, read and written in the store's one
+     * locked update, so a concurrent change can never be overwritten with a wider scope. Returns the peer as narrowed
+     * (unchanged when it already fits), or null when it is not paired or would be left with no agent.
+     */
+    fun narrowAgentScope(nodeId: JoinNodeId, picked: Set<String>): PairedPeer? {
+        var emptied = false
+        val updated = updatePeer({ it.nodeId == nodeId.hex }) { peer ->
+            val kept = peer.agentIds?.let(picked::intersect) ?: picked
+            if (kept.isEmpty()) peer.also { emptied = true } else peer.copy(agentIds = kept)
+        }
+        if (updated == null || emptied) return null
+        Telemetry.event("IrohPairing", "peer.agents_narrowed", "nodeId" attr nodeId.hex)
         return updated
     }
 

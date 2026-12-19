@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.transport.identity.TransportPeerId
 import java.nio.file.Path
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -49,6 +50,13 @@ interface PairedPeerStore {
      * or undone; writes only when some record changed and answers how many did.
      */
     fun updateEach(change: (PairedPeer) -> PairedPeer): Int
+
+    /**
+     * Stores the record [create] makes only when none exists for [device], in ONE locked step, and answers the record
+     * stored afterwards: the new one, or the one already there ([create] then never runs). A concurrent admission can
+     * never be overwritten.
+     */
+    fun saveIfAbsent(device: TransportPeerId, create: () -> PairedPeer): PairedPeer
 }
 
 class InMemoryPairedPeerStore : PairedPeerStore {
@@ -63,6 +71,9 @@ class InMemoryPairedPeerStore : PairedPeerStore {
     }
 
     @Synchronized override fun remove(nodeId: String): Boolean = peers.remove(nodeId) != null
+
+    @Synchronized override fun saveIfAbsent(device: TransportPeerId, create: () -> PairedPeer): PairedPeer =
+        peers.getOrPut(device.value) { create().also { require(it.nodeId == device.value) } }
 
     @Synchronized override fun updateEach(change: (PairedPeer) -> PairedPeer): Int {
         val changed = changedPeers(peers.values, change)
@@ -101,6 +112,15 @@ class FilePairedPeerStore(private val path: Path) : PairedPeerStore {
     override fun save(peer: PairedPeer) {
         AtomicJsonFile.withProcessLock(path) { persist(load() + (peer.nodeId to peer)) }
     }
+
+    override fun saveIfAbsent(device: TransportPeerId, create: () -> PairedPeer): PairedPeer =
+        AtomicJsonFile.withProcessLock(path) {
+            val current = load()
+            current[device.value] ?: create().also {
+                require(it.nodeId == device.value)
+                persist(current + (device.value to it))
+            }
+        }
 
     override fun remove(nodeId: String): Boolean = AtomicJsonFile.withProcessLock(path) {
         val current = load()

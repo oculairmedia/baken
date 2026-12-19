@@ -192,7 +192,7 @@ internal fun desktopPairingBindings(context: DesktopShellContext, frame: Desktop
     return installAndPairBindings(
         ca.oculair.baken.desktop.pairing.DesktopPairingPorts(
             core.confirmedHosts, core.bootstrap.applyConfig, core.bootstrap.bootstrapState.pairingRpc,
-        ),
+        ) { core.bootstrap.dataBindings.sessionGraphProvider.current.channelTransport.hostCapabilities },
         ca.oculair.baken.desktop.pairing.DesktopPairingShell(frame.focus.rosterAgents, context.navigator, share),
     )
 }

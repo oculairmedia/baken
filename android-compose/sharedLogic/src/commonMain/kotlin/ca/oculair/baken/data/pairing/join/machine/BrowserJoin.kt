@@ -135,7 +135,7 @@ class BrowserJoin(
             val hostNonce = HostNonce.parse(frame.hostNonce)
             if (nonce == null || hostNonce == null) null else BrowserJoinEvent.Welcome(host, nonce, hostNonce)
         }
-        JoinFrame.Admitted -> BrowserJoinEvent.AdmittedBy(host)
+        is JoinFrame.Admitted -> BrowserJoinEvent.AdmittedBy(host)
         JoinFrame.Refused -> BrowserJoinEvent.RefusedBy(host)
         else -> null
     }
