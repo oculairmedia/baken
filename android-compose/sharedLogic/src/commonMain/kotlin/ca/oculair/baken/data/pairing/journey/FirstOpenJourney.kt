@@ -122,7 +122,10 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
 
     /** Follows the scanned or pasted link for as long as the journey shows. */
     suspend fun followLink() {
-        link.state.collect { send(FirstOpenEvent.Link(it)) }
+        link.state.collect {
+            send(FirstOpenEvent.Link(it))
+            links.settled(it)
+        }
     }
 
 
@@ -175,10 +178,11 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
      */
     fun takePendingLink() {
         val pending = ports.takePendingLink() ?: return
-        send(FirstOpenEvent.PasteInstead)
-        // Straight to the confirm step: the trust prompt for this link's host.
-        link.submit(pending)
+        links.offer(pending)
     }
+
+    /** Opened links, one trust prompt at a time. */
+    private val links = LinkQueue(link) { send(FirstOpenEvent.PasteInstead) }
 
 
     /** "The codes are different": stops the request; nothing is joined. */
@@ -203,4 +207,29 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
         /** How long to look for your devices before saying none answered. */
         const val SEARCH_MS = 15_000
     }
+}
+
+/**
+ * Pairing links opened from outside the app, shown one trust prompt at a time: a link that arrives while another prompt
+ * is open (or pairing) waits its turn, so it is never lost and never replaces the prompt under the person.
+ */
+private class LinkQueue(private val flow: PairingFlow, private val onShow: () -> Unit) {
+    private val waiting = ArrayDeque<String>()
+
+    fun offer(pending: String) {
+        if (flow.state.value.free()) show(pending) else waiting += pending
+    }
+
+    /** The prompt settled (cancelled or failed): the next waiting link gets its own prompt. */
+    fun settled(state: PairingState) {
+        if (state.free()) waiting.removeFirstOrNull()?.let(::show)
+    }
+
+    private fun show(pending: String) {
+        onShow()
+        // Straight to the confirm step: the trust prompt for this link's host.
+        flow.submit(pending)
+    }
+
+    private fun PairingState.free() = this is PairingState.Idle || this is PairingState.Failed
 }

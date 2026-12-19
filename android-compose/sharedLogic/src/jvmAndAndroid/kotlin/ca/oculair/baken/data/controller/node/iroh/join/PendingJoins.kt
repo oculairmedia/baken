@@ -168,18 +168,13 @@ class PendingJoins(
     ): PairedPeer {
         val entry = take(pendingId, approverId)
         val peer = runCatching {
-            val existing = pairing.peer(entry.request.browser.hex)
-            when {
-                existing == null -> pairing.admit(
-                    nodeId = entry.request.browser,
-                    name = entry.request.displayName,
-                    capabilities = grantFor(access, entry.approver),
-                    agentIds = JoinScope.of(agentIds, entry.approver),
-                )
-                // Already paired: picked agents only ever narrow what it holds, never widen it.
-                agentIds != null -> JoinScope.narrow(pairing, existing, JoinScope.of(agentIds, entry.approver))
-                else -> existing
+            // One locked step admits the device only if it is not paired yet, so a concurrent admission is never
+            // overwritten; an already-paired one keeps its record and picked agents only ever narrow it.
+            val (stored, admitted) = pairing.admitIfAbsent(entry.request.browser, entry.request.displayName) {
+                grantFor(access, entry.approver) to JoinScope.of(agentIds, entry.approver)
             }
+            val picked = agentIds?.let { JoinScope.of(it, entry.approver) }
+            if (admitted || picked == null) stored else JoinScope.narrow(pairing, entry.request.browser, picked)
         }.getOrElse { failure ->
             runCatching { entry.finish(JoinFrame.Refused) }.exceptionOrNull()?.let(failure::addSuppressed)
             throw failure
@@ -332,12 +327,12 @@ internal object JoinScope {
         JoinAccess.entries.firstOrNull { pairing.roles()[it.wire]?.minus(IrohPeerCapabilities.ADMIN_FULL) == capabilities }
 
     /**
-     * [peer] limited to the agents in [picked] it could already use, narrowed inside the pairing store's one locked
-     * update; a request that leaves it none is refused.
+     * The paired [device] limited to the agents in [picked] it could already use, narrowed inside the pairing store's
+     * one locked update; a request that leaves it none is refused.
      */
-    fun narrow(pairing: IrohPairingService, peer: PairedPeer, picked: Set<String>?): PairedPeer {
-        val scope = picked ?: return peer
-        return pairing.narrowAgentScope(peer.nodeId, scope) ?: refuse(JoinRefusalCode.NOT_ALLOWED)
+    fun narrow(pairing: IrohPairingService, device: JoinNodeId, picked: Set<String>?): PairedPeer {
+        val scope = picked ?: return pairing.peer(device.hex) ?: refuse(JoinRefusalCode.NOT_ALLOWED)
+        return pairing.narrowAgentScope(device, scope) ?: refuse(JoinRefusalCode.NOT_ALLOWED)
     }
 
     /** The agents the new device may use: the picked ones inside the approver's own scope, or that scope. */

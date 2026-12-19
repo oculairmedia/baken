@@ -101,7 +101,11 @@ class JoinRequestWatcher(
         var refused = false
         while (true) {
             val connected = available()
-            if (!connected) refused = false
+            if (!connected) {
+                // A new connection may be a different host: forget what the last one refused or lacked.
+                refused = false
+                unsupported = false
+            }
             dropEnded(connected)
             if (!refused && shouldLook(connected)) refused = !lookOnce()
             delay(interval)
@@ -130,10 +134,13 @@ class JoinRequestWatcher(
         lastFailure = null
         approval.load()
         val waiting = (approval.state.value as? NearbyApprovalState.Requests)?.requests?.firstOrNull()
+        // The host counts its remaining time from when it answers; starting ours when the claim is sent keeps the
+        // round trip on the safe side, so this card never outlives the host's wait.
+        val sentAt = elapsedSec()
         if (waiting != null) approval.claim(waiting.id)
         when (val state = approval.state.value) {
             is NearbyApprovalState.Comparing -> {
-                claimDeadlineSec = state.claim.expiresInSec.takeIf { it > 0L }?.let { elapsedSec() + it }
+                claimDeadlineSec = state.claim.expiresInSec.takeIf { it > 0L }?.let { sentAt + it }
                 _card.value = JoinRequestCard.Asking(state.claim.name, state.claim.comparisonCode)
             }
             is NearbyApprovalState.Error -> {

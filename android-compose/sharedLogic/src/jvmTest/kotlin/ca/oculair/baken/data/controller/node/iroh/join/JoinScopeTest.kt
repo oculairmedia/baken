@@ -6,6 +6,7 @@ import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
 import ca.oculair.baken.data.controller.node.iroh.PairedPeer
 import ca.oculair.baken.data.controller.node.iroh.PairedPeerStore
 import ca.oculair.baken.data.pairing.join.JoinFixtures
+import ca.oculair.baken.data.transport.identity.TransportPeerId
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
 import kotlin.concurrent.thread
@@ -26,6 +27,9 @@ class JoinScopeTest {
             delegate.updateEach { peer -> change(peer).also { inside() } }
 
         @Synchronized override fun get(nodeId: String): PairedPeer? = delegate.get(nodeId)
+
+        @Synchronized override fun saveIfAbsent(device: TransportPeerId, create: () -> PairedPeer): PairedPeer =
+            delegate.saveIfAbsent(device) { create().also { inside() } }
     }
 
     @Test
@@ -42,13 +46,37 @@ class JoinScopeTest {
             picks.forEach { picked ->
                 thread {
                     start.await()
-                    JoinScope.narrow(pairing, checkNotNull(pairing.peer(JoinFixtures.browser.hex)), picked)
+                    JoinScope.narrow(pairing, JoinFixtures.browser, picked)
                     done.countDown()
                 }
             }
             done.await()
             // Both picks applied: only the agent in both remains, whatever order they ran in.
             assertEquals(setOf("a2"), pairing.peer(JoinFixtures.browser.hex)?.agentIds)
+        }
+    }
+
+    @Test
+    fun twoConcurrentAdmissionsOfOneDeviceStoreOneRecordAndNeverOverwrite() {
+        repeat(ROUNDS) {
+            val store = SlowStore().apply { inside = { Thread.sleep(1) } }
+            val pairing = IrohPairingService(store)
+            val start = CyclicBarrier(2)
+            val done = CountDownLatch(2)
+            val results = java.util.Collections.synchronizedList(mutableListOf<Pair<PairedPeer, Boolean>>())
+            listOf(setOf("a1"), setOf("a2")).forEach { scope ->
+                thread {
+                    start.await()
+                    results += pairing.admitIfAbsent(JoinFixtures.browser, "Phone") { IrohPeerCapabilities.CHAT_ROLE to scope }
+                    done.countDown()
+                }
+            }
+            done.await()
+            // Exactly one admission stored it; the other saw that record, and the stored record is the winner's.
+            assertEquals(1, results.count { it.second })
+            val winner = results.single { it.second }.first
+            assertEquals(winner, pairing.peer(JoinFixtures.browser.hex))
+            assertEquals(winner, results.single { !it.second }.first)
         }
     }
 

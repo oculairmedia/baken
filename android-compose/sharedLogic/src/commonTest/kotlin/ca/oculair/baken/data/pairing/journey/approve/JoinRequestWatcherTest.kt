@@ -215,6 +215,43 @@ class JoinRequestWatcherTest {
     }
 
     @Test
+    fun aHostWithoutJoinsThenOneWithThemIsWatchedAfterReconnecting() = runTest {
+        val host = Host().apply { refuse = AdminRpcErrors.unknownMethod(NearbyJoinAdminWire.REQUESTS) }
+        var connected = true
+        val watcher = JoinRequestWatcher(host.rpc, interval = kotlin.time.Duration.parse("1s"))
+        val watching = backgroundScope.launch { watcher.watch { connected } }
+        testScheduler.advanceTimeBy(2_500)
+        connected = false
+        // The next host takes joins; its first answer is a passing hiccup, which must not end the watch.
+        host.refuse = "connection reset"
+        testScheduler.advanceTimeBy(1_000)
+        connected = true
+        testScheduler.advanceTimeBy(1_000)
+        host.refuse = null
+        testScheduler.advanceTimeBy(2_000)
+        watching.cancel()
+        assertIs<JoinRequestCard.Asking>(watcher.card.value)
+    }
+
+    @Test
+    fun theClaimDeadlineStartsWhenTheClaimWasSentNotWhenItsAnswerArrived() = runTest {
+        // The claim's answer takes 10 s to arrive; the host's 90 s were counted from when it answered, so this
+        // device's deadline must start no later than when it sent the claim.
+        var elapsed = 0L
+        val host = Host()
+        val slow = AdminRpcInvoker { method, params ->
+            val answer = host.rpc.invoke(method, params)
+            if (method == NearbyJoinAdminWire.CLAIM) elapsed += 10
+            answer
+        }
+        val watcher = JoinRequestWatcher(slow, elapsedSec = { elapsed })
+        watcher.lookOnce()
+        elapsed += 85
+        watcher.dropEnded()
+        assertEquals(JoinRequestCard.None, watcher.card.value, "95 s after sending, past the host's 90")
+    }
+
+    @Test
     fun aPassingTransportHiccupKeepsLooking() = runTest {
         val host = Host().apply { refuse = "connection reset" }
         assertTrue(JoinRequestWatcher(host.rpc).lookOnce())

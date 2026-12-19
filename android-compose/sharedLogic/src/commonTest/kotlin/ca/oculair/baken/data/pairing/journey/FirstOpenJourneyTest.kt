@@ -89,7 +89,7 @@ class FirstOpenJourneyTest {
         override fun cancel(model: SetUpModel) = Unit
     }
 
-    private fun link(): String {
+    private fun link(nodeId: String = this.nodeId): String {
         val secret = "invite:" + "5".repeat(64)
         val json = """{"version":1,"node_id":"$nodeId","signed_secret":"$secret","expires_at_ms":100000,"signature":"s"}"""
         val envelope = "letta-qr-v1." + Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(json.encodeToByteArray())
@@ -188,6 +188,30 @@ class FirstOpenJourneyTest {
         assertEquals(FirstOpenStep.PasteLink, journey.step.value)
         assertIs<PairingState.ConfirmHost>(journey.link.state.value)
         assertEquals(null, ports.nextLink, "taken once")
+    }
+
+    @Test
+    fun aSecondLinkWaitsWhileATrustPromptIsOpenAndIsShownOnceThatOneIsSettled() = runTest {
+        val arrivals = kotlinx.coroutines.flow.MutableStateFlow(0)
+        val ports = Ports(pending = link()).apply { linkArrivalFlow = arrivals }
+        val journey = FirstOpenJourney(ports)
+        val taking = backgroundScope.launch { journey.linkArrivals.collect { journey.takePendingLink() } }
+        val following = backgroundScope.launch { journey.followLink() }
+        testScheduler.runCurrent()
+        val first = assertIs<PairingState.ConfirmHost>(journey.link.state.value)
+
+        ports.nextLink = link(nodeId = "cd".repeat(30) + "abef")
+        arrivals.value += 1
+        testScheduler.runCurrent()
+        assertEquals(first, journey.link.state.value, "the open prompt is not replaced under the person")
+        assertEquals(null, ports.nextLink, "the second link was taken, not lost")
+
+        journey.link.cancel()
+        testScheduler.runCurrent()
+        taking.cancel()
+        following.cancel()
+        val second = assertIs<PairingState.ConfirmHost>(journey.link.state.value)
+        assertEquals("cd".repeat(30) + "abef", second.nodeId)
     }
 
     @Test
