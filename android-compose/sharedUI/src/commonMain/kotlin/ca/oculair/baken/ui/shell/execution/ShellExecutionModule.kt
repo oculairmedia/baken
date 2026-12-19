@@ -20,18 +20,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import ca.oculair.baken.data.node.core.CoreNodeId
 import ca.oculair.baken.data.node.control.ExecutionAction
 import ca.oculair.baken.data.node.control.ExecutionBlock
 import ca.oculair.baken.data.node.control.ExecutionPicker
 import ca.oculair.baken.data.node.control.ExecutionPickerState
 import ca.oculair.baken.data.node.control.ExecutionTarget
+import ca.oculair.baken.data.node.control.profile.AgentProfileAssigner
+import ca.oculair.baken.data.node.core.CoreNodeId
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.shell_execution_close_view
 import ca.oculair.baken.ui.components.foundation.LettaBusyBar
@@ -61,6 +64,9 @@ internal object ExecutionPickerTags {
 
     /** The tag of [action] on the target [node]. */
     fun action(node: CoreNodeId, action: ExecutionAction): String = "shell-execution-action-${action.name}-${node.hex}"
+
+    /** The tag of the "Use a profile for this agent" action on a `missing_profiles` refusal row for [node]. */
+    fun useProfile(node: CoreNodeId): String = "shell-execution-use-profile-${node.hex}"
 }
 
 /**
@@ -89,17 +95,46 @@ internal fun ShellExecutionModule(modifier: Modifier) {
         return
     }
     val state by picker.state.collectAsState()
-    ExecutionPickerContent(state, ExecutionPickerControls(picker::choose, picker::retryPlacement, close), modifier)
+    val profileActions = LocalAgentProfileActions.current
+    val scope = rememberCoroutineScope()
+    val assigner = remember(profileActions, scope) { profileActions?.let { AgentProfileAssigner(it, scope) } }
+    val sheetState = assigner?.state?.collectAsState()?.value
+    if (sheetState != null && sheetState.open) {
+        UseProfileSheet(
+            state = sheetState,
+            controls = UseProfileSheetControls(
+                onSelectExisting = assigner::selectExisting,
+                onSetCreating = assigner::setCreating,
+                onEditId = { assigner.editCreate(id = it) },
+                onEditName = { assigner.editCreate(displayName = it) },
+                onEditBinding = { assigner.editCreate(localBinding = it) },
+                onCancel = assigner::cancel,
+                onConfirm = { assigner.confirm(picker::retryMove) },
+            ),
+            modifier = modifier.verticalScroll(rememberScrollState()),
+        )
+        return
+    }
+    val openProfile: ((ExecutionTarget) -> Unit)? = assigner?.let { active ->
+        { target -> active.open(state.agent, target.node, target.name) }
+    }
+    ExecutionPickerContent(
+        state,
+        ExecutionPickerControls(picker::choose, picker::retryPlacement, close, openProfile),
+        modifier,
+    )
 }
 
 /**
  * What the person can do in the module: [choose] one action on one target, [retry] a failed read of where the agent
- * lives, and [close] the view (null where the host offers no way to hide it).
+ * lives, [close] the view (null where the host offers no way to hide it), and [useProfile] to open the per-agent
+ * profile picker when a target refused for `missing_profiles`.
  */
 internal class ExecutionPickerControls(
     val choose: (CoreNodeId, ExecutionAction) -> Unit,
     val retry: () -> Unit = {},
     val close: (() -> Unit)? = null,
+    val useProfile: ((ExecutionTarget) -> Unit)? = null,
 )
 
 /** The picker's body for [state]. */
@@ -119,7 +154,7 @@ internal fun ExecutionPickerContent(
     ) {
         Header(controls.close)
         Notices(state, controls.retry)
-        state.targets.forEach { target -> TargetCard(target, controls.choose) }
+        state.targets.forEach { target -> TargetCard(target, controls.choose, controls.useProfile) }
     }
 }
 
@@ -164,13 +199,17 @@ private fun Notice(message: String, tone: LettaPanelTone) {
 }
 
 @Composable
-private fun TargetCard(target: ExecutionTarget, onChoose: (CoreNodeId, ExecutionAction) -> Unit) {
+private fun TargetCard(
+    target: ExecutionTarget,
+    onChoose: (CoreNodeId, ExecutionAction) -> Unit,
+    onUseProfile: ((ExecutionTarget) -> Unit)? = null,
+) {
     LettaNestedCard(Modifier.fillMaxWidth().testTag(ExecutionPickerTags.TARGET_PREFIX + target.node.hex)) {
         Column(Modifier.padding(LettaDimens.Space.md), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
             Text(target.name, style = MaterialTheme.typography.titleSmall)
             if (target.isThisDevice) ThisDeviceLabel()
             Status(target)
-            if (target.available) Actions(target, onChoose)
+            if (target.available) Actions(target, onChoose, onUseProfile)
         }
     }
 }
@@ -196,7 +235,11 @@ private fun Status(target: ExecutionTarget) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Actions(target: ExecutionTarget, onChoose: (CoreNodeId, ExecutionAction) -> Unit) {
+private fun Actions(
+    target: ExecutionTarget,
+    onChoose: (CoreNodeId, ExecutionAction) -> Unit,
+    onUseProfile: ((ExecutionTarget) -> Unit)?,
+) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
@@ -217,6 +260,12 @@ private fun Actions(target: ExecutionTarget, onChoose: (CoreNodeId, ExecutionAct
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testTag(ExecutionPickerTags.REASON_PREFIX + state.action.name + "-" + target.node.hex),
         )
+    }
+    if (target.needsProfile && onUseProfile != null) {
+        FilledTonalButton(
+            onClick = { onUseProfile(target) },
+            modifier = Modifier.testTag(ExecutionPickerTags.useProfile(target.node)),
+        ) { Text(ProfileSheetCopy.ACTION_LABEL) }
     }
 }
 
