@@ -28114,6 +28114,7 @@ public final class ca/oculair/baken/data/home/FleetModelsKt {
 	public static final fun preferredComposerConversationId (Ljava/util/List;Ljava/lang/String;)Ljava/lang/String;
 	public static final fun sortFleet (Ljava/util/List;Lca/oculair/baken/data/home/FleetSort;)Ljava/util/List;
 	public static final fun toFleetConversation (Lca/oculair/baken/data/model/Conversation;)Lca/oculair/baken/data/home/FleetConversation;
+	public static final fun toFleetConversations (Ljava/util/List;)Ljava/util/List;
 	public static final fun toggled (Lca/oculair/baken/data/home/FleetSort;Lca/oculair/baken/data/home/FleetSortKey;)Lca/oculair/baken/data/home/FleetSort;
 }
 

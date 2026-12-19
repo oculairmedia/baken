@@ -48,6 +48,43 @@ object HiddenListFilter {
     }
 
     private const val AGENT_ID_KEY = "agent_id"
+    private const val WORK_LANE_TAG = "lane:work"
+    private const val FIRST_AGENT_STARTED_TITLE = "Started by an agent"
+    private val BACKGROUND_THREAD_EXACT_TAGS = setOf(
+        "worker",
+        "subagent",
+        "quick-ask",
+        "quick_ask",
+    )
+    private val BACKGROUND_THREAD_PREFIXES = listOf(
+        "type:",
+        "parent:",
+        "worker:",
+        "subagent:",
+        "quick-ask:",
+        "quick_ask:",
+    )
+
+    internal fun isEligibleFirstAgentStartedConversation(conversation: Conversation): Boolean =
+        conversation.archived != true &&
+            conversation.agentId.value.isNotBlank() &&
+            conversation.effectiveClass != ConversationClass.AUTONOMOUS &&
+            conversation.tags.none(::isBackgroundThreadTag)
+
+    internal fun withDerivedAgentStartedTitle(conversation: Conversation): Conversation =
+        if (conversation.summary.isNullOrBlank()) {
+            conversation.copy(summary = FIRST_AGENT_STARTED_TITLE)
+        } else {
+            conversation
+        }
+
+    private fun isBackgroundThreadTag(rawTag: String): Boolean {
+        val tag = rawTag.trim().lowercase()
+        if (tag == WORK_LANE_TAG || tag in BACKGROUND_THREAD_EXACT_TAGS) return true
+        if (BACKGROUND_THREAD_PREFIXES.any(tag::startsWith)) return true
+        val valueAfterColon = tag.substringAfter(':', missingDelimiterValue = "")
+        return valueAfterColon in BACKGROUND_THREAD_EXACT_TAGS
+    }
 
     private fun isSubagentTag(tag: String): Boolean =
         tag == SUBAGENT_ROLE_TAG || SUBAGENT_TAG_PREFIXES.any(tag::startsWith)
@@ -56,5 +93,26 @@ object HiddenListFilter {
 /** The agents a user-facing list shows. */
 fun List<Agent>.visibleInLists(): List<Agent> = filterNot(HiddenListFilter::isHidden)
 
-/** The conversations a user-facing list shows. */
-fun List<Conversation>.visibleConversationsInLists(): List<Conversation> = filterNot(HiddenListFilter::isHidden)
+/**
+ * The conversations a user-facing list shows.
+ *
+ * Hidden conversations stay out whenever an agent already has a visible conversation. When a fresh
+ * agent has no visible conversation yet and its first conversation was started by another agent
+ * (not a worker, subagent, or quick-ask thread), that conversation is surfaced with a derived
+ * title when its summary is missing so the owner can see and continue the work.
+ */
+fun List<Conversation>.visibleConversationsInLists(): List<Conversation> {
+    val visibleAgents = asSequence()
+        .filterNot(HiddenListFilter::isHidden)
+        .mapTo(mutableSetOf()) { it.agentId }
+    val surfacedAgents = mutableSetOf<AgentId>()
+    return mapNotNull { conversation ->
+        when {
+            !HiddenListFilter.isHidden(conversation) -> conversation
+            conversation.agentId in visibleAgents -> null
+            !HiddenListFilter.isEligibleFirstAgentStartedConversation(conversation) -> null
+            surfacedAgents.add(conversation.agentId) -> HiddenListFilter.withDerivedAgentStartedTitle(conversation)
+            else -> null
+        }
+    }
+}

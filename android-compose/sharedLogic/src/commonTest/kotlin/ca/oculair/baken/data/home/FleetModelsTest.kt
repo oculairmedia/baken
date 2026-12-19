@@ -257,6 +257,46 @@ class FleetModelsTest {
     }
 
     @Test
+    fun fleetConversationsIncludeFreshAgentFirstAgentStartedThreadOnly() {
+        val freshAgentStarted = Conversation(
+            id = ConversationId("c-fresh"),
+            agentId = AgentId("a-fresh"),
+            agentName = "Media Steward",
+            summary = null,
+            hidden = true,
+            lastMessageAt = "2026-12-19T10:00:00Z",
+        )
+        val existingVisible = Conversation(
+            id = ConversationId("c-visible"),
+            agentId = AgentId("a-existing"),
+            agentName = "Meridian",
+            summary = "Home",
+            hidden = false,
+            lastMessageAt = "2026-12-19T09:00:00Z",
+        )
+        val existingHidden = Conversation(
+            id = ConversationId("c-existing-hidden"),
+            agentId = AgentId("a-existing"),
+            agentName = "Meridian",
+            summary = null,
+            hidden = true,
+            lastMessageAt = "2026-12-19T09:30:00Z",
+        )
+        val workerHidden = Conversation(
+            id = ConversationId("c-worker"),
+            agentId = AgentId("a-worker"),
+            agentName = "Builder",
+            summary = null,
+            hidden = true,
+            tags = listOf("lane:work"),
+            lastMessageAt = "2026-12-19T08:00:00Z",
+        )
+        val fleet = listOf(freshAgentStarted, existingVisible, existingHidden, workerHidden).toFleetConversations()
+        assertEquals(listOf("c-fresh", "c-visible"), fleet.map { it.id })
+        assertEquals("Started by an agent", fleet.first().title)
+    }
+
+    @Test
     fun truncatedCountsRenderAsLowerBounds() {
         val summary = FleetSummary(totalAgents = 22, totalConversations = 50, rosterTruncated = true, conversationsTruncated = true)
         assertEquals("22+", summary.agentsLabel)
