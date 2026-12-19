@@ -3,16 +3,19 @@
 #   %LOCALAPPDATA%\Programs\letta-desktop, \meridian-desktop and \Baken-native-*, plus any -OldDirs.
 # Programs\letta-code (the Letta app) and the new install (-NewDir, Programs\baken) are never touched.
 #
-#   -Action Stop       stops every process whose executable lives in an old install directory, and waits
-#                      (bounded) until they are gone, so the old uninstaller finds no file in use.
-#   -Action Shortcuts  deletes every .lnk under -Places (Start Menu Programs, Desktop) whose target lives in
-#                      an old install directory, whatever the shortcut is called.
+#   -Action Stop         stops every process whose executable lives in an old install directory, and waits
+#                        (bounded) until they are gone, so the old uninstaller finds no file in use.
+#   -Action StopCurrent  stops a running baken.exe whose executable path is inside -NewDir, waits
+#                        (bounded) until it exits, and writes -StoppedMarker if any process was stopped.
+#   -Action Shortcuts    deletes every .lnk under -Places (Start Menu Programs, Desktop) whose target lives in
+#                        an old install directory, whatever the shortcut is called.
 # It never prompts and always exits; the installer also bounds it with a timeout.
 param(
     [string]$Action = '',
     [string]$OldDirs = '',
     [string]$NewDir = '',
-    [string]$Places = ''
+    [string]$Places = '',
+    [string]$StoppedMarker = ''
 )
 $ErrorActionPreference = 'SilentlyContinue'
 
@@ -73,6 +76,39 @@ function Stop-OldInstallProcesses([string[]]$keep, [string[]]$roots) {
     }
 }
 
+# True only for baken.exe inside the target install directory, never Programs\letta-code or elsewhere.
+function Test-CurrentInstallExecutable([string]$path, [string]$newDir) {
+    if (-not $path -or -not $newDir) { return $false }
+    $targetRoot = ConvertTo-RootedDir $newDir
+    if (-not $targetRoot) { return $false }
+    $lettaCode = ConvertTo-RootedDir (Join-Path (Get-ProgramsDir) 'letta-code')
+    if ($targetRoot.StartsWith($lettaCode, [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    $targetExe = $targetRoot + 'baken.exe'
+    return [string]::Equals($path.Trim(), $targetExe, [StringComparison]::OrdinalIgnoreCase)
+}
+
+function Get-CurrentInstallProcesses([string]$newDir) {
+    return @(Get-CimInstance -ClassName Win32_Process | Where-Object {
+        $_.ProcessId -ne $PID -and (Test-CurrentInstallExecutable $_.ExecutablePath $newDir)
+    })
+}
+
+function Stop-CurrentInstallProcesses([string]$newDir, [string]$stoppedMarker) {
+    $processes = Get-CurrentInstallProcesses $newDir
+    if ($processes.Count -eq 0) { return }
+    if ($stoppedMarker) {
+        Set-Content -LiteralPath $stoppedMarker -Value '1' -NoNewline
+    }
+    foreach ($process in $processes) {
+        Write-Output "stopping current $($process.ProcessId) $($process.ExecutablePath)"
+        Stop-Process -Id $process.ProcessId -Force
+    }
+    $deadline = (Get-Date).AddSeconds(15)
+    while ((Get-CurrentInstallProcesses $newDir).Count -gt 0 -and (Get-Date) -lt $deadline) {
+        Start-Sleep -Milliseconds 250
+    }
+}
+
 function Remove-EmptyShortcutDir([System.IO.DirectoryInfo]$dir, [string]$place) {
     if ($dir.FullName -eq (ConvertTo-RootedDir $place).TrimEnd('\')) { return }
     if (Get-ChildItem -LiteralPath $dir.FullName -Force) { return }
@@ -103,6 +139,7 @@ function Main {
     $roots = Get-OldInstallDirs $OldDirs $keep
     switch ($Action) {
         'Stop' { Stop-OldInstallProcesses $keep $roots }
+        'StopCurrent' { Stop-CurrentInstallProcesses $NewDir $StoppedMarker }
         'Shortcuts' { Remove-StaleShortcuts $Places $keep $roots }
     }
 }
