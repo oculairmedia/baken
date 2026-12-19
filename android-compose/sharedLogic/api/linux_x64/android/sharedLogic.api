@@ -45443,6 +45443,7 @@ public abstract interface class ca/oculair/baken/data/pairing/composition/Pairin
 	public fun getNearbyHostDiscovery ()Lca/oculair/baken/data/pairing/nearby/NearbyHostDiscoveryPort;
 	public abstract fun getNetwork ()Lca/oculair/baken/data/pairing/composition/PairingNetwork;
 	public abstract fun getQrEncoder ()Lca/oculair/baken/data/pairing/QrEncoder;
+	public fun hostCapabilities ()Ljava/util/Set;
 	public abstract fun loadIdentityKey (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun nowMs ()J
 	public fun requesterFor (Lca/oculair/baken/data/pairing/nearby/NearbyHost;)Lca/oculair/baken/data/pairing/nearby/join/NearbyRequester;
@@ -45450,6 +45451,7 @@ public abstract interface class ca/oculair/baken/data/pairing/composition/Pairin
 
 public final class ca/oculair/baken/data/pairing/composition/PairingPorts$DefaultImpls {
 	public static fun getNearbyHostDiscovery (Lca/oculair/baken/data/pairing/composition/PairingPorts;)Lca/oculair/baken/data/pairing/nearby/NearbyHostDiscoveryPort;
+	public static fun hostCapabilities (Lca/oculair/baken/data/pairing/composition/PairingPorts;)Ljava/util/Set;
 	public static fun requesterFor (Lca/oculair/baken/data/pairing/composition/PairingPorts;Lca/oculair/baken/data/pairing/nearby/NearbyHost;)Lca/oculair/baken/data/pairing/nearby/join/NearbyRequester;
 }
 
@@ -45788,6 +45790,7 @@ public final class ca/oculair/baken/data/pairing/join/JoinRequestCodec {
 }
 
 public final class ca/oculair/baken/data/pairing/join/NearbyJoinAdminWire {
+	public static final field CAPABILITY Ljava/lang/String;
 	public static final field CLAIM Ljava/lang/String;
 	public static final field CLAIMED Ljava/lang/String;
 	public static final field CREATED_AT_SEC Ljava/lang/String;
@@ -46477,7 +46480,8 @@ public final class ca/oculair/baken/data/pairing/journey/JoinRequestWatcher {
 	public final fun getCard ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun lookOnce (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun notMe (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun watch (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun watch (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun watch$default (Lca/oculair/baken/data/pairing/journey/JoinRequestWatcher;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/pairing/journey/JoinRequestWatcher$Companion {

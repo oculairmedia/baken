@@ -7688,6 +7688,7 @@ abstract interface ca.oculair.baken.data.pairing.composition/PairingPorts { // c
 
     abstract fun nowMs(): kotlin/Long // ca.oculair.baken.data.pairing.composition/PairingPorts.nowMs|nowMs(){}[0]
     abstract suspend fun loadIdentityKey(): kotlin/ByteArray // ca.oculair.baken.data.pairing.composition/PairingPorts.loadIdentityKey|loadIdentityKey(){}[0]
+    open fun hostCapabilities(): kotlin.collections/Set<kotlin/String> // ca.oculair.baken.data.pairing.composition/PairingPorts.hostCapabilities|hostCapabilities(){}[0]
     open fun requesterFor(ca.oculair.baken.data.pairing.nearby/NearbyHost): ca.oculair.baken.data.pairing.nearby.join/NearbyRequester? // ca.oculair.baken.data.pairing.composition/PairingPorts.requesterFor|requesterFor(ca.oculair.baken.data.pairing.nearby.NearbyHost){}[0]
 }
 
@@ -60762,7 +60763,7 @@ final class ca.oculair.baken.data.pairing.journey/JoinRequestWatcher { // ca.ocu
     final suspend fun approve(ca.oculair.baken.data.pairing.journey/JoinAccessChoice, kotlin.collections/Set<kotlin/String> = ...) // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.approve|approve(ca.oculair.baken.data.pairing.journey.JoinAccessChoice;kotlin.collections.Set<kotlin.String>){}[0]
     final suspend fun lookOnce(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.lookOnce|lookOnce(){}[0]
     final suspend fun notMe() // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.notMe|notMe(){}[0]
-    final suspend fun watch() // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.watch|watch(){}[0]
+    final suspend fun watch(kotlin/Function0<kotlin/Boolean> = ...) // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.watch|watch(kotlin.Function0<kotlin.Boolean>){}[0]
 
     final object Companion { // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.Companion|null[0]
         final val DEFAULT_INTERVAL // ca.oculair.baken.data.pairing.journey/JoinRequestWatcher.Companion.DEFAULT_INTERVAL|{}DEFAULT_INTERVAL[0]
@@ -90704,6 +90705,8 @@ final object ca.oculair.baken.data.pairing.join/JoinRequestCodec { // ca.oculair
 }
 
 final object ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire { // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire|null[0]
+    final const val CAPABILITY // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.CAPABILITY|{}CAPABILITY[0]
+        final fun <get-CAPABILITY>(): kotlin/String // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.CAPABILITY.<get-CAPABILITY>|<get-CAPABILITY>(){}[0]
     final const val CLAIM // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.CLAIM|{}CLAIM[0]
         final fun <get-CLAIM>(): kotlin/String // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.CLAIM.<get-CLAIM>|<get-CLAIM>(){}[0]
     final const val CLAIMED // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.CLAIMED|{}CLAIMED[0]

@@ -5645,7 +5645,7 @@ final class ca.oculair.baken.ui.pairing/BrowserJoinActions { // ca.oculair.baken
 }
 
 final class ca.oculair.baken.ui.pairing/InstallAndPairBindings { // ca.oculair.baken.ui.pairing/InstallAndPairBindings|null[0]
-    constructor <init>(kotlin/Function0<ca.oculair.baken.data.pairing/PairingFlow>, ca.oculair.baken.data.pairing/QrEncoder, ca.oculair.baken.data.repository.modelcontrol/AdminRpcInvoker?, kotlin.collections/List<ca.oculair.baken.ui.pairing/AgentChoice>, kotlin/Function0<kotlin/Unit>, kotlin/Function0<kotlin/Long>, ca.oculair.baken.ui.pairing/PairingLinks = ..., kotlin.coroutines/SuspendFunction0<kotlin/String?> = ..., ca.oculair.baken.ui.pairing/NearbyPairing? = ...) // ca.oculair.baken.ui.pairing/InstallAndPairBindings.<init>|<init>(kotlin.Function0<ca.oculair.baken.data.pairing.PairingFlow>;ca.oculair.baken.data.pairing.QrEncoder;ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker?;kotlin.collections.List<ca.oculair.baken.ui.pairing.AgentChoice>;kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.Long>;ca.oculair.baken.ui.pairing.PairingLinks;kotlin.coroutines.SuspendFunction0<kotlin.String?>;ca.oculair.baken.ui.pairing.NearbyPairing?){}[0]
+    constructor <init>(kotlin/Function0<ca.oculair.baken.data.pairing/PairingFlow>, ca.oculair.baken.data.pairing/QrEncoder, ca.oculair.baken.data.repository.modelcontrol/AdminRpcInvoker?, kotlin.collections/List<ca.oculair.baken.ui.pairing/AgentChoice>, kotlin/Function0<kotlin/Unit>, kotlin/Function0<kotlin/Long>, ca.oculair.baken.ui.pairing/PairingLinks = ..., kotlin.coroutines/SuspendFunction0<kotlin/String?> = ..., ca.oculair.baken.ui.pairing/Nearby = ...) // ca.oculair.baken.ui.pairing/InstallAndPairBindings.<init>|<init>(kotlin.Function0<ca.oculair.baken.data.pairing.PairingFlow>;ca.oculair.baken.data.pairing.QrEncoder;ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker?;kotlin.collections.List<ca.oculair.baken.ui.pairing.AgentChoice>;kotlin.Function0<kotlin.Unit>;kotlin.Function0<kotlin.Long>;ca.oculair.baken.ui.pairing.PairingLinks;kotlin.coroutines.SuspendFunction0<kotlin.String?>;ca.oculair.baken.ui.pairing.Nearby){}[0]
 
     final val agents // ca.oculair.baken.ui.pairing/InstallAndPairBindings.agents|{}agents[0]
         final fun <get-agents>(): kotlin.collections/List<ca.oculair.baken.ui.pairing/AgentChoice> // ca.oculair.baken.ui.pairing/InstallAndPairBindings.agents.<get-agents>|<get-agents>(){}[0]
@@ -5653,8 +5653,12 @@ final class ca.oculair.baken.ui.pairing/InstallAndPairBindings { // ca.oculair.b
         final fun <get-joinFlow>(): kotlin/Function0<ca.oculair.baken.data.pairing/PairingFlow> // ca.oculair.baken.ui.pairing/InstallAndPairBindings.joinFlow.<get-joinFlow>|<get-joinFlow>(){}[0]
     final val links // ca.oculair.baken.ui.pairing/InstallAndPairBindings.links|{}links[0]
         final fun <get-links>(): ca.oculair.baken.ui.pairing/PairingLinks // ca.oculair.baken.ui.pairing/InstallAndPairBindings.links.<get-links>|<get-links>(){}[0]
+    final val nearby // ca.oculair.baken.ui.pairing/InstallAndPairBindings.nearby|{}nearby[0]
+        final fun <get-nearby>(): ca.oculair.baken.ui.pairing/Nearby // ca.oculair.baken.ui.pairing/InstallAndPairBindings.nearby.<get-nearby>|<get-nearby>(){}[0]
     final val nearbyHosts // ca.oculair.baken.ui.pairing/InstallAndPairBindings.nearbyHosts|{}nearbyHosts[0]
         final fun <get-nearbyHosts>(): ca.oculair.baken.ui.pairing/NearbyPairing? // ca.oculair.baken.ui.pairing/InstallAndPairBindings.nearbyHosts.<get-nearbyHosts>|<get-nearbyHosts>(){}[0]
+    final val nearbyJoins // ca.oculair.baken.ui.pairing/InstallAndPairBindings.nearbyJoins|{}nearbyJoins[0]
+        final fun <get-nearbyJoins>(): kotlin/Function0<kotlin/Boolean> // ca.oculair.baken.ui.pairing/InstallAndPairBindings.nearbyJoins.<get-nearbyJoins>|<get-nearbyJoins>(){}[0]
     final val nowMs // ca.oculair.baken.ui.pairing/InstallAndPairBindings.nowMs|{}nowMs[0]
         final fun <get-nowMs>(): kotlin/Function0<kotlin/Long> // ca.oculair.baken.ui.pairing/InstallAndPairBindings.nowMs.<get-nowMs>|<get-nowMs>(){}[0]
     final val onOpenChat // ca.oculair.baken.ui.pairing/InstallAndPairBindings.onOpenChat|{}onOpenChat[0]
@@ -5684,6 +5688,15 @@ final class ca.oculair.baken.ui.pairing/InviteScopeSummary { // ca.oculair.baken
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.ui.pairing/InviteScopeSummary.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.ui.pairing/InviteScopeSummary.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.ui.pairing/InviteScopeSummary.toString|toString(){}[0]
+}
+
+final class ca.oculair.baken.ui.pairing/Nearby { // ca.oculair.baken.ui.pairing/Nearby|null[0]
+    constructor <init>(ca.oculair.baken.ui.pairing/NearbyPairing? = ..., kotlin/Function0<kotlin/Boolean> = ...) // ca.oculair.baken.ui.pairing/Nearby.<init>|<init>(ca.oculair.baken.ui.pairing.NearbyPairing?;kotlin.Function0<kotlin.Boolean>){}[0]
+
+    final val hosts // ca.oculair.baken.ui.pairing/Nearby.hosts|{}hosts[0]
+        final fun <get-hosts>(): ca.oculair.baken.ui.pairing/NearbyPairing? // ca.oculair.baken.ui.pairing/Nearby.hosts.<get-hosts>|<get-hosts>(){}[0]
+    final val joins // ca.oculair.baken.ui.pairing/Nearby.joins|{}joins[0]
+        final fun <get-joins>(): kotlin/Function0<kotlin/Boolean> // ca.oculair.baken.ui.pairing/Nearby.joins.<get-joins>|<get-joins>(){}[0]
 }
 
 final class ca.oculair.baken.ui.pairing/NearbyPairing { // ca.oculair.baken.ui.pairing/NearbyPairing|null[0]
@@ -14659,6 +14672,7 @@ final val ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_InstallAndPair
 final val ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_InviteScopeSummary$stableprop // ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_InviteScopeSummary$stableprop|#static{}ca_oculair_baken_ui_pairing_InviteScopeSummary$stableprop[0]
 final val ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_JoinStrings$stableprop // ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_JoinStrings$stableprop|#static{}ca_oculair_baken_ui_pairing_JoinStrings$stableprop[0]
 final val ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_JoinTags$stableprop // ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_JoinTags$stableprop|#static{}ca_oculair_baken_ui_pairing_JoinTags$stableprop[0]
+final val ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_Nearby$stableprop // ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_Nearby$stableprop|#static{}ca_oculair_baken_ui_pairing_Nearby$stableprop[0]
 final val ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_NearbyPairing$stableprop // ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_NearbyPairing$stableprop|#static{}ca_oculair_baken_ui_pairing_NearbyPairing$stableprop[0]
 final val ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_PairDeviceActions$stableprop // ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_PairDeviceActions$stableprop|#static{}ca_oculair_baken_ui_pairing_PairDeviceActions$stableprop[0]
 final val ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_PairDeviceBinding$stableprop // ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_PairDeviceBinding$stableprop|#static{}ca_oculair_baken_ui_pairing_PairDeviceBinding$stableprop[0]
@@ -15941,6 +15955,7 @@ final fun ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_InstallAndPair
 final fun ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_InviteScopeSummary$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_InviteScopeSummary$stableprop_getter|ca_oculair_baken_ui_pairing_InviteScopeSummary$stableprop_getter(){}[0]
 final fun ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_JoinStrings$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_JoinStrings$stableprop_getter|ca_oculair_baken_ui_pairing_JoinStrings$stableprop_getter(){}[0]
 final fun ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_JoinTags$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_JoinTags$stableprop_getter|ca_oculair_baken_ui_pairing_JoinTags$stableprop_getter(){}[0]
+final fun ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_Nearby$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_Nearby$stableprop_getter|ca_oculair_baken_ui_pairing_Nearby$stableprop_getter(){}[0]
 final fun ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_NearbyPairing$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_NearbyPairing$stableprop_getter|ca_oculair_baken_ui_pairing_NearbyPairing$stableprop_getter(){}[0]
 final fun ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_PairDeviceActions$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_PairDeviceActions$stableprop_getter|ca_oculair_baken_ui_pairing_PairDeviceActions$stableprop_getter(){}[0]
 final fun ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_PairDeviceBinding$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.pairing/ca_oculair_baken_ui_pairing_PairDeviceBinding$stableprop_getter|ca_oculair_baken_ui_pairing_PairDeviceBinding$stableprop_getter(){}[0]

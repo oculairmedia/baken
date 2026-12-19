@@ -17,6 +17,7 @@ import kotlinx.serialization.json.put
 /** Authenticated review routes for requester-initiated joins. */
 internal object NearbyJoinAdminHandlers {
     fun register(router: AdminRpcRouter, coordinator: NearbyJoinCoordinator) {
+        router.featureCapabilities += NearbyJoinAdminWire.CAPABILITY
         router.registerScoped(NearbyJoinAdminWire.REQUESTS) { _, context ->
             val caller = callerOf(context)
             buildJsonObject {

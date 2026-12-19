@@ -21,7 +21,7 @@ object FirstOpenStrings {
 
     // Listening.
     const val LISTEN_TITLE = "Open $NAME on your other device"
-    const val LISTEN_BODY = "It will ask to add this device. Keep both nearby."
+    const val LISTEN_BODY = "It will ask to add this device. Keep both on the same Wi-Fi."
     const val LISTENING = "Looking for your devices…"
     const val SCAN_INSTEAD = "Scan a code instead"
     const val PASTE_A_LINK = "Paste a link"
@@ -84,7 +84,7 @@ object FirstOpenStrings {
         FirstOpenFailure.CODES_DIFFER -> FailureCopy("Stopped: the codes didn't match", "Nothing was joined.", "Start again")
         FirstOpenFailure.NOTHING_NEARBY -> FailureCopy(
             "Can't find your other device",
-            "Make sure $NAME is open on it and both are on the internet.",
+            "Make sure $NAME is open on it and both are on the same Wi-Fi, or scan a code instead.",
             "Try again",
             secondary = SCAN_INSTEAD,
         )

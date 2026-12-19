@@ -73,10 +73,13 @@ class JoinRequestWatcher(rpc: AdminRpcInvoker, private val interval: Duration = 
     private val _card = MutableStateFlow<JoinRequestCard>(JoinRequestCard.None)
     val card: StateFlow<JoinRequestCard> = _card.asStateFlow()
 
-    /** Looks for requests until cancelled, or until your Baken says this device may not add others or has no joins. */
-    suspend fun watch() {
+    /**
+     * Looks for requests every [interval] while [available] (connected to a Baken that takes nearby joins) until
+     * cancelled, or until your Baken says this device may not add others or has no joins.
+     */
+    suspend fun watch(available: () -> Boolean = { true }) {
         while (true) {
-            if (_card.value == JoinRequestCard.None && !lookOnce()) return
+            if (_card.value == JoinRequestCard.None && available() && !lookOnce()) return
             delay(interval)
         }
     }

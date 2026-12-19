@@ -12,6 +12,7 @@ import ca.oculair.baken.data.pairing.composition.PairingNetwork
 import ca.oculair.baken.data.pairing.composition.PairingPorts
 import ca.oculair.baken.data.repository.SettingsRepository
 import ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker
+import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.data.security.KeystoreIrohIdentityStore
 import ca.oculair.baken.qr.ZxingQrEncoder
 import ca.oculair.baken.runtime.iroh.IrohAndroidInit
@@ -33,7 +34,10 @@ class AndroidPairingPorts @Inject constructor(
     @ApplicationContext private val context: Context,
     settingsRepository: SettingsRepository,
     override val adminRpc: AdminRpcInvoker,
+    private val transport: IChannelTransport,
 ) : PairingPorts {
+    override fun hostCapabilities(): Set<String> = transport.hostCapabilities
+
     private val identity by lazy { KeystoreIrohIdentityStore.forApp(context) }
 
     /** Iroh's JNI needs the app context before any key is turned into an endpoint or NodeId. */

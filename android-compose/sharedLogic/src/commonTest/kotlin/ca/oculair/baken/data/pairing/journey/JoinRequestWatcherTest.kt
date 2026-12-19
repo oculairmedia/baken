@@ -6,6 +6,7 @@ import ca.oculair.baken.data.pairing.join.JoinRefusalCode
 import ca.oculair.baken.data.pairing.join.NearbyJoinAdminWire
 import ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker
 import ca.oculair.baken.data.rpcwire.AdminRpcErrors
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -140,6 +141,17 @@ class JoinRequestWatcherTest {
             watcher.approve(JoinAccessChoice.EVERYTHING)
             assertEquals(JoinRequestCard.Failed(notAllowed), watcher.card.value)
         }
+    }
+
+    @Test
+    fun aHostWithoutNearbyJoinsIsNeverAsked() = runTest {
+        val host = Host()
+        val watcher = JoinRequestWatcher(host.rpc, interval = kotlin.time.Duration.parse("1s"))
+        val watching = backgroundScope.launch { watcher.watch(available = { false }) }
+        testScheduler.advanceTimeBy(10_000)
+        watching.cancel()
+        assertEquals(emptyList(), host.calls)
+        assertEquals(JoinRequestCard.None, watcher.card.value)
     }
 
     @Test

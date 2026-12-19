@@ -76,6 +76,9 @@ interface PairingPorts {
      */
     val nearbyHostDiscovery: NearbyHostDiscoveryPort? get() = null
 
+    /** What the connected host advertised (empty when none is connected): nearby joins are offered only where it says so. */
+    fun hostCapabilities(): Set<String> = emptySet()
+
     /** Only transports that support a direct authenticated join supply a requester. */
     fun requesterFor(host: NearbyHost): NearbyRequester? = null
 }

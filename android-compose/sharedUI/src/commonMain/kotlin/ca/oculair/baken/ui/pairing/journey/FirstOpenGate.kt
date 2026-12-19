@@ -105,15 +105,16 @@ private fun FirstOpenEffects(journey: FirstOpenJourney, step: FirstOpenStep, cam
 
 /**
  * The "<device> wants to join" card, shown unprompted at the bottom of the workspace on a device that already has
- * access ([bindings] reach your Baken). It asks for waiting requests in the background, and stays out of the way on a
- * device that may not add others.
+ * access ([bindings] reach your Baken and it takes nearby joins). It asks for waiting requests in the background, only
+ * while connected to such a host, and stays out of the way on a device that may not add others.
  */
 @Composable
 fun JoinRequestOverlay(bindings: InstallAndPairBindings?) {
     val rpc = bindings?.rpc ?: return
     val scope = rememberCoroutineScope()
     val watcher = remember(rpc) { JoinRequestWatcher(rpc) }
-    LaunchedEffect(watcher) { watcher.watch() }
+    // Only a host that takes nearby joins is asked; the host's capabilities arrive once it is connected.
+    LaunchedEffect(watcher) { watcher.watch(bindings.nearbyJoins) }
     val card by watcher.card.collectAsState()
     if (card == JoinRequestCard.None) return
     Box(

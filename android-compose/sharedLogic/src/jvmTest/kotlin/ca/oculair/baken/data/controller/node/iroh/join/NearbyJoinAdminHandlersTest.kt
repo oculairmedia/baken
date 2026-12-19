@@ -101,6 +101,8 @@ class NearbyJoinAdminHandlersTest {
             backgroundScope,
         )
         val router = AdminRpcRouter().also { NearbyJoinAdminHandlers.register(it, coordinator) }
+        assertTrue(NearbyJoinAdminWire.CAPABILITY in router.featureCapabilities, "a host taking nearby joins says so")
+        assertFalse(NearbyJoinAdminWire.CAPABILITY in AdminRpcRouter().featureCapabilities)
         val unpaired = claimant.copy(pairedDevice = false)
         val response = router.call(NearbyJoinAdminWire.REQUESTS, unpaired, buildJsonObject {})
         assertFalse(response.getValue("success").jsonPrimitive.boolean)

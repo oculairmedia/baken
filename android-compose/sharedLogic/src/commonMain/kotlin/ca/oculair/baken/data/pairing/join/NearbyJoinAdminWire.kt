@@ -7,6 +7,12 @@ object NearbyJoinAdminWire {
 
     val METHODS: Set<String> = setOf(REQUESTS, CLAIM)
 
+    /**
+     * Advertised in the host's capabilities only while it takes nearby joins (requests from devices on the same local
+     * network). A client looks for join requests only on a host that advertises it.
+     */
+    const val CAPABILITY = "pair.join.nearby.v1"
+
     const val REQUESTS_KEY = "requests"
     const val REQUEST_ID = "requestId"
     const val REQUESTER_NODE_ID = "requesterNodeId"

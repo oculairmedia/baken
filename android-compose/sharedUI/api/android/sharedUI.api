@@ -6067,12 +6067,14 @@ public final class ca/oculair/baken/ui/pairing/CameraAccess : java/lang/Enum {
 
 public final class ca/oculair/baken/ui/pairing/InstallAndPairBindings {
 	public static final field $stable I
-	public fun <init> (Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/pairing/QrEncoder;Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/ui/pairing/PairingLinks;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/pairing/NearbyPairing;)V
-	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/pairing/QrEncoder;Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/ui/pairing/PairingLinks;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/pairing/NearbyPairing;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/pairing/QrEncoder;Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/ui/pairing/PairingLinks;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/pairing/Nearby;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/pairing/QrEncoder;Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/ui/pairing/PairingLinks;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/pairing/Nearby;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAgents ()Ljava/util/List;
 	public final fun getJoinFlow ()Lkotlin/jvm/functions/Function0;
 	public final fun getLinks ()Lca/oculair/baken/ui/pairing/PairingLinks;
+	public final fun getNearby ()Lca/oculair/baken/ui/pairing/Nearby;
 	public final fun getNearbyHosts ()Lca/oculair/baken/ui/pairing/NearbyPairing;
+	public final fun getNearbyJoins ()Lkotlin/jvm/functions/Function0;
 	public final fun getNowMs ()Lkotlin/jvm/functions/Function0;
 	public final fun getOnOpenChat ()Lkotlin/jvm/functions/Function0;
 	public final fun getQrEncoder ()Lca/oculair/baken/data/pairing/QrEncoder;
@@ -6162,6 +6164,15 @@ public final class ca/oculair/baken/ui/pairing/JoinTags {
 	public static final field CODES_DIFFER Ljava/lang/String;
 	public static final field INSTANCE Lca/oculair/baken/ui/pairing/JoinTags;
 	public static final field NEW_CODE Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/ui/pairing/Nearby {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun <init> (Lca/oculair/baken/ui/pairing/NearbyPairing;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lca/oculair/baken/ui/pairing/NearbyPairing;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getHosts ()Lca/oculair/baken/ui/pairing/NearbyPairing;
+	public final fun getJoins ()Lkotlin/jvm/functions/Function0;
 }
 
 public final class ca/oculair/baken/ui/pairing/NearbyPairing {
