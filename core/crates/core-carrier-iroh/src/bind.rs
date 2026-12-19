@@ -10,7 +10,7 @@
 use std::time::Duration;
 
 use iroh::address_lookup::{DnsAddressLookup, PkarrPublisher, PkarrResolver};
-use iroh::endpoint::{Builder, default_relay_mode};
+use iroh::endpoint::{Builder, IdleTimeout, QuicTransportConfig, default_relay_mode};
 use iroh::{Endpoint, RelayMode, RelayUrl, Watcher};
 
 use crate::{IrohCarrierError, IrohConfig, NO_RELAYS};
@@ -20,6 +20,42 @@ const DIRECT_WAIT: Duration = Duration::from_secs(3);
 
 /// How long a bind with relays waits for the home relay handshake: one net report's budget.
 const RELAY_WAIT: Duration = Duration::from_secs(iroh::NET_REPORT_TIMEOUT);
+
+/// Iroh's built-in per-path idle timeout cap (15 s) and keep-alive cap (5 s).
+const PATH_IDLE_CAP: Duration = Duration::from_secs(15);
+const KEEP_ALIVE_CAP: Duration = Duration::from_secs(5);
+const MIN_KEEP_ALIVE: Duration = Duration::from_millis(10);
+
+/// Builds the custom QUIC transport config when [`IrohConfig::idle_timeout`] is set.
+///
+/// # Errors
+///
+/// [`IrohCarrierError::IdleTimeout`] when the timeout is zero or exceeds QUIC's `VarInt` range.
+pub(crate) fn transport_config(
+    config: &IrohConfig,
+) -> Result<Option<QuicTransportConfig>, IrohCarrierError> {
+    let Some(timeout) = config.idle_timeout else {
+        return Ok(None);
+    };
+    if timeout < Duration::from_millis(1) {
+        return Err(IrohCarrierError::IdleTimeout(
+            "idle_timeout must be at least 1 ms".to_owned(),
+        ));
+    }
+    let idle = IdleTimeout::try_from(timeout)
+        .map_err(|error| IrohCarrierError::IdleTimeout(error.to_string()))?;
+    let mut builder = QuicTransportConfig::builder().max_idle_timeout(Some(idle));
+    if timeout < PATH_IDLE_CAP {
+        builder = builder.default_path_max_idle_timeout(timeout);
+    }
+    let keep_alive = (timeout / 3).max(MIN_KEEP_ALIVE);
+    if keep_alive < KEEP_ALIVE_CAP {
+        builder = builder
+            .keep_alive_interval(keep_alive)
+            .default_path_keep_alive_interval(keep_alive);
+    }
+    Ok(Some(builder.build()))
+}
 
 /// Whether `config` binds a networked endpoint (anything but loopback).
 pub(crate) fn is_networked(config: &IrohConfig) -> bool {
@@ -115,11 +151,13 @@ async fn first_direct_addr(endpoint: &Endpoint) {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use iroh::Endpoint;
     use iroh::endpoint::presets;
 
-    use super::{RelayMode, is_networked, relay_mode, with_address_lookup};
-    use crate::{IrohConfig, NO_RELAYS};
+    use super::{RelayMode, is_networked, relay_mode, transport_config, with_address_lookup};
+    use crate::{IrohCarrierError, IrohConfig, NO_RELAYS};
 
     async fn lookup_services(relays: RelayMode) -> usize {
         let builder = Endpoint::builder(presets::Minimal)
@@ -145,6 +183,7 @@ mod tests {
             secret_key: [7; 32],
             bind: bind.parse().unwrap(),
             relays: relays.iter().map(|relay| (*relay).to_owned()).collect(),
+            idle_timeout: None,
         }
     }
 
@@ -180,5 +219,31 @@ mod tests {
         let named = config("127.0.0.1:0", &["https://relay.example.org"]);
         assert!(matches!(relay_mode(&named).unwrap(), RelayMode::Custom(_)));
         assert!(relay_mode(&config("0.0.0.0:0", &["not a url"])).is_err());
+    }
+
+    #[test]
+    fn idle_timeout_defaults_to_none_and_rejects_zero() {
+        let default = config("127.0.0.1:0", &[]);
+        assert!(transport_config(&default).unwrap().is_none());
+
+        let zero = default.clone().with_idle_timeout(Duration::ZERO);
+        assert!(matches!(
+            transport_config(&zero),
+            Err(IrohCarrierError::IdleTimeout(_))
+        ));
+
+        let sub_ms = default
+            .clone()
+            .with_idle_timeout(Duration::from_micros(500));
+        assert!(matches!(
+            transport_config(&sub_ms),
+            Err(IrohCarrierError::IdleTimeout(_))
+        ));
+
+        let one_ms = default.clone().with_idle_timeout(Duration::from_millis(1));
+        assert!(transport_config(&one_ms).unwrap().is_some());
+
+        let short = default.with_idle_timeout(Duration::from_millis(500));
+        assert!(transport_config(&short).unwrap().is_some());
     }
 }

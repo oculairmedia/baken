@@ -152,6 +152,7 @@ impl CoreNode {
                     secret_key: secret,
                     bind: parse_bind(bind_addr)?,
                     relays: relays.clone(),
+                    idle_timeout: None,
                 };
                 let bound = hop(&node.runtime(), IrohNode::bind(config, node.protocols()))
                     .await?

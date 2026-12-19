@@ -53,6 +53,7 @@ async fn bind(options: &Options, protocols: core_carrier::Protocols) -> Result<I
         secret_key: IrohConfig::random_secret_key(),
         bind: options.bind,
         relays: options.relays.clone(),
+        idle_timeout: None,
     };
     IrohNode::bind(config, protocols)
         .await
