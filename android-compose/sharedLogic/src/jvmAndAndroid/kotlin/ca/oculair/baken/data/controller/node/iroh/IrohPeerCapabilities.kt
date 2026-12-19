@@ -30,6 +30,7 @@ object IrohPeerCapabilities {
     val AUTHENTICATION_GATES: Set<String> = setOf(NOTEBOOK_AUTHENTICATED, PEER_AUTHENTICATED)
 
     internal const val NODE_PLACEMENT_GET = "node.placement.get"
+    internal const val NODE_PLACEMENT_VIEW = "node.placement.view"
     internal const val NODE_TELEPORT_TARGETS = "node.teleport.targets"
     internal const val NODE_AGENT_ADOPT = "node.agent.adopt"
     internal const val NODE_AGENT_MOVE = "node.agent.move"
@@ -332,6 +333,7 @@ object IrohPeerCapabilities {
         "model.list", "model.list.embedding",
         "subagent.list", "subagent.todos",
         "slash_command.list", "slash_command.list_agent",
+        NODE_PLACEMENT_VIEW,
     )
 
     /**
