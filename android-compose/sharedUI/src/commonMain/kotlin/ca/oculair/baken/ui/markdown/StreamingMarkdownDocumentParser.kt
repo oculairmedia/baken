@@ -212,7 +212,9 @@ object StreamingMarkdownDocumentParser {
                 end = consumeFollowingBlankLines(text, end)
                 break
             }
-            if (line.startsInterruptingBlock()) break
+            // A table header (a pipe row with a separator row under it) interrupts prose, as GFM
+            // has it: `Here's the math:` directly above a table must not swallow it.
+            if (line.startsInterruptingBlock() || line.isTableHeaderCandidate(text)) break
             end = line.end
         }
         return block(

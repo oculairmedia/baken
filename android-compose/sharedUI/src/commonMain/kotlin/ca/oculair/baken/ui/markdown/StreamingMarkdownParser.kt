@@ -340,7 +340,7 @@ internal fun findLastSafeBoundary(text: String): Int {
             continue
         }
         // Display math fence: $$
-        if (i + 1 < n && text[i] == '$' && text[i + 1] == '$') {
+        if (isDisplayMathFenceAt(text, i)) {
             displayMathParity = displayMathParity xor 1
             i += 2
             continue
@@ -419,7 +419,13 @@ internal fun findLastSafeBoundary(text: String): Int {
                 runAllHavePipe = false
                 runSeparatorMatches = false
             } else {
-                // Line has a pipe — extend the current run.
+                // Line has a pipe — extend the current run, or start a new one right after a
+                // prose line: a table header may follow prose with no blank line between.
+                if (!runAllHavePipe) {
+                    runLineCount = 0
+                    runAllHavePipe = true
+                    runSeparatorMatches = false
+                }
                 runLineCount += 1
                 if (runLineCount == 2) {
                     runSeparatorMatches = lineLooksLikeTableSeparator(text, lineStart, lineEnd)
@@ -617,13 +623,13 @@ fun splitMarkdownBlocks(prefix: String): List<MarkdownBlock> {
         }
 
         // Closed display-math fence: same atomic-block treatment.
-        if (atLineStart && i + 1 < n && prefix[i] == '$' && prefix[i + 1] == '$') {
+        if (atLineStart && isDisplayMathFenceAt(prefix, i)) {
             if (i > blockStart) {
                 emitBlock(i)
             }
             var j = i + 2
             while (j + 1 <= n) {
-                if (prefix[j] == '$' && prefix[j + 1] == '$') {
+                if (isDisplayMathFenceAt(prefix, j)) {
                     j += 2
                     break
                 }
@@ -667,6 +673,16 @@ fun splitMarkdownBlocks(prefix: String): List<MarkdownBlock> {
                 if (runLineCount == 2) {
                     runSeparatorMatches =
                         lineLooksLikeTableSeparator(prefix, lineStart, lineEnd)
+                    // Prose directly above the table (no blank line between) becomes its own
+                    // block, so the table block starts at its header row.
+                    if (runSeparatorMatches && runStart > blockStart) {
+                        val tableStart = runStart
+                        emitBlock(tableStart)
+                        runStart = tableStart
+                        runLineCount = 2
+                        runAllHavePipe = true
+                        runSeparatorMatches = true
+                    }
                 }
             } else {
                 // Non-pipe line ends any in-progress table run. If the
@@ -746,7 +762,8 @@ fun splitMarkdownBlocks(prefix: String): List<MarkdownBlock> {
  * Single backtick (inline code) and single `$` (inline math) are NOT
  * tracked here — those are inline constructs that mikepenz tolerates
  * being unclosed, and they don't catastrophically absorb subsequent
- * content.
+ * content. A single `$` is math only by Pandoc's rule
+ * ([PandocDollarMathParser]), so currency never opens anything.
  */
 fun tailHasOpenBlockFence(tail: String): Boolean {
     var fenceParity = 0
@@ -759,7 +776,7 @@ fun tailHasOpenBlockFence(tail: String): Boolean {
             i += 3
             continue
         }
-        if (i + 1 < n && tail[i] == '$' && tail[i + 1] == '$') {
+        if (isDisplayMathFenceAt(tail, i)) {
             displayMathParity = displayMathParity xor 1
             i += 2
             continue
@@ -767,4 +784,20 @@ fun tailHasOpenBlockFence(tail: String): Boolean {
         i++
     }
     return fenceParity != 0 || displayMathParity != 0
+}
+
+/**
+ * True when [text] has an unescaped `$$` display-math fence at [index]. Only `$$` opens block math;
+ * a single `$` is inline at most (Pandoc's rule, [PandocDollarMathParser]) and `\$$` is a literal
+ * dollar followed by a single one.
+ */
+internal fun isDisplayMathFenceAt(text: String, index: Int): Boolean {
+    if (index + 1 >= text.length || text[index] != '$' || text[index + 1] != '$') return false
+    var slashes = 0
+    var i = index - 1
+    while (i >= 0 && text[i] == '\\') {
+        slashes++
+        i--
+    }
+    return slashes % 2 == 0
 }

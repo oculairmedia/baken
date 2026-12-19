@@ -28,7 +28,6 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.parser.MarkdownParser
 import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
 
@@ -118,7 +117,7 @@ private fun RenderSharedMarkdownText(text: String, paint: MarkdownPaint, modifie
         rich.Render(text = text, paint = paint, isStreaming = isStreaming, modifier = modifier)
         return
     }
-    val repaired = remember(text) { repairIncompleteMarkdownForStreaming(text) }
+    val repaired = remember(text) { repairIncompleteMarkdownForStreaming(prepareChatMarkdown(text)) }
     val retentionTracker = remember { MarkdownRetentionTracker() }
     val retentionKey = retentionTracker.update(text)
     val components = rememberSharedMarkdownComponents(text)
@@ -197,7 +196,7 @@ internal fun rememberSharedMarkdownState(text: String, retainState: Boolean): Ma
         val settledLinks = remember(parses, source) { parses.links(source) }
         return remember(settled, settledLinks) { SettledMarkdownState(settled, settledLinks) }
     }
-    val flavour = remember { GFMFlavourDescriptor() }
+    val flavour = remember { ChatMarkdownFlavourDescriptor() }
     val parser = remember(flavour) { MarkdownParser(flavour) }
     val links = remember { ReferenceLinkHandlerImpl() }
     val state = rememberMarkdownState(
