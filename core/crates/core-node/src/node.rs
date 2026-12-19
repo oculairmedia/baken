@@ -6,14 +6,12 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use async_trait::async_trait;
 use backon::{BackoffBuilder as _, ExponentialBuilder};
 use core_carrier::{
-    AcceptedLink, AccessDecision, AccessHook, AppClose, ByteStream, Carrier, CarrierError, Frame,
-    LinkClosure, MembershipAccess, NodeAddr, ProtocolHandler, Protocols, StreamHandler, StreamLink,
-    VerifiedPeer,
+    AppClose, ByteStream, Carrier, CarrierError, LinkClosure, MembershipAccess, NodeAddr,
+    Protocols, StreamLink,
 };
-use core_catalog::{CatalogAccess, CatalogNode, CatalogPolicy};
+use core_catalog::{CatalogNode, CatalogPolicy};
 use core_log::allowlist::STORE_FORMAT;
 use core_log::driver::{Hub, Notice, run_session};
 use core_log::payload::Payload;
@@ -26,12 +24,11 @@ use core_projection::ProjectionError;
 use core_proto::alpn::Alpn;
 use core_proto::closure::Closure;
 use core_proto::crypto::NodeKey;
-use core_proto::frames::{AdminRpcResponse, AuthResponse, ControlFrame, ErrorFrame, Pairing};
 use core_proto::{AgentId, Epoch, NodeId};
 use core_store::{BindingKey, LogId, PayloadState, Store, StoreError};
 use thiserror::Error;
 use tokio::runtime::Runtime;
-use tokio::sync::{oneshot, watch};
+use tokio::sync::oneshot;
 
 use crate::actor::{self, AgentHandle, Command};
 use crate::backend_lease::{BackendJobs, BackendLease};
@@ -41,6 +38,7 @@ use crate::host::{RuntimeError, RuntimeHost};
 use crate::info::{NodeInfo, node_info, runtime_parity};
 use crate::membership::{LiveJudge, MemberQuery, Membership, PushReply};
 use crate::presence::{Presence, Present};
+use crate::replication::Replication;
 use crate::wire::{self, BLOB_ALPN, LOG_ALPN, MEMBER_ALPN, MemberPush, PLACE_ALPN};
 
 mod startup;
@@ -173,6 +171,7 @@ pub(crate) struct Inner<S> {
     heard: Mutex<BTreeMap<NodeId, u64>>,
     pub(crate) startup: startup::Startup,
     pub(crate) presence: Presence,
+    pub(crate) replication: Replication,
     dial_failures: Mutex<BTreeMap<NodeId, u64>>,
     /// Which log a move with a peer is about (replies carry no log id).
     moves: Mutex<BTreeMap<NodeId, LogId>>,
@@ -269,6 +268,7 @@ impl<S: Store + 'static> Inner<S> {
         if entries.is_empty() {
             return;
         }
+        self.replication.touch(log_id);
         self.hub.publish(
             None,
             &Notice {
@@ -316,6 +316,8 @@ impl<S: Store + 'static> Inner<S> {
         } else {
             logs.remove(&log_id);
         }
+        drop(logs);
+        self.replication.touch(log_id);
     }
 
     /// Whether this node is sourcing a move of `log_id` with its gate set to `moving`.
@@ -330,6 +332,8 @@ impl<S: Store + 'static> Inner<S> {
         } else {
             serving.remove(&log_id);
         }
+        drop(serving);
+        self.replication.touch(log_id);
     }
 
     pub(crate) fn heard(&self, node: NodeId) {
@@ -483,7 +487,17 @@ impl<S: Store + 'static> Inner<S> {
         self.heard(peer);
         match event {
             SessionEvent::Stored { log_id, .. } | SessionEvent::Evaluated { log_id, .. } => {
+                self.replication.touch(*log_id);
                 self.actor(*log_id).send(Command::LogChanged);
+            }
+            // replication-v1 R-2: heads count under the authenticated peer, never the id a frame names.
+            SessionEvent::Inventory { logs, .. } => self.replication.inventory(peer, logs),
+            SessionEvent::HeadAnnounced { log_id, epoch, pos } => {
+                let head = crate::replication::AnnouncedHead {
+                    epoch: *epoch,
+                    seq: pos.seq,
+                };
+                self.replication.announced(*log_id, peer, head);
             }
             SessionEvent::MembershipDiffers => self.push_members(peer, MemberStatus::Active),
             _ => {}
@@ -597,6 +611,7 @@ impl<S: Store + 'static> Inner<S> {
         for handle in handles {
             handle.send(Command::LogChanged);
         }
+        self.replication.touch_all();
     }
 
     /// A fresh insert triggers a flood, regardless of where the ops arrived. The sender
@@ -842,6 +857,7 @@ impl<S: Store + 'static> Node<S> {
             heard: Mutex::new(BTreeMap::new()),
             startup: startup::Startup::default(),
             presence: Presence::new(id),
+            replication: Replication::new(id),
             dial_failures: Mutex::new(BTreeMap::new()),
             moves: Mutex::new(BTreeMap::new()),
             moving: Mutex::new(BTreeSet::new()),
@@ -1220,6 +1236,7 @@ impl<S: Store + 'static> Node<S> {
 
     /// Stops every actor (each stops its runtime and watcher) and the catalog, then the runtime.
     pub async fn shutdown(mut self) {
+        self.inner.replication.close();
         let inner = Arc::clone(&self.inner);
         let _ = self
             .on_node(async move {
@@ -1253,187 +1270,6 @@ fn refused_as_stranger(error: &CarrierError) -> bool {
         if *close == AppClose::from(Closure::PEER_NOT_ALLOWED))
 }
 
-/// The node's access hook: the catalog's gate for its ALPN, membership pushes from every id the
-/// view has not tombstoned, members for everything else.
-struct NodeAccess {
-    catalog: CatalogAccess,
-    members: MembershipAccess<MemberQuery>,
-    view: watch::Receiver<Arc<MembershipView>>,
-}
-
-#[async_trait]
-impl AccessHook for NodeAccess {
-    async fn check(&self, peer: &VerifiedPeer, alpn: &[u8]) -> AccessDecision {
-        if alpn == core_catalog::ALPN {
-            self.catalog.check(peer, alpn).await
-        } else if alpn == MEMBER_ALPN {
-            let revoked = matches!(peer, VerifiedPeer::Node(id)
-                if self.view.borrow().admission(id) == Admission::Refused);
-            if revoked {
-                AccessDecision::Reject(Closure::PEER_NOT_ALLOWED.into())
-            } else {
-                AccessDecision::Admit
-            }
-        } else {
-            self.members.check(peer, alpn).await
-        }
-    }
-}
-
-struct LogHandler<S> {
-    inner: Arc<Inner<S>>,
-}
-
-#[async_trait]
-impl<S: Store + 'static> StreamHandler for LogHandler<S> {
-    async fn serve(&self, link: StreamLink) {
-        if let Some(peer) = link.control.remote().node_id().copied() {
-            self.inner.serve_log(peer, link).await;
-        }
-    }
-}
-
-struct PlaceHandler<S> {
-    inner: Arc<Inner<S>>,
-}
-
-#[async_trait]
-impl<S: Store + 'static> StreamHandler for PlaceHandler<S> {
-    async fn serve(&self, link: StreamLink) {
-        let Some(peer) = link.control.remote().node_id().copied() else {
-            return;
-        };
-        if let Some(body) = wire::read_one(link.stream).await
-            && let Ok(message) = PlaceMessage::decode_body(&body)
-        {
-            self.inner.on_place(peer, message);
-        }
-    }
-}
-
-struct MemberHandler<S> {
-    inner: Arc<Inner<S>>,
-}
-
-#[async_trait]
-impl<S: Store + 'static> StreamHandler for MemberHandler<S> {
-    async fn serve(&self, link: StreamLink) {
-        let Some(peer) = link.control.remote().node_id().copied() else {
-            return;
-        };
-        let inner = Arc::clone(&self.inner);
-        wire::handle_one(link.stream, move |body| inner.on_member_body(peer, &body)).await;
-    }
-}
-
-/// The node session's control lane, as far as the core serves it: `auth` (members and the
-/// in-process shell are paired peers), then `admin_rpc` `node.info`. Turn commands stay with the
-/// App Server, which the shell reaches through the runtime host's endpoint.
-struct SessionHandler<S> {
-    inner: Arc<Inner<S>>,
-}
-
-fn authenticate_session(accepted: &AcceptedLink, auth: core_proto::frames::Auth) -> AuthResponse {
-    let Some(request_id) = auth.request_id else {
-        accepted.link.on_peer_capabilities(&[]);
-        return AuthResponse::refused(None, core_proto::auth::AuthErrorCode::RequestIdRequired);
-    };
-    accepted
-        .link
-        .on_peer_capabilities(auth.capabilities.as_deref().unwrap_or_default());
-    AuthResponse::accepted(request_id, Vec::new(), Pairing::NotReported)
-}
-
-impl<S: Store + 'static> SessionHandler<S> {
-    fn admin(&self, frame: &core_proto::frames::AdminRpc) -> AdminRpcResponse {
-        let request_id = frame
-            .request_id
-            .clone()
-            .unwrap_or_else(|| core_proto::RequestId::new(""));
-        match frame.method.as_deref() {
-            Some("node.info") => {
-                let mut body = serde_json::Map::new();
-                body.insert(
-                    "result".into(),
-                    serde_json::to_value(self.inner.info()).unwrap_or_default(),
-                );
-                AdminRpcResponse {
-                    request_id: Some(request_id),
-                    success: true,
-                    error: None,
-                    capability: None,
-                    body,
-                }
-            }
-            Some(method) => {
-                AdminRpcResponse::failed(request_id, format!("Unknown admin method: {method}"))
-            }
-            None => AdminRpcResponse::failed(request_id, "method is required"),
-        }
-    }
-
-    fn close_if_revoked(&self, accepted: &AcceptedLink) -> bool {
-        let VerifiedPeer::Node(id) = accepted.link.remote() else {
-            return false;
-        };
-        if self.inner.membership.view().is_member(&id) {
-            return false;
-        }
-        accepted.link.close(Closure::PEER_REVOKED.into());
-        true
-    }
-
-    async fn control(&self, mut accepted: AcceptedLink) {
-        let mut authenticated = false;
-        while let Some(frame) = accepted.control.recv().await {
-            if self.close_if_revoked(&accepted) {
-                break;
-            }
-            let reply = match ControlFrame::parse(frame.as_str()) {
-                Err(error) => ControlFrame::Error(ErrorFrame::parse_failure(error.diagnostic())),
-                Ok(ControlFrame::Auth(auth)) => {
-                    let response = authenticate_session(&accepted, auth);
-                    authenticated = response.success;
-                    ControlFrame::AuthResponse(response)
-                }
-                Ok(other) if !authenticated => ControlFrame::Error(ErrorFrame::unauthorized(
-                    other.request_id().map(core_proto::RequestId::new).as_ref(),
-                )),
-                Ok(ControlFrame::AdminRpc(call)) => {
-                    ControlFrame::AdminRpcResponse(self.admin(&call))
-                }
-                Ok(other) => {
-                    ControlFrame::Error(ErrorFrame::unknown_command_type(Some(other.type_name())))
-                }
-            };
-            if self.close_if_revoked(&accepted)
-                || accepted
-                    .link
-                    .send_control(Frame::new(reply.to_json()))
-                    .await
-                    .is_err()
-            {
-                break;
-            }
-        }
-    }
-}
-
-#[async_trait]
-impl<S: Store + 'static> ProtocolHandler for SessionHandler<S> {
-    async fn serve(&self, accepted: AcceptedLink) {
-        let VerifiedPeer::Node(id) = accepted.link.remote() else {
-            return self.control(accepted).await;
-        };
-        // A blocked reader or writer must not keep a revoked session alive.
-        let mut members = self.inner.membership.subscribe();
-        let link = Arc::clone(&accepted.link);
-        tokio::select! {
-            biased;
-            _ = members.wait_for(|view| !view.is_member(&id)) => {
-                link.close(Closure::PEER_REVOKED.into());
-            }
-            () = self.control(accepted) => {}
-        }
-    }
-}
+#[path = "node_handlers.rs"]
+mod handlers;
+use handlers::{LogHandler, MemberHandler, NodeAccess, PlaceHandler, SessionHandler};

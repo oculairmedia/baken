@@ -487,6 +487,36 @@ pub(crate) fn held_view(view: &[core_node::Holding]) -> Vec<CatalogHolding> {
     view.iter().map(CatalogHolding::from).collect()
 }
 
+/// How current this node's copy of an agent's log is (replication-v1 R-6).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ReplicationStatus {
+    /// The agent.
+    pub agent_id: String,
+    /// The node that holds the agent or is receiving it, hex; none when nobody does.
+    pub holder: Option<String>,
+    /// `active`, `moving`, `placeless` or `superseded_unknown` (placement-v1 P-63).
+    pub state: String,
+    /// The canonical epoch's number in this node's copy.
+    pub epoch: u64,
+    /// The seq of this node's canonical tip.
+    pub local_tip_seq: u64,
+    /// How many entries this node lacks behind the highest head a member that may hold a copy
+    /// announced at or above the canonical epoch (R-4); zero when it is current.
+    pub behind: u64,
+}
+
+impl ReplicationStatus {
+    pub(crate) fn of(agent_id: &str, status: core_node::replication::ReplicationStatus) -> Self {
+        Self {
+            agent_id: agent_id.to_owned(),
+            holder: status.holder.map(|node| node.to_hex()),
+            state: status.state,
+            epoch: status.epoch_n,
+            local_tip_seq: status.local_tip_seq,
+            behind: status.behind,
+        }
+    }
+}
 /// Where an agent lives, from this node's copy of its log, and this node's input gate for it.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct PlacementStatus {

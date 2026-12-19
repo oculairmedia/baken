@@ -1,6 +1,8 @@
 package com.letta.mobile.ui.shell.workspace
 
 import com.letta.mobile.brand.Brand
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
@@ -11,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.letta.mobile.ui.components.foundation.LettaIcon
 import com.letta.mobile.sharedui.resources.Res
 import com.letta.mobile.sharedui.resources.shell_open_navigation
@@ -25,6 +28,7 @@ import com.letta.mobile.ui.shell.header.HeaderAction
 import com.letta.mobile.ui.shell.header.HeaderControls
 import com.letta.mobile.ui.shell.header.HeaderTitle
 import com.letta.mobile.ui.shell.header.ShellHeaderWithPersistentControls
+import com.letta.mobile.ui.shell.placement.ShellReplicationChip
 import com.letta.mobile.ui.shell.rail.ShellAgentRailActions
 import org.jetbrains.compose.resources.stringResource
 
@@ -57,11 +61,22 @@ internal fun ShellMinimalWorkspaceHeader(
                     ?: HeaderTitle.Text(state.title ?: Brand.NAME),
                 modifier = modifier,
                 search = state.search,
-                controls = HeaderControls(actions = listOf(HeaderAction.Custom { ShellDrawerMenuButton(minimal.onOpenNavigation) })),
+                controls = HeaderControls(
+                    actions = listOfNotNull(
+                        state.replication?.let { shown ->
+                            HeaderAction.Custom {
+                                Box(Modifier.widthIn(max = MAX_COMPACT_CHIP_WIDTH)) { ShellReplicationChip(shown) }
+                            }
+                        },
+                        HeaderAction.Custom { ShellDrawerMenuButton(minimal.onOpenNavigation) },
+                    ),
+                ),
             )
         }
     }
 }
+
+private val MAX_COMPACT_CHIP_WIDTH = 160.dp
 
 /** The phone header's drawer opener: a black round button with a white menu glyph. */
 @Composable

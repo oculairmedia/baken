@@ -66,6 +66,9 @@ import com.letta.mobile.ui.mascot.DriveMascotStage
 import com.letta.mobile.ui.mascot.MascotTransportLayer
 import com.letta.mobile.ui.shell.LocalShellFloatingChromeInset
 import com.letta.mobile.ui.shell.execution.ProvideShellExecution
+import com.letta.mobile.ui.shell.placement.LocalShellAgentReplication
+import com.letta.mobile.ui.shell.sideview.MembersWayIn
+import com.letta.mobile.ui.shell.sideview.ProvideShellReplication
 import com.letta.mobile.ui.shell.ShellNavDrawerSheet
 import com.letta.mobile.ui.shell.rail.LocalRailLane
 import com.letta.mobile.ui.shell.rail.ShellLibraryRail
@@ -168,8 +171,7 @@ private fun WorkspaceSurface(
                                     rememberSharedNotesToggle(sharedNotes, state.layout.lanesStore, fit.compact),
                             ) {
                                 ProvideCanvasDocumentViewerRegistry(viewers) {
-                                    val openAgent = state.navigation.panel.agent.agentId?.let(::AgentId)
-                                    ProvideShellExecution(openAgent, state.layout.lanesStore, fit.compact) {
+                                    ProvideOpenAgentViews(state, fit) {
                                         ProvideObjectVerbs(host.objectPins, shellObjectVerbFeedback()) {
                                             val rail = rememberPinnedRailState(state.navigation.rail, host.objectPins)
                                             val pinnedState = state.copy(navigation = state.navigation.copy(rail = rail))
@@ -186,6 +188,19 @@ private fun WorkspaceSurface(
                 }
             }
         }
+}
+
+/**
+ * What the open agent's object views read: its execution picker and where it runs with whether this device's copy is
+ * current (replication-v1), each with its way into its view in the workspace's layout.
+ */
+@Composable
+private fun ProvideOpenAgentViews(state: LettaShellWorkspaceState, fit: WorkspaceFit, content: @Composable () -> Unit) {
+    val openAgent = state.navigation.panel.agent.agentId?.let(::AgentId)
+    val store = state.layout.lanesStore
+    ProvideShellExecution(openAgent, store, fit.compact) {
+        ProvideShellReplication(openAgent, MembersWayIn(store, fit.compact, LocalShellMembers.current != null), content)
+    }
 }
 
 @Composable
@@ -274,6 +289,7 @@ private fun WorkspaceFrame.header(): ShellWorkspaceHeaderState {
     val navigation = state.navigation
     val base = state.header.copy(
         history = ShellHistoryControls(navigation.canGoBack, navigation.canGoForward, host.actions.onBack, host.actions.onForward),
+        replication = LocalShellAgentReplication.current,
     )
     if (!fit.compact) return base.copy(sidebar = base.sidebar.takeIf { fit.panelFits && !onAppWidePage() })
     val railActions = host.actions.rail

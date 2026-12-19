@@ -82,6 +82,17 @@ pub enum SessionEvent {
         /// Its message.
         message: String,
     },
+    /// The peer announced a segment head in a `head` frame (any mode). An observation for
+    /// replication currency (replication-v1), never authority: the head is unverified until its
+    /// entries arrive.
+    HeadAnnounced {
+        /// The log.
+        log_id: LogId,
+        /// The segment.
+        epoch: core_proto::Epoch,
+        /// The peer's head.
+        pos: Pos,
+    },
     /// A `head` arrived for something this heads-only node does not hold; want it when ready.
     HeadAvailable {
         /// The log.
@@ -266,6 +277,7 @@ impl Session {
                 }
             }
             Message::Head { log_id, epoch, pos } => {
+                events.push(SessionEvent::HeadAnnounced { log_id, epoch, pos });
                 self.on_head(store, log_id, epoch, pos, &mut events)?;
             }
             Message::Ping { .. } => {}

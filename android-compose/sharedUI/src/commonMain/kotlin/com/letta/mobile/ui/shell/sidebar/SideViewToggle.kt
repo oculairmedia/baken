@@ -23,6 +23,12 @@ class SideViewToggle(val shown: Boolean, val toggle: () -> Unit)
  */
 val LocalExecutionToggle = compositionLocalOf<SideViewToggle?> { null }
 
+/**
+ * Where the open agent runs, drawn under its name in the agent panel (the workspace's replication chip,
+ * replication-v1 R-10); null draws nothing.
+ */
+val LocalAgentPlacementBadge = compositionLocalOf<(@Composable () -> Unit)?> { null }
+
 /** Shows or hides where the open agent runs, beside its chat; null while the host cannot say where agents run. */
 @Composable
 internal fun executionMenuItem(): LettaMenuItem? {

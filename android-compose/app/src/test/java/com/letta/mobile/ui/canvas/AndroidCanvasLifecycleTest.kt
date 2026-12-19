@@ -67,6 +67,7 @@ class AndroidCanvasLifecycleTest {
         lazyAgentDefaults = mockk(), lazyCanvasBoards = Lazy { retained },
         lazyCanvasViewers = Lazy { CanvasDocumentViewerRegistry() }, lazySubagentRepository = mockk(),
         lazySharedNotebooks = mockk(), executionPickers = ExecutionPickerSource(kotlinx.coroutines.flow.flowOf(null)),
+        agentReplication = { kotlinx.coroutines.flow.flowOf(null) },
     )
 
     @Test

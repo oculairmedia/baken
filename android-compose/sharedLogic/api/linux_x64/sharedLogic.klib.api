@@ -6287,6 +6287,10 @@ abstract fun interface com.letta.mobile.data.node.placement/AgentPlacementGate {
     }
 }
 
+abstract fun interface com.letta.mobile.data.node.placement/AgentReplicationSource { // com.letta.mobile.data.node.placement/AgentReplicationSource|null[0]
+    abstract fun of(com.letta.mobile.data.model/AgentId): kotlinx.coroutines.flow/Flow<com.letta.mobile.data.node.placement/AgentReplication?> // com.letta.mobile.data.node.placement/AgentReplicationSource.of|of(com.letta.mobile.data.model.AgentId){}[0]
+}
+
 abstract fun interface com.letta.mobile.data.notify/AttentionFocus { // com.letta.mobile.data.notify/AttentionFocus|null[0]
     abstract fun isAttending(kotlin/String): kotlin/Boolean // com.letta.mobile.data.notify/AttentionFocus.isAttending|isAttending(kotlin.String){}[0]
 }
@@ -15727,6 +15731,62 @@ sealed interface com.letta.mobile.data.node.placement/InputAdmission { // com.le
         final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.placement/InputAdmission.Unavailable.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.placement/InputAdmission.Unavailable.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/InputAdmission.Unavailable.toString|toString(){}[0]
+    }
+}
+
+sealed interface com.letta.mobile.data.node.placement/ReplicationIndicator { // com.letta.mobile.data.node.placement/ReplicationIndicator|null[0]
+    final class Behind : com.letta.mobile.data.node.placement/ReplicationIndicator { // com.letta.mobile.data.node.placement/ReplicationIndicator.Behind|null[0]
+        constructor <init>(kotlin/Long) // com.letta.mobile.data.node.placement/ReplicationIndicator.Behind.<init>|<init>(kotlin.Long){}[0]
+
+        final val entries // com.letta.mobile.data.node.placement/ReplicationIndicator.Behind.entries|{}entries[0]
+            final fun <get-entries>(): kotlin/Long // com.letta.mobile.data.node.placement/ReplicationIndicator.Behind.entries.<get-entries>|<get-entries>(){}[0]
+
+        final fun component1(): kotlin/Long // com.letta.mobile.data.node.placement/ReplicationIndicator.Behind.component1|component1(){}[0]
+        final fun copy(kotlin/Long = ...): com.letta.mobile.data.node.placement/ReplicationIndicator.Behind // com.letta.mobile.data.node.placement/ReplicationIndicator.Behind.copy|copy(kotlin.Long){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.placement/ReplicationIndicator.Behind.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.placement/ReplicationIndicator.Behind.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/ReplicationIndicator.Behind.toString|toString(){}[0]
+    }
+
+    final class HolderOffline : com.letta.mobile.data.node.placement/ReplicationIndicator { // com.letta.mobile.data.node.placement/ReplicationIndicator.HolderOffline|null[0]
+        constructor <init>(kotlin.time/Instant) // com.letta.mobile.data.node.placement/ReplicationIndicator.HolderOffline.<init>|<init>(kotlin.time.Instant){}[0]
+
+        final val lastSeen // com.letta.mobile.data.node.placement/ReplicationIndicator.HolderOffline.lastSeen|{}lastSeen[0]
+            final fun <get-lastSeen>(): kotlin.time/Instant // com.letta.mobile.data.node.placement/ReplicationIndicator.HolderOffline.lastSeen.<get-lastSeen>|<get-lastSeen>(){}[0]
+
+        final fun component1(): kotlin.time/Instant // com.letta.mobile.data.node.placement/ReplicationIndicator.HolderOffline.component1|component1(){}[0]
+        final fun copy(kotlin.time/Instant = ...): com.letta.mobile.data.node.placement/ReplicationIndicator.HolderOffline // com.letta.mobile.data.node.placement/ReplicationIndicator.HolderOffline.copy|copy(kotlin.time.Instant){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.placement/ReplicationIndicator.HolderOffline.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.placement/ReplicationIndicator.HolderOffline.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/ReplicationIndicator.HolderOffline.toString|toString(){}[0]
+    }
+
+    final object CaughtUp : com.letta.mobile.data.node.placement/ReplicationIndicator { // com.letta.mobile.data.node.placement/ReplicationIndicator.CaughtUp|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.placement/ReplicationIndicator.CaughtUp.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.placement/ReplicationIndicator.CaughtUp.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/ReplicationIndicator.CaughtUp.toString|toString(){}[0]
+    }
+
+    final object Companion { // com.letta.mobile.data.node.placement/ReplicationIndicator.Companion|null[0]
+        final fun of(com.letta.mobile.data.node.placement/ReplicationStatus?, kotlin/String, com.letta.mobile.data.node.placement/HolderPresence?): com.letta.mobile.data.node.placement/ReplicationIndicator? // com.letta.mobile.data.node.placement/ReplicationIndicator.Companion.of|of(com.letta.mobile.data.node.placement.ReplicationStatus?;kotlin.String;com.letta.mobile.data.node.placement.HolderPresence?){}[0]
+    }
+
+    final object HeldHere : com.letta.mobile.data.node.placement/ReplicationIndicator { // com.letta.mobile.data.node.placement/ReplicationIndicator.HeldHere|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.placement/ReplicationIndicator.HeldHere.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.placement/ReplicationIndicator.HeldHere.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/ReplicationIndicator.HeldHere.toString|toString(){}[0]
+    }
+
+    final object Moving : com.letta.mobile.data.node.placement/ReplicationIndicator { // com.letta.mobile.data.node.placement/ReplicationIndicator.Moving|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.placement/ReplicationIndicator.Moving.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.placement/ReplicationIndicator.Moving.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/ReplicationIndicator.Moving.toString|toString(){}[0]
+    }
+
+    final object NoHolder : com.letta.mobile.data.node.placement/ReplicationIndicator { // com.letta.mobile.data.node.placement/ReplicationIndicator.NoHolder|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.placement/ReplicationIndicator.NoHolder.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.placement/ReplicationIndicator.NoHolder.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/ReplicationIndicator.NoHolder.toString|toString(){}[0]
     }
 }
 
@@ -59796,6 +59856,57 @@ final class com.letta.mobile.data.node.placement/AgentPlacement { // com.letta.m
     final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/AgentPlacement.toString|toString(){}[0]
 }
 
+final class com.letta.mobile.data.node.placement/AgentReplication { // com.letta.mobile.data.node.placement/AgentReplication|null[0]
+    constructor <init>(com.letta.mobile.data.node.placement/ReplicationIndicator, kotlin/String?) // com.letta.mobile.data.node.placement/AgentReplication.<init>|<init>(com.letta.mobile.data.node.placement.ReplicationIndicator;kotlin.String?){}[0]
+
+    final val holderName // com.letta.mobile.data.node.placement/AgentReplication.holderName|{}holderName[0]
+        final fun <get-holderName>(): kotlin/String? // com.letta.mobile.data.node.placement/AgentReplication.holderName.<get-holderName>|<get-holderName>(){}[0]
+    final val indicator // com.letta.mobile.data.node.placement/AgentReplication.indicator|{}indicator[0]
+        final fun <get-indicator>(): com.letta.mobile.data.node.placement/ReplicationIndicator // com.letta.mobile.data.node.placement/AgentReplication.indicator.<get-indicator>|<get-indicator>(){}[0]
+
+    final fun component1(): com.letta.mobile.data.node.placement/ReplicationIndicator // com.letta.mobile.data.node.placement/AgentReplication.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // com.letta.mobile.data.node.placement/AgentReplication.component2|component2(){}[0]
+    final fun copy(com.letta.mobile.data.node.placement/ReplicationIndicator = ..., kotlin/String? = ...): com.letta.mobile.data.node.placement/AgentReplication // com.letta.mobile.data.node.placement/AgentReplication.copy|copy(com.letta.mobile.data.node.placement.ReplicationIndicator;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.placement/AgentReplication.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.placement/AgentReplication.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/AgentReplication.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.node.placement/HolderPresence { // com.letta.mobile.data.node.placement/HolderPresence|null[0]
+    constructor <init>(kotlin/Boolean, kotlin.time/Instant?) // com.letta.mobile.data.node.placement/HolderPresence.<init>|<init>(kotlin.Boolean;kotlin.time.Instant?){}[0]
+
+    final val lastSeen // com.letta.mobile.data.node.placement/HolderPresence.lastSeen|{}lastSeen[0]
+        final fun <get-lastSeen>(): kotlin.time/Instant? // com.letta.mobile.data.node.placement/HolderPresence.lastSeen.<get-lastSeen>|<get-lastSeen>(){}[0]
+    final val online // com.letta.mobile.data.node.placement/HolderPresence.online|{}online[0]
+        final fun <get-online>(): kotlin/Boolean // com.letta.mobile.data.node.placement/HolderPresence.online.<get-online>|<get-online>(){}[0]
+
+    final fun component1(): kotlin/Boolean // com.letta.mobile.data.node.placement/HolderPresence.component1|component1(){}[0]
+    final fun component2(): kotlin.time/Instant? // com.letta.mobile.data.node.placement/HolderPresence.component2|component2(){}[0]
+    final fun copy(kotlin/Boolean = ..., kotlin.time/Instant? = ...): com.letta.mobile.data.node.placement/HolderPresence // com.letta.mobile.data.node.placement/HolderPresence.copy|copy(kotlin.Boolean;kotlin.time.Instant?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.placement/HolderPresence.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.placement/HolderPresence.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/HolderPresence.toString|toString(){}[0]
+}
+
+final class com.letta.mobile.data.node.placement/ReplicationStatus { // com.letta.mobile.data.node.placement/ReplicationStatus|null[0]
+    constructor <init>(kotlin/String?, kotlin/String, kotlin/Long) // com.letta.mobile.data.node.placement/ReplicationStatus.<init>|<init>(kotlin.String?;kotlin.String;kotlin.Long){}[0]
+
+    final val behind // com.letta.mobile.data.node.placement/ReplicationStatus.behind|{}behind[0]
+        final fun <get-behind>(): kotlin/Long // com.letta.mobile.data.node.placement/ReplicationStatus.behind.<get-behind>|<get-behind>(){}[0]
+    final val holder // com.letta.mobile.data.node.placement/ReplicationStatus.holder|{}holder[0]
+        final fun <get-holder>(): kotlin/String? // com.letta.mobile.data.node.placement/ReplicationStatus.holder.<get-holder>|<get-holder>(){}[0]
+    final val state // com.letta.mobile.data.node.placement/ReplicationStatus.state|{}state[0]
+        final fun <get-state>(): kotlin/String // com.letta.mobile.data.node.placement/ReplicationStatus.state.<get-state>|<get-state>(){}[0]
+
+    final fun component1(): kotlin/String? // com.letta.mobile.data.node.placement/ReplicationStatus.component1|component1(){}[0]
+    final fun component2(): kotlin/String // com.letta.mobile.data.node.placement/ReplicationStatus.component2|component2(){}[0]
+    final fun component3(): kotlin/Long // com.letta.mobile.data.node.placement/ReplicationStatus.component3|component3(){}[0]
+    final fun copy(kotlin/String? = ..., kotlin/String = ..., kotlin/Long = ...): com.letta.mobile.data.node.placement/ReplicationStatus // com.letta.mobile.data.node.placement/ReplicationStatus.copy|copy(kotlin.String?;kotlin.String;kotlin.Long){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.letta.mobile.data.node.placement/ReplicationStatus.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.letta.mobile.data.node.placement/ReplicationStatus.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.letta.mobile.data.node.placement/ReplicationStatus.toString|toString(){}[0]
+}
+
 final class com.letta.mobile.data.notify/ApprovalAttentionMonitor { // com.letta.mobile.data.notify/ApprovalAttentionMonitor|null[0]
     constructor <init>(com.letta.mobile.data.notify/AttentionGate) // com.letta.mobile.data.notify/ApprovalAttentionMonitor.<init>|<init>(com.letta.mobile.data.notify.AttentionGate){}[0]
 
@@ -91254,6 +91365,8 @@ final object com.letta.mobile.data.session.graph/SharedSessionGraph { // com.let
 }
 
 final object com.letta.mobile.data.shell.layout.edit/ExecutionPlacement : com.letta.mobile.data.shell.layout.edit/SideViewPlacement // com.letta.mobile.data.shell.layout.edit/ExecutionPlacement|null[0]
+
+final object com.letta.mobile.data.shell.layout.edit/MembersPlacement : com.letta.mobile.data.shell.layout.edit/SideViewPlacement // com.letta.mobile.data.shell.layout.edit/MembersPlacement|null[0]
 
 final object com.letta.mobile.data.shell.layout.edit/SharedNotesPlacement : com.letta.mobile.data.shell.layout.edit/SideViewPlacement { // com.letta.mobile.data.shell.layout.edit/SharedNotesPlacement|null[0]
     final val SLOT // com.letta.mobile.data.shell.layout.edit/SharedNotesPlacement.SLOT|{}SLOT[0]

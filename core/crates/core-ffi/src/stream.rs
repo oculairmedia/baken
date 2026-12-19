@@ -71,6 +71,17 @@ pub trait HeldAgentsListener: Send + Sync {
     fn on_held_agents(&self, holdings: Vec<CatalogHolding>);
 }
 
+/// Receives one agent's replication status (replication-v1): the status now, then the latest after
+/// each change of its log; none while this node has no log for the agent. [`Self::on_closed`] is
+/// the last call: the node stopped, and no status follows.
+#[uniffi::export(foreign)]
+pub trait ReplicationListener: Send + Sync {
+    /// The status changed (or this is the first delivery).
+    fn on_status(&self, status: Option<crate::records::ReplicationStatus>);
+    /// The stream ended because the node stopped (R-7). Not called after a cancel.
+    fn on_closed(&self);
+}
+
 /// Something the catalog reports.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum CatalogEvent {

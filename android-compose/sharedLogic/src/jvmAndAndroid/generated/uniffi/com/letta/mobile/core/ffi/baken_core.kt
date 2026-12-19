@@ -760,6 +760,12 @@ internal interface UniffiCallbackInterfaceNodeEventListenerMethod0 : com.sun.jna
 internal interface UniffiCallbackInterfacePresenceListenerMethod0 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`peers`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
 }
+internal interface UniffiCallbackInterfaceReplicationListenerMethod0 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`status`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceReplicationListenerMethod1 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
 @Structure.FieldOrder("uniffiFree", "uniffiClone", "nodeSecretKey", "attach", "detach")
 internal open class UniffiVTableCallbackInterfacePlatformHooks(
     @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
@@ -917,6 +923,28 @@ internal open class UniffiVTableCallbackInterfacePresenceListener(
     }
 
 }
+@Structure.FieldOrder("uniffiFree", "uniffiClone", "onStatus", "onClosed")
+internal open class UniffiVTableCallbackInterfaceReplicationListener(
+    @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
+    @JvmField internal var `uniffiClone`: UniffiCallbackInterfaceClone? = null,
+    @JvmField internal var `onStatus`: UniffiCallbackInterfaceReplicationListenerMethod0? = null,
+    @JvmField internal var `onClosed`: UniffiCallbackInterfaceReplicationListenerMethod1? = null,
+) : Structure() {
+    class UniffiByValue(
+        `uniffiFree`: UniffiCallbackInterfaceFree? = null,
+        `uniffiClone`: UniffiCallbackInterfaceClone? = null,
+        `onStatus`: UniffiCallbackInterfaceReplicationListenerMethod0? = null,
+        `onClosed`: UniffiCallbackInterfaceReplicationListenerMethod1? = null,
+    ): UniffiVTableCallbackInterfaceReplicationListener(`uniffiFree`,`uniffiClone`,`onStatus`,`onClosed`,), Structure.ByValue
+
+   internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceReplicationListener) {
+        `uniffiFree` = other.`uniffiFree`
+        `uniffiClone` = other.`uniffiClone`
+        `onStatus` = other.`onStatus`
+        `onClosed` = other.`onClosed`
+    }
+
+}
 
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
@@ -1060,6 +1088,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_baken_core_checksum_method_corenode_subscribe_presence(
     ): Int
+    external fun uniffi_baken_core_checksum_method_corenode_subscribe_replication(
+    ): Int
     external fun uniffi_baken_core_checksum_method_corenode_take_over_agent(
     ): Int
     external fun uniffi_baken_core_checksum_method_catalogeventlistener_on_event(
@@ -1071,6 +1101,10 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_baken_core_checksum_method_nodeeventlistener_on_event(
     ): Int
     external fun uniffi_baken_core_checksum_method_presencelistener_on_presence(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_replicationlistener_on_status(
+    ): Int
+    external fun uniffi_baken_core_checksum_method_replicationlistener_on_closed(
     ): Int
     external fun uniffi_baken_core_checksum_method_taskhandle_cancel(
     ): Int
@@ -1103,6 +1137,7 @@ internal object UniffiLib {
         uniffiCallbackInterfaceNodeEventListener.register(this)
         uniffiCallbackInterfacePlatformHooks.register(this)
         uniffiCallbackInterfacePresenceListener.register(this)
+        uniffiCallbackInterfaceReplicationListener.register(this)
         uniffiCallbackInterfaceRuntimeHost.register(this)
         
     }
@@ -1230,6 +1265,8 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_baken_core_fn_method_corenode_subscribe_presence(`ptr`: Long,`listener`: Long,uniffi_out_err: Pointer, 
     ): Long
+    external fun uniffi_baken_core_fn_method_corenode_subscribe_replication(`ptr`: Long,`agentId`: RustBuffer.ByValue,`listener`: Long,uniffi_out_err: Pointer, 
+    ): Long
     external fun uniffi_baken_core_fn_method_corenode_take_over_agent(`ptr`: Long,`agentId`: RustBuffer.ByValue,
     ): Long
     external fun uniffi_baken_core_fn_clone_catalogeventlistener(`handle`: Long,uniffi_out_err: Pointer, 
@@ -1271,6 +1308,16 @@ internal object UniffiLib {
     external fun uniffi_baken_core_fn_init_callback_vtable_presencelistener(`vtable`: UniffiVTableCallbackInterfacePresenceListener,
     ): Unit
     external fun uniffi_baken_core_fn_method_presencelistener_on_presence(`ptr`: Long,`peers`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_baken_core_fn_clone_replicationlistener(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_baken_core_fn_free_replicationlistener(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_baken_core_fn_init_callback_vtable_replicationlistener(`vtable`: UniffiVTableCallbackInterfaceReplicationListener,
+    ): Unit
+    external fun uniffi_baken_core_fn_method_replicationlistener_on_status(`ptr`: Long,`status`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_baken_core_fn_method_replicationlistener_on_closed(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_baken_core_fn_clone_taskhandle(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
@@ -1600,6 +1647,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_baken_core_checksum_method_corenode_subscribe_presence() and 0xFFFF) != 3109) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_baken_core_checksum_method_corenode_subscribe_replication() and 0xFFFF) != 50455) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_baken_core_checksum_method_corenode_take_over_agent() and 0xFFFF) != 20912) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1616,6 +1666,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_presencelistener_on_presence() and 0xFFFF) != 39407) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_replicationlistener_on_status() and 0xFFFF) != 53824) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_baken_core_checksum_method_replicationlistener_on_closed() and 0xFFFF) != 27008) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_baken_core_checksum_method_taskhandle_cancel() and 0xFFFF) != 34496) {
@@ -2952,6 +3008,17 @@ public interface CoreNodeInterface {
     fun `subscribePresence`(`listener`: PresenceListener): TaskHandle
     
     /**
+     * Streams `agent_id`'s replication status (replication-v1): the status now, then the latest
+     * after each change of its log, until the handle is cancelled or the node stops; a stop ends
+     * with `on_closed`. No timer: the stream wakes only when the log or a peer's head changes.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`].
+     */
+    fun `subscribeReplication`(`agentId`: kotlin.String, `listener`: ReplicationListener): TaskHandle
+    
+    /**
      * Takes `agent_id` over on this node by hand (placement-v1 P-45): the user decided, so the
      * failover mode and unreachable window do not apply. The node claims the agent over its copy
      * of the canonical tip, installs the line, starts the runtime and becomes the holder. The
@@ -4145,6 +4212,31 @@ open class CoreNode: Disposable, AutoCloseable, CoreNodeInterface
         it,
         
         FfiConverterTypePresenceListener.lower(`listener`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Streams `agent_id`'s replication status (replication-v1): the status now, then the latest
+     * after each change of its log, until the handle is cancelled or the node stops; a stop ends
+     * with `on_closed`. No timer: the stream wakes only when the log or a peer's head changes.
+     *
+     * # Errors
+     *
+     * [`CoreError::NotRunning`].
+     */
+    @Throws(CoreException::class)override fun `subscribeReplication`(`agentId`: kotlin.String, `listener`: ReplicationListener): TaskHandle {
+            return FfiConverterTypeTaskHandle.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_baken_core_fn_method_corenode_subscribe_replication(
+        it,
+        
+        FfiConverterString.lower(`agentId`),
+        FfiConverterTypeReplicationListener.lower(`listener`),_status)
 }
     }
     )
@@ -6632,6 +6724,370 @@ public object FfiConverterTypePresenceListener: FfiConverter<PresenceListener, L
 
 
 /**
+ * Receives one agent's replication status (replication-v1): the status now, then the latest after
+ * each change of its log; none while this node has no log for the agent. [`Self::on_closed`] is
+ * the last call: the node stopped, and no status follows.
+ */
+public interface ReplicationListener {
+    
+    /**
+     * The status changed (or this is the first delivery).
+     */
+    fun `onStatus`(`status`: ReplicationStatus?)
+    
+    /**
+     * The stream ended because the node stopped (R-7). Not called after a cancel.
+     */
+    fun `onClosed`()
+    
+    companion object
+}
+
+/**
+ * Receives one agent's replication status (replication-v1): the status now, then the latest after
+ * each change of its log; none while this node has no log for the agent. [`Self::on_closed`] is
+ * the last call: the node stopped, and no status follows.
+ */
+open class ReplicationListenerImpl: Disposable, AutoCloseable, ReplicationListener
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_baken_core_fn_free_replicationlistener(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_baken_core_fn_clone_replicationlistener(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
+        }
+    }
+
+    
+    /**
+     * The status changed (or this is the first delivery).
+     */override fun `onStatus`(`status`: ReplicationStatus?)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_baken_core_fn_method_replicationlistener_on_status(
+        it,
+        
+        FfiConverterOptionalTypeReplicationStatus.lower(`status`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * The stream ended because the node stopped (R-7). Not called after a cancel.
+     */override fun `onClosed`()
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_baken_core_fn_method_replicationlistener_on_closed(
+        it,
+        _status)
+}
+    }
+    
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+
+// Put the implementation in an object so we don't pollute the top-level namespace
+internal object uniffiCallbackInterfaceReplicationListener {
+    internal object `onStatus`: UniffiCallbackInterfaceReplicationListenerMethod0 {
+        override fun callback(`uniffiHandle`: Long,`status`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeReplicationListener.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`onStatus`(
+                    FfiConverterOptionalTypeReplicationStatus.lift(`status`),
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCall(uniffiCallStatus, makeCall, writeReturn)
+        }
+    }
+    internal object `onClosed`: UniffiCallbackInterfaceReplicationListenerMethod1 {
+        override fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeReplicationListener.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`onClosed`(
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCall(uniffiCallStatus, makeCall, writeReturn)
+        }
+    }
+
+    internal object uniffiFree: UniffiCallbackInterfaceFree {
+        override fun callback(handle: Long) {
+            FfiConverterTypeReplicationListener.handleMap.remove(handle)
+        }
+    }
+
+    internal object uniffiClone: UniffiCallbackInterfaceClone {
+        override fun callback(handle: Long): Long {
+            return FfiConverterTypeReplicationListener.handleMap.clone(handle)
+        }
+    }
+
+    internal var vtable = UniffiVTableCallbackInterfaceReplicationListener.UniffiByValue(
+        uniffiFree,
+        uniffiClone,
+        `onStatus`,
+        `onClosed`,
+    )
+
+    // Registers the foreign callback with the Rust side.
+    // This method is generated for each callback interface.
+    internal fun register(lib: UniffiLib) {
+        lib.uniffi_baken_core_fn_init_callback_vtable_replicationlistener(vtable)
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeReplicationListener: FfiConverter<ReplicationListener, Long> {
+    internal val handleMap = UniffiHandleMap<ReplicationListener>()
+
+    override fun lower(value: ReplicationListener): Long {
+        if (value is ReplicationListenerImpl) {
+             // Rust-implemented object.  Clone the handle and return it
+            return value.uniffiCloneHandle()
+         } else {
+            // Kotlin object, generate a new vtable handle and return that.
+            return handleMap.insert(value)
+         }
+    }
+
+    override fun lift(value: Long): ReplicationListener {
+        if ((value and 1.toLong()) == 0.toLong()) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return ReplicationListenerImpl(UniffiWithHandle, value)
+        } else {
+            // Kotlin-generated handle, get the object from the handle map
+            return handleMap.remove(value)
+        }
+    }
+
+    override fun read(buf: ByteBuffer): ReplicationListener {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: ReplicationListener) = 8UL
+
+    override fun write(value: ReplicationListener, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
  * Supervises letta-code for a node (the platform's launcher on desktop, libnode on Android). The
  * node never talks to letta-code's internals: it starts and stops the runtime for an agent, asks
  * it to quiesce and to commit memory before a checkpoint, and reads its files itself.
@@ -8999,6 +9455,86 @@ public object FfiConverterTypePlacementStatus: FfiConverterRustBuffer<PlacementS
 
 
 /**
+ * How current this node's copy of an agent's log is (replication-v1 R-6).
+ */
+data class ReplicationStatus (
+    /**
+     * The agent.
+     */
+    var `agentId`: kotlin.String
+    , 
+    /**
+     * The node that holds the agent or is receiving it, hex; none when nobody does.
+     */
+    var `holder`: kotlin.String?
+    , 
+    /**
+     * `active`, `moving`, `placeless` or `superseded_unknown` (placement-v1 P-63).
+     */
+    var `state`: kotlin.String
+    , 
+    /**
+     * The canonical epoch's number in this node's copy.
+     */
+    var `epoch`: kotlin.ULong
+    , 
+    /**
+     * The seq of this node's canonical tip.
+     */
+    var `localTipSeq`: kotlin.ULong
+    , 
+    /**
+     * How many entries this node lacks behind the highest head a member that may hold a copy
+     * announced at or above the canonical epoch (R-4); zero when it is current.
+     */
+    var `behind`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeReplicationStatus: FfiConverterRustBuffer<ReplicationStatus> {
+    override fun read(buf: ByteBuffer): ReplicationStatus {
+        return ReplicationStatus(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ReplicationStatus) = (
+            FfiConverterString.allocationSize(value.`agentId`) +
+            FfiConverterOptionalString.allocationSize(value.`holder`) +
+            FfiConverterString.allocationSize(value.`state`) +
+            FfiConverterULong.allocationSize(value.`epoch`) +
+            FfiConverterULong.allocationSize(value.`localTipSeq`) +
+            FfiConverterULong.allocationSize(value.`behind`)
+    )
+
+    override fun write(value: ReplicationStatus, buf: ByteBuffer) {
+            FfiConverterString.write(value.`agentId`, buf)
+            FfiConverterOptionalString.write(value.`holder`, buf)
+            FfiConverterString.write(value.`state`, buf)
+            FfiConverterULong.write(value.`epoch`, buf)
+            FfiConverterULong.write(value.`localTipSeq`, buf)
+            FfiConverterULong.write(value.`behind`, buf)
+    }
+}
+
+
+
+/**
  * An op revoking a node for good (it can never be a member again).
  */
 data class RevokeRequest (
@@ -10918,6 +11454,38 @@ public object FfiConverterOptionalTypePlacementStatus: FfiConverterRustBuffer<Pl
         } else {
             buf.put(1)
             FfiConverterTypePlacementStatus.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeReplicationStatus: FfiConverterRustBuffer<ReplicationStatus?> {
+    override fun read(buf: ByteBuffer): ReplicationStatus? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeReplicationStatus.read(buf)
+    }
+
+    override fun allocationSize(value: ReplicationStatus?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeReplicationStatus.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ReplicationStatus?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeReplicationStatus.write(value, buf)
         }
     }
 }

@@ -1,0 +1,427 @@
+{
+  "contract": "replication/replication-v1.md",
+  "version": 1,
+  "notes": "Node ids are the aliases' lowercase hex. behind: me is this node, may_hold the peers that are active members with node.replicate (R-3), canonical this node's canonical epoch, local_tip its canonical tip seq, heads every (peer, epoch, seq) announced on that peer's own session (R-2), expect the behind count (R-4). fold: a status as subscribe_replication delivers it (null when this node keeps no log), the presence-v1 view of the holder (online, last_seen_ms; null when absent) and expect the indicator (R-9) with its arguments.",
+  "ids": {
+    "A": "0101010101010101010101010101010101010101010101010101010101010101",
+    "B": "0202020202020202020202020202020202020202020202020202020202020202",
+    "C": "0303030303030303030303030303030303030303030303030303030303030303",
+    "D": "0404040404040404040404040404040404040404040404040404040404040404",
+    "E": "0505050505050505050505050505050505050505050505050505050505050505"
+  },
+  "behind": [
+    {
+      "name": "no heads: current",
+      "me": "B",
+      "may_hold": [
+        "A",
+        "C"
+      ],
+      "canonical": {
+        "n": 1,
+        "claimant": "A"
+      },
+      "local_tip": 10,
+      "heads": [],
+      "expect": 0
+    },
+    {
+      "name": "the holder announced a higher head in its epoch",
+      "me": "B",
+      "may_hold": [
+        "A",
+        "C"
+      ],
+      "canonical": {
+        "n": 1,
+        "claimant": "A"
+      },
+      "local_tip": 10,
+      "heads": [
+        {
+          "peer": "A",
+          "epoch": {
+            "n": 1,
+            "claimant": "A"
+          },
+          "seq": 14
+        }
+      ],
+      "expect": 4
+    },
+    {
+      "name": "a replica relays the holder's head",
+      "me": "B",
+      "may_hold": [
+        "A",
+        "C"
+      ],
+      "canonical": {
+        "n": 1,
+        "claimant": "A"
+      },
+      "local_tip": 10,
+      "heads": [
+        {
+          "peer": "C",
+          "epoch": {
+            "n": 1,
+            "claimant": "A"
+          },
+          "seq": 12
+        }
+      ],
+      "expect": 2
+    },
+    {
+      "name": "the highest counted head wins",
+      "me": "B",
+      "may_hold": [
+        "A",
+        "C"
+      ],
+      "canonical": {
+        "n": 1,
+        "claimant": "A"
+      },
+      "local_tip": 10,
+      "heads": [
+        {
+          "peer": "A",
+          "epoch": {
+            "n": 1,
+            "claimant": "A"
+          },
+          "seq": 12
+        },
+        {
+          "peer": "C",
+          "epoch": {
+            "n": 1,
+            "claimant": "A"
+          },
+          "seq": 15
+        }
+      ],
+      "expect": 5
+    },
+    {
+      "name": "heads at or below the local tip are current",
+      "me": "B",
+      "may_hold": [
+        "A"
+      ],
+      "canonical": {
+        "n": 1,
+        "claimant": "A"
+      },
+      "local_tip": 10,
+      "heads": [
+        {
+          "peer": "A",
+          "epoch": {
+            "n": 1,
+            "claimant": "A"
+          },
+          "seq": 9
+        }
+      ],
+      "expect": 0
+    },
+    {
+      "name": "a segment below the canonical epoch never counts",
+      "me": "B",
+      "may_hold": [
+        "A",
+        "C"
+      ],
+      "canonical": {
+        "n": 2,
+        "claimant": "C"
+      },
+      "local_tip": 10,
+      "heads": [
+        {
+          "peer": "A",
+          "epoch": {
+            "n": 1,
+            "claimant": "A"
+          },
+          "seq": 40
+        }
+      ],
+      "expect": 0
+    },
+    {
+      "name": "a newer epoch this node has not seen counts",
+      "me": "B",
+      "may_hold": [
+        "A",
+        "C"
+      ],
+      "canonical": {
+        "n": 1,
+        "claimant": "A"
+      },
+      "local_tip": 10,
+      "heads": [
+        {
+          "peer": "C",
+          "epoch": {
+            "n": 2,
+            "claimant": "C"
+          },
+          "seq": 13
+        }
+      ],
+      "expect": 3
+    },
+    {
+      "name": "a peer that is not a member cannot inflate it",
+      "me": "B",
+      "may_hold": [
+        "A"
+      ],
+      "canonical": {
+        "n": 1,
+        "claimant": "A"
+      },
+      "local_tip": 10,
+      "heads": [
+        {
+          "peer": "D",
+          "epoch": {
+            "n": 1,
+            "claimant": "A"
+          },
+          "seq": 900
+        }
+      ],
+      "expect": 0
+    },
+    {
+      "name": "a member that may not replicate cannot inflate it",
+      "me": "B",
+      "may_hold": [
+        "A",
+        "C"
+      ],
+      "canonical": {
+        "n": 1,
+        "claimant": "A"
+      },
+      "local_tip": 10,
+      "heads": [
+        {
+          "peer": "E",
+          "epoch": {
+            "n": 1,
+            "claimant": "A"
+          },
+          "seq": 900
+        },
+        {
+          "peer": "A",
+          "epoch": {
+            "n": 1,
+            "claimant": "A"
+          },
+          "seq": 11
+        }
+      ],
+      "expect": 1
+    },
+    {
+      "name": "an epoch claimed by a node that may not hold a copy cannot inflate it",
+      "me": "B",
+      "may_hold": [
+        "A",
+        "C"
+      ],
+      "canonical": {
+        "n": 1,
+        "claimant": "A"
+      },
+      "local_tip": 10,
+      "heads": [
+        {
+          "peer": "C",
+          "epoch": {
+            "n": 5,
+            "claimant": "D"
+          },
+          "seq": 900
+        }
+      ],
+      "expect": 0
+    },
+    {
+      "name": "nobody is ahead of the holder in its own segment",
+      "me": "A",
+      "may_hold": [
+        "A",
+        "C"
+      ],
+      "canonical": {
+        "n": 1,
+        "claimant": "A"
+      },
+      "local_tip": 10,
+      "heads": [
+        {
+          "peer": "C",
+          "epoch": {
+            "n": 1,
+            "claimant": "A"
+          },
+          "seq": 900
+        }
+      ],
+      "expect": 0
+    }
+  ],
+  "fold": [
+    {
+      "name": "a replica that is current",
+      "self": "B",
+      "status": {
+        "holder": "A",
+        "state": "active",
+        "behind": 0
+      },
+      "holder_presence": {
+        "online": true,
+        "last_seen_ms": 1000
+      },
+      "expect": {
+        "kind": "caught_up"
+      }
+    },
+    {
+      "name": "a replica behind by three",
+      "self": "B",
+      "status": {
+        "holder": "A",
+        "state": "active",
+        "behind": 3
+      },
+      "holder_presence": {
+        "online": true,
+        "last_seen_ms": 1000
+      },
+      "expect": {
+        "kind": "behind",
+        "entries": 3
+      }
+    },
+    {
+      "name": "the holder went offline",
+      "self": "B",
+      "status": {
+        "holder": "A",
+        "state": "active",
+        "behind": 0
+      },
+      "holder_presence": {
+        "online": false,
+        "last_seen_ms": 5000
+      },
+      "expect": {
+        "kind": "holder_offline",
+        "last_seen_ms": 5000
+      }
+    },
+    {
+      "name": "offline outranks behind: the gap cannot close",
+      "self": "B",
+      "status": {
+        "holder": "A",
+        "state": "active",
+        "behind": 7
+      },
+      "holder_presence": {
+        "online": false,
+        "last_seen_ms": 5000
+      },
+      "expect": {
+        "kind": "holder_offline",
+        "last_seen_ms": 5000
+      }
+    },
+    {
+      "name": "a holder never seen since start is not called offline",
+      "self": "B",
+      "status": {
+        "holder": "A",
+        "state": "active",
+        "behind": 0
+      },
+      "holder_presence": null,
+      "expect": {
+        "kind": "caught_up"
+      }
+    },
+    {
+      "name": "this node holds it",
+      "self": "A",
+      "status": {
+        "holder": "A",
+        "state": "active",
+        "behind": 0
+      },
+      "holder_presence": null,
+      "expect": {
+        "kind": "held_here"
+      }
+    },
+    {
+      "name": "a move is under way",
+      "self": "B",
+      "status": {
+        "holder": "C",
+        "state": "moving",
+        "behind": 0
+      },
+      "holder_presence": {
+        "online": true,
+        "last_seen_ms": 1000
+      },
+      "expect": {
+        "kind": "moving"
+      }
+    },
+    {
+      "name": "nobody holds it",
+      "self": "B",
+      "status": {
+        "holder": null,
+        "state": "placeless",
+        "behind": 0
+      },
+      "holder_presence": null,
+      "expect": {
+        "kind": "no_holder"
+      }
+    },
+    {
+      "name": "a superseded placement has no holder",
+      "self": "B",
+      "status": {
+        "holder": null,
+        "state": "superseded_unknown",
+        "behind": 2
+      },
+      "holder_presence": null,
+      "expect": {
+        "kind": "no_holder"
+      }
+    },
+    {
+      "name": "no log here: nothing to show",
+      "self": "B",
+      "status": null,
+      "holder_presence": null,
+      "expect": null
+    }
+  ]
+}

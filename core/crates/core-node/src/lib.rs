@@ -34,6 +34,7 @@ pub mod membership;
 mod move_check;
 mod node;
 pub mod presence;
+pub mod replication;
 mod target_facts;
 mod teleport;
 pub mod wire;

@@ -481,6 +481,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [reflection.set: Reflection Settings v2](reference/contracts/reflection.set/settings-v2.md)
 
+### reference/contracts/replication
+
+- [Replication v1: where an agent runs and whether this node's copy is current \(core-node, core-ffi\)](reference/contracts/replication/replication-v1.md)
+
 ### reference/contracts/run.record
 
 - [Wrapper run records and leases v1](reference/contracts/run.record/wrapper-records-v1.md)

@@ -51,6 +51,7 @@ class MainActivityDependenciesTest {
         lazySubagentRepository = subagentRepository,
         lazySharedNotebooks = sharedNotebooks,
         executionPickers = ExecutionPickerSource(kotlinx.coroutines.flow.flowOf(null)),
+        agentReplication = { kotlinx.coroutines.flow.flowOf(null) },
     )
 
     @Test

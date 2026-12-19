@@ -345,7 +345,11 @@ The shell's execution picker module (`shell.execution`): where the open agent ru
 
 # Package com.letta.mobile.ui.shell.sideview
 
-The person's own show/hide toggle of a side view of the shell (shared notes, where an agent runs) as a checked layout edit over the workspace's layout store: it is kept in the layout history, raises no "layout changed" notice, and tells the person in the window's notice line why a refused toggle did nothing (a full side lane). One implementation serves every such view.
+The person's own show/hide toggle of a side view of the shell (shared notes, where an agent runs) as a checked layout edit over the workspace's layout store: it is kept in the layout history, raises no "layout changed" notice, and tells the person in the window's notice line why a refused toggle did nothing (a full side lane). One implementation serves every such view. The replication indicator's binding lives here too: it subscribes to the open agent's indicator from the host's source and gives the chip its way into the members view.
+
+# Package com.letta.mobile.ui.shell.placement
+
+Where the open agent runs and whether this device's copy of it is current (replication-v1): one quiet tonal chip, a status dot and words, drawn under the agent's name in the panel and in the workspace header. The host binds `LocalAgentReplicationSource` (null without a core node, as in the browser, which then shows nothing); a wide window's tap shows the members view beside the page.
 
 # Package com.letta.mobile.ui.shell.header
 

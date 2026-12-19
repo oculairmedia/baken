@@ -64,6 +64,12 @@ object SharedNotesPlacement : SideViewPlacement(ModuleSlot(ShellViews.DOCUMENT))
 object ExecutionPlacement : SideViewPlacement(ModuleSlot(ShellViews.EXECUTION))
 
 /**
+ * The replication indicator's way in (replication-v1 R-10): the constellation's devices beside the page. A compact
+ * window never draws it over the page (a phone leaves the members to Settings), so only a wide window offers it.
+ */
+object MembersPlacement : SideViewPlacement(ModuleSlot(ShellViews.MEMBERS))
+
+/**
  * The view a compact window draws over the page when a layout holds several: the one the person showed last. Showing
  * a view puts it first in the side lane ([SideViewPlacement.toggled]), so the side lane is read before the main lane
  * (where an agent may have placed a view); within a lane the first wins. One order for Show and for the selector means

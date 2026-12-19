@@ -112,12 +112,9 @@ class MainActivity : ComponentActivity() {
                 LocalShellTaskRegistry provides deps.subagentRepository,
                 com.letta.mobile.ui.shell.workspace.LocalSharedNotebooks provides deps.sharedNotebooks,
                 com.letta.mobile.ui.shell.execution.LocalExecutionPickers provides deps.executionPickers,
+                com.letta.mobile.ui.shell.placement.LocalAgentReplicationSource provides deps.agentReplication,
             ) {
-                LettaTheme(
-                    appTheme = appThemeState.value,
-                    themePreset = themePresetState.value,
-                    dynamicColor = dynamicColorState.value,
-                ) {
+                LettaTheme(appTheme = appThemeState.value, themePreset = themePresetState.value, dynamicColor = dynamicColorState.value) {
                     ProvideMascotShell(
                         agents = deps.agentRepository.agents,
                         settings = deps.secureSettingsStore,
@@ -158,10 +155,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Surface the previous crash briefly without blocking the composer.
-     * Copy/dismiss leaves the diagnostic record available on disk.
-     */
+    /** Surface the previous crash briefly without blocking the composer; copy/dismiss keeps the record on disk. */
     @Composable
     private fun LastCrashSnackbarEffect(overlays: OverlayHost) {
         val haptic = LocalHapticFeedback.current
