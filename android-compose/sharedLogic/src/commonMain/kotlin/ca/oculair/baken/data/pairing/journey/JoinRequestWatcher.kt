@@ -87,11 +87,15 @@ class JoinRequestWatcher(
      */
     suspend fun watch(available: () -> Boolean = { true }) {
         while (true) {
-            dropEnded(available())
-            if (_card.value == JoinRequestCard.None && available() && !lookOnce()) return
+            val connected = available()
+            dropEnded(connected)
+            if (shouldLook(connected) && !lookOnce()) return
             delay(interval)
         }
     }
+
+    /** Ask only while connected to a Baken that takes joins and no card is up. */
+    private fun shouldLook(connected: Boolean): Boolean = connected && _card.value == JoinRequestCard.None
 
     /**
      * Takes an asking card down once its claim has ended: the host stopped waiting (the request expired or the other
