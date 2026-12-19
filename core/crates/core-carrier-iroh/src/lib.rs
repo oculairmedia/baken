@@ -28,6 +28,7 @@ mod link;
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use core_carrier::{
@@ -58,6 +59,9 @@ pub struct IrohConfig {
     /// bind; the single entry [`NO_RELAYS`] turns relays off on any bind (only direct addresses are
     /// dialled, including addresses resolved locally by multicast DNS).
     pub relays: Vec<String>,
+    /// Optional QUIC connection idle timeout override. `None` keeps iroh's built-in defaults (30 s
+    /// connection idle timeout, 15 s path idle timeout, 5 s keep-alive).
+    pub idle_timeout: Option<Duration>,
 }
 
 /// The `relays` entry that turns relays off on a networked bind. It is not a URL, so it cannot be
@@ -71,6 +75,7 @@ impl std::fmt::Debug for IrohConfig {
             .field("node_id", &node_id_of_secret(&self.secret_key))
             .field("bind", &self.bind)
             .field("relays", &self.relays)
+            .field("idle_timeout", &self.idle_timeout)
             .finish()
     }
 }
@@ -84,7 +89,15 @@ impl IrohConfig {
             secret_key,
             bind: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
             relays: Vec::new(),
+            idle_timeout: None,
         }
+    }
+
+    /// Sets the QUIC connection idle timeout override for this endpoint.
+    #[must_use]
+    pub const fn with_idle_timeout(mut self, timeout: Duration) -> Self {
+        self.idle_timeout = Some(timeout);
+        self
     }
 
     /// A fresh random secret key.
@@ -108,6 +121,9 @@ pub enum IrohCarrierError {
         /// Why it was refused.
         reason: String,
     },
+    /// The configured idle timeout is zero or exceeds QUIC's `VarInt` range.
+    #[error("idle timeout: {0}")]
+    IdleTimeout(String),
     /// The endpoint could not bind.
     #[error("bind: {0}")]
     Bind(String),
@@ -198,6 +214,7 @@ async fn bind_endpoint(
     protocols: &Protocols,
 ) -> Result<Endpoint, IrohCarrierError> {
     let relays = bind::relay_mode(config)?;
+    let transport = bind::transport_config(config)?;
     let networked = bind::is_networked(config);
     let relays_on = !matches!(relays, RelayMode::Disabled);
     let mut builder = Endpoint::builder(presets::Minimal)
@@ -209,6 +226,9 @@ async fn bind_endpoint(
         .map_err(|error| IrohCarrierError::BindAddress(error.to_string()))?
         .hooks(hook::AccessHookAdapter::new(protocols.access()))
         .relay_mode(relays.clone());
+    if let Some(transport) = transport {
+        builder = builder.transport_config(transport);
+    }
     if networked {
         builder = bind::with_address_lookup(builder, &relays);
         builder = bind::with_lan_lookup(builder, protocols.alpns().next().is_some()).await;
@@ -333,6 +353,7 @@ mod debug_redaction_tests {
             secret_key: secret,
             bind: "127.0.0.1:0".parse().unwrap(),
             relays: Vec::new(),
+            idle_timeout: None,
         };
         let shown = format!("{config:?}");
         assert!(shown.contains("<redacted>"), "{shown}");
@@ -375,6 +396,7 @@ mod bind_endpoint_tests {
             secret_key: IrohConfig::random_secret_key(),
             bind: bind.parse().unwrap(),
             relays: relays.iter().map(|relay| (*relay).to_owned()).collect(),
+            idle_timeout: None,
         }
     }
 
