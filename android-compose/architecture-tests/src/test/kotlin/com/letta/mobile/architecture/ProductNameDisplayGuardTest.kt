@@ -148,6 +148,10 @@ class ProductNameDisplayGuardTest {
         check("e57a80aa-1fb8-551c-96f4-c79cf4b5c2d6" in retire) { "the retire step must name the old install's NSIS GUID" }
         check("Software\\Classes\\baken" in retire) { "a custom NSIS include must register baken:// itself" }
         check("!insertmacro nucleusPinAotJarTimestamps" in retire) { "a custom customInstall must keep the AOT pinning" }
+        check("ExecWait" !in retire) { "every wait in the retire step must be bounded (nsExec /TIMEOUT)" }
+        check(compose.resolve("desktop/packaging/windows/retire-old-installs.ps1").toFile().isFile) {
+            "the retire step's process and shortcut cleanup script must ship beside it"
+        }
     }
 
     @Test
