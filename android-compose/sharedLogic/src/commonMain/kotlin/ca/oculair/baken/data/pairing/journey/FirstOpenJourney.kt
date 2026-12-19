@@ -1,0 +1,132 @@
+package ca.oculair.baken.data.pairing.journey
+
+import ca.oculair.baken.data.pairing.PairingFlow
+import ca.oculair.baken.data.pairing.PairingState
+import ca.oculair.baken.data.pairing.composition.PairingComposition
+import ca.oculair.baken.data.pairing.composition.PairingPorts
+import ca.oculair.baken.data.pairing.join.JoinAccess
+import ca.oculair.baken.data.pairing.join.JoinNodeId
+import ca.oculair.baken.data.pairing.nearby.NearbyHost
+import ca.oculair.baken.data.pairing.nearby.NearbyHostDiscovery
+import ca.oculair.baken.data.pairing.nearby.NearbyHostDiscoveryState
+import ca.oculair.baken.data.pairing.nearby.join.NearbyRequester
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * What a platform gives the first-open journey: whether this is the device's first open, the pairing services it
+ * joins with, and how it becomes the first device or connects to its own server. Everything else is shared.
+ */
+interface FirstOpenPorts {
+    /** True on a device that has never been set up: no Baken joined, no server chosen. */
+    val firstOpen: Boolean
+
+    /** This device's identity, paired-host store and (where the platform has it) nearby discovery. */
+    val pairing: PairingPorts
+
+    /** Whether this device can run Baken itself and so become the first one. */
+    val canSetUpHere: Boolean
+
+    /** Makes this device the first one of a new Baken (the owner's call for "Set up Baken here"). */
+    suspend fun setUpHere()
+
+    /** "I run my own server": saves [address] as the server and switches to it. */
+    suspend fun connect(address: String)
+}
+
+/**
+ * The first open over its [ports]: the shared [FirstOpenMachine] driven by the person's choices, the nearby join
+ * (this device asks your other devices to let it in) and the invite link (scan with a camera when [canScan], or paste).
+ */
+class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = true) {
+    private val discovery: NearbyHostDiscovery? = ports.pairing.nearbyHostDiscovery?.let(::NearbyHostDiscovery)
+    private val machine = FirstOpenMachine(canListen = discovery != null, canScan = canScan)
+    private val _step = MutableStateFlow<FirstOpenStep>(FirstOpenStep.Welcome)
+    val step: StateFlow<FirstOpenStep> = _step.asStateFlow()
+
+    /** The scan-or-paste join, the same flow the scanner uses. */
+    val link: PairingFlow = PairingComposition(ports.pairing).joinFlow()
+
+    private var requester: NearbyRequester? = null
+
+    fun send(event: FirstOpenEvent) {
+        _step.update { machine.next(it, event) }
+    }
+
+    /**
+     * While this device is listening: looks for one of your devices nearby and asks it to let this one in, asking for
+     * chat only (the approving device chooses the access). Ends when that device answers or nobody does.
+     */
+    suspend fun listen() {
+        val search = discovery ?: return
+        val host = firstHost(search)
+        val asking = host?.let(ports.pairing::requesterFor)
+        val target = host?.peer?.value?.let(JoinNodeId::parse)
+        if (asking == null || target == null) return send(FirstOpenEvent.NothingNearby)
+        requester = asking
+        coroutineScope {
+            val follow = launch { asking.state.collect { send(FirstOpenEvent.Nearby(it)) } }
+            try {
+                asking.request(target, JoinAccess.CHAT)
+            } finally {
+                follow.cancel()
+                send(FirstOpenEvent.Nearby(asking.state.value))
+            }
+        }
+    }
+
+    /** Follows the scanned or pasted link while this device is on a fallback screen. */
+    suspend fun followLink() {
+        // A link that already failed belongs to an earlier attempt: start this one clean.
+        if (link.state.value is PairingState.Failed) link.reset()
+        link.state.collect { send(FirstOpenEvent.Link(it)) }
+    }
+
+    /** "Set up Baken here" -> Continue: this device becomes the first one. */
+    suspend fun setUpHere() = finishSetUp { ports.setUpHere() }
+
+    /** Advanced -> Connect: this device uses the server at [address]. */
+    suspend fun connect(address: String) = finishSetUp { ports.connect(address.trim()) }
+
+    private suspend fun finishSetUp(step: suspend () -> Unit) {
+        val done = try {
+            step()
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+        send(if (done) FirstOpenEvent.SetUpFinished else FirstOpenEvent.SetUpFailed)
+    }
+
+    /** "The codes are different": stops the request; nothing is joined. */
+    suspend fun codesDiffer() {
+        send(FirstOpenEvent.CodesDiffer)
+        withContext(NonCancellable) { requester?.cancel() }
+    }
+
+    private suspend fun firstHost(search: NearbyHostDiscovery): NearbyHost? = try {
+        var state = search.search(SEARCH_MS)
+        var found: NearbyHost? = null
+        while (found == null && state is NearbyHostDiscoveryState.Searching) {
+            found = state.hosts.firstOrNull()
+            if (found == null) state = search.next()
+        }
+        found
+    } finally {
+        withContext(NonCancellable) { search.close() }
+    }
+
+    private companion object {
+        /** How long to look for your devices before saying none answered. */
+        const val SEARCH_MS = 15_000
+    }
+}

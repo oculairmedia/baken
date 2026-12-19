@@ -83,6 +83,31 @@ class NearbyJoinCoordinatorTest {
     }
 
     @Test
+    fun theApproverChoosesTheAccessAndItStaysCappedAtTheApproversOwn() = runTest {
+        // The requester asked for desktop; the approver picks chat (Chat only), then desktop (Everything) as an admin.
+        val cases = listOf(
+            Triple(IrohPeerCapabilities.DEVICES_APPROVE, JoinAccess.CHAT, IrohPeerCapabilities.CHAT_ROLE),
+            Triple(IrohPeerCapabilities.ADMIN_FULL, JoinAccess.DESKTOP, IrohPeerCapabilities.DEFAULT_DESKTOP_ROLE),
+            // A chat-only approver choosing Everything grants no more than it holds itself.
+            Triple(IrohPeerCapabilities.DEVICES_APPROVE, JoinAccess.DESKTOP, IrohPeerCapabilities.CHAT_ROLE),
+        )
+        for ((authorization, chosen, granted) in cases) {
+            val world = World(this)
+            world.pairing.setCapabilities(claimant.value, IrohPeerCapabilities.CHAT_ROLE + authorization)
+            val requester = world.network.listen(JoinFixtures.browser)
+            val id = world.enqueue().requestId
+            val channel = requester.accept()
+            val nonce = world.coordinator.claim(id, claimant).started.hostNonce
+            assertTrue(JoinFrame.decode(checkNotNull(channel.receive())) is JoinFrame.Welcome)
+
+            val peer = world.coordinator.confirm(id, claimant, NearbyJoinCoordinator.Decision(nonce, chosen))
+
+            assertEquals(granted, peer.capabilities, "$authorization choosing $chosen")
+            assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(channel.receive())))
+        }
+    }
+
+    @Test
     fun emptyGrantRefusesAndClosesWelcomedChannel() = runTest {
         for (authorization in listOf(IrohPeerCapabilities.DEVICES_APPROVE, IrohPeerCapabilities.ADMIN_FULL)) {
             val world = World(this)

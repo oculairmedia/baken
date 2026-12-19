@@ -60,6 +60,8 @@ import ca.oculair.baken.ui.host.OverlayPresentation
 import ca.oculair.baken.ui.host.OverlayResponse
 import ca.oculair.baken.ui.host.rememberOverlayHost
 import ca.oculair.baken.ui.navigation.AppNavGraph
+import ca.oculair.baken.ui.pairing.journey.FirstOpenGate
+import ca.oculair.baken.ui.screens.pairing.rememberAndroidScanCamera
 import ca.oculair.baken.ui.theme.HighContrastPreference
 import ca.oculair.baken.ui.theme.LocalHighContrastPreference
 import ca.oculair.baken.ui.theme.LocalWindowSizeClass
@@ -71,6 +73,8 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject
     lateinit var deps: MainActivityDependencies
+
+    @Inject lateinit var firstOpen: dagger.Lazy<ca.oculair.baken.ui.screens.pairing.AndroidFirstOpenPorts>
 
     private val settingsRepository get() = deps.settingsRepository
     private val crashReporter get() = deps.crashReporter
@@ -125,11 +129,12 @@ class MainActivity : ComponentActivity() {
                                 MascotTransportLayer {
                                     ca.oculair.baken.ui.screens.canvas.AndroidCanvasHost(deps, canvasOwner) {
                                         val navController = rememberNavController()
-                                        AppNavGraph(
+                                        // Journey 1 (letta-mobile-fdkd9): a phone never set up opens on Welcome.
+                                        FirstOpenGate(firstOpen.get(), { rememberAndroidScanCamera() }) { AppNavGraph(
                                             navController = navController,
                                             notificationTarget = launchTarget.value,
                                             onNotificationTargetConsumed = { launchTarget.value = null },
-                                        )
+                                        ) }
                                     }
                                 }
                             }

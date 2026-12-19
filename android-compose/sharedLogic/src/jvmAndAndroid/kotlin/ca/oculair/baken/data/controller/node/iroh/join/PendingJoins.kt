@@ -156,14 +156,23 @@ class PendingJoins(
         } ?: refuse(JoinRefusalCode.EXPIRED)
     }
 
-    suspend fun confirm(pendingId: PendingJoinId, approverId: TransportPeerId, access: JoinAccess): PairedPeer {
+    /**
+     * Admits the pending device with [access], limited to [agentIds] when the approver picked agents (null keeps the
+     * approver's own scope). Both are capped at what the approver holds itself.
+     */
+    suspend fun confirm(
+        pendingId: PendingJoinId,
+        approverId: TransportPeerId,
+        access: JoinAccess,
+        agentIds: Set<String>? = null,
+    ): PairedPeer {
         val entry = take(pendingId, approverId)
         val peer = runCatching {
             pairing.peer(entry.request.browser.hex) ?: pairing.admit(
                 nodeId = entry.request.browser,
                 name = entry.request.displayName,
                 capabilities = grantFor(access, entry.approver),
-                agentIds = entry.approver.agentIds,
+                agentIds = scopeFor(agentIds, entry.approver),
             )
         }.getOrElse { failure ->
             runCatching { entry.finish(JoinFrame.Refused) }.exceptionOrNull()?.let(failure::addSuppressed)
@@ -188,6 +197,14 @@ class PendingJoins(
         val granted = if (IrohPeerCapabilities.ADMIN_FULL in approver.capabilities) role else role intersect approver.capabilities
         if (granted.isEmpty()) refuse(JoinRefusalCode.NOT_ALLOWED)
         return granted
+    }
+
+    /** The agents the new device may use: the picked ones inside the approver's own scope, or that scope. */
+    private fun scopeFor(picked: Set<String>?, approver: Approver): Set<String>? {
+        if (picked == null) return approver.agentIds
+        val scope = approver.agentIds?.let(picked::intersect) ?: picked
+        if (scope.isEmpty()) refuse(JoinRefusalCode.NOT_ALLOWED)
+        return scope
     }
 
     /** Atomically takes the QR nonce and global/approver capacity before any dial or welcome can suspend. */

@@ -299,6 +299,10 @@ Install/pair, invite, scanner and paired-device components. [PairDeviceBinding](
 
 Builds the install-and-pair card's bindings the same way on every client. A platform implements the pairing ports and [PairingShellPorts](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.pairing.composition/-pairing-shell-ports/index.html) (roster, pending deep link, chat navigation, share target) and calls [installAndPairBindings](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.pairing.composition/install-and-pair-bindings.html); it never constructs the card's flow or bindings itself.
 
+# Package ca.oculair.baken.ui.pairing.journey
+
+The first-open screens and the "wants to join" card, with the approved prototype's words. A platform passes its first-open ports (and its scanner camera) to the gate in front of its app; the workspace shows the join card on every client.
+
 # Package ca.oculair.baken.ui.pairing.browser
 
 Shared browser sign-in composition. Hosts bind their persistent identity, random bytes and join transport; the page renders the QR sign-in and pairing-link fallback.

@@ -35,6 +35,10 @@ Browser-join request, channel and wire contracts, including comparison-code deri
 
 Requester and approver state machines for authenticated nearby pairing, including comparison and explicit admission.
 
+# Package ca.oculair.baken.data.pairing.journey
+
+The first open on a new device: the journey's state machine (Welcome, listening for your devices, comparing the code, the scan and paste fallbacks, setting up here, Advanced, and every failure with its one way forward), the journey over a platform's ports, and the watcher that shows a device with access, unprompted, that another one wants to join.
+
 # Package ca.oculair.baken.data.pairing.join.machine
 
 Browser and approving-device state machines for the explicit browser-join flow.

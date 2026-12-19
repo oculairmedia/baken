@@ -12,8 +12,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -89,13 +91,27 @@ class NearbyApproval(private val rpc: suspend (method: String, params: JsonObjec
         })
     }
 
-    suspend fun approve() {
+    /**
+     * Confirms the claim the person compared. [access] is what the approving device chose for the new one (null keeps
+     * what it asked for) and [agentIds] the agents it picked (null: all it may use itself); the host caps both at the
+     * approver's own and echoes the agents it applied. A host too old to apply them echoes none, so they are set right
+     * after (pair.peer.set_agents); if that is refused the approval shows as failed rather than as a wider grant.
+     */
+    suspend fun approve(access: JoinAccess? = null, agentIds: Set<String>? = null) {
         val claim = (_state.value as? NearbyApprovalState.Comparing)?.claim ?: return
         _state.value = NearbyApprovalState.Loading
         apply(runCatching {
-            val result = call(JoinAdminWire.CONFIRM, decisionParams(claim))
+            val result = call(JoinAdminWire.CONFIRM, decisionParams(claim, access, agentIds))
             check(result.text(JoinAdminWire.NODE_ID) == claim.requester.hex) { CONFIRM_FAILED }
+            if (!agentIds.isNullOrEmpty() && result[JoinAdminWire.AGENT_IDS] == null) limitAgents(claim, agentIds)
             NearbyApprovalState.Confirmed(claim.name)
+        })
+    }
+
+    private suspend fun limitAgents(claim: NearbyApprovalClaim, agentIds: Set<String>) {
+        call(SET_AGENTS, buildJsonObject {
+            put(NODE_ID, claim.requester.hex)
+            put(JoinAdminWire.AGENT_IDS, JsonArray(agentIds.sorted().map(::JsonPrimitive)))
         })
     }
 
@@ -195,9 +211,15 @@ class NearbyApproval(private val rpc: suspend (method: String, params: JsonObjec
             put(NearbyJoinAdminWire.REQUEST_ID, id.value)
         }
 
-        fun decisionParams(claim: NearbyApprovalClaim) = buildJsonObject {
-            put(NearbyJoinAdminWire.REQUEST_ID, claim.id.value)
-            put(NearbyJoinAdminWire.HOST_NONCE, claim.hostNonce.text)
-        }
+        const val SET_AGENTS = "pair.peer.set_agents"
+        const val NODE_ID = "node_id"
+
+        fun decisionParams(claim: NearbyApprovalClaim, access: JoinAccess? = null, agentIds: Set<String>? = null) =
+            buildJsonObject {
+                put(NearbyJoinAdminWire.REQUEST_ID, claim.id.value)
+                put(NearbyJoinAdminWire.HOST_NONCE, claim.hostNonce.text)
+                access?.let { put(JoinAdminWire.ACCESS, it.wire) }
+                agentIds?.takeIf { it.isNotEmpty() }?.let { put(JoinAdminWire.AGENT_IDS, JsonArray(it.sorted().map(::JsonPrimitive))) }
+            }
     }
 }

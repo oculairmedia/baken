@@ -64,7 +64,7 @@ object JoinAdminWire {
     /** {link} -> {pending_id, host_node_id, host_nonce, browser_node_id, name}. Dials the browser. */
     const val ADMIT = "pair.join.admit"
 
-    /** {pending_id, access} -> {node_id, name, capabilities}. Stores the browser's grant. */
+    /** {pending_id | requestId+host_nonce, access, agent_ids?} -> {node_id, name, capabilities, agent_ids?}. Stores the grant. */
     const val CONFIRM = "pair.join.confirm"
 
     /** {pending_id} -> {cancelled}. Tells the browser no. */
@@ -79,6 +79,9 @@ object JoinAdminWire {
     const val BROWSER_NODE_ID = "browser_node_id"
     const val NAME = "name"
     const val ACCESS = "access"
+
+    /** Optional on a nearby confirm: the agents the approver picked for the new device; echoed in the result. */
+    const val AGENT_IDS = "agent_ids"
     const val NODE_ID = "node_id"
     const val CAPABILITIES = "capabilities"
     const val CANCELLED = "cancelled"

@@ -1,0 +1,140 @@
+package ca.oculair.baken.ui.pairing.journey
+
+import ca.oculair.baken.data.model.DisplayNames
+import ca.oculair.baken.data.pairing.journey.FirstOpenFailure
+import ca.oculair.baken.data.pairing.journey.JoinAccessChoice
+
+/**
+ * The words of the first pairing journey, exactly as the owner-approved prototype has them.
+ * One word for the things you own: Devices.
+ */
+object FirstOpenStrings {
+    private const val NAME = DisplayNames.PRODUCT
+
+    // Welcome.
+    const val WELCOME_TITLE = "Welcome to $NAME"
+    const val WELCOME_BODY = "Your agents, on all your devices."
+    const val ALREADY_USE = "I already use $NAME"
+    const val ALREADY_USE_DETAIL = "on another phone or computer"
+    const val SET_UP_HERE = "Set up $NAME here"
+    const val SET_UP_HERE_DETAIL = "this is my first device"
+
+    // Listening.
+    const val LISTEN_TITLE = "Open $NAME on your other device"
+    const val LISTEN_BODY = "It will ask to add this device. Keep both nearby."
+    const val LISTENING = "Looking for your devices…"
+    const val SCAN_INSTEAD = "Scan a code instead"
+    const val PASTE_A_LINK = "Paste a link"
+
+    // Check the code.
+    const val CHECK_TITLE = "Check the code"
+    const val CHECK_BODY = "Your other device is asking to add this device. Make sure it shows:"
+    const val CHECK_HINT = "Approve on your other device."
+    const val CODES_DIFFER = "The codes are different"
+
+    // You're in.
+    const val YOURE_IN = "You're in"
+    const val YOURE_IN_BODY = "This device can use everything on your $NAME."
+    const val OPEN_AGENTS = "Open my agents"
+
+    // Fallbacks.
+    const val SCAN_TITLE = "Scan the code"
+    const val SCAN_BODY = "On your other device, open Devices → Add a device."
+    const val PASTE_TITLE = "Paste the link"
+    const val PASTE_BODY = "Copy it from Devices → Add a device on your other device."
+    const val PASTE_LINK_INSTEAD = "Paste a link instead"
+
+    // Set up here.
+    const val SET_UP_TITLE = "Set up $NAME here"
+    const val SET_UP_BODY = "This device becomes your first. You can add phones and computers later."
+    const val NAME_DEVICE = "Name this device"
+    const val CONTINUE = "Continue"
+    const val OWN_SERVER = "I run my own server (Advanced)"
+
+    // Advanced.
+    const val ADVANCED_TITLE = "Connect to a server"
+    const val ADVANCED_BODY = "For people running $NAME on their own machine."
+    const val SERVER_ADDRESS = "Server address"
+    const val SERVER_HINT = "iroh://… or ws://…"
+    const val CONNECT = "Connect"
+    const val BACK = "Back"
+
+    // The device that already has access.
+    const val CHECK_PHONE = "Check this code matches the other device:"
+    const val NOT_ME = "Not me"
+    const val APPROVE = "Approve"
+    const val DISMISSED = "Request dismissed. Nothing was added."
+    const val SEE_DEVICES = "See devices"
+    const val DONE = "Done"
+    const val APPROVE_FAILED = "That didn't go through. Nothing was added."
+    const val PICK_AGENTS_HINT = "Choose the agents it may use"
+
+    fun wantsToJoin(name: String) = "$name wants to join"
+
+    fun added(name: String) = "$name added"
+
+    fun accessLabel(choice: JoinAccessChoice): String = when (choice) {
+        JoinAccessChoice.EVERYTHING -> "Everything"
+        JoinAccessChoice.CHAT_ONLY -> "Chat only"
+        JoinAccessChoice.PICK_AGENTS -> "Pick agents"
+    }
+
+    /** Each failure, in plain words, with its one way forward: title, body, action. */
+    fun failure(failure: FirstOpenFailure): FailureCopy = when (failure) {
+        FirstOpenFailure.CODES_DIFFER -> FailureCopy("Stopped: the codes didn't match", "Nothing was joined.", "Start again")
+        FirstOpenFailure.NOTHING_NEARBY -> FailureCopy(
+            "Can't find your other device",
+            "Make sure $NAME is open on it and both are on the internet.",
+            "Try again",
+            secondary = SCAN_INSTEAD,
+        )
+        FirstOpenFailure.CODE_EXPIRED -> FailureCopy("This code expired", "Codes last 5 minutes.", "Show a new code")
+        FirstOpenFailure.CAMERA_OFF -> FailureCopy(
+            "Camera access is off",
+            "Turn it on in settings to scan, or paste the link instead.",
+            "Open settings",
+            secondary = PASTE_LINK_INSTEAD,
+        )
+        FirstOpenFailure.CANT_REACH -> FailureCopy("Can't reach your $NAME", "Check this device's connection.", "Try again")
+        FirstOpenFailure.NOT_ME -> FailureCopy(
+            "Nothing was joined",
+            "Your other device said this request wasn't from you.",
+            "Start again",
+        )
+    }
+
+    /** The approving device's own failure: it may not add others. */
+    val NOT_ALLOWED = FailureCopy("This device can't add others", "Approve it on a device with full access.", "OK")
+}
+
+/** A failure screen: what happened, what it means, and the one way forward ([secondary] when there are two doors). */
+data class FailureCopy(val title: String, val body: String, val action: String, val secondary: String? = null)
+
+/** Test tags for the first-open screens and the join card. */
+object FirstOpenTags {
+    const val SCREEN = "first_open_screen"
+    const val ALREADY_USE = "first_open_already_use"
+    const val SET_UP_HERE = "first_open_set_up_here"
+    const val LISTENING = "first_open_listening"
+    const val SCAN_INSTEAD = "first_open_scan_instead"
+    const val PASTE_INSTEAD = "first_open_paste_instead"
+    const val CODE = "first_open_code"
+    const val CODES_DIFFER = "first_open_codes_differ"
+    const val OPEN_AGENTS = "first_open_open_agents"
+    const val DEVICE_NAME = "first_open_device_name"
+    const val CONTINUE = "first_open_continue"
+    const val OWN_SERVER = "first_open_own_server"
+    const val SERVER_ADDRESS = "first_open_server_address"
+    const val CONNECT = "first_open_connect"
+    const val FAILURE = "first_open_failure"
+    const val FAILURE_ACTION = "first_open_failure_action"
+    const val FAILURE_SECONDARY = "first_open_failure_secondary"
+    const val BACK = "first_open_back"
+
+    const val JOIN_CARD = "join_request_card"
+    const val JOIN_CODE = "join_request_code"
+    const val JOIN_ACCESS = "join_request_access_"
+    const val JOIN_APPROVE = "join_request_approve"
+    const val JOIN_NOT_ME = "join_request_not_me"
+    const val JOIN_DONE = "join_request_done"
+}

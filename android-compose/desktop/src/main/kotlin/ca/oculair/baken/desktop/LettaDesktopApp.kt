@@ -7,6 +7,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import ca.oculair.baken.desktop.data.defaultDesktopLettaConfig
+import ca.oculair.baken.desktop.pairing.DesktopFirstOpenPorts
+import ca.oculair.baken.ui.pairing.journey.FirstOpenGate
 import ca.oculair.baken.data.chat.runtime.displayTitle
 import ca.oculair.baken.data.desktopshell.ConversationTabsState
 import ca.oculair.baken.data.desktopshell.ShellLayoutEvent
@@ -61,6 +64,9 @@ internal fun LettaDesktopApp(
     onHeaderChromeChange: (ShellWorkspaceHeaderState) -> Unit = {},
 ) = ca.oculair.baken.ui.window.desktop.DesktopWindowCapabilities {
     DisposableEffect(Unit) { installDesktopMemoryPressure().let { onDispose(it::close) } }
+    // Journey 1 (letta-mobile-fdkd9): a desktop that never chose a backend opens on Welcome.
+    val store = desktopConfigStore
+    FirstOpenGate(remember { DesktopFirstOpenPorts(store.hasChosen, store::save, defaultDesktopLettaConfig()) }) {
     val navigator = rememberShellWorkspaceState(ShellDestination.Home)
     val context = rememberDesktopShellContext(shell, navigator)
     val chatState = context.chatState.value
@@ -86,7 +92,7 @@ internal fun LettaDesktopApp(
             }
         }
     }
-}
+} }
 
 /**
  * The workspace header's state: the identity block, sidebar toggle and overflow, the tab strip, and
@@ -203,14 +209,8 @@ private data class DesktopDeepLinkRoutingActions(
 )
 
 @Composable
-private fun DesktopDeepLinkRouting(
-    deepLinks: MutableStateFlow<DesktopDeepLinkRequest?>,
-    actions: DesktopDeepLinkRoutingActions,
-) {
-    DesktopDeepLinkEffect(
-        deepLinks,
-        DesktopDeepLinkHandlers(actions.onDestinationSelected, {}, {}, actions.onPairLink),
-    )
+private fun DesktopDeepLinkRouting(deepLinks: MutableStateFlow<DesktopDeepLinkRequest?>, actions: DesktopDeepLinkRoutingActions) {
+    DesktopDeepLinkEffect(deepLinks, DesktopDeepLinkHandlers(actions.onDestinationSelected, {}, {}, actions.onPairLink))
 }
 
 /** Re-evaluate the owner target when the catalog or its source changes. */
