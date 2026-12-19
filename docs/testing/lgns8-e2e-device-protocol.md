@@ -14,7 +14,7 @@ is the protocol, not the evidence.
   post-train main tip; record `versionName` / git SHA for both.
 - Wrapper + appserver healthy on the Meridian host (`peer list` local dial OK).
 - `adb logcat` capture running for the whole session (`Telemetry/*` tags).
-- Wrapper log position marked (`wc -l /var/log/meridian-iroh-wrapper.log`).
+- Wrapper log position marked (`wc -l /var/log/baken-iroh-wrapper.log`).
 
 ## 1. Concurrent conversations (or40x + 8xxzv, the epic's headline)
 1. Start a long tool-turn in conversation A (Meridian).
@@ -47,9 +47,9 @@ is the protocol, not the evidence.
    `ImagePipeline` telemetry); screenshots.
 
 ## 4. Restart-replay + reconnect (21.1.1 / q0jti / wxy4s)
-1. Mid-conversation, `systemctl restart meridian-appserver`: wrapper reattaches,
+1. Mid-conversation, `systemctl restart baken-appserver`: wrapper reattaches,
    next send works without app restart.
-2. `systemctl restart meridian-iroh-wrapper`: **both apps must recover without
+2. `systemctl restart baken-iroh-wrapper`: **both apps must recover without
    manual redial.** `letta-mobile-wxy4s` landed the application-level liveness
    probe that makes this possible: the transport now issues a periodic
    `health.check` over a fresh QUIC bidi stream, and N consecutive failures report
@@ -68,7 +68,7 @@ is the protocol, not the evidence.
    during the dead window (never silently-cached data); wrapper log
    `generation.ready`, `reattached runtimes`, both clients' sends complete
    post-restart; subagent chips still present (registry file survives under
-   /var/lib/meridian once r6221 deploys).
+   /var/lib/baken once r6221 deploys).
 
 ## 5. Cross-device realtime (eaczz.8 two-client gate)
 1. Desktop and Pixel both open on conversation A.

@@ -65,7 +65,7 @@ internal class WrapperCoreOptions : OptionGroup() {
     }
 
     /** The headless core's private directory. */
-    fun directory(): File = dataDir?.let(::File) ?: File(System.getProperty("user.home"), ".letta-mobile/wrapper-core")
+    fun directory(): File = dataDir?.let(::File) ?: com.letta.mobile.data.bakenhome.BakenHome.file("wrapper-core")
 
     fun bind(scope: CoroutineScope, bindings: WrapperCoreBindings, network: HeadlessCoreNetwork?): AlwaysOnCore {
         return AlwaysOnCore(

@@ -3,8 +3,8 @@
 
 set -uo pipefail
 
-UNIT="${IROH_WRAPPER_UNIT:-meridian-iroh-wrapper.service}"
-LOG_FILE="${IROH_WRAPPER_LOG:-/var/log/meridian-iroh-wrapper.log}"
+UNIT="${IROH_WRAPPER_UNIT:-baken-iroh-wrapper.service}"
+LOG_FILE="${IROH_WRAPPER_LOG:-/var/log/baken-iroh-wrapper.log}"
 TIMEOUT_SECONDS="${IROH_WRAPPER_READY_TIMEOUT_SECONDS:-130}"
 POLL_SECONDS="${IROH_WRAPPER_READY_POLL_SECONDS:-1}"
 START_OFFSET="${IROH_WRAPPER_READY_START_OFFSET:-}"

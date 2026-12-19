@@ -7,10 +7,10 @@
 # hand-edited live drop-ins that were never written back, and repo copies with
 # improved comments that were never deployed.
 #
-#   ./install-meridian.sh --check    report drift, change nothing, exit 1 if any
-#   ./install-meridian.sh            install, reload systemd, verify
+#   ./install-baken.sh --check    report drift, change nothing, exit 1 if any
+#   ./install-baken.sh            install, reload systemd, verify
 #
-# Secrets are never touched. /etc/meridian/*.env is seeded from the .example
+# Secrets are never touched. /etc/baken/*.env is seeded from the .example
 # templates only when absent; an existing env file is compared by KEY NAME only
 # and never printed, so a missing or extra variable is reported without leaking
 # a value.
@@ -21,26 +21,33 @@ CHECK_ONLY=0
 [[ "${1:-}" == "--check" ]] && CHECK_ONLY=1
 
 UNIT_DIR=/etc/systemd/system
-LIB_DIR=/usr/local/lib/meridian
-ENV_DIR=/etc/meridian
+LIB_DIR=/usr/local/lib/baken
+ENV_DIR=/etc/baken
 drift=0
+
+# A host still running the meridian-* units has not been renamed yet: installing baken-* units beside them
+# would start a second App Server and wrapper. cutover-to-baken.sh renames the host first (letta-mobile-j7trt).
+if [[ -f "$UNIT_DIR/meridian-appserver.service" && ! -f "$UNIT_DIR/baken-appserver.service" ]]; then
+  echo "this host still runs meridian-appserver.service: run scripts/deploy/cutover-to-baken.sh (dry run first) before $0"
+  exit 1
+fi
 
 # unit file -> destination
 UNITS=(
-  meridian-iroh-wrapper.service
-  meridian-stall-watchdog.service
-  meridian-build-adopter.service
-  meridian-build-adopter.timer
-  meridian-cron-sensing.service
-  meridian-cron-sensing.timer
-  meridian-builds.slice
+  baken-iroh-wrapper.service
+  baken-stall-watchdog.service
+  baken-build-adopter.service
+  baken-build-adopter.timer
+  baken-cron-sensing.service
+  baken-cron-sensing.timer
+  baken-builds.slice
 )
 # drop-in template -> "<unit>.d/<name>.conf"
 declare -A DROPINS=(
-  [meridian-appserver.memory-protection.conf]="meridian-appserver.service.d/memory-protection.conf"
-  [meridian-appserver.subagent-archive.conf]="meridian-appserver.service.d/subagent-archive.conf"
-  [meridian-appserver.process-identity.conf]="meridian-appserver.service.d/process-identity.conf"
-  [meridian-iroh-wrapper.memory-protection.conf]="meridian-iroh-wrapper.service.d/memory-protection.conf"
+  [baken-appserver.memory-protection.conf]="baken-appserver.service.d/memory-protection.conf"
+  [baken-appserver.subagent-archive.conf]="baken-appserver.service.d/subagent-archive.conf"
+  [baken-appserver.process-identity.conf]="baken-appserver.service.d/process-identity.conf"
+  [baken-iroh-wrapper.memory-protection.conf]="baken-iroh-wrapper.service.d/memory-protection.conf"
 )
 # meridian-token-hook.cjs requires its two neighbours, so the shim is installed here too.
 SCRIPTS=(appserver-probe.cjs stall-watchdog.sh adopt-builds.sh cron-sensing-check.sh meridian-permission-hook.cjs
@@ -51,7 +58,7 @@ SCRIPTS=(appserver-probe.cjs stall-watchdog.sh adopt-builds.sh cron-sensing-chec
 # reads from $HOME/.letta/skills). Both are inert until the wrapper runs with
 # LETTA_AGENT_TOOLS_MODE=cli; the shim then reaches /run/meridian/tools.sock.
 SHIM_DST=/usr/local/bin/meridian
-appserver_user="$(systemctl show -p User --value meridian-appserver.service 2>/dev/null || true)"
+appserver_user="$(systemctl show -p User --value baken-appserver.service 2>/dev/null || true)"
 appserver_home="$(getent passwd "${appserver_user:-root}" | cut -d: -f6)"
 SKILLS_ROOT="${MERIDIAN_SKILLS_ROOT:-${appserver_home:-/root}/.letta/skills}"
 
@@ -160,12 +167,12 @@ fi
 systemctl daemon-reload
 echo
 echo "== verify"
-for s in meridian-appserver meridian-iroh-wrapper meridian-stall-watchdog; do
+for s in baken-appserver baken-iroh-wrapper baken-stall-watchdog; do
   say "$s" "$(systemctl is-active "$s" 2>/dev/null || true)"
 done
 # The boot line is the only proof the runtime patches actually applied; a lower
 # applied count means an anchor drifted and that patch is silently inert.
-grep -a "lcp-patches applied" /var/log/meridian-appserver.log 2>/dev/null | tail -1 || true
+grep -a "lcp-patches applied" /var/log/baken-appserver.log 2>/dev/null | tail -1 || true
 timeout 30 node "$LIB_DIR/appserver-probe.cjs" 2>&1 | tail -1 || true
 # The shim's shebang is `#!/usr/bin/env node`: node must be on the App Server's PATH.
 say "node for the meridian shim" "$(command -v node || echo "NOT ON PATH — the shim cannot start")"

@@ -216,7 +216,7 @@ class WrapperRecordsProductionWiringTest {
     @Test
     fun unconfiguredRouterConstructionLeavesSharedHostStateUntouched() {
         val previousHome = requireNotNull(System.getProperty("user.home"))
-        val file = temporaryDirectory.resolve(".letta/canvas-relay/run-records.json")
+        val file = temporaryDirectory.resolve(".baken/canvas-relay/run-records.json")
         Files.createDirectories(file.parent)
         Files.writeString(file, "{shared-state-canary")
         System.setProperty("user.home", temporaryDirectory.toString())

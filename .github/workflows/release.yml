@@ -13,7 +13,7 @@ name: Release
 #   - the Windows desktop EXE + MSI installers,
 #   - the Linux x86-64 desktop AppImage (shared Compose app, bundled JBR/Node/JNI), and
 #   - the Linux Iroh wrapper CLI distribution (the Kotlin app-server gateway
-#     that meridian-iroh-wrapper.service runs), so server binaries ship with
+#     that baken-iroh-wrapper.service runs), so server binaries ship with
 #     every release instead of being hand-built on the host.
 # Creates a GitHub Release with auto-generated notes from PRs merged since the
 # previous tag, and attaches APKs, Windows installers, Linux desktop and wrapper assets.

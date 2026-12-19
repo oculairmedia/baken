@@ -16,12 +16,12 @@
 
 set -uo pipefail
 
-PROBE=/usr/local/lib/meridian/appserver-probe.cjs
+PROBE=/usr/local/lib/baken/appserver-probe.cjs
 JCMD=/usr/lib/jvm/java-21-openjdk-amd64/bin/jcmd
-LATENCY_LOG=/var/log/meridian-probe-latency.log
-STALL_DIR=/var/log/meridian-stalls
-WRAPPER_LOG=/var/log/meridian-iroh-wrapper.log
-GC_LOG=/var/log/meridian-iroh-wrapper-gc.log
+LATENCY_LOG=/var/log/baken-probe-latency.log
+STALL_DIR=/var/log/baken-stalls
+WRAPPER_LOG=/var/log/baken-iroh-wrapper.log
+GC_LOG=/var/log/baken-iroh-wrapper-gc.log
 
 INTERVAL_S="${INTERVAL_S:-20}"
 SLOW_MS="${SLOW_MS:-2000}"        # a healthy probe is ~7ms; 2s means something is wrong
@@ -32,8 +32,8 @@ KEEP_CAPTURES="${KEEP_CAPTURES:-20}"
 mkdir -p "$STALL_DIR"
 last_capture=0
 
-wrapper_pid() { systemctl show meridian-iroh-wrapper.service -p MainPID --value 2>/dev/null; }
-appserver_pid() { systemctl show meridian-appserver.service -p MainPID --value 2>/dev/null; }
+wrapper_pid() { systemctl show baken-iroh-wrapper.service -p MainPID --value 2>/dev/null; }
+appserver_pid() { systemctl show baken-appserver.service -p MainPID --value 2>/dev/null; }
 
 capture() {
   local reason="$1" now dir wpid apid
@@ -76,14 +76,14 @@ capture() {
   tail -n 200 "$GC_LOG"       > "$dir/31-gc-log-tail.txt"      2>&1
   tail -n 100 "$LATENCY_LOG"  > "$dir/32-latency-tail.txt"     2>&1
 
-  logger -t meridian-stall-watchdog "captured stall evidence: $dir ($reason)"
+  logger -t baken-stall-watchdog "captured stall evidence: $dir ($reason)"
 
   # / sits at ~90% use; never let captures accumulate without bound.
   ls -1dt "$STALL_DIR"/*/ 2>/dev/null | tail -n +$((KEEP_CAPTURES + 1)) \
     | xargs -r rm -rf --
 }
 
-logger -t meridian-stall-watchdog "started (interval=${INTERVAL_S}s slow=${SLOW_MS}ms)"
+logger -t baken-stall-watchdog "started (interval=${INTERVAL_S}s slow=${SLOW_MS}ms)"
 
 while true; do
   out=$(PROBE_DEADLINE_MS="$DEADLINE_MS" timeout $(( (DEADLINE_MS / 1000) + 5 )) \

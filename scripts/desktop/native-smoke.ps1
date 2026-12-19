@@ -81,6 +81,6 @@ try {
 } finally {
     if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
     if ($null -ne $savedClipboard) { Set-Clipboard -Value $savedClipboard }
-    Get-ChildItem -Path (Join-Path $home_ '.letta-mobile') -Recurse -File -Include '*.log', '*crash*' -ErrorAction SilentlyContinue |
+    Get-ChildItem -Path (Join-Path $home_ '.baken') -Recurse -File -Include '*.log', '*crash*' -ErrorAction SilentlyContinue |
         Copy-Item -Destination $Evidence -Force
 }

@@ -114,4 +114,4 @@ fun createDesktopCanonicalTimelineRuntime(
     DesktopCanonicalTimelineRuntime(createDesktopCanonicalTimelineCoordinator(ledgerDirectory, transport), backendId, feedTransport)
 
 fun defaultDesktopTimelineLedgerDirectory(): Path =
-    Path.of(System.getProperty("user.home"), ".letta-mobile", "timeline-ledger")
+    com.letta.mobile.data.bakenhome.BakenHome.path("timeline-ledger")

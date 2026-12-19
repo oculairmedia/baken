@@ -87,9 +87,9 @@ class BackendOwnershipPreflightTest {
         writeOwner(dir, BackendOwnerInfo(200, 5_000, dir.toString(), "old", "t")) // pid 200 dead
         val live = FakeLiveness(mutableMapOf(100L to 7_000L)) // self is alive
         val pf = BackendOwnershipPreflight(live, selfPid = 100)
-        pf.acquire(dir.toString(), unit = "meridian-appserver.service").use { owned ->
+        pf.acquire(dir.toString(), unit = "baken-appserver.service").use { owned ->
             assertEquals(100L, owned.info.pid)
-            assertEquals("meridian-appserver.service", owned.info.unit)
+            assertEquals("baken-appserver.service", owned.info.unit)
             // Sidecar now names us.
             val onDisk = BackendOwnerInfo.fromJson(
                 Files.readString(dir.resolve(BackendOwnershipPreflight.OWNER_FILENAME)),

@@ -11,11 +11,11 @@
 #   prints on its REPO loader line (the host loader line must show the same number); the script
 #   refuses to start without it. That refusal happens before the log file is opened, so under
 #   systemd-run it is in `journalctl -u letta-code-cutover`, not in /var/log/letta-code-cutover-<new>.log.
-#   e.g. env EXPECTED_PATCHES=40 ... letta-code-host-cutover.sh 0.34.39 0.34.70 /opt/meridian/node/v<ver>/bin
+#   e.g. env EXPECTED_PATCHES=40 ... letta-code-host-cutover.sh 0.34.39 0.34.70 /opt/baken/node/v<ver>/bin
 #
 # Changes, all rolled back together on failure:
 #   1. /root/.bun/bin/letta symlink (ExecStart runs it)       -> /root/letta-code-<new>/.../letta.js
-#   2. LETTA_CLI_PATH_REAL in /etc/meridian/appserver.env     -> same letta.js (the lcp patch target)
+#   2. LETTA_CLI_PATH_REAL in /etc/baken/appserver.env     -> same letta.js (the lcp patch target)
 #   3. optional: a service-only PATH line putting <node-bin-dir> first. /usr/local/bin/node is
 #      shared with other services (steel-mcp) and is never swapped.
 # Success requires: the staged package reports <new-version>; DISABLE_AUTOUPDATER=1 is in the env
@@ -37,10 +37,10 @@ case "${EXPECTED_PATCHES:-}" in
 esac
 OLD=${1:?old letta-code version} NEW=${2:?new letta-code version} NODE_DIR=${3:-}
 LOG=${LOG:-/var/log/letta-code-cutover-$NEW.log}; exec >>"$LOG" 2>&1
-ENV=${ENV_FILE:-/etc/meridian/appserver.env}
+ENV=${ENV_FILE:-/etc/baken/appserver.env}
 LINK=${LETTA_LINK:-/root/.bun/bin/letta}
-APP_LOG=${APP_LOG:-/var/log/meridian-appserver.log}
-UNIT=${APP_UNIT:-meridian-appserver}
+APP_LOG=${APP_LOG:-/var/log/baken-appserver.log}
+UNIT=${APP_UNIT:-baken-appserver}
 LOCK=${CUTOVER_LOCK:-/run/letta-code-cutover.lock}
 INSTALL_ROOT=${INSTALL_ROOT:-/root}
 OLD_JS=$INSTALL_ROOT/letta-code-$OLD/node_modules/@letta-ai/letta-code/letta.js

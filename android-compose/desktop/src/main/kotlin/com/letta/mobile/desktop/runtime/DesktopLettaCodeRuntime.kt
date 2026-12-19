@@ -100,11 +100,11 @@ internal fun desktopLocalAppServerLaunch(
 internal object DesktopLocalRuntimeHost {
     private const val MAX_LOG_BYTES = 5L * 1024L * 1024L
     private const val RESTART_HANDOFF_MS = 15_000L
-    private val runtimeLog = RotatingLogFile(File(System.getProperty("user.home"), ".letta-mobile/logs/local-runtime.log"), MAX_LOG_BYTES)
+    private val runtimeLog = RotatingLogFile(com.letta.mobile.data.bakenhome.BakenHome.file("logs/local-runtime.log"), MAX_LOG_BYTES)
 
     /** Spawned children, so the next launch can reap a child this process left behind (G04). */
     private val spawnRegistry = DesktopListenerSpawnRegistry(
-        file = File(System.getProperty("user.home"), ".letta-mobile/runtime/listener-spawn-registry.json"),
+        file = com.letta.mobile.data.bakenhome.BakenHome.file("runtime/listener-spawn-registry.json"),
         processTable = JvmDesktopProcessTable,
         self = JvmDesktopProcessTable::self,
         logLine = runtimeLog::append,
@@ -165,7 +165,7 @@ internal object DesktopLocalRuntimeHost {
         supervisorScope.launch { gitEnvironment.watchUntilAvailable() }
     }
 
-    /** `~/.letta-mobile/local-backend` unless overridden — see [DesktopLocalBackendDirectorySettings]. */
+    /** `~/.baken/local-backend` unless overridden — see [DesktopLocalBackendDirectorySettings]. */
     fun defaultBackendDirectory(): File = DesktopLocalBackendDirectorySettings.defaultDirectory()
 
     /**
@@ -180,7 +180,7 @@ internal object DesktopLocalRuntimeHost {
         DesktopLocalBackendDirectoryPreference.override ?: defaultBackendDirectory()
 
     /** Where the shipped patch loader writes its boot summary; the desktop node reports it (node.info `runtime_patches`). */
-    val runtimePatchStatusFile = File(System.getProperty("user.home"), ".letta-mobile/runtime/lcp-patches.status")
+    val runtimePatchStatusFile = com.letta.mobile.data.bakenhome.BakenHome.file("runtime/lcp-patches.status")
 
     private fun nextLaunch(): LocalAppServerLaunch {
         val installation = DesktopLettaCodeRuntimeLocator.locate()

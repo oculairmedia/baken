@@ -119,7 +119,7 @@ private class Reference(private val run: String) {
     }
 
     private fun asset(path: String, sha: String): ByteArray {
-        val file = File(System.getenv("VOICE_REFERENCE_ROOT") ?: "/opt/meridian/voice-reference", path)
+        val file = File(System.getenv("VOICE_REFERENCE_ROOT") ?: "/opt/baken/voice-reference", path)
         assumeTrue("Voice reference replay skipped: provision $path (SHA-256 $sha) at $file", file.isFile)
         return file.readBytes().also { bytes ->
             val actual = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

@@ -2,17 +2,17 @@
 # letta-mobile-bn008.7 — Seed host a2a address book + stable per-agent Iroh identities.
 #
 # PURPOSE
-#   Populate ~/.letta/iroh/ with the static address book + identity artefacts the
+#   Populate ~/.baken/iroh/ with the static address book + identity artefacts the
 #   wrapper reads at boot to resolve agentId -> Iroh EndpointAddr, so that
 #   `meridian agent-message send --to <seeded agent_id>` (after bn008.6 lands
 #   the receiver) has a dialable target.
 #
 # ARTIFACTS (per the Meridian ruling, 2026-08-06):
-#   1. ~/.letta/iroh/                       (mode 0700)
-#   2. ~/.letta/iroh/identities/            (mode 0700)  — IrohAgentIdentity.loadOrCreate dir
-#   3. ~/.letta/iroh/identities/<agentId>   (mode 0600)  — populated by the wrapper on first dial
-#   4. ~/.letta/iroh/agent-addresses.kv     (mode 0644)  — FileIrohAgentAddressStore
-#   5. ~/.letta/iroh/.seedDone              (mode 0600)  — iroh.addressbook.seedDone marker
+#   1. ~/.baken/iroh/                       (mode 0700)
+#   2. ~/.baken/iroh/identities/            (mode 0700)  — IrohAgentIdentity.loadOrCreate dir
+#   3. ~/.baken/iroh/identities/<agentId>   (mode 0600)  — populated by the wrapper on first dial
+#   4. ~/.baken/iroh/agent-addresses.kv     (mode 0644)  — FileIrohAgentAddressStore
+#   5. ~/.baken/iroh/.seedDone              (mode 0600)  — iroh.addressbook.seedDone marker
 #
 #   We do NOT write per-agent JSON identity files from this script: that
 #   would require generating real Iroh Ed25519 secret keys, which must happen
@@ -45,7 +45,7 @@
 #
 # USAGE
 #   seed-agent-address-book.py --dry-run
-#   seed-agent-address-book.py --from-manifest /etc/meridian/agent-address-book.manifest.json
+#   seed-agent-address-book.py --from-manifest /etc/baken/agent-address-book.manifest.json
 #   seed-agent-address-book.py --from-manifest <p> --stub-sql   # no docker
 #   seed-agent-address-book.py --force                           # ignore .seedDone
 
@@ -64,7 +64,7 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 DEFAULT_IROH_HOME = Path(
-    os.environ.get("LETTA_IROH_HOME", str(Path.home() / ".letta" / "iroh"))
+    os.environ.get("LETTA_IROH_HOME", str(Path.home() / ".baken" / "iroh"))
 )
 DEFAULT_IDENTITIES_DIR = Path(
     os.environ.get("LETTA_IROH_IDENTITIES_DIR", str(DEFAULT_IROH_HOME / "identities"))
@@ -397,7 +397,7 @@ written here. This seed only ensures the dir exists with the right perms.
 
 
 def ensure_identity_dir(dir_path: Path) -> None:
-    """mkpath ~/.letta/iroh/identities/ (mode 0700) + ~/.letta/iroh/ (mode 0700).
+    """mkpath ~/.baken/iroh/identities/ (mode 0700) + ~/.baken/iroh/ (mode 0700).
     Writes a README explaining the dir's role so future operators don't think
     the empty dir is a bug."""
     dir_path.mkdir(parents=True, exist_ok=True)
@@ -414,7 +414,7 @@ def ensure_identity_dir(dir_path: Path) -> None:
 def build_argparser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description=(
-            "Seed ~/.letta/iroh/ with the static Iroh address book + identity dir. "
+            "Seed ~/.baken/iroh/ with the static Iroh address book + identity dir. "
             "Default mode runs `docker exec letta-postgres-1 psql ...`; --from-manifest "
             "adds manual entries (PM-letta-mobile has no Matrix identity row)."
         ),

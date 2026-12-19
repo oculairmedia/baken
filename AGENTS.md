@@ -713,12 +713,13 @@ commands live in `README.md`, `CONTRIBUTING.md`, and `android-compose/README.md`
 
 ### Persisting the desktop backend config (without committing the URL)
 
-- On **Save**, the desktop client writes its config to `~/.letta-mobile/desktop-settings.properties`
+- On **Save**, the desktop client writes its config to `~/.baken/desktop-settings.properties`
+  (before the rebrand, `~/.letta-mobile`; the app moves that folder into `~/.baken` once at startup)
   (outside the git repo — never commit this or paste backend URLs into tracked files / the PR).
 - The backend URL is treated as a **secret**. To auto-restore it on a fresh VM, set the
   `LETTA_DESKTOP_SERVER_URL` secret (its value is the full `iroh://…` or `https://…` URL) in the
   Secrets panel. The startup update script recreates
-  `~/.letta-mobile/desktop-settings.properties` from that env var when the file is missing, so the
+  `~/.baken/desktop-settings.properties` from that env var when the file is missing, so the
   URL stays encrypted in Cursor Secrets and out of the repo.
 
 ### Lint (detekt)

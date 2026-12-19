@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Move stale subagent agents out of the App Server's local backend store (letta-mobile-sz671).
-// Installed as /usr/local/lib/meridian/meridian-subagent-archive.cjs and run by install-meridian.sh's
-// meridian-appserver drop-in as ExecStartPre, i.e. on every App Server start, before it loads the store.
+// Installed as /usr/local/lib/baken/meridian-subagent-archive.cjs and run by install-baken.sh's
+// baken-appserver drop-in as ExecStartPre, i.e. on every App Server start, before it loads the store.
 //
 // Why: letta-code creates a full agent for every subagent and reflection run and never deletes it (its
 // completed-subagent cleanup only drops the in-memory UI entry). The live store grew to ~2,600 hidden

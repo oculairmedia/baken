@@ -50,7 +50,7 @@ expect fun defaultIrohCliRunnerOrNull(): IrohCliRunner?
  * Optional Iroh filesystem paths and message options for a CLI invocation.
  *
  * The directory overrides are independent: null uses the CLI's default
- * (`~/.letta/iroh/identities` and `~/.letta/iroh/agent-addresses.kv`).
+ * (`~/.baken/iroh/identities` and `~/.baken/iroh/agent-addresses.kv`).
  * [message] carries optional recipient addressing and task correlation.
  */
 data class IrohCliPaths(

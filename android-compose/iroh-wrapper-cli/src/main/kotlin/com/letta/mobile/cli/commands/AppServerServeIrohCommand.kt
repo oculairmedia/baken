@@ -184,7 +184,7 @@ class AppServerServeIrohCommand : CliktCommand(
         "--canvas-ops-dir",
         envvar = "LETTA_CANVAS_OPS_DIR",
         help = "Directory for the op log of the canvases this host relays between apps " +
-            "(default ~/.letta/canvas-relay/topics): each conversation's canvas binding and op log. " +
+            "(default ~/.baken/canvas-relay/topics): each conversation's canvas binding and op log. " +
             "Apps that were offline catch up from it.",
     )
 
@@ -200,13 +200,13 @@ class AppServerServeIrohCommand : CliktCommand(
         "--canvas-assets-dir",
         envvar = "LETTA_CANVAS_ASSETS_DIR",
         help = "Directory for the assets (images, files) apps put on shared canvases " +
-            "(default ~/.letta/canvas-relay/assets), kept by their hash and served to the other apps.",
+            "(default ~/.baken/canvas-relay/assets), kept by their hash and served to the other apps.",
     )
 
     private val pluginsDir by option(
         "--plugins-dir",
         envvar = "LETTA_PLUGINS_DIR",
-        help = "Directory of the host's installed plugins and their registry plugins.json (default ~/.letta/plugins).",
+        help = "Directory of the host's installed plugins and their registry plugins.json (default ~/.baken/plugins).",
     )
 
     private val pluginsMode by option(
@@ -325,14 +325,14 @@ class AppServerServeIrohCommand : CliktCommand(
         "--a2a-address-book",
         envvar = "LETTA_A2A_ADDRESS_BOOK",
         help = "letta-mobile-bn008.6: kv file holding agentId->Iroh EndpointAddr mappings " +
-            "(agent-addresses.kv format). Default: ~/.letta/iroh/agent-addresses.kv.",
+            "(agent-addresses.kv format). Default: ~/.baken/iroh/agent-addresses.kv.",
     )
 
     private val a2aIdentityDir by option(
         "--a2a-identity-dir",
         envvar = "LETTA_A2A_IDENTITY_DIR",
         help = "letta-mobile-bn008.6: directory of per-agent Ed25519 identity files. " +
-            "Default: ~/.letta/iroh/identities. Loaded lazily via IrohAgentIdentity.loadOrCreate.",
+            "Default: ~/.baken/iroh/identities. Loaded lazily via IrohAgentIdentity.loadOrCreate.",
     )
 
     private val a2aSenderAuth by option(
@@ -505,7 +505,7 @@ class AppServerServeIrohCommand : CliktCommand(
 
     private fun a2aConfig(): A2aWiringConfig {
         val irohHome = java.io.File(
-            System.getenv("LETTA_IROH_HOME") ?: "${System.getProperty("user.home")}/.letta/iroh",
+            System.getenv("LETTA_IROH_HOME") ?: com.letta.mobile.data.bakenhome.BakenHome.file("iroh").path,
         )
         return A2aWiringConfig(
             identityDir = a2aIdentityDir?.let { java.io.File(it) } ?: java.io.File(irohHome, "identities"),
@@ -803,8 +803,8 @@ class AppServerServeIrohCommand : CliktCommand(
      */
     private suspend fun startCanvasRelay(scope: CoroutineScope): com.letta.mobile.data.transport.iroh.IrohCanvasRelay {
         val home = System.getProperty("user.home") ?: "."
-        val canvasOps = canvasOpsDir?.let { java.nio.file.Path.of(it) } ?: java.nio.file.Path.of(home, ".letta", "canvas-relay", "topics")
-        val canvasAssets = canvasAssetsDir?.let { java.nio.file.Path.of(it) } ?: java.nio.file.Path.of(home, ".letta", "canvas-relay", "assets")
+        val canvasOps = canvasOpsDir?.let { java.nio.file.Path.of(it) } ?: java.nio.file.Path.of(home, com.letta.mobile.data.bakenhome.BakenHome.DIRECTORY, "canvas-relay", "topics")
+        val canvasAssets = canvasAssetsDir?.let { java.nio.file.Path.of(it) } ?: java.nio.file.Path.of(home, com.letta.mobile.data.bakenhome.BakenHome.DIRECTORY, "canvas-relay", "assets")
         val canvasStore = com.letta.mobile.data.canvas.FileCanvasRelayStore(canvasOps)
         val assetStore = com.letta.mobile.data.storage.FileAssetStore(canvasAssets.toFile())
         val canvasRelay = com.letta.mobile.data.transport.iroh.IrohCanvasRelay(scope = scope, store = canvasStore, assets = assetStore)
@@ -995,7 +995,7 @@ internal fun isRealNetworkInterface(iface: java.net.NetworkInterface): Boolean {
  *
  * The agent-message tool uses `identityDir` and `addressStore` only when
  * non-null — the underlying CLI falls back to its own defaults
- * (`~/.letta/iroh/identities`, `~/.letta/iroh/agent-addresses.kv`).
+ * (`~/.baken/iroh/identities`, `~/.baken/iroh/agent-addresses.kv`).
  */
 internal fun buildProductionExternalToolRegistryForTesting(
     binary: String,

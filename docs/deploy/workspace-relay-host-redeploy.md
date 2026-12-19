@@ -1,8 +1,8 @@
-# Redeploy meridian-iroh-wrapper for the workspace relay (letta-mobile-bzvro.37)
+# Redeploy baken-iroh-wrapper for the workspace relay (letta-mobile-bzvro.37)
 
 > Source audit, 2026-10-18: The 11-method relay is present in the audited source (`WorkspaceRelayMethod` and `WorkspaceAdminHandlers`). The branch-specific PR/commit instructions below describe the original rollout; for a new deployment choose a reviewed release SHA explicitly and verify it, rather than assuming the latest main commit is the bzvro.37 squash. This audit did not inspect the running host or restart services.
 
-Audience: the agent operating the **Linux host** that runs `meridian-iroh-wrapper.service`
+Audience: the agent operating the **Linux host** that runs `baken-iroh-wrapper.service`
 (Iroh QUIC :4501 ⇄ App Server `ws://127.0.0.1:4500`). Every command below runs **on that
 host, as root**, unless marked otherwise.
 
@@ -14,7 +14,7 @@ file_at_ref|enable|write`, `secret.list|apply`, `workspace.search_files|read_fil
 builds. **No new flags, env vars, config or allowlist files**: the methods register automatically
 whenever the wrapper has its native App Server client (it always does in production:
 `--app-server-url ws://127.0.0.1:4500`). Authorization uses the existing paired-peer capabilities
-(`/etc/meridian/paired-peers.json`): MemFS reads `memory.read`, MemFS writes `memory.write`,
+(`/etc/baken/paired-peers.json`): MemFS reads `memory.read`, MemFS writes `memory.write`,
 workspace files and secrets `admin.full` (default-role paired devices get "not allowed" for those two;
 grant `admin.full` with `pair.peer.set_capabilities` if wanted). Bearer-token peers keep full access as today.
 
@@ -61,21 +61,21 @@ Tracked here as bead `letta-mobile-k79nu`.
 The service has used three layouts over time; the steps differ. Check first:
 
 ```bash
-systemctl cat meridian-iroh-wrapper.service | grep -E 'ExecStart|WorkingDirectory'
-PREV=$(systemctl show meridian-iroh-wrapper -p MainPID --value); echo "running pid $PREV"
+systemctl cat baken-iroh-wrapper.service | grep -E 'ExecStart|WorkingDirectory'
+PREV=$(systemctl show baken-iroh-wrapper -p MainPID --value); echo "running pid $PREV"
 ```
 
 | `ExecStart` shows | Layout | Go to |
 |---|---|---|
-| `/opt/meridian/iroh-wrapper/current/bin/meridian-iroh-wrapper app-server-serve-iroh …` | packaged release (repo template `scripts/deploy/meridian-iroh-wrapper.service`) | **A** |
-| `/etc/meridian/run-iroh-cli.sh …` | captured classpath into the `main-dev-apk-build` worktree | **B** |
+| `/opt/baken/iroh-wrapper/current/bin/meridian-iroh-wrapper app-server-serve-iroh …` | packaged release (repo template `scripts/deploy/baken-iroh-wrapper.service`) | **A** |
+| `/etc/baken/run-iroh-cli.sh …` | captured classpath into the `main-dev-apk-build` worktree | **B** |
 | `gradlew … :cli:run …` | Gradle-run from the `main-dev-apk-build` worktree | **B** (build step only; restart rebuilds) |
 
 Record the commit currently deployed, for rollback:
 
 ```bash
 # A:
-readlink -f /opt/meridian/iroh-wrapper/current          # e.g. /opt/meridian/iroh-wrapper/releases/<old-sha>
+readlink -f /opt/baken/iroh-wrapper/current          # e.g. /opt/baken/iroh-wrapper/releases/<old-sha>
 # B:
 git -C /opt/stacks/letta-mobile/.letta/worktrees/main-dev-apk-build rev-parse HEAD > /root/iroh-wrapper.pre-bzvro37.sha
 cat /root/iroh-wrapper.pre-bzvro37.sha
@@ -89,11 +89,11 @@ git fetch origin && git worktree add --detach /tmp/iroh-wrapper-build <DEPLOY_SH
 cd /tmp/iroh-wrapper-build/android-compose
 cp -f local.properties.example local.properties
 JAVA_HOME=/usr/lib/jvm/jdk-26 ./gradlew --no-daemon :iroh-wrapper-cli:test :iroh-wrapper-cli:installDist
-REL=/opt/meridian/iroh-wrapper/releases/$(git rev-parse --short=12 HEAD)
+REL=/opt/baken/iroh-wrapper/releases/$(git rev-parse --short=12 HEAD)
 mkdir -p "$REL" && cp -a iroh-wrapper-cli/build/install/meridian-iroh-wrapper/. "$REL/"
 "$REL/bin/meridian-iroh-wrapper" --help >/dev/null && echo "dist ok"
-ln -sfn "$REL" /opt/meridian/iroh-wrapper/current
-systemctl restart meridian-iroh-wrapper
+ln -sfn "$REL" /opt/baken/iroh-wrapper/current
+systemctl restart baken-iroh-wrapper
 cd / && git -C /opt/stacks/letta-mobile worktree remove --force /tmp/iroh-wrapper-build
 ```
 
@@ -108,27 +108,27 @@ state crash-loops `:core:data:kspDebugKotlin`).
 
 ```bash
 W=/opt/stacks/letta-mobile/.letta/worktrees/main-dev-apk-build
-systemctl stop meridian-iroh-wrapper
+systemctl stop baken-iroh-wrapper
 git -C "$W" fetch origin && git -C "$W" checkout --detach <DEPLOY_SHA>
 cd "$W/android-compose"
 find . -path ./node_modules -prune -o -type d -name build -prune -exec rm -rf {} +
 rm -rf .gradle/configuration-cache
 # The inputs of :cli:run (android-compose/cli/build.gradle.kts, a plain JVM application since by4vm.57).
 JAVA_HOME=/usr/lib/jvm/jdk-26 ./gradlew --no-daemon :cli:classes
-systemctl start meridian-iroh-wrapper     # a gradlew-:cli:run unit rebuilds on start anyway
+systemctl start baken-iroh-wrapper     # a gradlew-:cli:run unit rebuilds on start anyway
 ```
 
-If the unit uses `/etc/meridian/run-iroh-cli.sh` (captured classpath): this change adds **no
-dependencies**, so the captured `/etc/meridian/iroh-wrapper-classpath.txt` stays valid once the
+If the unit uses `/etc/baken/run-iroh-cli.sh` (captured classpath): this change adds **no
+dependencies**, so the captured `/etc/baken/iroh-wrapper-classpath.txt` stays valid once the
 build above has re-populated the same `build/` paths. Check every entry exists before starting:
 
 ```bash
-tr ':' '\n' < /etc/meridian/iroh-wrapper-classpath.txt | while read -r p; do [ -e "$p" ] || echo "MISSING $p"; done
+tr ':' '\n' < /etc/baken/iroh-wrapper-classpath.txt | while read -r p; do [ -e "$p" ] || echo "MISSING $p"; done
 ```
 
 Any `MISSING` line: start once via `./gradlew :cli:run --args='app-server-serve-iroh …'` and
 re-capture the classpath from `/proc/<pid>/cmdline` of the running JVM, as the
-`meridian-iroh-wrapper-service` note describes. Cold boot after a clean build takes several minutes.
+`baken-iroh-wrapper-service` note describes. Cold boot after a clean build takes several minutes.
 
 ## Verify (host, then a client)
 
@@ -136,15 +136,15 @@ re-capture the classpath from `/proc/<pid>/cmdline` of the running JVM, as the
 
    ```bash
    bash /opt/stacks/letta-mobile/scripts/deploy/verify-iroh-wrapper-ready.sh   # or the copy in the deployed checkout
-   grep -E 'Node ID:|Listening on Iroh' /var/log/meridian-iroh-wrapper.log | tail -2
+   grep -E 'Node ID:|Listening on Iroh' /var/log/baken-iroh-wrapper.log | tail -2
    ```
 
-   The Node ID must be unchanged (`330415cc…`, key `/etc/meridian/iroh-secret.key`).
+   The Node ID must be unchanged (`330415cc…`, key `/etc/baken/iroh-secret.key`).
 
 2. Relay registered (host) — expected lines at startup:
 
    ```bash
-   grep -E 'handler.registered method=(memfs|secret|workspace)\.' /var/log/meridian-iroh-wrapper.log | tail -11
+   grep -E 'handler.registered method=(memfs|secret|workspace)\.' /var/log/baken-iroh-wrapper.log | tail -11
    ```
 
    Expected (one per method, 11 lines):
@@ -158,7 +158,7 @@ re-capture the classpath from `/proc/<pid>/cmdline` of the running JVM, as the
    relay this yet…" (old host). On the host:
 
    ```bash
-   grep -E 'IrohNode: workspace_relay\.(ok|failed|timeout|unsupported)|authz.denied method=(memfs|secret|workspace)' /var/log/meridian-iroh-wrapper.log | tail -5
+   grep -E 'IrohNode: workspace_relay\.(ok|failed|timeout|unsupported)|authz.denied method=(memfs|secret|workspace)' /var/log/baken-iroh-wrapper.log | tail -5
    ```
 
    Expected: `[INFO] Telemetry/IrohNode: workspace_relay.ok method=memfs.list frames=<n>`.
@@ -176,15 +176,15 @@ re-capture the classpath from `/proc/<pid>/cmdline` of the running JVM, as the
 
 ## Rollback (host)
 
-- **A:** `ln -sfn <PREVIOUS_RELEASE_DIR_FROM_STEP_0> /opt/meridian/iroh-wrapper/current && systemctl restart meridian-iroh-wrapper`
+- **A:** `ln -sfn <PREVIOUS_RELEASE_DIR_FROM_STEP_0> /opt/baken/iroh-wrapper/current && systemctl restart baken-iroh-wrapper`
 - **B:**
   ```bash
   W=/opt/stacks/letta-mobile/.letta/worktrees/main-dev-apk-build
-  systemctl stop meridian-iroh-wrapper
+  systemctl stop baken-iroh-wrapper
   git -C "$W" checkout --detach "$(cat /root/iroh-wrapper.pre-bzvro37.sha)"
   cd "$W/android-compose" && find . -type d -name build -prune -exec rm -rf {} + && rm -rf .gradle/configuration-cache
   JAVA_HOME=/usr/lib/jvm/jdk-26 ./gradlew --no-daemon :cli:classes
-  systemctl start meridian-iroh-wrapper
+  systemctl start baken-iroh-wrapper
   ```
 
 Then re-run Verify step 1. Rolling back only removes the 11 methods; clients fall back to the

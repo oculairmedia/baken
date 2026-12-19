@@ -9,7 +9,6 @@ import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
@@ -169,10 +168,7 @@ class DesktopCanvasDocumentStore(
          */
         private val directoryLocks = ConcurrentHashMap<Path, Mutex>()
 
-        fun defaultRootDirectory(): Path {
-            val userHome = System.getProperty("user.home") ?: "."
-            return Paths.get(userHome, ".letta", "canvas")
-        }
+        fun defaultRootDirectory(): Path = com.letta.mobile.data.bakenhome.BakenHome.path("canvas")
 
         private fun String.sha256PathComponent(): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(encodeToByteArray())

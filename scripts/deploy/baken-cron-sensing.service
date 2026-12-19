@@ -6,12 +6,12 @@
 # timer and the script it runs:
 #
 #   install -D -m 0755 scripts/deploy/cron-sensing-check.sh \
-#     /opt/meridian/bin/cron-sensing-check.sh
-#   install -m 0644 scripts/deploy/meridian-cron-sensing.service \
-#     /etc/systemd/system/meridian-cron-sensing.service
-#   install -m 0644 scripts/deploy/meridian-cron-sensing.timer \
-#     /etc/systemd/system/meridian-cron-sensing.timer
-#   systemctl daemon-reload && systemctl enable --now meridian-cron-sensing.timer
+#     /opt/baken/bin/cron-sensing-check.sh
+#   install -m 0644 scripts/deploy/baken-cron-sensing.service \
+#     /etc/systemd/system/baken-cron-sensing.service
+#   install -m 0644 scripts/deploy/baken-cron-sensing.timer \
+#     /etc/systemd/system/baken-cron-sensing.timer
+#   systemctl daemon-reload && systemctl enable --now baken-cron-sensing.timer
 #
 # WHY A TIMER AND NOT AN IN-PROCESS HEALTH CHECK: the thing being sensed is the
 # App Server's own cron scheduler, whose surfaces report "ok" through a total
@@ -20,13 +20,13 @@
 [Unit]
 Description=Meridian cron/scheduler sensing check (transcript-based, read-only)
 Documentation=file:///opt/stacks/letta-mobile/docs/architecture/lettashim-retirement-deployment-runbook.md
-After=meridian-appserver.service
+After=baken-appserver.service
 # Deliberately NOT Requires=: the check must still run — and fail loudly — when
 # the App Server is down. That is the outage it exists to detect.
 
 [Service]
 Type=oneshot
-ExecStart=/opt/meridian/bin/cron-sensing-check.sh
+ExecStart=/opt/baken/bin/cron-sensing-check.sh
 
 # Read-only sensor. It must never be able to repair, rotate, or write the store.
 ProtectSystem=strict
@@ -37,5 +37,5 @@ NoNewPrivileges=true
 
 # Appended, not journal-only: journalctl is empty for the Meridian units on this
 # host (they all use append:), so keep one greppable place for cron evidence.
-StandardOutput=append:/var/log/meridian-cron-sensing.log
-StandardError=append:/var/log/meridian-cron-sensing.log
+StandardOutput=append:/var/log/baken-cron-sensing.log
+StandardError=append:/var/log/baken-cron-sensing.log

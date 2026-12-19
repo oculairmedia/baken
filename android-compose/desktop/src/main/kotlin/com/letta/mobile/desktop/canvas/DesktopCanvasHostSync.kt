@@ -26,7 +26,7 @@ import kotlinx.coroutines.SupervisorJob
  *
  * Sessions in this process (windows, panes, chat canvases) share edits and cursors directly. With
  * an Iroh host (see `DesktopIrohBindings`), [client] carries them to the host, which relays them to
- * every other app on it; queued edits survive restarts in `~/.letta/canvas/delivery.json`.
+ * every other app on it; queued edits survive restarts in `~/.baken/canvas/delivery.json`.
  */
 internal object DesktopNotebookCanvasStore {
     private val directory: Path = defaultDesktopStateDirectory().resolve("notebooks").resolve("documents")
@@ -61,7 +61,7 @@ object DesktopCanvasHostSync {
 
     /**
      * Where the desktop's canvases keep their images (and any other large things put on a board),
-     * in `~/.letta/canvas/assets`. One store for the boards and the relay: the image a board places
+     * in `~/.baken/canvas/assets`. One store for the boards and the relay: the image a board places
      * is the one sent to the host, and one fetched from the host is the one the board draws.
      */
     val assets: com.letta.mobile.data.storage.AssetStore = com.letta.mobile.data.storage.FileAssetStore(

@@ -85,12 +85,12 @@ There is an existing CLI, but it has no canvas commands.
 | Artifact | What it is | Agent-reachable today? |
 |---|---|---|
 | `android-compose/cli` (`LettaMobileCli`, `CliktCommand(name = "meridian")`) | Developer JVM CLI: `dump-timeline`, `replay`, probes, `agent-message send`, `peer …`, `app-server-serve-iroh` (the REST/admin-shim commands were removed in by4vm.111). Plain Kotlin/JVM module, run via `./gradlew :cli:run`. | The JVM application plugin now provides `installDist`/`distZip`; this still does not implement the proposed canvas/tool IPC commands. |
-| `android-compose/iroh-wrapper-cli` → `bin/meridian-iroh-wrapper` | The packaged production host (systemd `meridian-iroh-wrapper.service`): `app-server-serve-iroh`, `pair`, `agent-message send`. Kept deliberately narrow. | Only indirectly: the host shells out to it for `agent_message_send` via `--meridian-binary`. |
+| `android-compose/iroh-wrapper-cli` → `bin/meridian-iroh-wrapper` | The packaged production host (systemd `baken-iroh-wrapper.service`): `app-server-serve-iroh`, `pair`, `agent-message send`. Kept deliberately narrow. | Only indirectly: the host shells out to it for `agent_message_send` via `--meridian-binary`. |
 | `appserver-cli` → `bin/meridian-app-server` | App Server launcher/probe tooling | No |
 
 **Topology that makes the CLI viable.** On the production box,
-`meridian-appserver.service` (letta-code, `ws://127.0.0.1:4500`) and
-`meridian-iroh-wrapper.service` run side by side. The wrapper owns the canvas relay, the op log and
+`baken-appserver.service` (letta-code, `ws://127.0.0.1:4500`) and
+`baken-iroh-wrapper.service` run side by side. The wrapper owns the canvas relay, the op log and
 `HostCanvasTools`. The agent's Bash tool runs inside the App Server's process tree on the same
 host, and letta-code exports `LETTA_AGENT_ID` and `LETTA_CONVERSATION_ID` into the shell env
 (`getShellEnv`). A local IPC hop from the agent's shell to the wrapper is all that is missing.
@@ -214,7 +214,7 @@ with its stdout as the return.
   - Spike: whether the wrapper sees tool-call frames for every runtime, including runtimes the app
     started (Q2).
   - Honest baseline: on this host the agent's Bash already runs as the user that owns
-    `~/.letta/canvas-relay`, so canvas ACLs are not a hard boundary against a hostile agent today.
+    `~/.baken/canvas-relay`, so canvas ACLs are not a hard boundary against a hostile agent today.
     The CLI keeps parity. It does not create a new hole.
 - **Capability boundary.** The socket exposes only the router's commands: canvas, agents, plugins.
   No REST passthrough, no admin and no profile commands from the developer CLI.

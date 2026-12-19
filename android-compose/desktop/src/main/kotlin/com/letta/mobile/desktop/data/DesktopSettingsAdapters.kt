@@ -141,10 +141,7 @@ internal object DesktopPreferences {
 }
 
 internal fun defaultDesktopStateDirectory(): Path =
-    Path.of(
-        System.getProperty("user.home"),
-        ".letta-mobile",
-    )
+    com.letta.mobile.data.bakenhome.BakenHome.path()
 
 class DesktopLettaConfigStore(
     private val settingsStore: SecureSettingsStore,

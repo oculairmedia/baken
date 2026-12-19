@@ -1676,7 +1676,7 @@ jobs:
   # match the iroh-ffi version used by the device APK, otherwise the QUIC
   # handshake fails with error 120 ("peer doesn't support any known protocol").
   # The artifact is downloaded on PR merge to redeploy into
-  # /opt/meridian/iroh-wrapper/releases/<sha>/ via the deployment runbook.
+  # /opt/baken/iroh-wrapper/releases/<sha>/ via the deployment runbook.
   build-iroh-wrapper:
     runs-on: ubuntu-latest
     if: github.event_name != 'schedule'

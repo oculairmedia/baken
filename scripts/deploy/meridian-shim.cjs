@@ -9,8 +9,8 @@
 //
 // Endpoint lookup, first hit wins:
 //   1. $MERIDIAN_SOCKET (a Unix socket path)
-//   2. /run/meridian/tools.sock (systemd RuntimeDirectory of meridian-iroh-wrapper)
-//   3. $MERIDIAN_ENDPOINT_FILE or ~/.letta/meridian/tools.endpoint: the loopback TCP fallback,
+//   2. /run/meridian/tools.sock (systemd RuntimeDirectory of baken-iroh-wrapper)
+//   3. $MERIDIAN_ENDPOINT_FILE or ~/.baken/meridian/tools.endpoint (~/.letta/meridian before the rebrand): the TCP fallback,
 //      {"port": N, "token": "..."} written 0600 by the wrapper
 //
 // Caller identity: $LETTA_TOOL_TOKEN, the token the host issued for this one shell call (see
@@ -122,11 +122,18 @@ function exists(file) {
   }
 }
 
+/** `~/.baken/meridian/tools.endpoint`, or the pre-rebrand `~/.letta/meridian/` one while only that exists. */
+function defaultEndpointFile() {
+  const current = path.join(os.homedir(), '.baken', 'meridian', 'tools.endpoint');
+  const legacy = path.join(os.homedir(), '.letta', 'meridian', 'tools.endpoint');
+  return !exists(current) && exists(legacy) ? legacy : current;
+}
+
 /** Where to connect: {path} for a Unix socket, {host, port, token} for TCP, or {missing}. */
 function resolveEndpoint() {
   if (process.env.MERIDIAN_SOCKET) return { path: process.env.MERIDIAN_SOCKET };
   if (exists(DEFAULT_SOCKET)) return { path: DEFAULT_SOCKET };
-  const file = process.env.MERIDIAN_ENDPOINT_FILE || path.join(os.homedir(), '.letta', 'meridian', 'tools.endpoint');
+  const file = process.env.MERIDIAN_ENDPOINT_FILE || defaultEndpointFile();
   let descriptor;
   try {
     descriptor = JSON.parse(fs.readFileSync(file, 'utf8'));

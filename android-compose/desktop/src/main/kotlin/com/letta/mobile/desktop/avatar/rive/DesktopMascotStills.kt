@@ -13,7 +13,6 @@ import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import javax.imageio.ImageIO
 import java.nio.file.Path
-import java.nio.file.Paths
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
@@ -45,9 +44,9 @@ internal fun pngOfPremultipliedRgba(rgba: ByteArray, width: Int, height: Int): B
     return ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
 }
 
-/** Stills kept beside the canvases: `~/.letta/mascot-stills/<key>.png`, written atomically. */
+/** Stills kept beside the canvases: `~/.baken/mascot-stills/<key>.png`, written atomically. */
 internal class DesktopMascotStillStore(
-    private val directory: Path = Paths.get(System.getProperty("user.home") ?: ".", ".letta", "mascot-stills"),
+    private val directory: Path = com.letta.mobile.data.bakenhome.BakenHome.path("mascot-stills"),
 ) : MascotStillStore {
     override suspend fun read(key: String): ByteArray? = withContext(Dispatchers.IO) {
         val file = directory.resolve("$key.png")

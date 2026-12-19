@@ -19,8 +19,8 @@ import kotlinx.coroutines.CoroutineScope
 internal data class PluginHostFlags(val mode: String = ON, val dir: String? = null) {
     val off: Boolean get() = mode.equals(OFF, ignoreCase = true)
 
-    /** `--plugins-dir`, else `~/.letta/plugins`. */
-    fun root(home: String = System.getProperty("user.home") ?: "."): Path = dir?.let(Path::of) ?: Path.of(home, ".letta", "plugins")
+    /** `--plugins-dir`, else `~/.baken/plugins`. */
+    fun root(home: String = System.getProperty("user.home") ?: "."): Path = dir?.let(Path::of) ?: Path.of(home, com.letta.mobile.data.bakenhome.BakenHome.DIRECTORY, "plugins")
 
     companion object {
         const val ON = "on"

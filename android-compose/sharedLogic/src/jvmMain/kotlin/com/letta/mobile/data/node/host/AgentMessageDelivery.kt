@@ -20,11 +20,11 @@ import java.io.File
  * cannot drift.
  */
 object AgentMessageDelivery {
-    /** `~/.letta/iroh/identities`, where each agent's Iroh identity key lives. */
-    fun defaultIdentityDir(): File = File(System.getProperty("user.home"), ".letta/iroh/identities")
+    /** `~/.baken/iroh/identities`, where each agent's Iroh identity key lives. */
+    fun defaultIdentityDir(): File = com.letta.mobile.data.bakenhome.BakenHome.file("iroh/identities")
 
-    /** `~/.letta/iroh/agent-addresses.kv`, the host address book. */
-    fun defaultAddressStore(): File = File(System.getProperty("user.home"), ".letta/iroh/agent-addresses.kv")
+    /** `~/.baken/iroh/agent-addresses.kv`, the host address book. */
+    fun defaultAddressStore(): File = com.letta.mobile.data.bakenhome.BakenHome.file("iroh/agent-addresses.kv")
 
     /**
      * Resolves [message]'s recipient in the address book [addressStore], then dials it from an Iroh

@@ -33,10 +33,10 @@ class SwarmCliEnvironment(
     val defaultProfileDirectory: () -> Path = { defaultSwarmProfileDirectory(System.getenv(), System.getProperty("user.home")) },
 )
 
-/** `%APPDATA%\Meridian\cli` on Windows, `~/.letta/meridian-cli` elsewhere: the user profile, never the repo. */
+/** `%APPDATA%\Meridian\cli` on Windows, `~/.baken/meridian-cli` elsewhere: the user profile, never the repo. */
 fun defaultSwarmProfileDirectory(environment: Map<String, String>, userHome: String): Path =
     environment["APPDATA"]?.takeIf { it.isNotBlank() }?.let { Path.of(it, "Meridian", "cli") }
-        ?: Path.of(userHome, ".letta", "meridian-cli")
+        ?: Path.of(userHome, com.letta.mobile.data.bakenhome.BakenHome.DIRECTORY, "meridian-cli")
 
 enum class OutputFormat { Text, Json }
 
@@ -51,7 +51,7 @@ abstract class SwarmCommand(
     private val profileDirectory by option(
         "--profile-dir",
         envvar = "MERIDIAN_CLI_HOME",
-        help = "Where this device's key, pairing and outbox live (default: %APPDATA%\\Meridian\\cli or ~/.letta/meridian-cli).",
+        help = "Where this device's key, pairing and outbox live (default: %APPDATA%\\Meridian\\cli or ~/.baken/meridian-cli).",
     )
 
     protected val output by option("--output", help = "text (default) or json.")

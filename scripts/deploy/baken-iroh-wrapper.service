@@ -5,27 +5,27 @@
 # THIS FILE IS A TEMPLATE, NOT THE LIVE UNIT. Installing it is a separate,
 # signed-off deploy step:
 #
-#   install -m 0644 scripts/deploy/meridian-iroh-wrapper.service \
-#     /etc/systemd/system/meridian-iroh-wrapper.service
-#   systemctl daemon-reload && systemctl restart meridian-iroh-wrapper
+#   install -m 0644 scripts/deploy/baken-iroh-wrapper.service \
+#     /etc/systemd/system/baken-iroh-wrapper.service
+#   systemctl daemon-reload && systemctl restart baken-iroh-wrapper
 #
-# It replaces the captured-classpath launcher (/etc/meridian/run-iroh-cli.sh +
-# /etc/meridian/iroh-wrapper-classpath.txt, 280 entries pointing into gitignored
+# It replaces the captured-classpath launcher (/etc/baken/run-iroh-cli.sh +
+# /etc/baken/iroh-wrapper-classpath.txt, 280 entries pointing into gitignored
 # build/intermediates/ directories of a git worktree). Nothing under this unit
 # references a worktree, a Gradle cache, or Gradle itself.
 
 [Unit]
 Description=Meridian Iroh QUIC wrapper (bridges Iroh <-> App Server WS 127.0.0.1:4500)
-After=meridian-appserver.service network-online.target
-Requires=meridian-appserver.service
+After=baken-appserver.service network-online.target
+Requires=baken-appserver.service
 Wants=network-online.target
 
 [Service]
 Type=simple
-# Wrapper-only environment. Deliberately NOT /etc/meridian/appserver.env: the
+# Wrapper-only environment. Deliberately NOT /etc/baken/appserver.env: the
 # wrapper must not inherit provider credentials or LETTA_LOCAL_BACKEND_* — those
 # belong to the App Server. See the runbook's "Wrapper Environment" section.
-EnvironmentFile=/etc/meridian/iroh-wrapper.env
+EnvironmentFile=/etc/baken/iroh-wrapper.env
 # The dist targets JVM 21 (class-file 65) and iroh requires it; the host default
 # java is 17, so without this pin the first launch dies with
 # UnsupportedClassVersionError.
@@ -33,7 +33,7 @@ Environment=JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 
 # The release tree is self-contained; the launcher script sets its own classpath
 # from the sibling lib/ directory. WorkingDirectory is only a safe neutral cwd.
-WorkingDirectory=/opt/meridian/iroh-wrapper/current
+WorkingDirectory=/opt/baken/iroh-wrapper/current
 
 # Wait for the App Server WS to accept connections before dialing it.
 ExecStartPre=/bin/bash -c 'for i in $(seq 1 60); do (echo > /dev/tcp/127.0.0.1/4500) 2>/dev/null && exit 0; sleep 1; done; echo "app-server 4500 not up"; exit 1'
@@ -41,15 +41,15 @@ ExecStartPre=/bin/bash -c 'for i in $(seq 1 60); do (echo > /dev/tcp/127.0.0.1/4
 # `app-server-serve-iroh` is a SUBCOMMAND of the packaged CLI, kept at the same
 # name the captured-classpath launcher used, so the option vector below is
 # byte-identical to the one the pre-zsgad unit passed.
-ExecStart=/opt/meridian/iroh-wrapper/current/bin/meridian-iroh-wrapper \
+ExecStart=/opt/baken/iroh-wrapper/current/bin/meridian-iroh-wrapper \
   app-server-serve-iroh \
   --app-server-url ws://127.0.0.1:4500 \
-  --app-server-pid-file /run/meridian-appserver/main.pid \
-  --runtime-patch-status-file /run/meridian-appserver/lcp-patches.status \
+  --app-server-pid-file /run/baken-appserver/main.pid \
+  --runtime-patch-status-file /run/baken-appserver/lcp-patches.status \
   --iroh-port 4501 \
-  --iroh-secret-key-file /etc/meridian/iroh-secret.key \
-  --pairing-store-file /etc/meridian/paired-peers.json \
-  --subagent-registry-file /var/lib/meridian/subagent-registry.json \
+  --iroh-secret-key-file /etc/baken/iroh-secret.key \
+  --pairing-store-file /etc/baken/paired-peers.json \
+  --subagent-registry-file /var/lib/baken/subagent-registry.json \
   --local-backend-dir /root/.letta/lc-local-backend \
   --skills-dir /root/.letta/skills \
   --shutdown-drain-seconds 300
@@ -64,13 +64,13 @@ TimeoutStopSec=360s
 
 # Durable state outside the immutable release tree (subagent registry — chips
 # must survive wrapper restarts, letta-mobile-lgns8.22.8). systemd creates and
-# owns /var/lib/meridian via StateDirectory.
-StateDirectory=meridian
+# owns /var/lib/baken via StateDirectory.
+StateDirectory=baken
 
 # letta-mobile-jna0o.4/.5: /run/meridian holds the local meridian/tools/1 socket
 # (tools.sock, 0660) the agent's `meridian` shim connects to. It must be /run,
 # not /tmp: PrivateTmp=true below gives this unit its own /tmp. The socket is
-# only created with LETTA_AGENT_TOOLS_MODE=cli in /etc/meridian/iroh-wrapper.env.
+# only created with LETTA_AGENT_TOOLS_MODE=cli in /etc/baken/iroh-wrapper.env.
 # If the App Server ever runs as a user other than this unit's, give both a
 # shared group (Group= here, SupplementaryGroups= there) and use mode 0750.
 RuntimeDirectory=meridian
@@ -85,8 +85,8 @@ PrivateTmp=true
 # KillMode=control-group (the default) reaps the whole cgroup, which covers any
 # App Server child the wrapper might own. Do not weaken it.
 
-StandardOutput=append:/var/log/meridian-iroh-wrapper.log
-StandardError=append:/var/log/meridian-iroh-wrapper.log
+StandardOutput=append:/var/log/baken-iroh-wrapper.log
+StandardError=append:/var/log/baken-iroh-wrapper.log
 
 [Install]
 WantedBy=multi-user.target

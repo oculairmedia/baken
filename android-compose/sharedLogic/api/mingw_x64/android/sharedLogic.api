@@ -4848,6 +4848,17 @@ public abstract class com/letta/mobile/data/backend/UnservedStandIn : com/letta/
 	protected final fun unserved (Ljava/lang/String;)Ljava/lang/Void;
 }
 
+public final class com/letta/mobile/data/bakenhome/BakenHome {
+	public static final field DIRECTORY Ljava/lang/String;
+	public static final field INSTANCE Lcom/letta/mobile/data/bakenhome/BakenHome;
+	public final fun file (Ljava/lang/String;Ljava/lang/String;)Ljava/io/File;
+	public static synthetic fun file$default (Lcom/letta/mobile/data/bakenhome/BakenHome;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Ljava/io/File;
+	public final fun path ([Ljava/lang/String;)Ljava/nio/file/Path;
+	public final fun root (Ljava/lang/String;)Ljava/io/File;
+	public static synthetic fun root$default (Lcom/letta/mobile/data/bakenhome/BakenHome;Ljava/lang/String;ILjava/lang/Object;)Ljava/io/File;
+	public final fun userHome ()Ljava/lang/String;
+}
+
 public abstract interface class com/letta/mobile/data/beads/BeadsBackend {
 	public fun addComment-DCWkLcw (Ljava/lang/String;Lcom/letta/mobile/data/beads/wire/core/AddCommentRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun addDependencies (Lcom/letta/mobile/data/beads/wire/payloads/AddDependenciesRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

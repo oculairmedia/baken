@@ -13,7 +13,7 @@ import java.util.zip.ZipInputStream
 
 /**
  * Pinned MinGit (letta-mobile-k5nbq.8, G07). SHA-256 from the Git for Windows 2.51.0 announcement.
- * Extracted under `~/.letta-mobile/portable-git/<version>/`; `cmd` is prepended to the runtime PATH.
+ * Extracted under `~/.baken/portable-git/<version>/`; `cmd` is prepended to the runtime PATH.
  */
 internal data class PortableGitRelease(
     val version: String,
@@ -30,7 +30,7 @@ internal data class PortableGitRelease(
 }
 
 internal fun portableGitRoot(home: File = File(System.getProperty("user.home"))): File =
-    File(home, ".letta-mobile/portable-git")
+    File(home, "${com.letta.mobile.data.bakenhome.BakenHome.DIRECTORY}/portable-git")
 
 internal fun portableGitCmdDirectory(
     home: File = File(System.getProperty("user.home")),

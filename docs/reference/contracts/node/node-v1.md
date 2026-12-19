@@ -49,7 +49,7 @@ two nodes never loop while a store is failing.
   node id. Switching modes never migrates or republishes a loopback membership.
 - N-3b The headless Linux wrapper enables the loopback core with `--core-node` or
   `BAKEN_CORE_NODE=1` and requires `--own-app-server`. Its private `iroh-core.key` and per-id store live in
-  `--core-node-dir` (default `~/.letta-mobile/wrapper-core`). The wrapper keeps its shell pairing key
+  `--core-node-dir` (default `~/.baken/wrapper-core`). The wrapper keeps its shell pairing key
   separate. The opted-in wrapper waits for the core before serving turns and refuses startup if
   the packaged library or backend lock is unavailable. External WebSocket hosts keep their own
   backend ownership. See [embedded node peering P-4](../embedded-node-peering/embedded-node-peering-v1.md)

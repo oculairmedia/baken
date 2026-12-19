@@ -46,7 +46,7 @@ printed ticket, runs the probe against it, and propagates the probe exit code.
 ### Live wrapper (real deployed server)
 
 Point `--backend` at the live wrapper's Iroh URL (node id + `host:port` from
-`/var/log/meridian-iroh-wrapper.log`, e.g. `192.168.50.90:4501`). The redial
+`/var/log/baken-iroh-wrapper.log`, e.g. `192.168.50.90:4501`). The redial
 round exercises the client's re-subscribe behavior against the wrapper's viewer
 registration/fanout support. A failure such as `observer_never_received_terminal`
 requires checking both client resubscription and host registration; it does not

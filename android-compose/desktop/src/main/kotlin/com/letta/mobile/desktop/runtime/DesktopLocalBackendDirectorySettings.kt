@@ -32,11 +32,11 @@ internal object DesktopLocalBackendDirectoryPreference {
 internal object DesktopLocalBackendDirectorySettings {
     private const val KEY = "letta.desktop.localBackendDirectory"
 
-    /** The persisted path, or null when unset (the default applies). */
+    /** The persisted path, or null when unset (the default applies); a path saved inside `~/.letta-mobile` reads as its `~/.baken` home. */
     fun readStoredPath(store: SecureSettingsStore): String? =
-        store.getString(KEY)?.trim()?.takeIf { it.isNotBlank() }
+        store.getString(KEY)?.trim()?.takeIf { it.isNotBlank() }?.let { com.letta.mobile.data.bakenhome.BakenHomeMigration.relocate(it) }
 
-    fun defaultDirectory() = File(System.getProperty("user.home"), ".letta-mobile/local-backend")
+    fun defaultDirectory() = com.letta.mobile.data.bakenhome.BakenHome.file("local-backend")
     fun readEffectiveDirectory(store: SecureSettingsStore): File =
         readStoredPath(store)?.let(::File) ?: defaultDirectory()
 
@@ -67,7 +67,7 @@ internal object DesktopLocalBackendDirectorySettings {
         return result
     }
 
-    /** Clears the override, reverting to the default `~/.letta-mobile/local-backend`. */
+    /** Clears the override, reverting to the default `~/.baken/local-backend`. */
     fun resetToDefault(store: SecureSettingsStore): LocalBackendDirectoryValidation.Result {
         if (!DesktopNodeLaunch.adopt(defaultDirectory())) return LocalBackendDirectoryValidation.Result.Invalid(BUSY_MESSAGE)
         store.remove(KEY)

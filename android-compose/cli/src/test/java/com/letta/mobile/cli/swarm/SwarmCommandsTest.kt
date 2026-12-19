@@ -165,7 +165,7 @@ class SwarmCommandsTest {
     @Test
     fun profileLivesUnderTheUserProfile() {
         assertEquals(Path.of("C:\\Users\\me\\AppData\\Roaming", "Meridian", "cli"), defaultSwarmProfileDirectory(mapOf("APPDATA" to "C:\\Users\\me\\AppData\\Roaming"), "C:\\Users\\me"))
-        assertEquals(Path.of("/home/me", ".letta", "meridian-cli"), defaultSwarmProfileDirectory(emptyMap(), "/home/me"))
+        assertEquals(Path.of("/home/me", ".baken", "meridian-cli"), defaultSwarmProfileDirectory(emptyMap(), "/home/me"))
     }
 
     private fun environment(

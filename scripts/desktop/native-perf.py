@@ -212,7 +212,7 @@ def measure_core_identity_launch(launch: PerfLaunch, mode: str) -> dict[str, flo
     load_ms = core_identity_load_ms(launch, mode)
     if mode == "identity" and not core_identity_stores(launch.home):
         raise RuntimeError("flag-on launch did not persist its diagnostic node and genesis")
-    if mode == "off" and (launch.home / ".letta-mobile" / "core-node").exists():
+    if mode == "off" and (launch.home / ".baken" / "core-node").exists():
         raise RuntimeError("default launch created a Rust core store")
     print(f"Core identity {mode} launch passed ({launch.evidence.name})")
     sample = {"first_frame_ms": result["ttff_ms"], "settled_rss_mib": result["memory"]["start"]["ws_mb"]}
@@ -222,7 +222,7 @@ def measure_core_identity_launch(launch: PerfLaunch, mode: str) -> dict[str, flo
 
 
 def core_identity_stores(home: pathlib.Path) -> dict[str, bytes]:
-    root = home / ".letta-mobile" / "core-node"
+    root = home / ".baken" / "core-node"
     if not root.is_dir():
         return {}
     return {
@@ -242,7 +242,7 @@ def check_core_identity_restarts(launch: PerfLaunch) -> None:
         raise RuntimeError("same-key restart changed the diagnostic store or genesis")
 
     # This is the effect of the desktop vault reset, in the harness's disposable profile.
-    (launch.home / ".letta-mobile" / "iroh-client-identity.enc").unlink()
+    (launch.home / ".baken" / "iroh-client-identity.enc").unlink()
     measure_core_identity_launch(replace(launch, evidence=launch.evidence / "core-after-reset"), "identity")
     check_fresh_core_constellation(initial, core_identity_stores(launch.home))
 

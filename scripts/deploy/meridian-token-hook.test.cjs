@@ -71,7 +71,7 @@ test('asks the endpoint for the call id and accepts only a well-formed token', a
 
 test('registers under PreToolUse beside the PermissionRequest hook', () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mtok-settings-')), 'settings.json');
-  const ours = { hookPath: '/usr/local/lib/meridian/meridian-token-hook.cjs', event: 'PreToolUse', marker: 'meridian-token-hook' };
+  const ours = { hookPath: '/usr/local/lib/baken/meridian-token-hook.cjs', event: 'PreToolUse', marker: 'meridian-token-hook' };
   install(file, false);
 
   assert.equal(install(file, true, ours), 'DRIFTED');

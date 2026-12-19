@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // letta-code PermissionRequest hook: approve allow-listed `meridian` CLI calls without asking
-// (letta-mobile-jna0o.7). Installed as /usr/local/lib/meridian/meridian-permission-hook.cjs and
-// registered in the App Server user's ~/.letta/settings.json by install-meridian.sh.
+// (letta-mobile-jna0o.7). Installed as /usr/local/lib/baken/meridian-permission-hook.cjs and
+// registered in the App Server user's ~/.letta/settings.json by install-baken.sh.
 //
 // Why a hook and not a `permissions.allow` rule: letta-code's `Bash(meridian:*)` rule is a raw
 // string prefix of the whole command line, so it would also allow `meridian canvas list; rm -rf ~`.
@@ -39,7 +39,7 @@ const HEREDOC = /^<<(-?)[ \t]*(?:'([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-
 const EXIT_ALLOW = 0;
 const EXIT_NO_OPINION = 3;
 const HOOK_MARKER = 'meridian-permission-hook';
-const INSTALLED_PATH = '/usr/local/lib/meridian/meridian-permission-hook.cjs';
+const INSTALLED_PATH = '/usr/local/lib/baken/meridian-permission-hook.cjs';
 
 /** The shell words of `text`, or null when it holds anything but plain and safely quoted words. */
 function words(text) {

@@ -57,7 +57,7 @@ files.
 
 Everything in this runbook that is *code* has landed, and the packaged-dist
 cutover has been performed. **Production runs `dist 93908d8ec`** from
-`/opt/meridian/iroh-wrapper/releases/` behind the `current` symlink, with a
+`/opt/baken/iroh-wrapper/releases/` behind the `current` symlink, with a
 wrapper-only environment file and the NodeId and pairing store verified
 unchanged. Deploy, incident, rollback option and verified redeploy are all on
 record on bead `letta-mobile-lgns8.10`.
@@ -108,7 +108,7 @@ consolidation onto the plugin path is a separate, unforced migration and is
 
 > **Historical as of 2026-07-31.** The captured-classpath launcher described
 > below has been retired: `letta-mobile-r6221` cut the live service over to the
-> packaged dist, and `/etc/meridian/iroh-wrapper.env` now carries a wrapper-only
+> packaged dist, and `/etc/baken/iroh-wrapper.env` now carries a wrapper-only
 > environment with no provider keys. Kept for the reasoning, and because the
 > rollback snapshot at `/root/meridian-rollback-pretrain` still contains the old
 > unit, launcher and classpath file. One template bug was found by that deploy
@@ -117,14 +117,14 @@ consolidation onto the plugin path is a separate, unforced migration and is
 
 The pre-2026-07-31 production wrapper was not packaged as a release artifact. It ran
 `com.letta.mobile.cli.Main` from the Android `:cli` unit-test runtime classpath
-captured in `/etc/meridian/iroh-wrapper-classpath.txt`.
+captured in `/etc/baken/iroh-wrapper-classpath.txt`.
 
 That was transitional and must not become the shim-free deployment mechanism:
 
 - dependency changes require classpath recapture;
 - build outputs are loaded directly from a worktree;
 - artifact identity and rollback are weak;
-- the service shares `/etc/meridian/appserver.env`, exposing provider secrets
+- the service shares `/etc/baken/appserver.env`, exposing provider secrets
   the wrapper does not need;
 - `LETTA_LOCAL_BACKEND_DIR` is present and, since lgns8.9, is the DECLARED
   owner of the read-only admin read tier (runs/steps, agent context, memory
@@ -329,7 +329,7 @@ android-compose/iroh-wrapper-cli/
 `:cli` is an `com.android.library` module. AGP publishes no runnable JVM runtime
 classpath for it, so there was nothing for `installDist` to consume — which is
 precisely why the interim launcher captured a resolved classpath out of `/proc`
-into `/etc/meridian/iroh-wrapper-classpath.txt`.
+into `/etc/baken/iroh-wrapper-classpath.txt`.
 
 Everything the wrapper command actually needs already lives in `:sharedLogic`,
 which is KMP with a `jvm()` target (the Iroh binding is in the `jvmAndAndroid`
@@ -408,21 +408,21 @@ the module only removes the blocker.
 The wrapper's argument vector is unchanged, so migration is executable-swap only.
 
 1. Build and install the release (see "Artifact Preparation" and "Host Layout").
-2. Split `/etc/meridian/iroh-wrapper.env` out of `/etc/meridian/appserver.env`
+2. Split `/etc/baken/iroh-wrapper.env` out of `/etc/baken/appserver.env`
    using `scripts/deploy/iroh-wrapper.env.example`.
 3. Record the current state for rollback:
    ```bash
-   systemctl cat meridian-iroh-wrapper > /root/meridian-iroh-wrapper.pre-zsgad.unit
-   cp /etc/meridian/run-iroh-cli.sh /root/run-iroh-cli.sh.pre-zsgad
-   cp /etc/meridian/iroh-wrapper-classpath.txt /root/iroh-wrapper-classpath.txt.pre-zsgad
-   systemctl show -p MainPID meridian-iroh-wrapper
+   systemctl cat baken-iroh-wrapper > /root/baken-iroh-wrapper.pre-zsgad.unit
+   cp /etc/baken/run-iroh-cli.sh /root/run-iroh-cli.sh.pre-zsgad
+   cp /etc/baken/iroh-wrapper-classpath.txt /root/iroh-wrapper-classpath.txt.pre-zsgad
+   systemctl show -p MainPID baken-iroh-wrapper
    ```
 4. Install the unit template and restart:
    ```bash
-   install -m 0644 scripts/deploy/meridian-iroh-wrapper.service \
-     /etc/systemd/system/meridian-iroh-wrapper.service
+   install -m 0644 scripts/deploy/baken-iroh-wrapper.service \
+     /etc/systemd/system/baken-iroh-wrapper.service
    systemctl daemon-reload
-   systemctl restart meridian-iroh-wrapper
+   systemctl restart baken-iroh-wrapper
    ```
    **JAVA_HOME pin (found the hard way on the 2026-07-31 live deploy).** The dist
    targets JVM 21 (class-file 65) because Iroh requires it, but the host's default
@@ -431,18 +431,18 @@ The wrapper's argument vector is unchanged, so migration is executable-swap only
    `Environment=JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64` immediately after
    `EnvironmentFile=`. If you are editing an existing unit in place rather than
    reinstalling the template, add that line manually before restarting, and
-   confirm with `systemctl show -p Environment meridian-iroh-wrapper`.
+   confirm with `systemctl show -p Environment baken-iroh-wrapper`.
 5. Verify the NodeID is **unchanged** (the secret-key file is outside the release
    directory, so it must survive):
    ```bash
-   journalctl -u meridian-iroh-wrapper -n 50 --no-pager | grep -E 'Node ID|endpoint.status'
+   journalctl -u baken-iroh-wrapper -n 50 --no-pager | grep -E 'Node ID|endpoint.status'
    ss -lunp | grep 4501
    ```
    A changed NodeID means the key file was not picked up — roll back before any
    device re-pairs against the new identity.
 6. Only after the service is confirmed healthy, retire the interim launcher:
    ```bash
-   rm /etc/meridian/run-iroh-cli.sh /etc/meridian/iroh-wrapper-classpath.txt
+   rm /etc/baken/run-iroh-cli.sh /etc/baken/iroh-wrapper-classpath.txt
    ```
    Until this step, `.letta/worktrees/meridian-deploy` in the repo checkout is
    still load-bearing for the live service and must not be deleted.
@@ -450,17 +450,17 @@ The wrapper's argument vector is unchanged, so migration is executable-swap only
 #### Rollback
 
 ```bash
-install -m 0644 /root/meridian-iroh-wrapper.pre-zsgad.unit \
-  /etc/systemd/system/meridian-iroh-wrapper.service
-systemctl daemon-reload && systemctl restart meridian-iroh-wrapper
+install -m 0644 /root/baken-iroh-wrapper.pre-zsgad.unit \
+  /etc/systemd/system/baken-iroh-wrapper.service
+systemctl daemon-reload && systemctl restart baken-iroh-wrapper
 ```
 
 Once a second release exists, prefer rolling the symlink instead:
 
 ```bash
-ln -sfn /opt/meridian/iroh-wrapper/releases/<PREVIOUS_SHA>/<dist-root> \
-  /opt/meridian/iroh-wrapper/current
-systemctl restart meridian-iroh-wrapper
+ln -sfn /opt/baken/iroh-wrapper/releases/<PREVIOUS_SHA>/<dist-root> \
+  /opt/baken/iroh-wrapper/current
+systemctl restart baken-iroh-wrapper
 ```
 
 Keys, pairing state, and env files live outside the release directory, so either
@@ -573,11 +573,11 @@ artifact whose classpath points into a Gradle cache or source worktree.
 Use immutable release directories and an atomic current symlink:
 
 ```text
-/opt/meridian/iroh-wrapper/releases/<DEPLOY_SHA>/
-/opt/meridian/iroh-wrapper/current -> releases/<DEPLOY_SHA>
-/etc/meridian/iroh-wrapper.env
-/etc/meridian/iroh-secret.key
-/etc/meridian/paired-peers.json
+/opt/baken/iroh-wrapper/releases/<DEPLOY_SHA>/
+/opt/baken/iroh-wrapper/current -> releases/<DEPLOY_SHA>
+/etc/baken/iroh-wrapper.env
+/etc/baken/iroh-secret.key
+/etc/baken/paired-peers.json
 ```
 
 The release directory is code only. Keys, pairing state, and environment files
@@ -586,29 +586,29 @@ remain outside it and survive rollback.
 Recommended installation:
 
 ```bash
-install -d -m 0755 "/opt/meridian/iroh-wrapper/releases/$DEPLOY_SHA"
-unzip -q <artifact.zip> -d "/opt/meridian/iroh-wrapper/releases/$DEPLOY_SHA"
+install -d -m 0755 "/opt/baken/iroh-wrapper/releases/$DEPLOY_SHA"
+unzip -q <artifact.zip> -d "/opt/baken/iroh-wrapper/releases/$DEPLOY_SHA"
 # Gradle distributions contain one top-level application directory. Verify it
 # and point current at that directory, not at the parent extraction directory.
-DIST_ROOT="$(find "/opt/meridian/iroh-wrapper/releases/$DEPLOY_SHA" \
+DIST_ROOT="$(find "/opt/baken/iroh-wrapper/releases/$DEPLOY_SHA" \
   -mindepth 1 -maxdepth 1 -type d -print -quit)"
 test -x "$DIST_ROOT/bin/meridian-iroh-wrapper"
 ln -sfn "$DIST_ROOT" \
-  /opt/meridian/iroh-wrapper/current
+  /opt/baken/iroh-wrapper/current
 ```
 
 Before switching the symlink, record the previous target for rollback.
 
 ## Wrapper Environment
 
-Split the wrapper from `/etc/meridian/appserver.env`. The wrapper environment
+Split the wrapper from `/etc/baken/appserver.env`. The wrapper environment
 must contain only values it needs:
 
 ```text
 LETTA_APP_SERVER_URL=ws://127.0.0.1:4500
 LETTA_IROH_PORT=4501
-LETTA_IROH_SECRET_KEY_FILE=/etc/meridian/iroh-secret.key
-LETTA_IROH_PAIRING_STORE=/etc/meridian/paired-peers.json
+LETTA_IROH_SECRET_KEY_FILE=/etc/baken/iroh-secret.key
+LETTA_IROH_PAIRING_STORE=/etc/baken/paired-peers.json
 LETTA_IROH_AUTH_TOKEN=<managed secret>
 LETTA_IROH_VIBESYNC_BASE_URL=http://127.0.0.1:3099
 ```
@@ -618,12 +618,12 @@ ownership matrix.
 
 ### App Server process identity (`52vxf`)
 
-The repository wrapper unit passes `--app-server-pid-file /run/meridian-appserver/main.pid`
+The repository wrapper unit passes `--app-server-pid-file /run/baken-appserver/main.pid`
 (or use `LETTA_APP_SERVER_PID_FILE`). The matching App Server drop-in
-`scripts/deploy/meridian-appserver.process-identity.conf`, installed by `install-meridian.sh`,
+`scripts/deploy/baken-appserver.process-identity.conf`, installed by `install-baken.sh`,
 writes systemd's MainPID in ExecStartPost. Install the wrapper unit and App Server
 unit/drop-in TOGETHER with the new wrapper release under normal deployment approval:
-the wrapper unit Requires=meridian-appserver.service, and its new flag is not accepted
+the wrapper unit Requires=baken-appserver.service, and its new flag is not accepted
 by the old wrapper binary. Never install only the new wrapper unit against an old
 release. A new binary with a missing PID file starts with unknown identity (the
 fallback), rather than refusing startup; it cannot provide confirmed restart retirement.
@@ -658,24 +658,24 @@ Before the first approved rollout, preserve the old wrapper unit and release tar
 (the guard deliberately refuses to overwrite a prior rollback capture):
 
 ```bash
-sudo test ! -e /etc/meridian/rollback-52vxf &&
-sudo test ! -e /etc/systemd/system/meridian-appserver.service.d/process-identity.conf &&
-sudo install -d -m 0700 /etc/meridian/rollback-52vxf &&
-sudo cp -a /etc/systemd/system/meridian-iroh-wrapper.service /etc/meridian/rollback-52vxf/wrapper.service &&
-sudo sh -c 'readlink -f /opt/meridian/iroh-wrapper/current > /etc/meridian/rollback-52vxf/release'
+sudo test ! -e /etc/baken/rollback-52vxf &&
+sudo test ! -e /etc/systemd/system/baken-appserver.service.d/process-identity.conf &&
+sudo install -d -m 0700 /etc/baken/rollback-52vxf &&
+sudo cp -a /etc/systemd/system/baken-iroh-wrapper.service /etc/baken/rollback-52vxf/wrapper.service &&
+sudo sh -c 'readlink -f /opt/baken/iroh-wrapper/current > /etc/baken/rollback-52vxf/release'
 ```
 
 Exact rollback for that first rollout, in an approved maintenance window (this
 restarts the App Server and kills its workers; do not execute during implementation):
 
 ```bash
-sudo systemctl stop meridian-iroh-wrapper.service
-sudo cp -a /etc/meridian/rollback-52vxf/wrapper.service /etc/systemd/system/meridian-iroh-wrapper.service
-sudo sh -c 'ln -sfn "$(cat /etc/meridian/rollback-52vxf/release)" /opt/meridian/iroh-wrapper/current'
-sudo rm /etc/systemd/system/meridian-appserver.service.d/process-identity.conf
+sudo systemctl stop baken-iroh-wrapper.service
+sudo cp -a /etc/baken/rollback-52vxf/wrapper.service /etc/systemd/system/baken-iroh-wrapper.service
+sudo sh -c 'ln -sfn "$(cat /etc/baken/rollback-52vxf/release)" /opt/baken/iroh-wrapper/current'
+sudo rm /etc/systemd/system/baken-appserver.service.d/process-identity.conf
 sudo systemctl daemon-reload
-sudo systemctl restart meridian-appserver.service
-sudo systemctl start meridian-iroh-wrapper.service
+sudo systemctl restart baken-appserver.service
+sudo systemctl start baken-iroh-wrapper.service
 ```
 
 Restore BOTH the old wrapper unit and old release; the old binary cannot parse the
@@ -689,7 +689,7 @@ The handover was performed in the maintenance window and the App Server now
 owns the scheduler lease in production. Sequence, and the evidence each step
 produced:
 
-1. lettashim and its watchdog stopped; `meridian-appserver` restarted.
+1. lettashim and its watchdog stopped; `baken-appserver` restarted.
 2. It claimed the lease on its first WS connect — `/root/.letta/crons.json`
    `scheduler_owner.pid = 2796361`, identical to the unit's `MainPID`.
 3. A `* * * * *` probe schedule added over the App Server WS **fired and
@@ -758,8 +758,8 @@ upstream as `letta-mobile-mocf1` and `letta-mobile-xsxwd`.
 | File | Role |
 |---|---|
 | `scripts/deploy/cron-sensing-check.sh` | the check itself; read-only on the store |
-| `scripts/deploy/meridian-cron-sensing.service` | `Type=oneshot` unit template |
-| `scripts/deploy/meridian-cron-sensing.timer` | 15-minute cadence template |
+| `scripts/deploy/baken-cron-sensing.service` | `Type=oneshot` unit template |
+| `scripts/deploy/baken-cron-sensing.timer` | 15-minute cadence template |
 
 **What it checks.** Two independent halves, both of which must pass:
 
@@ -784,10 +784,10 @@ upstream as `letta-mobile-mocf1` and `letta-mobile-xsxwd`.
 through a total outage (see the sensing warning above). The committed
 transcript is the only surface that discriminates executed from dark.
 
-**Where it logs.** `/var/log/meridian-cron-sensing.log` (appended; the
+**Where it logs.** `/var/log/baken-cron-sensing.log` (appended; the
 Meridian units on this host all use `append:`, so `journalctl` is not the place
 to look). Unit state is still visible via `systemctl status
-meridian-cron-sensing` and `systemctl list-timers meridian-cron-sensing.timer`.
+baken-cron-sensing` and `systemctl list-timers baken-cron-sensing.timer`.
 Exit 0 = healthy, 1 = at least one FAIL line, 2 = the check could not run
 (missing `jq`, unreadable `crons.json`).
 
@@ -795,22 +795,22 @@ Exit 0 = healthy, 1 = at least one FAIL line, 2 = the check could not run
 
 ```bash
 install -D -m 0755 scripts/deploy/cron-sensing-check.sh \
-  /opt/meridian/bin/cron-sensing-check.sh
-install -m 0644 scripts/deploy/meridian-cron-sensing.service \
-  /etc/systemd/system/meridian-cron-sensing.service
-install -m 0644 scripts/deploy/meridian-cron-sensing.timer \
-  /etc/systemd/system/meridian-cron-sensing.timer
+  /opt/baken/bin/cron-sensing-check.sh
+install -m 0644 scripts/deploy/baken-cron-sensing.service \
+  /etc/systemd/system/baken-cron-sensing.service
+install -m 0644 scripts/deploy/baken-cron-sensing.timer \
+  /etc/systemd/system/baken-cron-sensing.timer
 systemctl daemon-reload
-systemctl enable --now meridian-cron-sensing.timer
-systemctl start meridian-cron-sensing.service   # one immediate run
-cat /var/log/meridian-cron-sensing.log
+systemctl enable --now baken-cron-sensing.timer
+systemctl start baken-cron-sensing.service   # one immediate run
+cat /var/log/baken-cron-sensing.log
 ```
 
 Run it by hand at any time — it takes no arguments beyond `--quiet` and writes
 nothing:
 
 ```
-$ /opt/meridian/bin/cron-sensing-check.sh
+$ /opt/baken/bin/cron-sensing-check.sh
 OK    lease holder pid 2796361 is alive
 OK    lease holder start-ticks match (4286799) — not a recycled pid
 OK    lease holder is an app-server process
@@ -831,7 +831,7 @@ conversation transcript directly. Do **not** consult the run log — it will say
 > (which carries #1085's fast path), in the mandatory order below.
 > `SHIM_CHANNELS_ENABLED=0` was written to the shim's `channels.conf` and
 > lettashim restarted **first**; only then was `LETTA_CHANNELS_HOST=1` added to
-> `/etc/meridian/iroh-wrapper.env` and the wrapper restarted.
+> `/etc/baken/iroh-wrapper.env` and the wrapper restarted.
 >
 > **Verified in the window:** the shim log shows **zero** adapter starts, so the
 > channels-host role is retired shim-side; the controller's `ChannelRestore`
@@ -957,7 +957,7 @@ Provider credentials belong to Letta App Server, not the Iroh wrapper.
 ## Systemd Unit
 
 The repository-owned template is committed at
-`scripts/deploy/meridian-iroh-wrapper.service` (and the environment template at
+`scripts/deploy/baken-iroh-wrapper.service` (and the environment template at
 `scripts/deploy/iroh-wrapper.env.example`). Install those rather than
 hand-transcribing the block below.
 
@@ -968,20 +968,20 @@ final unit is equivalent to:
 ```ini
 [Unit]
 Description=Meridian Iroh QUIC wrapper
-After=meridian-appserver.service network-online.target
-Requires=meridian-appserver.service
+After=baken-appserver.service network-online.target
+Requires=baken-appserver.service
 Wants=network-online.target
 
 [Service]
 Type=simple
-EnvironmentFile=/etc/meridian/iroh-wrapper.env
+EnvironmentFile=/etc/baken/iroh-wrapper.env
 ExecStartPre=/bin/bash -c 'for i in $(seq 1 60); do (echo > /dev/tcp/127.0.0.1/4500) 2>/dev/null && exit 0; sleep 1; done; exit 1'
-ExecStart=/opt/meridian/iroh-wrapper/current/bin/meridian-iroh-wrapper \
+ExecStart=/opt/baken/iroh-wrapper/current/bin/meridian-iroh-wrapper \
   app-server-serve-iroh \
   --app-server-url ws://127.0.0.1:4500 \
   --iroh-port 4501 \
-  --iroh-secret-key-file /etc/meridian/iroh-secret.key \
-  --pairing-store-file /etc/meridian/paired-peers.json \
+  --iroh-secret-key-file /etc/baken/iroh-secret.key \
+  --pairing-store-file /etc/baken/paired-peers.json \
   --vibesync-base-url http://127.0.0.1:3099 \
   --shutdown-drain-seconds 300
 Restart=always
@@ -1008,7 +1008,7 @@ close proceeds. `TimeoutStopSec` must cover the drain bound plus the final
 close (300s + 60s = 360s); without an explicit value systemd SIGKILLs at its
 90s default, mid-drain. Each drain logs `shutdown.drain.start` and
 `shutdown.drain.done` (`waited_turns`, `cut_turns`, `elapsed_ms`) to
-`/var/log/meridian-iroh-wrapper.log`.
+`/var/log/baken-iroh-wrapper.log`.
 
 Do not add an App Server restart to `ExecStartPre`, `ExecStartPost`, or the
 deployment script. Do not include an admin/shim base URL.
@@ -1016,7 +1016,7 @@ deployment script. Do not include an admin/shim base URL.
 After changing a unit:
 
 ```bash
-systemd-analyze verify /etc/systemd/system/meridian-iroh-wrapper.service
+systemd-analyze verify /etc/systemd/system/baken-iroh-wrapper.service
 systemctl daemon-reload
 ```
 
@@ -1027,9 +1027,9 @@ Deploy to a staging host or isolated production-equivalent instance first.
 ### 1. Record baseline
 
 ```bash
-systemctl show meridian-iroh-wrapper.service \
+systemctl show baken-iroh-wrapper.service \
   -p MainPID -p ActiveEnterTimestamp -p NRestarts
-systemctl show meridian-appserver.service \
+systemctl show baken-appserver.service \
   -p MainPID -p ActiveEnterTimestamp -p NRestarts
 ss -ltnp
 ss -ulnp
@@ -1044,9 +1044,9 @@ minimal wrapper environment, and verify file permissions:
 
 ```bash
 stat -c '%a %U:%G %n' \
-  /etc/meridian/iroh-wrapper.env \
-  /etc/meridian/iroh-secret.key \
-  /etc/meridian/paired-peers.json
+  /etc/baken/iroh-wrapper.env \
+  /etc/baken/iroh-secret.key \
+  /etc/baken/paired-peers.json
 ```
 
 Secret-bearing files should be readable only by the service account.
@@ -1073,10 +1073,10 @@ staging tests.
 ### 4. Restart only the wrapper
 
 ```bash
-WRAPPER_LOG_OFFSET="$(stat -c %s /var/log/meridian-iroh-wrapper.log)"
-systemctl restart meridian-iroh-wrapper.service
-systemctl is-active meridian-iroh-wrapper.service
-systemctl show meridian-iroh-wrapper.service \
+WRAPPER_LOG_OFFSET="$(stat -c %s /var/log/baken-iroh-wrapper.log)"
+systemctl restart baken-iroh-wrapper.service
+systemctl is-active baken-iroh-wrapper.service
+systemctl show baken-iroh-wrapper.service \
   -p MainPID -p ActiveEnterTimestamp -p NRestarts
 IROH_WRAPPER_READY_START_OFFSET="$WRAPPER_LOG_OFFSET" \
   bash scripts/deploy/verify-iroh-wrapper-ready.sh
@@ -1093,7 +1093,7 @@ from the prior release cannot satisfy it.
 Re-read the App Server PID:
 
 ```bash
-systemctl show meridian-appserver.service \
+systemctl show baken-appserver.service \
   -p MainPID -p ActiveEnterTimestamp -p NRestarts
 ```
 
@@ -1104,7 +1104,7 @@ The App Server PID and activation timestamp must match the baseline.
 ```bash
 ss -ulnp | rg ':4501\b'
 ss -ltnp | rg ':4500\b'
-journalctl -u meridian-iroh-wrapper.service --since '-5 min' --no-pager
+journalctl -u baken-iroh-wrapper.service --since '-5 min' --no-pager
 ```
 
 Reject the deployment for:
@@ -1129,7 +1129,7 @@ scripts/iroh_probe.sh '<iroh-ticket>' \
   --scenario admin-rpc \
   --scenario no-http \
   --wrapper-scan-mode deployment \
-  --wrapper-unit meridian-iroh-wrapper
+  --wrapper-unit baken-iroh-wrapper
 ```
 
 `--wrapper-unit` (or `--wrapper-pid`) is what makes the no-http result
@@ -1238,7 +1238,7 @@ Use a canary before all users:
 4. Install the minimal wrapper environment.
 5. Switch the symlink atomically.
 6. Stop LettaShim or block port 8291.
-7. Restart only `meridian-iroh-wrapper.service`.
+7. Restart only `baken-iroh-wrapper.service`.
 8. Confirm App Server PID continuity.
 9. Run read-only probes.
 10. Run one controlled mutation and retrieve it from the same authority.
@@ -1275,9 +1275,9 @@ or service migration.
 
 1. Stop new canary activity.
 2. Record current wrapper/App Server PIDs and logs.
-3. Point `/opt/meridian/iroh-wrapper/current` to the previous immutable release.
+3. Point `/opt/baken/iroh-wrapper/current` to the previous immutable release.
 4. Restore the previous wrapper environment.
-5. Restart only `meridian-iroh-wrapper.service`.
+5. Restart only `baken-iroh-wrapper.service`.
 6. Verify the original Iroh Node ID, UDP 4501 listener, and App Server PID
    continuity.
 7. Run one read probe and one controlled turn.
@@ -1304,7 +1304,7 @@ After the shim-free release completes its soak:
 4. Delete proxy/fallback code and tests that assert old shim behavior.
 5. Keep regression tests that assert the shim cannot be reached.
 6. Remove the classpath-capture launcher and
-   `/etc/meridian/iroh-wrapper-classpath.txt`.
+   `/etc/baken/iroh-wrapper-classpath.txt`.
 7. Remove direct-backend production readers.
 8. Update operator documentation and diagrams.
 9. Close the corresponding `bd` issues only after production soak evidence is

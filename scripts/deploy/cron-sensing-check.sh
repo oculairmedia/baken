@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Cron / scheduler sensing check — letta-mobile-lgns8.24.2 / .24.3 mitigation.
 #
-# INSTALLED ON THE MERIDIAN HOST 2026-08-01 as meridian-cron-sensing.{service,
-# timer}, 15-minute cadence, logging to /var/log/meridian-cron-sensing.log.
+# INSTALLED ON THE MERIDIAN HOST 2026-08-01 as baken-cron-sensing.{service,
+# timer}, 15-minute cadence, logging to /var/log/baken-cron-sensing.log.
 # Verified live the same day: the first systemd run exited 0 against production
 # — the scheduler lease held by pid 2796361 passed all four process-identity
 # checks (non-null owner, pid alive, /proc start-ticks matching the recorded
