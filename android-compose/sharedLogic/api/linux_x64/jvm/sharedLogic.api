@@ -25283,7 +25283,8 @@ public final class ca/oculair/baken/data/controller/node/iroh/join/PendingJoins 
 	public synthetic fun <init> (Lca/oculair/baken/data/pairing/join/JoinDialer;Lca/oculair/baken/data/controller/node/iroh/IrohPairingService;Lkotlin/jvm/functions/Function0;Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Ljava/security/SecureRandom;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun admit (Ljava/lang/String;Lca/oculair/baken/data/controller/node/iroh/join/PendingJoins$Approver;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun cancel-L_x3hDc (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun confirm-gA-omMs (Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/join/JoinAccess;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun confirm--dfIrIk (Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/join/JoinAccess;Ljava/util/Set;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun confirm--dfIrIk$default (Lca/oculair/baken/data/controller/node/iroh/join/PendingJoins;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/join/JoinAccess;Ljava/util/Set;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun getWaiting ()I
 }
 
@@ -46066,6 +46067,7 @@ public final class ca/oculair/baken/data/pairing/join/JoinAccess$Companion {
 public final class ca/oculair/baken/data/pairing/join/JoinAdminWire {
 	public static final field ACCESS Ljava/lang/String;
 	public static final field ADMIT Ljava/lang/String;
+	public static final field AGENT_IDS Ljava/lang/String;
 	public static final field APPROVE_CAPABILITY Ljava/lang/String;
 	public static final field BROWSER_NODE_ID Ljava/lang/String;
 	public static final field CANCEL Ljava/lang/String;
@@ -46667,6 +46669,333 @@ public final class ca/oculair/baken/data/pairing/join/machine/PhoneApproveState$
 	public fun toString ()Ljava/lang/String;
 }
 
+public abstract interface class ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$AlreadyUseBaken : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$AlreadyUseBaken;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$Back : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Back;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$CameraOff : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$CameraOff;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$CodesDiffer : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$CodesDiffer;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$Forward : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Forward;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$Link : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public fun <init> (Lca/oculair/baken/data/pairing/PairingState;)V
+	public final fun component1 ()Lca/oculair/baken/data/pairing/PairingState;
+	public final fun copy (Lca/oculair/baken/data/pairing/PairingState;)Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Link;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Link;Lca/oculair/baken/data/pairing/PairingState;ILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Link;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getState ()Lca/oculair/baken/data/pairing/PairingState;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$Nearby : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public fun <init> (Lca/oculair/baken/data/pairing/nearby/join/NearbyRequesterState;)V
+	public final fun component1 ()Lca/oculair/baken/data/pairing/nearby/join/NearbyRequesterState;
+	public final fun copy (Lca/oculair/baken/data/pairing/nearby/join/NearbyRequesterState;)Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Nearby;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Nearby;Lca/oculair/baken/data/pairing/nearby/join/NearbyRequesterState;ILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Nearby;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getState ()Lca/oculair/baken/data/pairing/nearby/join/NearbyRequesterState;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$NothingNearby : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$NothingNearby;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$OpenAgents : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$OpenAgents;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$OwnServer : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$OwnServer;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$PasteInstead : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$PasteInstead;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$ScanInstead : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$ScanInstead;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$SetUpFailed : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$SetUpFailed;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$SetUpFinished : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$SetUpFinished;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$SetUpHere : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$SetUpHere;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenFailure : java/lang/Enum {
+	public static final field CAMERA_OFF Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;
+	public static final field CANT_REACH Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;
+	public static final field CODES_DIFFER Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;
+	public static final field CODE_EXPIRED Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;
+	public static final field NOTHING_NEARBY Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;
+	public static final field NOT_ME Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;
+	public static fun values ()[Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenJourney {
+	public fun <init> (Lca/oculair/baken/data/pairing/journey/FirstOpenPorts;Z)V
+	public synthetic fun <init> (Lca/oculair/baken/data/pairing/journey/FirstOpenPorts;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun codesDiffer (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun connect (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun followLink (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getLink ()Lca/oculair/baken/data/pairing/PairingFlow;
+	public final fun getStep ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun listen (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun send (Lca/oculair/baken/data/pairing/journey/FirstOpenEvent;)V
+	public final fun setUpHere (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenMachine {
+	public fun <init> ()V
+	public fun <init> (ZZ)V
+	public synthetic fun <init> (ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun forward (Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;)Lca/oculair/baken/data/pairing/journey/FirstOpenStep;
+	public final fun next (Lca/oculair/baken/data/pairing/journey/FirstOpenStep;Lca/oculair/baken/data/pairing/journey/FirstOpenEvent;)Lca/oculair/baken/data/pairing/journey/FirstOpenStep;
+}
+
+public abstract interface class ca/oculair/baken/data/pairing/journey/FirstOpenPorts {
+	public abstract fun connect (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getCanSetUpHere ()Z
+	public abstract fun getFirstOpen ()Z
+	public abstract fun getPairing ()Lca/oculair/baken/data/pairing/composition/PairingPorts;
+	public abstract fun setUpHere (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class ca/oculair/baken/data/pairing/journey/FirstOpenStep {
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenStep$Advanced : ca/oculair/baken/data/pairing/journey/FirstOpenStep {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenStep$Advanced;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenStep$CheckCode : ca/oculair/baken/data/pairing/journey/FirstOpenStep {
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1-wSKo8ZM ()Ljava/lang/String;
+	public final fun copy-5FF6sao (Ljava/lang/String;)Lca/oculair/baken/data/pairing/journey/FirstOpenStep$CheckCode;
+	public static synthetic fun copy-5FF6sao$default (Lca/oculair/baken/data/pairing/journey/FirstOpenStep$CheckCode;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/FirstOpenStep$CheckCode;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode-wSKo8ZM ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenStep$Done : ca/oculair/baken/data/pairing/journey/FirstOpenStep {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenStep$Done;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenStep$Failed : ca/oculair/baken/data/pairing/journey/FirstOpenStep {
+	public fun <init> (Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;Lca/oculair/baken/data/pairing/journey/FirstOpenStep;)V
+	public synthetic fun <init> (Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;Lca/oculair/baken/data/pairing/journey/FirstOpenStep;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;
+	public final fun component2 ()Lca/oculair/baken/data/pairing/journey/FirstOpenStep;
+	public final fun copy (Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;Lca/oculair/baken/data/pairing/journey/FirstOpenStep;)Lca/oculair/baken/data/pairing/journey/FirstOpenStep$Failed;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/pairing/journey/FirstOpenStep$Failed;Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;Lca/oculair/baken/data/pairing/journey/FirstOpenStep;ILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/FirstOpenStep$Failed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFailure ()Lca/oculair/baken/data/pairing/journey/FirstOpenFailure;
+	public final fun getRetry ()Lca/oculair/baken/data/pairing/journey/FirstOpenStep;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenStep$Listening : ca/oculair/baken/data/pairing/journey/FirstOpenStep {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenStep$Listening;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenStep$PasteLink : ca/oculair/baken/data/pairing/journey/FirstOpenStep {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenStep$PasteLink;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenStep$ScanCode : ca/oculair/baken/data/pairing/journey/FirstOpenStep {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenStep$ScanCode;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenStep$SetUpHere : ca/oculair/baken/data/pairing/journey/FirstOpenStep {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenStep$SetUpHere;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenStep$Welcome : ca/oculair/baken/data/pairing/journey/FirstOpenStep {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenStep$Welcome;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenStep$YoureIn : ca/oculair/baken/data/pairing/journey/FirstOpenStep {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenStep$YoureIn;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/JoinAccessChoice : java/lang/Enum {
+	public static final field CHAT_ONLY Lca/oculair/baken/data/pairing/journey/JoinAccessChoice;
+	public static final field EVERYTHING Lca/oculair/baken/data/pairing/journey/JoinAccessChoice;
+	public static final field PICK_AGENTS Lca/oculair/baken/data/pairing/journey/JoinAccessChoice;
+	public final fun getAccess ()Lca/oculair/baken/data/pairing/join/JoinAccess;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/pairing/journey/JoinAccessChoice;
+	public static fun values ()[Lca/oculair/baken/data/pairing/journey/JoinAccessChoice;
+}
+
+public abstract interface class ca/oculair/baken/data/pairing/journey/JoinRequestCard {
+}
+
+public final class ca/oculair/baken/data/pairing/journey/JoinRequestCard$Added : ca/oculair/baken/data/pairing/journey/JoinRequestCard {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Added;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Added;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Added;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/JoinRequestCard$Asking : ca/oculair/baken/data/pairing/journey/JoinRequestCard {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2-wSKo8ZM ()Ljava/lang/String;
+	public final fun copy-D3GiHJs (Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Asking;
+	public static synthetic fun copy-D3GiHJs$default (Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Asking;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Asking;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode-wSKo8ZM ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/JoinRequestCard$Dismissed : ca/oculair/baken/data/pairing/journey/JoinRequestCard {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Dismissed;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/JoinRequestCard$Failed : ca/oculair/baken/data/pairing/journey/JoinRequestCard {
+	public fun <init> (Z)V
+	public final fun component1 ()Z
+	public final fun copy (Z)Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Failed;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Failed;ZILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Failed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNotAllowed ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/JoinRequestCard$None : ca/oculair/baken/data/pairing/journey/JoinRequestCard {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/JoinRequestCard$None;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/JoinRequestCard$Working : ca/oculair/baken/data/pairing/journey/JoinRequestCard {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/JoinRequestCard$Working;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/JoinRequestWatcher {
+	public static final field Companion Lca/oculair/baken/data/pairing/journey/JoinRequestWatcher$Companion;
+	public synthetic fun <init> (Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun approve (Lca/oculair/baken/data/pairing/journey/JoinAccessChoice;Ljava/util/Set;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun approve$default (Lca/oculair/baken/data/pairing/journey/JoinRequestWatcher;Lca/oculair/baken/data/pairing/journey/JoinAccessChoice;Ljava/util/Set;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun close ()V
+	public final fun getCard ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun lookOnce (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun notMe (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun watch (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/JoinRequestWatcher$Companion {
+	public final fun getDEFAULT_INTERVAL-UwyO8pc ()J
+}
+
 public final class ca/oculair/baken/data/pairing/nearby/NativeNearbyDiscoveryKt {
 	public static final fun getNativeNearbyDiscovery ()Lca/oculair/baken/data/pairing/nearby/NearbyHostDiscoveryPort;
 }
@@ -46775,7 +47104,8 @@ public abstract interface class ca/oculair/baken/data/pairing/nearby/NearbyHostD
 
 public final class ca/oculair/baken/data/pairing/nearby/join/NearbyApproval {
 	public fun <init> (Lkotlin/jvm/functions/Function3;)V
-	public final fun approve (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun approve (Lca/oculair/baken/data/pairing/join/JoinAccess;Ljava/util/Set;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun approve$default (Lca/oculair/baken/data/pairing/nearby/join/NearbyApproval;Lca/oculair/baken/data/pairing/join/JoinAccess;Ljava/util/Set;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun claim-cFyCHE0 (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun dismiss ()V
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;

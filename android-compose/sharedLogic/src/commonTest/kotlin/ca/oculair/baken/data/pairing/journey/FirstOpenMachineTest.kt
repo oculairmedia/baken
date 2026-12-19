@@ -84,7 +84,8 @@ class FirstOpenMachineTest {
 
     @Test
     fun anExpiredRequestOrLinkShowsANewCode() {
-        assertEquals(failed(FirstOpenFailure.CODE_EXPIRED), FirstOpenStep.CheckCode(code).then(nearby(NearbyRequesterState.Failed(host, Failure.EXPIRED))))
+        val timedOut = nearby(NearbyRequesterState.Failed(host, Failure.EXPIRED))
+        assertEquals(failed(FirstOpenFailure.CODE_EXPIRED), FirstOpenStep.CheckCode(code).then(timedOut))
         for (error in listOf(PairingError.EXPIRED, PairingError.INVITE_INVALID)) {
             val expired = FirstOpenStep.ScanCode.then(FirstOpenEvent.Link(PairingState.Failed(error)))
             assertEquals(failed(FirstOpenFailure.CODE_EXPIRED), expired)

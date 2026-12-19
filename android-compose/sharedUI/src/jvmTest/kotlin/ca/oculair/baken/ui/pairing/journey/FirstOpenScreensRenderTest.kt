@@ -100,7 +100,8 @@ class FirstOpenScreensRenderTest {
         Triple("advanced", FirstOpenStep.Advanced, listOf(FirstOpenStrings.ADVANCED_TITLE, FirstOpenStrings.SERVER_ADDRESS)),
     ) + FirstOpenFailure.entries.map { failure ->
         val copy = FirstOpenStrings.failure(failure)
-        Triple("failure-${failure.name.lowercase()}", FirstOpenStep.Failed(failure), listOfNotNull(copy.title, copy.body, copy.action, copy.secondary))
+        val words = listOfNotNull(copy.title, copy.body, copy.action, copy.secondary)
+        Triple("failure-${failure.name.lowercase()}", FirstOpenStep.Failed(failure), words)
     }
 
     @Test

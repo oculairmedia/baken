@@ -63,7 +63,8 @@ class JoinRequestWatcher(rpc: AdminRpcInvoker, private val interval: Duration = 
             rpc.invoke(method, params)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (failure: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+            // Any refusal is remembered for its reason and passed on: NearbyApproval shows it as an error.
             lastFailure = JoinApproval.failureOf(failure)
             unsupported = unsupported || AdminRpcErrors.isUnknownMethod(failure.message)
             throw failure

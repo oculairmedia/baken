@@ -54,7 +54,7 @@ object JoinAdminHandlers {
                 put(JoinAdminWire.NAME, peer.name)
                 put(JoinAdminWire.CAPABILITIES, buildJsonArray { peer.capabilities.sorted().forEach { add(JsonPrimitive(it)) } })
                 // Echoed so the approver can tell its picked agents were applied (an older host leaves this out).
-                peer.agentIds?.let { ids -> put(JoinAdminWire.AGENT_IDS, buildJsonArray { ids.sorted().forEach { add(JsonPrimitive(it)) } }) }
+                peer.agentIds?.let { ids -> put(JoinAdminWire.AGENT_IDS, JsonArray(ids.sorted().map(::JsonPrimitive))) }
             }
         }
         router.registerScoped(JoinAdminWire.CANCEL) { params, context ->

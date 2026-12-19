@@ -34,16 +34,6 @@ import ca.oculair.baken.ui.pairing.AgentScopePicker
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
 
-/** What the join card can do. */
-class JoinRequestActions(
-    val onApprove: (JoinAccessChoice, Set<String>) -> Unit,
-    val onNotMe: () -> Unit,
-    /** Closes a finished card. */
-    val onDone: () -> Unit,
-    /** "See devices" after one was added; null where the host has no Devices page to open. */
-    val onSeeDevices: (() -> Unit)? = null,
-)
-
 /**
  * The card a device that already has access shows, unprompted, when another one wants to join: the same six digits
  * as the new device, the access to give it (Everything by default), Not me and Approve. Then the outcome.

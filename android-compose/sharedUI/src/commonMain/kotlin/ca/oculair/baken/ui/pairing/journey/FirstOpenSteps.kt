@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import ca.oculair.baken.data.pairing.journey.FirstOpenEvent
 import ca.oculair.baken.data.pairing.journey.FirstOpenFailure
 import ca.oculair.baken.data.pairing.journey.FirstOpenStep
+import ca.oculair.baken.data.pairing.journey.JoinAccessChoice
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.pairing.PairingScan
 import ca.oculair.baken.ui.pairing.PairingScanContent
@@ -25,6 +26,16 @@ class FirstOpenActions(
     val onConnect: (address: String) -> Unit,
     /** "Open settings" when the camera is off. */
     val onOpenSettings: () -> Unit = {},
+)
+
+/** What the join card can do. */
+class JoinRequestActions(
+    val onApprove: (JoinAccessChoice, Set<String>) -> Unit,
+    val onNotMe: () -> Unit,
+    /** Closes a finished card. */
+    val onDone: () -> Unit,
+    /** "See devices" after one was added; null where the host has no Devices page to open. */
+    val onSeeDevices: (() -> Unit)? = null,
 )
 
 /** What a first-open screen draws from besides its step. */
