@@ -149,7 +149,10 @@ class ShellReplicationIndicatorTest {
             block(store)
         }
 
-    private fun ComposeUiTest.chips() = onAllNodesWithTag(ShellReplicationTags.CHIP, useUnmergedTree = true).fetchSemanticsNodes()
+    private fun ComposeUiTest.chips() = onAllNodes(
+        hasTestTag(ShellReplicationTags.CHIP) or hasTestTag(ShellReplicationTags.HEADER_CHIP),
+        useUnmergedTree = true,
+    ).fetchSemanticsNodes()
 
     private fun ComposeUiTest.awaitChip() = waitUntil(timeoutMillis = 10_000) { chips().isNotEmpty() }
 

@@ -10274,12 +10274,16 @@ public final class ca/oculair/baken/ui/shell/palette/QuickQueryPanelKt {
 
 public final class ca/oculair/baken/ui/shell/placement/ShellAgentReplication {
 	public static final field $stable I
-	public fun <init> (Lca/oculair/baken/data/node/placement/AgentReplication;Lkotlin/jvm/functions/Function0;)V
+	public fun <init> (Lca/oculair/baken/data/node/placement/AgentReplication;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Lca/oculair/baken/data/node/placement/AgentReplication;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getConfirmedHostName ()Ljava/lang/String;
+	public final fun getOpenExecution ()Lkotlin/jvm/functions/Function0;
 	public final fun getOpenMembers ()Lkotlin/jvm/functions/Function0;
 	public final fun getReplication ()Lca/oculair/baken/data/node/placement/AgentReplication;
 }
 
 public final class ca/oculair/baken/ui/shell/placement/ShellReplicationIndicatorKt {
+	public static final fun ShellHeaderHostChip (Lca/oculair/baken/ui/shell/placement/ShellAgentReplication;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 	public static final fun ShellReplicationChip (Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 	public static final fun ShellReplicationChip (Lca/oculair/baken/ui/shell/placement/ShellAgentReplication;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 	public static final fun getLocalAgentReplicationSource ()Landroidx/compose/runtime/ProvidableCompositionLocal;
@@ -10289,6 +10293,7 @@ public final class ca/oculair/baken/ui/shell/placement/ShellReplicationIndicator
 public final class ca/oculair/baken/ui/shell/placement/ShellReplicationTags {
 	public static final field $stable I
 	public static final field CHIP Ljava/lang/String;
+	public static final field HEADER_CHIP Ljava/lang/String;
 	public static final field INSTANCE Lca/oculair/baken/ui/shell/placement/ShellReplicationTags;
 }
 

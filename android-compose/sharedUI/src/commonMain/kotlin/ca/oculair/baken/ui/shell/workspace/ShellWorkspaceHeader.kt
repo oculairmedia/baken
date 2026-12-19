@@ -42,7 +42,7 @@ import ca.oculair.baken.ui.shell.nowactive.NowActiveBarState
 import ca.oculair.baken.ui.shell.nowactive.NowActiveIdentity
 import ca.oculair.baken.ui.shell.nowactive.NowActiveRunControls
 import ca.oculair.baken.ui.shell.placement.ShellAgentReplication
-import ca.oculair.baken.ui.shell.placement.ShellReplicationChip
+import ca.oculair.baken.ui.shell.placement.ShellHeaderHostChip
 import ca.oculair.baken.ui.theme.LettaDimens
 import org.jetbrains.compose.resources.stringResource
 
@@ -141,9 +141,9 @@ fun ShellWorkspaceHeader(state: ShellWorkspaceHeaderState, modifier: Modifier = 
     )
 }
 
-/** The wide header's trailing controls: the replication chip, then the run controls while an identity shows. */
+/** The wide header's trailing controls: the confirmed-host chip, then the run controls while an identity shows. */
 private fun headerActions(state: ShellWorkspaceHeaderState): List<HeaderAction> = listOfNotNull(
-    state.replication?.let { shown -> HeaderAction.Custom { ShellReplicationChip(shown) } },
+    state.replication?.takeIf { it.confirmedHostName != null }?.let { shown -> HeaderAction.Custom { ShellHeaderHostChip(shown) } },
     state.identity?.let { identity -> HeaderAction.Custom { NowActiveRunControls(state = identity, actions = state.identityActions) } },
 )
 
