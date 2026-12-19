@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Seeded property tests for [AgentConversationFleet] against fixture-derived expectations.
@@ -38,7 +39,12 @@ class AgentConversationFleetFuzzTest {
     fun seededRegressionFreshAgentHiddenFirstConversationMatchesOracle() = runTest {
         val seed = 160150944677889L
         val scenarioIndex = 11
-        runFleetScenario(FleetFuzzScenario(seed, scenarioIndex, scenarioRandom(seed, scenarioIndex)))
+        val listed = runFleetScenario(FleetFuzzScenario(seed, scenarioIndex, scenarioRandom(seed, scenarioIndex)))
+        assertEquals(4, listed.size, "Expected 3 non-hidden rows plus 1 fresh-agent hidden first conversation")
+        assertTrue(
+            listed.any { it.hidden == true },
+            "Expected seed=$seed scenario=$scenarioIndex to surface the fresh agent's first hidden conversation",
+        )
     }
 
     companion object {
@@ -67,7 +73,7 @@ class AgentConversationFleetFuzzTest {
         }
     }
 
-    private suspend fun runFleetScenario(scenario: FleetFuzzScenario) {
+    private suspend fun runFleetScenario(scenario: FleetFuzzScenario): List<Conversation> {
         val random = scenario.random
         val ctx = scenario.ctx
         val agentCount = when {
@@ -115,6 +121,7 @@ class AgentConversationFleetFuzzTest {
             "hasMore still true after budget=$maxLoadMore fetches=${backend.totalFetches}"
         }
         FleetRunResult(listed, visibleAgents, store, backend).assertMatchesOracle(ctx)
+        return listed
     }
 
     /** Everything one fleet scenario produced, checked against the independent oracle. */
