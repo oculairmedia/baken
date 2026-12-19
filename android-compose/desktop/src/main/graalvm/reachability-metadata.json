@@ -879,14 +879,14 @@
         {
             "type": {
                 "proxy": [
-                    "com.letta.mobile.desktop.avatar.rive.RiveBridgeNative"
+                    "ca.oculair.baken.desktop.avatar.rive.RiveBridgeNative"
                 ]
             }
         },
         {
             "type": {
                 "proxy": [
-                    "com.letta.mobile.desktop.touch.Combase"
+                    "ca.oculair.baken.desktop.touch.Combase"
                 ]
             }
         },

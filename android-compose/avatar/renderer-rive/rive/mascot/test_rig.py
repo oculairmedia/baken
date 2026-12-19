@@ -28,7 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCENE = os.path.join(HERE, "scene.rml")
 CONTRACT_CHECK = os.path.abspath(os.path.join(HERE, "..", "..", "native", "rivdump", "check_contract.py"))
 CONTRACT_KT = os.path.abspath(os.path.join(
-    HERE, "..", "..", "src", "commonMain", "kotlin", "com", "letta", "mobile", "avatar", "rive",
+    HERE, "..", "..", "src", "commonMain", "kotlin", "ca", "oculair", "baken", "avatar", "rive",
     "RiveAvatarContract.kt"))
 
 # `rive push` writes an id onto every object the generator left unnamed, so a fresh generate

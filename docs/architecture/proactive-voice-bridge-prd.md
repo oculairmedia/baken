@@ -5,12 +5,12 @@
 release. Section 2 describes code at that commit; every other section is a proposal. No measurement
 in this document comes from a device: there are none yet.
 
-<!-- live-path: android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/notify/AttentionEvents.kt -->
-<!-- live-path: android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/notify/AttentionGate.kt -->
-<!-- live-path: android-compose/app/src/main/java/com/letta/mobile/channel/NotificationDeliveryCoordinator.kt -->
-<!-- live-path: android-compose/app/src/main/java/com/letta/mobile/channel/ChannelNotificationPublisher.kt -->
-<!-- live-path: android-compose/sharedLogic/src/androidMain/kotlin/com/letta/mobile/data/voice/audio/android/AndroidAudio.kt -->
-<!-- live-path: android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/voice/endpoint/EndpointVoiceMouth.kt -->
+<!-- live-path: android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/notify/AttentionEvents.kt -->
+<!-- live-path: android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/notify/AttentionGate.kt -->
+<!-- live-path: android-compose/app/src/main/java/ca/oculair/baken/channel/NotificationDeliveryCoordinator.kt -->
+<!-- live-path: android-compose/app/src/main/java/ca/oculair/baken/channel/ChannelNotificationPublisher.kt -->
+<!-- live-path: android-compose/sharedLogic/src/androidMain/kotlin/ca/oculair/baken/data/voice/audio/android/AndroidAudio.kt -->
+<!-- live-path: android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/voice/endpoint/EndpointVoiceMouth.kt -->
 
 ## 0. Summary for the PM
 
@@ -85,7 +85,7 @@ commit returned no production hits.
 | `AttentionPrefs` holds muted agent ids and an approvals on/off switch, persisted through `SecureSettingsStore` under `notifications.attention.*`. | `AttentionPrefs.kt` |
 | `ApprovalAttentionMonitor` watches `ConversationRunRegistry.runs` and raises approvals. A run's `DONE` comes from `RuntimeRunStatus.Completed` in the single `RunPhaseReducer`. | `AttentionGate.kt:84`; `presence/RunPhaseReducer.kt:159` |
 
-### 2.2 Android notification delivery (`app/src/main/java/com/letta/mobile/channel/`)
+### 2.2 Android notification delivery (`app/src/main/java/ca/oculair/baken/channel/`)
 
 | Fact | Source |
 |---|---|
@@ -221,7 +221,7 @@ The exception is route loss, which revokes the lease.
 | `SpeakerVerifier` port (`enroll`, `verify → Match / NoMatch / Uncertain(reason)`, `delete`) and `EnrollmentStore` (encrypted embeddings) | `sharedLogic/commonMain` port; Android binding over an ONNX model (4.8) | new |
 | `ConsequentialActionGate`: every approval, secret answer and confirm path asks for device authentication; voice input can't satisfy it | `sharedLogic` port; Android binding `BiometricPrompt` (`BIOMETRIC_STRONG` or device credential). No production `BiometricPrompt` use exists at `origin/main` `7c566521a3` (`git grep`). | new |
 
-Before the plan gate, run `python3 scripts/ci/package_headroom.py --package com.letta.mobile.data.notify --package com.letta.mobile.data.voice.output ...`
+Before the plan gate, run `python3 scripts/ci/package_headroom.py --package ca.oculair.baken.data.notify --package ca.oculair.baken.data.voice.output ...`
 as AGENTS.md requires. This document didn't run it, so whether those packages have room is unknown.
 
 ### 4.2 Event contract (wire → client)

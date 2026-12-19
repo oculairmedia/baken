@@ -1,7 +1,7 @@
 {
   "method": "canvas.mount.binding.replace",
   "version": 1,
-  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/mounts/CanvasMountRoutes.kt",
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/mounts/CanvasMountRoutes.kt",
   "cases": [
     {
       "name": "no-verified-identity",

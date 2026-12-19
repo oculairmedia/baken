@@ -1,8 +1,8 @@
 # Canvas mount v1: host-owned canvas defaults and bindings
 
 Status: **PROPOSED for independent security review (letta-mobile-n2stx.5, stage 2).** This stage
-adds the host routes (`:sharedLogic`, package `com.letta.mobile.data.controller.node.iroh.mounts`),
-the shared wire names (`com.letta.mobile.data.canvas.mount.wire.CanvasMountWire`), the change push,
+adds the host routes (`:sharedLogic`, package `ca.oculair.baken.data.controller.node.iroh.mounts`),
+the shared wire names (`ca.oculair.baken.data.canvas.mount.wire.CanvasMountWire`), the change push,
 the host canvas tools' read of the mount, and the shared fixtures below. It ships no client adapter,
 UI, agent tool or agent-callable mount path. The wrapper wires it only behind
 `--enable-canvas-mounts` (default off, not for use until this review passes).
@@ -17,7 +17,7 @@ conversation's own canvas. The binding and the default are host-owned records sh
 client of that host. A conversation that wants its own canvas despite an agent default binds its
 own canvas id explicitly. Records hold semantic canvas
 ids, never notebook storage ids, and live in the host's `canvas-mounts/` sidecar (see the
-`com.letta.mobile.data.canvas.mount` package).
+`ca.oculair.baken.data.canvas.mount` package).
 
 ## Capability and registration
 

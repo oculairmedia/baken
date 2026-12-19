@@ -14,5 +14,5 @@
 This fixture exercises the two answers that need no host records: the missing verified identity
 and the router's agent scope guard. Host conformance uses `AdminRpcRegistry.buildRouter` with the
 real routes. The authorization matrix, denial, storage, deadline and concurrency cases run in
-`com.letta.mobile.data.controller.node.iroh.mounts` against the same router, with fixtures under
+`ca.oculair.baken.data.controller.node.iroh.mounts` against the same router, with fixtures under
 `android-compose/sharedLogic/src/jvmTest/resources/canvas-mount/v1/`.

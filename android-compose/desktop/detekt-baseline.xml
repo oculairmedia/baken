@@ -65,10 +65,10 @@
     <ID>MaxLineLength:CanvasShapeLabelMigrationUiTest.kt$CanvasShapeLabelMigrationUiTest$waitUntil(timeoutMillis = 10_000) { session.sceneJsonOrEmpty().contains("fdafd") &amp;&amp; session.sceneJsonOrEmpty().contains("\"text\"") }</ID>
     <ID>MaxLineLength:CanvasShapeTextRenderUiTest.kt$CanvasShapeTextRenderUiTest$ {</ID>
     <ID>MaxLineLength:CanvasShapeTextRenderUiTest.kt$CanvasShapeTextRenderUiTest$setContent { MaterialTheme(colorScheme = lightColorScheme()) { Box(Modifier.size(1000.dp, 520.dp)) { CanvasWorkspace(controller = controller, initialJson = json) } } }</ID>
-    <ID>MaxLineLength:CanvasSyncWiringTest.kt$CanvasProductionWiringTest$"DesktopCanvasHostSync.client.attach(transport.readyHandle)" in wiring.getValue("desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopIrohBindings.kt")</ID>
-    <ID>MaxLineLength:CanvasSyncWiringTest.kt$CanvasProductionWiringTest$"canvasClient?.attach(transport.readyHandle, scope)" in wiring.getValue("core/android-data/src/main/java/com/letta/mobile/data/session/SessionChannelTransportFactory.kt")</ID>
-    <ID>MaxLineLength:CanvasSyncWiringTest.kt$CanvasProductionWiringTest$"handle?.openConnection" in wiring.getValue("sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/IrohCanvasRelayClient.kt")</ID>
-    <ID>MaxLineLength:CanvasSyncWiringTest.kt$CanvasProductionWiringTest$assertTrue("): com.letta.mobile.data.canvas.CanvasSyncTransport = relay" in appModule, "Android provides the relay client as its canvas transport")</ID>
+    <ID>MaxLineLength:CanvasSyncWiringTest.kt$CanvasProductionWiringTest$"DesktopCanvasHostSync.client.attach(transport.readyHandle)" in wiring.getValue("desktop/src/main/kotlin/ca/oculair/baken/desktop/DesktopIrohBindings.kt")</ID>
+    <ID>MaxLineLength:CanvasSyncWiringTest.kt$CanvasProductionWiringTest$"canvasClient?.attach(transport.readyHandle, scope)" in wiring.getValue("core/android-data/src/main/java/ca/oculair/baken/data/session/SessionChannelTransportFactory.kt")</ID>
+    <ID>MaxLineLength:CanvasSyncWiringTest.kt$CanvasProductionWiringTest$"handle?.openConnection" in wiring.getValue("sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohCanvasRelayClient.kt")</ID>
+    <ID>MaxLineLength:CanvasSyncWiringTest.kt$CanvasProductionWiringTest$assertTrue("): ca.oculair.baken.data.canvas.CanvasSyncTransport = relay" in appModule, "Android provides the relay client as its canvas transport")</ID>
     <ID>MaxLineLength:CanvasSyncWiringTest.kt$CanvasProductionWiringTest$if (path.endsWith("CanvasRelayClient.kt") &amp;&amp; pattern == "InMemoryCanvasPresenceTransport(") continue</ID>
     <ID>MaxLineLength:CanvasTouchAndShapeTextUiTest.kt$CanvasTouchAndShapeTextUiTest$assertTrue(controller.state.value.viewport.scale &gt; 1.5f, "spreading two fingers should zoom in, scale is ${controller.state.value.viewport.scale}")</ID>
     <ID>MaxLineLength:CanvasWorkspaceUiTest.kt$CanvasWorkspaceUiTest$keyDown(androidx.compose.ui.input.key.Key.CtrlLeft); pressKey(androidx.compose.ui.input.key.Key.D); keyUp(androidx.compose.ui.input.key.Key.CtrlLeft)</ID>
@@ -80,7 +80,7 @@
     <ID>MaxLineLength:DesktopAppServerChatGateway.kt$DesktopAppServerChatGateway$private</ID>
     <ID>MaxLineLength:DesktopAppServerChatGatewayTest.kt$DesktopAppServerChatGatewayTest$DeltaSpec(messageType = "assistant_message", messageId = "letta-msg-a1", logicalMessageId = "lm-a1", runId = "run-1", content = "Hello")</ID>
     <ID>MaxLineLength:DesktopAppServerChatGatewayTest.kt$DesktopAppServerChatGatewayTest$DeltaSpec(messageType = "reasoning_message", messageId = "letta-msg-r1", logicalMessageId = "lm-r1", runId = "run-1", content = "thinking")</ID>
-    <ID>MaxLineLength:DesktopAppServerConnectionProbeTest.kt$DesktopAppServerConnectionProbeTest$assertEquals("The server rejected the access token", connectionFailureHeadline(com.letta.mobile.data.chat.runtime.ChatScreenStatus.BackendOffline(auth.message), auth.message))</ID>
+    <ID>MaxLineLength:DesktopAppServerConnectionProbeTest.kt$DesktopAppServerConnectionProbeTest$assertEquals("The server rejected the access token", connectionFailureHeadline(ca.oculair.baken.data.chat.runtime.ChatScreenStatus.BackendOffline(auth.message), auth.message))</ID>
     <ID>MaxLineLength:DesktopAppState.kt$description = "Conversation list, detail pane, shared run-block rows, tool cards, A2UI payload cards, and local composer queue are available in the Windows shell."</ID>
     <ID>MaxLineLength:DesktopAppState.kt$description = "Desktop can construct a shared session graph with JVM settings, health adapters, and remote read repositories for agents, tools, schedules, and context."</ID>
     <ID>MaxLineLength:DesktopAppState.kt$description = "Skills, memory blocks, schedules, and channel state are displayed from shared common-code models in the Windows shell."</ID>
@@ -147,8 +147,8 @@
     <ID>MaxLineLength:TabletPen.kt$TabletPen$"TABLET: finger down contact=${sample.contact} fingersDown=${touchContacts.size} at=(${sample.x},${sample.y}) scale=$scale"</ID>
     <ID>MaxLineLength:TabletPen.kt$TabletPen$"TABLET: pen stroke tool=$toolName pressure=${sample.force} at=(${sample.x},${sample.y}) cursor=($cursorX,$cursorY) canvas=$canvas"</ID>
     <ID>NestedBlockDepth:DesktopTimelineBoundedStore.kt$DesktopTimelineBoundedStore.Transaction$override suspend fun metadata(position: TimelineReadPosition, maxRows: Int): TimelineMetadataPage</ID>
-    <ID>NewLineAtEndOfFile:CanvasWorkspaceUiTest.kt$com.letta.mobile.desktop.canvas.CanvasWorkspaceUiTest.kt</ID>
-    <ID>NewLineAtEndOfFile:DesktopJewelWindow.kt$com.letta.mobile.desktop.DesktopJewelWindow.kt</ID>
+    <ID>NewLineAtEndOfFile:CanvasWorkspaceUiTest.kt$ca.oculair.baken.desktop.canvas.CanvasWorkspaceUiTest.kt</ID>
+    <ID>NewLineAtEndOfFile:DesktopJewelWindow.kt$ca.oculair.baken.desktop.DesktopJewelWindow.kt</ID>
     <ID>ReturnCount:DesktopChatApprovalCoordinator.kt$DesktopChatApprovalCoordinator$private fun validateSubmissionTarget(request: ApprovalSubmissionRequest): SubmissionTarget?</ID>
     <ID>ReturnCount:DesktopChatController.kt$DesktopChatController$private suspend fun refreshConversationRoster(): Boolean</ID>
     <ID>ReturnCount:DesktopChatController.kt$DesktopChatController$private suspend fun selectRemoteConversation(conversationId: String, generation: Long)</ID>
@@ -178,28 +178,28 @@
     <ID>TooManyFunctions:DesktopChatSendUiSink.kt$DesktopChatSendUiSink : ChatSendUiSink</ID>
     <ID>TooManyFunctions:DesktopChatSessionPort.kt$DesktopChatActions : ChatActions</ID>
     <ID>TooManyFunctions:DesktopLettaCodeRuntime.kt$DesktopLocalRuntimeHost : DesktopLocalRuntimeLifecycle</ID>
-    <ID>TooManyFunctions:DesktopNucleusEffects.kt$com.letta.mobile.desktop.DesktopNucleusEffects.kt</ID>
+    <ID>TooManyFunctions:DesktopNucleusEffects.kt$ca.oculair.baken.desktop.DesktopNucleusEffects.kt</ID>
     <ID>TooManyFunctions:DesktopPersistentTimelineAccess.kt$DesktopPersistentTimelineAccess</ID>
     <ID>TooManyFunctions:DesktopPersistentTimelineIndex.kt$DesktopPersistentTimelineIndex</ID>
     <ID>TooManyFunctions:DesktopSettingsAdapters.kt$DesktopLettaConfigStore : BackendConfigStoreSecureTokenStore</ID>
-    <ID>TooManyFunctions:DesktopSettingsSections.kt$com.letta.mobile.desktop.DesktopSettingsSections.kt</ID>
+    <ID>TooManyFunctions:DesktopSettingsSections.kt$ca.oculair.baken.desktop.DesktopSettingsSections.kt</ID>
     <ID>TooManyFunctions:DesktopTimelineBoundedStore.kt$DesktopTimelineBoundedStore$Transaction : ReaderTimelineStoreTransactionTimelineImageBodyWriter</ID>
     <ID>TooManyFunctions:DesktopTimelineImageBodies.kt$DesktopTimelineImageBodies</ID>
     <ID>TooManyFunctions:RiveDesktopBridge.kt$RiveBridgeNative : Library</ID>
-    <ID>TooManyFunctions:RiveDesktopSpike.kt$com.letta.mobile.desktop.avatar.rive.RiveDesktopSpike.kt</ID>
+    <ID>TooManyFunctions:RiveDesktopSpike.kt$ca.oculair.baken.desktop.avatar.rive.RiveDesktopSpike.kt</ID>
     <ID>TooManyFunctions:TabletPen.kt$TabletPen</ID>
     <ID>UnusedImports:CanvasOpenCrashRepro.kt$import androidx.compose.runtime.withFrameNanos</ID>
-    <ID>UnusedImports:DesktopAppServerChatGateway.kt$import com.letta.mobile.data.chat.runtime.ChatGateway</ID>
-    <ID>UnusedImports:DesktopChatControllerTest.kt$import com.letta.mobile.data.chat.runtime.ChatGatewayExtras</ID>
-    <ID>UnusedImports:DesktopChatControllerTest.kt$import com.letta.mobile.data.model.Agent</ID>
-    <ID>UnusedImports:DesktopChatControllerTest.kt$import com.letta.mobile.data.model.AgentCreateParams</ID>
-    <ID>UnusedImports:DesktopChatControllerTest.kt$import com.letta.mobile.data.model.LlmModel</ID>
-    <ID>UnusedImports:DesktopChatSessionPortTest.kt$import com.letta.mobile.ui.chat.session.ChatSurfaceIntent</ID>
-    <ID>UnusedImports:DesktopChatSessionPortTest.kt$import com.letta.mobile.ui.chat.session.ChatSurfacePresentation</ID>
+    <ID>UnusedImports:DesktopAppServerChatGateway.kt$import ca.oculair.baken.data.chat.runtime.ChatGateway</ID>
+    <ID>UnusedImports:DesktopChatControllerTest.kt$import ca.oculair.baken.data.chat.runtime.ChatGatewayExtras</ID>
+    <ID>UnusedImports:DesktopChatControllerTest.kt$import ca.oculair.baken.data.model.Agent</ID>
+    <ID>UnusedImports:DesktopChatControllerTest.kt$import ca.oculair.baken.data.model.AgentCreateParams</ID>
+    <ID>UnusedImports:DesktopChatControllerTest.kt$import ca.oculair.baken.data.model.LlmModel</ID>
+    <ID>UnusedImports:DesktopChatSessionPortTest.kt$import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent</ID>
+    <ID>UnusedImports:DesktopChatSessionPortTest.kt$import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation</ID>
     <ID>UnusedImports:DesktopChatShellHelpers.kt$import androidx.compose.runtime.DisposableEffect</ID>
     <ID>UnusedImports:DesktopChatShellHelpers.kt$import androidx.compose.runtime.LaunchedEffect</ID>
     <ID>UnusedImports:DesktopChatShellHelpers.kt$import androidx.compose.runtime.mutableStateOf</ID>
-    <ID>UnusedImports:DesktopChatShellHelpers.kt$import com.letta.mobile.data.repository.api.IAgentRepository</ID>
+    <ID>UnusedImports:DesktopChatShellHelpers.kt$import ca.oculair.baken.data.repository.api.IAgentRepository</ID>
     <ID>UnusedImports:DesktopJewelWindow.kt$import androidx.compose.runtime.DisposableEffect</ID>
     <ID>UnusedImports:DesktopSidebarChrome.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:Main.kt$import androidx.compose.foundation.layout.Box</ID>
@@ -214,9 +214,9 @@
     <ID>UseCheckOrError:DesktopTouchKeyboardGateTest.kt$DesktopTouchKeyboardGateTest.FailingStandInToolkit$throw IllegalStateException("boom")</ID>
     <ID>UseCheckOrError:DesktopTouchKeyboardGateTest.kt$DesktopTouchKeyboardGateTest.FailingStandInToolkit$throw IllegalStateException("boom: $show")</ID>
     <ID>VariableNaming:CanvasTextToolUiTest.kt$CanvasTextToolUiTest$/** Past the double-tap timeout, so a single tap is settled as one. */ private val DOUBLE_TAP_GRACE_MS = 1000L</ID>
-    <ID>WildcardImport:DesktopPersistentTimelineAccess.kt$import com.letta.mobile.data.timeline.*</ID>
-    <ID>WildcardImport:DesktopTimelineBoundedStore.kt$import com.letta.mobile.data.timeline.*</ID>
-    <ID>WildcardImport:DesktopTimelineBoundedStoreTest.kt$import com.letta.mobile.data.timeline.*</ID>
+    <ID>WildcardImport:DesktopPersistentTimelineAccess.kt$import ca.oculair.baken.data.timeline.*</ID>
+    <ID>WildcardImport:DesktopTimelineBoundedStore.kt$import ca.oculair.baken.data.timeline.*</ID>
+    <ID>WildcardImport:DesktopTimelineBoundedStoreTest.kt$import ca.oculair.baken.data.timeline.*</ID>
     <ID>WildcardImport:DesktopTimelineBoundedStoreTest.kt$import kotlin.test.*</ID>
   </CurrentIssues>
 </SmellBaseline>

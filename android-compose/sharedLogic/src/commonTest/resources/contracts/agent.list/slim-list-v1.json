@@ -1,7 +1,7 @@
 {
   "method": "agent.list",
   "version": 1,
-  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/AgentAdminHandlers.kt",
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/AgentAdminHandlers.kt",
   "cases": [
     {
       "name": "list-fields",

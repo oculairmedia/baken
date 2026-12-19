@@ -1,0 +1,241 @@
+package ca.oculair.baken.ui.shell.execution
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import ca.oculair.baken.data.node.core.CoreNodeId
+import ca.oculair.baken.data.node.control.ExecutionAction
+import ca.oculair.baken.data.node.control.ExecutionBlock
+import ca.oculair.baken.data.node.control.ExecutionPicker
+import ca.oculair.baken.data.node.control.ExecutionPickerState
+import ca.oculair.baken.data.node.control.ExecutionTarget
+import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.shell_execution_close_view
+import ca.oculair.baken.ui.components.foundation.LettaBusyBar
+import ca.oculair.baken.ui.components.foundation.LettaInlineNotice
+import ca.oculair.baken.ui.components.foundation.LettaNestedCard
+import ca.oculair.baken.ui.components.foundation.LettaNotice
+import ca.oculair.baken.ui.components.foundation.LettaNoticeAction
+import ca.oculair.baken.ui.components.foundation.LettaStatusLabel
+import ca.oculair.baken.ui.icons.LettaIcons
+import ca.oculair.baken.ui.shell.modules.UnavailableModule
+import ca.oculair.baken.ui.shell.sidebar.LocalExecutionToggle
+import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.tokens.LettaPanelTone
+import ca.oculair.baken.ui.theme.tokens.LettaStatusTone
+import org.jetbrains.compose.resources.stringResource
+
+/** Test tags of the execution picker module. */
+internal object ExecutionPickerTags {
+    const val MODULE = "shell-execution-module"
+    const val LOADING = "shell-execution-loading"
+    const val CLOSE = "shell-execution-close"
+    const val RETRY = "shell-execution-retry"
+    const val NOTICE = "shell-execution-notice"
+    const val TARGET_PREFIX = "shell-execution-target-"
+    const val STATUS_PREFIX = "shell-execution-status-"
+    const val REASON_PREFIX = "shell-execution-reason-"
+
+    /** The tag of [action] on the target [node]. */
+    fun action(node: CoreNodeId, action: ExecutionAction): String = "shell-execution-action-${action.name}-${node.hex}"
+}
+
+/**
+ * Where an execution picker placed anywhere in the shell reads where the open agent can run: the picker the host
+ * builds over its core node's roster and placement flows. Null (the default) is a host without a core node or without
+ * an open agent, whose execution modules show as unavailable.
+ */
+val LocalShellExecution = staticCompositionLocalOf<ExecutionPicker?> { null }
+
+/**
+ * Where the open agent runs, as a shell module at whatever size its place gives it: this device and the constellation's
+ * nodes from [LocalShellExecution], each with whether it can be used and why not, and two separate actions, "Run the
+ * next turn there" and "Move now". It is an object view the person opens, never fixed chrome; a host without a
+ * picker shows the shell's unavailable module.
+ */
+@Composable
+internal fun ShellExecutionModule(modifier: Modifier) {
+    val picker = LocalShellExecution.current
+    // Over a phone's page the module has no menu beside it, so it carries its own way back, picker or not.
+    val close = LocalExecutionToggle.current?.takeIf { it.shown }?.toggle
+    if (picker == null) {
+        Box(modifier) {
+            UnavailableModule(Modifier.fillMaxSize())
+            close?.let { CloseButton(it, Modifier.align(Alignment.TopEnd)) }
+        }
+        return
+    }
+    val state by picker.state.collectAsState()
+    ExecutionPickerContent(state, ExecutionPickerControls(picker::choose, picker::retryPlacement, close), modifier)
+}
+
+/**
+ * What the person can do in the module: [choose] one action on one target, [retry] a failed read of where the agent
+ * lives, and [close] the view (null where the host offers no way to hide it).
+ */
+internal class ExecutionPickerControls(
+    val choose: (CoreNodeId, ExecutionAction) -> Unit,
+    val retry: () -> Unit = {},
+    val close: (() -> Unit)? = null,
+)
+
+/** The picker's body for [state]. */
+@Composable
+internal fun ExecutionPickerContent(
+    state: ExecutionPickerState,
+    controls: ExecutionPickerControls,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .verticalScroll(rememberScrollState())
+            .padding(LettaDimens.Space.lg)
+            .testTag(ExecutionPickerTags.MODULE),
+        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
+    ) {
+        Header(controls.close)
+        Notices(state, controls.retry)
+        state.targets.forEach { target -> TargetCard(target, controls.choose) }
+    }
+}
+
+@Composable
+private fun Header(onClose: (() -> Unit)?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            ExecutionCopy.TITLE,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        onClose?.let { close -> CloseButton(close) }
+    }
+}
+
+@Composable
+private fun CloseButton(onClose: () -> Unit, modifier: Modifier = Modifier) {
+    IconButton(onClick = onClose, modifier = modifier.testTag(ExecutionPickerTags.CLOSE)) {
+        Icon(LettaIcons.Close, contentDescription = stringResource(Res.string.shell_execution_close_view))
+    }
+}
+
+@Composable
+private fun Notices(state: ExecutionPickerState, onRetry: () -> Unit) {
+    if (state.loading) {
+        LettaBusyBar(Modifier.fillMaxWidth().testTag(ExecutionPickerTags.LOADING))
+        return
+    }
+    if (state.moving) Notice(ExecutionCopy.MOVING, LettaPanelTone.Info)
+    state.failure?.let { Notice(state.refusal ?: it.text, LettaPanelTone.Error) }
+    if (state.placementUnknown) {
+        val retry = LettaNoticeAction(ExecutionCopy.RETRY, onRetry, ExecutionPickerTags.RETRY)
+        val notice = LettaNotice(ExecutionBlock.PLACEMENT_UNKNOWN.text, LettaPanelTone.Warning, contentTag = ExecutionPickerTags.NOTICE)
+        LettaInlineNotice(notice, action = retry)
+    }
+    if (state.targets.isEmpty()) Notice(ExecutionCopy.EMPTY, LettaPanelTone.Neutral)
+}
+
+@Composable
+private fun Notice(message: String, tone: LettaPanelTone) {
+    LettaInlineNotice(LettaNotice(message, tone, contentTag = ExecutionPickerTags.NOTICE))
+}
+
+@Composable
+private fun TargetCard(target: ExecutionTarget, onChoose: (CoreNodeId, ExecutionAction) -> Unit) {
+    LettaNestedCard(Modifier.fillMaxWidth().testTag(ExecutionPickerTags.TARGET_PREFIX + target.node.hex)) {
+        Column(Modifier.padding(LettaDimens.Space.md), verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
+            Text(target.name, style = MaterialTheme.typography.titleSmall)
+            if (target.isThisDevice) ThisDeviceLabel()
+            Status(target)
+            if (target.available) Actions(target, onChoose)
+        }
+    }
+}
+
+@Composable
+private fun ThisDeviceLabel() {
+    Text(ExecutionCopy.THIS_DEVICE, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Status(target: ExecutionTarget) {
+    val block = target.unavailable
+    if (block != null) {
+        LettaStatusLabel(block.text, LettaStatusTone.Warning, Modifier.testTag(ExecutionPickerTags.REASON_PREFIX + target.node.hex))
+        return
+    }
+    val (text, tone) = when {
+        target.isCurrentExecutor -> ExecutionCopy.RUNS_HERE to LettaStatusTone.Success
+        else -> ExecutionCopy.AVAILABLE to LettaStatusTone.Idle
+    }
+    LettaStatusLabel(text, tone, Modifier.testTag(ExecutionPickerTags.STATUS_PREFIX + target.node.hex))
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Actions(target: ExecutionTarget, onChoose: (CoreNodeId, ExecutionAction) -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
+        target.actions.forEach { state ->
+            FilledTonalButton(
+                onClick = { onChoose(target.node, state.action) },
+                enabled = state.enabled,
+                modifier = Modifier.testTag(ExecutionPickerTags.action(target.node, state.action)),
+            ) { Text(state.action.label) }
+        }
+    }
+    target.actions.filter { !it.enabled }.forEach { state ->
+        val block = checkNotNull(state.blockedBy)
+        Text(
+            text = ExecutionCopy.reason(state.action, block, target.actions.all { it.blockedBy == block }, target.refusal),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag(ExecutionPickerTags.REASON_PREFIX + state.action.name + "-" + target.node.hex),
+        )
+    }
+}
+
+/** The module's own words; the reasons come from [ExecutionBlock]. */
+internal object ExecutionCopy {
+    const val TITLE = "Where this agent runs"
+    const val THIS_DEVICE = "This device"
+    const val RUNS_HERE = "Running this agent"
+    const val AVAILABLE = "Available"
+    const val MOVING = "A move is in progress. The current device keeps the agent until the move is confirmed."
+    const val RETRY = "Try again"
+    const val EMPTY = "No device in this constellation can run agents yet."
+
+    /**
+     * A reason beside a disabled action; it names the action unless every action has the same [block]. A target's own
+     * refusal (its move check's reason) replaces the generic text of [ExecutionBlock.MOVE_REFUSED].
+     */
+    fun reason(action: ExecutionAction, block: ExecutionBlock, sameForAll: Boolean, refusal: String? = null): String {
+        val text = refusal?.takeIf { block == ExecutionBlock.MOVE_REFUSED } ?: block.text
+        return if (sameForAll) text else "${action.label}: $text"
+    }
+}

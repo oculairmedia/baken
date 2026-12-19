@@ -1,6 +1,6 @@
-public final class com/letta/mobile/data/model/A2uiComponentId {
-	public static final field Companion Lcom/letta/mobile/data/model/A2uiComponentId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/A2uiComponentId;
+public final class ca/oculair/baken/data/model/A2uiComponentId {
+	public static final field Companion Lca/oculair/baken/data/model/A2uiComponentId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/A2uiComponentId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -13,24 +13,24 @@ public final class com/letta/mobile/data/model/A2uiComponentId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/A2uiComponentId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/A2uiComponentId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/A2uiComponentId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/A2uiComponentId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-_0QEg34 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-5lG1i_A (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-iFNa50w (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-mg_9PdM (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/A2uiComponentId$Companion {
+public final class ca/oculair/baken/data/model/A2uiComponentId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/A2uiSurfaceId {
-	public static final field Companion Lcom/letta/mobile/data/model/A2uiSurfaceId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/A2uiSurfaceId;
+public final class ca/oculair/baken/data/model/A2uiSurfaceId {
+	public static final field Companion Lca/oculair/baken/data/model/A2uiSurfaceId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/A2uiSurfaceId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -43,24 +43,24 @@ public final class com/letta/mobile/data/model/A2uiSurfaceId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/A2uiSurfaceId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/A2uiSurfaceId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/A2uiSurfaceId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/A2uiSurfaceId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-scjCjtM (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-IIdbz0w (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-jqMZYIE (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize--TRT_Ks (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/A2uiSurfaceId$Companion {
+public final class ca/oculair/baken/data/model/A2uiSurfaceId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/AgentId {
-	public static final field Companion Lcom/letta/mobile/data/model/AgentId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/AgentId;
+public final class ca/oculair/baken/data/model/AgentId {
+	public static final field Companion Lca/oculair/baken/data/model/AgentId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/AgentId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -73,24 +73,24 @@ public final class com/letta/mobile/data/model/AgentId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/AgentId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/AgentId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/AgentId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/AgentId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-4qWyyJA (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-KSVY9f4 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-0BYXKD8 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-BTldgKM (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/AgentId$Companion {
+public final class ca/oculair/baken/data/model/AgentId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/BlockId {
-	public static final field Companion Lcom/letta/mobile/data/model/BlockId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/BlockId;
+public final class ca/oculair/baken/data/model/BlockId {
+	public static final field Companion Lca/oculair/baken/data/model/BlockId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/BlockId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -103,24 +103,24 @@ public final class com/letta/mobile/data/model/BlockId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/BlockId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/BlockId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/BlockId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/BlockId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-wx4NK04 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-68TjLt8 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-FG-0od8 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-dBLZfL4 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/BlockId$Companion {
+public final class ca/oculair/baken/data/model/BlockId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CanvasActorId {
-	public static final field Companion Lcom/letta/mobile/data/model/CanvasActorId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/CanvasActorId;
+public final class ca/oculair/baken/data/model/CanvasActorId {
+	public static final field Companion Lca/oculair/baken/data/model/CanvasActorId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/CanvasActorId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -133,24 +133,24 @@ public final class com/letta/mobile/data/model/CanvasActorId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/CanvasActorId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/CanvasActorId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/CanvasActorId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/CanvasActorId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-5gCcnR8 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-d0XpPxM (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-IpBMc7k (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-ttLnSxk (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CanvasActorId$Companion {
+public final class ca/oculair/baken/data/model/CanvasActorId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CanvasArtifactId {
-	public static final field Companion Lcom/letta/mobile/data/model/CanvasArtifactId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/CanvasArtifactId;
+public final class ca/oculair/baken/data/model/CanvasArtifactId {
+	public static final field Companion Lca/oculair/baken/data/model/CanvasArtifactId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/CanvasArtifactId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -163,24 +163,24 @@ public final class com/letta/mobile/data/model/CanvasArtifactId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/CanvasArtifactId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/CanvasArtifactId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/CanvasArtifactId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/CanvasArtifactId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-ThTZmwY (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-HnSsTvI (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-XdN3svQ (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-KtxJyqA (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CanvasArtifactId$Companion {
+public final class ca/oculair/baken/data/model/CanvasArtifactId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CanvasCheckpointId {
-	public static final field Companion Lcom/letta/mobile/data/model/CanvasCheckpointId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/CanvasCheckpointId;
+public final class ca/oculair/baken/data/model/CanvasCheckpointId {
+	public static final field Companion Lca/oculair/baken/data/model/CanvasCheckpointId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/CanvasCheckpointId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -193,24 +193,24 @@ public final class com/letta/mobile/data/model/CanvasCheckpointId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/CanvasCheckpointId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/CanvasCheckpointId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/CanvasCheckpointId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/CanvasCheckpointId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-M0lNztA (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-ksyuWlU (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-W5snBk8 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-TJFk8Pk (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CanvasCheckpointId$Companion {
+public final class ca/oculair/baken/data/model/CanvasCheckpointId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CanvasElementId {
-	public static final field Companion Lcom/letta/mobile/data/model/CanvasElementId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/CanvasElementId;
+public final class ca/oculair/baken/data/model/CanvasElementId {
+	public static final field Companion Lca/oculair/baken/data/model/CanvasElementId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/CanvasElementId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -223,55 +223,55 @@ public final class com/letta/mobile/data/model/CanvasElementId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/CanvasElementId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/CanvasElementId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/CanvasElementId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/CanvasElementId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-kDC1V88 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-pFCf62k (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-9eAg77E (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-EjAEn9M (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CanvasElementId$Companion {
+public final class ca/oculair/baken/data/model/CanvasElementId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CanvasId {
+public final class ca/oculair/baken/data/model/CanvasId {
 	public static final field CONVERSATION_PREFIX Ljava/lang/String;
-	public static final field Companion Lcom/letta/mobile/data/model/CanvasId$Companion;
+	public static final field Companion Lca/oculair/baken/data/model/CanvasId$Companion;
 	public static final field PREFIX Ljava/lang/String;
 	public fun <init> (Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Lcom/letta/mobile/data/model/CanvasId;
-	public static synthetic fun copy$default (Lcom/letta/mobile/data/model/CanvasId;Ljava/lang/String;ILjava/lang/Object;)Lcom/letta/mobile/data/model/CanvasId;
+	public final fun copy (Ljava/lang/String;)Lca/oculair/baken/data/model/CanvasId;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/model/CanvasId;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/model/CanvasId;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getValue ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/CanvasId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/CanvasId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/CanvasId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/CanvasId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
-	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lcom/letta/mobile/data/model/CanvasId;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lca/oculair/baken/data/model/CanvasId;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
-	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lcom/letta/mobile/data/model/CanvasId;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lca/oculair/baken/data/model/CanvasId;)V
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CanvasId$Companion {
-	public final fun forConversation-LfPRSJk (Ljava/lang/String;)Lcom/letta/mobile/data/model/CanvasId;
-	public final fun generate ()Lcom/letta/mobile/data/model/CanvasId;
+public final class ca/oculair/baken/data/model/CanvasId$Companion {
+	public final fun forConversation-syS014Q (Ljava/lang/String;)Lca/oculair/baken/data/model/CanvasId;
+	public final fun generate ()Lca/oculair/baken/data/model/CanvasId;
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CanvasNoteId {
-	public static final field Companion Lcom/letta/mobile/data/model/CanvasNoteId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/CanvasNoteId;
+public final class ca/oculair/baken/data/model/CanvasNoteId {
+	public static final field Companion Lca/oculair/baken/data/model/CanvasNoteId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/CanvasNoteId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -284,24 +284,24 @@ public final class com/letta/mobile/data/model/CanvasNoteId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/CanvasNoteId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/CanvasNoteId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/CanvasNoteId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/CanvasNoteId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-VBVz9Z4 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-4fDDyDY (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-pddiZT0 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-RbYukEg (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CanvasNoteId$Companion {
+public final class ca/oculair/baken/data/model/CanvasNoteId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CanvasOpId {
-	public static final field Companion Lcom/letta/mobile/data/model/CanvasOpId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/CanvasOpId;
+public final class ca/oculair/baken/data/model/CanvasOpId {
+	public static final field Companion Lca/oculair/baken/data/model/CanvasOpId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/CanvasOpId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -314,24 +314,24 @@ public final class com/letta/mobile/data/model/CanvasOpId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/CanvasOpId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/CanvasOpId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/CanvasOpId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/CanvasOpId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-Nvdv-NQ (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-rbelGCk (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-FXvLglY (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-d4izns8 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CanvasOpId$Companion {
+public final class ca/oculair/baken/data/model/CanvasOpId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CatalogRevision {
-	public static final field Companion Lcom/letta/mobile/data/model/CatalogRevision$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/CatalogRevision;
+public final class ca/oculair/baken/data/model/CatalogRevision {
+	public static final field Companion Lca/oculair/baken/data/model/CatalogRevision$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/CatalogRevision;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -344,24 +344,24 @@ public final class com/letta/mobile/data/model/CatalogRevision {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/CatalogRevision$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/CatalogRevision$$serializer;
+public final synthetic class ca/oculair/baken/data/model/CatalogRevision$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/CatalogRevision$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-EDPDCX0 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-n-ggzw0 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-gV5Hc3A (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-SjlG8Ic (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/CatalogRevision$Companion {
+public final class ca/oculair/baken/data/model/CatalogRevision$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ConversationId {
-	public static final field Companion Lcom/letta/mobile/data/model/ConversationId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/ConversationId;
+public final class ca/oculair/baken/data/model/ConversationId {
+	public static final field Companion Lca/oculair/baken/data/model/ConversationId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/ConversationId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -374,32 +374,32 @@ public final class com/letta/mobile/data/model/ConversationId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/ConversationId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/ConversationId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/ConversationId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/ConversationId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-GwDCUBM (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-AuVqAOk (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-yAG5dVA (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-2IycWNI (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ConversationId$Companion {
+public final class ca/oculair/baken/data/model/ConversationId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ConversationReadTargetKt {
-	public static final fun resolveConversationReadTarget-LfPRSJk (Ljava/lang/String;)Lkotlin/Pair;
+public final class ca/oculair/baken/data/model/ConversationReadTargetKt {
+	public static final fun resolveConversationReadTarget-syS014Q (Ljava/lang/String;)Lkotlin/Pair;
 }
 
-public final class com/letta/mobile/data/model/DomainIdsKt {
-	public static final fun isLettaCodeEphemeralWorker-qkT7gGE (Ljava/lang/String;)Z
+public final class ca/oculair/baken/data/model/DomainIdsKt {
+	public static final fun isLettaCodeEphemeralWorker-hHMPapI (Ljava/lang/String;)Z
 }
 
-public final class com/letta/mobile/data/model/FolderId {
-	public static final field Companion Lcom/letta/mobile/data/model/FolderId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/FolderId;
+public final class ca/oculair/baken/data/model/FolderId {
+	public static final field Companion Lca/oculair/baken/data/model/FolderId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/FolderId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -412,24 +412,24 @@ public final class com/letta/mobile/data/model/FolderId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/FolderId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/FolderId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/FolderId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/FolderId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-nV8LWao (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-atg9HNI (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-z2P1GtU (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-0qr6Ijk (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/FolderId$Companion {
+public final class ca/oculair/baken/data/model/FolderId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/GroupId {
-	public static final field Companion Lcom/letta/mobile/data/model/GroupId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/GroupId;
+public final class ca/oculair/baken/data/model/GroupId {
+	public static final field Companion Lca/oculair/baken/data/model/GroupId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/GroupId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -442,24 +442,24 @@ public final class com/letta/mobile/data/model/GroupId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/GroupId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/GroupId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/GroupId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/GroupId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-13DGgXU (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-2dXOS88 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-H7RiBPA (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-mRIQ0s4 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/GroupId$Companion {
+public final class ca/oculair/baken/data/model/GroupId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/HostId {
-	public static final field Companion Lcom/letta/mobile/data/model/HostId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/HostId;
+public final class ca/oculair/baken/data/model/HostId {
+	public static final field Companion Lca/oculair/baken/data/model/HostId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/HostId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -472,42 +472,42 @@ public final class com/letta/mobile/data/model/HostId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/HostId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/HostId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/HostId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/HostId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-qAYedoE (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-nXED6z4 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-7tKwJZI (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-bpcMMkI (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/HostId$Companion {
+public final class ca/oculair/baken/data/model/HostId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/IdFormats {
+public final class ca/oculair/baken/data/model/IdFormats {
 	public static final field AGENT_PREFIX Ljava/lang/String;
 	public static final field CLIENT_MESSAGE_PREFIX Ljava/lang/String;
 	public static final field COMPOSER_MESSAGE_PREFIX Ljava/lang/String;
 	public static final field DEFAULT_CONVERSATION_ID Ljava/lang/String;
 	public static final field DEFAULT_CONVERSATION_PREFIX Ljava/lang/String;
-	public static final field INSTANCE Lcom/letta/mobile/data/model/IdFormats;
+	public static final field INSTANCE Lca/oculair/baken/data/model/IdFormats;
 	public final fun defaultConversationIdFor (Ljava/lang/String;)Ljava/lang/String;
 	public final fun getOPTIMISTIC_PREFIXES ()Ljava/util/List;
 	public final fun hasDefaultConversationPrefix (Ljava/lang/String;)Z
 	public final fun isDefaultConversation (Ljava/lang/String;)Z
-	public final fun isDefaultConversation-LfPRSJk (Ljava/lang/String;)Z
+	public final fun isDefaultConversation-syS014Q (Ljava/lang/String;)Z
 	public final fun isOptimisticMessageId (Ljava/lang/String;)Z
-	public final fun isOptimisticMessageId-1fw5Ppo (Ljava/lang/String;)Z
+	public final fun isOptimisticMessageId-WHzkFGI (Ljava/lang/String;)Z
 	public final fun stripAgentPrefix (Ljava/lang/String;)Ljava/lang/String;
-	public final fun stripAgentPrefix-qkT7gGE (Ljava/lang/String;)Ljava/lang/String;
+	public final fun stripAgentPrefix-hHMPapI (Ljava/lang/String;)Ljava/lang/String;
 }
 
-public final class com/letta/mobile/data/model/IdentityId {
-	public static final field Companion Lcom/letta/mobile/data/model/IdentityId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/IdentityId;
+public final class ca/oculair/baken/data/model/IdentityId {
+	public static final field Companion Lca/oculair/baken/data/model/IdentityId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/IdentityId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -520,24 +520,24 @@ public final class com/letta/mobile/data/model/IdentityId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/IdentityId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/IdentityId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/IdentityId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/IdentityId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-m8Quflk (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-hx5ye8w (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-lND0B0Y (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-4z6iZ-Y (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/IdentityId$Companion {
+public final class ca/oculair/baken/data/model/IdentityId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/McpServerId {
-	public static final field Companion Lcom/letta/mobile/data/model/McpServerId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/McpServerId;
+public final class ca/oculair/baken/data/model/McpServerId {
+	public static final field Companion Lca/oculair/baken/data/model/McpServerId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/McpServerId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -550,24 +550,24 @@ public final class com/letta/mobile/data/model/McpServerId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/McpServerId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/McpServerId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/McpServerId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/McpServerId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-qi0Hzx4 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-4Dhx-FY (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-niTbq2w (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-eW70Mh4 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/McpServerId$Companion {
+public final class ca/oculair/baken/data/model/McpServerId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/MessageId {
-	public static final field Companion Lcom/letta/mobile/data/model/MessageId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/MessageId;
+public final class ca/oculair/baken/data/model/MessageId {
+	public static final field Companion Lca/oculair/baken/data/model/MessageId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/MessageId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -580,24 +580,24 @@ public final class com/letta/mobile/data/model/MessageId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/MessageId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/MessageId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/MessageId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/MessageId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-AOtI7u0 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-vv95EBY (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-OKQ4c-A (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-fRWKdKE (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/MessageId$Companion {
+public final class ca/oculair/baken/data/model/MessageId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ModelRouteId {
-	public static final field Companion Lcom/letta/mobile/data/model/ModelRouteId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/ModelRouteId;
+public final class ca/oculair/baken/data/model/ModelRouteId {
+	public static final field Companion Lca/oculair/baken/data/model/ModelRouteId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/ModelRouteId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -610,24 +610,24 @@ public final class com/letta/mobile/data/model/ModelRouteId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/ModelRouteId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/ModelRouteId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/ModelRouteId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/ModelRouteId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-PtewNJI (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-CMvaKNM (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-Oy1VN0U (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-goIlWSI (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ModelRouteId$Companion {
+public final class ca/oculair/baken/data/model/ModelRouteId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/PluginId {
-	public static final field Companion Lcom/letta/mobile/data/model/PluginId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/PluginId;
+public final class ca/oculair/baken/data/model/PluginId {
+	public static final field Companion Lca/oculair/baken/data/model/PluginId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/PluginId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -640,24 +640,24 @@ public final class com/letta/mobile/data/model/PluginId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/PluginId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/PluginId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/PluginId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/PluginId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-7zv3_hU (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-KAK0QNU (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-6dT15KQ (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-igFanMw (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/PluginId$Companion {
+public final class ca/oculair/baken/data/model/PluginId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ProjectId {
-	public static final field Companion Lcom/letta/mobile/data/model/ProjectId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/ProjectId;
+public final class ca/oculair/baken/data/model/ProjectId {
+	public static final field Companion Lca/oculair/baken/data/model/ProjectId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/ProjectId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -670,24 +670,24 @@ public final class com/letta/mobile/data/model/ProjectId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/ProjectId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/ProjectId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/ProjectId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/ProjectId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-rdhfshM (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-IfRRFlo (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-Wsmx0P8 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-LzZHmGI (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ProjectId$Companion {
+public final class ca/oculair/baken/data/model/ProjectId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ProviderDefinitionId {
-	public static final field Companion Lcom/letta/mobile/data/model/ProviderDefinitionId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/ProviderDefinitionId;
+public final class ca/oculair/baken/data/model/ProviderDefinitionId {
+	public static final field Companion Lca/oculair/baken/data/model/ProviderDefinitionId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/ProviderDefinitionId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -700,24 +700,24 @@ public final class com/letta/mobile/data/model/ProviderDefinitionId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/ProviderDefinitionId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/ProviderDefinitionId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/ProviderDefinitionId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/ProviderDefinitionId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-un_FFC8 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-HwldrMM (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-wkGNV-o (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-dl_2B8c (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ProviderDefinitionId$Companion {
+public final class ca/oculair/baken/data/model/ProviderDefinitionId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ProviderFieldId {
-	public static final field Companion Lcom/letta/mobile/data/model/ProviderFieldId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/ProviderFieldId;
+public final class ca/oculair/baken/data/model/ProviderFieldId {
+	public static final field Companion Lca/oculair/baken/data/model/ProviderFieldId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/ProviderFieldId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -730,24 +730,24 @@ public final class com/letta/mobile/data/model/ProviderFieldId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/ProviderFieldId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/ProviderFieldId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/ProviderFieldId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/ProviderFieldId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-IIGkFUE (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-OZmZYMM (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-dGxOMtw (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-YOs2S_4 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ProviderFieldId$Companion {
+public final class ca/oculair/baken/data/model/ProviderFieldId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ProviderId {
-	public static final field Companion Lcom/letta/mobile/data/model/ProviderId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/ProviderId;
+public final class ca/oculair/baken/data/model/ProviderId {
+	public static final field Companion Lca/oculair/baken/data/model/ProviderId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/ProviderId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -760,24 +760,24 @@ public final class com/letta/mobile/data/model/ProviderId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/ProviderId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/ProviderId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/ProviderId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/ProviderId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-ufRNdM0 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-PH5OH1o (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-iulMxC8 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-VcNvE1A (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ProviderId$Companion {
+public final class ca/oculair/baken/data/model/ProviderId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ProviderInstanceId {
-	public static final field Companion Lcom/letta/mobile/data/model/ProviderInstanceId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/ProviderInstanceId;
+public final class ca/oculair/baken/data/model/ProviderInstanceId {
+	public static final field Companion Lca/oculair/baken/data/model/ProviderInstanceId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/ProviderInstanceId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -790,24 +790,24 @@ public final class com/letta/mobile/data/model/ProviderInstanceId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/ProviderInstanceId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/ProviderInstanceId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/ProviderInstanceId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/ProviderInstanceId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-p2QxTp0 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-FhTTBF4 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-xwg7mtA (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-AF0RybI (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ProviderInstanceId$Companion {
+public final class ca/oculair/baken/data/model/ProviderInstanceId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ProviderRevision {
-	public static final field Companion Lcom/letta/mobile/data/model/ProviderRevision$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/ProviderRevision;
+public final class ca/oculair/baken/data/model/ProviderRevision {
+	public static final field Companion Lca/oculair/baken/data/model/ProviderRevision$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/ProviderRevision;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -820,24 +820,24 @@ public final class com/letta/mobile/data/model/ProviderRevision {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/ProviderRevision$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/ProviderRevision$$serializer;
+public final synthetic class ca/oculair/baken/data/model/ProviderRevision$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/ProviderRevision$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-E4_Di8g (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-ulBEcrc (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-I5-iGrE (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-g5aY9ak (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ProviderRevision$Companion {
+public final class ca/oculair/baken/data/model/ProviderRevision$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/RequestId {
-	public static final field Companion Lcom/letta/mobile/data/model/RequestId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/RequestId;
+public final class ca/oculair/baken/data/model/RequestId {
+	public static final field Companion Lca/oculair/baken/data/model/RequestId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/RequestId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -850,24 +850,24 @@ public final class com/letta/mobile/data/model/RequestId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/RequestId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/RequestId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/RequestId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/RequestId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-J-uZOdU (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-HzRW610 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-9310ics (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-UKJyn0o (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/RequestId$Companion {
+public final class ca/oculair/baken/data/model/RequestId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/RunId {
-	public static final field Companion Lcom/letta/mobile/data/model/RunId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/RunId;
+public final class ca/oculair/baken/data/model/RunId {
+	public static final field Companion Lca/oculair/baken/data/model/RunId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/RunId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -880,24 +880,24 @@ public final class com/letta/mobile/data/model/RunId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/RunId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/RunId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/RunId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/RunId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-Fc-3HoA (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-_dKBIg4 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-3SHqcm4 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-ykdNZhk (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/RunId$Companion {
+public final class ca/oculair/baken/data/model/RunId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ToolId {
-	public static final field Companion Lcom/letta/mobile/data/model/ToolId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/ToolId;
+public final class ca/oculair/baken/data/model/ToolId {
+	public static final field Companion Lca/oculair/baken/data/model/ToolId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/ToolId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -910,24 +910,24 @@ public final class com/letta/mobile/data/model/ToolId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/ToolId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/ToolId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/ToolId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/ToolId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-_KeNfDc (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-qM7L5Dg (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-NemY6nQ (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-rTIXrTM (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/ToolId$Companion {
+public final class ca/oculair/baken/data/model/ToolId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/process/ProcessId {
-	public static final field Companion Lcom/letta/mobile/data/model/process/ProcessId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/process/ProcessId;
+public final class ca/oculair/baken/data/model/process/ProcessId {
+	public static final field Companion Lca/oculair/baken/data/model/process/ProcessId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/process/ProcessId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -940,24 +940,24 @@ public final class com/letta/mobile/data/model/process/ProcessId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/process/ProcessId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/process/ProcessId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/process/ProcessId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/process/ProcessId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize--MJQHfU (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-8Vh0YlA (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-nRToP9Q (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-n34Uq0M (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/process/ProcessId$Companion {
+public final class ca/oculair/baken/data/model/process/ProcessId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/view/RuntimeViewId {
-	public static final field Companion Lcom/letta/mobile/data/model/view/RuntimeViewId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/view/RuntimeViewId;
+public final class ca/oculair/baken/data/model/view/RuntimeViewId {
+	public static final field Companion Lca/oculair/baken/data/model/view/RuntimeViewId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/view/RuntimeViewId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -970,24 +970,24 @@ public final class com/letta/mobile/data/model/view/RuntimeViewId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/view/RuntimeViewId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/view/RuntimeViewId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/view/RuntimeViewId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/view/RuntimeViewId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-89qApGU (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-TBjnSco (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-wRF_Wec (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-dFCJmnw (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/view/RuntimeViewId$Companion {
+public final class ca/oculair/baken/data/model/view/RuntimeViewId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/view/RuntimeViewMountId {
-	public static final field Companion Lcom/letta/mobile/data/model/view/RuntimeViewMountId$Companion;
-	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/letta/mobile/data/model/view/RuntimeViewMountId;
+public final class ca/oculair/baken/data/model/view/RuntimeViewMountId {
+	public static final field Companion Lca/oculair/baken/data/model/view/RuntimeViewMountId$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/model/view/RuntimeViewMountId;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
@@ -1000,18 +1000,18 @@ public final class com/letta/mobile/data/model/view/RuntimeViewMountId {
 	public final synthetic fun unbox-impl ()Ljava/lang/String;
 }
 
-public final synthetic class com/letta/mobile/data/model/view/RuntimeViewMountId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lcom/letta/mobile/data/model/view/RuntimeViewMountId$$serializer;
+public final synthetic class ca/oculair/baken/data/model/view/RuntimeViewMountId$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lca/oculair/baken/data/model/view/RuntimeViewMountId$$serializer;
 	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
 	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize-M-dh8T4 (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
+	public final fun deserialize-5waeoCA (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/String;
 	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
 	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize-xlq0X_I (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
+	public final fun serialize-PQqeu-4 (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/String;)V
 	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
 }
 
-public final class com/letta/mobile/data/model/view/RuntimeViewMountId$Companion {
+public final class ca/oculair/baken/data/model/view/RuntimeViewMountId$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 

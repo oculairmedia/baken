@@ -8,6 +8,10 @@ import json
 import re
 from pathlib import Path
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts' / 'ci'))
+from package_rename_base import base_text  # noqa: E402
 
 BASELINE = 'android-compose/architecture-tests/structure-baseline.json'
 DEFAULT_TYPE_LIMIT = 50
@@ -171,7 +175,8 @@ def baseline_growth(root, base_ref, baseline):
         production = [path for path in changes if '/src/' in path and
                       not path.split('/src/', 1)[1].split('/')[0].lower().endswith('test')]
         return ['Initial baseline requires unchanged production sources: ' + path for path in production]
-    previous = json.loads(git(root, 'show', f'{commit}:{BASELINE}'))
+    # Compare in renamed form: the package rename alone grows no limit or edge (letta-mobile-j7trt).
+    previous = json.loads(base_text(git(root, 'show', f'{commit}:{BASELINE}')))
     validate_baseline_shape(previous)
     errors = [f'Baseline increase forbidden: {package}' for package, value in baseline['packageTypeLimits'].items()
               if value > previous['packageTypeLimits'].get(package, DEFAULT_TYPE_LIMIT)]

@@ -4,7 +4,7 @@ What the host guarantees before any plugin runs (epic `letta-mobile-cdgpr`, "tru
 guarantee names the test that pins it. If you change the code behind a guarantee, its test must
 still pass. If a guarantee changes, update this table in the same PR.
 
-Tests live in `android-compose/sharedLogic/src/jvmTest/kotlin/com/letta/mobile/data/plugin/host/`
+Tests live in `android-compose/sharedLogic/src/jvmTest/kotlin/ca/oculair/baken/data/plugin/host/`
 unless the path says otherwise. They run against real subprocesses (`FakeLcpPlugin`), the real
 `PluginHostRuntime`, the real handlers and the real view bridge.
 
@@ -24,7 +24,7 @@ unless the path says otherwise. They run against real subprocesses (`FakeLcpPlug
 | 10 | Assets are limited to the allowed media types and to the per-plugin byte quota. | `HostLcpHandlers.storeAsset`, `PluginAssetQuota` | `PluginTrustTest.anAssetOfAnotherTypeOrOverTheQuotaIsRefused` |
 | 11 | Every view message, view actions included, is rate limited by default. | `ViewBridge` (`ViewRateLimiter`) | `PluginTrustTest.viewMessagesAreRateLimitedByDefault` |
 | 12 | A page opens a link only when it declares `ui:openLink`, the owner consented to it, and the link policy allows the link. The defaults are `DenyAll`. | `ViewCallHandler.openLink`, `ViewBridgeServices` defaults | `PluginTrustTest.linksAreDeniedUnlessTheOwnerConsentedToUiOpenLink` |
-| 13 | `--plugins=off` constructs no runtime, registers no tool source and leaves the plugins dir untouched. | `startPluginHost` (iroh-wrapper-cli) | `iroh-wrapper-cli/src/test/kotlin/com/letta/mobile/cli/commands/PluginHostWiringTest.pluginsOffConstructsNothingAndPublishesNoTools` |
+| 13 | `--plugins=off` constructs no runtime, registers no tool source and leaves the plugins dir untouched. | `startPluginHost` (iroh-wrapper-cli) | `iroh-wrapper-cli/src/test/kotlin/ca/oculair/baken/cli/commands/PluginHostWiringTest.pluginsOffConstructsNothingAndPublishesNoTools` |
 | 14 | `disableAll()` stops every driver and withdraws every tool. | `PluginHostRuntime.disableAll` | `PluginTrustTest.disableAllStopsEveryDriverAndWithdrawsEveryTool` |
 
 Related guarantees with their own tests: LCP method deadlines and the 4 MiB message cap

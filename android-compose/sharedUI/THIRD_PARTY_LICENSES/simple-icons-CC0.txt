@@ -1,5 +1,5 @@
 The Vercel and Xiaomi provider logos in
-sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/providers/icons/ are ported (as Compose
+sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/providers/icons/ are ported (as Compose
 ImageVector path data) from Simple Icons, https://github.com/simple-icons/simple-icons
 (simple-icons 16.39.0), by scripts/brand/provider_icons.py.
 

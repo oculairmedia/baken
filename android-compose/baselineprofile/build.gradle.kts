@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.letta.mobile.baselineprofile"
+    namespace = "ca.oculair.baken.baselineprofile"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() }
     }

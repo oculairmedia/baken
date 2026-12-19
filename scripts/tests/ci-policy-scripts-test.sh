@@ -195,7 +195,7 @@ probe_unit_job="$(awk '/^  probe-unit:$/ { active=1; next }
   active { print }' <<<"$probe_workflow")"
 assert_contains "$probe_unit_job" './gradlew :cli:test'
 assert_not_contains "$probe_unit_job" ':sharedLogic:jvmTest'
-[[ -f "$SOURCE_ROOT/android-compose/cli/src/test/java/com/letta/mobile/data/transport/iroh/IrohProbeAssertionsTest.kt" ]] ||
+[[ -f "$SOURCE_ROOT/android-compose/cli/src/test/java/ca/oculair/baken/data/transport/iroh/IrohProbeAssertionsTest.kt" ]] ||
   fail 'probe assertion suite must exist in the CLI test source set'
 
 # Keep the required Android jobs fanned out. Reintroducing a dependency from

@@ -1,9 +1,9 @@
 # Keystore v1: provider contract
 
 Status: **PROPOSED for review; contract-and-fixture stage of letta-mobile-09ulk.** This stage
-supplies the provider SPI (`:plugin-api`, packages `com.letta.mobile.plugin.keystore` and
-`com.letta.mobile.plugin.keystore.wire`), the wire DTOs, shared wire fixtures and a conformance
-kit (`:plugin-api-testkit`, package `com.letta.mobile.plugin.testkit.keystore`). It supplies no
+supplies the provider SPI (`:plugin-api`, packages `ca.oculair.baken.plugin.keystore` and
+`ca.oculair.baken.plugin.keystore.wire`), the wire DTOs, shared wire fixtures and a conformance
+kit (`:plugin-api-testkit`, package `ca.oculair.baken.plugin.testkit.keystore`). It supplies no
 host keystore service, routing, grant enforcement, audit writer, process launcher, real provider,
 agent integration or UI. Sections marked *host* state what a later stage must enforce; nothing in
 this stage enforces them.

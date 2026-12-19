@@ -58,7 +58,7 @@ function startRelay() {
     proc.once('exit',code=>failProbe(Error(`Iroh process exited: ${code}`)));
     return proc;
   };
-  relay = launch(['-cp',`${LIB}/*`,'com.letta.mobile.wrapper.Main','app-server-serve-iroh',
+  relay = launch(['-cp',`${LIB}/*`,'ca.oculair.baken.wrapper.Main','app-server-serve-iroh',
     '--app-server-url',socket.url,'--core-no-relays','--iroh-port=35119','--plugins=off','--a2a-port=-1',
     '--iroh-secret-key-file',join(home,'probe.key'),'--allow-insecure-anonymous-iroh']);
   let log = '';

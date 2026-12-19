@@ -5,6 +5,10 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from package_rename_base import base_path, base_text  # noqa: E402
 
 
 TOKEN = re.compile(r"[\w$]+|===|!==|>>>|<<|>>|==|!=|<=|>=|&&|\|\||\+\+|--|->|::|\?\.|\?:|\.\.<|\.\.|[^\s]", re.UNICODE)
@@ -202,9 +206,13 @@ def candidate_source(root, name):
 
 
 def code_changed(path, original):
-    old = original.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    # Read the base in renamed form: the package rename alone changes no code (letta-mobile-j7trt).
+    old = base_text(original.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n"))
+    new = path.read_text(encoding="utf-8-sig")
+    if old == new.replace("\r\n", "\n").replace("\r", "\n"):
+        return False  # Identical text, including files the tokenizer cannot read.
     try:
-        return code_tokens(old) != code_tokens(path.read_text(encoding="utf-8-sig"))
+        return code_tokens(old) != code_tokens(new)
     except ValueError:
         return True  # Broken syntax must reach the Kotlin checks.
 
@@ -214,7 +222,7 @@ def changed_files(root, base, added_only=False):
     commit = commit_result(root, "rev-parse", "--verify", "--end-of-options", base + "^{commit}")
     ancestor = commit_result(root, "merge-base", commit, "HEAD")
     candidates = sorted(name for name in changed_names(root, ancestor) if candidate_source(root, name))
-    tracked = tree_blobs(git(root, "ls-tree", "-r", "-z", ancestor))
+    tracked = {base_path(name): blob for name, blob in tree_blobs(git(root, "ls-tree", "-r", "-z", ancestor)).items()}
     blobs = read_blobs(root, (tracked[name] for name in candidates if name in tracked))
     for name in candidates:
         if name not in tracked:

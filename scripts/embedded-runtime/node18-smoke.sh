@@ -210,10 +210,10 @@ note_reads() { grep -c 'NODE18-NOTE-7' "$WORK/llm.log" 2>/dev/null || true; }
 
 # --- 3. App Server through LocalAppServerHost, driven by the Kotlin client --------------------
 phase "App Server (LocalAppServerHost + app-server-smoke) on node $actual_node"
-cli() { "$JAVA" -cp "$CLI_HOME/lib/*" com.letta.mobile.appservercli.Main "$@"; }
+cli() { "$JAVA" -cp "$CLI_HOME/lib/*" ca.oculair.baken.appservercli.Main "$@"; }
 LETTA_ARGS=(--letta-arg=--max-old-space-size=384 --letta-arg=--max-semi-space-size=16)
 for arg in "${REQUIRES[@]}" "$LETTA_JS"; do LETTA_ARGS+=("--letta-arg=$arg"); done
-(cd "$WORK/work" && exec "$JAVA" -cp "$CLI_HOME/lib/*" com.letta.mobile.appservercli.Main app-server-serve \
+(cd "$WORK/work" && exec "$JAVA" -cp "$CLI_HOME/lib/*" ca.oculair.baken.appservercli.Main app-server-serve \
   --backend-dir "$WORK/backend" --letta-command "$(command -v "$NODE18")" "${LETTA_ARGS[@]}") \
   > "$WORK/server.out" 2> "$WORK/server.err" &
 SERVER_PID=$!

@@ -30,8 +30,8 @@ cat ~/.baken/iroh/agent-addresses.kv
 
 Current implementations:
 
-- `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/HostEndpointAddressStore.kt`
-- `android-compose/iroh-wrapper-cli/src/main/kotlin/com/letta/mobile/cli/commands/A2aWiring.kt`
+- `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/HostEndpointAddressStore.kt`
+- `android-compose/iroh-wrapper-cli/src/main/kotlin/ca/oculair/baken/cli/commands/A2aWiring.kt`
 - `HostEndpointAddressStoreRegressionTest`, `HostEndpointAddressStoreBackendMembershipTest`.
 
 The old seed script below still writes legacy per-agent rows. Do not run it

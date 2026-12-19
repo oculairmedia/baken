@@ -13,11 +13,11 @@
 | Restart | The process driver uses full-jitter backoff and a windowed crash budget. Fixed restart intervals and idle shutdown below are proposals. |
 | View transport | The Iroh view adapter uses `plugins.page.read` and `plugins.view.action` over admin RPC; the separate view ALPN proposed below is not its implemented transport. |
 
-Source evidence: [wrapper assembly](../../android-compose/iroh-wrapper-cli/src/main/kotlin/com/letta/mobile/cli/commands/PluginHostWiring.kt),
-[runtime launch](../../android-compose/sharedLogic/src/jvmMain/kotlin/com/letta/mobile/data/plugin/host/PluginDriverHost.kt),
-[host handlers and placement policy](../../android-compose/sharedLogic/src/jvmMain/kotlin/com/letta/mobile/data/plugin/host/),
-[live registry](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/controller/extras/ExternalToolRegistry.kt),
-and [view adapter](../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/plugin/remote/AdminRpcPluginViewTransport.kt).
+Source evidence: [wrapper assembly](../../android-compose/iroh-wrapper-cli/src/main/kotlin/ca/oculair/baken/cli/commands/PluginHostWiring.kt),
+[runtime launch](../../android-compose/sharedLogic/src/jvmMain/kotlin/ca/oculair/baken/data/plugin/host/PluginDriverHost.kt),
+[host handlers and placement policy](../../android-compose/sharedLogic/src/jvmMain/kotlin/ca/oculair/baken/data/plugin/host/),
+[live registry](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/controller/extras/ExternalToolRegistry.kt),
+and [view adapter](../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/plugin/remote/AdminRpcPluginViewTransport.kt).
 
 The application-wide optional/replacement interface plan is tracked in `letta-mobile-i5jdm`.
 It is subsequent design work, not functionality supplied by this canvas-specific platform.

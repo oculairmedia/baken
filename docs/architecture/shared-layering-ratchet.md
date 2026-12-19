@@ -10,7 +10,7 @@ run by `./gradlew :architecture-tests:architectureTest` inside the required CI `
 | Baseline file (`android-compose/architecture-tests/`) | Rule | Count at introduction |
 |---|---|---|
 | `package-cycle-baseline.txt` | No two packages import each other. Scans `sharedLogic` `commonMain` + `jvmAndAndroid` and `sharedUI` `commonMain`, one import graph per module. | 36 (26 sharedLogic, 10 sharedUI) |
-| `sharedlogic-ui-package-baseline.txt` | No `com.letta.mobile.ui.*` package in any `sharedLogic` production source set. UI belongs in `sharedUI`. | 7 |
+| `sharedlogic-ui-package-baseline.txt` | No `ca.oculair.baken.ui.*` package in any `sharedLogic` production source set. UI belongs in `sharedUI`. | 7 |
 
 An edge `A -> B` exists when a file in package `A` imports something from package `B` (nested
 class, member and wildcard imports resolve to the longest declared package). Only pairs that
@@ -29,9 +29,9 @@ ones named `*Main`: sharedLogic `jvmAndAndroid`, every Android/JVM `main`, the a
 ## Shrinking a baseline
 
 1. Pick a line, for example
-   `sharedLogic com.letta.mobile.data.controller <-> com.letta.mobile.data.transport.appserver`.
+   `sharedLogic ca.oculair.baken.data.controller <-> ca.oculair.baken.data.transport.appserver`.
 2. Find the imports in both directions:
-   `grep -rln '^import com.letta.mobile.data.transport.appserver\.' android-compose/sharedLogic/src/{commonMain,jvmAndAndroid}/kotlin/com/letta/mobile/data/controller/`
+   `grep -rln '^import ca.oculair.baken.data.transport.appserver\.' android-compose/sharedLogic/src/{commonMain,jvmAndAndroid}/kotlin/ca/oculair/baken/data/controller/`
    and the same the other way round.
 3. Break one direction. Usual fixes: move the shared type to the lower package (often a
    `.api` or `model` package), add an interface on the lower side that the upper side

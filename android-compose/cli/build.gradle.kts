@@ -26,7 +26,7 @@ java {
 
 application {
     applicationName = "meridian"
-    mainClass.set("com.letta.mobile.cli.Main")
+    mainClass.set("ca.oculair.baken.cli.Main")
     // The forked JVM is what loads libiroh_ffi (JNI); keep it green if a future JDK flips
     // restricted-native-access warnings into errors.
     applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")

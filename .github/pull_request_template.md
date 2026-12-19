@@ -5,7 +5,7 @@
 Shared implementation searched: <paths>
 <!-- REQUIRED (owner rule, AGENTS.md "No unshared frontend or logic"; CI fails without it).
      Replace <paths> with the sharedLogic/ and sharedUI/ paths you searched for an existing
-     implementation, e.g. sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/shell/
+     implementation, e.g. sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/shell/
      Reuse what you find; platform modules only bind. -->
 
 ## Test plan

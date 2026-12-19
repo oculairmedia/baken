@@ -2,7 +2,7 @@
 
 Dokka generates the API reference from declarations and KDoc in `sharedLogic`,
 `sharedUI`, `core:ids`, `core:runtime` and `plugin-api`. The root publication
-aggregates those modules; the `com.letta.mobile.api-documentation` convention
+aggregates those modules; the `ca.oculair.baken.api-documentation` convention
 plugin keeps their visibility and source-link settings consistent.
 
 The [API overview](../../android-compose/Module.md) introduces these modules and
@@ -176,8 +176,8 @@ replacement actually contains the information.
 | Reference | Existing authority | Further automation |
 |---|---|---|
 | Protocol and admin ownership | Pinned [protocol inventory](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json), [ownership matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json), registry parity tests | Already rendered into the [current protocol reference](../reference/current-app-server-protocol.md); the generator and verifier reject stale output. |
-| Tool schemas, wire tables and widget catalogs | Runtime registries; [LCP table test](../../android-compose/sharedLogic/src/jvmTest/kotlin/com/letta/mobile/data/plugin/wire/LcpWireDocTest.kt) and [Canvas Compose guide test](../../android-compose/sharedLogic/src/jvmTest/kotlin/com/letta/mobile/data/canvas/compose/CanvasComposeGuideDocTest.kt) already generate marked content | Publish evaluated schemas/catalogs and existing generated outputs directly; remove manual copy/paste updates while retaining parity checks. |
-| Modules, targets and dependencies | [Architecture exporter](../../android-compose/build-logic/src/main/kotlin/com/letta/mobile/architecture/ArchitectureGraphPlugin.kt) already emits configured Gradle/KMP records | Render inventories and dependency maps from its JSONL; retain human ownership/rationale beside them. |
+| Tool schemas, wire tables and widget catalogs | Runtime registries; [LCP table test](../../android-compose/sharedLogic/src/jvmTest/kotlin/ca/oculair/baken/data/plugin/wire/LcpWireDocTest.kt) and [Canvas Compose guide test](../../android-compose/sharedLogic/src/jvmTest/kotlin/ca/oculair/baken/data/canvas/compose/CanvasComposeGuideDocTest.kt) already generate marked content | Publish evaluated schemas/catalogs and existing generated outputs directly; remove manual copy/paste updates while retaining parity checks. |
+| Modules, targets and dependencies | [Architecture exporter](../../android-compose/build-logic/src/main/kotlin/ca/oculair/baken/architecture/ArchitectureGraphPlugin.kt) already emits configured Gradle/KMP records | Render inventories and dependency maps from its JSONL; retain human ownership/rationale beside them. |
 | Deployment and performance evidence | Dated captures with version, commit and scope | Validate metadata and links; require fresh captures to claim a new observation. Source pins cannot establish deployed state. |
 
 The protocol/ownership generator is implemented in

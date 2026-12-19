@@ -1,11 +1,11 @@
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
-    id("com.letta.mobile.kmp.library")
+    id("ca.oculair.baken.kmp.library")
     id("com.android.kotlin.multiplatform.library")
 }
 
 kotlin {
-    android { namespace = "com.letta.mobile.appserver.testkit" }
+    android { namespace = "ca.oculair.baken.appserver.testkit" }
     jvm()
     sourceSets {
         commonMain.dependencies {

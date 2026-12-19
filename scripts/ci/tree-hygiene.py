@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from git_ref import resolve_commit
+from package_rename_base import base_path, base_text
 
 ROOT = Path(__file__).resolve().parents[2]
 BASELINE = "scripts/ci/tree-hygiene-baseline.txt"
@@ -107,9 +108,9 @@ def exists_at_base(entry: str, base_paths: set[str]) -> bool:
 def baseline_problems(root: Path, sha: str, current: set[str]) -> list[str]:
     old = subprocess.run(["git", "-C", str(root), "show", f"{sha}:{BASELINE}"], capture_output=True)
     if old.returncode:
-        base_paths = set(git(root, "ls-tree", "-r", "-z", "--name-only", sha).decode().split("\0"))
+        base_paths = set(map(base_path, git(root, "ls-tree", "-r", "-z", "--name-only", sha).decode().split("\0")))
         return [f"baseline entry names no path at base: {e}" for e in sorted(current) if not exists_at_base(e, base_paths)]
-    return [f"baseline entry added: {entry}" for entry in sorted(current - entries(old.stdout.decode()))]
+    return [f"baseline entry added: {entry}" for entry in sorted(current - entries(base_text(old.stdout.decode())))]
 
 
 def reference_sources(root: Path) -> dict[str, str]:
@@ -142,6 +143,8 @@ def check(root: Path, base: str) -> list[str]:
     current = entries((root / BASELINE).read_text(encoding="utf-8"))
     problems = baseline_problems(root, sha, current)
     added = set(git(root, "diff", "--no-renames", "--diff-filter=A", "--name-only", "-z", sha, "--").decode().split("\0"))
+    # A file the package rename only moved is not new (letta-mobile-j7trt).
+    added -= set(map(base_path, git(root, "ls-tree", "-r", "-z", "--name-only", sha).decode().split("\0")))
     added.update(git(root, "ls-files", "--others", "--exclude-standard", "-z").decode().split("\0"))
     sources = reference_sources(root)
     for path in sorted(added - {""}):

@@ -6,7 +6,7 @@ the host through **one** API on every platform, `window.lettaView`, which a smal
 before your page's own scripts. Underneath it is JSON-RPC 2.0 over postMessage with a fixed method
 set. Nothing outside that set is answered.
 
-Source of truth: `sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/plugin/view/`
+Source of truth: `sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/plugin/view/`
 (`LcpView.kt`, `ViewBridge.kt`, `LcpViewShim.kt`, `PluginViewCsp.kt`). Plan: section 7.2 of
 `docs/design/canvas-plugin-platform-plan.md`.
 
@@ -33,10 +33,10 @@ Source of truth: `sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/plugin
 
 ## `window.lettaView`
 
-Kotlin host declarations: [ViewMethod](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.plugin.view/-view-method/index.html) and
-[LcpView limits](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.plugin.view/-lcp-view/index.html). The table below describes
+Kotlin host declarations: [ViewMethod](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.view/-view-method/index.html) and
+[LcpView limits](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.plugin.view/-lcp-view/index.html). The table below describes
 the injected JavaScript API, whose callable surface is implemented by
-[LcpViewShim](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/plugin/view/LcpViewShim.kt);
+[LcpViewShim](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/plugin/view/LcpViewShim.kt);
 it is not a duplicate Kotlin declaration inventory.
 
 | Member | What it does |

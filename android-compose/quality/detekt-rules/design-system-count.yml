@@ -1,6 +1,6 @@
 # Local counting aid only; never a CI gate. Runs every design-system rule over the paths given in
 # -PdesignLintPaths with no includes scoping, so debt work can see what is left in an area:
-#   ./gradlew :quality:detekt-rules:designSystemLintCount -PdesignLintPaths=sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/chat
+#   ./gradlew :quality:detekt-rules:designSystemLintCount -PdesignLintPaths=sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/chat
 # CI uses detekt-guardrails.yml, where each rule is scoped to paths already proven clean.
 build:
   maxIssues: -1

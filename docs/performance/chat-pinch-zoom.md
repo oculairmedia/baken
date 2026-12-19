@@ -13,13 +13,13 @@ When the user lifts, the gesture commits one snapped `fontScale` value through
 `ChatActions.setFontScale`; the owning session/host persists that setting.
 That is the only true typography/layout reflow in the current interaction.
 
-<!-- live-path: android-compose/sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/chat/surface/timeline/TimelinePinchZoom.kt -->
-<!-- live-path: android-compose/sharedUI/src/jvmTest/kotlin/com/letta/mobile/ui/chat/surface/timeline/TimelinePinchPreviewUiTest.kt -->
+<!-- live-path: android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/chat/surface/timeline/TimelinePinchZoom.kt -->
+<!-- live-path: android-compose/sharedUI/src/jvmTest/kotlin/ca/oculair/baken/ui/chat/surface/timeline/TimelinePinchPreviewUiTest.kt -->
 
 Current shared implementation (repository-relative paths):
 
-- `android-compose/sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/chat/surface/timeline/TimelinePinchZoom.kt`
-- `android-compose/sharedUI/src/jvmTest/kotlin/com/letta/mobile/ui/chat/surface/timeline/TimelinePinchPreviewUiTest.kt`
+- `android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/chat/surface/timeline/TimelinePinchZoom.kt`
+- `android-compose/sharedUI/src/jvmTest/kotlin/ca/oculair/baken/ui/chat/surface/timeline/TimelinePinchPreviewUiTest.kt`
 
 ## Why not raw realtime text reflow
 

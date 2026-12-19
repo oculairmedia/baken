@@ -1,6 +1,6 @@
 plugins {
-    id("com.letta.mobile.android.library")
-    id("com.letta.mobile.robolectric-deps")
+    id("ca.oculair.baken.android.library")
+    id("ca.oculair.baken.robolectric-deps")
     id("io.github.takahirom.roborazzi")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
@@ -30,7 +30,7 @@ detekt {
 }
 
 android {
-    namespace = "com.letta.mobile.feature.chat"
+    namespace = "ca.oculair.baken.feature.chat"
 
     buildFeatures {
         compose = true
@@ -211,7 +211,7 @@ tasks.register<Test>("rowGoldenReport") {
     systemProperty("user.timezone", "UTC")
 
     useJUnitPlatform()
-    filter { includeTestsMatching("com.letta.mobile.feature.chat.parity.RowParityScreenshotTest") }
+    filter { includeTestsMatching("ca.oculair.baken.feature.chat.parity.RowParityScreenshotTest") }
     systemProperty("letta.rowParity", "true")
     systemProperty("letta.rowParity.dir", rowParityDir.get().asFile.absolutePath)
     systemProperty("letta.rowGolden.dir", rowGoldenDir.asFile.absolutePath)

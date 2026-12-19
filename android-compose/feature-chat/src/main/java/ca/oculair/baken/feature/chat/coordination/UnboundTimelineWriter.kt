@@ -1,0 +1,16 @@
+package ca.oculair.baken.feature.chat.coordination
+
+import ca.oculair.baken.data.timeline.api.unboundTimelineWriterResult
+import ca.oculair.baken.data.timeline.api.TimelineExternalTransportWriter
+import java.lang.reflect.Proxy
+
+/**
+ * letta-mobile-by4vm.15: the writer a send pipeline holds while no runtime is captured. The canonical
+ * ledger is the only timeline, so there is no process-wide writer to fall back to: every write fails
+ * loudly (the send coordinators turn that into a failed bubble) and a reconcile reports a skip.
+ * A proxy, because each of the interface's members would otherwise be spelled out only to throw.
+ */
+internal val UnboundTimelineWriter: TimelineExternalTransportWriter = Proxy.newProxyInstance(
+    TimelineExternalTransportWriter::class.java.classLoader,
+    arrayOf(TimelineExternalTransportWriter::class.java),
+) { _, method, _ -> unboundTimelineWriterResult(method.name) } as TimelineExternalTransportWriter

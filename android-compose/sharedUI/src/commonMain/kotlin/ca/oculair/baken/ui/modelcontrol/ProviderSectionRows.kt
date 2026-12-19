@@ -1,0 +1,188 @@
+package ca.oculair.baken.ui.modelcontrol
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import ca.oculair.baken.data.repository.modelcontrol.CatalogRow
+import ca.oculair.baken.data.repository.modelcontrol.ExposureChange
+import ca.oculair.baken.data.repository.modelcontrol.ProviderConnectMethod
+import ca.oculair.baken.data.repository.modelcontrol.ProviderSection
+import ca.oculair.baken.data.repository.modelcontrol.connectMethod
+import ca.oculair.baken.data.repository.modelcontrol.connectMethodOn
+import ca.oculair.baken.ui.components.foundation.LettaStatusDot
+import ca.oculair.baken.ui.providers.icons.ProviderIcon
+import ca.oculair.baken.ui.providers.icons.ProviderIdentity
+import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.components.foundation.LettaTonalPill
+import ca.oculair.baken.ui.theme.pill.LettaPillColors
+import ca.oculair.baken.ui.theme.tokens.LettaStatusTone
+import ca.oculair.baken.ui.components.disclosure.DisclosureRow
+import ca.oculair.baken.ui.components.disclosure.DisclosureRowStyle
+import ca.oculair.baken.ui.components.line.LineDisclosure
+import androidx.compose.foundation.layout.PaddingValues
+
+/** Rows of [ProviderManagementPane]: the provider card header, its action strip, and one model. */
+
+private const val HIDDEN_ALPHA = 0.5f
+
+/** Rows under a provider indent past its mark so the model names line up with the provider name. */
+private val rowIndent = LettaDimens.Orb.md + LettaDimens.Space.sm + LettaDimens.Space.md
+
+@Composable
+internal fun ProviderHeaderRow(section: ProviderSection, expanded: Boolean, inAppSignIn: Boolean, onClick: () -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth().testTag("${ProviderManagementTags.PROVIDER_PREFIX}${section.key}"),
+    ) {
+        DisclosureRow(
+            disclosure = LineDisclosure(expanded = expanded, onToggle = onClick),
+            style = ProviderHeaderStyle,
+        ) {
+            ProviderMark(section)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(section.displayName, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
+                    LettaStatusDot(if (section.isConnected) LettaStatusTone.Success else LettaStatusTone.Idle)
+                    Text(
+                        text = providerSubtitle(section, inAppSignIn),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (section.models.isNotEmpty()) CountPill(section)
+        }
+    }
+}
+
+/** A provider header's line: the card's inset inside the toggle, the small chevron. */
+private val ProviderHeaderStyle = DisclosureRowStyle(contentPadding = PaddingValues(LettaDimens.Space.md), compactChevron = true)
+
+/** The provider's logo, or its initial, filled when it is connected. */
+@Composable
+private fun ProviderMark(section: ProviderSection) {
+    ProviderIcon(
+        provider = ProviderIdentity(section.key, section.displayName, section.provider?.brandIds().orEmpty() + section.displayName),
+        connected = section.isConnected,
+    )
+}
+
+/** "12 / 80" — exposed over total models, so a half-hidden provider reads at a glance. */
+@Composable
+private fun CountPill(section: ProviderSection) {
+    LettaTonalPill(
+        text = "${section.exposedCount} / ${section.models.size}",
+        colors = LettaPillColors(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant),
+    )
+}
+
+private fun providerSubtitle(section: ProviderSection, inAppSignIn: Boolean): String {
+    val provider = section.provider ?: return "Served by the host"
+    val connection = provider.connections.firstOrNull()
+    return when {
+        connection != null -> listOfNotNull("Connected", connection.baseUrl ?: connection.providerName).joinToString(" · ")
+        provider.connectMethodOn(inAppSignIn) == ProviderConnectMethod.SIGN_IN -> ModelControlStrings.METHOD_SIGN_IN
+        provider.isOauth -> ModelControlStrings.METHOD_TERMINAL
+        !provider.canConnectFromApp -> "Nothing to connect from the app"
+        provider.description.isNotBlank() -> provider.description
+        else -> "Not connected"
+    }
+}
+
+/** Connect / Disconnect on the left; show-all / hide-all on the right when there are models. */
+@Composable
+internal fun ProviderActionsRow(section: ProviderSection, busy: Boolean, actions: ProviderManagementActions) {
+    val provider = section.provider
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = rowIndent, top = LettaDimens.Space.xs, bottom = LettaDimens.Space.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
+        when {
+            provider == null -> Unit
+            provider.isConnected -> OutlinedButton(
+                onClick = { actions.onDisconnect(provider) },
+                enabled = !busy,
+                modifier = Modifier.testTag("${ProviderManagementTags.DISCONNECT_PREFIX}${section.key}"),
+            ) { Text("Disconnect") }
+            actions.canSignIn && provider.connectMethod == ProviderConnectMethod.SIGN_IN -> Button(
+                onClick = { actions.onSignIn(provider) },
+                enabled = !busy,
+                modifier = Modifier.testTag("${ProviderManagementTags.SIGN_IN_PREFIX}${section.key}"),
+            ) { Text(ModelControlStrings.SIGN_IN) }
+            provider.canConnectFromApp -> Button(
+                onClick = { actions.onConnect(provider) },
+                enabled = !busy,
+                modifier = Modifier.testTag("${ProviderManagementTags.CONNECT_PREFIX}${section.key}"),
+            ) { Text("Connect") }
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        if (section.models.isNotEmpty()) {
+            TextButton(
+                onClick = { actions.onProviderExposedChange(section.key, true) },
+                enabled = !section.allExposed,
+                modifier = Modifier.testTag("${ProviderManagementTags.SHOW_ALL_PREFIX}${section.key}"),
+            ) { Text("Show all") }
+            TextButton(
+                onClick = { actions.onProviderExposedChange(section.key, false) },
+                enabled = !section.noneExposed,
+                modifier = Modifier.testTag("${ProviderManagementTags.HIDE_ALL_PREFIX}${section.key}"),
+            ) { Text("Hide all") }
+        }
+    }
+}
+
+/** Name, then the handle with where else the same model is served; hidden rows are dimmed. */
+@Composable
+internal fun ModelRow(row: CatalogRow, onExposedChange: (ExposureChange) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (row.exposed) 1f else HIDDEN_ALPHA)
+            .padding(start = rowIndent, end = LettaDimens.Space.xs, top = LettaDimens.Space.xs, bottom = LettaDimens.Space.xs)
+            .testTag("${ProviderManagementTags.MODEL_PREFIX}${row.handle.value}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(row.model.model.displayName, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = modelDetail(row),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Switch(
+            checked = row.exposed,
+            onCheckedChange = { onExposedChange(ExposureChange(row.handle, it)) },
+            modifier = Modifier.testTag("${ProviderManagementTags.MODEL_SWITCH_PREFIX}${row.handle.value}"),
+        )
+    }
+}
+
+private fun modelDetail(row: CatalogRow): String = listOfNotNull(
+    row.handle.value,
+    row.alsoVia.takeIf { it.isNotEmpty() }?.let { "also via ${it.joinToString()}" },
+    row.model.reasoningEfforts.takeIf { it.isNotEmpty() }?.let { "reasoning ${it.joinToString("/")}" },
+).joinToString(" · ")

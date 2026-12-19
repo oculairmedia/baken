@@ -1,22 +1,22 @@
 # Module :plugin-api
 
 This module defines the Kotlin contracts and serialized messages used to integrate canvas plugins
-with a Meridian host. Start with [CanvasPlugin](https://oculairmedia.github.io/baken/api/plugin-api/com.letta.mobile.plugin.api/-canvas-plugin/index.html) for lifecycle and action handling, [PluginHost](https://oculairmedia.github.io/baken/api/plugin-api/com.letta.mobile.plugin.api/-plugin-host/index.html)
-for host-provided services, and [LcpMethod](https://oculairmedia.github.io/baken/api/plugin-api/com.letta.mobile.plugin.api/-lcp-method/index.html) for the corresponding wire methods. Declarations
+with a Meridian host. Start with [CanvasPlugin](https://oculairmedia.github.io/baken/api/plugin-api/ca.oculair.baken.plugin.api/-canvas-plugin/index.html) for lifecycle and action handling, [PluginHost](https://oculairmedia.github.io/baken/api/plugin-api/ca.oculair.baken.plugin.api/-plugin-host/index.html)
+for host-provided services, and [LcpMethod](https://oculairmedia.github.io/baken/api/plugin-api/ca.oculair.baken.plugin.api/-lcp-method/index.html) for the corresponding wire methods. Declarations
 describe the protocol surface; they do not imply that every runtime or optional capability is
 enabled by the current host. The process-plugin path is implemented in `sharedLogic`, while the
 in-process JAR SPI remains a contract for extension authors.
 
-# Package com.letta.mobile.plugin.api
+# Package ca.oculair.baken.plugin.api
 
 Plugin lifecycle, actions, element events, capability names and JSON-RPC messages share one typed
-contract here, with [CanvasPlugin](https://oculairmedia.github.io/baken/api/plugin-api/com.letta.mobile.plugin.api/-canvas-plugin/index.html) as the plugin extension point and [PluginHost](https://oculairmedia.github.io/baken/api/plugin-api/com.letta.mobile.plugin.api/-plugin-host/index.html) as the host-service
+contract here, with [CanvasPlugin](https://oculairmedia.github.io/baken/api/plugin-api/ca.oculair.baken.plugin.api/-canvas-plugin/index.html) as the plugin extension point and [PluginHost](https://oculairmedia.github.io/baken/api/plugin-api/ca.oculair.baken.plugin.api/-plugin-host/index.html) as the host-service
 boundary. Implementations must not treat declared capabilities or code loading as a security
-sandbox or assume every optional host service is enabled. Use [LcpMethod](https://oculairmedia.github.io/baken/api/plugin-api/com.letta.mobile.plugin.api/-lcp-method/index.html) and the message DTOs to
+sandbox or assume every optional host service is enabled. Use [LcpMethod](https://oculairmedia.github.io/baken/api/plugin-api/ca.oculair.baken.plugin.api/-lcp-method/index.html) and the message DTOs to
 adapt wire runtimes to this contract, and read the wire reference for framing, ordering and error
 behavior beyond individual Kotlin declarations.
 
-# Package com.letta.mobile.plugin.keystore
+# Package ca.oculair.baken.plugin.keystore
 
 The keystore provider SPI lets a module store secrets in any backend through one contract, with
 `KeystoreProvider` as the extension point, `SecretRef` naming a slot without its value and
@@ -26,7 +26,7 @@ rather than answering an empty value. `SecretValue` prints redacted, compares by
 serializer of its own and lends its bytes only through `revealSecretBytes`. Grants, routing and
 audit are host concerns specified in `docs/reference/contracts/keystore-v1.md`, not provided here.
 
-# Package com.letta.mobile.plugin.keystore.wire
+# Package ca.oculair.baken.plugin.keystore.wire
 
 The out-of-process keystore protocol: `KeystoreMethod` lists the `keystore.*` JSON-RPC requests a
 host sends a process provider over the LCP process framing, and the message classes are their

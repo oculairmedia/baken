@@ -5,7 +5,7 @@
 # Data model serialization (kotlinx.serialization)
 # Keep fields and constructors for all data models.
 # ---------------------------------------------------------------------------
--keepclassmembers class com.letta.mobile.data.model.** {
+-keepclassmembers class ca.oculair.baken.data.model.** {
     <fields>;
     <init>(...);
 }
@@ -41,13 +41,13 @@
 # ("ie6 has no methods [checkpointAndRestoreConfig]"). Either one fails app start in
 # minified builds (perf-gate red on main 81787e1cb: "Target package ... is not running").
 # ---------------------------------------------------------------------------
--keep interface com.letta.mobile.data.repository.api.I*Repository {
+-keep interface ca.oculair.baken.data.repository.api.I*Repository {
     <methods>;
 }
 
 # letta-mobile-by4vm.15: feature-chat's UnboundTimelineWriter is a Proxy over this interface
 # (the writer a send pipeline holds while no runtime is captured) and answers by method name.
--keep interface com.letta.mobile.data.timeline.api.TimelineExternalTransportWriter {
+-keep interface ca.oculair.baken.data.timeline.api.TimelineExternalTransportWriter {
     <methods>;
 }
 
@@ -120,7 +120,7 @@
 # ---------------------------------------------------------------------------
 # Navigation type-safe routes (kotlinx.serialization)
 # ---------------------------------------------------------------------------
--keepclassmembers class com.letta.mobile.ui.navigation.** {
+-keepclassmembers class ca.oculair.baken.ui.navigation.** {
     <fields>;
     <init>(...);
 }
@@ -163,14 +163,14 @@
 # them, so the native lib's JNI lookup fails -> NoSuchMethodError -> SIGABRT
 # on launch (release/minified only; debug works). DO NOT REMOVE these keeps —
 # removing them crashes every production user on app open.
--keep class com.letta.mobile.runtime.local.NativeLettaCodeNodeBridge { *; }
--keepclassmembers class com.letta.mobile.runtime.local.NativeLettaCodeNodeBridge {
+-keep class ca.oculair.baken.runtime.local.NativeLettaCodeNodeBridge { *; }
+-keepclassmembers class ca.oculair.baken.runtime.local.NativeLettaCodeNodeBridge {
     public static *** onNativeStdoutLine(java.lang.String);
     public static *** onNativeStderrLine(java.lang.String);
 }
 # Keep any native method declarations in the runtime.local package (JNI side
 # resolves these by name+signature too).
--keepclasseswithmembernames class com.letta.mobile.runtime.local.** {
+-keepclasseswithmembernames class ca.oculair.baken.runtime.local.** {
     native <methods>;
 }
 

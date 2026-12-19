@@ -1,0 +1,64 @@
+package ca.oculair.baken.data.node.host
+
+import ca.oculair.baken.data.model.HostId
+import ca.oculair.baken.data.transport.iroh.AddressResolution
+import ca.oculair.baken.data.transport.iroh.AgentSendResult
+import ca.oculair.baken.data.transport.iroh.HostEndpointAddressStore
+import ca.oculair.baken.data.transport.iroh.IrohAgentAddressResolver
+import ca.oculair.baken.data.transport.iroh.IrohAgentIdentity
+import ca.oculair.baken.data.transport.iroh.IrohAgentMessage
+import ca.oculair.baken.data.transport.iroh.IrohAgentMessageSender
+import computer.iroh.Endpoint
+import computer.iroh.EndpointOptions
+import computer.iroh.RelayMode
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+
+/**
+ * Sends one agent-to-agent message over Iroh as its sending agent: the path behind both the
+ * `meridian agent-message send` command and the in-process `agent_message_send` tool, so the two
+ * cannot drift.
+ */
+object AgentMessageDelivery {
+    /** `~/.baken/iroh/identities`, where each agent's Iroh identity key lives. */
+    fun defaultIdentityDir(): File = ca.oculair.baken.data.bakenhome.BakenHome.file("iroh/identities")
+
+    /** `~/.baken/iroh/agent-addresses.kv`, the host address book. */
+    fun defaultAddressStore(): File = ca.oculair.baken.data.bakenhome.BakenHome.file("iroh/agent-addresses.kv")
+
+    /**
+     * Resolves [message]'s recipient in the address book [addressStore], then dials it from an Iroh
+     * endpoint bound with the sender's identity from [identityDir], so the recipient can verify who
+     * sent it. A recipient that does not resolve is reported without binding an endpoint. The
+     * endpoint is shut down before this returns. No relay reachable within five seconds is reported
+     * as a failure rather than waited out.
+     */
+    suspend fun send(message: IrohAgentMessage, identityDir: File, addressStore: File): AgentSendResult {
+        val resolver = IrohAgentAddressResolver(HostEndpointAddressStore(addressStore))
+        val destination = when (val resolution = resolver.resolve(message.toAgentId)) {
+            is AddressResolution.Found -> HostId(resolution.address.nodeIdHex)
+            is AddressResolution.Unavailable -> return AgentSendResult.Unaddressable(message.toAgentId, resolution.reason)
+        }
+        val identity = IrohAgentIdentity.loadOrCreate(message.fromAgentId, identityDir)
+        val endpoint = Endpoint.bind(
+            EndpointOptions(
+                relayMode = RelayMode.defaultMode(),
+                secretKey = identity.secretKeyBytes,
+                alpns = listOf(IrohAgentMessage.ALPN),
+            ),
+        )
+        try {
+            // online() has no bound of its own: with no reachable relay it would wait forever.
+            val online = withTimeoutOrNull(ONLINE_TIMEOUT_MS) { endpoint.online() } != null
+            return if (online) {
+                IrohAgentMessageSender(endpoint, resolver).sendTo(message, destination)
+            } else {
+                AgentSendResult.Failed(message.toAgentId, "relay_unreachable")
+            }
+        } finally {
+            runCatching { endpoint.shutdown() }
+        }
+    }
+
+    private const val ONLINE_TIMEOUT_MS = 5_000L
+}

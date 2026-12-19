@@ -10,7 +10,7 @@ the wire unchanged for existing Iroh clients. All three runs of the suite are pa
 desktop's shell attaches to its own node through `NodeSession` over the in-process carrier; a shell attaching to a
 remote node still dials it through `IrohAppServerTransport` until the shell migration.**
 
-Code: `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/node/carrier/`.
+Code: `android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/node/carrier/`.
 Fixture: `android-compose/sharedLogic/src/commonTest/resources/contracts/node-carrier/v1.json`.
 Suite: `NodeCarrierContractSuite` (commonTest, same package), with `ScriptedContractNode` and the reference
 `LoopbackNodeCarrier` beside it.

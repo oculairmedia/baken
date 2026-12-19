@@ -11,11 +11,11 @@
         tools:replace="android:allowBackup">
         <!-- Only the instrumentation shell can prepare the isolated benchmark package. -->
         <receiver
-            android:name="com.letta.mobile.probes.CoreBenchmarkReceiver"
+            android:name="ca.oculair.baken.probes.CoreBenchmarkReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
         <activity
-            android:name="com.letta.mobile.probes.NativeProbeActivity"
+            android:name="ca.oculair.baken.probes.NativeProbeActivity"
             android:exported="true"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />

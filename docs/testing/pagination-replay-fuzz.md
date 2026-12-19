@@ -6,10 +6,10 @@ Local focused run (one Gradle build at a time on shared hosts):
 export JAVA_HOME=/usr/lib/jvm/jdk-26
 cd android-compose
 ./gradlew --no-daemon --max-workers=2 :sharedLogic:jvmTest \
-  --tests 'com.letta.mobile.util.DeterministicFuzzSupportTest' \
-  --tests 'com.letta.mobile.util.AgentConversationFleetFuzzTest' \
-  --tests 'com.letta.mobile.util.PaginationHelpersFuzzTest' \
-  --tests 'com.letta.mobile.data.timeline.TimelineStreamReplayFuzzTest'
+  --tests 'ca.oculair.baken.util.DeterministicFuzzSupportTest' \
+  --tests 'ca.oculair.baken.util.AgentConversationFleetFuzzTest' \
+  --tests 'ca.oculair.baken.util.PaginationHelpersFuzzTest' \
+  --tests 'ca.oculair.baken.data.timeline.TimelineStreamReplayFuzzTest'
 ```
 
 Strict detekt (sharedLogic, JDK 21):
@@ -44,7 +44,7 @@ Proves pagination fuzz catches real production regressions (not inverted asserti
 
 ```bash
 ROOT=$(git rev-parse --show-toplevel)
-PROD="$ROOT/android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/repository/PaginationHelpers.kt"
+PROD="$ROOT/android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/repository/PaginationHelpers.kt"
 BACKUP=$(mktemp)
 cp -f "$PROD" "$BACKUP"
 trap 'cp -f "$BACKUP" "$PROD"; rm -f "$BACKUP"' EXIT
@@ -53,7 +53,7 @@ sed -i 's/if (fresh.isEmpty()) return merged/if (false \&\& fresh.isEmpty()) ret
 export JAVA_HOME=/usr/lib/jvm/jdk-26
 cd "$ROOT/android-compose"
 if ./gradlew --no-daemon --max-workers=2 :sharedLogic:jvmTest \
-  --tests 'com.letta.mobile.util.PaginationHelpersFuzzTest.seededOffsetExhaustMatchesScheduleExpectation'; then
+  --tests 'ca.oculair.baken.util.PaginationHelpersFuzzTest.seededOffsetExhaustMatchesScheduleExpectation'; then
   echo UNEXPECTED_PASS
   exit 1
 fi
@@ -61,7 +61,7 @@ fi
 # not merely a failed build, compilation error, or stale result.
 cp -f "$BACKUP" "$PROD"
 ./gradlew --no-daemon --max-workers=2 :sharedLogic:jvmTest \
-  --tests 'com.letta.mobile.util.PaginationHelpersFuzzTest'
+  --tests 'ca.oculair.baken.util.PaginationHelpersFuzzTest'
 git diff -- "$PROD"   # must be empty
 ```
 

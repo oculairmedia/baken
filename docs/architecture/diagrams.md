@@ -36,7 +36,7 @@ flowchart LR
     Fanout --> Turn["AppServerTurnEngine / turn subscribers"]
 ```
 
-[KtorAppServerWebSocketTransport](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/transport/appserver/KtorAppServerWebSocketTransport.kt) owns one connection generation. [AppServerInboundDelivery](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/transport/appserver/AppServerInboundDelivery.kt) preserves arrival order for the main path; do not merge the two derived views to reconstruct that order. A full transport queue fails the generation. [RuntimeEventFanout](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/controller/fanout/RuntimeEventFanout.kt) uses nonblocking offers and detaches a full subscriber, isolating that subscriber from other runtimes.
+[KtorAppServerWebSocketTransport](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/transport/appserver/KtorAppServerWebSocketTransport.kt) owns one connection generation. [AppServerInboundDelivery](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/transport/appserver/AppServerInboundDelivery.kt) preserves arrival order for the main path; do not merge the two derived views to reconstruct that order. A full transport queue fails the generation. [RuntimeEventFanout](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/controller/fanout/RuntimeEventFanout.kt) uses nonblocking offers and detaches a full subscriber, isolating that subscriber from other runtimes.
 
 ## Hosting and client paths
 
@@ -50,4 +50,4 @@ flowchart TB
     Local["LocalAppServerHost"] --> AppServer
 ```
 
-Android's embedded launcher runs libnode in process; JVM hosts launch a process. Both use [LocalAppServerHost](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/runtime/host/LocalAppServerHost.kt). The production host wrapper is `:iroh-wrapper-cli`; `:appserver-cli` supervises/probes an App Server and is a separate artifact. See [deployment guide](app-server-controller-deploy.md).
+Android's embedded launcher runs libnode in process; JVM hosts launch a process. Both use [LocalAppServerHost](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/host/LocalAppServerHost.kt). The production host wrapper is `:iroh-wrapper-cli`; `:appserver-cli` supervises/probes an App Server and is a separate artifact. See [deployment guide](app-server-controller-deploy.md).

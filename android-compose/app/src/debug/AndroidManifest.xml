@@ -6,63 +6,63 @@
         <!-- Debug/self-test hooks for ADB validation. These components live only
              in the debug source set and are not packaged in release builds. -->
         <receiver
-            android:name="com.letta.mobile.runtime.sensors.DeviceSensorSelfTestReceiver"
+            android:name="ca.oculair.baken.runtime.sensors.DeviceSensorSelfTestReceiver"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.letta.mobile.DEVICE_SENSOR_SELF_TEST" />
+                <action android:name="ca.oculair.baken.DEVICE_SENSOR_SELF_TEST" />
             </intent-filter>
         </receiver>
 
         <receiver
-            android:name="com.letta.mobile.runtime.mobileactions.MobileIntentActionsSelfTestReceiver"
+            android:name="ca.oculair.baken.runtime.mobileactions.MobileIntentActionsSelfTestReceiver"
             android:enabled="true"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.letta.mobile.MOBILE_INTENT_ACTIONS_SELF_TEST" />
+                <action android:name="ca.oculair.baken.MOBILE_INTENT_ACTIONS_SELF_TEST" />
             </intent-filter>
         </receiver>
 
         <receiver
-            android:name="com.letta.mobile.runtime.local.LiteRtSelfTestReceiver"
+            android:name="ca.oculair.baken.runtime.local.LiteRtSelfTestReceiver"
             android:enabled="true"
             android:exported="true" />
 
         <receiver
-            android:name="com.letta.mobile.runtime.local.LocalContextClearReceiver"
+            android:name="ca.oculair.baken.runtime.local.LocalContextClearReceiver"
             android:enabled="true"
             android:exported="true" />
 
         <service
-            android:name="com.letta.mobile.runtime.sensors.DeviceSensorSelfTestService"
+            android:name="ca.oculair.baken.runtime.sensors.DeviceSensorSelfTestService"
             android:enabled="true"
             android:exported="true" />
 
         <activity
-            android:name="com.letta.mobile.runtime.sensors.DeviceSensorSelfTestActivity"
+            android:name="ca.oculair.baken.runtime.sensors.DeviceSensorSelfTestActivity"
             android:enabled="true"
             android:exported="true"
             android:noHistory="true"
             android:theme="@style/Theme.LettaMobile.Starting" />
 
         <activity
-            android:name="com.letta.mobile.runtime.actions.DeviceActionCommandActivity"
+            android:name="ca.oculair.baken.runtime.actions.DeviceActionCommandActivity"
             android:enabled="true"
             android:exported="true"
             android:noHistory="true"
             android:theme="@style/Theme.LettaMobile.Starting" />
 
         <!-- Rive mascot spike bench. Debug-only, launched by ADB:
-             am start -n <applicationId>/com.letta.mobile.debug.MascotDebugActivity -->
+             am start -n <applicationId>/ca.oculair.baken.debug.MascotDebugActivity -->
         <activity
-            android:name="com.letta.mobile.debug.MascotDebugActivity"
+            android:name="ca.oculair.baken.debug.MascotDebugActivity"
             android:exported="true"
             android:label="Mascot bench" />
 
         <!-- Rust core slice: starts a core node, shows node.info and timings. Debug-only, launched by ADB:
-             am start -n <applicationId>/com.letta.mobile.debug.BakenCoreSliceActivity -->
+             am start -n <applicationId>/ca.oculair.baken.debug.BakenCoreSliceActivity -->
         <activity
-            android:name="com.letta.mobile.debug.BakenCoreSliceActivity"
+            android:name="ca.oculair.baken.debug.BakenCoreSliceActivity"
             android:exported="true"
             android:label="Core slice" />
     </application>

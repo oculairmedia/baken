@@ -1,0 +1,304 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
+package ca.oculair.baken.ui.chat.surface.timeline
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertIsEnabled
+import ca.oculair.baken.data.timeline.toRenderItem
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.model.MessageId
+import kotlinx.coroutines.flow.first
+import ca.oculair.baken.data.model.AssistantMessage
+import ca.oculair.baken.data.timeline.CanonicalExternalTransportWriter
+import ca.oculair.baken.data.timeline.CanonicalPendingLocalStore
+import ca.oculair.baken.data.timeline.CanonicalTimelineCoordinator
+import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation
+import ca.oculair.baken.data.timeline.IndexedCanonicalTimelineMaintenance
+import ca.oculair.baken.data.timeline.TimelineRemotePageAdapter
+import ca.oculair.baken.data.timeline.TimelineRemotePageRequest
+import ca.oculair.baken.data.timeline.TimelinePageProgress
+import ca.oculair.baken.data.timeline.TimelineTransport
+import ca.oculair.baken.data.timeline.TimelineBoundedStore
+import ca.oculair.baken.data.timeline.TimelineStoreTransaction
+import kotlinx.coroutines.CancellationException
+import ca.oculair.baken.data.timeline.snapshot.TimelineScope
+import ca.oculair.baken.ui.chat.render.ChatUiState
+import ca.oculair.baken.ui.chat.render.ConversationState
+import ca.oculair.baken.ui.chat.session.ChatSurfaceCapabilities
+import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
+import ca.oculair.baken.ui.chat.surface.ChatSurfaceAppearance
+import ca.oculair.baken.ui.chat.surface.DockedReplyCard
+import ca.oculair.baken.ui.chat.surface.DockedReplyParams
+import ca.oculair.baken.ui.chat.surface.RecordingChatActions
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.JsonPrimitive
+import java.lang.reflect.Proxy
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.fail
+
+/** Click the real shared list's actions for both overlay and paged failures. */
+class PendingTimelineActionsUiTest {
+    private val main = ManualMainDispatcher()
+
+    @BeforeTest fun installMain() { Dispatchers.setMain(main) }
+    @AfterTest fun removeMain() { Dispatchers.resetMain() }
+
+    @Test fun liveFailureOffersWorkingRetryAndDismiss() = actions(inHistory = false)
+    @Test fun pagedFailureOffersWorkingRetryAndDismiss() = actions(inHistory = true)
+
+    @Test fun dockedLiveFailureOffersWorkingRetryAndDismiss() = actions(inHistory = false, docked = true)
+    @Test fun dockedPagedFailureOffersWorkingRetryAndDismiss() = actions(inHistory = true, docked = true)
+
+    @Test fun rejectedRetryShowsFeedbackAndRemainsEnabled() = rejectedAction(retry = true)
+    @Test fun rejectedDismissShowsFeedbackAndRemainsEnabled() = rejectedAction(retry = false)
+
+    @Test fun throwingRetryShowsFeedbackAndRemainsEnabled() = throwingAction(retry = true)
+    @Test fun throwingDismissShowsFeedbackAndRemainsEnabled() = throwingAction(retry = false)
+    @Test fun cancelledRetryRemainsEnabledWithoutRejection() =
+        throwingAction(retry = true, failure = CancellationException("action cancelled"))
+    @Test fun cancelledDismissRemainsEnabledWithoutRejection() =
+        throwingAction(retry = false, failure = CancellationException("action cancelled"))
+
+    private fun throwingAction(
+        retry: Boolean,
+        failure: Throwable = AssertionError("pending storage unavailable"),
+    ) = runComposeUiTest {
+        val scope = TimelineScope("throwing-action", "conversation", "agent")
+        val ui = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val reject = java.util.concurrent.atomic.AtomicBoolean(false)
+        val attempted = java.util.concurrent.atomic.AtomicBoolean(false)
+        val delegate = UiFrameTimelineStore()
+        val store = object : TimelineBoundedStore by delegate {
+            override suspend fun <T> transaction(scope: TimelineScope, block: suspend TimelineStoreTransaction.() -> T): T {
+                if (reject.get()) {
+                    attempted.set(true)
+                    throw failure
+                }
+                return delegate.transaction(scope, block)
+            }
+        }
+        val coordinator = CanonicalTimelineCoordinator(store, historyTransport(false))
+        val owner = runBlocking { coordinator.acquire(scope) }
+        val record = CanonicalPendingLocalStore.Record("throwing", "prompt", emptyList(), "2026-10-28T12:00:00Z")
+        val presentation = runBlocking {
+            coordinator.appendPending(owner, record)
+            coordinator.markPending(owner, record.otid, CanonicalPendingLocalStore.Delivery.Failed)
+            CanonicalTimelinePresentation.open(coordinator, owner, ui)
+        }
+        try {
+            val row = record.copy(delivery = CanonicalPendingLocalStore.Delivery.Failed).toRenderItem()
+            setContent { MaterialTheme { PendingPromptActions(row, presentation) } }
+            reject.set(true)
+            val (button, feedback) = if (retry) {
+                "Retry" to "Couldn’t retry this message. Try again."
+            } else {
+                "Dismiss" to "Couldn’t dismiss this message. Try again."
+            }
+            onNodeWithText(button).performClick()
+            waitUntil(timeoutMillis = 10_000) { main.drain(); attempted.get() }
+            if (failure is CancellationException) {
+                waitForIdle()
+                onNodeWithText(feedback).assertDoesNotExist()
+            } else {
+                waitUntil(timeoutMillis = 10_000) {
+                    main.drain()
+                    onAllNodesWithText(feedback).fetchSemanticsNodes().isNotEmpty()
+                }
+            }
+            onNodeWithText(button).assertIsEnabled()
+            assertEquals(listOf(record.otid), owner.session.pending.value.map { it.otid })
+        } finally {
+            reject.set(false)
+            runBlocking { presentation.close() }
+            ui.cancel()
+        }
+    }
+
+    @Test fun aQueuedRetryThatCannotBeDispatchedOffersRetryAgain() = runComposeUiTest {
+        val scope = TimelineScope("suspended-rejection", "conversation", "agent")
+        val ui = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val coordinator = CanonicalTimelineCoordinator(UiFrameTimelineStore(), historyTransport(false))
+        val owner = runBlocking { coordinator.acquire(scope) }
+        val writer = CanonicalExternalTransportWriter(coordinator, { _, _ -> scope },
+            IndexedCanonicalTimelineMaintenance(coordinator, ui, { _, _, _ -> }, { throw it }))
+        val record = CanonicalPendingLocalStore.Record("rejected", "prompt", emptyList(), "2026-10-28T12:00:00Z")
+        val presentation = runBlocking {
+            coordinator.appendPending(owner, record)
+            coordinator.markPending(owner, record.otid, CanonicalPendingLocalStore.Delivery.Failed)
+            CanonicalTimelinePresentation.open(coordinator, owner, ui)
+        }
+        try {
+            showTimeline(presentation, scope, docked = false)
+            awaitRetry()
+            onNodeWithText("Retry").performClick()
+            waitUntil(timeoutMillis = 10_000) { main.drain(); onAllNodesWithText("Retry").fetchSemanticsNodes().isEmpty() }
+            // The retry waits in the outbox for the agent's sender, which here cannot submit it.
+            val queued = runBlocking { writer.queuedRetries(AgentId("agent")).first { it.isNotEmpty() } }
+            assertEquals(
+                listOf(ConversationId(scope.conversationId) to record.otid),
+                queued.map { (conversation, retry) -> conversation to retry.otid },
+            )
+            val attempt = queued.single().second.attempt
+            runBlocking {
+                coordinator.markPending(owner, record.otid, CanonicalPendingLocalStore.Delivery.Failed, attempt)
+            }
+            awaitRetry()
+            onNodeWithText("Retry").assertIsEnabled()
+        } finally {
+            runBlocking { presentation.close() }
+            ui.cancel()
+        }
+    }
+
+    private fun rejectedAction(retry: Boolean) = runComposeUiTest {
+        val scope = TimelineScope("rejection-backend", "conversation", "agent")
+        val ui = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val store = UiFrameTimelineStore()
+        val coordinator = CanonicalTimelineCoordinator(store, historyTransport(false))
+        val owner = runBlocking { coordinator.acquire(scope) }
+        val record = CanonicalPendingLocalStore.Record("rejected", "prompt", emptyList(), "2026-10-28T12:00:00Z")
+        val presentation = runBlocking {
+            coordinator.appendPending(owner, record)
+            coordinator.markPending(owner, record.otid, CanonicalPendingLocalStore.Delivery.Failed)
+            CanonicalTimelinePresentation.open(coordinator, owner, ui)
+        }
+        val row = record.copy(delivery = CanonicalPendingLocalStore.Delivery.Failed).toRenderItem()
+        try {
+            setContent { MaterialTheme { PendingPromptActions(row, presentation) } }
+            // Another path acts on the prompt first, so the action on screen is refused: a retry is
+            // already queued, or the prompt was already discarded. (Only a retry can move a failed
+            // prompt back to Sending; a Sending report no longer does.)
+            runBlocking {
+                if (retry) assertTrue(presentation.retry(MessageId(record.otid)))
+                else CanonicalPendingLocalStore(store).discardFailed(scope, record.otid)
+            }
+            val button = if (retry) "Retry" else "Dismiss"
+            onNodeWithText(button).performClick()
+            val message = if (retry) "Couldn’t retry this message. Try again." else "Couldn’t dismiss this message. Try again."
+            waitUntil(timeoutMillis = 10_000) { main.drain(); onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithText(button).assertIsEnabled()
+            assertEquals(1, owner.session.pending.value.size)
+        } finally {
+            runBlocking { presentation.close() }
+            ui.cancel()
+        }
+    }
+
+    private fun actions(inHistory: Boolean, docked: Boolean = false) = runComposeUiTest {
+        val scope = TimelineScope("backend", "bubble-conversation", "agent")
+        val ui = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val store = UiFrameTimelineStore()
+        val transport = historyTransport(inHistory)
+        val coordinator = CanonicalTimelineCoordinator(store, transport)
+        val owner = runBlocking { coordinator.acquire(scope) }
+        val maintenance = IndexedCanonicalTimelineMaintenance(coordinator, ui, { _, _, _ -> }, { throw it })
+        val writer = CanonicalExternalTransportWriter(coordinator, { _, _ -> scope }, maintenance)
+        val record = CanonicalPendingLocalStore.Record("own-otid", "Prompt to dismiss", emptyList(), "2026-10-28T12:00:00Z")
+        val presentation = runBlocking {
+            coordinator.appendPending(owner, record)
+            coordinator.markPending(owner, record.otid, CanonicalPendingLocalStore.Delivery.Failed)
+            coordinator.reconcileRecent(owner)
+            CanonicalTimelinePresentation.open(coordinator, owner, ui)
+        }
+        try {
+            showTimeline(presentation, scope, docked)
+            assertFailedRow(presentation, inHistory)
+            onNodeWithText("Retry").performClick()
+            waitUntil(timeoutMillis = 10_000) { main.drain(); onAllNodesWithText("Retry").fetchSemanticsNodes().isEmpty() }
+            assertEquals(CanonicalPendingLocalStore.Delivery.Sending, owner.session.pending.value.single().delivery)
+            // The retry is queued for this conversation's sender, keeping the prompt's identity.
+            val queued = runBlocking { writer.queuedRetries(AgentId("agent")).first { it.isNotEmpty() } }
+            assertEquals(
+                listOf(scope.conversationId to record.otid),
+                queued.map { (conversation, retry) -> conversation.value to retry.otid },
+            )
+            runBlocking { coordinator.markPending(owner, record.otid, CanonicalPendingLocalStore.Delivery.Failed) }
+            awaitRetry()
+            onNodeWithText("Dismiss").performClick()
+            waitUntil(timeoutMillis = 10_000) { main.drain(); owner.session.pending.value.isEmpty() }
+            waitUntil(timeoutMillis = 10_000) { main.drain(); onAllNodesWithText("Dismiss").fetchSemanticsNodes().isEmpty() }
+            assertTrue(runBlocking { CanonicalPendingLocalStore(store).load(scope) }.isEmpty())
+        } finally {
+            runBlocking { presentation.close() }
+            ui.cancel()
+        }
+    }
+
+    private fun historyTransport(inHistory: Boolean): TimelineTransport {
+        val history = if (inHistory) listOf(AssistantMessage(
+            "newer", contentRaw = JsonPrimitive("Newer history"), date = "2026-10-28T12:01:00Z",
+        )) else emptyList()
+        val unexpected = Proxy.newProxyInstance(TimelineTransport::class.java.classLoader, arrayOf(TimelineTransport::class.java)) {
+            _, method, _ -> fail("Unexpected transport call: ${method.name}")
+        } as TimelineTransport
+        return object : TimelineTransport by unexpected {
+            override suspend fun listConversationMessagePage(request: TimelineRemotePageRequest, progress: TimelinePageProgress?) =
+                TimelineRemotePageAdapter.fromMessages(request, history, hasMore = false)
+        }
+    }
+
+    private fun ComposeUiTest.showTimeline(
+        presentation: CanonicalTimelinePresentation,
+        scope: TimelineScope,
+        docked: Boolean,
+    ) {
+        setContent {
+            MaterialTheme {
+                Box(Modifier.size(width = 420.dp, height = 720.dp)) {
+                    val state = ChatUiState(conversationState = ConversationState.Ready(scope.conversationId), isLoadingMessages = false)
+                    if (docked) {
+                        DockedReplyCard(DockedReplyParams(
+                            state, presentation, RecordingChatActions(), ChatSurfaceCapabilities.Default,
+                            ChatSurfaceHost(), ChatSurfaceAppearance(), {},
+                        ))
+                    } else ChatTimeline(
+                        state = state,
+                        pagedTimeline = presentation,
+                        actions = RecordingChatActions(),
+                        capabilities = ChatSurfaceCapabilities.Default,
+                        host = ChatSurfaceHost(),
+                        appearance = ChatSurfaceAppearance(),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun ComposeUiTest.awaitRetry() = waitUntil(timeoutMillis = 10_000) {
+        main.drain()
+        onAllNodesWithText("Retry").fetchSemanticsNodes().size == 1
+    }
+
+    private fun ComposeUiTest.assertFailedRow(presentation: CanonicalTimelinePresentation, inHistory: Boolean) {
+        awaitRetry()
+        // The live bubble can draw before Paging has reported resident history. Wait for
+        // the intended path so this test cannot pass by clicking its transient overlay twin.
+        waitUntil(timeoutMillis = 10_000) {
+            main.drain()
+            presentation.live.value.any { it.key == "msg-own-otid" } == !inHistory
+        }
+        awaitRetry()
+        onNodeWithText("Dismiss").assertExists()
+        assertEquals(!inHistory, presentation.live.value.any { it.key == "msg-own-otid" }, "exercise the intended row path")
+    }
+}

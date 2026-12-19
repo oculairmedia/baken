@@ -4,7 +4,7 @@
 
 ## Code audit — 2026-10-18
 
-The endpoint/ALPN integration is no longer only a “next slice”: [AutomergeIrohRepoProtocol](../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/AutomergeIrohRepoProtocol.kt) implements `meridian/automerge-repo/1`, peer allowlisting, framing and Samod transport; [IrohNodeEndpoint](../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/IrohNodeEndpoint.kt) routes injected protocol handlers on the existing endpoint. `AppServerServeIrohCommand` wires a notebook repository when notebook directory and peer IDs are configured. SharedLogic's JVM/Android source set depends on Automerge 0.0.9, so the original header's “do not ship until” sentence is not a description of an enforced Gradle packaging gate.
+The endpoint/ALPN integration is no longer only a “next slice”: [AutomergeIrohRepoProtocol](../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/AutomergeIrohRepoProtocol.kt) implements `meridian/automerge-repo/1`, peer allowlisting, framing and Samod transport; [IrohNodeEndpoint](../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/IrohNodeEndpoint.kt) routes injected protocol handlers on the existing endpoint. `AppServerServeIrohCommand` wires a notebook repository when notebook directory and peer IDs are configured. SharedLogic's JVM/Android source set depends on Automerge 0.0.9, so the original header's “do not ship until” sentence is not a description of an enforced Gradle packaging gate.
 
 The source confirms transport/store use, not that the historical license-text concern has been resolved or that a general replicated-agent authority/election implementation exists. The next-step paragraph below predates the notebook implementation. Keep Home authority/leases as separate design work and use the actual protocol/host bindings for current integration. `AutomergeIrohRepoInteropTest` remains opt-in live QUIC coverage; it was not rerun for this docs-only audit.
 
@@ -105,7 +105,7 @@ The probe passes on Windows x86-64 with JDK 21:
 
 ```text
 ./gradlew :sharedLogic:jvmTest \
-  --tests com.letta.mobile.data.transport.iroh.AutomergeIrohRepoInteropTest \
+  --tests ca.oculair.baken.data.transport.iroh.AutomergeIrohRepoInteropTest \
   -DrunIrohLiveE2E=true
 
 BUILD SUCCESSFUL

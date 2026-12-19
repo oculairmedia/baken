@@ -1,7 +1,7 @@
 {
   "method": "node.info",
   "version": 1,
-  "handler": "android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/node/info/NodeInfoService.kt",
+  "handler": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/node/info/NodeInfoService.kt",
   "cases": [
     {
       "name": "unconfigured-node",

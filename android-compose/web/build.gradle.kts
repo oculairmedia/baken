@@ -7,7 +7,7 @@ plugins {
     id("org.jetbrains.compose")
     id("io.gitlab.arturbosch.detekt")
     // The `brand` extension: page title, manifest name and icons from branding/brand.properties.
-    id("com.letta.mobile.brand")
+    id("ca.oculair.baken.brand")
 }
 
 detekt {

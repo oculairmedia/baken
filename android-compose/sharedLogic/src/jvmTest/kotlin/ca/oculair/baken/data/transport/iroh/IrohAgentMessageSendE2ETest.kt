@@ -1,0 +1,97 @@
+package ca.oculair.baken.data.transport.iroh
+
+import ca.oculair.baken.data.controller.node.iroh.LocalBackendAdminStore
+import computer.iroh.Endpoint
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import org.junit.After
+
+/**
+ * Real-loopback probe for the direct agent-to-agent send path. Dials a second
+ * in-process Iroh endpoint (the "receiver") over the a2a ALPN and asserts the
+ * envelope arrives exactly once and is acked. Relays are disabled on both ends,
+ * so the dial never leaves this machine: it runs in the default jvmTest.
+ *
+ * letta-mobile-xmpqm: the receiver address is published as ONE host record
+ * with a permissive fake [LocalBackendAdminStore]; the host record is the
+ * kv line that lets resolve() return the address under any agentId.
+ */
+class IrohAgentMessageSendE2ETest {
+
+    private lateinit var senderEndpoint: Endpoint
+    private lateinit var receiverEndpoint: Endpoint
+
+    @After fun tearDown() {
+        runBlocking {
+            if (::senderEndpoint.isInitialized) runCatching { senderEndpoint.shutdown() }
+            if (::receiverEndpoint.isInitialized) runCatching { receiverEndpoint.shutdown() }
+        }
+    }
+
+    private class AlwaysPresentFakeBackend : LocalBackendAdminStore(File.createTempFile("bn008-2-fake", "")) {
+        override fun agentExists(agentId: String): Boolean = true
+    }
+
+    @Test
+    fun sendDeliversEnvelopeExactlyOnceAndIsAcked() = runBlocking {
+        senderEndpoint = bindLoopbackEndpoint()
+        receiverEndpoint = bindLoopbackEndpoint(alpns = listOf(IrohAgentMessage.ALPN))
+
+        val received = AtomicInteger(0)
+        var lastMsgId: String? = null
+
+        // Minimal receiver loop: accept -> acceptBi -> read envelope -> ack.
+        val listener = launch(Dispatchers.IO) {
+            val incoming = receiverEndpoint.acceptNext() ?: return@launch
+            val conn = incoming.accept().connect()
+            conn.use { c ->
+                val bi = c.acceptBi()
+                bi.use { stream ->
+                    val wire = IrohFrameCodec.readOne(stream.recv()) ?: return@launch
+                    val msg = IrohAgentMessage.decode(wire)
+                    received.incrementAndGet()
+                    lastMsgId = msg.msgId
+                    val send = stream.send()
+                    IrohFrameCodec.write(
+                        send,
+                        IrohAgentMessageAck(
+                            msgId = msg.msgId,
+                            accepted = true,
+                            applicationDelivered = true,
+                        ).encode(),
+                    )
+                    send.finish()
+                }
+            }
+        }
+
+        // Publish the host record (ONE kv line per letta-mobile-xmpqm).
+        val store = HostEndpointAddressStore(
+            File.createTempFile("bn008-2", ".kv").apply { deleteOnExit() },
+            AlwaysPresentFakeBackend(),
+        )
+        val recvAddr = receiverEndpoint.addr()
+        val nodeHex = recvAddr.id().toBytes().joinToString("") { "%02x".format(it) }
+        val direct = withContext(Dispatchers.IO) { recvAddr.directAddresses().map { it } }
+        store.register(IrohAgentAddress("host", nodeHex, direct))
+        val resolver = IrohAgentAddressResolver(store)
+
+        val sender = IrohAgentMessageSender(senderEndpoint, resolver)
+        val result = sender.send(
+            IrohAgentMessage("agent-send", "agent-recv", body = "hello a2a", msgId = "m-1", ts = 1L),
+        )
+
+        listener.join()
+        val delivered = assertIs<AgentSendResult.Delivered>(result)
+        assertEquals("m-1", delivered.msgId)
+        assertEquals(1, received.get(), "the receiver must get the envelope exactly once")
+        assertEquals("m-1", lastMsgId)
+    }
+}

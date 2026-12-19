@@ -17,7 +17,7 @@ guard = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(guard)
 
 SHARED_CONTRACTS = """\
-package com.letta.mobile.ui.shell
+package ca.oculair.baken.ui.shell
 interface ChatPort
 class PanelSlots(
     val main: () -> Unit,
@@ -51,10 +51,10 @@ class FixtureRepo:
     @staticmethod
     def binding(card: str, pane: str = "{ Pane() }") -> str:
         return f"""\
-package com.letta.mobile.platform
-import com.letta.mobile.ui.shell.PanelSlots
-import com.letta.mobile.ui.shell.ShellHost
-import com.letta.mobile.ui.shell.ChatPort
+package ca.oculair.baken.platform
+import ca.oculair.baken.ui.shell.PanelSlots
+import ca.oculair.baken.ui.shell.ShellHost
+import ca.oculair.baken.ui.shell.ChatPort
 class PortBinding : ChatPort {{
     val host = ShellHost(slots = PanelSlots(main = {{ Main() }}, card = {card}, pane = {pane}))
 }}
@@ -114,7 +114,7 @@ class ParityGateTest(unittest.TestCase):
     def test_platform_logic_file_fails_and_a_binding_passes(self):
         self.assertEqual(0, self.repo.run("platform-code")[0])
         write(self.repo.root, "android-compose/desktop/src/main/kotlin/Logic.kt",
-              "package com.letta.mobile.desktop\nclass DesktopReducer {\n    fun reduce(a: Int) = a + 1\n}\n")
+              "package ca.oculair.baken.desktop\nclass DesktopReducer {\n    fun reduce(a: Int) = a + 1\n}\n")
         status, out = self.repo.run("platform-code")
         self.assertEqual(1, status)
         self.assertIn("NEW PLATFORM LOGIC FILE: android-compose/desktop/src/main/kotlin/Logic.kt", out)
@@ -132,12 +132,12 @@ class ParityGateTest(unittest.TestCase):
 
     def test_mirrored_type_fails_unless_it_implements_the_shared_one(self):
         write(self.repo.root, "android-compose/web/src/wasmJsMain/kotlin/Mirror.kt",
-              "package com.letta.mobile.web\nclass WebChatPort {\n}\n")
+              "package ca.oculair.baken.web\nclass WebChatPort {\n}\n")
         status, out = self.repo.run("mirror-names")
         self.assertEqual(1, status)
         self.assertIn("NEW MIRRORED TYPE: WebChatPort mirrors shared ChatPort", out)
         write(self.repo.root, "android-compose/web/src/wasmJsMain/kotlin/Mirror.kt",
-              "package com.letta.mobile.web\nimport com.letta.mobile.ui.shell.ChatPort\nclass WebChatPort : ChatPort\n")
+              "package ca.oculair.baken.web\nimport ca.oculair.baken.ui.shell.ChatPort\nclass WebChatPort : ChatPort\n")
         self.assertEqual(0, self.repo.run("mirror-names")[0])
 
     def test_two_platforms_mirroring_each_other_fail(self):

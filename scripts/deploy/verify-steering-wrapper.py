@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 
 def verify(distribution: Path) -> None:
-    root = 'com/letta/mobile/data/controller/'
+    root = 'ca/oculair/baken/data/controller/'
     with ZipFile(distribution / 'lib' / 'sharedLogic-jvm.jar') as jar:
         relay = jar.read(root + 'node/iroh/IrohNodeConnection.class')
         controller = jar.read(root + 'DefaultAppServerController.class')

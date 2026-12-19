@@ -1,7 +1,7 @@
 {
   "method": "schedule.delete",
   "version": 1,
-  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/ScheduleAdminHandlers.kt",
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/ScheduleAdminHandlers.kt",
   "cases": [
     {
       "name": "scoped-owner",

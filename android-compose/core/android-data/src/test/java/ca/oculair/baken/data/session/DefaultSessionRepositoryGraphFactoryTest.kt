@@ -1,0 +1,145 @@
+package ca.oculair.baken.data.session
+
+import ca.oculair.baken.data.model.LettaConfig
+import ca.oculair.baken.data.model.LlmModel
+import ca.oculair.baken.data.model.Provider
+import ca.oculair.baken.data.model.ProviderId
+import ca.oculair.baken.data.repository.api.ISettingsRepository
+import ca.oculair.baken.data.repository.iroh.IrohScheduleRepository
+import ca.oculair.baken.data.repository.ScheduleRepository
+import ca.oculair.baken.data.transport.iroh.IrohChannelTransport
+import ca.oculair.baken.runtime.BackendKind
+import ca.oculair.baken.testutil.FakeModelApi
+import ca.oculair.baken.testutil.FakeProviderApi
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+private fun <T> lazyOf(value: T): dagger.Lazy<T> = dagger.Lazy { value }
+
+class DefaultSessionRepositoryGraphFactoryTest {
+
+    private val agentDao: ca.oculair.baken.data.local.AgentDao = mockk(relaxed = true)
+    private val conversationDao: ca.oculair.baken.data.local.ConversationDao = mockk(relaxed = true)
+    private val appContext: android.content.Context = mockk(relaxed = true)
+
+    private fun factory(
+        settingsRepository: ISettingsRepository? = null,
+        modelApi: FakeModelApi? = null,
+        providerApi: FakeProviderApi? = null,
+    ): DefaultSessionRepositoryGraphFactory =
+        createTestDefaultSessionRepositoryGraphFactory {
+            this.agentDao = lazyOf(this@DefaultSessionRepositoryGraphFactoryTest.agentDao)
+            this.conversationDao = lazyOf(this@DefaultSessionRepositoryGraphFactoryTest.conversationDao)
+            this.appContext = this@DefaultSessionRepositoryGraphFactoryTest.appContext
+            this.settingsRepository = settingsRepository
+            modelApi?.let { this.modelApi = it }
+            providerApi?.let { this.providerApi = it }
+        }
+
+    private fun settingsWith(config: LettaConfig): ISettingsRepository {
+        every { appContext.filesDir } returns java.io.File(
+            System.getProperty("java.io.tmpdir"),
+            "letta-session-graph-test",
+        )
+        val settingsRepository: ISettingsRepository = mockk()
+        every { settingsRepository.activeConfig } returns MutableStateFlow(config)
+        return settingsRepository
+    }
+
+    @Test
+    fun `create clears daos and produces remote descriptor by default`() {
+        val graph = factory().create()
+
+        coVerify { agentDao.deleteAll() }
+        coVerify { conversationDao.deleteAll() }
+        coVerify { conversationDao.deleteAllRefreshStates() }
+
+        assertEquals(BackendKind.RemoteLetta, graph.backendDescriptor.kind)
+        assertEquals("remote-letta:default", graph.backendDescriptor.backendId.value)
+    }
+
+    @Test
+    fun `remote and local configs map to remote descriptors`() {
+        val remote = factory(
+            settingsRepository = settingsWith(
+                LettaConfig(
+                    id = "test-remote",
+                    mode = LettaConfig.Mode.SELF_HOSTED,
+                    serverUrl = "https://test.letta.com",
+                ),
+            ),
+        ).create()
+        assertEquals(BackendKind.RemoteLetta, remote.backendDescriptor.kind)
+        assertEquals("remote-letta:test-remote", remote.backendDescriptor.backendId.value)
+        assertEquals("https://test.letta.com", remote.backendDescriptor.label)
+
+        val localDisabled = factory(
+            settingsRepository = settingsWith(
+                LettaConfig(
+                    id = "test-local",
+                    mode = LettaConfig.Mode.LOCAL,
+                    serverUrl = "local",
+                ),
+            ),
+        ).create()
+        assertEquals("remote-letta:test-local", localDisabled.backendDescriptor.backendId.value)
+    }
+
+    @Test
+    fun `iroh graph binds canonical shared schedule repository and iroh transport`() {
+        val config = LettaConfig(
+            id = "test-iroh",
+            mode = LettaConfig.Mode.SELF_HOSTED,
+            serverUrl = "iroh://test",
+            accessToken = "token",
+        )
+        val graph = factory(settingsRepository = settingsWith(config)).create()
+
+        assertTrue(graph.scheduleRepository is IrohScheduleRepository)
+        assertTrue(graph.channelTransport is IrohChannelTransport)
+        assertFalse(graph.scheduleRepository is ScheduleRepository)
+        graph.close()
+    }
+
+    @Test
+    fun `create wires model repository that refreshes full catalog without calling listProviders`() = runTest {
+        val modelApi = FakeModelApi().apply {
+            llmModels += model("openai/gpt-4o")
+            llmModels += model("anthropic/claude-sonnet")
+        }
+        val providerApi = FakeProviderApi().apply {
+            providers += Provider(
+                id = ProviderId("p1"),
+                name = "OpenAI",
+                providerType = "openai",
+            )
+        }
+        val graph = factory(modelApi = modelApi, providerApi = providerApi).create()
+
+        graph.modelRepository.refreshLlmModels()
+
+        assertFalse(providerApi.calls.contains("listProviders"))
+        assertEquals(
+            setOf("openai/gpt-4o", "anthropic/claude-sonnet"),
+            graph.modelRepository.llmModels.value.map { it.handle }.toSet(),
+        )
+        graph.close()
+    }
+
+    private fun model(handle: String): LlmModel {
+        val provider = handle.substringBefore('/')
+        return LlmModel(
+            id = handle,
+            name = handle.substringAfter('/'),
+            handle = handle,
+            providerType = provider,
+        )
+    }
+}

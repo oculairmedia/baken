@@ -20,12 +20,12 @@ on:
       - "scripts/embedded-runtime/**"
       - "scripts/patch-embedded-letta-code-tool-groups.cjs"
       - "android-compose/letta-code-runtime/**"
-      - "android-compose/build-logic/src/main/kotlin/com/letta/mobile/embedded/**"
+      - "android-compose/build-logic/src/main/kotlin/ca/oculair/baken/embedded/**"
       - "android-compose/appserver-cli/**"
-      - "android-compose/sharedLogic/src/*/kotlin/com/letta/mobile/data/runtime/host/**"
-      - "android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/appserver/**"
-      - "android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/model/CompactAgentProfile.kt"
-      - "android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/transport/appserver/CompactProfileRuntimePolicy.kt"
+      - "android-compose/sharedLogic/src/*/kotlin/ca/oculair/baken/data/runtime/host/**"
+      - "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/appserver/**"
+      - "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/model/CompactAgentProfile.kt"
+      - "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/transport/appserver/CompactProfileRuntimePolicy.kt"
   push:
     branches: [main]
   workflow_dispatch:

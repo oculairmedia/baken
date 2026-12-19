@@ -2,7 +2,7 @@
 
 `io.kotest:kotest-property` is the standard harness for invariant tests on merge logic, value classes, and protocol validators — code paths where example-based tests keep missing edge cases. It generates many inputs per run and shrinks failures to a minimal counter-example, so a broken invariant surfaces as the smallest input that breaks it instead of a one-off repro.
 
-Reference bead: `letta-mobile-3wo3`. Worked example: `TimelineSyncMergePropertyTest` in `android-compose/core/android-data/src/test/java/com/letta/mobile/data/timeline/`.
+Reference bead: `letta-mobile-3wo3`. Worked example: `TimelineSyncMergePropertyTest` in `android-compose/core/android-data/src/test/java/ca/oculair/baken/data/timeline/`.
 
 ## Why
 

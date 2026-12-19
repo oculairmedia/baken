@@ -1,0 +1,16 @@
+package ca.oculair.baken.data.chat.projection
+
+import ca.oculair.baken.data.model.UiMessage
+
+/**
+ * Whether the message carries its text and nothing else: no tool call, generated UI, approval,
+ * attachment or canvas card. Only such a message can be an echo the chat
+ * folds away; one carrying anything more is always shown.
+ */
+internal fun UiMessage.carriesOnlyText(): Boolean =
+    toolCalls.isNullOrEmpty() &&
+        generatedUi == null &&
+        approvalRequest == null &&
+        approvalResponse == null &&
+        attachments.isEmpty() &&
+        artifacts.isEmpty()

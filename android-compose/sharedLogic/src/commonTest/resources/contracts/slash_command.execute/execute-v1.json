@@ -1,7 +1,7 @@
 {
   "method": "slash_command.execute",
   "version": 1,
-  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/SlashCommandAdminHandlers.kt",
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/SlashCommandAdminHandlers.kt",
   "cases": [
     {
       "name": "confirmed-output",

@@ -26,9 +26,9 @@ the `.bat` launcher on Windows.
 android-compose/appserver-cli/build/install/meridian-app-server/bin/meridian-app-server app-server-serve --backend-dir /absolute/path/to/backend --letta-command letta
 ```
 
-[AppServerServeCommand](../../android-compose/appserver-cli/src/main/kotlin/com/letta/mobile/appservercli/AppServerServeCommand.kt) requires `--backend-dir` (or `LETTA_LOCAL_BACKEND_DIR`) and fences exclusive ownership before launch. `--letta-arg` is repeatable for arguments before `server`. `--unit` records the restart authority.
+[AppServerServeCommand](../../android-compose/appserver-cli/src/main/kotlin/ca/oculair/baken/appservercli/AppServerServeCommand.kt) requires `--backend-dir` (or `LETTA_LOCAL_BACKEND_DIR`) and fences exclusive ownership before launch. `--letta-arg` is repeatable for arguments before `server`. `--unit` records the restart authority.
 
-The shared [LocalAppServerHost](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/runtime/host/LocalAppServerHost.kt) launches `server --backend local` on an ephemeral loopback port with a fresh capability token. The command prints readiness and the token-file location once `/readyz` responds, waits for exit and does not restart it. The caller/service manager owns restart. Earlier examples using this command's `--listen`, `--ws-auth`, `--ws-token-file` or a fixed old npm pin are obsolete; those are not options of the current serve command.
+The shared [LocalAppServerHost](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/host/LocalAppServerHost.kt) launches `server --backend local` on an ephemeral loopback port with a fresh capability token. The command prints readiness and the token-file location once `/readyz` responds, waits for exit and does not restart it. The caller/service manager owns restart. Earlier examples using this command's `--listen`, `--ws-auth`, `--ws-token-file` or a fixed old npm pin are obsolete; those are not options of the current serve command.
 
 ## Smoke an existing server
 
@@ -36,7 +36,7 @@ The shared [LocalAppServerHost](../../android-compose/sharedLogic/src/commonMain
 android-compose/appserver-cli/build/install/meridian-app-server/bin/meridian-app-server app-server-smoke --url ws://127.0.0.1:<port> --token <capability-token> --agent <agent-id> --conversation <conversation-id> --message hello
 ```
 
-[AppServerSmokeCommand](../../android-compose/appserver-cli/src/main/kotlin/com/letta/mobile/appservercli/AppServerSmokeCommand.kt) requires URL, agent, conversation and message (the first three also have `APP_SERVER_TEST_*` environment forms). The token is optional only when the target does not require auth. `--second-conversation` exercises concurrent turns; `--image` is repeatable. This sends a real turn to the selected agent.
+[AppServerSmokeCommand](../../android-compose/appserver-cli/src/main/kotlin/ca/oculair/baken/appservercli/AppServerSmokeCommand.kt) requires URL, agent, conversation and message (the first three also have `APP_SERVER_TEST_*` environment forms). The token is optional only when the target does not require auth. `--second-conversation` exercises concurrent turns; `--image` is repeatable. This sends a real turn to the selected agent.
 
 ## Serve Iroh
 
@@ -46,6 +46,6 @@ The [shim-retirement runbook](lettashim-retirement-deployment-runbook.md) preser
 
 ## Capability boundaries
 
-[CapabilityNegotiator](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/controller/capability/CapabilityNegotiator.kt) and `FactoryVsExtendedDeploymentTest` cover injected baseline/extended capability sets and safe defaults. They are not proof that a stock server implements a custom advertisement endpoint, or that every product screen works directly against stock WS. Production wrapper tooling is wired in [AppServerServeIrohCommand](../../android-compose/iroh-wrapper-cli/src/main/kotlin/com/letta/mobile/cli/commands/AppServerServeIrohCommand.kt); exact adopted admin methods and denials are in the [ownership matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json).
+[CapabilityNegotiator](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/controller/capability/CapabilityNegotiator.kt) and `FactoryVsExtendedDeploymentTest` cover injected baseline/extended capability sets and safe defaults. They are not proof that a stock server implements a custom advertisement endpoint, or that every product screen works directly against stock WS. Production wrapper tooling is wired in [AppServerServeIrohCommand](../../android-compose/iroh-wrapper-cli/src/main/kotlin/ca/oculair/baken/cli/commands/AppServerServeIrohCommand.kt); exact adopted admin methods and denials are in the [ownership matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json).
 
 The single source for the bundled/contract version is [letta-code-runtime.properties](../../android-compose/letta-code-runtime/letta-code-runtime.properties); the captured protocol and hashes are in [app-server-v2-contract-matrix.json](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json). A fixture proves its recorded package behavior, not the health or version of an arbitrary remote endpoint.

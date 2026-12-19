@@ -154,7 +154,7 @@ asserts behaviour that must hold for the layer to be worth its latency, plus a
 round-trip latency budget.
 
 The Kotlin client lives in
-`android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/system1/`
+`android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/system1/`
 and its fixtures are verbatim payloads from this service, so a rename on either
 side of the contract fails a test.
 

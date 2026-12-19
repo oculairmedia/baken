@@ -120,7 +120,7 @@ tasks.test {
     // alone must re-run it rather than reuse an up-to-date or cached result.
     inputs.files(
         fileTree(rootProject.projectDir.resolve("app/src/main/res")) { include("values*/colors.xml") },
-        rootProject.projectDir.resolve("sharedLogic/src/commonMain/kotlin/com/letta/mobile/ui/theme/ThemeTokens.kt"),
+        rootProject.projectDir.resolve("sharedLogic/src/commonMain/kotlin/ca/oculair/baken/ui/theme/ThemeTokens.kt"),
     ).withPropertyName("splashColourMirror").withPathSensitivity(PathSensitivity.RELATIVE)
     // StructureExportFixtureTest pins the export to the golden package_headroom.py also matches.
     inputs.dir(rootProject.projectDir.resolve("../scripts/tests/fixtures/structure-parity"))

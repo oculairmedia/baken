@@ -9,7 +9,7 @@ Extends [voice endpoint v1](voice-endpoint-v1.md) under its coexistence rules: a
 highest family both sides advertise. v1 (shared speech-server setup, `voice.transcribe`, `voice.speech`) is unchanged and
 stays the cascade-mode and fallback path.
 
-Kotlin: wire types and seam interfaces in `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/voice/host/v2/`
+Kotlin: wire types and seam interfaces in `android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/voice/host/v2/`
 (settings, wake catalog, device), `.../v2/base/` (names, id and sample types, error codes), `.../v2/turn/` (hands-free turn, decision seam),
 `.../v2/live/` (live session: Realtime-shaped events).
 

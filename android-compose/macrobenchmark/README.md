@@ -33,12 +33,12 @@ Connect a device and run:
 # Startup only
 ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest \
     -Pandroid.testInstrumentationRunnerArguments.class=\
-com.letta.mobile.macrobenchmark.StartupBenchmark
+ca.oculair.baken.macrobenchmark.StartupBenchmark
 
 # Scroll jank only
 ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest \
     -Pandroid.testInstrumentationRunnerArguments.class=\
-com.letta.mobile.macrobenchmark.ScrollJankBenchmark
+ca.oculair.baken.macrobenchmark.ScrollJankBenchmark
 ```
 
 Results land under

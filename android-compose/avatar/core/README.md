@@ -9,7 +9,7 @@ renderer internals stay at those platform edges.
 - **One asset, one contract**: the mascot is a Rive file (`AvatarFormat.RIVE`);
   the core never reads it, it drives it through `AvatarRuntime`.
 - **Renderer abstraction second**: everything a renderer needs flows through
-  [`AvatarRuntime`](src/commonMain/kotlin/com/letta/mobile/avatar/core/AvatarRuntime.kt)
+  [`AvatarRuntime`](src/commonMain/kotlin/ca/oculair/baken/avatar/core/AvatarRuntime.kt)
   and the normalized manifest — renderer internals never leak upward.
 - **Platform optimization third.**
 
@@ -25,7 +25,7 @@ renderer internals stay at those platform edges.
 | `MascotIdentity` | Shape + colour, persisted per agent. |
 | `HeadlessAvatarRuntime` | Renderer-less reference implementation: full state machine, clamped weights, subclass hooks (`loadCapabilities`, `onPlayGesture`, …) for adapters. |
 
-Packages under `com.letta.mobile.avatar.core`, each under the structure gate's
+Packages under `ca.oculair.baken.avatar.core`, each under the structure gate's
 default 50-type limit; no sub-package depends on the root, so they stay free of cycles:
 
 | Package | Holds | Depends on |

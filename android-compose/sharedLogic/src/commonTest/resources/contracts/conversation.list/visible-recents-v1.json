@@ -1,7 +1,7 @@
 {
   "method": "conversation.list",
   "version": 1,
-  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/ConversationAdminHandlers.kt",
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/ConversationAdminHandlers.kt",
   "cases": [
     {
       "name": "visible",

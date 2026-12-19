@@ -1,0 +1,146 @@
+package ca.oculair.baken.testutil
+
+import ca.oculair.baken.data.api.ApiException
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.model.LettaMessage
+import ca.oculair.baken.data.model.LettaResponse
+import ca.oculair.baken.data.model.MessageSearchRequest
+import ca.oculair.baken.data.model.MessageSearchResult
+import ca.oculair.baken.data.model.MessageCreateRequest
+import ca.oculair.baken.data.model.StopReason
+import ca.oculair.baken.data.model.UsageStatistics
+import io.ktor.utils.io.ByteReadChannel
+
+open class FakeMessageApi : TestMessageSource() {
+    var messages = mutableListOf<LettaMessage>()
+    var searchResults = mutableListOf<MessageSearchResult>()
+    var shouldFail = false
+    val calls = mutableListOf<String>()
+    var lastFetchConversationId: String? = null
+    var lastFetchMessageLimit: Int? = null
+    var lastFetchBeforeMessageId: String? = null
+    var lastListAgentId: String? = null
+    var lastListLimit: Int? = null
+    var lastListBefore: String? = null
+    var lastListAfter: String? = null
+    var lastListOrder: String? = null
+    var lastListConversationId: String? = null
+    var lastCancelAgentId: String? = null
+    var lastCancelRunIds: List<String>? = null
+    var lastNoStreamConversationId: String? = null
+    var lastNoStreamRequest: MessageCreateRequest? = null
+    var lastStreamConversationId: String? = null
+    var lastStreamRequest: MessageCreateRequest? = null
+    var lastSendAgentId: String? = null
+    var lastSendRequest: MessageCreateRequest? = null
+    var lastSearchRequest: MessageSearchRequest? = null
+    var lastResetAgentId: String? = null
+    var lastConversationMessagesLimit: Int? = null
+    var lastConversationMessagesOrder: String? = null
+
+    override suspend fun fetchRecentMessages(
+        conversationId: ConversationId,
+        messageLimit: Int,
+        beforeMessageId: String?,
+    ): List<LettaMessage> {
+        calls.add("fetchRecentMessages:$conversationId")
+        if (shouldFail) throw ApiException(500, "Server error")
+        lastFetchConversationId = conversationId.value
+        lastFetchMessageLimit = messageLimit
+        lastFetchBeforeMessageId = beforeMessageId
+        return messages.take(messageLimit)
+    }
+
+    override suspend fun listMessages(
+        agentId: AgentId,
+        limit: Int?,
+        before: String?,
+        after: String?,
+        order: String?,
+        conversationId: ConversationId?,
+    ): List<LettaMessage> {
+        calls.add("listMessages:$agentId")
+        if (shouldFail) throw ApiException(500, "Server error")
+        lastListAgentId = agentId.value
+        lastListLimit = limit
+        lastListBefore = before
+        lastListAfter = after
+        lastListOrder = order
+        lastListConversationId = conversationId?.value
+        return messages
+    }
+
+    override suspend fun listConversationMessages(
+        conversationId: ConversationId,
+        limit: Int?,
+        after: String?,
+        order: String?,
+    ): List<LettaMessage> {
+        calls.add("listConversationMessages:$conversationId")
+        if (shouldFail) throw ApiException(500, "Server error")
+        lastConversationMessagesLimit = limit
+        lastConversationMessagesOrder = order
+        val ordered = if (order == "desc") messages.reversed() else messages.toList()
+        return limit?.let { ordered.take(it) } ?: ordered
+    }
+
+    override suspend fun sendConversationMessage(
+        conversationId: ConversationId,
+        request: MessageCreateRequest,
+    ): ByteReadChannel {
+        calls.add("sendConversationMessage:$conversationId")
+        if (shouldFail) throw ApiException(500, "Server error")
+        lastStreamConversationId = conversationId.value
+        lastStreamRequest = request
+        return ByteReadChannel("data: [DONE]\n\n")
+    }
+
+    override suspend fun sendConversationMessageNoStream(
+        conversationId: ConversationId,
+        request: MessageCreateRequest,
+    ): LettaResponse {
+        calls.add("sendConversationMessageNoStream:$conversationId")
+        if (shouldFail) throw ApiException(500, "Server error")
+        lastNoStreamConversationId = conversationId.value
+        lastNoStreamRequest = request
+        return LettaResponse(
+            messages = emptyList(),
+            stopReason = StopReason(reason = "end_turn"),
+            usage = UsageStatistics(totalTokens = 0),
+        )
+    }
+
+    override suspend fun sendMessage(agentId: AgentId, request: MessageCreateRequest): LettaResponse {
+        calls.add("sendMessage:$agentId")
+        if (shouldFail) throw ApiException(500, "Server error")
+        lastSendAgentId = agentId.value
+        lastSendRequest = request
+        return LettaResponse(
+            messages = emptyList(),
+            stopReason = StopReason(reason = "end_turn"),
+            usage = UsageStatistics(totalTokens = 0),
+        )
+    }
+
+    override suspend fun cancelMessage(agentId: AgentId, runIds: List<String>?): Map<String, String> {
+        calls.add("cancelMessage:$agentId")
+        if (shouldFail) throw ApiException(500, "Server error")
+        lastCancelAgentId = agentId.value
+        lastCancelRunIds = runIds
+        return mapOf("status" to "cancelled")
+    }
+
+    override suspend fun searchMessages(request: MessageSearchRequest): List<MessageSearchResult> {
+        calls.add("searchMessages")
+        if (shouldFail) throw ApiException(500, "Server error")
+        lastSearchRequest = request
+        return searchResults.toList()
+    }
+
+    override suspend fun resetMessages(agentId: AgentId) {
+        calls.add("resetMessages:$agentId")
+        if (shouldFail) throw ApiException(500, "Server error")
+        lastResetAgentId = agentId.value
+    }
+}

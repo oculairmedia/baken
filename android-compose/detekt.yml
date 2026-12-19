@@ -94,7 +94,7 @@ style:
       - "androidx.compose.foundation.*"
       - "androidx.compose.material3.*"
       - "androidx.compose.material.icons.*"
-      - "com.letta.mobile.data.model.*"
+      - "ca.oculair.baken.data.model.*"
 
 coroutines:
   GlobalCoroutineUsage:

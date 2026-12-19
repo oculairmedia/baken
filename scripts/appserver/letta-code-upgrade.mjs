@@ -43,7 +43,7 @@ const INVENTORY = join(fixtureRoot, "installed-protocol-v2-inventory.json");
 const REPO_LOADER = "scripts/appserver/runtime-patches/letta-code-patch-loader.mjs";
 const HOST_LOADER_DIR = "/opt/baken/runtime-patches/current";
 const EMBEDDED_PATCH_DIR = "android-compose/letta-code-runtime/patches";
-const EMBEDDED_TASK = "android-compose/build-logic/src/main/kotlin/com/letta/mobile/embedded/PrepareEmbeddedLettaCodeAssetsTask.kt";
+const EMBEDDED_TASK = "android-compose/build-logic/src/main/kotlin/ca/oculair/baken/embedded/PrepareEmbeddedLettaCodeAssetsTask.kt";
 const TOOL_GROUP_PATCH = "scripts/patch-embedded-letta-code-tool-groups.cjs";
 const CURSOR_IMPORT_CHECK = "check-no-static-cursor-import.mjs";
 // The babel packages the embedded pipeline installs next to the patches (PrepareEmbeddedLettaCodeAssetsTask).

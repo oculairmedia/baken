@@ -290,7 +290,7 @@ class Capture:
                 raise RuntimeError("fixture ownership changed; refusing recovery")
             self.metadata["recoveryAfterStuckSpinner"] = True
             adb("shell", "am", "force-stop", PACKAGE)
-            adb("shell", "am", "start", "-n", PACKAGE + "/com.letta.mobile.MainActivity")
+            adb("shell", "am", "start", "-n", PACKAGE + "/ca.oculair.baken.MainActivity")
             time.sleep(5)
             recovery = dump(self.directory, "recovery")
             self.metadata["recoveryStillShowsStop"] = any(

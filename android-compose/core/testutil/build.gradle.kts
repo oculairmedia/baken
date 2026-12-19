@@ -1,9 +1,9 @@
 plugins {
-    id("com.letta.mobile.android.library")
+    id("ca.oculair.baken.android.library")
 }
 
 android {
-    namespace = "com.letta.mobile.core.testutil"
+    namespace = "ca.oculair.baken.core.testutil"
 }
 
 dependencies {

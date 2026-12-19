@@ -68,7 +68,7 @@ def install_capture(args):
         print(f"install: {PACKAGE} still {status['dexoptStatus']} after compile; run {status['dexoptCompileCommands']}", flush=True)
     adb("shell", "setprop", "log.tag.LettaCoreLoop", "VERBOSE")
     adb("shell", "am", "force-stop", PACKAGE)
-    adb("shell", "am", "start", "-n", PACKAGE + "/com.letta.mobile.MainActivity")
+    adb("shell", "am", "start", "-n", PACKAGE + "/ca.oculair.baken.MainActivity")
     time.sleep(5)
     return status
 

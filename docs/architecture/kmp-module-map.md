@@ -22,6 +22,6 @@ The product Gradle root is `android-compose/`. Its [settings](../../android-comp
 
 The [sharedLogic build](../../android-compose/sharedLogic/build.gradle.kts) and [sharedUI build](../../android-compose/sharedUI/build.gradle.kts) define exact source-set dependency edges.
 
-`SharedLogicIsolationTest` prevents sharedLogic from depending on platform/UI modules. `SharedUiIsolationTest` requires sharedLogic and forbids platform apps, Android data/features/designsystem and plugin-view. It does **not** restrict sharedUI to only one project dependency: avatar/core, drawbox and the Skia renderer support are current dependencies; test fixtures are a test dependency. Both tests live in [architecture-tests](../../android-compose/architecture-tests/src/test/kotlin/com/letta/mobile/architecture/).
+`SharedLogicIsolationTest` prevents sharedLogic from depending on platform/UI modules. `SharedUiIsolationTest` requires sharedLogic and forbids platform apps, Android data/features/designsystem and plugin-view. It does **not** restrict sharedUI to only one project dependency: avatar/core, drawbox and the Skia renderer support are current dependencies; test fixtures are a test dependency. Both tests live in [architecture-tests](../../android-compose/architecture-tests/src/test/kotlin/ca/oculair/baken/architecture/).
 
 wasm sharedUI is implemented. The [entrypoint layout decision](kmp-phase-6-entrypoints.md) retains `app/`, `desktop/`, and `web/`; the historical `apps/*` proposal is not pending implementation.

@@ -176,8 +176,8 @@ If you can run the canonical emulator locally:
 cd android-compose
 ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=\
-com.letta.mobile.macrobenchmark.StartupBenchmark#coldStartupCompilationPartial,\
-com.letta.mobile.macrobenchmark.StartupBenchmark#warmStartup
+ca.oculair.baken.macrobenchmark.StartupBenchmark#coldStartupCompilationPartial,\
+ca.oculair.baken.macrobenchmark.StartupBenchmark#warmStartup
 
 python3 perf/check_baselines.py \
   macrobenchmark/build/outputs/connected_android_test_additional_output \
@@ -299,8 +299,8 @@ benchmark-only automation launch extra. For the mini, obtain the Iroh ticket
 from `/opt/letta-test-server/current-iroh-ticket` on `graphiti`; construct a
 base64 JSON payload with `serverUrl` set to `iroh://<ticket>`, a nonempty
 `accessToken`, `configId` set to `automation-auth`, and `mode` set to
-`SELF_HOSTED`. Launch `com.letta.mobile.MainActivity` with the extra
-`com.letta.mobile.extra.AUTOMATION_CONFIG_PAYLOAD_BASE64`. Use only a
+`SELF_HOSTED`. Launch `ca.oculair.baken.MainActivity` with the extra
+`ca.oculair.baken.extra.AUTOMATION_CONFIG_PAYLOAD_BASE64`. Use only a
 dedicated test host and test credentials: AndroidX logs the launch intent,
 including its encoded payload, to device logcat. Do not commit tickets or
 tokens or share unredacted device logs. Confirm the conversation opens and
@@ -336,7 +336,7 @@ export ANDROID_SERIAL=711KPAE0914240
   -Pandroid.testInstrumentationRunnerArguments.conversationTitle="$CONVERSATION_TITLE" \
   -Pandroid.testInstrumentationRunnerArguments.conversationIndex="$CONVERSATION_INDEX" \
   -Pandroid.testInstrumentationRunnerArguments.conversationMarker="$CONVERSATION_MARKER" \
-  -Pandroid.testInstrumentationRunnerArguments.class='com.letta.mobile.macrobenchmark.ScrollJankBenchmark#scrollChatListCompilationNone,com.letta.mobile.macrobenchmark.ComposerTypingBenchmark#typeComposerCompilationNone,com.letta.mobile.macrobenchmark.ComposerTypingBenchmark#settleTurnCompilationNone'
+  -Pandroid.testInstrumentationRunnerArguments.class='ca.oculair.baken.macrobenchmark.ScrollJankBenchmark#scrollChatListCompilationNone,ca.oculair.baken.macrobenchmark.ComposerTypingBenchmark#typeComposerCompilationNone,ca.oculair.baken.macrobenchmark.ComposerTypingBenchmark#settleTurnCompilationNone'
 ```
 
 Android 11 does not provide AndroidX's `frameOverrunMs` (it requires API 31),

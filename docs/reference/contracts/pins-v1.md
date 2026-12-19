@@ -4,9 +4,9 @@ Status: **frozen for v1.** Bead: letta-mobile-885b7.
 
 Fixtures: one per method, `android-compose/sharedLogic/src/commonTest/resources/contracts/<method>/pins-v1.json`,
 each paired with a short spec in `docs/reference/contracts/<method>/pins-v1.md`.
-Wire names and error codes: `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/pins/wire/`.
+Wire names and error codes: `android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/pins/wire/`.
 Client (`SharedAgentPins`, `AgentPinsSnapshot`, `channelAgentPinsLink`): `.../data/pins/shared/`.
-Host routes, store and push: `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/pins/`.
+Host routes, store and push: `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/pins/`.
 Contract tests: `AgentPinsFixtureTest` (commonTest) decodes every case through the client types;
 `AgentPinsRoutesTest` (jvmTest) replays every case through the real routes; `WireContractsTest`
 (jvmTest) runs every case through the full host router.

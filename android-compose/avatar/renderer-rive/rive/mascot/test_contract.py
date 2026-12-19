@@ -23,7 +23,7 @@ from pathlib import Path
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.abspath(os.path.join(HERE, "..", ".."))
 RIVDUMP = os.path.join(MODULE, "native", "rivdump")
-CONTRACT_KT = os.path.join(MODULE, "src", "commonMain", "kotlin", "com", "letta", "mobile", "avatar", "rive",
+CONTRACT_KT = os.path.join(MODULE, "src", "commonMain", "kotlin", "ca", "oculair", "baken", "avatar", "rive",
                            "RiveAvatarContract.kt")
 MASCOT_MD = os.path.join(MODULE, "MASCOT.md")
 ARTIST_MD = os.path.join(HERE, "ARTIST.md")

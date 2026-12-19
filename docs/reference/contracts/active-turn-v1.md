@@ -15,9 +15,9 @@ modes to eliminate; this slice does not claim a reproduced device incident.
 ## Verified problem and inventory
 
 Audit base: **ee3545123**. Shared implementation searched:
-`android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/{data/presence,data/runtime/observer,data/chat/runtime,ui/chat/session}`,
-`android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen`,
-`android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/chat`.
+`android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/{data/presence,data/runtime/observer,data/chat/runtime,ui/chat/session}`,
+`android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/screen`,
+`android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/chat`.
 
 | Existing holder (source symbol) | Writers and readers; boundary today |
 | --- | --- |
@@ -64,7 +64,7 @@ operation/request); ambiguous ownership rejects rather than borrowing current fo
 
 Idle clears tool, children and start time but retains the last closed run/turn IDs
 as a fence. Errors/terminal reasons are outcomes, not additional busy phases.
-The structure scanner counts exactly **19 types** in `com.letta.mobile.data.presence`
+The structure scanner counts exactly **19 types** in `ca.oculair.baken.data.presence`
 including the four new contract types (cap 50; headroom 31).
 
 Multiple open tools and approval request bindings remain owner bookkeeping: this

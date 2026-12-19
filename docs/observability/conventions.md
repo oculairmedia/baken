@@ -18,7 +18,7 @@ them silently is a correctness bug.
 There are exactly three recommended call shapes. Nothing else.
 
 ```kotlin
-import com.letta.mobile.util.attr
+import ca.oculair.baken.util.attr
 
 // 1. Point event — "something happened"
 Telemetry.event("Tag", "verb.noun", "key" attr value, …)

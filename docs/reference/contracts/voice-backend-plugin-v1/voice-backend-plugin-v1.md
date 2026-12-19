@@ -5,8 +5,8 @@ adapter behaviour changes with this contract; stages 2 to 5 (host `BackendPlugin
 AmphionLive plugin, conformance kit, `/opt/voice-live` under version control) build against it.
 
 Fixtures: `docs/reference/contracts/voice-backend-plugin-v1/*.json` (this directory). Executable check:
-`VoiceBackendFixtureTest` and `VoiceBackendRulesTest` (`:sharedLogic:jvmTest`, package `com.letta.mobile.data.voice.backend`) decodes every fixture frame through the models in
-`android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/voice/backend/` (`manifest/`, `wire/` and `timing/`),
+`VoiceBackendFixtureTest` and `VoiceBackendRulesTest` (`:sharedLogic:jvmTest`, package `ca.oculair.baken.data.voice.backend`) decodes every fixture frame through the models in
+`android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/voice/backend/` (`manifest/`, `wire/` and `timing/`),
 re-encodes it to an equal JSON value, checks each frame's fields against the per-event shape table, and checks the
 rules below that a fixture can prove (core versus extension gating, stage-clock ordering, context budget, persona identity,
 sample contiguity, unknown tolerance).

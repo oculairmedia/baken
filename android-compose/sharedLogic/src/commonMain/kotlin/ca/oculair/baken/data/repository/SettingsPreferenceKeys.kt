@@ -1,0 +1,25 @@
+package ca.oculair.baken.data.repository
+
+/** Non-secret preference keys persisted via [ca.oculair.baken.data.storage.SettingsPreferencesStore]. */
+internal object SettingsPreferenceKeys {
+    const val CHAT_BACKGROUND = "chat_background"
+    const val PINNED_CONVERSATION_IDS = "pinned_conversation_ids"
+    const val PINNED_PROJECT_IDS = "pinned_project_ids"
+    const val CHAT_FONT_SCALE = "chat_font_scale"
+    const val ENABLE_PROJECTS = "enable_projects"
+    const val PINNED_ITEMS_ORDER = "pinned_items_order"
+    const val RESUME_RECENT_CONVERSATION = "resume_recent_conversation"
+    const val HAPTICS_ENABLED = "haptics_enabled"
+    const val OPEN_CHATS_ON_CANVAS = "open_chats_on_canvas"
+}
+
+/** Secret / identity keys persisted via [ca.oculair.baken.data.storage.SecureSettingsStore]. */
+internal object SettingsSecureKeys {
+    const val CONFIGS = "configs"
+    const val ACTIVE_CONFIG_ID = "active_config_id"
+    const val FAVORITE_AGENT_ID = "favorite_agent_id"
+    const val ADMIN_AGENT_ID = "admin_agent_id"
+    const val LAST_CHAT_SELECTION = LastChatSelectionStorage.KEY
+    const val SETTLED_CHAT_SELECTION = "settled_chat_selection_v1"
+    const val HUGGING_FACE_TOKEN = "hugging_face_token"
+}

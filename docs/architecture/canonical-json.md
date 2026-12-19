@@ -2,7 +2,7 @@
 
 **Status:** Current configuration/ratchet reference; source-audited 2026-10-18. Migration counts below are introduction-time history.
 
-Bead: `letta-mobile-by4vm.20`. Code: `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/serialization/LettaJson.kt`.
+Bead: `letta-mobile-by4vm.20`. Code: `android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/serialization/LettaJson.kt`.
 
 ## Problem
 
@@ -14,7 +14,7 @@ frame, a third turned a type change into a default value.
 
 ## The three instances
 
-The [generated configuration reference](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.serialization/-letta-json/index.html) owns the current flag matrix and property contracts: [wire](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.serialization/-letta-json/wire.html), [adminRpc](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.serialization/-letta-json/admin-rpc.html) and [persisted](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.serialization/-letta-json/persisted.html). These are generated from [LettaJson.kt](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/serialization/LettaJson.kt); do not copy their values into a second table here.
+The [generated configuration reference](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.serialization/-letta-json/index.html) owns the current flag matrix and property contracts: [wire](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.serialization/-letta-json/wire.html), [adminRpc](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.serialization/-letta-json/admin-rpc.html) and [persisted](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.serialization/-letta-json/persisted.html). These are generated from [LettaJson.kt](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/serialization/LettaJson.kt); do not copy their values into a second table here.
 
 All three keep the default `classDiscriminator = "type"`, which is what `AppServerInboundFrame` and
 `AppServerCommand` declare with `@JsonClassDiscriminator("type")`. The plugin types on the
@@ -85,7 +85,7 @@ Letta REST bodies on those paths no longer send explicit nulls for non-null fiel
 1. Compare the file's flags to the target instance one by one. A file moves only if they are
    identical, including the defaults it leaves unset (for example, `ignoreUnknownKeys = true` alone
    means `explicitNulls = true`, so it is **not** `wire`).
-2. Replace the construction with the instance and import `com.letta.mobile.data.serialization.LettaJson`.
+2. Replace the construction with the instance and import `ca.oculair.baken.data.serialization.LettaJson`.
 3. Delete the file's baseline line, or leave it for a later cleanup; a stale line does not fail.
 4. If the flags differ, migrating is a behaviour change. Open a bead that names the drift the path
    has to tolerate, and change it there with a test of that drift.
@@ -115,4 +115,4 @@ the App Server or Iroh path, and `CachedAgentRepository` has one `adminRpc`-iden
 next to one that is not. `LcpWire` and `CanvasPluginElements` have the `wire` flags but speak their
 own protocols, so tying them to the App Server wire configuration is a separate decision.
 
-`LettaJson.persisted` now has production consumers, including [JsonPreference](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/storage/JsonPreference.kt), [KeyValueCanvasStorage](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/canvas/KeyValueCanvasStorage.kt), `FileSwarmOutbox`, `SwarmDeviceProfile` and `PluginAssetQuotaFile`. The introduction-time migration counts above are not a current scan. Compare all flags before moving any remaining ad-hoc construction; the baseline and scanner define current debt.
+`LettaJson.persisted` now has production consumers, including [JsonPreference](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/storage/JsonPreference.kt), [KeyValueCanvasStorage](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/canvas/KeyValueCanvasStorage.kt), `FileSwarmOutbox`, `SwarmDeviceProfile` and `PluginAssetQuotaFile`. The introduction-time migration counts above are not a current scan. Compare all flags before moving any remaining ad-hoc construction; the baseline and scanner define current debt.

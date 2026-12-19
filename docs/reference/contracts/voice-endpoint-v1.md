@@ -5,10 +5,10 @@ recommendations below on 2026-11-15.
 
 Fixtures: one per method, `android-compose/sharedLogic/src/commonTest/resources/contracts/<method>/voice-endpoint-v1.json`,
 each paired with a short spec in `docs/reference/contracts/<method>/voice-endpoint-v1.md`.
-Client SPI and wire types: `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/voice/host/`;
+Client SPI and wire types: `android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/voice/host/`;
 the client over the host connection (`IrohHostVoiceEndpoint`, the route decision and the host-backed
 transcriber and synthesizer): `.../data/voice/host/client/`; the migration: `.../data/voice/session/migration/`.
-Host routes, store and speech server client: `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/voice/`.
+Host routes, store and speech server client: `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/voice/`.
 Contract tests: `HostVoiceContractTest` (commonTest) decodes and re-encodes every case through the
 client types; `WireContractsTest` (jvmTest) runs every case through the real stream server, capability
 gate and voice routes against a fake speech server.
@@ -39,7 +39,7 @@ listening and speaking separately, and nothing here assumes a device sends micro
 | Write-only key types: `SecretWriteValue` (redacted `toString`, identity equality, `internal revealForEncoding`) inside command classes whose serializer encodes but refuses to decode | `data/model/provider/wire/ProviderMutationWireModels.kt` |
 | Timeouts and breaker policy per native op (`provider.connect` is `MutationAmbiguous`) | `data/controller/node/iroh/NativeAdminOperationPolicy.kt` |
 
-(Paths are under `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/` unless shown otherwise.)
+(Paths are under `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/` unless shown otherwise.)
 
 Voice differs in one way: the speech server is not an App Server provider, so the host keeps the
 setup in its **own** store, not through `connect_provider`: the setup in `voice-setup.json` and the

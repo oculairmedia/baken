@@ -781,7 +781,7 @@ fn take_last_error(env: JNIEnv) -> jstring {
 
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_letta_mobile_mermaid_MermaidNativeRenderer_nativeRenderToSvg(
+pub extern "system" fn Java_ca_oculair_baken_mermaid_MermaidNativeRenderer_nativeRenderToSvg(
     env: JNIEnv,
     _class: JClass,
     source: JString,
@@ -800,7 +800,7 @@ pub extern "system" fn Java_com_letta_mobile_mermaid_MermaidNativeRenderer_nativ
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_letta_mobile_mermaid_MermaidNativeRenderer_nativeRenderToPng(
+pub extern "system" fn Java_ca_oculair_baken_mermaid_MermaidNativeRenderer_nativeRenderToPng(
     env: JNIEnv,
     _class: JClass,
     source: JString,
@@ -820,7 +820,7 @@ pub extern "system" fn Java_com_letta_mobile_mermaid_MermaidNativeRenderer_nativ
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_letta_mobile_mermaid_MermaidNativeRenderer_nativeTakeLastError(
+pub extern "system" fn Java_ca_oculair_baken_mermaid_MermaidNativeRenderer_nativeTakeLastError(
     env: JNIEnv,
     _class: JClass,
 ) -> jstring {

@@ -1,7 +1,7 @@
 # FFI v1: the combined library and its exported surface (core-ffi)
 
 Status: normative for `core-ffi` (`core/crates/core-ffi`) and the Kotlin adapter in sharedLogic
-(`src/jvmAndAndroid/kotlin/com/letta/mobile/data/node/core`). Builds on node-v1: everything behind the boundary is
+(`src/jvmAndAndroid/kotlin/ca/oculair/baken/data/node/core`). Builds on node-v1: everything behind the boundary is
 core-node's. The runtime and binding model is core-architecture's §(c): one tokio runtime per node, listener plus
 `TaskHandle` streams, two coarse foreign traits.
 
@@ -26,7 +26,7 @@ core-node's. The runtime and binding model is core-architecture's §(c): one tok
 
 ## 2. Generated Kotlin
 
-- F-6 Package `com.letta.mobile.core.ffi`, in sharedLogic's `jvmAndAndroid` source set under
+- F-6 Package `ca.oculair.baken.core.ffi`, in sharedLogic's `jvmAndAndroid` source set under
   `src/jvmAndAndroid/generated/uniffi` (a generated tree: architecture scans, detekt and the KDoc gate skip it). It is
   committed and regenerated with:
 

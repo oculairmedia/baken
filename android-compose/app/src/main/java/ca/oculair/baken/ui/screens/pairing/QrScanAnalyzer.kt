@@ -1,0 +1,108 @@
+package ca.oculair.baken.ui.screens.pairing
+
+import android.content.Context
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleOwner
+import java.util.concurrent.Executor
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.NotFoundException
+import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
+
+/**
+ * CameraX [ImageAnalysis.Analyzer] that decodes QR codes with ZXing's
+ * `core` artifact (letta-mobile-g2d2i).
+ *
+ * Deliberately NOT ML Kit barcode scanning and NOT `zxing:javase`:
+ *  - ML Kit either bundles a model (APK bloat, all flavors pay for it) or
+ *    requires Google Play Services (unbundled) — the Root/Sideload flavors
+ *    cannot assume Play Services is present.
+ *  - `zxing:javase` pulls in `jai-imageio`, which references
+ *    `javax.imageio.spi.*` classes that don't exist on Android and currently
+ *    break R8 on `main`. `zxing:core` is pure Java with no AWT/ImageIO
+ *    dependency and is already used by [ca.oculair.baken.qr.QrCode].
+ *
+ * Only the Y (luma) plane of the YUV_420_888 frame is read — QR decoding
+ * only needs luminance, not chroma, and zxing's [PlanarYUVLuminanceSource]
+ * is built exactly for this: a single 8-bit-per-pixel plane with a known
+ * row stride.
+ */
+class QrScanAnalyzer(
+    private val onDecoded: (String) -> Unit,
+) : ImageAnalysis.Analyzer {
+
+    // QRCodeReader is not documented as thread-safe for concurrent decode()
+    // calls, but ImageAnalysis with STRATEGY_KEEP_ONLY_LATEST invokes analyze()
+    // serially on its executor, so a single shared instance is safe here.
+    private val reader = QRCodeReader()
+
+    /** Attach preview and analysis on the main thread when CameraX is ready. */
+    fun bind(context: Context, owner: LifecycleOwner, executor: Executor, onBound: (Camera) -> Unit): PreviewView {
+        val view = PreviewView(context)
+        val main = ContextCompat.getMainExecutor(context)
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener({
+            val provider = future.get()
+            val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
+            val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build().also { it.setAnalyzer(executor, this) }
+            try {
+                provider.unbindAll()
+                onBound(provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis))
+            } catch (_: Exception) {
+                // The lifecycle may have ended while the provider was starting.
+            }
+        }, main)
+        return view
+    }
+
+
+    override fun analyze(image: ImageProxy) {
+        try {
+            val decodedText = decodeYPlane(image)
+            if (decodedText != null) onDecoded(decodedText)
+        } catch (_: Exception) {
+            // Any per-frame decode failure is the common case (most frames
+            // don't contain a readable code, or the frame is mid-motion-blur)
+            // — never let it crash the analyzer loop.
+        } finally {
+            image.close()
+        }
+    }
+
+    private fun decodeYPlane(image: ImageProxy): String? {
+        val yPlane = image.planes[0]
+        val buffer = yPlane.buffer
+        val data = ByteArray(buffer.remaining())
+        buffer.get(data)
+        val source = PlanarYUVLuminanceSource(
+            data,
+            // The Y plane's rowStride (bytes/row) is used as the source's
+            // logical width: Y has pixelStride == 1, so rowStride already
+            // accounts for any row padding beyond the visible image width.
+            yPlane.rowStride,
+            image.height,
+            0,
+            0,
+            image.width,
+            image.height,
+            false,
+        )
+        val bitmap = BinaryBitmap(HybridBinarizer(source))
+        return try {
+            reader.decode(bitmap).text
+        } catch (_: NotFoundException) {
+            null
+        } finally {
+            reader.reset()
+        }
+    }
+}

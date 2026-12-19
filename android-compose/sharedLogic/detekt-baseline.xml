@@ -36,7 +36,7 @@
     <ID>InstanceOfCheckForException:AutomergeIrohRepoProtocol.kt$AutomergeIrohRepoProtocol$error is CancellationException</ID>
     <ID>InstanceOfCheckForException:IrohAdminRpcExecutor.kt$IrohAdminRpcExecutor$retryError is CancellationException</ID>
     <ID>InstanceOfCheckForException:LcpInbound.kt$LcpInbound$e !is TimeoutCancellationException</ID>
-    <ID>InvalidPackageDeclaration:MessageIdentityMatrixTest.kt$package com.letta.mobile.ui.chat.render</ID>
+    <ID>InvalidPackageDeclaration:MessageIdentityMatrixTest.kt$package ca.oculair.baken.ui.chat.render</ID>
     <ID>LargeClass:AppServerTurnEngine.kt$AppServerTurnEngine : TurnEngine</ID>
     <ID>LargeClass:AppServerTurnEngineTest.kt$AppServerTurnEngineTest</ID>
     <ID>LargeClass:CanonicalTimelineEngine.kt$CanonicalTimelineEngine</ID>
@@ -189,7 +189,7 @@
     <ID>MatchingDeclarationName:TurnOwnerTerminalNote.kt$OwnerTerminalNote</ID>
     <ID>MatchingDeclarationName:VisibleAssistantStreamPulse.kt$VisibleAssistantStreamPulseState</ID>
     <ID>MaxLineLength:AdminRpcContractTest.kt$AdminRpcContractTest$"Registered Admin RPC methods do not exactly match the expected contract. Did you add/remove a method? Update handlers and expected set."</ID>
-    <ID>MaxLineLength:AdminRpcPluginCatalogTest.kt$AdminRpcPluginCatalogTest$listOf(com.letta.mobile.data.plugin.catalog.PluginSummaryWire("letta.chart", "Chart", "1.2.0", PluginState.Active, manifest = manifest))</ID>
+    <ID>MaxLineLength:AdminRpcPluginCatalogTest.kt$AdminRpcPluginCatalogTest$listOf(ca.oculair.baken.data.plugin.catalog.PluginSummaryWire("letta.chart", "Chart", "1.2.0", PluginState.Active, manifest = manifest))</ID>
     <ID>MaxLineLength:AdminRpcPluginCatalogTest.kt$AdminRpcPluginCatalogTest.CannedLink$return AppServerInboundFrame.AdminRpcResponse(requestId = "r", success = refusal == null, result = answer.takeIf { refusal == null }, error = refusal)</ID>
     <ID>MaxLineLength:AdminRpcRegistryTest.kt$AdminRpcRegistryTest$fail("Found '_error' in ${file.name}; handlers must throw an exception via adminError instead of wrapping success:true with _error.")</ID>
     <ID>MaxLineLength:AdmittedTimelineExternalWriter.kt$AdmittedTimelineExternalWriter$admission.admitted(conversationId) { delegate.cleanupAbandonedAssistantFragments(agentId, conversationId, runId, turnId, reason, candidateRunIds) }</ID>
@@ -355,7 +355,7 @@
     <ID>MaxLineLength:CanonicalTimelinePresentationTest.kt$CanonicalTimelinePresentationTest.NoTransport$override suspend fun listConversationMessages(conversationId: ConversationId, limit: Int?, after: String?, order: String?): List&lt;LettaMessage&gt;</ID>
     <ID>MaxLineLength:CanonicalTimelinePresentationTest.kt$CanonicalTimelinePresentationTest.NoTransport$override suspend fun sendConversationMessage(conversationId: ConversationId, request: MessageCreateRequest): Flow&lt;LettaMessage&gt;</ID>
     <ID>MaxLineLength:CanonicalToolIndex.kt$CanonicalToolIndex$suspend</ID>
-    <ID>MaxLineLength:CanvasArtifactProjectionPathsTest.kt$CanvasArtifactProjectionPathsTest$val part = com.letta.mobile.data.chat.projection.CanvasArtifactReceipts.attach(listOf(user, publishedCall, narration)).values.single()</ID>
+    <ID>MaxLineLength:CanvasArtifactProjectionPathsTest.kt$CanvasArtifactProjectionPathsTest$val part = ca.oculair.baken.data.chat.projection.CanvasArtifactReceipts.attach(listOf(user, publishedCall, narration)).values.single()</ID>
     <ID>MaxLineLength:CanvasArtifactReceiptReading.kt$ComposeCallReading.Companion$fallbackId = request.artifactId ?: callId?.let { "call:${it.value}" } ?: "call:${CanvasArtifactReceipts.eventKey(event)}#$ordinal"</ID>
     <ID>MaxLineLength:CanvasArtifactReceiptsTest.kt$CanvasArtifactReceiptsTest$ComposeReceiptItem(key = "k$i".padEnd(32, 'x'), kind = ComposeKind.CHECKLIST, id = "cmp-$artifactId-" + "k$i".padEnd(32, 'x'), count = 40)</ID>
     <ID>MaxLineLength:CanvasArtifactReceiptsTest.kt$CanvasArtifactReceiptsTest$val</ID>
@@ -460,7 +460,7 @@
     <ID>MaxLineLength:CanvasComposeReceiptSizeTest.kt$CanvasComposeReceiptSizeTest$println("receipt-size grouped=$grouped: ${slim}B without item ids (budget ${CanvasComposeContract.MAX_RECEIPT_BYTES}B), ${withIds}B with them")</ID>
     <ID>MaxLineLength:CanvasComposeReceiptSizeTest.kt$CanvasComposeReceiptSizeTest$put("id", "message-call")</ID>
     <ID>MaxLineLength:CanvasComposeReceiptSizeTest.kt$CanvasComposeReceiptSizeTest$put("id", "message-return")</ID>
-    <ID>MaxLineLength:CanvasComposeReceiptSizeTest.kt$CanvasComposeReceiptSizeTest$toolCalls = kotlinx.collections.immutable.persistentListOf(com.letta.mobile.data.model.ToolCall(id = CALL, name = CanvasToolContract.COMPOSE, arguments = "{}"))</ID>
+    <ID>MaxLineLength:CanvasComposeReceiptSizeTest.kt$CanvasComposeReceiptSizeTest$toolCalls = kotlinx.collections.immutable.persistentListOf(ca.oculair.baken.data.model.ToolCall(id = CALL, name = CanvasToolContract.COMPOSE, arguments = "{}"))</ID>
     <ID>MaxLineLength:CanvasComposeReceiptSizeTest.kt$CanvasComposeReceiptSizeTest$val narrating = timeline.events.filterIsInstance&lt;TimelineEvent.Confirmed&gt;().single { it.messageType == TimelineMessageType.ASSISTANT }</ID>
     <ID>MaxLineLength:CanvasComposeReserve.kt$CanvasComposeReserve$fun</ID>
     <ID>MaxLineLength:CanvasComposeReserveBlocks.kt$ReserveDocument$val value = (block[CanvasCascadeBlocks.KEY_ATTRIBUTES] as? JsonObject)?.get(CanvasCascadeBlocks.KEY_INDENTATION_LEVEL) as? JsonPrimitive</ID>
@@ -788,12 +788,12 @@
     <ID>MaxLineLength:IrohChannelTransportCronRpcTest.kt$IrohChannelTransportCronRpcTest$assertEquals("agent-1", json.parseToJsonElement(calls.single { it.method == "cron.delete_all" }.body!!).jsonObject["agent_id"]!!.jsonPrimitive.content)</ID>
     <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest$val server = IrohNodeEndpoint(scope = CoroutineScope(SupervisorJob() + Dispatchers.IO), authPolicy = IrohAuthPolicy.InsecureAnonymousForTestOnly)</ID>
     <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$AppServerInboundFrame.RuntimeStartResponse(requestId = command.requestId, success = true, runtime = AppServerRuntimeScope("a", "c"))</ID>
-    <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override suspend fun abort(command: com.letta.mobile.data.transport.appserver.AppServerCommand.AbortMessage)</ID>
-    <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override suspend fun adminRpc(command: com.letta.mobile.data.transport.appserver.AppServerCommand.AdminRpc): AppServerInboundFrame.AdminRpcResponse</ID>
-    <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override suspend fun input(command: com.letta.mobile.data.transport.appserver.AppServerCommand.Input)</ID>
-    <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override suspend fun sendExternalToolResponse(command: com.letta.mobile.data.transport.appserver.AppServerCommand.ExternalToolCallResponse)</ID>
-    <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override suspend fun sync(command: com.letta.mobile.data.transport.appserver.AppServerCommand.Sync)</ID>
-    <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override val events = kotlinx.coroutines.flow.MutableSharedFlow&lt;com.letta.mobile.data.transport.appserver.AppServerReceivedFrame&gt;(extraBufferCapacity = 16)</ID>
+    <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override suspend fun abort(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.AbortMessage)</ID>
+    <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override suspend fun adminRpc(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.AdminRpc): AppServerInboundFrame.AdminRpcResponse</ID>
+    <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override suspend fun input(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.Input)</ID>
+    <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override suspend fun sendExternalToolResponse(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.ExternalToolCallResponse)</ID>
+    <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override suspend fun sync(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.Sync)</ID>
+    <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.&lt;no name provided&gt;$override val events = kotlinx.coroutines.flow.MutableSharedFlow&lt;ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame&gt;(extraBufferCapacity = 16)</ID>
     <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.BigFrameController$emit</ID>
     <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.LatentEchoController$emit(RuntimeEventDraft(BackendId("h"), RuntimeId("h"), command.agentId, command.conversationId, source = RuntimeEventSource.LocalRuntime, payload = RuntimeEventPayload.RemoteStreamFrame("f-$turnN", "msg-$turnN", "assistant_message", "reply-for-turn-$turnN")))</ID>
     <ID>MaxLineLength:IrohChannelTransportEndToEndTest.kt$IrohChannelTransportEndToEndTest.LatentEchoController$emit(RuntimeEventDraft(BackendId("h"), RuntimeId("h"), command.agentId, command.conversationId, source = RuntimeEventSource.LocalRuntime, payload = RuntimeEventPayload.RunLifecycleChanged(RuntimeRunStatus.Completed)))</ID>
@@ -833,12 +833,12 @@
     <ID>MaxLineLength:IrohNodeConnectionSupportTest.kt$IrohNodeConnectionSupportTest$val raw = """{"type":"stream_delta","event_seq":5,"delta":{"id":"letta-msg-3255","message_type":"assistant_message","otid":"provider-assistant-1-abc","content":"Hey"}}"""</ID>
     <ID>MaxLineLength:IrohNodeEndpoint.kt$IrohNodeEndpoint$Telemetry.event("IrohNode", "crash.caught", "error" to (throwable.message ?: throwable.toString()), "class" to throwable::class.simpleName)</ID>
     <ID>MaxLineLength:IrohNodeEndpoint.kt$IrohNodeEndpoint$Telemetry.event("IrohNode", "incoming.accept.failed", "error" to (e.message ?: e.toString()), "class" to e::class.simpleName)</ID>
-    <ID>MaxLineLength:IrohObserverIngestionTest.kt$IrohObserverIngestionTest$withTimeout(2.seconds) { while (transport.state.value !is com.letta.mobile.data.transport.ChannelTransportState.Connected) delay(10.milliseconds) }</ID>
+    <ID>MaxLineLength:IrohObserverIngestionTest.kt$IrohObserverIngestionTest$withTimeout(2.seconds) { while (transport.state.value !is ca.oculair.baken.data.transport.ChannelTransportState.Connected) delay(10.milliseconds) }</ID>
     <ID>MaxLineLength:IrohObserverIngestionTest.kt$IrohObserverIngestionTest$withTimeout(3.seconds) { while (frames.none { it is ServerFrame.AssistantMessage &amp;&amp; it.content == "live" }) delay(20.milliseconds) }</ID>
-    <ID>MaxLineLength:IrohObserverIngestionTest.kt$IrohObserverIngestionTest.BlockingInputClient$override suspend fun adminRpc(command: com.letta.mobile.data.transport.appserver.AppServerCommand.AdminRpc): com.letta.mobile.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse</ID>
-    <ID>MaxLineLength:IrohObserverIngestionTest.kt$IrohObserverIngestionTest.BlockingInputClient$override suspend fun input(command: com.letta.mobile.data.transport.appserver.AppServerCommand.Input)</ID>
-    <ID>MaxLineLength:IrohObserverIngestionTest.kt$IrohObserverIngestionTest.BlockingInputClient$override suspend fun sendExternalToolResponse(command: com.letta.mobile.data.transport.appserver.AppServerCommand.ExternalToolCallResponse)</ID>
-    <ID>MaxLineLength:IrohObserverIngestionTest.kt$IrohObserverIngestionTest.BlockingInputClient$override suspend fun sync(command: com.letta.mobile.data.transport.appserver.AppServerCommand.Sync)</ID>
+    <ID>MaxLineLength:IrohObserverIngestionTest.kt$IrohObserverIngestionTest.BlockingInputClient$override suspend fun adminRpc(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.AdminRpc): ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse</ID>
+    <ID>MaxLineLength:IrohObserverIngestionTest.kt$IrohObserverIngestionTest.BlockingInputClient$override suspend fun input(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.Input)</ID>
+    <ID>MaxLineLength:IrohObserverIngestionTest.kt$IrohObserverIngestionTest.BlockingInputClient$override suspend fun sendExternalToolResponse(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.ExternalToolCallResponse)</ID>
+    <ID>MaxLineLength:IrohObserverIngestionTest.kt$IrohObserverIngestionTest.BlockingInputClient$override suspend fun sync(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.Sync)</ID>
     <ID>MaxLineLength:IrohObserverIngestorTest.kt$IrohObserverIngestorTest$delta = """{"message_type": "assistant_message", "id": "m1", "logical_message_id": "lm-m1", "text_seq": 1, "content": "passive hello"}"""</ID>
     <ID>MaxLineLength:IrohObserverIngestorTest.kt$IrohObserverIngestorTest$delta = """{"message_type": "assistant_message", "run_id": "run-retired", "logical_message_id": "lm-late", "content": "afterlife message"}"""</ID>
     <ID>MaxLineLength:IrohObserverIngestorTest.kt$IrohObserverIngestorTest$ingestor.ingestObserverFrame(ObserverFrameRequest(AppServerProtocol.decodeFrame("""{"type":"future_frame","x":1}""", AppServerChannel.Stream), 1L))</ID>
@@ -990,7 +990,7 @@
     <ID>MaxLineLength:IrohStreamDeltaMapperIdentityTest.kt$IrohStreamDeltaMapperIdentityTest$val body = """{"type":"stream_delta","delta":{"message_type":"user_message","id":"cm-user-cmid-1","otid":"cmid-1","content":"hi","logical_message_id":"cmid-1","turn_id":"cmid-1"}}"""</ID>
     <ID>MaxLineLength:IrohStreamDeltaServerFrameMapperTest.kt$IrohStreamDeltaServerFrameMapperTest$"""{"type":"stream_delta","delta":{"id":"delivery","message_id":"m-1","otid":"stable-otid","logical_message_id":" ","message_type":"assistant_message","content":"x"}}"""</ID>
     <ID>MaxLineLength:IrohStreamDeltaServerFrameMapperTest.kt$IrohStreamDeltaServerFrameMapperTest$"""{"type":"stream_delta","idempotency_key":"$id","delta":{"id":"$id","logical_message_id":"lm-1","text_seq":1,"message_type":"assistant_message","content":"$content"}}"""</ID>
-    <ID>MaxLineLength:IrohTransportSupport.kt$IrohTransportSupport$com.letta.mobile.util.Telemetry.event("IrohTransport", "notebook.start.failed", "error" to (error.message ?: error.toString()))</ID>
+    <ID>MaxLineLength:IrohTransportSupport.kt$IrohTransportSupport$ca.oculair.baken.util.Telemetry.event("IrohTransport", "notebook.start.failed", "error" to (error.message ?: error.toString()))</ID>
     <ID>MaxLineLength:IrohTurnDispatcher.kt$IrohTurnDispatcher$Telemetry.event("IrohTransport", "turn.abandoned_nonterminal", "conversationId" to turn.conversationId, "turnId" to turn.turnId, "runId" to turn.runId)</ID>
     <ID>MaxLineLength:IrohTurnDispatcher.kt$IrohTurnDispatcher$Telemetry.event("IrohTransport", "turn.completion_after_eviction", "conversationId" to turn.conversationId, "turnId" to turn.turnId, "hasTerminal" to turn.hasTerminal, "currentTurnId" to (registry.getActiveTurn(turn.token.conversationId)?.turnId ?: ""))</ID>
     <ID>MaxLineLength:JsonRpcCodec.kt$JsonRpcCodec$error != null -&gt; errorOf(error)?.let { JsonRpcDecoding.Decoded(JsonRpcMessage.Failure(id, it)) } ?: unanswerable("error must hold a code and a message")</ID>
@@ -1094,8 +1094,8 @@
     <ID>MaxLineLength:Message.kt$ToolReturnMessage$fromList.copy(funcResponse = contentPartResponse, stdout = fromList.stdout ?: stdout, stderr = fromList.stderr ?: stderr)</ID>
     <ID>MaxLineLength:MessageListPageGuardTest.kt$MessageListPageGuardTest$assertTrue(byteLen(obj) &lt;= MessageListPageGuard.MAX_PAGE_BYTES, "bounded page must be under the frame budget (no response_too_large)")</ID>
     <ID>MaxLineLength:MessageListPageGuardTest.kt$MessageListPageGuardTest.&lt;no name provided&gt;$override suspend</ID>
-    <ID>MaxLineLength:MessageListPageGuardTest.kt$MessageListPageGuardTest.&lt;no name provided&gt;$override suspend fun runtimeStart(command: com.letta.mobile.data.transport.appserver.AppServerCommand.RuntimeStart)</ID>
-    <ID>MaxLineLength:MessageListPageGuardTest.kt$MessageListPageGuardTest.&lt;no name provided&gt;$override suspend fun sendExternalToolResponse(command: com.letta.mobile.data.transport.appserver.AppServerCommand.ExternalToolCallResponse)</ID>
+    <ID>MaxLineLength:MessageListPageGuardTest.kt$MessageListPageGuardTest.&lt;no name provided&gt;$override suspend fun runtimeStart(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.RuntimeStart)</ID>
+    <ID>MaxLineLength:MessageListPageGuardTest.kt$MessageListPageGuardTest.&lt;no name provided&gt;$override suspend fun sendExternalToolResponse(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.ExternalToolCallResponse)</ID>
     <ID>MaxLineLength:ModelCatalogNormalizerTest.kt$ModelCatalogNormalizerTest$LlmModel(id = "lc-anthropic/MiniMax-M3", name = "MiniMax-M3", handle = "lc-anthropic/MiniMax-M3", providerType = "lc-anthropic")</ID>
     <ID>MaxLineLength:ModelCatalogRegressionTest.kt$ModelCatalogRegressionTest$LlmModel(id = "anthropic/claude-3-5-sonnet", name = "Claude 3.5 Sonnet", handle = "anthropic/claude-3-5-sonnet", providerType = "anthropic")</ID>
     <ID>MaxLineLength:ModelCatalogRegressionTest.kt$ModelCatalogRegressionTest$LlmModel(id = "bedrock/anthropic.claude-3-sonnet", name = "Bedrock Claude 3 Sonnet", handle = "bedrock/anthropic.claude-3-sonnet", providerType = "bedrock")</ID>
@@ -1326,7 +1326,7 @@
     <ID>MaxLineLength:SharedDocument.kt$SharedDocument$if (appendToLog) ops.forEach { op -&gt; faults.guarded(SharedDocumentFault.Kind.SAVE_FAILED, "log.append") { backend.opLog.append(id, op) } }</ID>
     <ID>MaxLineLength:SharedDocumentTest.kt$SharedDocumentTest$Peer : PeerPresence</ID>
     <ID>MaxLineLength:SharedDocumentTest.kt$SharedDocumentTest$val transport = InMemoryPresenceTransport&lt;MarkdownDocId, Peer&gt;(ttlMs = 100, clock = { at }) { peer, time -&gt; peer.copy(lastActiveEpochMs = time) }</ID>
-    <ID>MaxLineLength:ShimOffParityGateTest.kt$ShimOffParityGateTest.NativeRuntime$com.letta.mobile.data.transport.appserver.AppServerConversationRecompileResponse(command.requestId, true, null, result = "prompt")</ID>
+    <ID>MaxLineLength:ShimOffParityGateTest.kt$ShimOffParityGateTest.NativeRuntime$ca.oculair.baken.data.transport.appserver.AppServerConversationRecompileResponse(command.requestId, true, null, result = "prompt")</ID>
     <ID>MaxLineLength:SkillEnvelopeParserTest.kt$SkillEnvelopeParserTest$"Pull stats from ASUS RT-AX82U router on demand — connected clients, CPU, memory, WAN, traffic, WiFi, VPN status. Use when the user asks about router stats, network devices, connected clients, bandwidth usage, or router health."</ID>
     <ID>MaxLineLength:SkillToolRenderClassificationTest.kt$SkillToolRenderClassificationTest$append("description: A skill for testing envelope filtering with enough content to pass the minimum character threshold of the synthetic skill envelope detector.\n")</ID>
     <ID>MaxLineLength:SkillsCatalogControllerTest.kt$SkillsCatalogControllerTest$assertEquals(listOf("github", "notion", "local-only"), SkillsPageFilter.skills(listOf(github, notion), installed, "").map { it.name })</ID>
@@ -1347,7 +1347,7 @@
     <ID>MaxLineLength:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$TerminalEvidenceDecision.Unchanged -&gt; historical ?: throw TimelineMergeUnavailable(identity, "missing_terminal_body_for_index")</ID>
     <ID>MaxLineLength:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$private suspend</ID>
     <ID>MaxLineLength:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$transaction.putEvidence(ownerKey, TimelineSnapshotCodec.json.encodeToString(TerminalOwnershipEvidence.serializer(), evidence).encodeToByteArray())</ID>
-    <ID>MaxLineLength:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$val bytes = TimelineSnapshotCodec.json.encodeToString(com.letta.mobile.data.model.LettaMessage.serializer(), record.message).encodeToByteArray()</ID>
+    <ID>MaxLineLength:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$val bytes = TimelineSnapshotCodec.json.encodeToString(ca.oculair.baken.data.model.LettaMessage.serializer(), record.message).encodeToByteArray()</ID>
     <ID>MaxLineLength:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$}</ID>
     <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest$.</ID>
     <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest$AssistantMessage(id = "later-answer", contentRaw = kotlinx.serialization.json.JsonPrimitive("completed"), runId = "local-run-1967", date = "2026-01-01T00:00:04Z")</ID>
@@ -1362,9 +1362,9 @@
     <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest.Companion$private fun message(content: String)</ID>
     <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest.Companion$private fun reply(id: String, content: String)</ID>
     <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest.PageTransport$override suspend</ID>
-    <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest.PageTransport$override suspend fun listAgentMessages(agentId: AgentId, limit: Int?, order: String?, conversationId: ConversationId?): List&lt;com.letta.mobile.data.model.LettaMessage&gt;</ID>
-    <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest.PageTransport$override suspend fun listConversationMessages(conversationId: ConversationId, limit: Int?, after: String?, order: String?): List&lt;com.letta.mobile.data.model.LettaMessage&gt;</ID>
-    <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest.PageTransport$override suspend fun sendConversationMessage(conversationId: ConversationId, request: com.letta.mobile.data.model.MessageCreateRequest): kotlinx.coroutines.flow.Flow&lt;com.letta.mobile.data.model.LettaMessage&gt;</ID>
+    <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest.PageTransport$override suspend fun listAgentMessages(agentId: AgentId, limit: Int?, order: String?, conversationId: ConversationId?): List&lt;ca.oculair.baken.data.model.LettaMessage&gt;</ID>
+    <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest.PageTransport$override suspend fun listConversationMessages(conversationId: ConversationId, limit: Int?, after: String?, order: String?): List&lt;ca.oculair.baken.data.model.LettaMessage&gt;</ID>
+    <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest.PageTransport$override suspend fun sendConversationMessage(conversationId: ConversationId, request: ca.oculair.baken.data.model.MessageCreateRequest): kotlinx.coroutines.flow.Flow&lt;ca.oculair.baken.data.model.LettaMessage&gt;</ID>
     <ID>MaxLineLength:TimelineExactCanonicalWriterTest.kt$TimelineExactCanonicalWriterTest.PageTransport$override suspend fun streamConversation(conversationId: ConversationId): kotlinx.coroutines.flow.Flow&lt;TimelineStreamFrame&gt;</ID>
     <ID>MaxLineLength:TimelineExternalTransportWriter.kt$TimelineExternalTransportWriter$suspend fun cleanupAbandonedAssistantFragments(agentId: String?, conversationId: String, runId: String?, turnId: String?, reason: String, candidateRunIds: Set&lt;String&gt; = emptySet()): Int</ID>
     <ID>MaxLineLength:TimelineGatewayEvent.kt$TimelineGatewayEvent$CleanupAbandonedAssistantFragments : TimelineGatewayEvent</ID>
@@ -1476,7 +1476,7 @@
     <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest$listOf("../../etc/passwd", "/etc/passwd", "%2e%2e/%2e%2e/etc/passwd", "system/../../../etc/passwd", "C:\\Windows\\win.ini")</ID>
     <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest$listOf(".gitattributes", ".GITATTRIBUTES", "sub/.gitmodules", "sub\\.gitattributes.", ".gitmodules ", "GITATT~1", "GITMOD~1")</ID>
     <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest$private</ID>
-    <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest$val error = assertFailsWith&lt;com.letta.mobile.data.workspace.WorkspaceFileException&gt; { files.readMemory("agent-1", "system/missing.md") }</ID>
+    <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest$val error = assertFailsWith&lt;ca.oculair.baken.data.workspace.WorkspaceFileException&gt; { files.readMemory("agent-1", "system/missing.md") }</ID>
     <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest$val request = AppServerProtocol.encodeCommand(AppServerCommand.AdminRpc(requestId = "admin-1", method = method, params = params))</ID>
     <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest.FakeAppServer$frame("""{"type":"list_memory_response","request_id":"$id","entries":[{"relative_path":"notes.md","content":"n","size":1}],"done":true,"success":true}""")</ID>
     <ID>MaxLineLength:WorkspaceRelayRoundTripTest.kt$WorkspaceRelayRoundTripTest.FakeAppServer$frame("""{"type":"list_memory_response","request_id":"$id","entries":[{"relative_path":"system/human/communication_style.md","is_system":true,"content":"style","size":5}],"done":false,"success":true}""")</ID>
@@ -1519,17 +1519,17 @@
     <ID>NestedBlockDepth:TimelineSemanticBodyWindow.kt$TimelineSemanticBodyWindow.Parser$suspend fun string(capture: Capture): String?</ID>
     <ID>NestedBlockDepth:TimelineStreamReducer.kt$fun reduceStreamFrame(input: TimelineReducerInput): TimelineReducerOutput</ID>
     <ID>NestedBlockDepth:TimelineSyncLoop.kt$TimelineSyncLoop$private suspend fun processEventQueue()</ID>
-    <ID>NewLineAtEndOfFile:AppServerRuntimeEventRouterTest.kt$com.letta.mobile.data.controller.fanout.AppServerRuntimeEventRouterTest.kt</ID>
-    <ID>NewLineAtEndOfFile:AppServerWebSocketClientDefaultsTest.kt$com.letta.mobile.data.transport.appserver.AppServerWebSocketClientDefaultsTest.kt</ID>
-    <ID>NewLineAtEndOfFile:ConversationModelSelections.kt$com.letta.mobile.data.repository.modelcontrol.ConversationModelSelections.kt</ID>
-    <ID>NewLineAtEndOfFile:ImmutableListJson.kt$com.letta.mobile.data.model.ImmutableListJson.kt</ID>
-    <ID>NewLineAtEndOfFile:ImmutableListJsonTest.kt$com.letta.mobile.data.model.ImmutableListJsonTest.kt</ID>
-    <ID>NewLineAtEndOfFile:IrohCliRunnerTestHelpers.kt$com.letta.mobile.data.controller.extras.IrohCliRunnerTestHelpers.kt</ID>
-    <ID>NewLineAtEndOfFile:KotzillaKmpMonitoring.kt$com.letta.mobile.data.observability.KotzillaKmpMonitoring.kt</ID>
-    <ID>NewLineAtEndOfFile:LcpViewShimTest.kt$com.letta.mobile.data.plugin.view.LcpViewShimTest.kt</ID>
-    <ID>NewLineAtEndOfFile:MarkdownDocument.kt$com.letta.mobile.data.document.markdown.MarkdownDocument.kt</ID>
-    <ID>NewLineAtEndOfFile:PaginationHelpers.kt$com.letta.mobile.data.repository.PaginationHelpers.kt</ID>
-    <ID>NewLineAtEndOfFile:TimelineSyncStreamSubscriberBackoffTest.kt$com.letta.mobile.data.timeline.TimelineSyncStreamSubscriberBackoffTest.kt</ID>
+    <ID>NewLineAtEndOfFile:AppServerRuntimeEventRouterTest.kt$ca.oculair.baken.data.controller.fanout.AppServerRuntimeEventRouterTest.kt</ID>
+    <ID>NewLineAtEndOfFile:AppServerWebSocketClientDefaultsTest.kt$ca.oculair.baken.data.transport.appserver.AppServerWebSocketClientDefaultsTest.kt</ID>
+    <ID>NewLineAtEndOfFile:ConversationModelSelections.kt$ca.oculair.baken.data.repository.modelcontrol.ConversationModelSelections.kt</ID>
+    <ID>NewLineAtEndOfFile:ImmutableListJson.kt$ca.oculair.baken.data.model.ImmutableListJson.kt</ID>
+    <ID>NewLineAtEndOfFile:ImmutableListJsonTest.kt$ca.oculair.baken.data.model.ImmutableListJsonTest.kt</ID>
+    <ID>NewLineAtEndOfFile:IrohCliRunnerTestHelpers.kt$ca.oculair.baken.data.controller.extras.IrohCliRunnerTestHelpers.kt</ID>
+    <ID>NewLineAtEndOfFile:KotzillaKmpMonitoring.kt$ca.oculair.baken.data.observability.KotzillaKmpMonitoring.kt</ID>
+    <ID>NewLineAtEndOfFile:LcpViewShimTest.kt$ca.oculair.baken.data.plugin.view.LcpViewShimTest.kt</ID>
+    <ID>NewLineAtEndOfFile:MarkdownDocument.kt$ca.oculair.baken.data.document.markdown.MarkdownDocument.kt</ID>
+    <ID>NewLineAtEndOfFile:PaginationHelpers.kt$ca.oculair.baken.data.repository.PaginationHelpers.kt</ID>
+    <ID>NewLineAtEndOfFile:TimelineSyncStreamSubscriberBackoffTest.kt$ca.oculair.baken.data.timeline.TimelineSyncStreamSubscriberBackoffTest.kt</ID>
     <ID>ReturnCount:A2uiActions.kt$private fun resolveComponentValueReference( primitive: JsonPrimitive, surface: A2uiSurfaceState, ): JsonElement?</ID>
     <ID>ReturnCount:A2uiBindingFormatters.hostNative.kt$A2uiBindingFormatters.A2uiDateParts.Companion$fun parse(value: String): A2uiDateParts?</ID>
     <ID>ReturnCount:A2uiBindingFormatters.wasmJs.kt$A2uiBindingFormatters.A2uiDateParts.Companion$fun parse(value: String): A2uiDateParts?</ID>
@@ -1685,7 +1685,7 @@
     <ID>ThrowsCount:IrohFrameCodec.kt$IrohFrameCodec.Decoder$private fun beginPartPayload()</ID>
     <ID>ThrowsCount:PlacementCompiler.kt$PlacementCompiler$suspend fun emit(emit: PluginEmit): EmitReceipt</ID>
     <ID>ThrowsCount:QrCode.kt$QrCode$fun encode( content: String, errorCorrection: ErrorCorrectionLevel = ErrorCorrectionLevel.M, ): Matrix</ID>
-    <ID>ThrowsCount:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$private suspend fun mergeToolReturn( transaction: TimelineStoreTransaction, callId: String, returned: com.letta.mobile.data.model.ToolReturnMessage, ): Boolean</ID>
+    <ID>ThrowsCount:TimelineExactCanonicalWriter.kt$TimelineExactCanonicalWriter$private suspend fun mergeToolReturn( transaction: TimelineStoreTransaction, callId: String, returned: ca.oculair.baken.data.model.ToolReturnMessage, ): Boolean</ID>
     <ID>ThrowsCount:TimelineRemotePage.kt$TimelineRemotePageValidation$fun validate(page: TimelineRemotePageResult.Page, budget: TimelinePageBudget): TimelineRemotePageResult.Page</ID>
     <ID>TooGenericExceptionCaught:A2uiProtocol.kt$e: Exception</ID>
     <ID>TooGenericExceptionCaught:AdminRpcPluginCatalog.kt$AdminRpcPluginCatalog$e: Exception</ID>
@@ -1886,7 +1886,7 @@
     <ID>TooManyFunctions:CanvasSession.kt$CanvasSession</ID>
     <ID>TooManyFunctions:CanvasShare.kt$CanvasShare</ID>
     <ID>TooManyFunctions:ChatDockGeometry.kt$ChatDockGeometryMath</ID>
-    <ID>TooManyFunctions:ChatRenderModelBuilder.kt$com.letta.mobile.data.chat.projection.ChatRenderModelBuilder.kt</ID>
+    <ID>TooManyFunctions:ChatRenderModelBuilder.kt$ca.oculair.baken.data.chat.projection.ChatRenderModelBuilder.kt</ID>
     <ID>TooManyFunctions:ChatSendCoordinator.kt$ChatSendCoordinator</ID>
     <ID>TooManyFunctions:ChatSendQueue.kt$ChatSendQueue</ID>
     <ID>TooManyFunctions:ChatSessionReducer.kt$ChatSessionReducer</ID>
@@ -1960,7 +1960,7 @@
     <ID>TooManyFunctions:PluginsPageController.kt$PluginsPageController : PluginsPageActions</ID>
     <ID>TooManyFunctions:ProviderManagementController.kt$ProviderManagementController</ID>
     <ID>TooManyFunctions:ProviderManagementWireCodec.kt$ProviderManagementWireCodec</ID>
-    <ID>TooManyFunctions:ProviderWireMappers.kt$com.letta.mobile.data.model.provider.wire.ProviderWireMappers.kt</ID>
+    <ID>TooManyFunctions:ProviderWireMappers.kt$ca.oculair.baken.data.model.provider.wire.ProviderWireMappers.kt</ID>
     <ID>TooManyFunctions:QueuedSendDriver.kt$QueuedSendDriver</ID>
     <ID>TooManyFunctions:RenderDiagnostics.kt$RenderDiagnostics</ID>
     <ID>TooManyFunctions:RunPhaseReducer.kt$RunPhaseReducer</ID>
@@ -1977,15 +1977,15 @@
     <ID>TooManyFunctions:TimelineExternalTransportWriter.kt$TimelineExternalTransportWriter</ID>
     <ID>TooManyFunctions:TimelineHydrationReducer.kt$TimelineHydrationReducer</ID>
     <ID>TooManyFunctions:TimelineRecentMessagesReconciler.kt$TimelineRecentMessagesReconciler</ID>
-    <ID>TooManyFunctions:TimelineReducerContracts.kt$com.letta.mobile.data.timeline.TimelineReducerContracts.kt</ID>
+    <ID>TooManyFunctions:TimelineReducerContracts.kt$ca.oculair.baken.data.timeline.TimelineReducerContracts.kt</ID>
     <ID>TooManyFunctions:TimelineRepository.kt$TimelineRepository : TimelineExternalTransportWriterBackendScopedCache</ID>
     <ID>TooManyFunctions:TimelineSemanticBodyWindow.kt$TimelineSemanticBodyWindow$Parser</ID>
     <ID>TooManyFunctions:TimelineSyncLoop.kt$TimelineSyncLoop</ID>
-    <ID>TooManyFunctions:TimelineSyncReconcile.kt$com.letta.mobile.data.timeline.TimelineSyncReconcile.kt</ID>
+    <ID>TooManyFunctions:TimelineSyncReconcile.kt$ca.oculair.baken.data.timeline.TimelineSyncReconcile.kt</ID>
     <ID>TooManyFunctions:ToolOutputParser.kt$ToolOutputParser</ID>
     <ID>TooManyFunctions:ToolRepository.kt$ToolRepository : IToolRepository</ID>
     <ID>TooManyFunctions:TurnDraftProcessor.kt$TurnDraftProcessor</ID>
-    <ID>TooManyFunctions:TurnInputAcceptance.kt$com.letta.mobile.data.runtime.TurnInputAcceptance.kt</ID>
+    <ID>TooManyFunctions:TurnInputAcceptance.kt$ca.oculair.baken.data.runtime.TurnInputAcceptance.kt</ID>
     <ID>TooManyFunctions:ViewBridge.kt$ViewBridge</ID>
     <ID>TooManyFunctions:ViewMessageValidator.kt$ViewMessageValidator</ID>
     <ID>UnusedImports:AdminRpcStreamServerTest.kt$import kotlinx.coroutines.CompletableDeferred</ID>
@@ -1994,44 +1994,44 @@
     <ID>UnusedImports:AppServerLocalRepositoriesTest.kt$import kotlin.test.assertNotNull</ID>
     <ID>UnusedImports:AppServerProtocolTest.kt$import kotlinx.serialization.json.JsonObject</ID>
     <ID>UnusedImports:AppServerTransportAdapterTest.kt$import kotlinx.coroutines.test.TestScope</ID>
-    <ID>UnusedImports:AppServerTurnEngine.kt$import com.letta.mobile.data.transport.appserver.AppServerInputPayload</ID>
-    <ID>UnusedImports:AppServerTurnEngine.kt$import com.letta.mobile.data.transport.appserver.AppServerProtocol</ID>
-    <ID>UnusedImports:AppServerTurnEngine.kt$import com.letta.mobile.runtime.RunId</ID>
+    <ID>UnusedImports:AppServerTurnEngine.kt$import ca.oculair.baken.data.transport.appserver.AppServerInputPayload</ID>
+    <ID>UnusedImports:AppServerTurnEngine.kt$import ca.oculair.baken.data.transport.appserver.AppServerProtocol</ID>
+    <ID>UnusedImports:AppServerTurnEngine.kt$import ca.oculair.baken.runtime.RunId</ID>
     <ID>UnusedImports:AppServerTurnEngine.kt$import kotlinx.serialization.json.JsonElement</ID>
     <ID>UnusedImports:AppServerTurnEngine.kt$import kotlinx.serialization.json.JsonObject</ID>
     <ID>UnusedImports:AppServerTurnEngine.kt$import kotlinx.serialization.json.contentOrNull</ID>
     <ID>UnusedImports:AppServerTurnEngine.kt$import kotlinx.serialization.json.jsonObject</ID>
     <ID>UnusedImports:AppServerTurnEngine.kt$import kotlinx.serialization.json.jsonPrimitive</ID>
     <ID>UnusedImports:AppServerTurnEngineAbortTest.kt$import kotlinx.serialization.json.jsonObject</ID>
-    <ID>UnusedImports:AppServerTurnEngineTest.kt$import com.letta.mobile.runtime.ToolApprovalDecision</ID>
-    <ID>UnusedImports:AppServerTurnEngineTest.kt$import com.letta.mobile.runtime.ToolApprovalDecisionValue</ID>
-    <ID>UnusedImports:AppServerTurnEngineTest.kt$import com.letta.mobile.runtime.ToolApprovalId</ID>
-    <ID>UnusedImports:AppServerTurnEngineTest.kt$import com.letta.mobile.runtime.ToolApprovalScope</ID>
-    <ID>UnusedImports:AppServerTurnEngineTest.kt$import com.letta.mobile.runtime.ToolCallId</ID>
+    <ID>UnusedImports:AppServerTurnEngineTest.kt$import ca.oculair.baken.runtime.ToolApprovalDecision</ID>
+    <ID>UnusedImports:AppServerTurnEngineTest.kt$import ca.oculair.baken.runtime.ToolApprovalDecisionValue</ID>
+    <ID>UnusedImports:AppServerTurnEngineTest.kt$import ca.oculair.baken.runtime.ToolApprovalId</ID>
+    <ID>UnusedImports:AppServerTurnEngineTest.kt$import ca.oculair.baken.runtime.ToolApprovalScope</ID>
+    <ID>UnusedImports:AppServerTurnEngineTest.kt$import ca.oculair.baken.runtime.ToolCallId</ID>
     <ID>UnusedImports:AppServerTurnEngineTest.kt$import kotlinx.serialization.json.JsonPrimitive</ID>
-    <ID>UnusedImports:AppServerTurnEngineToolSettlementTest.kt$import com.letta.mobile.data.transport.appserver.AppServerProtocol</ID>
+    <ID>UnusedImports:AppServerTurnEngineToolSettlementTest.kt$import ca.oculair.baken.data.transport.appserver.AppServerProtocol</ID>
     <ID>UnusedImports:AppServerTurnEngineToolSettlementTest.kt$import kotlinx.coroutines.cancel</ID>
     <ID>UnusedImports:AppServerTurnEngineToolSettlementTest.kt$import kotlinx.serialization.json.JsonElement</ID>
     <ID>UnusedImports:CanonicalTimelinePresentation.kt$import kotlinx.coroutines.flow.SharingStarted</ID>
     <ID>UnusedImports:CanonicalTimelinePresentation.kt$import kotlinx.coroutines.flow.stateIn</ID>
     <ID>UnusedImports:CanvasAclTest.kt$import kotlinx.serialization.json.buildJsonArray</ID>
-    <ID>UnusedImports:CanvasComposeMultiCardEndToEndTest.kt$import com.letta.mobile.data.canvas.HostCanvasComposeToolsTest.Companion.TOPIC</ID>
+    <ID>UnusedImports:CanvasComposeMultiCardEndToEndTest.kt$import ca.oculair.baken.data.canvas.HostCanvasComposeToolsTest.Companion.TOPIC</ID>
     <ID>UnusedImports:CanvasMultiplayerSyncTest.kt$import kotlin.test.assertTrue</ID>
     <ID>UnusedImports:CanvasMultiplayerSyncTest.kt$import kotlinx.coroutines.test.UnconfinedTestDispatcher</ID>
-    <ID>UnusedImports:CanvasSession.kt$import com.letta.mobile.data.model.CanvasOpId</ID>
+    <ID>UnusedImports:CanvasSession.kt$import ca.oculair.baken.data.model.CanvasOpId</ID>
     <ID>UnusedImports:ChatComposerErrorMessagesTest.kt$import kotlin.test.assertFalse</ID>
-    <ID>UnusedImports:ChatRenderModelBuilderTest.kt$import com.letta.mobile.data.chat.projection.deduplicateRenderItemsByMessageId</ID>
+    <ID>UnusedImports:ChatRenderModelBuilderTest.kt$import ca.oculair.baken.data.chat.projection.deduplicateRenderItemsByMessageId</ID>
     <ID>UnusedImports:ChatStreamingPresenceTest.kt$import kotlin.test.assertEquals</ID>
-    <ID>UnusedImports:ConfirmedTimelinePerformanceGateTest.kt$import com.letta.mobile.data.model.MessageContentPart</ID>
+    <ID>UnusedImports:ConfirmedTimelinePerformanceGateTest.kt$import ca.oculair.baken.data.model.MessageContentPart</ID>
     <ID>UnusedImports:ConversationListAgentHandlerTest.kt$import kotlin.test.assertNotNull</ID>
     <ID>UnusedImports:ConversationListAgentHandlerTest.kt$import kotlinx.serialization.json.jsonArray</ID>
     <ID>UnusedImports:ConversationListAgentHandlerTest.kt$import kotlinx.serialization.json.jsonObject</ID>
-    <ID>UnusedImports:ConversationTurnFanoutTest.kt$import com.letta.mobile.data.controller.node.iroh.ViewerFrameSink</ID>
-    <ID>UnusedImports:ConversationTurnFanoutTest.kt$import com.letta.mobile.runtime.RuntimeEventDraft</ID>
-    <ID>UnusedImports:ConversationTurnFanoutTest.kt$import com.letta.mobile.runtime.RuntimeEventSource</ID>
-    <ID>UnusedImports:CustomIrohMessagingToolIntegrationTest.kt$import com.letta.mobile.data.controller.capability.Capability</ID>
-    <ID>UnusedImports:CustomIrohMessagingToolIntegrationTest.kt$import com.letta.mobile.data.model.AgentId</ID>
-    <ID>UnusedImports:CustomIrohMessagingToolIntegrationTest.kt$import com.letta.mobile.runtime.ConversationId</ID>
+    <ID>UnusedImports:ConversationTurnFanoutTest.kt$import ca.oculair.baken.data.controller.node.iroh.ViewerFrameSink</ID>
+    <ID>UnusedImports:ConversationTurnFanoutTest.kt$import ca.oculair.baken.runtime.RuntimeEventDraft</ID>
+    <ID>UnusedImports:ConversationTurnFanoutTest.kt$import ca.oculair.baken.runtime.RuntimeEventSource</ID>
+    <ID>UnusedImports:CustomIrohMessagingToolIntegrationTest.kt$import ca.oculair.baken.data.controller.capability.Capability</ID>
+    <ID>UnusedImports:CustomIrohMessagingToolIntegrationTest.kt$import ca.oculair.baken.data.model.AgentId</ID>
+    <ID>UnusedImports:CustomIrohMessagingToolIntegrationTest.kt$import ca.oculair.baken.runtime.ConversationId</ID>
     <ID>UnusedImports:CustomIrohMessagingToolIntegrationTest.kt$import kotlin.test.assertIs</ID>
     <ID>UnusedImports:CustomIrohMessagingToolIntegrationTest.kt$import kotlinx.coroutines.yield</ID>
     <ID>UnusedImports:CustomIrohMessagingToolIntegrationTest.kt$import kotlinx.serialization.json.JsonObject</ID>
@@ -2040,32 +2040,32 @@
     <ID>UnusedImports:IrohCanvasPresenceTransport.kt$import computer.iroh.BiStream</ID>
     <ID>UnusedImports:IrohCanvasSyncTransport.kt$import computer.iroh.BiStream</ID>
     <ID>UnusedImports:IrohCanvasSyncTransport.kt$import kotlinx.coroutines.isActive</ID>
-    <ID>UnusedImports:IrohChannelTransport.kt$import com.letta.mobile.data.model.CronTask</ID>
-    <ID>UnusedImports:IrohChannelTransport.kt$import com.letta.mobile.data.model.SubagentEntry</ID>
-    <ID>UnusedImports:IrohChannelTransport.kt$import com.letta.mobile.data.model.SubagentTodo</ID>
-    <ID>UnusedImports:IrohChannelTransport.kt$import com.letta.mobile.data.runtime.AppServerTurnEngine</ID>
-    <ID>UnusedImports:IrohChannelTransport.kt$import com.letta.mobile.data.transport.appserver.AppServerReceivedFrame</ID>
+    <ID>UnusedImports:IrohChannelTransport.kt$import ca.oculair.baken.data.model.CronTask</ID>
+    <ID>UnusedImports:IrohChannelTransport.kt$import ca.oculair.baken.data.model.SubagentEntry</ID>
+    <ID>UnusedImports:IrohChannelTransport.kt$import ca.oculair.baken.data.model.SubagentTodo</ID>
+    <ID>UnusedImports:IrohChannelTransport.kt$import ca.oculair.baken.data.runtime.AppServerTurnEngine</ID>
+    <ID>UnusedImports:IrohChannelTransport.kt$import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame</ID>
     <ID>UnusedImports:IrohChannelTransport.kt$import kotlinx.serialization.SerialName</ID>
     <ID>UnusedImports:IrohChannelTransport.kt$import kotlinx.serialization.Serializable</ID>
-    <ID>UnusedImports:IrohChannelTransportCancelTest.kt$import com.letta.mobile.data.model.AgentId</ID>
-    <ID>UnusedImports:IrohChannelTransportEndToEndTest.kt$import com.letta.mobile.data.controller.AppServerControllerState</ID>
-    <ID>UnusedImports:IrohChannelTransportEndToEndTest.kt$import com.letta.mobile.data.controller.CanonicalRuntime</ID>
-    <ID>UnusedImports:IrohChannelTransportEndToEndTest.kt$import com.letta.mobile.data.transport.appserver.AppServerChannel</ID>
-    <ID>UnusedImports:IrohChannelTransportEndToEndTest.kt$import com.letta.mobile.data.transport.appserver.AppServerPermissionMode</ID>
+    <ID>UnusedImports:IrohChannelTransportCancelTest.kt$import ca.oculair.baken.data.model.AgentId</ID>
+    <ID>UnusedImports:IrohChannelTransportEndToEndTest.kt$import ca.oculair.baken.data.controller.AppServerControllerState</ID>
+    <ID>UnusedImports:IrohChannelTransportEndToEndTest.kt$import ca.oculair.baken.data.controller.CanonicalRuntime</ID>
+    <ID>UnusedImports:IrohChannelTransportEndToEndTest.kt$import ca.oculair.baken.data.transport.appserver.AppServerChannel</ID>
+    <ID>UnusedImports:IrohChannelTransportEndToEndTest.kt$import ca.oculair.baken.data.transport.appserver.AppServerPermissionMode</ID>
     <ID>UnusedImports:IrohChannelTransportEndToEndTest.kt$import kotlinx.coroutines.flow.MutableStateFlow</ID>
     <ID>UnusedImports:IrohChannelTransportEndToEndTest.kt$import kotlinx.coroutines.withTimeoutOrNull</ID>
     <ID>UnusedImports:IrohChannelTransportObserverTerminalCancelRaceTest.kt$import kotlin.test.assertNotNull</ID>
     <ID>UnusedImports:IrohChannelTransportSubagentRpcTest.kt$import kotlinx.serialization.json.JsonObject</ID>
-    <ID>UnusedImports:IrohCrossAgentTimelineBleedTest.kt$import com.letta.mobile.data.a2ui.A2uiAction</ID>
+    <ID>UnusedImports:IrohCrossAgentTimelineBleedTest.kt$import ca.oculair.baken.data.a2ui.A2uiAction</ID>
     <ID>UnusedImports:IrohEndpointSecretKeyRoundtripTest.kt$import computer.iroh.EndpointBuilder</ID>
-    <ID>UnusedImports:IrohObserverIngestionTest.kt$import com.letta.mobile.data.model.AgentId</ID>
-    <ID>UnusedImports:IrohObserverIngestionTest.kt$import com.letta.mobile.runtime.BackendId</ID>
-    <ID>UnusedImports:IrohObserverIngestionTest.kt$import com.letta.mobile.runtime.ConversationId</ID>
-    <ID>UnusedImports:IrohObserverIngestionTest.kt$import com.letta.mobile.runtime.RuntimeId</ID>
-    <ID>UnusedImports:IrohObserverIngestionTest.kt$import com.letta.mobile.runtime.TurnCommand</ID>
-    <ID>UnusedImports:IrohObserverIngestionTest.kt$import com.letta.mobile.runtime.TurnInput</ID>
+    <ID>UnusedImports:IrohObserverIngestionTest.kt$import ca.oculair.baken.data.model.AgentId</ID>
+    <ID>UnusedImports:IrohObserverIngestionTest.kt$import ca.oculair.baken.runtime.BackendId</ID>
+    <ID>UnusedImports:IrohObserverIngestionTest.kt$import ca.oculair.baken.runtime.ConversationId</ID>
+    <ID>UnusedImports:IrohObserverIngestionTest.kt$import ca.oculair.baken.runtime.RuntimeId</ID>
+    <ID>UnusedImports:IrohObserverIngestionTest.kt$import ca.oculair.baken.runtime.TurnCommand</ID>
+    <ID>UnusedImports:IrohObserverIngestionTest.kt$import ca.oculair.baken.runtime.TurnInput</ID>
     <ID>UnusedImports:IrohObserverIngestionTest.kt$import kotlinx.coroutines.withTimeoutOrNull</ID>
-    <ID>UnusedImports:MemoryParityModelsTest.kt$import com.letta.mobile.data.channel.ChannelDisplayStatus</ID>
+    <ID>UnusedImports:MemoryParityModelsTest.kt$import ca.oculair.baken.data.channel.ChannelDisplayStatus</ID>
     <ID>UnusedImports:NativeAdminOperationPolicyContractTest.kt$import kotlin.test.assertNull</ID>
     <ID>UnusedImports:NotebookStorageHealth.kt$import java.nio.charset.StandardCharsets.UTF_8</ID>
     <ID>UnusedImports:NotebookStorageHealth.kt$import java.nio.file.Files</ID>
@@ -2073,10 +2073,10 @@
     <ID>UnusedImports:PairingAdminHandlersTest.kt$import kotlinx.serialization.json.JsonElement</ID>
     <ID>UnusedImports:PluggableTransportIntegrationTest.kt$import kotlinx.coroutines.flow.Flow</ID>
     <ID>UnusedImports:RecentModelsStoreTest.kt$import kotlin.test.assertTrue</ID>
-    <ID>UnusedImports:ReconnectCoordinatorResumeTest.kt$import com.letta.mobile.data.controller.AppServerControllerException</ID>
+    <ID>UnusedImports:ReconnectCoordinatorResumeTest.kt$import ca.oculair.baken.data.controller.AppServerControllerException</ID>
     <ID>UnusedImports:RuntimeRegistryCoordinatorTest.kt$import kotlinx.datetime.Clock</ID>
-    <ID>UnusedImports:ScheduleLibraryControllerTest.kt$import com.letta.mobile.data.model.ProjectId</ID>
-    <ID>UnusedImports:SharedChatSessionResolverTest.kt$import com.letta.mobile.data.model.ProjectId</ID>
+    <ID>UnusedImports:ScheduleLibraryControllerTest.kt$import ca.oculair.baken.data.model.ProjectId</ID>
+    <ID>UnusedImports:SharedChatSessionResolverTest.kt$import ca.oculair.baken.data.model.ProjectId</ID>
     <ID>UnusedImports:SseParserCommonTest.kt$import kotlin.test.assertTrue</ID>
     <ID>UnusedImports:SubagentEntrySerializationCommonTest.kt$import kotlinx.serialization.json.JsonObject</ID>
     <ID>UnusedImports:SubagentNativeProgressTest.kt$import kotlinx.serialization.json.add</ID>
@@ -2084,9 +2084,9 @@
     <ID>UnusedImports:TimelineRecentMessagesFlightTest.kt$import kotlinx.coroutines.sync.Mutex</ID>
     <ID>UnusedImports:TimelineRecentMessagesReconcilerTest.kt$import kotlinx.coroutines.sync.Mutex</ID>
     <ID>UnusedImports:TimelineRepositoryIrohRegressionTest.kt$import kotlinx.coroutines.CoroutineScope</ID>
-    <ID>UnusedImports:TimelineStreamReducerTest.kt$import com.letta.mobile.data.model.ApprovalRequestMessage</ID>
-    <ID>UnusedImports:TimelineStreamReducerTest.kt$import com.letta.mobile.data.model.ApprovalResponseMessage</ID>
-    <ID>UnusedImports:TimelineStreamReducerTest.kt$import com.letta.mobile.data.model.ReasoningMessage</ID>
+    <ID>UnusedImports:TimelineStreamReducerTest.kt$import ca.oculair.baken.data.model.ApprovalRequestMessage</ID>
+    <ID>UnusedImports:TimelineStreamReducerTest.kt$import ca.oculair.baken.data.model.ApprovalResponseMessage</ID>
+    <ID>UnusedImports:TimelineStreamReducerTest.kt$import ca.oculair.baken.data.model.ReasoningMessage</ID>
     <ID>UnusedImports:ToolListPagingRegressionTest.kt$import kotlin.test.assertNotNull</ID>
     <ID>UnusedImports:ToolListPagingRegressionTest.kt$import kotlinx.serialization.json.jsonArray</ID>
     <ID>UnusedParameter:AppServerRequestRegistryTest.kt$AppServerRequestRegistryTest$requestId: String</ID>
@@ -2138,8 +2138,8 @@
     <ID>UseCheckOrError:WorkspaceRelayClient.kt$WorkspaceRelayClient$throw IllegalStateException("The Iroh host sent no write_memory_file_response.")</ID>
     <ID>UseRequire:ProviderManagementWireCodec.kt$ProviderManagementWireCodec$throw IllegalArgumentException("Unsupported request contract version")</ID>
     <ID>VariableNaming:PluginPackagesTest.kt$PluginPackagesTest$private val REF = PluginPackageRef(SHA_A)</ID>
-    <ID>WildcardImport:ExactToolTurnsTest.kt$import com.letta.mobile.data.chat.projection.*</ID>
-    <ID>WildcardImport:ExactToolTurnsTest.kt$import com.letta.mobile.data.controller.node.iroh.*</ID>
+    <ID>WildcardImport:ExactToolTurnsTest.kt$import ca.oculair.baken.data.chat.projection.*</ID>
+    <ID>WildcardImport:ExactToolTurnsTest.kt$import ca.oculair.baken.data.controller.node.iroh.*</ID>
     <ID>WildcardImport:ExactToolTurnsTest.kt$import kotlin.test.*</ID>
     <ID>WildcardImport:ExactToolTurnsTest.kt$import kotlinx.serialization.json.*</ID>
     <ID>WildcardImport:TimelineSyncModelsTest.kt$import kotlin.test.*</ID>
