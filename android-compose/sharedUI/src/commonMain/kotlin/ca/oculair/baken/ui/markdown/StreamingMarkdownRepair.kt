@@ -164,6 +164,12 @@ private fun findNextUnescapedBacktickRun(text: String, marker: String, startInde
     return -1
 }
 
+/**
+ * Closes a streaming line's inline `$...` math only when it is plainly math. A `$` pairs by Pandoc's
+ * rule ([PandocDollarMathParser]): it closes when preceded by a non-space and not followed by a
+ * digit. The opener here is stricter than Pandoc's, never a `$` before a digit, so a line still
+ * streaming `costs $16/TB and` is never closed into math: currency stays literal while it streams.
+ */
 private fun repairOpenInlineMath(text: String): String? {
     val lineStart = text.lastIndexOf('\n') + 1
     val line = text.substring(lineStart)
@@ -206,7 +212,8 @@ private fun canOpenInlineMathAt(line: String, index: Int): Boolean {
 }
 
 private fun canCloseInlineMathAt(line: String, index: Int): Boolean {
-    return index > 0 && !line[index - 1].isWhitespace()
+    if (index == 0 || line[index - 1].isWhitespace()) return false
+    return index + 1 >= line.length || !line[index + 1].isDigit()
 }
 
 private fun isLikelyInlineMathBody(body: String): Boolean {

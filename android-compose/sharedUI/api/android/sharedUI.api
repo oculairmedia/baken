@@ -4852,6 +4852,16 @@ public final class ca/oculair/baken/ui/mailbox/MailboxModuleTags {
 	public final fun item-WHzkFGI (Ljava/lang/String;)Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/ui/markdown/ChatMarkdownFlavourDescriptor : org/intellij/markdown/flavours/gfm/GFMFlavourDescriptor {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun getSequentialParserManager ()Lorg/intellij/markdown/parser/sequentialparsers/SequentialParserManager;
+}
+
+public final class ca/oculair/baken/ui/markdown/ChatMarkdownFlavourKt {
+	public static final fun prepareChatMarkdown (Ljava/lang/String;)Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/ui/markdown/MarkdownBlock {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V

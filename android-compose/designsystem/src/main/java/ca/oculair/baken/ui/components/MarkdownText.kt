@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.components
 
-
 import android.util.Patterns
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +47,8 @@ import dev.snipme.highlights.Highlights
 import dev.snipme.highlights.model.SyntaxThemes
 import org.intellij.markdown.ast.ASTNode
 import ca.oculair.baken.ui.icons.LettaIcons
+import ca.oculair.baken.ui.markdown.ChatMarkdownFlavourDescriptor
+import ca.oculair.baken.ui.markdown.prepareChatMarkdown
 import ca.oculair.baken.ui.markdown.rememberMessageReferenceLinks
 import ca.oculair.baken.ui.theme.LocalChatFontScale
 import ca.oculair.baken.ui.theme.scaledBy
@@ -486,8 +487,8 @@ private fun MarkdownTextRaw(
     modifier: Modifier = Modifier,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    // Auto-linkify bare URLs before passing to the markdown renderer
-    val linkedText = remember(text) { autolinkBareUrls(text) }
+    // Auto-linkify bare URLs; parse as chat does (tables under prose, currency `$` as text).
+    val linkedText = remember(text) { autolinkBareUrls(prepareChatMarkdown(text)) }
     val fontScale = LocalChatFontScale.current
     val isDarkTheme = isSystemInDarkTheme()
 
@@ -551,16 +552,14 @@ private fun MarkdownTextRaw(
     val type = MaterialTheme.typography
     val currentDensity = LocalDensity.current
     val scaledDensity = remember(currentDensity, fontScale) {
-        Density(
-            density = currentDensity.density,
-            fontScale = currentDensity.fontScale * fontScale,
-        )
+        Density(density = currentDensity.density, fontScale = currentDensity.fontScale * fontScale)
     }
 
     CompositionLocalProvider(LocalDensity provides scaledDensity) {
         CoreMarkdown(
             content = linkedText,
             modifier = modifier.fillMaxWidth(),
+            flavour = remember { ChatMarkdownFlavourDescriptor() },
             components = components,
             referenceLinkHandler = rememberMessageReferenceLinks(),
             extendedSpans = extendedSpans,

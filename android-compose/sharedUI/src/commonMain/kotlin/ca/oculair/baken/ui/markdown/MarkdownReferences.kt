@@ -10,7 +10,6 @@ import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.ast.findChildOfType
 import org.intellij.markdown.ast.getTextInNode
-import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.html.entities.EntityConverter
 import org.intellij.markdown.parser.MarkdownParser
 
@@ -23,7 +22,7 @@ import org.intellij.markdown.parser.MarkdownParser
  */
 internal fun markdownReferenceDefinitions(text: String): Map<String, String> {
     if (!text.contains(DEFINITION_MARK)) return emptyMap()
-    val root = MarkdownParser(GFMFlavourDescriptor()).buildMarkdownTreeFromString(text)
+    val root = MarkdownParser(ChatMarkdownFlavourDescriptor()).buildMarkdownTreeFromString(text)
     return mutableMapOf<String, String>().also { collectDefinitions(root, text, it) }
 }
 
