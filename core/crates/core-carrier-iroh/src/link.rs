@@ -27,12 +27,19 @@ const READ_CHUNK: usize = 64 * 1024;
 /// How long a node waits for a dialler's control and push lanes after the handshake.
 const LANE_SETUP: Duration = Duration::from_secs(15);
 
-/// How a link ended, from a connection error: an application close is passed through unchanged; a
-/// local close is `None` (the closing end recorded its own closure); anything else is
+/// How a link ended, from a connection error: an application close is passed through unchanged,
+/// except `(0, "")`, which iroh emits on implicit endpoint shutdown (`Endpoint::close()`) rather
+/// than an orderly `(0, "closed")` detach and therefore maps to [`LinkClosure::Lost`]; a local
+/// close is `None` (the closing end recorded its own closure); anything else is
 /// [`LinkClosure::Lost`].
 #[must_use]
 pub fn closure_of(error: &ConnectionError) -> Option<LinkClosure> {
     match error {
+        ConnectionError::ApplicationClosed(close)
+            if close.error_code.into_inner() == 0 && close.reason.is_empty() =>
+        {
+            Some(LinkClosure::Lost)
+        }
         ConnectionError::ApplicationClosed(close) => Some(LinkClosure::App(AppClose::new(
             close.error_code.into_inner(),
             String::from_utf8_lossy(&close.reason),
@@ -603,5 +610,53 @@ impl LinkControl for StreamEnd {
 
     async fn closed(&self) -> LinkClosure {
         self.state.closed().await
+    }
+}
+
+#[cfg(test)]
+mod closure_tests {
+    use iroh::endpoint::{ApplicationClose, ConnectionError, VarInt};
+
+    use super::*;
+
+    fn app_closed(code: u32, reason: &'static [u8]) -> ConnectionError {
+        ConnectionError::ApplicationClosed(ApplicationClose {
+            error_code: VarInt::from_u32(code),
+            reason: reason.into(),
+        })
+    }
+
+    #[test]
+    fn empty_code_zero_close_maps_to_lost() {
+        assert_eq!(closure_of(&app_closed(0, b"")), Some(LinkClosure::Lost));
+    }
+
+    #[test]
+    fn orderly_closed_reason_is_preserved() {
+        assert_eq!(
+            closure_of(&app_closed(0, b"closed")),
+            Some(LinkClosure::App(AppClose::closed()))
+        );
+    }
+
+    #[test]
+    fn nonzero_app_close_is_preserved_even_with_empty_reason() {
+        assert_eq!(
+            closure_of(&app_closed(4403, b"peer_revoked")),
+            Some(LinkClosure::App(AppClose::new(4403, "peer_revoked")))
+        );
+        assert_eq!(
+            closure_of(&app_closed(4403, b"")),
+            Some(LinkClosure::App(AppClose::new(4403, "")))
+        );
+    }
+
+    #[test]
+    fn transport_timeout_and_local_close_map_as_expected() {
+        assert_eq!(
+            closure_of(&ConnectionError::TimedOut),
+            Some(LinkClosure::Lost)
+        );
+        assert_eq!(closure_of(&ConnectionError::LocallyClosed), None);
     }
 }
