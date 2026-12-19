@@ -56,7 +56,7 @@ cd ..
 export AUTOMATION_SERVER_URL="iroh://<endpoint id>@<host>:<port>"
 export AUTOMATION_ACCESS_TOKEN="<disposable-token>"
 APP_PACKAGE=ca.oculair.baken.dev \
-  APP_COMPONENT=ca.oculair.baken.dev/com.letta.mobile.MainActivity \
+  APP_COMPONENT=ca.oculair.baken.dev/ca.oculair.baken.MainActivity \
   scripts/release/inject-automation-creds.sh
 ```
 

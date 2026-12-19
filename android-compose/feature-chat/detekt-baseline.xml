@@ -5,14 +5,14 @@
     <ID>CyclomaticComplexMethod:AdminChatViewModel.kt$AdminChatViewModel$private suspend fun beginTimelineObserver(conversationId: String)</ID>
     <ID>DestructuringDeclarationWithTooManyEntries:RowParityImages.kt$Argb$val (_, r, g, b) = channels</ID>
     <ID>FunctionOnlyReturningConstant:ChatConversationCoordinator.kt$ChatConversationCoordinator$private fun parentAgentIdForAttribution(): String?</ID>
-    <ID>InvalidPackageDeclaration:ChatPagingPresentationAdapterTest.kt$package com.letta.mobile.feature.chat.screen</ID>
+    <ID>InvalidPackageDeclaration:ChatPagingPresentationAdapterTest.kt$package ca.oculair.baken.feature.chat.screen</ID>
     <ID>LargeClass:A2uiRendererTest.kt$A2uiRendererTest</ID>
     <ID>LargeClass:AdminChatViewModel.kt$AdminChatViewModel : ViewModel</ID>
     <ID>LargeClass:ChatTimelineObserverTest.kt$ChatTimelineObserverTest</ID>
     <ID>LargeClass:WsChatSendCoordinatorTest.kt$WsChatSendCoordinatorTest</ID>
     <ID>LongMethod:AdminChatViewModel.kt$AdminChatViewModel$private suspend fun beginTimelineObserver(conversationId: String)</ID>
     <ID>LongMethod:AgentScaffoldBodyState.kt$@Composable internal fun rememberAgentScaffoldRuntimeState(params: AgentScaffoldBodyParams): AgentScaffoldRuntimeState</ID>
-    <ID>LongMethod:ChatScreen.kt$@Composable internal fun ChatScreen( modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(), chatBackground: ChatBackground = ChatBackground.Default, chatMode: String = "simple", onBugCommand: (() -&gt; Unit)? = null, onViewSubagentConversation: ((String, String) -&gt; Unit)? = null, onOpenAgentPane: (() -&gt; Unit)? = null, onOpenCanvas: (() -&gt; Unit)? = null, onOpenAgentSwitcher: (() -&gt; Unit)? = null, /** letta-mobile-bzvro.15/.16: opens a conversation (agent id, conversation id); a fork opens here. */ onOpenConversation: ((String, String) -&gt; Unit)? = null, /** The shared page's canvas mode wants the board's top clear: true while the host's header should hide. */ onHostHeaderHiddenChange: ((Boolean) -&gt; Unit)? = null, /** letta-mobile-y5q9z: the agent's conversations for the shared page's canvas bubble "+". */ recentInteractions: com.letta.mobile.ui.chat.surface.recents.ChatRecentInteractions? = null, activeSubagentSource: ActiveSubagentSource? = null, selfTodoSource: SelfTodoSource? = null, viewModel: AdminChatViewModel = hiltViewModel(), )</ID>
+    <ID>LongMethod:ChatScreen.kt$@Composable internal fun ChatScreen( modifier: Modifier = Modifier, contentPadding: PaddingValues = PaddingValues(), chatBackground: ChatBackground = ChatBackground.Default, chatMode: String = "simple", onBugCommand: (() -&gt; Unit)? = null, onViewSubagentConversation: ((String, String) -&gt; Unit)? = null, onOpenAgentPane: (() -&gt; Unit)? = null, onOpenCanvas: (() -&gt; Unit)? = null, onOpenAgentSwitcher: (() -&gt; Unit)? = null, /** letta-mobile-bzvro.15/.16: opens a conversation (agent id, conversation id); a fork opens here. */ onOpenConversation: ((String, String) -&gt; Unit)? = null, /** The shared page's canvas mode wants the board's top clear: true while the host's header should hide. */ onHostHeaderHiddenChange: ((Boolean) -&gt; Unit)? = null, /** letta-mobile-y5q9z: the agent's conversations for the shared page's canvas bubble "+". */ recentInteractions: ca.oculair.baken.ui.chat.surface.recents.ChatRecentInteractions? = null, activeSubagentSource: ActiveSubagentSource? = null, selfTodoSource: SelfTodoSource? = null, viewModel: AdminChatViewModel = hiltViewModel(), )</ID>
     <ID>LongMethod:ChatTimelineObserver.kt$ChatTimelineObserver$private fun launchObserver( binding: TimelineObserverBinding, generation: ChatHydrationTrace.Generation?, ): Job</ID>
     <ID>LongMethod:ChatTimelineObserverTest.kt$ChatTimelineObserverTest$@Test fun `historical a2ui blocks fold into one surface snapshot without rendering raw blocks`()</ID>
     <ID>LongMethod:SelectedGenerationRetirementTest.kt$SelectedGenerationRetirementTest$@Test fun delayedCleanupAndInFlightSendCannotTouchReplacementGeneration()</ID>
@@ -39,11 +39,11 @@
     <ID>MaxLineLength:AdminChatViewModel.kt$AdminChatViewModel$.</ID>
     <ID>MaxLineLength:AdminChatViewModel.kt$AdminChatViewModel$internal</ID>
     <ID>MaxLineLength:AdminChatViewModel.kt$AdminChatViewModel$presentation.saveViewport = { if (_pagingPresentation.value === presentation) canonicalViewports[conversationId] = it }</ID>
-    <ID>MaxLineLength:AdminChatViewModelStartupTest.kt$AdminChatViewModelStartupTest$com.letta.mobile.data.canvas.CanvasShare.createChatImageAttachment("fill-${staged++}".encodeToByteArray(), com.letta.mobile.data.canvas.CanvasMimeType.PNG)</ID>
-    <ID>MaxLineLength:AdminChatViewModelStartupTest.kt$AdminChatViewModelStartupTest$val overflow = com.letta.mobile.data.canvas.CanvasShare.createChatImageAttachment("overflow".encodeToByteArray(), com.letta.mobile.data.canvas.CanvasMimeType.PNG)</ID>
+    <ID>MaxLineLength:AdminChatViewModelStartupTest.kt$AdminChatViewModelStartupTest$ca.oculair.baken.data.canvas.CanvasShare.createChatImageAttachment("fill-${staged++}".encodeToByteArray(), ca.oculair.baken.data.canvas.CanvasMimeType.PNG)</ID>
+    <ID>MaxLineLength:AdminChatViewModelStartupTest.kt$AdminChatViewModelStartupTest$val overflow = ca.oculair.baken.data.canvas.CanvasShare.createChatImageAttachment("overflow".encodeToByteArray(), ca.oculair.baken.data.canvas.CanvasMimeType.PNG)</ID>
     <ID>MaxLineLength:AgentScaffoldAgentPickerTest.kt$AgentScaffoldAgentPickerTest$val agent1 = Agent(id = AgentId("agent-1"), name = "Agent One", description = "First agent", createdAt = "2023-01-01T00:00:00Z", updatedAt = "2023-01-01T00:00:00Z")</ID>
     <ID>MaxLineLength:AgentScaffoldAgentPickerTest.kt$AgentScaffoldAgentPickerTest$val agent2 = Agent(id = AgentId("agent-2"), name = "Agent Two", description = "Second agent", createdAt = "2023-01-01T00:00:00Z", updatedAt = "2023-01-01T00:00:00Z")</ID>
-    <ID>MaxLineLength:AgentScaffoldHiltTest.kt$AgentScaffoldHiltTest$every { viewModel.conversationModelSelections } returns MutableStateFlow(com.letta.mobile.data.repository.modelcontrol.ConversationModelChoices())</ID>
+    <ID>MaxLineLength:AgentScaffoldHiltTest.kt$AgentScaffoldHiltTest$every { viewModel.conversationModelSelections } returns MutableStateFlow(ca.oculair.baken.data.repository.modelcontrol.ConversationModelChoices())</ID>
     <ID>MaxLineLength:ChatApprovalCoordinatorTest.kt$ChatApprovalCoordinatorTest$answer = ChatApprovalAnswer("perm-tool-1", listOf("tool-1"), approve = true, reason = null, selectedSuggestionIds = listOf("rule-1"))</ID>
     <ID>MaxLineLength:ChatHistoryPagerTest.kt$ChatHistoryPagerTest$coEvery { harness.messageRepository.fetchOlderMessagesPage(AgentId("agent-1"), ConversationId("conv-1"), any()) } coAnswers { a.await() }</ID>
     <ID>MaxLineLength:ChatHistoryPagerTest.kt$ChatHistoryPagerTest$coEvery { harness.messageRepository.fetchOlderMessagesPage(AgentId("agent-1"), ConversationId("conv-2"), any()) } coAnswers { b.await() }</ID>
@@ -70,9 +70,9 @@
     <ID>MaxLineLength:WsChatSendCoordinatorTest.kt$WsChatSendCoordinatorTest$coordinator.handleEvent(WsTimelineEvent.MessageDelta(AssistantMessage(id = "msg-1", contentRaw = JsonPrimitive("I"), runId = "run-app")))</ID>
     <ID>MaxLineLength:WsChatSendCoordinatorTest.kt$WsChatSendCoordinatorTest$coordinator.handleEvent(WsTimelineEvent.TurnDone(turnId = "turn-1", runId = "run-1", status = BridgeTurnStatus.Completed, lossy = false))</ID>
     <ID>MaxLineLength:WsChatSendCoordinatorTest.kt$WsChatSendCoordinatorTest$coordinator.handleEvent(WsTimelineEvent.TurnStarted(turnId = "turn-2", agentId = "agent-1", conversationId = "conv-default-agent-1", runId = "run-2"))</ID>
-    <ID>NewLineAtEndOfFile:SharedChatHaptics.kt$com.letta.mobile.feature.chat.screen.shared.SharedChatHaptics.kt</ID>
-    <ID>NewLineAtEndOfFile:SharedChatRichMarkdown.kt$com.letta.mobile.feature.chat.screen.shared.SharedChatRichMarkdown.kt</ID>
-    <ID>NewLineAtEndOfFile:SharedRichMarkdownScreenshotTest.kt$com.letta.mobile.feature.chat.SharedRichMarkdownScreenshotTest.kt</ID>
+    <ID>NewLineAtEndOfFile:SharedChatHaptics.kt$ca.oculair.baken.feature.chat.screen.shared.SharedChatHaptics.kt</ID>
+    <ID>NewLineAtEndOfFile:SharedChatRichMarkdown.kt$ca.oculair.baken.feature.chat.screen.shared.SharedChatRichMarkdown.kt</ID>
+    <ID>NewLineAtEndOfFile:SharedRichMarkdownScreenshotTest.kt$ca.oculair.baken.feature.chat.SharedRichMarkdownScreenshotTest.kt</ID>
     <ID>ReturnCount:ChatHistoryPager.kt$ChatHistoryPager$private fun classifyLoadRequest(): LoadRequest?</ID>
     <ID>ReturnCount:ChatTimelineObserver.kt$ChatTimelineObserver$private fun TimelineProjection.hasGrowingPassiveModelTail(previous: ChatUiState): Boolean</ID>
     <ID>ReturnCount:StreamingDisplayText.kt$@VisibleForTesting internal fun clampToWordBoundary(raw: String): String</ID>
@@ -98,19 +98,19 @@
     <ID>TooManyFunctions:ChatConversationCoordinator.kt$ChatConversationCoordinator</ID>
     <ID>TooManyFunctions:ChatHydrationTrace.kt$ChatHydrationTrace</ID>
     <ID>TooManyFunctions:ChatTimelineObserver.kt$ChatTimelineObserver</ID>
-    <ID>TooManyFunctions:StreamingMarkdownMathClamp.kt$com.letta.mobile.feature.chat.render.StreamingMarkdownMathClamp.kt</ID>
+    <ID>TooManyFunctions:StreamingMarkdownMathClamp.kt$ca.oculair.baken.feature.chat.render.StreamingMarkdownMathClamp.kt</ID>
     <ID>TooManyFunctions:WsChatSendCoordinator.kt$WsChatSendCoordinator$&lt;no name provided&gt; : ChatSendUiSink</ID>
-    <ID>UnusedImports:AdminChatComposerCoordinatorTest.kt$import com.letta.mobile.data.model.MessageContentPart</ID>
-    <ID>UnusedImports:AdminChatComposerCoordinatorTest.kt$import com.letta.mobile.feature.chat.send.ChatSendContext</ID>
+    <ID>UnusedImports:AdminChatComposerCoordinatorTest.kt$import ca.oculair.baken.data.model.MessageContentPart</ID>
+    <ID>UnusedImports:AdminChatComposerCoordinatorTest.kt$import ca.oculair.baken.feature.chat.send.ChatSendContext</ID>
     <ID>UnusedImports:AdminChatComposerCoordinatorTest.kt$import kotlinx.coroutines.test.advanceUntilIdle</ID>
     <ID>UnusedImports:AdminChatComposerCoordinatorTest.kt$import org.junit.Assert.assertNull</ID>
     <ID>UnusedImports:AdminChatComposerCoordinatorTest.kt$import org.junit.Assert.assertTrue</ID>
-    <ID>UnusedImports:AdminChatParityTest.kt$import com.letta.mobile.data.model.MessageContentPart</ID>
+    <ID>UnusedImports:AdminChatParityTest.kt$import ca.oculair.baken.data.model.MessageContentPart</ID>
     <ID>UnusedImports:AdminChatParityTest.kt$import io.mockk.verify</ID>
     <ID>UnusedImports:AdminChatViewModelReconcileStabilityTest.kt$import io.mockk.every</ID>
     <ID>UnusedImports:AdminChatViewModelReconcileStabilityTest.kt$import io.mockk.mockk</ID>
     <ID>UnusedImports:AgentScaffoldProjectContextTest.kt$import org.junit.Assert.assertTrue</ID>
-    <ID>UnusedImports:ChatSearchCoordinatorTest.kt$import com.letta.mobile.data.model.MessageSearchRequest</ID>
+    <ID>UnusedImports:ChatSearchCoordinatorTest.kt$import ca.oculair.baken.data.model.MessageSearchRequest</ID>
     <ID>UnusedImports:ChatSearchCoordinatorTest.kt$import io.mockk.verify</ID>
     <ID>UnusedImports:ChatSearchCoordinatorTest.kt$import kotlinx.coroutines.test.advanceUntilIdle</ID>
     <ID>UnusedImports:ChatTimelineObserverTest.kt$import kotlinx.coroutines.flow.StateFlow</ID>
@@ -122,16 +122,16 @@
     <ID>UnusedParameter:AdminChatSessionPort.kt$AdminChatSessionPort$ui: ChatUiState</ID>
     <ID>UnusedParameter:SelectedGenerationRetirementTest.kt$SelectedGenerationRetirementTest$target: String?</ID>
     <ID>UnusedPrivateMember:A2uiRendererTest.kt$private fun progressSurfaceManager(root: String): A2uiSurfaceManager</ID>
-    <ID>WildcardImport:AdminChatParityTest.kt$import com.letta.mobile.ui.chat.render.*</ID>
-    <ID>WildcardImport:ChatBannerControllerTest.kt$import com.letta.mobile.ui.chat.render.*</ID>
-    <ID>WildcardImport:ChatHistoryPagerTest.kt$import com.letta.mobile.ui.chat.render.*</ID>
-    <ID>WildcardImport:ChatSessionInitializerTest.kt$import com.letta.mobile.feature.chat.render.*</ID>
-    <ID>WildcardImport:ChatSessionInitializerTest.kt$import com.letta.mobile.ui.chat.render.*</ID>
-    <ID>WildcardImport:ChatTimelineObserverTest.kt$import com.letta.mobile.ui.chat.render.*</ID>
-    <ID>WildcardImport:ModelSwitchErrorSurfacingTest.kt$import com.letta.mobile.ui.chat.render.*</ID>
-    <ID>WildcardImport:RememberStreamSmootherTest.kt$import com.letta.mobile.ui.chat.render.*</ID>
-    <ID>WildcardImport:StreamingDisplayTextSmootherTest.kt$import com.letta.mobile.ui.chat.render.*</ID>
-    <ID>WildcardImport:TimelineSendCoordinatorTest.kt$import com.letta.mobile.ui.chat.render.*</ID>
-    <ID>WildcardImport:WsChatSendCoordinatorTest.kt$import com.letta.mobile.ui.chat.render.*</ID>
+    <ID>WildcardImport:AdminChatParityTest.kt$import ca.oculair.baken.ui.chat.render.*</ID>
+    <ID>WildcardImport:ChatBannerControllerTest.kt$import ca.oculair.baken.ui.chat.render.*</ID>
+    <ID>WildcardImport:ChatHistoryPagerTest.kt$import ca.oculair.baken.ui.chat.render.*</ID>
+    <ID>WildcardImport:ChatSessionInitializerTest.kt$import ca.oculair.baken.feature.chat.render.*</ID>
+    <ID>WildcardImport:ChatSessionInitializerTest.kt$import ca.oculair.baken.ui.chat.render.*</ID>
+    <ID>WildcardImport:ChatTimelineObserverTest.kt$import ca.oculair.baken.ui.chat.render.*</ID>
+    <ID>WildcardImport:ModelSwitchErrorSurfacingTest.kt$import ca.oculair.baken.ui.chat.render.*</ID>
+    <ID>WildcardImport:RememberStreamSmootherTest.kt$import ca.oculair.baken.ui.chat.render.*</ID>
+    <ID>WildcardImport:StreamingDisplayTextSmootherTest.kt$import ca.oculair.baken.ui.chat.render.*</ID>
+    <ID>WildcardImport:TimelineSendCoordinatorTest.kt$import ca.oculair.baken.ui.chat.render.*</ID>
+    <ID>WildcardImport:WsChatSendCoordinatorTest.kt$import ca.oculair.baken.ui.chat.render.*</ID>
   </CurrentIssues>
 </SmellBaseline>

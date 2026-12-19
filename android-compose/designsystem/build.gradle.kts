@@ -1,6 +1,6 @@
 plugins {
-    id("com.letta.mobile.android.library")
-    id("com.letta.mobile.robolectric-deps")
+    id("ca.oculair.baken.android.library")
+    id("ca.oculair.baken.robolectric-deps")
     id("app.cash.paparazzi")
     id("org.jetbrains.kotlin.plugin.compose")
     id("io.gitlab.arturbosch.detekt")
@@ -22,7 +22,7 @@ detekt {
 }
 
 android {
-    namespace = "com.letta.mobile.designsystem"
+    namespace = "ca.oculair.baken.designsystem"
 
     buildFeatures {
         compose = true

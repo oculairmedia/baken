@@ -1,0 +1,120 @@
+package ca.oculair.baken.ui.canvas
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import ca.oculair.baken.data.canvas.CanvasSession
+import ca.oculair.baken.ui.canvas.plugin.CanvasDocumentViewerContext
+import ca.oculair.baken.ui.canvas.plugin.CanvasDocumentViewerId
+import ca.oculair.baken.ui.canvas.plugin.CanvasDocumentViewers
+import ca.oculair.baken.ui.canvas.plugin.CanvasViewerLeaveChecks
+import ca.oculair.baken.ui.canvas.plugin.LocalCanvasViewerLeaveChecks
+import ca.oculair.baken.ui.canvas.plugin.LocalCanvasDocumentCanvasContent
+import ca.oculair.baken.ui.canvas.plugin.LocalCanvasDocumentViewers
+import ca.oculair.baken.ui.components.foundation.LettaChipTab
+import ca.oculair.baken.ui.components.foundation.LettaChipTabRow
+
+/**
+ * Selects a rendering of [session] while keeping that exact session mounted by its owner. Viewer
+ * composition receives immutable document context, never a session mutation interface.
+ */
+@Composable
+internal fun CanvasDocumentViewerHost(
+    session: CanvasSession,
+    modifier: Modifier = Modifier,
+    chromeTopInset: Dp = 0.dp,
+    beforeViewerChange: suspend () -> Boolean = { true },
+    canvasContent: @Composable (Modifier) -> Unit,
+) {
+    var selectedViewerId by remember(session.canvasId) {
+        mutableStateOf(CanvasDocumentViewerId.CANVAS)
+    }
+    val scope = rememberCoroutineScope()
+    val leaveChecks = remember(session) { CanvasViewerLeaveChecks() }
+    var switching by remember(session) { mutableStateOf(false) }
+    val document by session.document.collectAsState()
+    val viewers = LocalCanvasDocumentViewers.current
+    LaunchedEffect(viewers, selectedViewerId) {
+        if (!viewers.contains(selectedViewerId)) selectedViewerId = CanvasDocumentViewerId.CANVAS
+    }
+    val selectedViewer = viewers.viewerFor(selectedViewerId)
+    val context = CanvasDocumentViewerContext(
+        canvasId = session.canvasId,
+        revision = document?.revision,
+        sceneJson = document?.sceneJson,
+    )
+
+    Box(modifier = modifier.fillMaxSize()) {
+        CompositionLocalProvider(
+            LocalCanvasDocumentCanvasContent provides { _, canvasModifier -> canvasContent(canvasModifier) },
+            LocalCanvasViewerLeaveChecks provides leaveChecks,
+        ) {
+            key(selectedViewer) {
+                selectedViewer.render(context, Modifier.fillMaxSize())
+            }
+        }
+        CanvasDocumentViewerToggle(
+            viewers = viewers,
+            selectedId = selectedViewer.id,
+            onSelect = { id ->
+                if (!switching && id != selectedViewer.id) {
+                    switching = true
+                    scope.launch {
+                        try {
+                            if (beforeViewerChange() && leaveChecks.allowLeave()) selectedViewerId = id
+                        } finally {
+                            switching = false
+                        }
+                    }
+                }
+            },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                .padding(top = chromeTopInset + VIEWER_TOGGLE_TOP_OFFSET),
+        )
+    }
+}
+
+@Composable
+private fun CanvasDocumentViewerToggle(
+    viewers: CanvasDocumentViewers,
+    selectedId: CanvasDocumentViewerId,
+    onSelect: (CanvasDocumentViewerId) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LettaChipTabRow(modifier = modifier.testTag(CANVAS_VIEWER_TOGGLE_TAG)) {
+        viewers.all.forEach { viewer ->
+            LettaChipTab(
+                text = viewer.label(),
+                active = selectedId == viewer.id,
+                onClick = { onSelect(viewer.id) },
+                modifier = Modifier.testTag(canvasViewerOptionTag(viewer.id)),
+            )
+        }
+    }
+}
+
+internal fun canvasViewerOptionTag(viewerId: CanvasDocumentViewerId): String = "canvas-viewer-${viewerId.value}"
+internal const val CANVAS_VIEWER_TOGGLE_TAG = "canvas-viewer-toggle"

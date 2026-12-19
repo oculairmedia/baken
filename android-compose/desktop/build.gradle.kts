@@ -75,16 +75,16 @@ plugins {
     id("org.jetbrains.compose")
     id("dev.nucleusframework")
     // The `brand` extension: product name and icon paths from branding/brand.properties.
-    id("com.letta.mobile.brand")
-    id("com.letta.mobile.kotzilla")
+    id("ca.oculair.baken.brand")
+    id("ca.oculair.baken.kotzilla")
     // The native image's reachability metadata for the native bindings (JNA, UniFFI, Automerge JNI,
     // DPAPI), generated from the runtime classpath by build-logic's NativeBindingSurface into the
     // resources. The build fails when first-party code uses a JNA type no binding covers.
-    id("com.letta.mobile.native-bindings")
+    id("ca.oculair.baken.native-bindings")
 }
 
 // Kotzilla observability, JVM (desktop) target: on request only, as on Android (-Pkotzilla=true), via
-// the com.letta.mobile.kotzilla convention plugin above (runtime SDK only, the compiler plugin does not
+// the ca.oculair.baken.kotzilla convention plugin above (runtime SDK only, the compiler plugin does not
 // load on Kotlin 2.5; see build-logic/.../kotzilla/KotzillaPlugin.kt). The generated
 // `io.kotzilla.generated.initKotzillaConfig()` is called from main() through the shared
 // startKotzillaMonitoring() wrapper in sharedLogic/jvmMain, which looks it up reflectively and does
@@ -375,7 +375,7 @@ kotlin.target.compilations.named("riveSpike") {
 tasks.register<JavaExec>("runRiveSpike") {
     group = "application"
     description = "Runs the native Rive spike window (Windows / D3D11)."
-    mainClass.set("com.letta.mobile.desktop.avatar.rive.RiveDesktopSpikeKt")
+    mainClass.set("ca.oculair.baken.desktop.avatar.rive.RiveDesktopSpikeKt")
     classpath = riveSpike.runtimeClasspath
     providers.gradleProperty("riveBridge").orNull?.let { systemProperty("rive.bridge.path", it) }
     providers.gradleProperty("riveSelfTest").orNull?.let { systemProperty("rive.spike.selfTest", it) }
@@ -397,7 +397,7 @@ tasks.register<JavaExec>("runRiveSpike") {
 tasks.register<JavaExec>("runShaderLookdev") {
     group = "application"
     description = "Runs the ambient-shader lookdev window (live SkSL editing + uniform sliders)."
-    mainClass.set("com.letta.mobile.desktop.lookdev.ShaderLookdevMainKt")
+    mainClass.set("ca.oculair.baken.desktop.lookdev.ShaderLookdevMainKt")
     classpath = sourceSets.main.get().runtimeClasspath
     // Variant carousel folder: *.sksl files here are polled live by the window.
     systemProperty("lookdev.shaderDir", layout.projectDirectory.dir("lookdev-shaders").asFile.absolutePath)
@@ -407,7 +407,7 @@ tasks.register<JavaExec>("runShaderLookdev") {
 tasks.register<JavaExec>("runCanvas") {
     group = "application"
     description = "Runs the standalone Canvas Workspace window (interactive DrawBox editor + sample import/export)."
-    mainClass.set("com.letta.mobile.desktop.canvas.CanvasDebugWindowKt")
+    mainClass.set("ca.oculair.baken.desktop.canvas.CanvasDebugWindowKt")
     classpath = sourceSets.main.get().runtimeClasspath
 }
 
@@ -517,7 +517,7 @@ val packagingJavaHome: String = desktopJbrHome.get().asFile.absolutePath
 // older JRE fails at startup with UnsupportedClassVersionError loading
 // org.jetbrains.jewel.*. Compilation and unit tests run on JDK 21+.
 nucleus.application {
-    mainClass = "com.letta.mobile.desktop.MainKt"
+    mainClass = "ca.oculair.baken.desktop.MainKt"
 
     // jpackage builds its bundled runtime image from the JDK specified
     // here, not from JAVA_HOME. Always point at the JBR path (do not gate
@@ -1017,7 +1017,7 @@ tasks.register<JavaExec>("verifyDesktopRuntimePatches") {
     description = "Compare node.info patch counts and digests from the staged and packaged CLI."
     dependsOn(prepareDesktopLettaCodeRuntime, stageDesktopRuntimePatches)
     mustRunAfter("packageDistributionForCurrentOS")
-    mainClass.set("com.letta.mobile.desktop.runtime.StagedRuntimeCheck")
+    mainClass.set("ca.oculair.baken.desktop.runtime.StagedRuntimeCheck")
     classpath = sourceSets.test.get().runtimeClasspath
     args(
         desktopBundledRuntimeDir.get().asFile.parentFile.absolutePath,
@@ -1484,14 +1484,14 @@ fun JavaExec.configurePhoneLaunch() {
 
 fun JavaExec.configurePhoneApp() {
     description = "Runs the desktop app as a phone: Pixel 9 Pro window, Touch chat, simulated insets and keyboard."
-    mainClass.set("com.letta.mobile.desktop.MainKt")
+    mainClass.set("ca.oculair.baken.desktop.MainKt")
     environment("LETTA_DESKTOP_PHONE", "1")
     configurePhoneLaunch()
 }
 
 fun JavaExec.configurePhonePlayground() {
     description = "Runs the phone playground: the shared chat page's phone fixtures, live, without a server."
-    mainClass.set("com.letta.mobile.desktop.phone.playground.PhonePlaygroundKt")
+    mainClass.set("ca.oculair.baken.desktop.phone.playground.PhonePlaygroundKt")
     configurePhoneLaunch()
 }
 

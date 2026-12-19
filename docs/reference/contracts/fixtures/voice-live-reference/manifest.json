@@ -175,7 +175,7 @@
   "note": "Baken's live client is not on origin/main yet",
   "origin/letta/voice-refusal-text": "f8cc3181204d844be962c23cd2702b5e653c4343",
   "origin/letta/voice-live-c3": "0a744ed88aae18783e138307b66acb1444e1ccb5",
-  "path": "android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/voice/live/"
+  "path": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/voice/live/"
  },
  "findings": {
   "tea_coffee_8443": "In-call helper routes the question as a lookup: filler ('One sec.'/'Let me check.') then ONE injected helper answer (one answer segment). Transcript/route visible only as the helper `checking` event ~1.0 s after last voiced sample; first rendered reply ~2.9-3.5 s.",

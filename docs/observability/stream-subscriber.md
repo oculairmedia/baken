@@ -7,7 +7,7 @@ Tracking: `letta-mobile-mge5.6`.
 
 **Scope correction (source audit 2026-10-18):** this is the retained legacy HTTP/SSE
 subscriber contract, implemented by `runStreamSubscriber` in
-`android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/timeline/TimelineSyncStreamSubscriber.kt`.
+`android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/timeline/TimelineSyncStreamSubscriber.kt`.
 Current Android `ChatPushService` explicitly no longer warms or listens to those
 legacy loops; the canonical chat ledger and Iroh observer path own current chat.
 A quiet SSE dashboard therefore cannot diagnose current Iroh delivery.

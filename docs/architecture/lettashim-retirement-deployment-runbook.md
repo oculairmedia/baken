@@ -4,9 +4,9 @@
 
 ## Code audit — 2026-10-18
 
-The packaged production wrapper remains `:iroh-wrapper-cli`; `:appserver-cli` is the separate App Server supervisor/probe artifact. [AppServerServeIrohCommand](../../android-compose/iroh-wrapper-cli/src/main/kotlin/com/letta/mobile/cli/commands/AppServerServeIrohCommand.kt) no longer exposes `--channels-host` or generic `--admin-base-url`; channel restoration is part of wrapper wiring. Use [the wrapper module](../../android-compose/iroh-wrapper-cli/), [deployment scripts/templates](../../scripts/deploy/) and [current deployment guide](app-server-controller-deploy.md) when constructing a new deployment.
+The packaged production wrapper remains `:iroh-wrapper-cli`; `:appserver-cli` is the separate App Server supervisor/probe artifact. [AppServerServeIrohCommand](../../android-compose/iroh-wrapper-cli/src/main/kotlin/ca/oculair/baken/cli/commands/AppServerServeIrohCommand.kt) no longer exposes `--channels-host` or generic `--admin-base-url`; channel restoration is part of wrapper wiring. Use [the wrapper module](../../android-compose/iroh-wrapper-cli/), [deployment scripts/templates](../../scripts/deploy/) and [current deployment guide](app-server-controller-deploy.md) when constructing a new deployment.
 
-The original “no direct access to backend files” objective was narrowed: [LocalBackendAdminStore](../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/LocalBackendAdminStore.kt) deliberately reads the configured root and never writes it. The current ownership matrix has no `shim_until_cutover` fallback. App Server remains the durable writer for adopted native mutations. The old snapshots, SHAs, service environment, cron/channel cutover results and remaining-work rows are evidence of their recorded dates; this audit did not inspect that host or establish its present service state. Stop-before-start channel ownership remains a required operational concern when applying the old rollback procedure, but removed flags cannot be used to achieve it.
+The original “no direct access to backend files” objective was narrowed: [LocalBackendAdminStore](../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/LocalBackendAdminStore.kt) deliberately reads the configured root and never writes it. The current ownership matrix has no `shim_until_cutover` fallback. App Server remains the durable writer for adopted native mutations. The old snapshots, SHAs, service environment, cron/channel cutover results and remaining-work rows are evidence of their recorded dates; this audit did not inspect that host or establish its present service state. Stop-before-start channel ownership remains a required operational concern when applying the old rollback procedure, but removed flags cannot be used to achieve it.
 
 ## Original record
 
@@ -116,7 +116,7 @@ consolidation onto the plugin path is a separate, unforced migration and is
 > dist targets class-file 65 and the system java is 17.
 
 The pre-2026-07-31 production wrapper was not packaged as a release artifact. It ran
-`com.letta.mobile.cli.Main` from the Android `:cli` unit-test runtime classpath
+`ca.oculair.baken.cli.Main` from the Android `:cli` unit-test runtime classpath
 captured in `/etc/baken/iroh-wrapper-classpath.txt`.
 
 That was transitional and must not become the shim-free deployment mechanism:
@@ -318,9 +318,9 @@ at the preferred path:
 ```text
 android-compose/iroh-wrapper-cli/
   build.gradle.kts
-  src/main/kotlin/com/letta/mobile/wrapper/Main.kt          (entrypoint)
-  src/main/kotlin/com/letta/mobile/cli/commands/AppServerServeIrohCommand.kt
-  src/main/kotlin/com/letta/mobile/cli/appserver/OwnedAppServerProcess.kt
+  src/main/kotlin/ca/oculair/baken/wrapper/Main.kt          (entrypoint)
+  src/main/kotlin/ca/oculair/baken/cli/commands/AppServerServeIrohCommand.kt
+  src/main/kotlin/ca/oculair/baken/cli/appserver/OwnedAppServerProcess.kt
   src/test/kotlin/...
 ```
 
@@ -347,7 +347,7 @@ particular not on the Android unit-test outputs the interim classpath pointed at
 |---|---|
 | JVM `application` plugin | done |
 | Java/JVM target 21 (Iroh) | done — `jvmTarget = 21`, `sourceCompatibility = 21` |
-| Main class exposing `app-server-serve-iroh` | done — `com.letta.mobile.wrapper.Main`, subcommand name unchanged |
+| Main class exposing `app-server-serve-iroh` | done — `ca.oculair.baken.wrapper.Main`, subcommand name unchanged |
 | `installDist` and `distZip` | done (`distTar` too, via the plugin) |
 | Start script with `--enable-native-access=ALL-UNNAMED` | done via `applicationDefaultJvmArgs` |
 | Artifact version containing the git commit | done — `version` is `git rev-parse --short=12 HEAD`, falling back to `dev` outside a checkout |
@@ -491,11 +491,11 @@ From `android-compose`:
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
 ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}" \
 ./gradlew :sharedLogic:jvmTest \
-  --tests 'com.letta.mobile.data.transport.appserver.AppServerContractBaselineTest' \
-  --tests 'com.letta.mobile.data.controller.node.iroh.IrohAdminOwnershipMatrixTest' \
-  --tests 'com.letta.mobile.data.controller.node.iroh.ShimOffParityGateTest' \
-  --tests 'com.letta.mobile.data.controller.node.iroh.NativeAdminHandlersTest' \
-  --tests 'com.letta.mobile.data.controller.node.iroh.ApprovalAdminHandlersTest'
+  --tests 'ca.oculair.baken.data.transport.appserver.AppServerContractBaselineTest' \
+  --tests 'ca.oculair.baken.data.controller.node.iroh.IrohAdminOwnershipMatrixTest' \
+  --tests 'ca.oculair.baken.data.controller.node.iroh.ShimOffParityGateTest' \
+  --tests 'ca.oculair.baken.data.controller.node.iroh.NativeAdminHandlersTest' \
+  --tests 'ca.oculair.baken.data.controller.node.iroh.ApprovalAdminHandlersTest'
 ```
 
 ### Full repository gates

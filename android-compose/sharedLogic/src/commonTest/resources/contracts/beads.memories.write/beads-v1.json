@@ -1,7 +1,7 @@
 {
   "method": "beads.memories.write",
   "version": 1,
-  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/beads/BeadsRoutes.kt",
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/beads/BeadsRoutes.kt",
   "cases": [
     {
       "name": "invalid-query",

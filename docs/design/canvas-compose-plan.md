@@ -48,11 +48,11 @@ Open for Emmanuel (section 8) are three product/operational questions, each with
 
 ## 3. Architecture
 
-### 3.1 Contracts (sharedLogic/commonMain, package `com.letta.mobile.data.canvas.compose`)
+### 3.1 Contracts (sharedLogic/commonMain, package `ca.oculair.baken.data.canvas.compose`)
 
 - `CanvasComposeContract`: constants `CATALOG = "letta.canvas.compose"`, `VERSION = 1`, caps, per-kind widths; `ComposeRequest`, `ComposeItem` (sealed by `kind`: `Note`, `Checklist`, `Card`, `Text`, `Group`), `ComposeReceipt`, `ComposeRefusal` (`code`, `problems: List<ComposeProblem(path, code, message)>`, `hint`), all `@Serializable` with `SerialName`s matching the wire (snake_case keys as the other canvas DTOs use).
 - `CanvasToolContract.compose` and `CanvasToolContract.composeGuide` (`CanvasToolDefinition`s; names via constants `COMPOSE`, `COMPOSE_GUIDE`, following the `canvas_*` naming), both in `CanvasToolContract.all`. The compose input schema is a strict JSON schema (`additionalProperties: false` at every level, `kind` enum, caps as `maxItems`/`maxLength`) so validation errors have paths that match the schema the model saw.
-- Scene-model additions (package `com.letta.mobile.data.canvas`): `enum class CanvasGeometryOwner { AUTO, EXPLICIT, USER }`; `CanvasSceneDocument.owner: CanvasGeometryOwner?` and `.compose: CanvasComposeProvenance?` (`artifactId, key, kind, catalog, version`); `CanvasOp.SetDocumentOp.owner` and `.compose` (null keeps existing, as the other optional fields do); `CanvasOpProjector.keptFields` carries both; `_documents` entry keys `"owner"` and `"compose"`. Whole-document LWW is unchanged.
+- Scene-model additions (package `ca.oculair.baken.data.canvas`): `enum class CanvasGeometryOwner { AUTO, EXPLICIT, USER }`; `CanvasSceneDocument.owner: CanvasGeometryOwner?` and `.compose: CanvasComposeProvenance?` (`artifactId, key, kind, catalog, version`); `CanvasOp.SetDocumentOp.owner` and `.compose` (null keeps existing, as the other optional fields do); `CanvasOpProjector.keptFields` carries both; `_documents` entry keys `"owner"` and `"compose"`. Whole-document LWW is unchanged.
 
 ### 3.2 Data model and persistence
 

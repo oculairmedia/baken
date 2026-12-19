@@ -1,0 +1,45 @@
+package ca.oculair.baken.desktop
+
+import ca.oculair.baken.data.shell.ShellDeepLink
+import ca.oculair.baken.data.shell.ShellDestination
+import ca.oculair.baken.data.shell.ShellLink
+import ca.oculair.baken.data.shell.ShellSettingsSection
+import java.net.URI
+
+/**
+ * One deep-link delivery. The [sequence] makes repeated activations of the
+ * same URI distinct, so StateFlow's equality conflation cannot swallow them.
+ */
+internal data class DesktopDeepLinkRequest(val sequence: Long, val uri: URI) {
+    /** A pairing link carries a one-time secret: never print the query. */
+    override fun toString(): String = "DesktopDeepLinkRequest(sequence=$sequence, ${uri.scheme}://${uri.host})"
+}
+
+/** letta-mobile-ckmub.3.4: `baken://` links are parsed by the shared [ShellDeepLink]. */
+internal fun parseDesktopDeepLink(uri: URI): ShellLink? = ShellDeepLink.parse(uri.toString())
+
+/** Where each kind of deep link goes; grouped so the routing functions stay small. */
+internal class DesktopDeepLinkHandlers(
+    val onDestinationSelected: (ShellDestination) -> Unit,
+    /** Legacy adapter retained while callers migrate to destination entries. */
+    val onConversationSelected: (String) -> Unit,
+    /** Legacy adapter retained while callers migrate to destination entries. */
+    val onAgentSelected: (String) -> Unit,
+    /** letta-mobile-dpv7m.3: a scan-to-pair link; it carries a one-time secret. */
+    val onPairLink: (String) -> Unit = {},
+)
+
+internal fun handleDesktopDeepLink(link: ShellLink?, handlers: DesktopDeepLinkHandlers) {
+    when (link) {
+        is ShellLink.Pair -> {
+            handlers.onPairLink(link.link)
+            handlers.onDestinationSelected(ShellDestination.Settings(ShellSettingsSection.Pairing))
+        }
+        is ShellLink.Open -> openDeepLinkDestination(link.destination, handlers)
+        null -> Unit
+    }
+}
+
+private fun openDeepLinkDestination(destination: ShellDestination, handlers: DesktopDeepLinkHandlers) {
+    handlers.onDestinationSelected(destination)
+}

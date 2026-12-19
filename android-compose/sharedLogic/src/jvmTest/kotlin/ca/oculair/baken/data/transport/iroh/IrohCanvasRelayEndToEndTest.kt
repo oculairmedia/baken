@@ -1,0 +1,207 @@
+package ca.oculair.baken.data.transport.iroh
+
+import ca.oculair.baken.data.canvas.CanvasConversationOptions
+import ca.oculair.baken.data.canvas.CanvasOp
+import ca.oculair.baken.data.canvas.CanvasPresence
+import ca.oculair.baken.data.canvas.CanvasRelayClient
+import ca.oculair.baken.data.canvas.CanvasRelayMessage
+import ca.oculair.baken.data.canvas.CanvasRelayProtocol
+import ca.oculair.baken.data.canvas.CanvasSceneDigest
+import ca.oculair.baken.data.canvas.CanvasSession
+import ca.oculair.baken.data.canvas.CanvasSyncHealth
+import ca.oculair.baken.data.canvas.InMemoryCanvasDeliveryStore
+import ca.oculair.baken.data.canvas.InMemoryCanvasDocumentStore
+import ca.oculair.baken.data.canvas.InMemoryCanvasOpLog
+import ca.oculair.baken.data.canvas.InMemoryCanvasRelayStore
+import ca.oculair.baken.data.canvas.relayTopicOf
+import ca.oculair.baken.data.controller.AppServerController
+import ca.oculair.baken.data.controller.AppServerControllerState
+import ca.oculair.baken.data.controller.CanonicalRuntime
+import ca.oculair.baken.data.controller.node.iroh.auth.IrohAuthPolicy
+import ca.oculair.baken.data.controller.node.iroh.IrohNodeEndpoint
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.node.serveIrohCarrierLink
+import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
+import ca.oculair.baken.data.transport.appserver.AppServerPermissionMode
+import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.runtime.ConversationId
+import ca.oculair.baken.runtime.RuntimeEventDraft
+import ca.oculair.baken.runtime.TurnCommand
+import computer.iroh.EndpointTicket
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * Two apps share a conversation canvas through the host they both dial, over real loopback QUIC:
+ * an in-process [IrohNodeEndpoint] with an [IrohCanvasRelay], and two [IrohChannelTransport] clients
+ * each with an [IrohCanvasRelayClient] attached and a [CanvasSession] editing - as Android and
+ * desktop wire them.
+ *
+ * Relays are disabled on both ends, so the dial never leaves this machine: it runs in the default jvmTest.
+ */
+class IrohCanvasRelayEndToEndTest {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @AfterTest
+    fun tearDown() {
+        scope.coroutineContext[Job]?.cancel()
+    }
+
+    private class App(val client: CanvasRelayClient, val session: CanvasSession, val documents: InMemoryCanvasDocumentStore) {
+        suspend fun digest(): String = CanvasSceneDigest.of(documents.get(session.canvasId)!!.sceneJson)
+        fun health(): CanvasSyncHealth = client.health(session.canvasId).value
+        suspend fun cursor(): Long = client.relayView(session.canvasId).hostCursor
+        private suspend fun syncedAt(expected: Long): Boolean = cursor() == expected && health() == CanvasSyncHealth.Synced
+
+        suspend fun convergedWith(other: App, expected: Long): Boolean {
+            if (!syncedAt(expected) || !other.syncedAt(expected)) return false
+            return digest() == other.digest()
+        }
+    }
+
+    @Test
+    fun editsCrossBothWaysAndBothAppsSettleOnOneScene() = runBlocking {
+        val ticket = startHost()
+        val android = connectApp(ticket, "conv-live")
+        val desktop = connectApp(ticket, "conv-live")
+        awaitHealth(android, desktop) { it == CanvasSyncHealth.Synced }
+
+        android.session.applyLocal(note("from-android", 1))
+        desktop.session.applyLocal(note("from-desktop", 2))
+
+        // Applying a scene and recording its cursor are separate operations. This fresh host has two distinct edits.
+        val expectedCursor = 2L
+        withTimeout(30.seconds) {
+            while (!android.convergedWith(desktop, expectedCursor)) {
+                delay(100.milliseconds)
+            }
+        }
+        assertEquals(expectedCursor, android.cursor())
+        assertEquals(android.cursor(), desktop.cursor())
+        assertEquals(android.digest(), desktop.digest())
+    }
+
+    @Test
+    fun aCursorOnOneAppShowsOnAnother() = runBlocking {
+        val ticket = startHost()
+        val android = connectApp(ticket, "conv-cursors")
+        val desktop = connectApp(ticket, "conv-cursors")
+        awaitHealth(android, desktop) { it == CanvasSyncHealth.Synced }
+
+        var seen = emptyList<CanvasPresence>()
+        val watch = scope.launch { desktop.client.observePresence(desktop.session.canvasId).collect { seen = it } }
+        withTimeout(30.seconds) {
+            while (seen.none { it.displayName == "Android" }) {
+                android.client.updatePresence(
+                    android.session.canvasId,
+                    CanvasPresence(peerId = "cursor", displayName = "Android", colorHex = "#ff0000", cursorX = 1f, cursorY = 2f),
+                )
+                delay(300.milliseconds)
+            }
+        }
+        assertTrue(seen.any { it.displayName == "Android" }, "desktop sees the Android cursor")
+        watch.cancel()
+    }
+
+    @Test
+    fun aCanvasDialWithoutAnAuthenticatedAppServerConnectionIsRefused() = runBlocking {
+        val ticket = startHost()
+        // A peer that never signed in on the App Server dials the canvas protocol directly.
+        val stranger = bindLoopbackEndpoint()
+        val connection = stranger.connect(EndpointTicket.fromString(ticket).endpointAddr(), IrohCanvasRelay.CANVAS_RELAY_ALPN)
+        // The host closes it on arrival: the write or the read fails, and nothing ever comes back.
+        val reply = withTimeoutOrNull(10.seconds) {
+            runCatching {
+                val stream = connection.openBi()
+                CanvasRelayFraming.write(stream.send(), CanvasRelayProtocol.encode(CanvasRelayMessage.Join("conversation:x", "canvas-x")))
+                CanvasRelayFraming.read(stream.recv())
+            }.getOrNull()
+        }
+        assertNull(reply, "the host must close an unauthenticated canvas connection without answering")
+        stranger.close()
+    }
+
+    private suspend fun awaitHealth(vararg apps: App, until: (CanvasSyncHealth) -> Boolean) {
+        withTimeout(30.seconds) {
+            while (!apps.all { until(it.health()) }) delay(100.milliseconds)
+        }
+    }
+
+    private suspend fun startHost(): String {
+        val server = IrohNodeEndpoint(
+            binding = loopbackHostBinding(),
+            appServerLinks = ::serveIrohCarrierLink,
+            scope = scope,
+            authPolicy = IrohAuthPolicy.InsecureAnonymousForTestOnly,
+            canvasRelay = IrohCanvasRelay(scope, InMemoryCanvasRelayStore()),
+        )
+        server.create()
+        server.start(IdleController())
+        return server.ticketString()
+    }
+
+    private suspend fun connectApp(ticket: String, conversationId: String): App {
+        val transport = IrohChannelTransport(scope = scope, onConnect = {}, forcedIrohUrl = "iroh://$ticket")
+        val documents = InMemoryCanvasDocumentStore()
+        val opLog = InMemoryCanvasOpLog()
+        val client = CanvasRelayClient(opLog, InMemoryCanvasDeliveryStore(), topicOf = { documents.relayTopicOf(it) })
+        IrohCanvasRelayClient(scope, client).attach(transport.readyHandle)
+        val session = CanvasSession.getOrCreateForConversation(
+            documents,
+            ca.oculair.baken.data.model.ConversationId(conversationId),
+            CanvasConversationOptions(opLog = opLog, syncTransport = client),
+        )
+        session.startSync(scope)
+        transport.connect(baseShimUrl = "iroh://$ticket", token = "", deviceId = "canvas-e2e", clientVersion = "e2e-1")
+        return App(client, session, documents)
+    }
+
+    private fun note(id: String, lamport: Long) =
+        CanvasOp.AddElementOp(id, CanvasSession.LOCAL_USER_ACTOR_ID, lamport, "el-$id", """{"id":"el-$id","type":"Text","text":"$id"}""")
+
+    /** A host with no agents: the canvas relay is what is under test. */
+    private class IdleController : AppServerController {
+        override val state = MutableStateFlow<AppServerControllerState>(AppServerControllerState.Connected)
+
+        override suspend fun startRuntime(
+            agentId: AgentId,
+            conversationId: ConversationId,
+            cwd: String?,
+            mode: AppServerPermissionMode?,
+            recoverApprovals: Boolean,
+            forceDeviceStatus: Boolean,
+        ): CanonicalRuntime = throw UnsupportedOperationException()
+
+        override fun runTurn(command: TurnCommand): Flow<RuntimeEventDraft> = emptyFlow()
+
+        override suspend fun sync(
+            runtime: AppServerRuntimeScope,
+            recoverApprovals: Boolean,
+            forceDeviceStatus: Boolean,
+            resumeInterruptedTurn: Boolean,
+        ): AppServerInboundFrame.SyncResponse = throw UnsupportedOperationException()
+
+        override suspend fun abort(
+            runtime: AppServerRuntimeScope,
+            runId: String?,
+        ): AppServerInboundFrame.AbortMessageResponse = throw UnsupportedOperationException()
+    }
+}

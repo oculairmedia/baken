@@ -8,7 +8,7 @@ letta-mobile-guardrails:
   active: true
   # Clients keep no persistent state: shell and user state is host-held (ShellStateDocument), and
   # only packages with a `clientstore` segment, or host packages (the node, hoststate, and the
-  # on-device runtime in com.letta.mobile.runtime.local), may persist. Client modules only;
+  # on-device runtime in ca.oculair.baken.runtime.local), may persist. Client modules only;
   # the host modules (iroh-wrapper-cli, appserver-cli, cli, letta-code-runtime) own the state store.
   ClientPersistenceOutsideClientStore:
     active: true

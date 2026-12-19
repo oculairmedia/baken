@@ -6,10 +6,10 @@ Epic: letta-mobile-p3hlw (host owns turns and the canonical timeline; clients be
 Fixtures: `android-compose/sharedLogic/src/commonTest/resources/contracts/feed.subscribe/feed-v1.json`, with a short
 spec in [feed.subscribe/feed-v1.md](feed.subscribe/feed-v1.md), and `.../contracts/feed-delta/v1.json` for the live push
 (see Live push).
-Wire names, limits and codes: `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/feed/wire/`.
-Host journal, store, route and push: `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/feed/`;
+Wire names, limits and codes: `android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/feed/wire/`.
+Host journal, store, route and push: `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/feed/`;
 the turn-side interface: `TurnJournal` in `.../node/iroh/`; the producer: `NodeTurnHost`.
-Client: `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/feed/client/` (`FeedTimelineSource`,
+Client: `android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/feed/client/` (`FeedTimelineSource`,
 `FeedFollower`) and `.../data/feed/channel/` (the channel transport binding).
 Contract tests: `FeedFixtureTest` (commonTest) decodes every case through the client types; `FeedRoutesTest` and
 `FeedJournalStoreTest` (jvmTest) replay them through the real route and the real store; `WireContractsTest` (jvmTest)

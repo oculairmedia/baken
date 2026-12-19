@@ -1,0 +1,134 @@
+package ca.oculair.baken.ui.shell.pages
+
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import ca.oculair.baken.data.backend.SessionRoute
+import ca.oculair.baken.data.schedules.ScheduleCreateRequest
+import ca.oculair.baken.data.schedules.ScheduleLibraryController
+import ca.oculair.baken.data.schedules.fleet.ScheduleFleetController
+import ca.oculair.baken.data.session.SessionRepositoryGraph
+import ca.oculair.baken.data.shell.ShellDestination
+import ca.oculair.baken.data.shell.ShellWorkspaceState
+import ca.oculair.baken.ui.shell.ShellPageContent
+import ca.oculair.baken.ui.shell.pages.schedules.CronTaskId
+import ca.oculair.baken.ui.shell.pages.schedules.NativeScheduleRef
+import ca.oculair.baken.ui.shell.pages.schedules.SchedulesPageActions
+import ca.oculair.baken.ui.shell.pages.schedules.SchedulesPageState
+import ca.oculair.baken.ui.shell.shellSchedulesPage
+
+/**
+ * The shared Schedules page. With an agent focused it shows that agent's library until the page's
+ * "All agents" switch widens it to the fleet's; with none focused it shows the fleet's (every
+ * agent's schedules), so no earlier agent's rows linger. A schedule can be made where the session
+ * serves them and there is an agent to make it for (the focused one, or one chosen in the form).
+ */
+internal fun schedulesPage(
+    graph: SessionRepositoryGraph,
+    controllers: ShellLibraryControllers,
+    host: ShellPageHost,
+) = ShellPageContent<ShellDestination.Schedules> { destination, modifier ->
+    val library by controllers.schedules.state.collectAsState()
+    val fleet by controllers.scheduleFleet.state.collectAsState()
+    val focused = host.navigator.state.currentFocus.agentId?.value
+    // Widening is the page's own choice; a new focus starts narrowed again.
+    val widened = remember(focused) { mutableStateOf(false) }
+    val shown = if (focused == null || widened.value) fleet else library
+    val state = SchedulesPageState(
+        library = shown,
+        focusedAgentId = focused,
+        canCreate = graph.capabilities.supports(SessionRoute.SCHEDULES) && (focused != null || shown.agents.isNotEmpty()),
+        allAgents = widened.value,
+    )
+    val actions = shellScheduleActions(controllers.schedules, host.navigator.state, controllers.scheduleFleet, widened)
+    shellSchedulesPage(state, actions).Content(destination, modifier)
+}
+
+/**
+ * The Schedules page's actions. With an agent focused, a row or form can mutate only while its
+ * agent still matches both the workspace focus and the library's current query target. With none
+ * focused, or the page [widened] to every agent, they go to [fleet], each row through its own agent.
+ */
+internal fun shellScheduleActions(
+    schedules: ScheduleLibraryController,
+    workspace: ShellWorkspaceState,
+    fleet: ScheduleFleetController? = null,
+    widened: MutableState<Boolean>? = null,
+): SchedulesPageActions {
+    val targets = ScheduleTargets(schedules, workspace, fleet, widened)
+    return SchedulesPageActions(
+        onRefresh = targets::refresh,
+        onAllAgents = targets::showAllAgents,
+        onDeleteSchedule = targets::deleteNative,
+        onDeleteCron = targets::deleteCron,
+        onTogglePause = targets::togglePause,
+        onCreate = targets::create,
+    )
+}
+
+/**
+ * Where a Schedules action goes: the fleet while no agent is focused or the page is [widened],
+ * else the focused agent's library.
+ */
+private class ScheduleTargets(
+    val schedules: ScheduleLibraryController,
+    val workspace: ShellWorkspaceState,
+    val fleet: ScheduleFleetController?,
+    val widened: MutableState<Boolean>?,
+) {
+    /** The fleet, while no agent is focused or the page shows every agent. */
+    val unfocusedFleet: ScheduleFleetController?
+        get() = fleet?.takeIf { workspace.currentFocus.agentId == null || widened?.value == true }
+
+    /** The "All agents" switch: on clears any fleet filter and reads every agent; off returns to the focused agent. */
+    fun showAllAgents(on: Boolean) {
+        val canNarrow = workspace.currentFocus.agentId != null
+        widened?.value = on && canNarrow
+        if (!on) return
+        fleet?.filterAgent(null)
+        fleet?.refresh()
+    }
+
+    /** The focused agent, while the library still queries it. */
+    private val focusedAgent: String?
+        get() = workspace.currentFocus.agentId?.value?.takeIf { schedules.state.value.selectedAgentId == it }
+
+    fun refresh() {
+        val fleet = unfocusedFleet
+        if (fleet != null) fleet.refresh()
+        else if (workspace.currentFocus.agentId?.value == schedules.state.value.selectedAgentId) schedules.loadData()
+    }
+
+    fun deleteNative(ref: NativeScheduleRef) {
+        val fleet = unfocusedFleet
+        if (fleet != null) {
+            fleet.state.value.schedules.firstOrNull { it.id == ref.scheduleId && it.agentId == ref.agentId }?.let(fleet::deleteNative)
+        } else if (focusedAgent == ref.agentId) {
+            schedules.deleteSchedule(ref.scheduleId)
+        }
+    }
+
+    fun deleteCron(id: CronTaskId) {
+        val fleet = unfocusedFleet
+        if (fleet != null) fleet.state.value.crons.firstOrNull { it.id == id.value }?.let(fleet::deleteCron)
+        else if (focusedAgent != null) schedules.deleteSchedule(id.value)
+    }
+
+    fun togglePause(id: String, resume: Boolean) {
+        val fleet = unfocusedFleet
+        if (fleet != null) {
+            fleet.state.value.crons.firstOrNull { it.id == id }?.let { fleet.toggleCronPause(it, resume) }
+        } else if (focusedAgent != null) {
+            schedules.state.value.crons.firstOrNull { it.id == id }?.let { schedules.toggleCronPause(it, resume) }
+        }
+    }
+
+    fun create(request: ScheduleCreateRequest) {
+        val fleet = unfocusedFleet
+        if (fleet != null) return fleet.createSchedule(request)
+        val agent = focusedAgent ?: return
+        if (request.agentId == null || request.agentId == agent) schedules.createRecurringSchedule(request.copy(agentId = agent))
+    }
+}

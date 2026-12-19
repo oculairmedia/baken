@@ -5,7 +5,7 @@
 #   RUNS=3 scripts/voice/device-live-call-check.sh        # 3 sweeps, each one call per clip in CLIPS
 #
 # The microphone is the root-debug build's SCRIPTED microphone: before each call the runner arms a bundled speech clip by name
-# (adb broadcast to com.letta.mobile.debug.scriptedmic.ScriptedMicrophoneReceiver), so the call's capture plays the clip instead of the
+# (adb broadcast to ca.oculair.baken.debug.scriptedmic.ScriptedMicrophoneReceiver), so the call's capture plays the clip instead of the
 # room, and the whole pipeline (capture -> encode -> Iroh -> host wrapper -> voice adapter -> model -> reply audio -> playback)
 # runs unattended. Clips:
 #   capital-of-france    a factual question. Required: the clip reached the model and a reply arrived and was PLAYED (user_turns >= 1,
@@ -69,7 +69,7 @@ CLIPS="${CLIPS:-capital-of-france code-word-from-chat ocean-then-stop}"
 SCRATCH_AGENT="${SCRATCH_AGENT:-agent-local-4e5942e0-b867-4a17-88fa-41b37df5dbca}"
 SCRATCH_CONVERSATION="${SCRATCH_CONVERSATION:-}"   # empty: a fresh conversation is created for this run (the agent's newest one is what its orb opens)
 LETTA_BIN="${LETTA_BIN:-letta}"
-MIC_RECEIVER="${MIC_RECEIVER:-com.letta.mobile.debug.scriptedmic.ScriptedMicrophoneReceiver}"
+MIC_RECEIVER="${MIC_RECEIVER:-ca.oculair.baken.debug.scriptedmic.ScriptedMicrophoneReceiver}"
 CODE_WORDS=(zucchini marmalade tangerine saxophone kaleidoscope pumpernickel bumblebee avocado)
 
 # Never anything but the owner-approved test phone: the Pixel 9 Pro and the TV are off limits.

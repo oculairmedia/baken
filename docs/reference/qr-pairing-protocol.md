@@ -126,16 +126,16 @@ running server or successful camera scan on every device.
 
 Paths are relative to `android-compose/sharedLogic/src/`:
 
-- `commonMain/kotlin/com/letta/mobile/data/pairing/ScannedInvite.kt`
-- `commonMain/kotlin/com/letta/mobile/data/pairing/PairLink.kt`
-- `commonMain/kotlin/com/letta/mobile/data/pairing/PairingFlow.kt`
-- `jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/IrohPairingRedeemer.kt`
-- `jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/PairQrSigner.kt`
-- `jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/PairingAdminHandlers.kt`
-- `jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/IrohPairingService.kt`
-- `commonTest/kotlin/com/letta/mobile/data/pairing/PairingFlowTest.kt`
-- `jvmTest/kotlin/com/letta/mobile/data/controller/node/iroh/PairingAdminHandlersTest.kt`
-- `jvmTest/kotlin/com/letta/mobile/data/controller/node/iroh/IrohPairingServiceTest.kt`
+- `commonMain/kotlin/ca/oculair/baken/data/pairing/ScannedInvite.kt`
+- `commonMain/kotlin/ca/oculair/baken/data/pairing/PairLink.kt`
+- `commonMain/kotlin/ca/oculair/baken/data/pairing/PairingFlow.kt`
+- `jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/IrohPairingRedeemer.kt`
+- `jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/PairQrSigner.kt`
+- `jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/PairingAdminHandlers.kt`
+- `jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/IrohPairingService.kt`
+- `commonTest/kotlin/ca/oculair/baken/data/pairing/PairingFlowTest.kt`
+- `jvmTest/kotlin/ca/oculair/baken/data/controller/node/iroh/PairingAdminHandlersTest.kt`
+- `jvmTest/kotlin/ca/oculair/baken/data/controller/node/iroh/IrohPairingServiceTest.kt`
 
 ## 11. Remaining verification
 

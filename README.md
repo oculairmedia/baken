@@ -121,7 +121,7 @@ Baken is a Kotlin Multiplatform project: one shared domain module (`sharedLogic`
 Compose UI module (`sharedUI`) power Android, desktop and the browser, and each platform module is
 a thin host binding. Everything a person or the operating system sees says Baken: the Android
 application id `ca.oculair.baken`, the `baken://` link scheme and the desktop installers and
-launchers. Internal identifiers (the `com.letta.mobile` package, the `letta-mobile` repository and
+launchers. Internal identifiers (the `ca.oculair.baken` package, the `letta-mobile` repository and
 module paths, the `meridian` CLI and wrapper names) have not been renamed yet.
 The display name and icons come from one source, [`android-compose/branding/`](android-compose/branding/brand.properties).
 
@@ -184,7 +184,7 @@ modules; `app/` provides the Android host rather than owning the whole product.
 | `appserver-testkit/` | Shared Android/JVM smoke-run scenarios for CLI diagnostics and instrumented tests |
 | `quality/detekt-rules/` `architecture-tests/` | Static-analysis rules and module-boundary tests |
 | `macrobenchmark/` `baselineprofile/` `perf/` `native/` | Performance infrastructure and native libraries |
-| `build-logic/` | Convention plugins: `com.letta.mobile.android.library` for Android library modules, `com.letta.mobile.kmp.library` (`KmpLibraryPlugin.kt`) for the KMP target defaults, plus the architecture-graph, embedded-runtime and JNI 16 KB plugins |
+| `build-logic/` | Convention plugins: `ca.oculair.baken.android.library` for Android library modules, `ca.oculair.baken.kmp.library` (`KmpLibraryPlugin.kt`) for the KMP target defaults, plus the architecture-graph, embedded-runtime and JNI 16 KB plugins |
 
 `core/docs/` is documentation, not a module.
 
@@ -229,7 +229,7 @@ Full notes: [`docs/architecture/kmp-phase-6-entrypoints.md`](docs/architecture/k
 | Topic | Doc |
 |---|---|
 | Letta's own docs (agents, memory, App Server) | [`docs/reference/letta-docs.md`](docs/reference/letta-docs.md) |
-| A2UI renderer and catalog authoring | [`sharedUI/…/ui/a2ui/README.md`](android-compose/sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/a2ui/README.md) |
+| A2UI renderer and catalog authoring | [`sharedUI/…/ui/a2ui/README.md`](android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/README.md) |
 | `canvas_compose` contract | [`docs/reference/canvas-compose-v1.md`](docs/reference/canvas-compose-v1.md) |
 | Canvas plugin platform | [plan](docs/design/canvas-plugin-platform-plan.md), [LCP wire v1](docs/reference/canvas-plugin-wire-v1.md), [view bridge v1](docs/reference/plugin-view-bridge-v1.md) |
 | Live external tools | [`docs/architecture/live-external-tools.md`](docs/architecture/live-external-tools.md) |

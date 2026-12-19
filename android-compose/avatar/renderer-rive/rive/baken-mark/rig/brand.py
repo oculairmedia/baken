@@ -17,9 +17,9 @@ import re
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMPOSE = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
-MARK_KT = os.path.join(COMPOSE, "sharedUI", "src", "commonMain", "kotlin", "com", "letta", "mobile", "ui", "icons",
+MARK_KT = os.path.join(COMPOSE, "sharedUI", "src", "commonMain", "kotlin", "ca", "oculair", "baken", "ui", "icons",
                        "BakenMark.kt")
-TOKENS_KT = os.path.join(COMPOSE, "sharedLogic", "src", "commonMain", "kotlin", "com", "letta", "mobile", "ui",
+TOKENS_KT = os.path.join(COMPOSE, "sharedLogic", "src", "commonMain", "kotlin", "ca", "oculair", "baken", "ui",
                          "theme", "ThemeTokens.kt")
 
 # The rig's stone names -> the BakenMark.kt constants that draw them.

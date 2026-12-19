@@ -81,7 +81,7 @@ backend source, is the sole live owner.** Migration replaces its independently
 writable focus fields with one immutable `CurrentFocus` published atomically. No
 new platform state manager or parallel registry. The [CurrentFocus.kt][values] values
 are proposed serializable contract types; the live transition implementation is deferred.
-The four contract types live in the existing `com.letta.mobile.data.shell` package,
+The four contract types live in the existing `ca.oculair.baken.data.shell` package,
 which already depends on `data.model`. The structure scanner counts 34 shell types
 at the contract-only base, plus four slice-1 owner/helper types (38), plus these
 four relocated contract types: exactly 42, below the default cap of 50.
@@ -349,57 +349,57 @@ Recommendations encoded above, awaiting review:
    profile's saved focus namespace (recommended)**, or require explicit reassociation
    of its old navigation. Config ID alone cannot prove object identity survived.
 
-[workspace]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/shell/ShellWorkspaceState.kt
-[tabs]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/desktopshell/ConversationTabsState.kt
-[binding]: ../../../android-compose/sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/shell/ShellWorkspaceBinding.kt
-[routes]: ../../../android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/route/ChatRoutes.kt
-[args]: ../../../android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/route/ChatRouteArgs.kt
-[coordinator]: ../../../android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/coordination/ChatConversationCoordinator.kt
-[vm]: ../../../android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/AdminChatViewModel.kt
-[chat-store]: ../../../android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/WorkspaceChatStoreOwner.kt
-[drawer]: ../../../android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/SharedNavDrawerViewModel.kt
-[body]: ../../../android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/screen/AgentScaffoldBodyState.kt
-[route-key]: ../../../android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/route/ChatGraph.kt
-[settings]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/repository/CachedSettingsRepository.kt
-[settings-api]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/repository/api/ISettingsRepository.kt
-[selection-storage]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/repository/LastChatSelectionStorage.kt
-[settings-writer]: ../../../android-compose/feature-chat/src/main/java/com/letta/mobile/feature/chat/coordination/AdminChatAgentSelectionCoordinator.kt
-[settings-stub]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/repository/ActiveConfigSettingsRepository.kt
-[start]: ../../../android-compose/app/src/main/java/com/letta/mobile/ui/navigation/AppStartDestination.kt
-[nav]: ../../../android-compose/app/src/main/java/com/letta/mobile/ui/navigation/AppNavGraph.kt
-[activity]: ../../../android-compose/app/src/main/java/com/letta/mobile/MainActivity.kt
-[android-port]: ../../../android-compose/app/src/main/java/com/letta/mobile/ui/navigation/AndroidShellChatPort.kt
-[android-chat]: ../../../android-compose/app/src/main/java/com/letta/mobile/ui/navigation/ConversationsGraph.kt
-[desktop-models]: ../../../android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/chat/DesktopChatModels.kt
-[desktop-controller]: ../../../android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/chat/DesktopChatController.kt
-[desktop-routes]: ../../../android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopShellRoutes.kt
-[desktop-frame]: ../../../android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopShellFrame.kt
-[desktop-helpers]: ../../../android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopChatShellHelpers.kt
-[desktop-sidebar]: ../../../android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopSidebarBinding.kt
-[desktop-main]: ../../../android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopShellMainPane.kt
-[desktop-app]: ../../../android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/LettaDesktopApp.kt
-[desktop-links]: ../../../android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopDeepLinkRouting.kt
-[timeline]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/chat/conversations/TimelineConversations.kt
-[timeline-pages]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/chat/conversations/TimelineConversationPages.kt
-[timeline-binding]: ../../../android-compose/sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/shell/conversations/ShellTimelineConversationList.kt
-[browser-route]: ../../../android-compose/web/src/wasmJsMain/kotlin/com/letta/mobile/web/BrowserRouteBinding.kt
-[memory]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/memory/MemoryParityController.kt
-[memory-graph]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/memory/graph/MemoryPageController.kt
-[schedules]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/schedules/ScheduleLibraryController.kt
-[memfs]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/memory/memfs/MemfsPageController.kt
-[skills]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/skills/SkillsCatalogController.kt
-[tracker]: ../../../android-compose/core/android-data/src/main/java/com/letta/mobile/data/channel/CurrentConversationTracker.kt
-[notifications]: ../../../android-compose/app/src/main/java/com/letta/mobile/channel/NotificationDeliveryCoordinator.kt
-[event-scopes]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/transport/AgentEventScopes.kt
-[viewer]: ../../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/IrohNodeConnectionSupport.kt
-[engine]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/timeline/CanonicalTimelineEngine.kt
-[loop]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/timeline/TimelineSyncLoop.kt
-[web]: ../../../android-compose/web/src/wasmJsMain/kotlin/com/letta/mobile/web/WebShellBindings.kt
-[adaptive]: ../../../android-compose/app/src/main/java/com/letta/mobile/ui/navigation/AdaptiveScaffold.kt
-[desktop-effects]: ../../../android-compose/desktop/src/main/kotlin/com/letta/mobile/desktop/DesktopShellEffects.kt
-[session-graph]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/session/SessionGraphContracts.kt
-[session-pins]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/session/pins/SessionPins.kt
-[descriptors]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/session/RemoteLettaBackendDescriptors.kt
-[layout]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/desktopshell/ShellLayoutStore.kt
-[values]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/shell/CurrentFocus.kt
+[workspace]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/shell/ShellWorkspaceState.kt
+[tabs]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/desktopshell/ConversationTabsState.kt
+[binding]: ../../../android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/shell/ShellWorkspaceBinding.kt
+[routes]: ../../../android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/route/ChatRoutes.kt
+[args]: ../../../android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/route/ChatRouteArgs.kt
+[coordinator]: ../../../android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/coordination/ChatConversationCoordinator.kt
+[vm]: ../../../android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/screen/AdminChatViewModel.kt
+[chat-store]: ../../../android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/screen/WorkspaceChatStoreOwner.kt
+[drawer]: ../../../android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/screen/SharedNavDrawerViewModel.kt
+[body]: ../../../android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/screen/AgentScaffoldBodyState.kt
+[route-key]: ../../../android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/route/ChatGraph.kt
+[settings]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/repository/CachedSettingsRepository.kt
+[settings-api]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/repository/api/ISettingsRepository.kt
+[selection-storage]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/repository/LastChatSelectionStorage.kt
+[settings-writer]: ../../../android-compose/feature-chat/src/main/java/ca/oculair/baken/feature/chat/coordination/AdminChatAgentSelectionCoordinator.kt
+[settings-stub]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/repository/ActiveConfigSettingsRepository.kt
+[start]: ../../../android-compose/app/src/main/java/ca/oculair/baken/ui/navigation/AppStartDestination.kt
+[nav]: ../../../android-compose/app/src/main/java/ca/oculair/baken/ui/navigation/AppNavGraph.kt
+[activity]: ../../../android-compose/app/src/main/java/ca/oculair/baken/MainActivity.kt
+[android-port]: ../../../android-compose/app/src/main/java/ca/oculair/baken/ui/navigation/AndroidShellChatPort.kt
+[android-chat]: ../../../android-compose/app/src/main/java/ca/oculair/baken/ui/navigation/ConversationsGraph.kt
+[desktop-models]: ../../../android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/chat/DesktopChatModels.kt
+[desktop-controller]: ../../../android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/chat/DesktopChatController.kt
+[desktop-routes]: ../../../android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/DesktopShellRoutes.kt
+[desktop-frame]: ../../../android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/DesktopShellFrame.kt
+[desktop-helpers]: ../../../android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/DesktopChatShellHelpers.kt
+[desktop-sidebar]: ../../../android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/DesktopSidebarBinding.kt
+[desktop-main]: ../../../android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/DesktopShellMainPane.kt
+[desktop-app]: ../../../android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/LettaDesktopApp.kt
+[desktop-links]: ../../../android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/DesktopDeepLinkRouting.kt
+[timeline]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/conversations/TimelineConversations.kt
+[timeline-pages]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/conversations/TimelineConversationPages.kt
+[timeline-binding]: ../../../android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/shell/conversations/ShellTimelineConversationList.kt
+[browser-route]: ../../../android-compose/web/src/wasmJsMain/kotlin/ca/oculair/baken/web/BrowserRouteBinding.kt
+[memory]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/memory/MemoryParityController.kt
+[memory-graph]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/memory/graph/MemoryPageController.kt
+[schedules]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/schedules/ScheduleLibraryController.kt
+[memfs]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/memory/memfs/MemfsPageController.kt
+[skills]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/skills/SkillsCatalogController.kt
+[tracker]: ../../../android-compose/core/android-data/src/main/java/ca/oculair/baken/data/channel/CurrentConversationTracker.kt
+[notifications]: ../../../android-compose/app/src/main/java/ca/oculair/baken/channel/NotificationDeliveryCoordinator.kt
+[event-scopes]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/transport/AgentEventScopes.kt
+[viewer]: ../../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/IrohNodeConnectionSupport.kt
+[engine]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/timeline/CanonicalTimelineEngine.kt
+[loop]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/timeline/TimelineSyncLoop.kt
+[web]: ../../../android-compose/web/src/wasmJsMain/kotlin/ca/oculair/baken/web/WebShellBindings.kt
+[adaptive]: ../../../android-compose/app/src/main/java/ca/oculair/baken/ui/navigation/AdaptiveScaffold.kt
+[desktop-effects]: ../../../android-compose/desktop/src/main/kotlin/ca/oculair/baken/desktop/DesktopShellEffects.kt
+[session-graph]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/session/SessionGraphContracts.kt
+[session-pins]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/session/pins/SessionPins.kt
+[descriptors]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/session/RemoteLettaBackendDescriptors.kt
+[layout]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/desktopshell/ShellLayoutStore.kt
+[values]: ../../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/shell/CurrentFocus.kt
 [fixture]: ../../../android-compose/sharedLogic/src/commonTest/resources/contracts/current-focus/v1.json

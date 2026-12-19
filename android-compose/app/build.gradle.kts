@@ -5,10 +5,10 @@ plugins {
     // On-device letta-code runtime: npm/libnode/NDK prep tasks, letta.js patches
     // (../letta-code-runtime/), EMBEDDED_LETTACODE_* BuildConfig. -PembedLettaCodeNative=true is the
     // `full` release variant, off is `lite` (docs/RELEASE.md). See build-logic/.../embedded/.
-    id("com.letta.mobile.embedded-runtime")
+    id("ca.oculair.baken.embedded-runtime")
     // 16 KB realignment + ELF sanity check of the vendored Iroh/Nimbus JNI .so files, run before
     // every merge*JniLibFolders/merge*NativeLibs (realign16KbJniLibs, verifyJniLibSanity).
-    id("com.letta.mobile.jni-16kb")
+    id("ca.oculair.baken.jni-16kb")
     id("io.github.takahirom.roborazzi")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
@@ -21,10 +21,10 @@ plugins {
     id("com.mikepenz.aboutlibraries.plugin.android")
     id("org.jetbrains.kotlinx.kover") // version inherited from root
     // The `brand` extension: launcher label and icons from branding/brand.properties.
-    id("com.letta.mobile.brand")
-    id("com.letta.mobile.robolectric-deps")
+    id("ca.oculair.baken.brand")
+    id("ca.oculair.baken.robolectric-deps")
     // -Pkotzilla=true only: Kotzilla runtime SDK without its compiler plugin (see KotzillaPlugin).
-    id("com.letta.mobile.kotzilla")
+    id("ca.oculair.baken.kotzilla")
 }
 
 // Kotzilla observability — debug builds only, gated via Gradle property.
@@ -236,7 +236,7 @@ androidComponents {
 
 android {
     // The install identity is ca.oculair.baken (letta-mobile-j7trt). The namespace (R/BuildConfig) and the
-    // com.letta.mobile source packages are compile-time only and move in their own change (track C).
+    // ca.oculair.baken source packages are compile-time only and move in their own change (track C).
     namespace = "ca.oculair.meridian"
     compileSdk {
         version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() }

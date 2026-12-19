@@ -1,7 +1,7 @@
 {
   "method": "node.agent.takeover",
   "version": 1,
-  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/node/control/NodeControlMethods.kt",
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/node/control/NodeControlMethods.kt",
   "cases": [
     {
       "name": "admin_without_core",

@@ -43,7 +43,7 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <application
-        android:name="com.letta.mobile.LettaApplication"
+        android:name="ca.oculair.baken.LettaApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -87,7 +87,7 @@
             android:exported="false"
             tools:node="merge">
             <meta-data
-                android:name="com.letta.mobile.crash.SentryInitializer"
+                android:name="ca.oculair.baken.crash.SentryInitializer"
                 android:value="androidx.startup" />
         </provider>
 
@@ -96,7 +96,7 @@
              Nothing here reads orientation- or size-qualified resources; dark mode, locale and font
              scale still recreate it. -->
         <activity
-            android:name="com.letta.mobile.MainActivity"
+            android:name="ca.oculair.baken.MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:exported="true"
             android:launchMode="singleTop"
@@ -127,12 +127,12 @@
         </activity>
 
         <receiver
-            android:name="com.letta.mobile.channel.ChatPushAlarmReceiver"
+            android:name="ca.oculair.baken.channel.ChatPushAlarmReceiver"
             android:enabled="true"
             android:exported="false" />
 
         <service
-            android:name="com.letta.mobile.channel.push.LettaUnifiedPushService"
+            android:name="ca.oculair.baken.channel.push.LettaUnifiedPushService"
             android:exported="false">
             <intent-filter>
                 <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
@@ -140,12 +140,12 @@
         </service>
 
         <service
-            android:name="com.letta.mobile.channel.ChatPushService"
+            android:name="ca.oculair.baken.channel.ChatPushService"
             android:exported="false"
             android:foregroundServiceType="remoteMessaging" />
 
         <service
-            android:name="com.letta.mobile.runtime.local.LocalLettaCodeService"
+            android:name="ca.oculair.baken.runtime.local.LocalLettaCodeService"
             android:exported="false"
             android:foregroundServiceType="remoteMessaging" />
 
@@ -156,7 +156,7 @@
             SettingsRequired until then.
         -->
         <service
-            android:name="com.letta.mobile.runtime.notifications.LettaNotificationListenerService"
+            android:name="ca.oculair.baken.runtime.notifications.LettaNotificationListenerService"
             android:exported="false"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>

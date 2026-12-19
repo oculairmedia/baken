@@ -12,5 +12,5 @@ if defined JAVA_HOME (
   set JAVA_EXE=java.exe
 )
 
-"%JAVA_EXE%" %JAVA_OPTS% %MERIDIAN_APP_SERVER_OPTS% -cp "%APP_HOME%\lib\*" com.letta.mobile.appservercli.Main %*
+"%JAVA_EXE%" %JAVA_OPTS% %MERIDIAN_APP_SERVER_OPTS% -cp "%APP_HOME%\lib\*" ca.oculair.baken.appservercli.Main %*
 exit /b %ERRORLEVEL%

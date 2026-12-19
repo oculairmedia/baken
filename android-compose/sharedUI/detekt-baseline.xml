@@ -211,7 +211,7 @@
     <ID>MaxLineLength:CanvasNoteEditorPanel.kt$Box</ID>
     <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$CanvasSession.create(store = InMemoryCanvasDocumentStore(), options = CanvasCreateOptions(title = "World Units", initialSceneJson = ""))</ID>
     <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$assertTrue(kotlin.math.abs(box.width - reference.width) &lt;= 2 &amp;&amp; kotlin.math.abs(box.height - reference.height) &lt;= 2, "at $display the text inks $box, on a desktop $reference")</ID>
-    <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$assertTrue(reserve &gt; com.letta.mobile.data.canvas.compose.CanvasComposeReserve.reserveDocument(flat, 320f), "the reserve reads the indentation")</ID>
+    <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$assertTrue(reserve &gt; ca.oculair.baken.data.canvas.compose.CanvasComposeReserve.reserveDocument(flat, 320f), "the reserve reads the indentation")</ID>
     <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$println(cases.indices.joinToString("\n") { "reserve-gate@$phone ${cases[it].name}: rendered=${onPhone[it].first} reserve=${cases[it].reserve}" })</ID>
     <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$session</ID>
     <ID>MaxLineLength:CanvasNoteWorldUnitsUiTest.kt$CanvasNoteWorldUnitsUiTest$session.put(WorldNote("auto", CanvasNoteAutoFitFixtures.mealPlan, CanvasDocumentFrame(40f, 40f, 320f, 4000f), CanvasGeometryOwner.AUTO))</ID>
@@ -442,7 +442,7 @@
     <ID>MaxLineLength:PairingSurfacesUiTest.kt$PairingSurfacesUiTest$PairingStatusCard(PairingState.Paired(PairedHost(nodeId, nodeId), alreadyPaired = false, deviceName = "Pixel 9"), r.actions(), nowMs = 0)</ID>
     <ID>MaxLineLength:PairingSurfacesUiTest.kt$PairingSurfacesUiTest$redeemer = { invite, _ -&gt; dials++; RedeemOutcome.Paired(PairedHost(invite.nodeId, "${invite.nodeId}@h:1"), alreadyPaired = false) }</ID>
     <ID>MaxLineLength:PairingSurfacesUiTest.kt$PairingSurfacesUiTest$setContent { MaterialTheme { PairingScanContent(PairingScan(PairingState.Idle, ScanCamera.Unavailable, Recorder().actions()), nowMs = 0) } }</ID>
-    <ID>MaxLineLength:PluginCardFixtures.kt$PluginCardFixtures$fallback = com.letta.mobile.data.canvas.plugin.CanvasPluginFallback(title = "Card $id", subtitle = "Example", icon = "box", openUrl = "https://example.test/$id")</ID>
+    <ID>MaxLineLength:PluginCardFixtures.kt$PluginCardFixtures$fallback = ca.oculair.baken.data.canvas.plugin.CanvasPluginFallback(title = "Card $id", subtitle = "Example", icon = "box", openUrl = "https://example.test/$id")</ID>
     <ID>MaxLineLength:PluginCardFixtures.kt$PluginCardFixtures$if (card.snapshot == "image" &amp;&amp; snapshot != null) card.copy(element = card.element.copy(snapshot = snapshot.copy(assetRef = picture.ref))) else card</ID>
     <ID>MaxLineLength:PluginConsentPane.kt$FilterChip(decision == false, onClick = { onDecide(false) }, label = { Text(DENY) }, modifier = Modifier.testTag(PluginsPageTags.deny(item)))</ID>
     <ID>MaxLineLength:PluginConsentPane.kt$FilterChip(decision == true, onClick = { onDecide(true) }, label = { Text(ALLOW) }, modifier = Modifier.testTag(PluginsPageTags.allow(item)))</ID>
@@ -620,11 +620,11 @@
     <ID>NestedBlockDepth:StreamingMarkdownParser.kt$internal fun findLastSafeBoundary(text: String): Int</ID>
     <ID>NestedBlockDepth:StreamingMarkdownRepair.kt$private fun findUnclosedInlineCodeMarker(text: String): String?</ID>
     <ID>NestedBlockDepth:ToolOutputSyntaxHighlighter.kt$internal fun highlightShellOutput(text: String): List&lt;ToolOutputHighlightSpan&gt;</ID>
-    <ID>NewLineAtEndOfFile:ChatHapticCuesTest.kt$com.letta.mobile.ui.chat.surface.composer.ChatHapticCuesTest.kt</ID>
-    <ID>NewLineAtEndOfFile:RosterModel.kt$com.letta.mobile.ui.components.list.RosterModel.kt</ID>
-    <ID>NewLineAtEndOfFile:SharedMarkdownRendererSeamTest.kt$com.letta.mobile.ui.markdown.SharedMarkdownRendererSeamTest.kt</ID>
-    <ID>NewLineAtEndOfFile:StreamingRevealCue.kt$com.letta.mobile.ui.chat.render.StreamingRevealCue.kt</ID>
-    <ID>NewLineAtEndOfFile:StreamingRevealCueTest.kt$com.letta.mobile.ui.chat.render.StreamingRevealCueTest.kt</ID>
+    <ID>NewLineAtEndOfFile:ChatHapticCuesTest.kt$ca.oculair.baken.ui.chat.surface.composer.ChatHapticCuesTest.kt</ID>
+    <ID>NewLineAtEndOfFile:RosterModel.kt$ca.oculair.baken.ui.components.list.RosterModel.kt</ID>
+    <ID>NewLineAtEndOfFile:SharedMarkdownRendererSeamTest.kt$ca.oculair.baken.ui.markdown.SharedMarkdownRendererSeamTest.kt</ID>
+    <ID>NewLineAtEndOfFile:StreamingRevealCue.kt$ca.oculair.baken.ui.chat.render.StreamingRevealCue.kt</ID>
+    <ID>NewLineAtEndOfFile:StreamingRevealCueTest.kt$ca.oculair.baken.ui.chat.render.StreamingRevealCueTest.kt</ID>
     <ID>ReturnCount:A2uiRendererSupport.kt$internal fun A2uiComponent.localOpenUrl(surface: A2uiSurfaceState, renderScope: A2uiRenderScope): A2uiLink?</ID>
     <ID>ReturnCount:CanvasImageAssets.kt$CanvasImageAssets$fun hydrate(image: Element.Image, store: AssetStore): Element.Image</ID>
     <ID>ReturnCount:CanvasNotesLayer.kt$private fun computeScaledStyle( plain: Boolean, started: CanvasDocumentFrame?, committed: CanvasDocumentFrame, currentStyle: CanvasTextStyle?, ): CanvasTextStyle?</ID>
@@ -641,29 +641,29 @@
     <ID>ReturnCount:StreamingMarkdownRepair.kt$private fun isLikelyInlineMathBody(body: String): Boolean</ID>
     <ID>TooGenericExceptionCaught:AgentMascotIdentityWriter.kt$AgentMascotIdentityWriter$e: Exception</ID>
     <ID>TooGenericExceptionCaught:TimelineDeferredBody.kt$DeferredPageReader$thrown: Exception</ID>
-    <ID>TooManyFunctions:A2uiBasicWidgets.kt$com.letta.mobile.ui.a2ui.A2uiBasicWidgets.kt</ID>
-    <ID>TooManyFunctions:A2uiRendererSupport.kt$com.letta.mobile.ui.a2ui.A2uiRendererSupport.kt</ID>
-    <ID>TooManyFunctions:CanvasBoardActions.kt$com.letta.mobile.ui.canvas.CanvasBoardActions.kt</ID>
-    <ID>TooManyFunctions:CanvasBoardChrome.kt$com.letta.mobile.ui.canvas.CanvasBoardChrome.kt</ID>
-    <ID>TooManyFunctions:CanvasBoardLayers.kt$com.letta.mobile.ui.canvas.CanvasBoardLayers.kt</ID>
-    <ID>TooManyFunctions:CanvasBoardSync.kt$com.letta.mobile.ui.canvas.CanvasBoardSync.kt</ID>
+    <ID>TooManyFunctions:A2uiBasicWidgets.kt$ca.oculair.baken.ui.a2ui.A2uiBasicWidgets.kt</ID>
+    <ID>TooManyFunctions:A2uiRendererSupport.kt$ca.oculair.baken.ui.a2ui.A2uiRendererSupport.kt</ID>
+    <ID>TooManyFunctions:CanvasBoardActions.kt$ca.oculair.baken.ui.canvas.CanvasBoardActions.kt</ID>
+    <ID>TooManyFunctions:CanvasBoardChrome.kt$ca.oculair.baken.ui.canvas.CanvasBoardChrome.kt</ID>
+    <ID>TooManyFunctions:CanvasBoardLayers.kt$ca.oculair.baken.ui.canvas.CanvasBoardLayers.kt</ID>
+    <ID>TooManyFunctions:CanvasBoardSync.kt$ca.oculair.baken.ui.canvas.CanvasBoardSync.kt</ID>
     <ID>TooManyFunctions:CanvasQuickCreate.kt$CanvasQuickCreate</ID>
     <ID>TooManyFunctions:CanvasWorkspaceSupport.kt$CanvasWorkspaceSupport</ID>
-    <ID>TooManyFunctions:ChatRowApprovals.kt$com.letta.mobile.ui.chat.surface.timeline.rows.ChatRowApprovals.kt</ID>
-    <ID>TooManyFunctions:ChatRowRunBlock.kt$com.letta.mobile.ui.chat.surface.timeline.rows.ChatRowRunBlock.kt</ID>
-    <ID>TooManyFunctions:ChatSurface.kt$com.letta.mobile.ui.chat.surface.ChatSurface.kt</ID>
-    <ID>TooManyFunctions:CollapsedDock.kt$com.letta.mobile.ui.chat.surface.CollapsedDock.kt</ID>
-    <ID>TooManyFunctions:DockedChatPanel.kt$com.letta.mobile.ui.chat.surface.DockedChatPanel.kt</ID>
+    <ID>TooManyFunctions:ChatRowApprovals.kt$ca.oculair.baken.ui.chat.surface.timeline.rows.ChatRowApprovals.kt</ID>
+    <ID>TooManyFunctions:ChatRowRunBlock.kt$ca.oculair.baken.ui.chat.surface.timeline.rows.ChatRowRunBlock.kt</ID>
+    <ID>TooManyFunctions:ChatSurface.kt$ca.oculair.baken.ui.chat.surface.ChatSurface.kt</ID>
+    <ID>TooManyFunctions:CollapsedDock.kt$ca.oculair.baken.ui.chat.surface.CollapsedDock.kt</ID>
+    <ID>TooManyFunctions:DockedChatPanel.kt$ca.oculair.baken.ui.chat.surface.DockedChatPanel.kt</ID>
     <ID>TooManyFunctions:HomePageTags.kt$HomePageTags</ID>
     <ID>TooManyFunctions:PairingStrings.kt$PairingStrings</ID>
-    <ID>TooManyFunctions:ProviderSettingsPages.kt$com.letta.mobile.ui.modelcontrol.ProviderSettingsPages.kt</ID>
+    <ID>TooManyFunctions:ProviderSettingsPages.kt$ca.oculair.baken.ui.modelcontrol.ProviderSettingsPages.kt</ID>
     <ID>TooManyFunctions:SkillsPageRows.kt$SkillsPageRows</ID>
     <ID>TooManyFunctions:StreamingMarkdownDocumentParser.kt$StreamingMarkdownDocumentParser</ID>
-    <ID>TooManyFunctions:StreamingMarkdownParser.kt$com.letta.mobile.ui.markdown.StreamingMarkdownParser.kt</ID>
-    <ID>TooManyFunctions:StreamingMarkdownRepair.kt$com.letta.mobile.ui.markdown.StreamingMarkdownRepair.kt</ID>
-    <ID>TooManyFunctions:ToolOutputSyntaxHighlighter.kt$com.letta.mobile.ui.chat.render.ToolOutputSyntaxHighlighter.kt</ID>
-    <ID>TooManyFunctions:TouchCanvasDock.kt$com.letta.mobile.ui.chat.surface.TouchCanvasDock.kt</ID>
-    <ID>TooManyFunctions:TouchComposerBar.kt$com.letta.mobile.ui.chat.surface.composer.TouchComposerBar.kt</ID>
+    <ID>TooManyFunctions:StreamingMarkdownParser.kt$ca.oculair.baken.ui.markdown.StreamingMarkdownParser.kt</ID>
+    <ID>TooManyFunctions:StreamingMarkdownRepair.kt$ca.oculair.baken.ui.markdown.StreamingMarkdownRepair.kt</ID>
+    <ID>TooManyFunctions:ToolOutputSyntaxHighlighter.kt$ca.oculair.baken.ui.chat.render.ToolOutputSyntaxHighlighter.kt</ID>
+    <ID>TooManyFunctions:TouchCanvasDock.kt$ca.oculair.baken.ui.chat.surface.TouchCanvasDock.kt</ID>
+    <ID>TooManyFunctions:TouchComposerBar.kt$ca.oculair.baken.ui.chat.surface.composer.TouchComposerBar.kt</ID>
     <ID>UnusedImports:ActiveSubagentRingsTest.kt$import kotlin.test.assertNotNull</ID>
     <ID>UnusedImports:AgentAvatar.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:AgentOrb.kt$import androidx.compose.ui.unit.dp</ID>
@@ -718,8 +718,8 @@
     <ID>UnusedImports:MascotSeat.kt$import kotlinx.coroutines.launch</ID>
     <ID>UnusedImports:MascotTransport.kt$import androidx.compose.ui.unit.Dp</ID>
     <ID>UnusedImports:MascotTransport.kt$import androidx.compose.ui.unit.dp</ID>
-    <ID>UnusedImports:MemoryWorkspacePageTest.kt$import com.letta.mobile.data.memory.graph.MemoryPageActions</ID>
-    <ID>UnusedImports:MemoryWorkspacePageTest.kt$import com.letta.mobile.data.memory.memfs.MemfsPageActions</ID>
+    <ID>UnusedImports:MemoryWorkspacePageTest.kt$import ca.oculair.baken.data.memory.graph.MemoryPageActions</ID>
+    <ID>UnusedImports:MemoryWorkspacePageTest.kt$import ca.oculair.baken.data.memory.memfs.MemfsPageActions</ID>
     <ID>UnusedImports:PresenceLayer.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:PresenceLayer.kt$import androidx.compose.ui.unit.sp</ID>
     <ID>UnusedImports:ScheduleHistoryView.kt$import androidx.compose.ui.unit.dp</ID>

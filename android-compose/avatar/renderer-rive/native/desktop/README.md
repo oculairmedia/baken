@@ -22,7 +22,7 @@ synchronous render.
 own GPU renderer. Skia-backed bridges (e.g. Rive-CMP's desktop target) and the web runtime's
 Canvas2D build silently draw feathered art flat.
 
-The Kotlin side lives in `desktop/src/main/kotlin/com/letta/mobile/desktop/avatar/rive/`. Its
+The Kotlin side lives in `desktop/src/main/kotlin/ca/oculair/baken/desktop/avatar/rive/`. Its
 input sink implements the same `RiveInputSink` Android uses, so `RiveAvatarRuntime` and
 `RiveAvatarContract` are unchanged.
 

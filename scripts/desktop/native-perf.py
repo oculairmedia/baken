@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Desktop native perf harness: launches the desktop executable with -Dletta.desktop.perfReport and
-measures the scripted session its UnattendedPerfRun drives (sharedUI, com.letta.mobile.ui.perf):
+measures the scripted session its UnattendedPerfRun drives (sharedUI, ca.oculair.baken.ui.perf):
 
   * time to first frame, from the process's creation to the shell's first drawn frame;
   * frame gaps p50/p95/p99/max, jank (> 33.4 ms) and freezes (> 100 ms) over the idle Home page,

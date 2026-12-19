@@ -1,6 +1,6 @@
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
-    id("com.letta.mobile.kmp.library")
+    id("ca.oculair.baken.kmp.library")
     id("com.android.kotlin.multiplatform.library")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
@@ -20,7 +20,7 @@ detekt {
 }
 
 kotlin {
-    android { namespace = "com.letta.mobile.core.data" }
+    android { namespace = "ca.oculair.baken.core.data" }
     jvm()
 
     sourceSets {
@@ -46,6 +46,6 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     systemProperty("room.productionSchema", rootProject.file(
-        "core/android-data/schemas/com.letta.mobile.data.local.LettaDatabase/25.json",
+        "core/android-data/schemas/ca.oculair.baken.data.local.LettaDatabase/25.json",
     ).absolutePath)
 }

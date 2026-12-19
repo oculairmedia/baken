@@ -33,7 +33,7 @@ Use semantic `MaterialTheme.typography` roles. Headlines use `headline*`, screen
 ## 4. Spacing & Layout
 
 Spacing follows a 4 dp base grid. Common values are 4, 8, 12, 16, 20, 24, and 32 dp.
-Shared dimensions live in `android-compose/sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/theme/LettaDimens.kt`:
+Shared dimensions live in `android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/theme/LettaDimens.kt`:
 `Pane.railWidth` is 56 dp, `railExpandedWidth` is 248 dp, and `navWidth` is 220 dp.
 The shared shell owns adaptive pane composition; do not derive it from the old web-only
 `WideNavigationWidth` constant, which is no longer present. `ChatColumnMaxWidth` in

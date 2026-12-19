@@ -17,7 +17,7 @@ transport implementation.
 ## Why this doc exists
 
 The repo has a token-driven Compose implementation in Kotlin
-(`android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/ui/theme/`)
+(`android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/ui/theme/`)
 and a mature product design in the self-hosted Penpot file **`letta mobile`**.
 The canonical design page is **App Mockups v2** (`9ad9fa5c-d4f1-80b2-8008-321c1ee404a4`).
 `docs/DESIGN_SYSTEM.md` is a historical code-side token snapshot; Penpot is
@@ -81,9 +81,9 @@ authentication are no longer blockers.
                            │  extracted by the sync script
 ┌──────────────────────────▼──────────────────────────────────────────┐
 │  Kotlin/Compose production implementation                           │
-│  android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/ │
+│  android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/ │
 │    ui/theme/  (ThemeTokens.kt, DesignTokens.kt)                     │
-│  android-compose/designsystem/src/main/java/com/letta/mobile/       │
+│  android-compose/designsystem/src/main/java/ca/oculair/baken/       │
 │    ui/theme/  (Color.kt, Spacing.kt, Type.kt, CustomColors.kt)      │
 └─────────────────────────────────────────────────────────────────────┘
 ```

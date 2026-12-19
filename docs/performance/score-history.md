@@ -124,10 +124,10 @@ Dynamic rubric areas used here:
 - `docs/observability/sentry-anr-crash-budget.md`
 - `android-compose/perf/baselines.json`
 - `android-compose/baselineprofile/build.gradle.kts`
-- `android-compose/baselineprofile/src/main/java/com/letta/mobile/baselineprofile/BaselineProfileGenerator.kt`
+- `android-compose/baselineprofile/src/main/java/ca/oculair/baken/baselineprofile/BaselineProfileGenerator.kt`
 - `android-compose/app/build.gradle.kts`
-- `android-compose/app/src/main/java/com/letta/mobile/LettaApplication.kt`
-- `android-compose/app/src/main/java/com/letta/mobile/performance/ProductionJankStatsMonitor.kt`
+- `android-compose/app/src/main/java/ca/oculair/baken/LettaApplication.kt`
+- `android-compose/app/src/main/java/ca/oculair/baken/performance/ProductionJankStatsMonitor.kt`
 
 ## Related
 

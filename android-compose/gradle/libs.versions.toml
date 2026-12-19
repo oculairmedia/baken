@@ -132,7 +132,7 @@ robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectr
 # Robolectric's pre-instrumented Android framework jars, one per SDK level the tests ask for
 # (`@Config(sdk = ...)` and every robolectric.properties). The version strings are fixed by the
 # `robolectric` version above: read them from org.robolectric.plugins.DefaultSdkProvider in
-# robolectric-<version>.jar. The `com.letta.mobile.robolectric-deps` plugin resolves every
+# robolectric-<version>.jar. The `ca.oculair.baken.robolectric-deps` plugin resolves every
 # `robolectric-android-all-*` entry through Gradle (retries, mirror, dependency cache) and hands the
 # paths to Robolectric, so tests never download them. A Robolectric bump that leaves these stale, or a
 # test that needs an SDK not listed here, fails with "no artifacts found" instead of fetching live.

@@ -377,7 +377,7 @@ The `.github/workflows/release.yml` workflow picks up the tag, builds the signed
 Use these rules for all new UI work and UI refactors in this repo. The app already uses Material 3 broadly; the goal is to use it **systematically**.
 
 For A2UI renderer or catalog-authoring work, read
-[`android-compose/sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/a2ui/README.md`](android-compose/sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/a2ui/README.md)
+[`android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/README.md`](android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/README.md)
 before changing widget payloads, catalog IDs, bindings, or renderer dispatch.
 
 ### 1. Stable chrome, expressive content
@@ -438,7 +438,7 @@ before changing widget payloads, catalog IDs, bindings, or renderer dispatch.
 
 #### Navigation transitions
 
-- Prefer the centralized drill transition pattern in `android-compose/app/src/main/java/com/letta/mobile/ui/navigation/AppNavGraph.kt` for drill-in screens.
+- Prefer the centralized drill transition pattern in `android-compose/app/src/main/java/ca/oculair/baken/ui/navigation/AppNavGraph.kt` for drill-in screens.
 - Keep navigation transitions brief, directional, and consistent. Use the shared drill timing/constants instead of inventing per-screen durations or easing.
 - Do not add one-off route animations unless the navigation model is materially different and the exception is documented in the owning screen or issue.
 - When a screen does not need special treatment, prefer default navigation behavior over custom animation.
@@ -607,7 +607,7 @@ commands live in `README.md`, `CONTRIBUTING.md`, and `android-compose/README.md`
 
 - Build logic: versions only in `android-compose/gradle/libs.versions.toml` (one per library,
   no per-module forks); convention plugins in `android-compose/build-logic/`. The embedded
-  letta-code runtime prep is the `com.letta.mobile.embedded-runtime` plugin, with pins
+  letta-code runtime prep is the `ca.oculair.baken.embedded-runtime` plugin, with pins
   in `letta-code-runtime/letta-code-runtime.properties` (the one letta-code pin, also read by the
   desktop build) and letta.js patches as real files in `letta-code-runtime/patches/` — edit
   those, not `app/build.gradle.kts`.
@@ -626,7 +626,7 @@ commands live in `README.md`, `CONTRIBUTING.md`, and `android-compose/README.md`
   only; since letta-mobile-by4vm.110.6 it is a loopback `letta server` the app dials over ws://
   through the same channel as an Iroh host, with admin_rpc answered in process; the `lite` APK has
   none, `docs/RELEASE.md`). One table lists every pin:
-  `sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/transport/appserver/README.md`
+  `sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/transport/appserver/README.md`
   ("letta-code version pins"). Install the package under test at
   `~/letta-code-install/node_modules/@letta-ai/letta-code` (older VM snapshots carry 0.29.9 there;
   replace it with the version the task needs).
@@ -679,7 +679,7 @@ commands live in `README.md`, `CONTRIBUTING.md`, and `android-compose/README.md`
   register a LeakCanary launcher — start `MainActivity` explicitly, not via the launcher):
   ```bash
   adb -s emulator-5554 install -r android-compose/app/build/outputs/apk/root/debug/app-root-debug.apk
-  adb -s emulator-5554 shell am start -n ca.oculair.baken.dev/com.letta.mobile.MainActivity
+  adb -s emulator-5554 shell am start -n ca.oculair.baken.dev/ca.oculair.baken.MainActivity
   ```
 - Under TCG the OS is slow enough that Android may show "System/Process isn't responding" ANR
   dialogs during startup — tap **Wait** (or `adb shell input tap`) and give it time; these are

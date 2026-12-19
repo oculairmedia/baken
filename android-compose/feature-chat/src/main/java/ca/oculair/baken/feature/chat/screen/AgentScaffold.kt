@@ -1,0 +1,111 @@
+package ca.oculair.baken.feature.chat.screen
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import ca.oculair.baken.data.shell.ShellDestination
+import ca.oculair.baken.data.shell.ShellSkillsSection
+import ca.oculair.baken.feature.chat.route.AgentChatRoute
+import ca.oculair.baken.feature.chat.route.subagentConversation
+import ca.oculair.baken.ui.shell.sidebar.ShellChatOptionsActions
+import ca.oculair.baken.ui.shell.sidebar.ShellChatOptionsState
+
+internal object AgentScaffoldTestTags {
+    const val AGENT_PICKER_SHEET = "agent_scaffold_agent_picker_sheet"
+    const val CHAT_SCREEN_CONTENT = "agent_scaffold_chat_screen_content"
+    const val AGENT_PICKER_SEARCH_FIELD = "agent_scaffold_agent_picker_search_field"
+}
+
+/**
+ * What the shared shell workspace hands Android's chat page (letta-mobile-ckmub.2): the workspace draws the
+ * header, rail and agent panel; the page leaves through these verbs, reports the conversation it settles
+ * on (a null conversation is a new chat), puts a [draft] in its composer and fills its part of [panel].
+ */
+class WorkspaceChatHost(
+    val open: (ShellDestination) -> Unit,
+    val openConversation: (agentId: String, conversationId: String?) -> Unit,
+    val openAgentPane: () -> Unit,
+    val openCanvas: (agentId: String, conversationId: String?, shareRecipient: String) -> Unit,
+    val onConversationShown: (agentId: String, conversationId: String) -> Unit,
+    /** Text the shell routed to the composer; the page takes it (sets it back to null). */
+    val draft: MutableState<String?>,
+    /** `/search`: the workspace's search palette. */
+    val openSearch: () -> Unit,
+    /** The workspace's drawer binding, which the chat's display options and `/` commands read. */
+    val drawer: SharedNavDrawerViewModel,
+    val panel: MutableState<WorkspaceChatPanel?>,
+) {
+    val focus: ca.oculair.baken.data.shell.ShellWorkspaceState = checkNotNull(drawer.workspaceOwner)
+}
+
+/** The open chat's part of the agent panel: its model-and-context card and its Chat options. */
+class WorkspaceChatPanel(
+    val agentCard: @Composable () -> Unit,
+    val chatOptions: ShellChatOptionsState,
+    val chatOptionsActions: ShellChatOptionsActions,
+)
+
+/** Android's chat page in the shared shell workspace: the agent chat for [route], without its own chrome. */
+@Composable
+fun WorkspaceAgentChat(route: AgentChatRoute, host: WorkspaceChatHost) {
+    val chatOwner = rememberChatStoreOwner(route, host)
+    val navigation = AgentScaffoldNavigationCallbacks(
+        onNavigateBack = host.openAgentPane,
+        onNavigateToSettings = { agentId -> host.open(ShellDestination.AgentEditor(agentId)) },
+        onNavigateToTools = { host.open(ShellDestination.Skills(section = ShellSkillsSection.Tools)) },
+        onNavigateToMemory = { agentId -> host.open(ShellDestination.Memory(agentId)) },
+        onSwitchConversation = { agentId, conversation, _ -> host.openConversation(agentId, conversation?.takeIf { it.isNotBlank() }) },
+        onViewSubagentConversation = { agent, conversation -> host.openConversation(agent, subagentConversation(agent, conversation)) },
+        onNavigateToAdmin = { host.open(ShellDestination.Home) },
+        onNavigateToProviders = { host.open(ShellDestination.Providers) },
+        onNavigateToConversationList = host.openAgentPane,
+        onNavigateToSchedules = { agentId -> host.open(ShellDestination.Schedules(agentId)) },
+        onNavigateToProjects = { host.open(ShellDestination.Projects) },
+        onNavigateToCanvas = host.openCanvas,
+        onNavigateToAppSettings = { host.open(ShellDestination.Settings()) },
+        onOpenCanvas = { canvasId -> host.open(ShellDestination.Canvas(canvasId = canvasId)) },
+        onNavigateToChannels = { host.open(ShellDestination.Channels) },
+        onNavigateToSkills = { agentId -> host.open(ShellDestination.Skills(agentId)) },
+    )
+    CompositionLocalProvider(LocalSharedNavDrawer provides host.drawer) {
+        AgentScaffoldContent(
+            navigation = navigation,
+            viewModel = hiltViewModel<AdminChatViewModel>(chatOwner).also(chatOwner::bind),
+            workspace = host,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+internal fun AgentScaffoldContent(
+    navigation: AgentScaffoldNavigationCallbacks,
+    viewModel: AdminChatViewModel,
+    workspace: WorkspaceChatHost,
+) {
+    var showAgentSwitcher by remember { mutableStateOf(false) }
+    var chatMode by rememberSaveable { mutableStateOf(viewModel.initialChatMode ?: "simple") }
+
+    AgentScaffoldBody(
+        params = AgentScaffoldBodyParams(
+            navigation = navigation,
+            viewModel = viewModel,
+            chatMode = chatMode,
+            onChatModeChange = { chatMode = it },
+            sheetVisibility = AgentScaffoldSheetVisibility(
+                showAgentSwitcher = showAgentSwitcher,
+                onShowAgentSwitcherChange = { showAgentSwitcher = it },
+            ),
+            modelPicker = remember(viewModel) { viewModel.modelPicker(navigation.onNavigateToProviders) },
+            workspace = workspace,
+        ),
+    )
+}

@@ -12,7 +12,7 @@ CONV=""
 # automation/notification launch extras this script sends (#1932, #1950; letta-mobile-by4vm.53).
 # Override APP_PACKAGE for another build type that honours them (e.g. ca.oculair.baken.dev).
 APP_PACKAGE="${APP_PACKAGE:-ca.oculair.baken.benchmark}"
-APP_COMPONENT="${APP_PACKAGE}/com.letta.mobile.MainActivity"
+APP_COMPONENT="${APP_PACKAGE}/ca.oculair.baken.MainActivity"
 
 usage() {
   printf 'Usage: %s --device <serial> --apk <path> --base-url <url> --api-key <token> --agent <id> --conv <id>\n' "$0"

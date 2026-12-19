@@ -15,7 +15,7 @@
 (*          ffeb44fddc (2026-11-15, the skill's sync-commit); the other    *)
 (*          fixes describe the code each one names (Fix, below).           *)
 (*          Paths below are under android-compose/sharedLogic/src/         *)
-(*          commonMain/kotlin/com/letta/mobile/data/ unless stated.        *)
+(*          commonMain/kotlin/ca/oculair/baken/data/ unless stated.        *)
 (*                                                                         *)
 (* COVERS (one indivisible code step = one model step)                     *)
 (*  timeline/TimelinePageProjection.kt                                     *)

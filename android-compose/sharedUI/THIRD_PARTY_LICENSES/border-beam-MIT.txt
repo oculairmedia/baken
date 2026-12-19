@@ -1,4 +1,4 @@
-The border beam in sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/components/beam/
+The border beam in sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/components/beam/
 (Modifier.lettaBorderBeam, its shader source, Canvas fallback and palette maths, with the
 platform shaders in androidMain and skikoMain) is ported to Kotlin Multiplatform from
 border-beam-android, https://github.com/ismnoiet/border-beam-android

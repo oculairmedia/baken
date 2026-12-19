@@ -28,7 +28,7 @@ java {
 
 application {
     applicationName = "meridian-app-server"
-    mainClass.set("com.letta.mobile.appservercli.Main")
+    mainClass.set("ca.oculair.baken.appservercli.Main")
 }
 
 dependencies {

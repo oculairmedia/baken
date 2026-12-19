@@ -1,0 +1,36 @@
+package ca.oculair.baken.feature.chat.screen
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import ca.oculair.baken.data.chat.runtime.toChatConversationSummaries
+import ca.oculair.baken.ui.chat.surface.recents.ChatRecentInteractions
+import ca.oculair.baken.ui.chat.surface.recents.RecentInteractionsMapping
+import ca.oculair.baken.util.time.TimeLabels
+import kotlin.time.Clock
+
+/**
+ * letta-mobile-y5q9z: the canvas bubble's recent interactions on Android: the drawer's own list
+ * (the agent's conversations from drawerConversationRepo, archived ones included) and the drawer's
+ * own "open conversation" and "New chat" (onSwitchConversation). Null where the host cannot switch.
+ */
+@Composable
+internal fun rememberAgentRecentInteractions(state: AgentScaffoldRuntimeState): ChatRecentInteractions? {
+    val switch = state.params.navigation.onSwitchConversation ?: return null
+    val agentId = state.agentIdValue
+    val agentName = state.agentName.takeIf { it.isNotBlank() }
+    val conversations = state.drawerConversations
+    val openId = state.conversationId
+    return remember(conversations, openId, switch, agentId, agentName) {
+        // Relative times are taken when the list changes, as the drawer takes them when it opens.
+        val now = Clock.System.now()
+        ChatRecentInteractions(
+            conversations = RecentInteractionsMapping.rows(
+                conversations = conversations.toChatConversationSummaries(),
+                openConversationId = openId,
+                timeLabel = { TimeLabels.ageLabel(it, now) },
+            ),
+            onOpenConversation = { id -> switch(agentId, id, agentName) },
+            onNewThread = { switch(agentId, null, agentName) },
+        )
+    }
+}

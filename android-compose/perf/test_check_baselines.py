@@ -99,7 +99,7 @@ class CheckBaselinesTest(unittest.TestCase):
                 _, name = self.startup_names(key)
                 self.write_measurement(
                     make_benchmark(
-                        "com.letta.mobile.macrobenchmark.StartupBenchmark",
+                        "ca.oculair.baken.macrobenchmark.StartupBenchmark",
                         name,
                         {"timeToInitialDisplayMs": {"P95": observed}},
                     ),
@@ -144,7 +144,7 @@ class CheckBaselinesTest(unittest.TestCase):
         )
         self.write_measurement(
             make_benchmark(
-                "com.letta.mobile.macrobenchmark.StartupBenchmark",
+                "ca.oculair.baken.macrobenchmark.StartupBenchmark",
                 "coldStartupCompilationPartial",
                 {"timeToInitialDisplayMs": {"P95": 120.0}},
             )
@@ -173,7 +173,7 @@ class CheckBaselinesTest(unittest.TestCase):
         )
         self.write_measurement(
             make_benchmark(
-                "com.letta.mobile.macrobenchmark.ScrollJankBenchmark",
+                "ca.oculair.baken.macrobenchmark.ScrollJankBenchmark",
                 "scrollChatListCompilationPartial",
                 {"frameDurationCpuMs": {"jankCountPercent": 4.8}},
             )
@@ -202,7 +202,7 @@ class CheckBaselinesTest(unittest.TestCase):
         )
         self.write_measurement(
             make_benchmark(
-                "com.letta.mobile.macrobenchmark.ComposerTypingBenchmark",
+                "ca.oculair.baken.macrobenchmark.ComposerTypingBenchmark",
                 "typeComposerCompilationPartial",
                 {"frameDurationCpuMs": {"jankCountPercent": 3.4567}},
             )
@@ -231,7 +231,7 @@ class CheckBaselinesTest(unittest.TestCase):
         )
         self.write_measurement(
             make_benchmark(
-                "com.letta.mobile.macrobenchmark.StartupBenchmark",
+                "ca.oculair.baken.macrobenchmark.StartupBenchmark",
                 "warmStartup",
                 {"timeToInitialDisplayMs": {"P95": 200.0}},
             )
@@ -255,7 +255,7 @@ class CheckBaselinesTest(unittest.TestCase):
                     "metric": "selectionToFirstContentMs",
                 },
                 make_benchmark(
-                    "com.letta.mobile.macrobenchmark.StartupBenchmark",
+                    "ca.oculair.baken.macrobenchmark.StartupBenchmark",
                     "coldStartupCompilationPartial",
                     {"timeToInitialDisplayMs": {"P95": 90.0}},
                 ),
@@ -268,7 +268,7 @@ class CheckBaselinesTest(unittest.TestCase):
                     "metric": "selectionToStableViewportMs",
                 },
                 make_benchmark(
-                    "com.letta.mobile.macrobenchmark.ConversationOpenBenchmark",
+                    "ca.oculair.baken.macrobenchmark.ConversationOpenBenchmark",
                     "warmOpen",
                     {"timeToInitialDisplayMs": {"P95": 90.0}},
                 ),
@@ -282,7 +282,7 @@ class CheckBaselinesTest(unittest.TestCase):
                     "min_samples": 10,
                 },
                 make_benchmark(
-                    "com.letta.mobile.macrobenchmark.StartupBenchmark",
+                    "ca.oculair.baken.macrobenchmark.StartupBenchmark",
                     "coldStartupCompilationPartial",
                     {"timeToInitialDisplayMs": {"P95": 90.0, "runs": [90.0] * 5}},
                 ),
@@ -306,7 +306,7 @@ class CheckBaselinesTest(unittest.TestCase):
         )
         self.write_measurement(
             make_benchmark(
-                "com.letta.mobile.macrobenchmark.StartupBenchmark",
+                "ca.oculair.baken.macrobenchmark.StartupBenchmark",
                 "coldStartupCompilationPartial",
                 {"timeToInitialDisplayMs": {"P95": 90.0}},
             ),
@@ -314,7 +314,7 @@ class CheckBaselinesTest(unittest.TestCase):
         )
         self.write_measurement(
             make_benchmark(
-                "com.letta.mobile.macrobenchmark.StartupBenchmark",
+                "ca.oculair.baken.macrobenchmark.StartupBenchmark",
                 "coldStartupCompilationPartial",
                 {"otherMetric": {"P95": 1.0}},
             ),
@@ -350,7 +350,7 @@ class CheckBaselinesTest(unittest.TestCase):
                     "startup.warm.p95_ms",
                     spec,
                     make_benchmark(
-                        "com.letta.mobile.macrobenchmark.StartupBenchmark",
+                        "ca.oculair.baken.macrobenchmark.StartupBenchmark",
                         "warmStartup",
                         {"timeToInitialDisplayMs": metric},
                     ),
@@ -374,7 +374,7 @@ class CheckBaselinesTest(unittest.TestCase):
                     "startup.warm.p95_ms",
                     spec,
                     make_benchmark(
-                        "com.letta.mobile.macrobenchmark.StartupBenchmark",
+                        "ca.oculair.baken.macrobenchmark.StartupBenchmark",
                         "warmStartup",
                         metrics,
                     ),
@@ -390,7 +390,7 @@ class CheckBaselinesTest(unittest.TestCase):
         self.write_baselines({"startup.warm.p95_ms": spec})
         self.write_measurement(
             make_benchmark(
-                "com.letta.mobile.macrobenchmark.StartupBenchmark",
+                "ca.oculair.baken.macrobenchmark.StartupBenchmark",
                 "warmStartup",
                 {"timeToInitialDisplayMs": {"P95": 90.0, "runs": [90.0] * 10}},
             ),
@@ -398,7 +398,7 @@ class CheckBaselinesTest(unittest.TestCase):
         )
         self.write_measurement(
             make_benchmark(
-                "com.letta.mobile.macrobenchmark.StartupBenchmark",
+                "ca.oculair.baken.macrobenchmark.StartupBenchmark",
                 "warmStartup",
                 {"timeToInitialDisplayMs": {"P95": 120.0, "runs": [120.0] * 5}},
             ),
@@ -427,7 +427,7 @@ class CheckBaselinesTest(unittest.TestCase):
         )
         self.write_measurement(
             make_benchmark(
-                "com.letta.mobile.macrobenchmark.StartupBenchmark",
+                "ca.oculair.baken.macrobenchmark.StartupBenchmark",
                 "warmStartup",
                 {"timeToInitialDisplayMs": {"P95": 400.0}},
             )
@@ -502,7 +502,7 @@ class CheckBaselinesTest(unittest.TestCase):
         )
         self.write_measurement(
             make_benchmark(
-                "com.letta.mobile.macrobenchmark.StartupBenchmark",
+                "ca.oculair.baken.macrobenchmark.StartupBenchmark",
                 "coldStartupCompilationPartial",
                 {"timeToInitialDisplayMs": {"P95": 105.0}},
             )

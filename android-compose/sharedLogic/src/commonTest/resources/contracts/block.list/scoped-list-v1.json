@@ -1,7 +1,7 @@
 {
   "method": "block.list",
   "version": 1,
-  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/ToolAdminHandlers.kt",
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/ToolAdminHandlers.kt",
   "cases": [
     {
       "name": "scope-before-limit",

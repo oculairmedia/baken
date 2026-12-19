@@ -10,7 +10,7 @@
     <ID>LongMethod:RuntimeEventMappers.kt$fun LettaMessage.toRuntimeEventDrafts( backend: BackendDescriptor, fallbackAgentId: AgentId? = null, fallbackConversationId: ConversationId? = null, source: RuntimeEventSource = RuntimeEventSource.RemoteLetta, ): List&lt;RuntimeEventDraft&gt;</ID>
     <ID>LongMethod:RuntimeEventMappers.kt$fun WsTimelineEvent.toRuntimeEventDrafts( backend: BackendDescriptor, fallbackAgentId: AgentId? = null, fallbackConversationId: ConversationId? = null, ): List&lt;RuntimeEventDraft&gt;</ID>
     <ID>LongParameterList:CanvasDocumentDao.kt$CanvasDocumentDao$( id: String, expectedRevision: Long, agentId: String?, conversationId: String?, title: String, revision: Long, sceneJson: String, updatedAtEpochMs: Long, aclJson: String?, )</ID>
-    <ID>LongParameterList:SessionGraph.kt$SessionGraph$( override val id: Long, override val backendDescriptor: BackendDescriptor, override val localRuntimeBackend: LocalLettaBackend?, val scope: CoroutineScope, override val agentRepository: AgentRepository, val allConversationsRepository: AllConversationsRepository, override val channelTransport: IChannelTransport, override val conversationRepository: ConversationRepository, override val cronRepository: CronRepository, override val mcpServerRepository: McpServerRepository, override val modelRepository: ModelRepository, override val passageRepository: PassageRepository, override val projectRepository: ProjectRepository, override val projectWorkRepository: ProjectWorkRepository, override val runRepository: RunRepository, override val providerRepository: ProviderRepository, override val scheduleRepository: IScheduleRepository, override val selfTodoRepository: SelfTodoRepository, override val stepRepository: StepRepository, override val subagentRepository: SubagentRepository, override val toolRepository: ToolRepository, override val vibesyncEventStreamRepository: VibesyncEventStreamRepository, override val capabilities: SessionCapabilities, override val blockRepository: BlockRepository? = null, val conversationCursorStore: com.letta.mobile.data.local.CapturedBackendConversationCursorStore? = null, /** Configuration captured at creation, never resolved from mutable settings. */ val capturedConfig: LettaConfig? = null, /** letta-mobile-r2zo8: each conversation's latest context total, fed by [channelTransport]. */ val contextTokenReadings: ContextTokenReadings = contextTokenReadingsOf(channelTransport, scope), )</ID>
+    <ID>LongParameterList:SessionGraph.kt$SessionGraph$( override val id: Long, override val backendDescriptor: BackendDescriptor, override val localRuntimeBackend: LocalLettaBackend?, val scope: CoroutineScope, override val agentRepository: AgentRepository, val allConversationsRepository: AllConversationsRepository, override val channelTransport: IChannelTransport, override val conversationRepository: ConversationRepository, override val cronRepository: CronRepository, override val mcpServerRepository: McpServerRepository, override val modelRepository: ModelRepository, override val passageRepository: PassageRepository, override val projectRepository: ProjectRepository, override val projectWorkRepository: ProjectWorkRepository, override val runRepository: RunRepository, override val providerRepository: ProviderRepository, override val scheduleRepository: IScheduleRepository, override val selfTodoRepository: SelfTodoRepository, override val stepRepository: StepRepository, override val subagentRepository: SubagentRepository, override val toolRepository: ToolRepository, override val vibesyncEventStreamRepository: VibesyncEventStreamRepository, override val capabilities: SessionCapabilities, override val blockRepository: BlockRepository? = null, val conversationCursorStore: ca.oculair.baken.data.local.CapturedBackendConversationCursorStore? = null, /** Configuration captured at creation, never resolved from mutable settings. */ val capturedConfig: LettaConfig? = null, /** letta-mobile-r2zo8: each conversation's latest context total, fed by [channelTransport]. */ val contextTokenReadings: ContextTokenReadings = contextTokenReadingsOf(channelTransport, scope), )</ID>
     <ID>LongParameterList:TestData.kt$TestData$( id: String = "msg-1", messageType: MessageType = MessageType.USER, content: String = "Hello", runId: String? = null, stepId: String? = null, isPending: Boolean = false, localId: String? = null, toolName: String? = null, toolCallId: String? = null, date: Instant = Instant.parse("2024-03-15T10:00:00Z"), )</ID>
     <ID>MatchingDeclarationName:ApprovalMessageMapper.kt$FoldedToolApproval</ID>
     <ID>MatchingDeclarationName:NoAppServerRoute.kt$NoAppServerRouteException : UnsupportedOperationException</ID>
@@ -18,14 +18,14 @@
     <ID>MatchingDeclarationName:TestSettingsStorage.kt$InMemorySecureSettingsStore : SecureSettingsStore</ID>
     <ID>MatchingDeclarationName:TimelineSyncLoopTestFixtures.kt$TimelineTestMessageSpec</ID>
     <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$assertEquals(LocalAgentRuntimeMetadata.LOCAL_LETTA_CODE_RUNTIME, fakeDao.get().getAllOnce().single().toAgent().metadata[LocalAgentRuntimeMetadata.RUNTIME_KEY]?.jsonPrimitive?.contentOrNull)</ID>
-    <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$com.letta.mobile.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse(requestId = "req", success = true, result = kotlinx.serialization.json.JsonNull, error = null)</ID>
-    <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$initialActiveConfig = com.letta.mobile.data.model.LettaConfig(id = "test", mode = com.letta.mobile.data.model.LettaConfig.Mode.SELF_HOSTED, serverUrl = "iroh://test", accessToken = "t")</ID>
+    <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse(requestId = "req", success = true, result = kotlinx.serialization.json.JsonNull, error = null)</ID>
+    <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$initialActiveConfig = ca.oculair.baken.data.model.LettaConfig(id = "test", mode = ca.oculair.baken.data.model.LettaConfig.Mode.SELF_HOSTED, serverUrl = "iroh://test", accessToken = "t")</ID>
     <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$metadata = mapOf(LocalAgentRuntimeMetadata.RUNTIME_KEY to kotlinx.serialization.json.JsonPrimitive(LocalAgentRuntimeMetadata.LOCAL_LETTA_CODE_RUNTIME))</ID>
     <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$metadata = mapOf(LocalAgentRuntimeMetadata.RUNTIME_PROVIDER_KEY to JsonPrimitive(LocalAgentRuntimeMetadata.LOCAL_LETTA_CODE_RUNTIME))</ID>
-    <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$org.junit.Assert.assertTrue("expected NoAppServerRouteException, got $failure", failure is com.letta.mobile.data.backend.NoAppServerRouteException)</ID>
+    <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$org.junit.Assert.assertTrue("expected NoAppServerRouteException, got $failure", failure is ca.oculair.baken.data.backend.NoAppServerRouteException)</ID>
     <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$requestId = "req"</ID>
     <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest$val repo = AgentRepository(apiThatThrows, lazyOf(FakeAgentDao()), settingsRepository = settings, transport = transport, irohAgentSource = irohSource)</ID>
-    <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest.&lt;no name provided&gt;$override suspend fun listAgents(limit: Int?, offset: Int?, tags: List&lt;String&gt;?): List&lt;com.letta.mobile.data.model.Agent&gt;</ID>
+    <ID>MaxLineLength:AgentRepositoryTest.kt$AgentRepositoryTest.&lt;no name provided&gt;$override suspend fun listAgents(limit: Int?, offset: Int?, tags: List&lt;String&gt;?): List&lt;ca.oculair.baken.data.model.Agent&gt;</ID>
     <ID>MaxLineLength:AgentSearchTest.kt$AgentSearchTest$TestData.agent(id = "1", name = "General Assistant", model = "letta/letta-free", tags = listOf("default", "chat"), description = "A general purpose agent")</ID>
     <ID>MaxLineLength:AgentSearchTest.kt$AgentSearchTest$TestData.agent(id = "2", name = "Code Helper", model = "openai/gpt-4o", tags = listOf("code", "programming"), description = "Helps with code")</ID>
     <ID>MaxLineLength:AgentSearchTest.kt$AgentSearchTest$TestData.agent(id = "3", name = "Research Bot", model = "anthropic/claude-3.5-sonnet", tags = listOf("research"), description = "Does research")</ID>
@@ -182,15 +182,15 @@
     <ID>MaxLineLength:TimelineRepositoryTest.kt$TimelineRepositoryTest$val repository = TimelineRepository(MessageApiTimelineTransport(api), NoOpPendingLocalStore, maxCachedLoops = 4, repositoryScope = repositoryScope)</ID>
     <ID>MaxLineLength:TimelineStrategyDatabase.kt$StrategyMetadataDao$@Query("SELECT scope,eventId,orderKey,bodyKey FROM strategy_metadata WHERE scope=:scope AND (orderKey,eventId)&lt;(:orderKey,:eventId) ORDER BY orderKey DESC,eventId DESC LIMIT :limit")</ID>
     <ID>MaxLineLength:TimelineStrategyDatabase.kt$StrategyMetadataDao$@Query("SELECT scope,eventId,orderKey,bodyKey FROM strategy_metadata WHERE scope=:scope ORDER BY orderKey DESC,eventId DESC LIMIT :limit OFFSET :offset")</ID>
-    <ID>MaxLineLength:ToolRepositoryTest.kt$ToolRepositoryTest$Json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(com.letta.mobile.data.model.Tool.serializer()), tools)</ID>
-    <ID>MaxLineLength:ToolRepositoryTest.kt$ToolRepositoryTest$com.letta.mobile.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse(requestId = "req", success = true, result = kotlinx.serialization.json.JsonNull, error = null)</ID>
-    <ID>MaxLineLength:ToolRepositoryTest.kt$ToolRepositoryTest$initialActiveConfig = com.letta.mobile.data.model.LettaConfig(id = "test", mode = com.letta.mobile.data.model.LettaConfig.Mode.SELF_HOSTED, serverUrl = "iroh://test", accessToken = "t")</ID>
-    <ID>MaxLineLength:ToolRepositoryTest.kt$ToolRepositoryTest$result = json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(com.letta.mobile.data.model.Tool.serializer()), testTools)</ID>
+    <ID>MaxLineLength:ToolRepositoryTest.kt$ToolRepositoryTest$Json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(ca.oculair.baken.data.model.Tool.serializer()), tools)</ID>
+    <ID>MaxLineLength:ToolRepositoryTest.kt$ToolRepositoryTest$ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse(requestId = "req", success = true, result = kotlinx.serialization.json.JsonNull, error = null)</ID>
+    <ID>MaxLineLength:ToolRepositoryTest.kt$ToolRepositoryTest$initialActiveConfig = ca.oculair.baken.data.model.LettaConfig(id = "test", mode = ca.oculair.baken.data.model.LettaConfig.Mode.SELF_HOSTED, serverUrl = "iroh://test", accessToken = "t")</ID>
+    <ID>MaxLineLength:ToolRepositoryTest.kt$ToolRepositoryTest$result = json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(ca.oculair.baken.data.model.Tool.serializer()), testTools)</ID>
     <ID>MaxLineLength:ToolRepositoryTest.kt$ToolRepositoryTest.&lt;no name provided&gt;$override suspend</ID>
     <ID>NestedBlockDepth:TimelineKeysetStrategyTest.kt$TimelineKeysetStrategyTest$@Test fun `metadata projection excludes heavy bodies and body slices obey byte limit`()</ID>
-    <ID>NewLineAtEndOfFile:BlockPaginationTest.kt$com.letta.mobile.data.repository.BlockPaginationTest.kt</ID>
-    <ID>NewLineAtEndOfFile:PaginationHelpersTest.kt$com.letta.mobile.data.repository.PaginationHelpersTest.kt</ID>
-    <ID>NewLineAtEndOfFile:ProviderPaginationTest.kt$com.letta.mobile.data.repository.ProviderPaginationTest.kt</ID>
+    <ID>NewLineAtEndOfFile:BlockPaginationTest.kt$ca.oculair.baken.data.repository.BlockPaginationTest.kt</ID>
+    <ID>NewLineAtEndOfFile:PaginationHelpersTest.kt$ca.oculair.baken.data.repository.PaginationHelpersTest.kt</ID>
+    <ID>NewLineAtEndOfFile:ProviderPaginationTest.kt$ca.oculair.baken.data.repository.ProviderPaginationTest.kt</ID>
     <ID>ReturnCount:ApprovalMessageMapper.kt$private fun canAbsorbApprovalResponse( response: ApprovalResponsePayload, folded: List&lt;FoldedToolApproval&gt;, renderedToolCallIds: Set&lt;String&gt;, ): Boolean</ID>
     <ID>ReturnCount:DomainToUiMessageMapper.kt$private fun AppMessage.subagentTaskBinding( returnsByCallId: Map&lt;String, AppMessage&gt;, ): SubagentTaskBinding?</ID>
     <ID>ReturnCount:RoomTimelineBoundedStore.kt$RoomTimelineBoundedStore.Session$override suspend fun resolveImage(reference: StoredImageBodyReference): String?</ID>
@@ -217,169 +217,169 @@
     <ID>UnusedImports:AgentRepositoryTest.kt$import kotlinx.coroutines.flow.first</ID>
     <ID>UnusedImports:BlockRepositoryTest.kt$import kotlinx.serialization.json.buildJsonObject</ID>
     <ID>UnusedImports:BlockRepositoryTest.kt$import kotlinx.serialization.json.put</ID>
-    <ID>UnusedImports:ContractsTest.kt$import com.letta.mobile.data.model.Agent</ID>
-    <ID>UnusedImports:ContractsTest.kt$import com.letta.mobile.data.model.AgentId</ID>
-    <ID>UnusedImports:FakeAgentApi.kt$import com.letta.mobile.data.model.ProjectId</ID>
-    <ID>UnusedImports:FakeAgentRepository.kt$import com.letta.mobile.data.model.ProjectId</ID>
+    <ID>UnusedImports:ContractsTest.kt$import ca.oculair.baken.data.model.Agent</ID>
+    <ID>UnusedImports:ContractsTest.kt$import ca.oculair.baken.data.model.AgentId</ID>
+    <ID>UnusedImports:FakeAgentApi.kt$import ca.oculair.baken.data.model.ProjectId</ID>
+    <ID>UnusedImports:FakeAgentRepository.kt$import ca.oculair.baken.data.model.ProjectId</ID>
     <ID>UnusedImports:RunRepositoryTest.kt$import kotlinx.serialization.json.buildJsonObject</ID>
-    <ID>UnusedImports:SelfTodoTimelineExclusionTest.kt$import com.letta.mobile.data.transport.TransportFrameEvent</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.data.local.AgentDao</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.data.local.AgentEntity</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.data.local.ConversationDao</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.data.local.ConversationEntity</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.data.local.ConversationRefreshEntity</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeAgentApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeConversationApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeModelApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakePassageApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeProjectApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeProjectWorkApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeProviderApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeRunApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeScheduleApi</ID>
-    <ID>UnusedImports:SessionGraphTest.kt$import com.letta.mobile.testutil.FakeToolApi</ID>
+    <ID>UnusedImports:SelfTodoTimelineExclusionTest.kt$import ca.oculair.baken.data.transport.TransportFrameEvent</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.data.local.AgentDao</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.data.local.AgentEntity</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.data.local.ConversationDao</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.data.local.ConversationEntity</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.data.local.ConversationRefreshEntity</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.testutil.FakeAgentApi</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.testutil.FakeConversationApi</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.testutil.FakeModelApi</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.testutil.FakePassageApi</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.testutil.FakeProjectApi</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.testutil.FakeProjectWorkApi</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.testutil.FakeProviderApi</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.testutil.FakeRunApi</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.testutil.FakeScheduleApi</ID>
+    <ID>UnusedImports:SessionGraphTest.kt$import ca.oculair.baken.testutil.FakeToolApi</ID>
     <ID>UnusedImports:SessionGraphTest.kt$import io.mockk.mockk</ID>
     <ID>UnusedImports:SessionGraphTest.kt$import kotlinx.coroutines.flow.Flow</ID>
     <ID>UnusedImports:SessionGraphTest.kt$import kotlinx.coroutines.flow.MutableStateFlow</ID>
     <ID>UnusedImports:SessionGraphTest.kt$import kotlinx.coroutines.flow.map</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.data.local.AgentDao</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.data.local.AgentEntity</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.data.local.ConversationDao</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.data.local.ConversationEntity</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.data.local.ConversationRefreshEntity</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeAgentApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeConversationApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeModelApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakePassageApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeProjectApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeProjectWorkApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeProviderApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeRunApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeScheduleApi</ID>
-    <ID>UnusedImports:SessionManagerTest.kt$import com.letta.mobile.testutil.FakeToolApi</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.data.local.AgentDao</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.data.local.AgentEntity</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.data.local.ConversationDao</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.data.local.ConversationEntity</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.data.local.ConversationRefreshEntity</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.testutil.FakeAgentApi</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.testutil.FakeConversationApi</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.testutil.FakeModelApi</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.testutil.FakePassageApi</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.testutil.FakeProjectApi</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.testutil.FakeProjectWorkApi</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.testutil.FakeProviderApi</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.testutil.FakeRunApi</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.testutil.FakeScheduleApi</ID>
+    <ID>UnusedImports:SessionManagerTest.kt$import ca.oculair.baken.testutil.FakeToolApi</ID>
     <ID>UnusedImports:SessionManagerTest.kt$import io.mockk.mockk</ID>
     <ID>UnusedImports:SessionManagerTest.kt$import kotlinx.coroutines.flow.Flow</ID>
     <ID>UnusedImports:SessionManagerTest.kt$import kotlinx.coroutines.flow.MutableStateFlow</ID>
     <ID>UnusedImports:SessionManagerTest.kt$import kotlinx.coroutines.flow.map</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.data.local.AgentDao</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.data.local.AgentEntity</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.data.local.ConversationDao</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.data.local.ConversationEntity</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.data.local.ConversationRefreshEntity</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.data.model.LettaConfig</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.testutil.FakeConversationApi</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.testutil.FakeModelApi</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.testutil.FakePassageApi</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.testutil.FakeProjectApi</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.testutil.FakeProjectWorkApi</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.testutil.FakeProviderApi</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.testutil.FakeRunApi</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.testutil.FakeScheduleApi</ID>
-    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import com.letta.mobile.testutil.FakeToolApi</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.data.local.AgentDao</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.data.local.AgentEntity</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationDao</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationEntity</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationRefreshEntity</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.data.model.LettaConfig</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.testutil.FakeConversationApi</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.testutil.FakeModelApi</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.testutil.FakePassageApi</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.testutil.FakeProjectApi</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.testutil.FakeProjectWorkApi</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.testutil.FakeProviderApi</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.testutil.FakeRunApi</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.testutil.FakeScheduleApi</ID>
+    <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import ca.oculair.baken.testutil.FakeToolApi</ID>
     <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import io.mockk.mockk</ID>
     <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import kotlinx.coroutines.flow.Flow</ID>
     <ID>UnusedImports:SessionScopedAgentRepositoryTest.kt$import kotlinx.coroutines.flow.MutableStateFlow</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.data.local.AgentDao</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.data.local.AgentEntity</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.data.local.ConversationDao</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.data.local.ConversationEntity</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.data.local.ConversationRefreshEntity</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.data.model.LettaConfig</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeAgentApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeModelApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakePassageApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeProjectApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeProjectWorkApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeProviderApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeRunApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeScheduleApi</ID>
-    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import com.letta.mobile.testutil.FakeToolApi</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.data.local.AgentDao</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.data.local.AgentEntity</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationDao</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationEntity</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationRefreshEntity</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.data.model.LettaConfig</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.testutil.FakeAgentApi</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.testutil.FakeModelApi</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.testutil.FakePassageApi</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.testutil.FakeProjectApi</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.testutil.FakeProjectWorkApi</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.testutil.FakeProviderApi</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.testutil.FakeRunApi</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.testutil.FakeScheduleApi</ID>
+    <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import ca.oculair.baken.testutil.FakeToolApi</ID>
     <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import io.mockk.mockk</ID>
     <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import kotlinx.coroutines.flow.Flow</ID>
     <ID>UnusedImports:SessionScopedAllConversationsRepositoryTest.kt$import kotlinx.coroutines.flow.MutableStateFlow</ID>
     <ID>UnusedImports:SessionScopedChannelTransportRecoveryTest.kt$import kotlinx.serialization.json.JsonArray</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.data.local.AgentDao</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.data.local.AgentEntity</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.data.local.ConversationDao</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.data.local.ConversationEntity</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.data.local.ConversationRefreshEntity</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.data.model.LettaConfig</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.testutil.FakeAgentApi</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.testutil.FakeConversationApi</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.testutil.FakeModelApi</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.testutil.FakePassageApi</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.testutil.FakeProjectApi</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.testutil.FakeProjectWorkApi</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.testutil.FakeProviderApi</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.testutil.FakeRunApi</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.testutil.FakeScheduleApi</ID>
-    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import com.letta.mobile.testutil.FakeToolApi</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.data.local.AgentDao</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.data.local.AgentEntity</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.data.local.ConversationDao</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.data.local.ConversationEntity</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.data.local.ConversationRefreshEntity</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.data.model.LettaConfig</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.testutil.FakeAgentApi</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.testutil.FakeConversationApi</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.testutil.FakeModelApi</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.testutil.FakePassageApi</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.testutil.FakeProjectApi</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.testutil.FakeProjectWorkApi</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.testutil.FakeProviderApi</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.testutil.FakeRunApi</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.testutil.FakeScheduleApi</ID>
+    <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import ca.oculair.baken.testutil.FakeToolApi</ID>
     <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import io.mockk.mockk</ID>
     <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import kotlinx.coroutines.flow.Flow</ID>
     <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import kotlinx.coroutines.flow.MutableStateFlow</ID>
     <ID>UnusedImports:SessionScopedChannelTransportTest.kt$import kotlinx.coroutines.flow.map</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.data.local.AgentDao</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.data.local.AgentEntity</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.data.local.ConversationDao</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.data.local.ConversationEntity</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.data.local.ConversationRefreshEntity</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.data.model.LettaConfig</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.testutil.FakeAgentApi</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.testutil.FakeModelApi</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.testutil.FakePassageApi</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.testutil.FakeProjectApi</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.testutil.FakeProjectWorkApi</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.testutil.FakeProviderApi</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.testutil.FakeRunApi</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.testutil.FakeScheduleApi</ID>
-    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import com.letta.mobile.testutil.FakeToolApi</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.data.local.AgentDao</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.data.local.AgentEntity</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationDao</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationEntity</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationRefreshEntity</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.data.model.LettaConfig</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.testutil.FakeAgentApi</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.testutil.FakeModelApi</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.testutil.FakePassageApi</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.testutil.FakeProjectApi</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.testutil.FakeProjectWorkApi</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.testutil.FakeProviderApi</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.testutil.FakeRunApi</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.testutil.FakeScheduleApi</ID>
+    <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import ca.oculair.baken.testutil.FakeToolApi</ID>
     <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import io.mockk.mockk</ID>
     <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import kotlinx.coroutines.flow.Flow</ID>
     <ID>UnusedImports:SessionScopedConversationRepositoryTest.kt$import kotlinx.coroutines.flow.MutableStateFlow</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.data.local.AgentDao</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.data.local.AgentEntity</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.data.local.ConversationDao</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.data.local.ConversationEntity</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.data.local.ConversationRefreshEntity</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.data.model.LettaConfig</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.testutil.FakeAgentApi</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.testutil.FakeConversationApi</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.testutil.FakeModelApi</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.testutil.FakePassageApi</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.testutil.FakeProjectWorkApi</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.testutil.FakeProviderApi</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.testutil.FakeRunApi</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.testutil.FakeScheduleApi</ID>
-    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import com.letta.mobile.testutil.FakeToolApi</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.data.local.AgentDao</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.data.local.AgentEntity</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationDao</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationEntity</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationRefreshEntity</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.data.model.LettaConfig</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.testutil.FakeAgentApi</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.testutil.FakeConversationApi</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.testutil.FakeModelApi</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.testutil.FakePassageApi</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.testutil.FakeProjectWorkApi</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.testutil.FakeProviderApi</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.testutil.FakeRunApi</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.testutil.FakeScheduleApi</ID>
+    <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import ca.oculair.baken.testutil.FakeToolApi</ID>
     <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import io.mockk.mockk</ID>
     <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import kotlinx.coroutines.flow.Flow</ID>
     <ID>UnusedImports:SessionScopedProjectRepositoryTest.kt$import kotlinx.coroutines.flow.MutableStateFlow</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.data.local.AgentDao</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.data.local.AgentEntity</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.data.local.ConversationDao</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.data.local.ConversationEntity</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.data.local.ConversationRefreshEntity</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.data.model.LettaConfig</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.testutil.FakeAgentApi</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.testutil.FakeConversationApi</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.testutil.FakeModelApi</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.testutil.FakePassageApi</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.testutil.FakeProjectApi</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.testutil.FakeProjectWorkApi</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.testutil.FakeProviderApi</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.testutil.FakeRunApi</ID>
-    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import com.letta.mobile.testutil.FakeScheduleApi</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.data.local.AgentDao</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.data.local.AgentEntity</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationDao</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationEntity</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.data.local.ConversationRefreshEntity</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.data.model.LettaConfig</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.testutil.FakeAgentApi</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.testutil.FakeConversationApi</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.testutil.FakeModelApi</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.testutil.FakePassageApi</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.testutil.FakeProjectApi</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.testutil.FakeProjectWorkApi</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.testutil.FakeProviderApi</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.testutil.FakeRunApi</ID>
+    <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import ca.oculair.baken.testutil.FakeScheduleApi</ID>
     <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import io.mockk.mockk</ID>
     <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import kotlinx.coroutines.flow.Flow</ID>
     <ID>UnusedImports:SessionScopedToolMcpRepositoryTest.kt$import kotlinx.coroutines.flow.MutableStateFlow</ID>
     <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import app.cash.turbine.test</ID>
-    <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import com.letta.mobile.data.api.ApiException</ID>
-    <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import com.letta.mobile.data.api.NoActiveRunException</ID>
-    <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import com.letta.mobile.data.model.ConversationId</ID>
-    <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import com.letta.mobile.data.model.LettaMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import com.letta.mobile.data.model.MessageContentPart</ID>
-    <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import com.letta.mobile.data.model.MessageCreateRequest</ID>
-    <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import com.letta.mobile.testutil.TestMessageSource</ID>
+    <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import ca.oculair.baken.data.api.ApiException</ID>
+    <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import ca.oculair.baken.data.api.NoActiveRunException</ID>
+    <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import ca.oculair.baken.data.model.ConversationId</ID>
+    <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import ca.oculair.baken.data.model.LettaMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import ca.oculair.baken.data.model.MessageContentPart</ID>
+    <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import ca.oculair.baken.data.model.MessageCreateRequest</ID>
+    <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import ca.oculair.baken.testutil.TestMessageSource</ID>
     <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import io.ktor.utils.io.ByteChannel</ID>
     <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import io.ktor.utils.io.ByteReadChannel</ID>
     <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import io.ktor.utils.io.writeStringUtf8</ID>
@@ -407,15 +407,15 @@
     <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import org.junit.Assert.assertFalse</ID>
     <ID>UnusedImports:TimelineSyncLoopHydrateTest.kt$import org.junit.Assert.assertNotNull</ID>
     <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import app.cash.turbine.test</ID>
-    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import com.letta.mobile.data.api.ApiException</ID>
-    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import com.letta.mobile.data.api.NoActiveRunException</ID>
-    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import com.letta.mobile.data.model.ConversationId</ID>
-    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import com.letta.mobile.data.model.LettaMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import com.letta.mobile.data.model.MessageCreateRequest</ID>
-    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import com.letta.mobile.data.model.ReasoningMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import com.letta.mobile.data.model.SystemMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import com.letta.mobile.data.model.ToolCallMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import com.letta.mobile.testutil.TestMessageSource</ID>
+    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import ca.oculair.baken.data.api.ApiException</ID>
+    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import ca.oculair.baken.data.api.NoActiveRunException</ID>
+    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import ca.oculair.baken.data.model.ConversationId</ID>
+    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import ca.oculair.baken.data.model.LettaMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import ca.oculair.baken.data.model.MessageCreateRequest</ID>
+    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import ca.oculair.baken.data.model.ReasoningMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import ca.oculair.baken.data.model.SystemMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import ca.oculair.baken.data.model.ToolCallMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import ca.oculair.baken.testutil.TestMessageSource</ID>
     <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import io.ktor.utils.io.ByteChannel</ID>
     <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import io.ktor.utils.io.ByteReadChannel</ID>
     <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import io.ktor.utils.io.writeStringUtf8</ID>
@@ -440,14 +440,14 @@
     <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import kotlinx.serialization.json.jsonPrimitive</ID>
     <ID>UnusedImports:TimelineSyncLoopImageRestoreTest.kt$import org.junit.Assert.assertFalse</ID>
     <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import app.cash.turbine.test</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import com.letta.mobile.data.api.NoActiveRunException</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import com.letta.mobile.data.model.ConversationId</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import com.letta.mobile.data.model.LettaMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import com.letta.mobile.data.model.MessageCreateRequest</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import com.letta.mobile.data.model.ReasoningMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import com.letta.mobile.data.model.SystemMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import com.letta.mobile.data.model.ToolCallMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import com.letta.mobile.testutil.TestMessageSource</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import ca.oculair.baken.data.api.NoActiveRunException</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import ca.oculair.baken.data.model.ConversationId</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import ca.oculair.baken.data.model.LettaMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import ca.oculair.baken.data.model.MessageCreateRequest</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import ca.oculair.baken.data.model.ReasoningMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import ca.oculair.baken.data.model.SystemMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import ca.oculair.baken.data.model.ToolCallMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import ca.oculair.baken.testutil.TestMessageSource</ID>
     <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import io.ktor.utils.io.ByteChannel</ID>
     <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import io.ktor.utils.io.ByteReadChannel</ID>
     <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import io.ktor.utils.io.writeStringUtf8</ID>
@@ -465,18 +465,18 @@
     <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import kotlinx.serialization.json.jsonPrimitive</ID>
     <ID>UnusedImports:TimelineSyncLoopReconcileTest.kt$import org.junit.Assert.assertFalse</ID>
     <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import app.cash.turbine.test</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import com.letta.mobile.data.api.ApiException</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import com.letta.mobile.data.api.NoActiveRunException</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import com.letta.mobile.data.model.AssistantMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import com.letta.mobile.data.model.ConversationId</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import com.letta.mobile.data.model.LettaMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import com.letta.mobile.data.model.MessageContentPart</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import com.letta.mobile.data.model.MessageCreateRequest</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import com.letta.mobile.data.model.ReasoningMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import com.letta.mobile.data.model.SystemMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import com.letta.mobile.data.model.ToolCallMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import com.letta.mobile.data.model.UserMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import com.letta.mobile.testutil.TestMessageSource</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import ca.oculair.baken.data.api.ApiException</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import ca.oculair.baken.data.api.NoActiveRunException</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import ca.oculair.baken.data.model.AssistantMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import ca.oculair.baken.data.model.ConversationId</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import ca.oculair.baken.data.model.LettaMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import ca.oculair.baken.data.model.MessageContentPart</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import ca.oculair.baken.data.model.MessageCreateRequest</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import ca.oculair.baken.data.model.ReasoningMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import ca.oculair.baken.data.model.SystemMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import ca.oculair.baken.data.model.ToolCallMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import ca.oculair.baken.data.model.UserMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import ca.oculair.baken.testutil.TestMessageSource</ID>
     <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import io.ktor.utils.io.ByteChannel</ID>
     <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import io.ktor.utils.io.ByteReadChannel</ID>
     <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import io.ktor.utils.io.writeStringUtf8</ID>
@@ -499,16 +499,16 @@
     <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import kotlinx.serialization.json.jsonArray</ID>
     <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import kotlinx.serialization.json.jsonObject</ID>
     <ID>UnusedImports:TimelineSyncLoopReconnectTest.kt$import kotlinx.serialization.json.jsonPrimitive</ID>
-    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import com.letta.mobile.data.api.ApiException</ID>
-    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import com.letta.mobile.data.api.NoActiveRunException</ID>
-    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import com.letta.mobile.data.model.ConversationId</ID>
-    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import com.letta.mobile.data.model.LettaMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import com.letta.mobile.data.model.MessageCreateRequest</ID>
-    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import com.letta.mobile.data.model.ReasoningMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import com.letta.mobile.data.model.SystemMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import com.letta.mobile.data.model.ToolCallMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import com.letta.mobile.data.model.UserMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import com.letta.mobile.testutil.TestMessageSource</ID>
+    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import ca.oculair.baken.data.api.ApiException</ID>
+    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import ca.oculair.baken.data.api.NoActiveRunException</ID>
+    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import ca.oculair.baken.data.model.ConversationId</ID>
+    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import ca.oculair.baken.data.model.LettaMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import ca.oculair.baken.data.model.MessageCreateRequest</ID>
+    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import ca.oculair.baken.data.model.ReasoningMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import ca.oculair.baken.data.model.SystemMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import ca.oculair.baken.data.model.ToolCallMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import ca.oculair.baken.data.model.UserMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import ca.oculair.baken.testutil.TestMessageSource</ID>
     <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import io.ktor.utils.io.ByteChannel</ID>
     <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import io.ktor.utils.io.ByteReadChannel</ID>
     <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import io.ktor.utils.io.writeStringUtf8</ID>
@@ -527,16 +527,16 @@
     <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import kotlinx.coroutines.withTimeoutOrNull</ID>
     <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import kotlinx.serialization.json.JsonObject</ID>
     <ID>UnusedImports:TimelineSyncLoopSendTest.kt$import org.junit.Assert.assertFalse</ID>
-    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import com.letta.mobile.data.api.ApiException</ID>
-    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import com.letta.mobile.data.api.NoActiveRunException</ID>
-    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import com.letta.mobile.data.model.ConversationId</ID>
-    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import com.letta.mobile.data.model.LettaMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import com.letta.mobile.data.model.MessageContentPart</ID>
-    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import com.letta.mobile.data.model.MessageCreateRequest</ID>
-    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import com.letta.mobile.data.model.SystemMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import com.letta.mobile.data.model.ToolCallMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import com.letta.mobile.data.model.UserMessage</ID>
-    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import com.letta.mobile.testutil.TestMessageSource</ID>
+    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import ca.oculair.baken.data.api.ApiException</ID>
+    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import ca.oculair.baken.data.api.NoActiveRunException</ID>
+    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import ca.oculair.baken.data.model.ConversationId</ID>
+    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import ca.oculair.baken.data.model.LettaMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import ca.oculair.baken.data.model.MessageContentPart</ID>
+    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import ca.oculair.baken.data.model.MessageCreateRequest</ID>
+    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import ca.oculair.baken.data.model.SystemMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import ca.oculair.baken.data.model.ToolCallMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import ca.oculair.baken.data.model.UserMessage</ID>
+    <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import ca.oculair.baken.testutil.TestMessageSource</ID>
     <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import io.ktor.utils.io.ByteChannel</ID>
     <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import io.ktor.utils.io.ByteReadChannel</ID>
     <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import io.ktor.utils.io.writeStringUtf8</ID>
@@ -556,12 +556,12 @@
     <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import kotlinx.serialization.json.jsonObject</ID>
     <ID>UnusedImports:TimelineSyncLoopStreamingTest.kt$import kotlinx.serialization.json.jsonPrimitive</ID>
     <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import app.cash.turbine.test</ID>
-    <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import com.letta.mobile.data.api.ApiException</ID>
-    <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import com.letta.mobile.data.api.NoActiveRunException</ID>
-    <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import com.letta.mobile.data.model.ConversationId</ID>
-    <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import com.letta.mobile.data.model.MessageContentPart</ID>
-    <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import com.letta.mobile.data.model.MessageCreateRequest</ID>
-    <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import com.letta.mobile.testutil.TestMessageSource</ID>
+    <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import ca.oculair.baken.data.api.ApiException</ID>
+    <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import ca.oculair.baken.data.api.NoActiveRunException</ID>
+    <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import ca.oculair.baken.data.model.ConversationId</ID>
+    <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import ca.oculair.baken.data.model.MessageContentPart</ID>
+    <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import ca.oculair.baken.data.model.MessageCreateRequest</ID>
+    <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import ca.oculair.baken.testutil.TestMessageSource</ID>
     <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import io.ktor.utils.io.ByteChannel</ID>
     <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import io.ktor.utils.io.ByteReadChannel</ID>
     <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import io.ktor.utils.io.writeStringUtf8</ID>
@@ -581,7 +581,7 @@
     <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import kotlinx.serialization.json.jsonArray</ID>
     <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import kotlinx.serialization.json.jsonObject</ID>
     <ID>UnusedImports:TimelineSyncLoopToolApprovalTest.kt$import kotlinx.serialization.json.jsonPrimitive</ID>
-    <ID>UnusedImports:WsChatBridgeTest.kt$import com.letta.mobile.data.transport.BridgeTurnStatus</ID>
+    <ID>UnusedImports:WsChatBridgeTest.kt$import ca.oculair.baken.data.transport.BridgeTurnStatus</ID>
     <ID>UnusedParameter:ClientToolRegistry.kt$ClientToolRegistry$arguments: String</ID>
     <ID>UnusedPrivateMember:SessionManagerTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao&gt; / Lazy&lt;ConversationDao&gt;. private fun &lt;T&gt; lazyOf(value: T): dagger.Lazy&lt;T&gt;</ID>
     <ID>UnusedPrivateMember:SessionScopedAgentRepositoryTest.kt$@OptIn(ExperimentalCoroutinesApi::class) // letta-mobile-g2ff0: tests must wrap DAOs in dagger.Lazy because // production constructor now takes Lazy&lt;AgentDao&gt; / Lazy&lt;ConversationDao&gt;. private fun &lt;T&gt; lazyOf(value: T): dagger.Lazy&lt;T&gt;</ID>
@@ -615,13 +615,13 @@
     <ID>UseCheckOrError:IrohAdminRpcSlashCommandSource.kt$IrohAdminRpcSlashCommandSource$throw IllegalStateException("Iroh admin_rpc $method returned no result")</ID>
     <ID>UseCheckOrError:IrohAdminRpcSlashCommandSource.kt$IrohAdminRpcSlashCommandSource$throw IllegalStateException("Iroh admin_rpc goal.get returned no result")</ID>
     <ID>UseCheckOrError:SessionScopedAllConversationsRepository.kt$SessionScopedAllConversationsRepository$throw IllegalStateException( "Session graph kept switching; refresh abandoned after $MAX_SESSION_SWITCH_RETRIES attempts", )</ID>
-    <ID>WildcardImport:RoomLedgerCardinalityTest.kt$import com.letta.mobile.data.timeline.*</ID>
+    <ID>WildcardImport:RoomLedgerCardinalityTest.kt$import ca.oculair.baken.data.timeline.*</ID>
     <ID>WildcardImport:RoomLedgerCardinalityTest.kt$import org.junit.Assert.*</ID>
-    <ID>WildcardImport:RoomTimelineBoundedStore.kt$import com.letta.mobile.data.timeline.*</ID>
-    <ID>WildcardImport:RoomTimelineBoundedStoreTest.kt$import com.letta.mobile.data.timeline.*</ID>
-    <ID>WildcardImport:RoomTimelineBoundedStoreTest.kt$import com.letta.mobile.data.timeline.snapshot.*</ID>
+    <ID>WildcardImport:RoomTimelineBoundedStore.kt$import ca.oculair.baken.data.timeline.*</ID>
+    <ID>WildcardImport:RoomTimelineBoundedStoreTest.kt$import ca.oculair.baken.data.timeline.*</ID>
+    <ID>WildcardImport:RoomTimelineBoundedStoreTest.kt$import ca.oculair.baken.data.timeline.snapshot.*</ID>
     <ID>WildcardImport:RoomTimelineBoundedStoreTest.kt$import org.junit.Assert.*</ID>
-    <ID>WildcardImport:RoomTimelineToolIndexTest.kt$import com.letta.mobile.data.timeline.*</ID>
+    <ID>WildcardImport:RoomTimelineToolIndexTest.kt$import ca.oculair.baken.data.timeline.*</ID>
     <ID>WildcardImport:RoomTimelineToolIndexTest.kt$import org.junit.Assert.*</ID>
     <ID>WildcardImport:TimelineOwnershipAuthorityTest.kt$import org.junit.Assert.*</ID>
   </CurrentIssues>

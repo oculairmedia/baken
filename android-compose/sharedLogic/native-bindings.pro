@@ -36,9 +36,9 @@
 }
 
 # baken-core: UniFFI binding for the Rust core (libbaken_core): JNA Structures written by field name and native methods registered by name.
--dontwarn com.letta.mobile.core.ffi.**
--keep class com.letta.mobile.core.ffi.** { *; }
--keepclassmembers class com.letta.mobile.core.ffi.** {
+-dontwarn ca.oculair.baken.core.ffi.**
+-keep class ca.oculair.baken.core.ffi.** { *; }
+-keepclassmembers class ca.oculair.baken.core.ffi.** {
     <fields>;
     native <methods>;
 }

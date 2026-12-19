@@ -1,7 +1,7 @@
 {
   "method": "mailbox.list",
   "version": 1,
-  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/MailboxAdminHandlers.kt",
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/MailboxAdminHandlers.kt",
   "cases": [
     {
       "name": "empty-store",

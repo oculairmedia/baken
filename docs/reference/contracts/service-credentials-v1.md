@@ -5,8 +5,8 @@ TypeSafe Jev service are built.** Route and capability registration needs human 
 
 Fixtures: one per method, `android-compose/sharedLogic/src/commonTest/resources/contracts/<method>/service-credentials-v1.json`,
 each paired with a short spec in `docs/reference/contracts/<method>/service-credentials-v1.md`.
-Wire types and the client: `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/servicecredentials/`.
-Host routes, store, adapters: `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/servicecredentials/`.
+Wire types and the client: `android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/servicecredentials/`.
+Host routes, store, adapters: `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/servicecredentials/`.
 Contract test: `WireContractsTest` (jvmTest) runs every case through the real stream server, capability
 gate and routes against a fake TypeSafe that fails the test unless it receives only the synthetic test
 sentence with the placeholder key.

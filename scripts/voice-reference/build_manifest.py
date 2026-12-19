@@ -237,7 +237,7 @@ def baken_client_refs():
     return {"note": "Baken's live client is not on origin/main yet",
             "origin/letta/voice-refusal-text": git(REPO, "rev-parse", "origin/letta/voice-refusal-text"),
             "origin/letta/voice-live-c3": git(REPO, "rev-parse", "origin/letta/voice-live-c3"),
-            "path": "android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/voice/live/"}
+            "path": "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/voice/live/"}
 
 
 def findings():

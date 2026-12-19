@@ -24,7 +24,7 @@ Run from `android-compose/` with environment paths set per [CONTRIBUTING](../../
 ./gradlew :core:android-data:testDebugUnitTest --tests '*TimelineRepositoryTest'
 ```
 
-Sources are under [sharedLogic/commonTest](../../android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/), [sharedLogic/jvmTest](../../android-compose/sharedLogic/src/jvmTest/kotlin/com/letta/mobile/data/), [feature-chat tests](../../android-compose/feature-chat/src/test/java/com/letta/mobile/feature/chat/), [Android data tests](../../android-compose/core/android-data/src/test/java/com/letta/mobile/data/timeline/) and [desktop tests](../../android-compose/desktop/src/test/kotlin/com/letta/mobile/desktop/data/).
+Sources are under [sharedLogic/commonTest](../../android-compose/sharedLogic/src/commonTest/kotlin/ca/oculair/baken/data/), [sharedLogic/jvmTest](../../android-compose/sharedLogic/src/jvmTest/kotlin/ca/oculair/baken/data/), [feature-chat tests](../../android-compose/feature-chat/src/test/java/ca/oculair/baken/feature/chat/), [Android data tests](../../android-compose/core/android-data/src/test/java/ca/oculair/baken/data/timeline/) and [desktop tests](../../android-compose/desktop/src/test/kotlin/ca/oculair/baken/desktop/data/).
 
 This is a boundary-selection guide, not a replacement for required CI. Tests using fake channels do not prove live Iroh, a model provider, JNI, screen-off Android delivery or a remote host's package version. The opt-in live probes and device protocols preserve those separate evidence requirements.
 

@@ -2,8 +2,8 @@
 set -eu
 
 root=$(git rev-parse --show-toplevel)
-logic=android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/voice/speaker
-tests=android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/voice/speaker
+logic=android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/voice/speaker
+tests=android-compose/sharedLogic/src/commonTest/kotlin/ca/oculair/baken/data/voice/speaker
 cd "$root"
 status=0
 # Foundation guard: future wiring must explicitly allowlist the conversational consumer.

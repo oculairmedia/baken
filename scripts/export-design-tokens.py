@@ -34,9 +34,9 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-THEME_KT = REPO / "android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/ui/theme/ThemeTokens.kt"
-DESIGN_KT = REPO / "android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/ui/theme/DesignTokens.kt"
-TYPE_KT = REPO / "android-compose/designsystem/src/main/java/com/letta/mobile/ui/theme/Type.kt"
+THEME_KT = REPO / "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/ui/theme/ThemeTokens.kt"
+DESIGN_KT = REPO / "android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/ui/theme/DesignTokens.kt"
+TYPE_KT = REPO / "android-compose/designsystem/src/main/java/ca/oculair/baken/ui/theme/Type.kt"
 OUT = REPO / "docs/design/penpot-tokens.json"
 
 PRESETS = ["default", "ocean", "amoledBlack", "sakura", "autumn", "spring"]

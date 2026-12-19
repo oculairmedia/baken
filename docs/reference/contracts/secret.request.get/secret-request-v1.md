@@ -18,4 +18,4 @@ This fixture exercises the answer that needs no host records: the request contex
 can express (authenticated, conversation and agent scope) never establishes the human principal, so
 the route refuses with `forbidden`. Host conformance uses `AdminRpcRegistry.buildRouter` with the real
 routes over a test keystore. The principal matrix, denial, lifecycle, race, restart and sentinel cases
-run in `com.letta.mobile.data.controller.node.iroh.secrets` against the same router.
+run in `ca.oculair.baken.data.controller.node.iroh.secrets` against the same router.

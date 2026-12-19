@@ -1,7 +1,7 @@
 {
   "method": "catalog.lineage.get",
   "version": 1,
-  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/node/control/CatalogLineageRoutes.kt",
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/node/control/CatalogLineageRoutes.kt",
   "cases": [
     {
       "name": "no_core",

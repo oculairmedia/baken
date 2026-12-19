@@ -260,10 +260,10 @@ jobs:
         run: >-
           ./gradlew.bat --no-daemon --max-workers=2 "-Pkotlin.compiler.execution.strategy=in-process"
           :sharedLogic:jvmTest
-          --tests "com.letta.mobile.data.node.host.*"
-          --tests "com.letta.mobile.data.meridian.socket.*"
-          --tests "com.letta.mobile.data.node.embedded.*"
-          --tests "com.letta.mobile.data.desktop.lifecycle.*"
+          --tests "ca.oculair.baken.data.node.host.*"
+          --tests "ca.oculair.baken.data.meridian.socket.*"
+          --tests "ca.oculair.baken.data.node.embedded.*"
+          --tests "ca.oculair.baken.data.desktop.lifecycle.*"
       - name: Upload Windows node test reports
         if: failure() && steps.win_node.outputs.run == 'true'
         uses: actions/upload-artifact@v4

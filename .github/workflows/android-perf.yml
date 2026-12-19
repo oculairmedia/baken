@@ -146,8 +146,8 @@ jobs:
         working-directory: android-compose
     env:
       PERF_BENCHMARK_FILTER: |
-        com.letta.mobile.macrobenchmark.StartupBenchmark#coldStartupCompilationPartial
-        com.letta.mobile.macrobenchmark.StartupBenchmark#warmStartup
+        ca.oculair.baken.macrobenchmark.StartupBenchmark#coldStartupCompilationPartial
+        ca.oculair.baken.macrobenchmark.StartupBenchmark#warmStartup
       PERF_OUTPUT_DIR: macrobenchmark/build/outputs/connected_android_test_additional_output
       PERF_REPORT_DIR: macrobenchmark/build/reports/androidTests
       PERF_SUMMARY_DIR: build/perf-summary

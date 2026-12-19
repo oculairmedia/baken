@@ -8,7 +8,7 @@ Fixtures: `fixtures/*.json` in this directory: one file per upstream discriminan
 (`bundle-manifest.json`, with the placement records before and after a teleport) and the Baken handoff and outcome
 entries (`teleport-handoff.json`). Upstream declarations: `upstream/*.d.ts`, byte-identical copies from the pinned
 package (section 1). Executable checks: `TeleportContractFixturesTest` (`:sharedLogic:jvmTest`, package
-`com.letta.mobile.data.teleport`) decodes every fixture frame through the Kotlin models, re-encodes it to an equal JSON
+`ca.oculair.baken.data.teleport`) decodes every fixture frame through the Kotlin models, re-encodes it to an equal JSON
 value, checks each frame's fields against the interface it claims in the vendored `.d.ts`, checks the recorded hashes
 below, checks that the handoff entry carries exactly the bundle, continuation and reply of the other fixtures and that a
 teleport changes only the teleported agent's placement, and runs the probe cases against the node's responder;

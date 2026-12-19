@@ -20,7 +20,7 @@ When you are done, export the `.riv` and replace `src/androidMain/res/raw/mascot
 the contract check so a renamed input cannot slip through:
 
 ```
-python ../../native/rivdump/check_contract.py . ../../src/commonMain/kotlin/com/letta/mobile/avatar/rive/RiveAvatarContract.kt
+python ../../native/rivdump/check_contract.py . ../../src/commonMain/kotlin/ca/oculair/baken/avatar/rive/RiveAvatarContract.kt
 ```
 
 ## What the app writes (do not rename)

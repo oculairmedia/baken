@@ -32,7 +32,7 @@ their supporting source/config directories, which are not separate projects.
 | `appserver-testkit/` | Shared Android/JVM smoke-run scenarios; excluded from product API documentation | CLI compilation and Android instrumented-test compilation |
 | `architecture-tests` / `quality/detekt-rules` | Module-boundary tests and custom static-analysis rules | `:architecture-tests:test`, `:quality:detekt-rules:check` (required `test`); `detekt` job (not required, but honest: fails only on findings outside each module's `detekt-baseline.xml`) |
 | `macrobenchmark` / `baselineprofile` (modules); `perf/` / `native/` (support directories) | Performance infrastructure and native libraries | `perf-scripts` on PRs; emulator `perf-gate` nightly/main and selected performance PRs (not branch-protection required) |
-| `build-logic` | Convention plugins: `com.letta.mobile.android.library`, `com.letta.mobile.kmp.library` (`build-logic/src/main/kotlin/com/letta/mobile/kmp/KmpLibraryPlugin.kt`), architecture-graph, embedded-runtime, JNI 16 KB | `:build-logic:test` (required `test`) |
+| `build-logic` | Convention plugins: `ca.oculair.baken.android.library`, `ca.oculair.baken.kmp.library` (`build-logic/src/main/kotlin/ca/oculair/baken/kmp/KmpLibraryPlugin.kt`), architecture-graph, embedded-runtime, JNI 16 KB | `:build-logic:test` (required `test`) |
 
 **Ownership rule:** portable feature *logic* lives in `sharedLogic/commonMain`, shared
 Compose UI in `sharedUI`, and host-specific integration in `app/`, `desktop/` and `web/`
@@ -85,8 +85,8 @@ Two categories were removed, and they are not the same:
 
 `compileSdk`, `targetSdk`, `minSdk`, kotlinx-coroutines, Ktor, Hilt, AGP, and
 Kotlin plugin versions live in `gradle/libs.versions.toml`. Android library
-modules apply `com.letta.mobile.android.library` instead of repeating SDK/Java
-17 settings, and Kotlin Multiplatform library modules apply `com.letta.mobile.kmp.library`
+modules apply `ca.oculair.baken.android.library` instead of repeating SDK/Java
+17 settings, and Kotlin Multiplatform library modules apply `ca.oculair.baken.kmp.library`
 for their JVM 17 / `compileSdk` / `minSdk` target defaults. Documented exceptions: `:baselineprofile` uses
 `minSdkBaselineProfile` (28); `:feature-chat` still pins Hilt 2.60.1 and
 `ktor-client-core` 3.5.2.

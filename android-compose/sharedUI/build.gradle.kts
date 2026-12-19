@@ -1,10 +1,10 @@
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
-    id("com.letta.mobile.api-documentation")
+    id("ca.oculair.baken.api-documentation")
     id("org.jetbrains.kotlin.multiplatform")
     // jvmTarget 17 + catalog compileSdk/minSdk for the KMP targets (build-logic).
-    id("com.letta.mobile.kmp.library")
+    id("ca.oculair.baken.kmp.library")
     id("com.android.kotlin.multiplatform.library")
     id("org.jetbrains.compose")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -28,7 +28,7 @@ detekt {
 
 compose.resources {
     // letta-mobile-bglj6.1: one generated Res for the shared chat page's strings.
-    packageOfResClass = "com.letta.mobile.sharedui.resources"
+    packageOfResClass = "ca.oculair.baken.sharedui.resources"
     publicResClass = false
     generateResClass = always
 }
@@ -40,7 +40,7 @@ kotlin {
     }
 
     android {
-        namespace = "com.letta.mobile.sharedui"
+        namespace = "ca.oculair.baken.sharedui"
 
         // letta-mobile-bglj6.1: package the Compose Multiplatform strings into the APK.
         withHostTestBuilder {}

@@ -1,7 +1,7 @@
 {
   "method": "shell.state.get",
   "version": 1,
-  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/shellstate/ShellStateRoutes.kt",
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/shellstate/ShellStateRoutes.kt",
   "contract": "shell-state",
   "capability": "shell_state_v1",
   "required_capability": "chat.read",

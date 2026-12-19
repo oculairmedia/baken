@@ -4,12 +4,12 @@
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     // jvmTarget 17 + catalog compileSdk/minSdk for the KMP targets (build-logic).
-    id("com.letta.mobile.kmp.library")
+    id("ca.oculair.baken.kmp.library")
     id("org.jetbrains.kotlin.plugin.serialization")
     `maven-publish`
 }
 
-group = "com.letta.mobile"
+group = "ca.oculair.baken"
 version = "1.0.0"
 
 kotlin {

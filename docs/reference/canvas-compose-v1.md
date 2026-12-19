@@ -4,13 +4,13 @@ This file keeps its v1 name so existing links hold; it describes the current cat
 
 `canvas_compose` lets an agent put notes, checklists, cards, tables, stats, progress bars, charts, text and labelled groups on a canvas by meaning; the board places and sizes them. `canvas_compose_guide` answers the guide below, which an agent reads once before composing. The guide is generated from the contract constants in `CanvasComposeGuide.kt` and this copy is held equal to it by `CanvasComposeGuideDocTest` (sharedLogic jvmTest); from `android-compose/`, run `./gradlew :sharedLogic:writeContractReferenceDocs` to regenerate this guide and the LCP wire tables together, or `./gradlew :sharedLogic:checkContractReferenceDocs` to reject stale sections without editing them. Both commands run offline and preserve authored text outside the markers. The standalone guide remains available at `android-compose/sharedLogic/build/canvas-compose-guide.md`.
 
-For how compose is built (pipeline, ids, receipt, placement, auto-fit) and how to add a kind, see the package README, `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/canvas/compose/README.md`, and the plan with its "As built" section, `docs/design/canvas-compose-plan.md`.
+For how compose is built (pipeline, ids, receipt, placement, auto-fit) and how to add a kind, see the package README, `android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/canvas/compose/README.md`, and the plan with its "As built" section, `docs/design/canvas-compose-plan.md`.
 
 ## The guide (`canvas_compose_guide`)
 
-Kotlin declarations and validation constants: [CanvasComposeContract](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.canvas.compose/-canvas-compose-contract/index.html).
+Kotlin declarations and validation constants: [CanvasComposeContract](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.canvas.compose/-canvas-compose-contract/index.html).
 The agent-facing guide below is generated from
-[CanvasComposeGuide.kt](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/canvas/compose/CanvasComposeGuide.kt)
+[CanvasComposeGuide.kt](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/canvas/compose/CanvasComposeGuide.kt)
 and test-locked by `CanvasComposeGuideDocTest`; its wire examples and behavioral
 rules are preserved, not re-maintained as a Kotlin API catalog.
 

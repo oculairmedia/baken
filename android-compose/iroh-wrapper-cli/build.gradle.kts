@@ -58,7 +58,7 @@ version = providers.exec {
 
 application {
     applicationName = "meridian-iroh-wrapper"
-    mainClass.set("com.letta.mobile.wrapper.Main")
+    mainClass.set("ca.oculair.baken.wrapper.Main")
     // The forked JVM is what loads libiroh_ffi (JNI); keep it green if a future
     // JDK flips restricted-native-access warnings into errors. Mirrors the
     // jvmArgs on `:cli`'s JavaExec `run` task, which the captured-classpath

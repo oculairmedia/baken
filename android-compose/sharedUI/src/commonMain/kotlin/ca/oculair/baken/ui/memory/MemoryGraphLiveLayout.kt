@@ -1,0 +1,253 @@
+package ca.oculair.baken.ui.memory
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.staticCompositionLocalOf
+import ca.oculair.baken.data.memory.MemoryGraphNode
+import ca.oculair.baken.data.memory.MemoryGraphNodeKind
+import ca.oculair.baken.data.memory.MemoryParityItem
+import ca.oculair.baken.data.memory.MemoryParityState
+import ca.oculair.baken.data.memory.graph.MemoryGraphLayout
+import ca.oculair.baken.data.memory.graph.MemoryGraphPoint
+import ca.oculair.baken.data.memory.graph.MemoryGraphTuning
+import ca.oculair.baken.data.memory.graph.MemoryGraphTunings
+import ca.oculair.baken.data.memory.graph.MemoryGraphView
+import kotlin.math.sqrt
+import kotlinx.coroutines.channels.Channel
+
+/**
+ * The positions the memory graph draws and hit-tests against, moved by [MemoryGraphPhysics].
+ * A conflated wake channel starts a per-frame loop only while the simulation is hot (a bloom, a
+ * drag, nodes added); once it settles the loop parks, so a still graph does no work per frame.
+ */
+@Stable
+internal class MemoryGraphLiveLayout(initial: MemoryGraphLayout = MemoryGraphLayout()) {
+    var layout: MemoryGraphLayout by mutableStateOf(initial)
+        private set
+
+    private var physics: MemoryGraphPhysics? = null
+    var settledLayout by mutableStateOf<MemoryGraphLayout?>(null)
+        private set
+
+    // Set by a drag: the next frame steps whatever the step rate.
+    private var stepNow = false
+
+    /** Nothing is moving: [layout] is where nodes will stay until the next drag or graph change. */
+    val isSettled: Boolean get() = physics?.isHot != true
+    private val wakes = Channel<Unit>(Channel.CONFLATED)
+
+    // What the simulation was last built over, so a new tuning can rebuild it in place.
+    private var view: MemoryGraphView? = null
+    private var target = MemoryGraphLayout()
+    private var looks: Map<String, MemoryNodeLook> = emptyMap()
+    private var motion = true
+    private var tuning = MemoryGraphTuning()
+    private var reheatRequest: Int? = null
+
+    /** Rebuild the simulation for a new view/target, keeping positions of nodes already shown. */
+    fun retarget(view: MemoryGraphView, target: MemoryGraphLayout, looks: Map<String, MemoryNodeLook>, motion: Boolean) {
+        this.view = view
+        this.target = target
+        this.looks = looks
+        this.motion = motion
+        rebuild(reheat = false)
+    }
+
+    /**
+     * Apply [next] (a dev tuning window's change) or a new [request] to reheat: the simulation is
+     * rebuilt from where every node is and set moving. The first call records unchanged defaults
+     * without reheating; changed tuning takes effect immediately.
+     */
+    fun retune(next: MemoryGraphTuning, request: Int) {
+        val first = reheatRequest == null
+        val changed = next != tuning
+        val requested = request != reheatRequest
+        if (!changed && !requested) return
+        tuning = next
+        reheatRequest = request
+        if (!first || changed) rebuild(reheat = true)
+    }
+
+    private fun rebuild(reheat: Boolean) {
+        val shown = view ?: return
+        val previous = layout.takeUnless { it.isEmpty }
+        val next = MemoryGraphPhysics.create(
+            view = shown,
+            target = target,
+            radiusOf = { id -> looks[id]?.radius ?: MemoryNodeLooks.SMALL_RADIUS },
+            start = MemoryGraphPhysicsStart(previous = previous, bloom = true, motion = motion, tuning = tuning, reheat = reheat),
+        )
+        physics = next
+        layout = next.snapshot()
+        settledLayout = if (next.isHot) null else layout
+        wake()
+    }
+
+    /** Hold node [id] at [point] (layout space) while the rest follow. */
+    fun drag(id: String, point: MemoryGraphPoint) {
+        val sim = physics ?: return
+        sim.pin(id, point)
+        layout = sim.snapshot()
+        // A drag steps on the next frame, so the dragged node never waits for the step rate.
+        stepNow = true
+        wake()
+    }
+
+    fun endDrag() {
+        physics?.release()
+        wake()
+    }
+
+    /**
+     * Step the simulation at the tuning's steps per second while hot, drawing positions eased between
+     * the last two steps on every frame in between; park between heats. Each step starts from what is
+     * on screen, so a dragged node follows the pointer at once. Runs for the canvas's lifetime.
+     */
+    suspend fun run() {
+        while (true) {
+            wakes.receive()
+            var from = layout
+            var to = layout
+            var steppedAt = NOT_STEPPED
+            var stepping: MemoryGraphPhysics? = null
+            while (physics?.isHot == true || steppedAt != NOT_STEPPED && layout != to) {
+                val now = withFrameNanos { it }
+                val interval = stepIntervalNanos()
+                val sim = physics
+                if (sim !== stepping) {
+                    // A new simulation (a new graph or tuning) starts from what it put on screen.
+                    stepping = sim
+                    from = layout
+                    to = layout
+                    steppedAt = NOT_STEPPED
+                }
+                val due = stepNow || steppedAt == NOT_STEPPED || now - steppedAt >= interval
+                if (sim != null && sim.isHot && due) {
+                    from = stepOrigin(to)
+                    sim.tick()
+                    to = sim.snapshot()
+                    steppedAt = now
+                }
+                val progress = if (interval <= 0L) 1f else ((now - steppedAt).toFloat() / interval).coerceIn(0f, 1f)
+                layout = from.easedTo(to, progress)
+            }
+            settledLayout = layout
+        }
+    }
+
+    /** Finish the previous step unless a drag has already published a newer pin. */
+    private fun stepOrigin(previousTarget: MemoryGraphLayout): MemoryGraphLayout {
+        if (!stepNow) return previousTarget
+        stepNow = false
+        return layout
+    }
+
+    /** Nanoseconds between steps; 0 steps every frame. */
+    private fun stepIntervalNanos(): Long {
+        val steps = tuning.stepsPerSecond
+        return if (steps <= 0f) 0L else (NANOS_PER_SECOND / steps).toLong()
+    }
+
+    private fun wake() {
+        if (physics?.isHot == true) wakes.trySend(Unit)
+    }
+}
+
+val LocalMemoryGraphTunings = staticCompositionLocalOf<MemoryGraphTunings?> { null }
+
+internal val LocalMemoryPositions = staticCompositionLocalOf<MutableMap<String, MemoryGraphLayout>?> { null }
+
+/** Only retain coordinates, bounded to the last few agents in this backend generation. */
+@Composable
+internal fun rememberAgentLayout(agent: String?): MemoryGraphLiveLayout {
+    val positions = LocalMemoryPositions.current
+    val live = remember(positions, agent) { MemoryGraphLiveLayout(agent?.let { positions?.get(it) } ?: MemoryGraphLayout()) }
+    DisposableEffect(live) {
+        onDispose {
+            if (positions != null && agent != null && !live.layout.isEmpty) {
+                positions.remove(agent)
+                positions[agent] = live.layout
+                if (positions.size > 4) positions.remove(positions.keys.first())
+            }
+        }
+    }
+    return live
+}
+
+/** Keeps a [MemoryGraphLiveLayout] retargeted (before the next draw) whenever the graph changes. */
+@Composable
+internal fun rememberMemoryGraphLiveLayout(
+    view: MemoryGraphView,
+    target: MemoryGraphLayout,
+    looks: Map<String, MemoryNodeLook>,
+    motion: Boolean,
+): MemoryGraphLiveLayout {
+    val live = LocalGraphSession.current?.live ?: remember { MemoryGraphLiveLayout() }
+    val localTunings = LocalMemoryGraphTunings.current
+    val tunings = remember(localTunings) { localTunings ?: MemoryGraphTunings() }
+    val tuning by tunings.current.collectAsState()
+    val reheats by tunings.reheatRequests.collectAsState()
+    DisposableEffect(view, target, looks, motion) {
+        live.retarget(view, target, looks, motion)
+        onDispose { }
+    }
+    LaunchedEffect(live, tuning, reheats) { live.retune(tuning, reheats) }
+    LaunchedEffect(live) { live.run() }
+    return live
+}
+
+/**
+ * How one node reads at a glance: its [radius] (layout units ≈ dp) and, for a memory block with a
+ * limit, how full it is ([usage] in 0..1).
+ */
+@Immutable
+internal data class MemoryNodeLook(val radius: Float, val usage: Float? = null)
+
+internal object MemoryNodeLooks {
+    const val SMALL_RADIUS = 9f
+    private const val ROOT_RADIUS = 22f
+    private const val BLOCK_MIN_RADIUS = 8f
+    private const val BLOCK_RADIUS_SPAN = 11f
+
+    /** Blocks grow with sqrt(chars) against the biggest block, so a 4,000-char block reads big. */
+    fun build(view: MemoryGraphView, memory: MemoryParityState): Map<String, MemoryNodeLook> {
+        val blocks = blocksById(memory)
+        val largest = blocks.values.maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
+        return view.nodes.associate { node -> node.id to lookOf(node, blocks[node.sourceItemId], largest) }
+    }
+
+    private fun lookOf(node: MemoryGraphNode, block: MemoryParityItem.MemoryBlock?, largest: Int): MemoryNodeLook = when {
+        node.kind == MemoryGraphNodeKind.Agent || node.kind == MemoryGraphNodeKind.Backend -> MemoryNodeLook(ROOT_RADIUS)
+        block != null -> MemoryNodeLook(
+            radius = BLOCK_MIN_RADIUS + BLOCK_RADIUS_SPAN * sqrt(block.length.toFloat() / largest),
+            usage = block.limit?.takeIf { it > 0 }?.let { (block.length.toFloat() / it).coerceIn(0f, 1f) },
+        )
+        else -> MemoryNodeLook(SMALL_RADIUS)
+    }
+
+    private fun blocksById(memory: MemoryParityState): Map<String, MemoryParityItem.MemoryBlock> =
+        memory.sections.flatMap { it.items }.filterIsInstance<MemoryParityItem.MemoryBlock>().associateBy { it.id }
+}
+
+private const val NOT_STEPPED = Long.MIN_VALUE
+private const val NANOS_PER_SECOND = 1_000_000_000f
+
+/** Positions [fraction] of the way from these to [to]'s; a node only one side has is drawn where that side puts it. */
+private fun MemoryGraphLayout.easedTo(to: MemoryGraphLayout, fraction: Float): MemoryGraphLayout {
+    if (fraction <= 0f) return this
+    if (fraction >= 1f) return to
+    val eased = to.positions.mapValues { (id, end) ->
+        val start = positions[id] ?: return@mapValues end
+        MemoryGraphPoint(start.x + (end.x - start.x) * fraction, start.y + (end.y - start.y) * fraction)
+    }
+    return MemoryGraphLayout(eased, to.bounds)
+}

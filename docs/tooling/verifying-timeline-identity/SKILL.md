@@ -33,7 +33,7 @@ function and file:line it models, and one indivisible code step is one model ste
 ## Does my change touch it?
 
 Covered code at the sync commit. Paths are under
-`android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/` unless stated:
+`android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/` unless stated:
 
 | Code | Model |
 |---|---|
@@ -51,18 +51,18 @@ To see what changed since the model was last confirmed:
 
 ```sh
 git diff --stat 3dc2866b71975dd5caccc07066ed72ffeb44fddc -- \
-  android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/timeline/TimelinePageProjection.kt \
-  android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/chat/projection/MessageGrouping.kt \
-  android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/chat/projection/TimelineRowAssembly.kt \
-  android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/chat/projection/TimelineRowKeyGuard.kt \
-  android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/timeline/SettledLiveAdoptions.kt \
-  android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/timeline/SettledRunKeys.kt \
-  android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/timeline/CanonicalTimelinePresentation.kt \
-  android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/timeline/CanonicalTimelineSessionPaging.kt \
-  android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/timeline/TimelineLedgerPagingSource.kt \
-  android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/timeline/TimelineLivePublication.kt \
-  android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/timeline/CanonicalTimelineEngine.kt \
-  android-compose/core/android-data/src/main/java/com/letta/mobile/data/local/RoomTimelineBoundedStore.kt
+  android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/timeline/TimelinePageProjection.kt \
+  android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/projection/MessageGrouping.kt \
+  android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/projection/TimelineRowAssembly.kt \
+  android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/chat/projection/TimelineRowKeyGuard.kt \
+  android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/timeline/SettledLiveAdoptions.kt \
+  android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/timeline/SettledRunKeys.kt \
+  android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/timeline/CanonicalTimelinePresentation.kt \
+  android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/timeline/CanonicalTimelineSessionPaging.kt \
+  android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/timeline/TimelineLedgerPagingSource.kt \
+  android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/timeline/TimelineLivePublication.kt \
+  android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/timeline/CanonicalTimelineEngine.kt \
+  android-compose/core/android-data/src/main/java/ca/oculair/baken/data/local/RoomTimelineBoundedStore.kt
 ```
 
 Also check for code that moved, and for new code that writes the same state: a new path that

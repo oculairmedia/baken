@@ -138,7 +138,7 @@ fi
 # that describe the required gates (AGENTS.md, CLAUDE.md; docs-freshness checks
 # their gate claims) — a cache/gate workflow edit otherwise stays blocked.
 # Source-structure reporting shares the architecture scope and owns its API docs guide.
-stack_touch_pattern='^(\.github/workflows/architecture-graph\.yml|\.serena/.*|android-compose/architecture-tests/src/.*|android-compose/build-logic/src/(main|test)/kotlin/com/letta/mobile/architecture/.*|android-compose/build-logic/src/test/resources/fixtures/.*|config/mcp/.*|config/scip-java/.*|docs/tooling/.*|scripts/mcp/.*|scripts/scip/.*|tools/architecture_query/.*|tools/structure_report/.*)$'
+stack_touch_pattern='^(\.github/workflows/architecture-graph\.yml|\.serena/.*|android-compose/architecture-tests/src/.*|android-compose/build-logic/src/(main|test)/kotlin/ca/oculair/baken/architecture/.*|android-compose/build-logic/src/test/resources/fixtures/.*|config/mcp/.*|config/scip-java/.*|docs/tooling/.*|scripts/mcp/.*|scripts/scip/.*|tools/architecture_query/.*|tools/structure_report/.*)$'
 stack_allowlist_pattern='^(\.github/workflows/.*|\.gitignore|AGENTS\.md|CLAUDE\.md|\.serena/.*|android-compose/architecture-tests/.*|android-compose/build-logic/.*|android-compose/build\.gradle\.kts|android-compose/settings\.gradle\.kts|config/mcp/.*|config/scip-java/.*|docs/tooling/.*|scripts/ci/changed-gradle-modules\.sh|scripts/mcp/.*|scripts/scip/.*|scripts/tests/ci-policy-scripts-test\.sh|scripts/tests/tooling-smoke\.sh|tools/architecture_query/.*|tools/structure_report/.*|docs/development/api-documentation\.md)$'
 # Module-boundary *IsolationTest.kt files pin each module's allowed edges; adding
 # a module needs its isolation test in the same PR, so they never count as a

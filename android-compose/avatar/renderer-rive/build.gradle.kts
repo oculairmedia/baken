@@ -3,7 +3,7 @@ import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     // jvmTarget 17 + catalog compileSdk/minSdk for the KMP targets (build-logic).
-    id("com.letta.mobile.kmp.library")
+    id("ca.oculair.baken.kmp.library")
     id("com.android.kotlin.multiplatform.library")
     id("org.jetbrains.compose")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -11,7 +11,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.letta.mobile.avatar.rive"
+        namespace = "ca.oculair.baken.avatar.rive"
 
         // The mascot ships as a raw resource, which is the only file source the Rive runtime
         // accepts besides raw bytes. Resource support is off by default for a KMP Android library.

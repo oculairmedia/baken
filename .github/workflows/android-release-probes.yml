@@ -21,10 +21,10 @@ on:
     paths:
       - ".github/workflows/android-release-probes.yml"
       - "scripts/android/release-probes.sh"
-      - "android-compose/build-logic/src/main/kotlin/com/letta/mobile/nativebinding/**"
+      - "android-compose/build-logic/src/main/kotlin/ca/oculair/baken/nativebinding/**"
       - "android-compose/sharedLogic/native-bindings.pro"
-      - "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/smoke/**"
-      - "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/transport/iroh/readiness/**"
+      - "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/smoke/**"
+      - "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/transport/iroh/readiness/**"
       - "android-compose/sharedLogic/src/jvmAndAndroid/generated/**"
       - "android-compose/sharedLogic/build.gradle.kts"
       - "android-compose/app/proguard-rules.pro"

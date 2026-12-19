@@ -1,12 +1,12 @@
 # Secret request v1: secure secret-input flow
 
 Status: **PROPOSED for review; contract, shared logic, host service and route stages.** Stage 1
-supplies the shared models (`:sharedLogic`, package `com.letta.mobile.data.secrets.request`), a
-durable journal (package `com.letta.mobile.data.secrets.journal`), the host service (package `com.letta.mobile.data.secrets.host`, JVM only) and the
+supplies the shared models (`:sharedLogic`, package `ca.oculair.baken.data.secrets.request`), a
+durable journal (package `ca.oculair.baken.data.secrets.journal`), the host service (package `ca.oculair.baken.data.secrets.host`, JVM only) and the
 shared fixtures below. Stage 2 registers the admin RPC routes and the agent tool (package
-`com.letta.mobile.data.controller.node.iroh.secrets`, JVM only), the route wire (package
-`com.letta.mobile.data.secrets.wire`) and the client over the routes (package
-`com.letta.mobile.data.secrets.client`); see Routes. No stage ships a real keystore provider.
+`ca.oculair.baken.data.controller.node.iroh.secrets`, JVM only), the route wire (package
+`ca.oculair.baken.data.secrets.wire`) and the client over the routes (package
+`ca.oculair.baken.data.secrets.client`); see Routes. No stage ships a real keystore provider.
 Sections marked *route* state what the route stage enforces.
 
 Agents need secrets (API keys, tokens) and until now the only way to hand one over was to paste it
@@ -32,7 +32,7 @@ dedicated secure surface, the host writes it to the keystore
 
 ## Invariants
 
-Each is a test target of `:sharedLogic:jvmTest` (`com.letta.mobile.data.secrets.*`).
+Each is a test target of `:sharedLogic:jvmTest` (`ca.oculair.baken.data.secrets.*`).
 
 1. **Q1 No value in a sink.** The value never enters a conversation, prompt, tool result, receipt,
    journal, log line, telemetry event, crash report, exception message, `toString`, process
@@ -261,7 +261,7 @@ item, field, purpose, path or value.
 
 ## Routes
 
-*route* Stage 2 (letta-mobile-n2stx.2.4), in `com.letta.mobile.data.controller.node.iroh.secrets`.
+*route* Stage 2 (letta-mobile-n2stx.2.4), in `ca.oculair.baken.data.controller.node.iroh.secrets`.
 
 - **R1 Registration.** `SecretRequestFeature.forHost` builds the routes and the tool only when the
   auth policy it is given is paired peers only and a keystore provider is configured; otherwise it

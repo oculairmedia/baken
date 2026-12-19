@@ -6,9 +6,9 @@
 
 The July baseline/hashes below are historical. Current package pins, protocol hashes, declaration corpus, command/message inventories and admin owner/fallback counts are generated in the [current protocol and ownership reference](../reference/current-app-server-protocol.md) from the pinned fixtures. Its provenance identifies the fixture bytes and explicitly distinguishes missing upstream source commit information from a deployed host release. Do not copy those current values into this record. Generation checks captured data; it does not revalidate a live host.
 
-Two old normative claims were reversed by implementation: read-only backend-file access is deliberately supported by [LocalBackendAdminStore](../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/LocalBackendAdminStore.kt), and workspace/secrets now have explicit [WorkspaceAdminHandlers](../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/WorkspaceAdminHandlers.kt) with capability checks. “No reads or writes” and “secrets are not exposed by generic Iroh admin routing” below are superseded migration requirements, not current facts. Writes must still go through the adopted owner rather than editing backend files.
+Two old normative claims were reversed by implementation: read-only backend-file access is deliberately supported by [LocalBackendAdminStore](../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/LocalBackendAdminStore.kt), and workspace/secrets now have explicit [WorkspaceAdminHandlers](../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/WorkspaceAdminHandlers.kt) with capability checks. “No reads or writes” and “secrets are not exposed by generic Iroh admin routing” below are superseded migration requirements, not current facts. Writes must still go through the adopted owner rather than editing backend files.
 
-Source routing is [AdminRpcRegistry](../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/AdminRpcRegistry.kt), current runtime policy is `AppServerTurnEngine` and `data/context`, and deployment commands are in [the current deployment guide](app-server-controller-deploy.md). Production SHAs/addresses, operational completion, old gaps and evidence counts below apply to the dated record only.
+Source routing is [AdminRpcRegistry](../../android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/AdminRpcRegistry.kt), current runtime policy is `AppServerTurnEngine` and `data/context`, and deployment commands are in [the current deployment guide](app-server-controller-deploy.md). Production SHAs/addresses, operational completion, old gaps and evidence counts below apply to the dated record only.
 
 ## Original record
 
@@ -104,11 +104,11 @@ Relative repository paths:
 
 - `android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json`
 - `android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json`
-- `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/transport/appserver/AppServerProtocol.kt`
+- `android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/transport/appserver/AppServerProtocol.kt`
 - `android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json`
-- `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/AdminRpcRegistry.kt`
-- `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/runtime/AppServerTurnEngine.kt`
-- ~~`android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/runtime/AppServerContextWindowPreflight.kt`~~ (removed; see `sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/context/`)
+- `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/AdminRpcRegistry.kt`
+- `android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/AppServerTurnEngine.kt`
+- ~~`android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/AppServerContextWindowPreflight.kt`~~ (removed; see `sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/context/`)
 
 The TypeScript declaration is authoritative for field-level upstream schema.
 Do not maintain a second hand-written copy of every field here. The verifier
@@ -411,7 +411,7 @@ Meridian intentionally types a subset of the complete upstream inventory.
 Unknown upstream frames are retained as unknown frames for diagnostics; their
 presence does not imply functional support.
 
-The typed declaration inventories are generated from the sealed hierarchies, including their `@SerialName` wire names: [client commands](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.appserver/-app-server-command/index.html), [input payloads](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.appserver/-app-server-input-payload/index.html) and [inbound frames](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.appserver/-app-server-inbound-frame/index.html). Source: [AppServerCommand.kt](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/transport/appserver/AppServerCommand.kt), [AppServerInputModels.kt](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/transport/appserver/AppServerInputModels.kt) and [AppServerInboundFrame.kt](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/transport/appserver/AppServerInboundFrame.kt).
+The typed declaration inventories are generated from the sealed hierarchies, including their `@SerialName` wire names: [client commands](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.appserver/-app-server-command/index.html), [input payloads](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.appserver/-app-server-input-payload/index.html) and [inbound frames](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.appserver/-app-server-inbound-frame/index.html). Source: [AppServerCommand.kt](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/transport/appserver/AppServerCommand.kt), [AppServerInputModels.kt](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/transport/appserver/AppServerInputModels.kt) and [AppServerInboundFrame.kt](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/transport/appserver/AppServerInboundFrame.kt).
 
 Those pages describe the current Kotlin surface. The dated installed-upstream inventory and captured socket/retry evidence remain separate protocol evidence; generating Kotlin API docs does not validate upstream support or execution behavior.
 
@@ -739,8 +739,8 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 \
 ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}" \
 ./gradlew \
   :sharedLogic:jvmTest \
-  --tests 'com.letta.mobile.data.transport.appserver.AppServerContractBaselineTest' \
-  --tests 'com.letta.mobile.data.controller.node.iroh.IrohAdminOwnershipMatrixTest'
+  --tests 'ca.oculair.baken.data.transport.appserver.AppServerContractBaselineTest' \
+  --tests 'ca.oculair.baken.data.controller.node.iroh.IrohAdminOwnershipMatrixTest'
 ```
 
 ### 3. Audit every Iroh admin method

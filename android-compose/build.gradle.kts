@@ -5,8 +5,8 @@ import org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnPlugin
 import org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnRootExtension
 
 plugins {
-    id("com.letta.mobile.api-documentation")
-    id("com.letta.mobile.architecture-graph")
+    id("ca.oculair.baken.api-documentation")
+    id("ca.oculair.baken.architecture-graph")
     alias(libs.plugins.dependency.analysis) apply false
     alias(libs.plugins.kover)
     alias(libs.plugins.android.application) apply false
@@ -312,7 +312,7 @@ kover {
                     // Compose compiler generated
                     "*_ComposableSingletons*",
                     // DI wiring classes
-                    "com.letta.mobile.di.*",
+                    "ca.oculair.baken.di.*",
                 )
             }
         }

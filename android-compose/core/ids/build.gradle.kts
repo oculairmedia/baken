@@ -1,18 +1,18 @@
-import com.letta.mobile.kmp.hostNative
+import ca.oculair.baken.kmp.hostNative
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
-    id("com.letta.mobile.api-documentation")
+    id("ca.oculair.baken.api-documentation")
     id("org.jetbrains.kotlin.multiplatform")
     // jvmTarget 17 + catalog compileSdk/minSdk for the KMP targets (build-logic).
-    id("com.letta.mobile.kmp.library")
+    id("ca.oculair.baken.kmp.library")
     id("com.android.kotlin.multiplatform.library")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 kotlin {
     android {
-        namespace = "com.letta.mobile.core.ids"
+        namespace = "ca.oculair.baken.core.ids"
     }
 
     jvm()

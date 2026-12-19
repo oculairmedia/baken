@@ -1,0 +1,621 @@
+package ca.oculair.baken.ui.a2ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Badge
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
+import ca.oculair.baken.data.a2ui.A2uiBindingResolver
+import ca.oculair.baken.data.a2ui.A2uiComponent
+import ca.oculair.baken.data.a2ui.A2uiSurfaceState
+import kotlinx.serialization.json.JsonPrimitive
+import ca.oculair.baken.ui.components.foundation.LettaSlider
+import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.components.foundation.LettaCard
+import androidx.compose.ui.semantics.Role
+
+
+@Composable
+internal fun A2uiChip(
+    component: A2uiComponent,
+    surface: A2uiSurfaceState,
+    modifier: Modifier = Modifier,
+    onAction: (A2uiAction) -> Unit,
+    surfaceSubmitting: Boolean,
+    renderScope: A2uiRenderScope,
+) {
+    val label = component.resolveControlLabel(surface, renderScope)
+    val action = component.action(surface, renderScope)
+    if (label == null) {
+        A2uiSkeletonLine(modifier = modifier.testTag(A2uiTestTags.MISSING_TEXT))
+        return
+    }
+    val haptic = LocalHapticFeedback.current
+
+    AssistChip(
+        onClick = {
+            action?.let {
+                A2uiHaptics.contextClick(haptic)
+                onAction(it)
+            }
+        },
+        enabled = action != null && !surfaceSubmitting,
+        label = { Text(label) },
+        modifier = modifier.testTag(A2uiTestTags.CHIP),
+    )
+}
+
+@Composable
+internal fun A2uiFilterChip(
+    component: A2uiComponent,
+    surface: A2uiSurfaceState,
+    modifier: Modifier = Modifier,
+    surfaceSubmitting: Boolean,
+    renderScope: A2uiRenderScope,
+) {
+    val binding = component.raw["value"] ?: component.raw["checked"] ?: component.raw["selected"]
+    val effectivePath = component.inputPath(binding, renderScope)
+    val observedAtPath by surface.dataModel.observe(effectivePath)
+    val defaultSelected = component.resolveInputValue(surface, binding, renderScope).toBooleanStrictOrNull() ?: false
+    val selected = observedAtPath?.let(A2uiBindingResolver::displayText)?.toBooleanStrictOrNull() ?: defaultSelected
+    val label = component.resolveControlLabel(surface, renderScope)
+    val haptic = LocalHapticFeedback.current
+    if (label == null) {
+        A2uiSkeletonLine(modifier = modifier.testTag(A2uiTestTags.MISSING_TEXT))
+        return
+    }
+
+    fun update(next: Boolean) {
+        if (next != selected) {
+            if (next) A2uiHaptics.toggleOn(haptic) else A2uiHaptics.toggleOff(haptic)
+        }
+        surface.dataModel.applyPatch(path = effectivePath, value = JsonPrimitive(next))
+    }
+
+    FilterChip(
+        selected = selected,
+        onClick = { update(!selected) },
+        enabled = !surfaceSubmitting,
+        label = { Text(label) },
+        modifier = modifier.testTag(A2uiTestTags.FILTER_CHIP),
+    )
+}
+
+@Composable
+internal fun A2uiBadge(
+    component: A2uiComponent,
+    surface: A2uiSurfaceState,
+    modifier: Modifier = Modifier,
+    renderScope: A2uiRenderScope,
+) {
+    val text = resolveBindingText(
+        component.raw["count"] ?: component.raw["text"] ?: component.raw["label"] ?: component.raw["value"],
+        surface,
+        renderScope,
+    )
+    if (text == null) {
+        A2uiSkeletonLine(modifier = modifier.testTag(A2uiTestTags.MISSING_TEXT))
+        return
+    }
+
+    Badge(modifier = modifier.testTag(A2uiTestTags.BADGE)) {
+        Text(text)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun A2uiTabs(
+    component: A2uiComponent,
+    surface: A2uiSurfaceState,
+    modifier: Modifier = Modifier,
+    visited: Set<String>,
+    onAction: (A2uiAction) -> Unit,
+    surfaceSubmitting: Boolean,
+    onPendingActionDelta: (Int) -> Unit,
+    actionResolutionToken: Int,
+    renderScope: A2uiRenderScope,
+) {
+    val items = component.resolveTabs(surface, renderScope)
+    if (items.isEmpty()) {
+        A2uiSkeletonLine(modifier = modifier.testTag(A2uiTestTags.MISSING_COMPONENT))
+        return
+    }
+    val defaultIndex = component.defaultTabIndex(items)
+    val selectedIndexState = rememberA2uiLocalIntState("selectedTabIndex", defaultIndex)
+    val selectedIndex = selectedIndexState.value.coerceIn(0, items.lastIndex)
+    val haptic = LocalHapticFeedback.current
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(A2uiTestTags.TABS),
+        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
+        PrimaryTabRow(selectedTabIndex = selectedIndex) {
+            items.forEachIndexed { index, item ->
+                Tab(
+                    selected = selectedIndex == index,
+                    onClick = {
+                        if (selectedIndex != index) A2uiHaptics.segmentTick(haptic)
+                        selectedIndexState.value = index
+                    },
+                    text = { Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                )
+            }
+        }
+        Crossfade(targetState = selectedIndex, label = "a2ui-tab-content") { index ->
+            A2uiFirstChild(
+                items[index].childId,
+                surface,
+                visited,
+                onAction,
+                surfaceSubmitting,
+                onPendingActionDelta,
+                actionResolutionToken,
+                renderScope,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun A2uiAccordion(
+    component: A2uiComponent,
+    surface: A2uiSurfaceState,
+    modifier: Modifier = Modifier,
+    visited: Set<String>,
+    onAction: (A2uiAction) -> Unit,
+    surfaceSubmitting: Boolean,
+    onPendingActionDelta: (Int) -> Unit,
+    actionResolutionToken: Int,
+    renderScope: A2uiRenderScope,
+) {
+    val items = component.resolveAccordionItems(surface, renderScope)
+    if (items.isEmpty()) {
+        A2uiSkeletonLine(modifier = modifier.testTag(A2uiTestTags.MISSING_COMPONENT))
+        return
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .animateContentSize()
+            .testTag(A2uiTestTags.ACCORDION),
+        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
+        items.forEach { item ->
+            val expandedState = rememberA2uiLocalBooleanState("expanded_${item.key}", item.defaultOpen)
+            LettaCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { expandedState.value = !expandedState.value }
+                            .padding(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.md),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = item.title,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = if (expandedState.value) "-" else "+",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    AnimatedVisibility(visible = expandedState.value) {
+                        Column(modifier = Modifier.padding(start = LettaDimens.Space.lg, end = LettaDimens.Space.lg, bottom = LettaDimens.Space.lg)) {
+                            A2uiFirstChild(
+                                item.childId,
+                                surface,
+                                visited,
+                                onAction,
+                                surfaceSubmitting,
+                                onPendingActionDelta,
+                                actionResolutionToken,
+                                renderScope,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun A2uiDropdown(
+    component: A2uiComponent,
+    surface: A2uiSurfaceState,
+    modifier: Modifier = Modifier,
+    surfaceSubmitting: Boolean,
+    renderScope: A2uiRenderScope,
+) {
+    val binding = component.raw["value"] ?: component.raw["selected"]
+    val effectivePath = component.inputPath(binding, renderScope)
+    val observedAtPath by surface.dataModel.observe(effectivePath)
+    val defaultValue = component.resolveInputValue(surface, binding, renderScope)
+    val value = observedAtPath?.let(A2uiBindingResolver::displayText) ?: defaultValue
+    val label = component.resolveControlLabel(surface, renderScope)
+    val placeholder = resolveBindingText(component.raw["placeholder"], surface, renderScope)
+    val validation = component.raw.stringValue("validationRegexp")
+    val options = component.resolveRadioOptions(surface, renderScope)
+    val selectedLabel = options.firstOrNull { it.key == value }?.label.orEmpty()
+    val isError = value.failsValidation(rememberValidationRegex(validation))
+    var expanded by remember(component.id) { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+
+    fun update(next: String) {
+        if (next != value) A2uiHaptics.segmentTick(haptic)
+        surface.dataModel.applyPatch(path = effectivePath, value = JsonPrimitive(next))
+        expanded = false
+    }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = {
+            if (!surfaceSubmitting) {
+                if (it && !expanded) A2uiHaptics.contextClick(haptic)
+                expanded = it
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        OutlinedTextField(
+            value = selectedLabel,
+            onValueChange = {},
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                .testTag(A2uiTestTags.DROPDOWN),
+            label = label?.let { { Text(it) } },
+            placeholder = placeholder?.let { { Text(it) } },
+            readOnly = true,
+            enabled = !surfaceSubmitting,
+            singleLine = true,
+            isError = isError,
+            supportingText = when {
+                surfaceSubmitting -> ({ Text("submitting...") })
+                isError -> ({ Text("Invalid value") })
+                else -> null
+            },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+        )
+
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            if (options.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("No options", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    onClick = {},
+                    enabled = false,
+                )
+            } else {
+                options.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option.label) },
+                        onClick = { update(option.key) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun A2uiSlider(
+    component: A2uiComponent,
+    surface: A2uiSurfaceState,
+    modifier: Modifier = Modifier,
+    surfaceSubmitting: Boolean,
+    renderScope: A2uiRenderScope,
+) {
+    val binding = component.raw["value"]
+    val effectivePath = component.inputPath(binding, renderScope)
+    val range = component.numericRange()
+    val value = component.observeNumericInput(surface, renderScope, effectivePath, range.min)
+    val label = component.resolveControlLabel(surface, renderScope)
+    val haptic = LocalHapticFeedback.current
+    var dragStartValue by remember(component.id) { mutableStateOf<Double?>(null) }
+    var lastTickValue by remember(component.id) { mutableStateOf(range.coerce(value)) }
+
+    fun update(next: Double) {
+        val stepped = range.coerce(next)
+        if (stepped != lastTickValue) {
+            A2uiHaptics.segmentTick(haptic)
+            lastTickValue = stepped
+        }
+        surface.dataModel.applyPatch(path = effectivePath, value = stepped.numericJsonPrimitive(range.integralStep))
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            label?.let {
+                Text(
+                    text = it,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = value.numericDisplay(range.integralStep),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        LettaSlider(
+            value = range.coerce(value).toFloat(),
+            onValueChange = {
+                if (dragStartValue == null) {
+                    val current = range.coerce(value)
+                    dragStartValue = current
+                    lastTickValue = current
+                }
+                update(it.toDouble())
+            },
+            onValueChangeFinished = {
+                val startedAt = dragStartValue
+                if (startedAt != null && lastTickValue != startedAt) {
+                    A2uiHaptics.confirm(haptic)
+                }
+                dragStartValue = null
+            },
+            modifier = Modifier.testTag(A2uiTestTags.SLIDER),
+            enabled = !surfaceSubmitting,
+            valueRange = range.min.toFloat()..range.max.toFloat(),
+            steps = range.sliderSteps,
+        )
+    }
+}
+
+@Composable
+private fun A2uiComponent.observeNumericInput(
+    surface: A2uiSurfaceState,
+    renderScope: A2uiRenderScope,
+    path: String,
+    minimum: Double,
+): Double {
+    val observed by surface.dataModel.observe(path)
+    val defaultValue = resolveNumericInputValue(surface, raw["value"], renderScope, minimum)
+    return observed?.let(A2uiBindingResolver::displayText)?.toDoubleOrNull() ?: defaultValue
+}
+
+@Composable
+internal fun A2uiStepper(
+    component: A2uiComponent,
+    surface: A2uiSurfaceState,
+    modifier: Modifier = Modifier,
+    surfaceSubmitting: Boolean,
+    renderScope: A2uiRenderScope,
+) {
+    val binding = component.raw["value"]
+    val effectivePath = component.inputPath(binding, renderScope)
+    val range = component.numericRange()
+    val value = component.observeNumericInput(surface, renderScope, effectivePath, range.min)
+    val label = component.resolveControlLabel(surface, renderScope)
+
+    fun update(next: Double) {
+        val stepped = range.coerce(next)
+        surface.dataModel.applyPatch(path = effectivePath, value = stepped.numericJsonPrimitive(range.integralStep))
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(A2uiTestTags.STEPPER),
+        horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        label?.let {
+            Text(
+                text = it,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (surfaceSubmitting) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+        }
+        OutlinedButton(
+            onClick = { update(value - range.step) },
+            enabled = !surfaceSubmitting && value > range.min,
+            modifier = Modifier.testTag(A2uiTestTags.STEPPER_DECREMENT),
+        ) {
+            Text("-")
+        }
+        Text(
+            text = value.numericDisplay(range.integralStep),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        OutlinedButton(
+            onClick = { update(value + range.step) },
+            enabled = !surfaceSubmitting && value < range.max,
+            modifier = Modifier.testTag(A2uiTestTags.STEPPER_INCREMENT),
+        ) {
+            Text("+")
+        }
+    }
+}
+
+
+@Composable
+internal fun A2uiLinearProgress(
+    component: A2uiComponent,
+    surface: A2uiSurfaceState,
+    modifier: Modifier = Modifier,
+    renderScope: A2uiRenderScope,
+) {
+    val binding = component.raw["progress"]
+    val path = binding.bindingPath()?.let(renderScope::resolvePath)
+    val progressValue by surface.dataModel.observe(path.orEmpty())
+    val progress = progressValue.progressFractionOrNull()
+    val label = component.resolveProgressLabel(surface, renderScope)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
+    ) {
+        label?.let {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = it,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                progress?.let { value ->
+                    Text(
+                        text = value.progressPercentLabel(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        if (path != null && progress != null) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        contentDescription = "Linear progress ${progress.progressPercentLabel()}"
+                        stateDescription = progress.progressPercentLabel()
+                    }
+                    .testTag(A2uiTestTags.LINEAR_PROGRESS),
+            )
+        } else {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        contentDescription = "Linear progress indeterminate"
+                        stateDescription = "Indeterminate"
+                    }
+                    .testTag(A2uiTestTags.LINEAR_PROGRESS),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun A2uiCircularProgress(
+    component: A2uiComponent,
+    surface: A2uiSurfaceState,
+    modifier: Modifier = Modifier,
+    renderScope: A2uiRenderScope,
+) {
+    val binding = component.raw["progress"]
+    val path = binding.bindingPath()?.let(renderScope::resolvePath)
+    val progressValue by surface.dataModel.observe(path.orEmpty())
+    val progress = progressValue.progressFractionOrNull()
+    val label = component.resolveProgressLabel(surface, renderScope)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
+        label?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (path != null && progress != null) {
+            Box(
+                modifier = Modifier.size(LettaDimens.Orb.railSlotWidth),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .semantics {
+                            contentDescription = "Circular progress ${progress.progressPercentLabel()}"
+                            stateDescription = progress.progressPercentLabel()
+                        }
+                        .testTag(A2uiTestTags.CIRCULAR_PROGRESS),
+                )
+                Text(
+                    text = progress.progressPercentLabel(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            CircularProgressIndicator(
+                modifier = Modifier
+                    .semantics {
+                        contentDescription = "Circular progress indeterminate"
+                        stateDescription = "Indeterminate"
+                    }
+                    .testTag(A2uiTestTags.CIRCULAR_PROGRESS),
+            )
+        }
+    }
+}

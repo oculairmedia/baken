@@ -12,7 +12,7 @@
 | Pending locals and timeline | Shared gateway/canonical contracts; platform storage bindings persist scoped pending/confirmed data. | Bounded history/reconcile and canonical paging; stream overlay is separate from settled rows. |
 | Project work | None: the screenless shared `CachedProjectWorkRepository` + Android binding were deleted (letta-mobile-ckmub.6.4) because no backend serves the route and no screen read it. | `SessionRoute.PROJECT_WORK` stays unbound. |
 
-Source authority: [CachedAgentRepository](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/repository/CachedAgentRepository.kt), [CachedAllConversationsRepository](../../android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/repository/CachedAllConversationsRepository.kt), [ConversationRepository](../../android-compose/core/android-data/src/main/java/com/letta/mobile/data/repository/ConversationRepository.kt), [AllConversationsRepository](../../android-compose/core/android-data/src/main/java/com/letta/mobile/data/repository/AllConversationsRepository.kt) and [ConversationDao](../../android-compose/core/android-data/src/main/java/com/letta/mobile/data/local/ConversationDao.kt).
+Source authority: [CachedAgentRepository](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/repository/CachedAgentRepository.kt), [CachedAllConversationsRepository](../../android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/repository/CachedAllConversationsRepository.kt), [ConversationRepository](../../android-compose/core/android-data/src/main/java/ca/oculair/baken/data/repository/ConversationRepository.kt), [AllConversationsRepository](../../android-compose/core/android-data/src/main/java/ca/oculair/baken/data/repository/AllConversationsRepository.kt) and [ConversationDao](../../android-compose/core/android-data/src/main/java/ca/oculair/baken/data/local/ConversationDao.kt).
 
 Room is an Android cache binding, not the portable persistence authority for all clients. Session cache gating/clearing must complete before reading a new session's rows; durable timeline/local-runtime state has its own scoped stores. A cache being stored in Room alone does not guarantee that it survives a backend/session change.
 
@@ -30,7 +30,7 @@ These are policy requirements, not assertions that every legacy repository alrea
 
 ## Verification
 
-Inspect the exact repository and its transport source before adding an endpoint or changing a count. Tests for shared cached repositories live under [sharedLogic tests](../../android-compose/sharedLogic/src/commonTest/kotlin/com/letta/mobile/data/repository/); Android Room/session integration lives under [Android data tests](../../android-compose/core/android-data/src/test/java/com/letta/mobile/data/). For stream/history changes also use the [boundary matrix](chat-boundary-regression-harness.md).
+Inspect the exact repository and its transport source before adding an endpoint or changing a count. Tests for shared cached repositories live under [sharedLogic tests](../../android-compose/sharedLogic/src/commonTest/kotlin/ca/oculair/baken/data/repository/); Android Room/session integration lives under [Android data tests](../../android-compose/core/android-data/src/test/java/ca/oculair/baken/data/). For stream/history changes also use the [boundary matrix](chat-boundary-regression-harness.md).
 
 A useful scoped audit from the repository root is:
 

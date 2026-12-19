@@ -318,7 +318,7 @@ refused, save failed, already paired, declined).
 3. Minimize noisy fixtures with `replay --bisect-frame --bisect-out`.
 4. Add the JSONL under `android-compose/core/src/test/resources/replay`.
 5. Add a focused replay test under
-   `android-compose/core/src/test/java/com/letta/mobile/data/timeline/headless`.
+   `android-compose/core/src/test/java/ca/oculair/baken/data/timeline/headless`.
 
 The current regression seed is
 `ka770-duplicate-assistant.jsonl`, which intentionally fails

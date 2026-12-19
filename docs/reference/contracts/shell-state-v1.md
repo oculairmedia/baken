@@ -4,10 +4,10 @@ Status: **frozen for v1.** Bead: letta-mobile-fvb1x.
 
 Fixtures: one per method, `android-compose/sharedLogic/src/commonTest/resources/contracts/<method>/shell-state-v1.json`,
 each paired with a short spec in `docs/reference/contracts/<method>/shell-state-v1.md`.
-Wire names, limits and error codes: `android-compose/sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/shellstate/wire/`.
+Wire names, limits and error codes: `android-compose/sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/shellstate/wire/`.
 Document types: `ShellStateSnapshot`, `ShellStateEntry`, `ShellStateActor` in `.../data/shellstate/ShellStateDocument.kt`.
 Client (`SharedShellState`, `channelShellStateLink`): `.../data/shellstate/shared/`.
-Host routes, store and push: `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/shellstate/`.
+Host routes, store and push: `android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/shellstate/`.
 Contract tests: `ShellStateFixtureTest` (commonTest) decodes every case through the client types;
 `ShellStateRoutesTest` (jvmTest) replays every case through the real routes; `WireContractsTest`
 (jvmTest) runs every case through the full host router.

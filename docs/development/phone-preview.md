@@ -27,7 +27,7 @@ as `:desktop:run` does.
 
 The real desktop app (its agents, conversations and boards over the existing transports) in a
 phone-sized window. `runPhone` sets `LETTA_DESKTOP_PHONE=1`; the same flag (or
-`-Dletta.desktop.phone=true`) works on any other launch of `com.letta.mobile.desktop.MainKt`.
+`-Dletta.desktop.phone=true`) works on any other launch of `ca.oculair.baken.desktop.MainKt`.
 With the flag off, `Main.kt` takes the normal path and nothing below applies.
 
 - **Window.** A Pixel 9 Pro screen (412 x 915 dp) inside a thin device frame, resizable. One phone

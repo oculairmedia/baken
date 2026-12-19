@@ -1,4 +1,4 @@
-package com.letta.mobile.fixture
+package ca.oculair.baken.fixture
 
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized

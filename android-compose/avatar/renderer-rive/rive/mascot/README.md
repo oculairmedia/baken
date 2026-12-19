@@ -90,7 +90,7 @@ python sheet.py /c/rive-spike/v2/sheet.png 6 /c/rive-spike/v2 e-1 e-3 e-5 e-8 e-
 # LOOK at the sheet (Read the png). Then ship:
 cp build/mascot.riv ../../src/androidMain/res/raw/mascot.riv          # Android (R.raw.mascot)
 cp build/mascot.riv ../../src/jvmMain/resources/mascot/mascot.riv      # desktop (classpath /mascot/mascot.riv)
-python ../../native/rivdump/check_contract.py . ../../src/commonMain/kotlin/com/letta/mobile/avatar/rive/RiveAvatarContract.kt
+python ../../native/rivdump/check_contract.py . ../../src/commonMain/kotlin/ca/oculair/baken/avatar/rive/RiveAvatarContract.kt
 $R push                            # new revision in the Rive workspace (see the rule below)
 ```
 
@@ -101,7 +101,7 @@ same CLI give the same bytes, so both copies are always `rive . --once` output):
 python gen_scene.py && $R . --verify && $R . --once
 cp build/mascot.riv ../../src/androidMain/res/raw/mascot.riv
 cp build/mascot.riv ../../src/jvmMain/resources/mascot/mascot.riv
-python ../../native/rivdump/check_contract.py . ../../src/commonMain/kotlin/com/letta/mobile/avatar/rive/RiveAvatarContract.kt
+python ../../native/rivdump/check_contract.py . ../../src/commonMain/kotlin/ca/oculair/baken/avatar/rive/RiveAvatarContract.kt
 python -m unittest test_rig test_contract test_tools test_probe   # test_probe needs the CLI
 python -m rig.seams                                                  # 0 unexplained, or stop
 ```

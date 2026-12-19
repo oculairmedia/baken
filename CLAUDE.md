@@ -8,7 +8,7 @@ Baken is a Kotlin Multiplatform project that ships **three clients** from one `s
 - **Compose Desktop** — same `sharedLogic`, Skiko rendering, packaged CLI.
 - **Browser WASM** — shared domain and Compose UI, with browser host bindings.
 
-The primary production transport is **Iroh QUIC** (`iroh://<nodeId>@…`). The WebSocket App Server is reached over a single bidirectional `/ws` connection. There is ONE letta-code pin, `@letta-ai/letta-code@0.34.98`, in `android-compose/letta-code-runtime/letta-code-runtime.properties` (= wire contract = desktop bundled runtime = Android embedded runtime = `appserver-contract-baseline` CI job); the embedded runtime ships in the `full` release APK (nodejs-mobile Node 18, arm64-v8a only, a loopback App Server the app dials over ws:// through the same channel as an Iroh host, letta-mobile-by4vm.110.6; the `lite` APK has no runtime, see `docs/RELEASE.md`); the deployed host version must be checked live rather than inferred from this pin; restart-replay evidence was re-captured at 0.34.14 on 2026-10-17. All pins are tabulated in `sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/transport/appserver/README.md`.
+The primary production transport is **Iroh QUIC** (`iroh://<nodeId>@…`). The WebSocket App Server is reached over a single bidirectional `/ws` connection. There is ONE letta-code pin, `@letta-ai/letta-code@0.34.98`, in `android-compose/letta-code-runtime/letta-code-runtime.properties` (= wire contract = desktop bundled runtime = Android embedded runtime = `appserver-contract-baseline` CI job); the embedded runtime ships in the `full` release APK (nodejs-mobile Node 18, arm64-v8a only, a loopback App Server the app dials over ws:// through the same channel as an Iroh host, letta-mobile-by4vm.110.6; the `lite` APK has no runtime, see `docs/RELEASE.md`); the deployed host version must be checked live rather than inferred from this pin; restart-replay evidence was re-captured at 0.34.14 on 2026-10-17. All pins are tabulated in `sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/transport/appserver/README.md`.
 
 **Location:** use the current checkout root; `/opt/stacks/letta-mobile` is the historical Linux host path.
 **Build root:** `android-compose/` (the Gradle workspace)
@@ -36,8 +36,8 @@ export JAVA_HOME="/usr/lib/jvm/jdk-26"      # launcher; configured daemon uses J
 
 **Build logic** (all under `android-compose/`):
 - `gradle/libs.versions.toml` is the only place a dependency or plugin version lives — one version per library for every module (no per-module `-chat`-style forks; when versions disagree, use what `:app` resolves). The root `build.gradle.kts` applies plugins by `alias(libs.plugins.…)`.
-- `build-logic/` holds the convention plugins: `com.letta.mobile.android.library` (compileSdk/minSdk from the catalog, Java + Kotlin JVM 17 — modules applying it must not redeclare them), `com.letta.mobile.architecture-graph`, and `com.letta.mobile.embedded-runtime`.
-- The embedded letta-code runtime pipeline (npm install, nodejs-mobile libnode, NDK helpers, letta.js patches) is `com.letta.mobile.embedded-runtime`; its pins are `letta-code-runtime/letta-code-runtime.properties` (the one letta-code pin, also read by the desktop build), its letta.js patches `letta-code-runtime/patches/*.mjs` (one per patch, rationale in each header), and its shipped preloads `letta-code-runtime/runtime/` (`node18-compat.cjs` first). It only runs with `-PembedLettaCodeNative`/`-PembedLettaCodeAssets` (or the same keys in `local.properties`), which is also the `full`/`lite` release variant switch. Bump `assetRevision` when a patch or polyfill changes.
+- `build-logic/` holds the convention plugins: `ca.oculair.baken.android.library` (compileSdk/minSdk from the catalog, Java + Kotlin JVM 17 — modules applying it must not redeclare them), `ca.oculair.baken.architecture-graph`, and `ca.oculair.baken.embedded-runtime`.
+- The embedded letta-code runtime pipeline (npm install, nodejs-mobile libnode, NDK helpers, letta.js patches) is `ca.oculair.baken.embedded-runtime`; its pins are `letta-code-runtime/letta-code-runtime.properties` (the one letta-code pin, also read by the desktop build), its letta.js patches `letta-code-runtime/patches/*.mjs` (one per patch, rationale in each header), and its shipped preloads `letta-code-runtime/runtime/` (`node18-compat.cjs` first). It only runs with `-PembedLettaCodeNative`/`-PembedLettaCodeAssets` (or the same keys in `local.properties`), which is also the `full`/`lite` release variant switch. Bump `assetRevision` when a patch or polyfill changes.
 
 To iterate on the phone UI from a desktop (`:desktop:runPhone`, `:desktop:runPhonePlayground`, hot reload), see `docs/development/phone-preview.md`.
 
@@ -70,10 +70,10 @@ Read the package ownership boundaries and extension points before changing share
 
 **Important directories:**
 - `docs/reference/letta-docs.md` — **how to look up Letta's own docs** (index at `docs.letta.com/llms.txt`, canonical markdown at any page + `/index.md`, plus a page map). Read Letta docs instead of guessing at agent/memory/App-Server semantics; they are fetched on demand, not vendored.
-- `sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/a2ui/README.md` — shared Android/Desktop A2UI renderer and catalog authoring guide (read before touching A2UI payloads, catalog IDs, or renderer dispatch)
-- `app/src/main/java/com/letta/mobile/ui/screens/` — Android host containers; product pages live under `sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/`
-- `sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/transport/` — Iroh + App Server transports (platform-neutral)
-- `sharedLogic/src/commonMain/kotlin/com/letta/mobile/data/runtime/AppServerTurnEngine.kt` — App Server turn engine; `RuntimeEventFanout` is in `data/controller/fanout/`
+- `sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/a2ui/README.md` — shared Android/Desktop A2UI renderer and catalog authoring guide (read before touching A2UI payloads, catalog IDs, or renderer dispatch)
+- `app/src/main/java/ca/oculair/baken/ui/screens/` — Android host containers; product pages live under `sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/`
+- `sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/transport/` — Iroh + App Server transports (platform-neutral)
+- `sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/runtime/AppServerTurnEngine.kt` — App Server turn engine; `RuntimeEventFanout` is in `data/controller/fanout/`
 - `appserver-cli/` — JVM probe toolchain for App Server contract verification
 
 **The cardinal rule:** feature logic goes in `sharedLogic/commonMain`. Platform modules (`app/`, `desktop/`) only bind. Duplicating repository logic across `app/` and `desktop/` is the documented anti-pattern — the `shared-multiplatform` required CI gate backstops this.

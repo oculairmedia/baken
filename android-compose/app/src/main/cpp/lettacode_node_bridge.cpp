@@ -364,7 +364,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
     if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
         return JNI_ERR;
     }
-    jclass localClass = env->FindClass("com/letta/mobile/runtime/local/NativeLettaCodeNodeBridge");
+    jclass localClass = env->FindClass("ca/oculair/baken/runtime/local/NativeLettaCodeNodeBridge");
     if (localClass == nullptr) {
         return JNI_ERR;
     }
@@ -379,7 +379,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_letta_mobile_runtime_local_NativeLettaCodeNodeBridge_nativeStart(
+Java_ca_oculair_baken_runtime_local_NativeLettaCodeNodeBridge_nativeStart(
     JNIEnv* env,
     jobject,
     jobjectArray arguments,

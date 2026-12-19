@@ -1,7 +1,7 @@
 {
   "method": "push.config.get",
   "version": 1,
-  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/push/PushRoutes.kt",
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/push/PushRoutes.kt",
   "capability": "push_notifications_v1",
   "required_capability": "chat.read",
   "streamed": false,

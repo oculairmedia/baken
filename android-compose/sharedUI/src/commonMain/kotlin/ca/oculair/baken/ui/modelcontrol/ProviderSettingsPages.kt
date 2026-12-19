@@ -1,0 +1,339 @@
+package ca.oculair.baken.ui.modelcontrol
+
+import ca.oculair.baken.ui.components.foundation.LettaCard
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import ca.oculair.baken.data.repository.modelcontrol.ConnectableProvider
+import ca.oculair.baken.data.repository.modelcontrol.ProviderConnectForm
+import ca.oculair.baken.data.repository.modelcontrol.ProviderConnectMethod
+import ca.oculair.baken.data.repository.modelcontrol.ProviderSettingsLists
+import ca.oculair.baken.data.repository.modelcontrol.connectMethodOn
+import ca.oculair.baken.data.repository.modelcontrol.connectedBaseUrl
+import ca.oculair.baken.ui.components.foundation.LettaStatusLabel
+import ca.oculair.baken.ui.icons.LettaIcons
+import ca.oculair.baken.ui.providers.icons.ProviderIcon
+import ca.oculair.baken.ui.providers.icons.ProviderIdentity
+import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.components.foundation.LettaNavChevron
+
+private val pagePadding = PaddingValues(horizontal = LettaDimens.Space.lg, vertical = LettaDimens.Space.md)
+
+/**
+ * "Connect an account", "Connected" and "Other providers". The speech server is one of the providers:
+ * Connected once one is in force, under Other providers until then.
+ */
+@Composable
+internal fun AccountsPage(lists: ProviderSettingsLists, context: ProviderPageContext, modifier: Modifier) {
+    val voice = rememberVoiceProviderEntry()
+    LazyColumn(modifier = modifier, contentPadding = pagePadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
+        accountsSection(lists.accounts, context)
+        connectedSection(lists.connected, context, voice?.takeIf { it.connected })
+        otherSection(lists.other, context, voice?.takeUnless { it.connected })
+    }
+}
+
+private fun LazyListScope.accountsSection(accounts: List<ConnectableProvider>, context: ProviderPageContext) {
+    item("connect-title") {
+        SectionTitle(ModelControlStrings.CONNECT_ACCOUNT, subtitle = ModelControlStrings.CONNECT_ACCOUNT_SUBTITLE)
+    }
+    if (accounts.isEmpty()) item("accounts-empty") { Hint(ModelControlStrings.NO_ACCOUNTS_LEFT) }
+    items(accounts, key = { "account-${it.id}" }) { provider ->
+        ProviderCard(
+            provider = provider,
+            description = context.methodLabel(provider),
+            busy = context.state.busy,
+            onClick = { context.actions.onOpenSignIn(provider) },
+        )
+    }
+    // API keys are reached from the section nav only; no inline link repeats that entry.
+    item("sign-in-note") { Hint(ModelControlStrings.SIGN_IN_NOTE) }
+}
+
+private fun LazyListScope.connectedSection(
+    connected: List<ConnectableProvider>,
+    context: ProviderPageContext,
+    voice: VoiceProviderEntry?,
+) {
+    item("connected-title") { SectionTitle(ModelControlStrings.CONNECTED) }
+    if (connected.isEmpty() && voice == null) item("connected-empty") { Hint(ModelControlStrings.NOTHING_CONNECTED) }
+    items(connected, key = { "connected-${it.id}" }) { provider ->
+        ProviderCard(
+            provider = provider,
+            description = context.connectedDescription(provider),
+            busy = context.state.busy,
+            connected = true,
+            onRemove = { context.actions.management.onDisconnect(provider) },
+            onClick = { openConnected(provider, context) },
+        )
+    }
+    voice?.let { entry ->
+        item("connected-$VOICE_PROVIDER_ID") {
+            VoiceCard(entry, context.state.busy) { context.onPageChange(ProviderSettingsPage.VOICE) }
+        }
+    }
+}
+
+/** A connected card leads to where its connection is managed. */
+private fun openConnected(provider: ConnectableProvider, context: ProviderPageContext) {
+    when (context.methodOf(provider)) {
+        ProviderConnectMethod.SIGN_IN, ProviderConnectMethod.TERMINAL_SIGN_IN -> context.actions.onOpenSignIn(provider)
+        ProviderConnectMethod.API_KEY -> context.onPageChange(ProviderSettingsPage.API_KEYS)
+        ProviderConnectMethod.ENDPOINT -> context.onPageChange(ProviderSettingsPage.ENDPOINTS)
+        ProviderConnectMethod.NONE -> Unit
+    }
+}
+
+private fun LazyListScope.otherSection(other: List<ConnectableProvider>, context: ProviderPageContext, voice: VoiceProviderEntry?) {
+    if (other.isEmpty() && voice == null) return
+    item("other-title") { SectionTitle(ModelControlStrings.OTHER_PROVIDERS) }
+    items(other, key = { "other-${it.id}" }) { provider ->
+        ProviderCard(
+            provider = provider,
+            description = provider.description.ifBlank { context.methodLabel(provider) },
+            busy = context.state.busy,
+            onClick = { context.actions.management.onConnect(provider) },
+        )
+    }
+    voice?.let { entry ->
+        item("other-$VOICE_PROVIDER_ID") {
+            VoiceCard(entry, context.state.busy) { context.onPageChange(ProviderSettingsPage.VOICE) }
+        }
+    }
+}
+
+/** The speech server's card: its settings open in the Voice pane. */
+@Composable
+private fun VoiceCard(entry: VoiceProviderEntry, busy: Boolean, onClick: () -> Unit) {
+    val spec = CardSpec(entry.identity.label, VOICE_PROVIDER_ID, entry.description, entry.connected)
+    ProviderCard(spec, enabled = !busy, onClick = onClick) { ProviderIcon(entry.identity, connected = entry.connected) }
+}
+
+/** The API keys and Custom Endpoints pages share one layout. */
+internal enum class CredentialsKind(val subtitle: String, val addLabel: String, val replaceLabel: String) {
+    API_KEYS(ModelControlStrings.API_KEYS_SUBTITLE, ModelControlStrings.ADD_KEY, ModelControlStrings.REPLACE_KEY),
+    ENDPOINTS(ModelControlStrings.ENDPOINTS_SUBTITLE, ModelControlStrings.ADD_ENDPOINT, ModelControlStrings.EDIT),
+    ;
+
+    /** The card's second line: whether it is connected and, for an endpoint, where to. */
+    fun detail(provider: ConnectableProvider): String = when {
+        !provider.isConnected -> ModelControlStrings.NOT_CONNECTED
+        this == ENDPOINTS -> provider.connectedBaseUrl ?: ModelControlStrings.CONNECTED
+        else -> ModelControlStrings.KEY_SAVED
+    }
+}
+
+@Composable
+internal fun CredentialsPage(
+    kind: CredentialsKind,
+    providers: List<ConnectableProvider>,
+    context: ProviderPageContext,
+    modifier: Modifier,
+) {
+    LazyColumn(modifier = modifier, contentPadding = pagePadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
+        item("subtitle") { Hint(kind.subtitle) }
+        items(providers, key = { "cred-${it.id}" }) { provider -> CredentialCard(kind, provider, context) }
+        if (kind == CredentialsKind.ENDPOINTS) item("named-note") { Hint(ModelControlStrings.NAMED_ENDPOINTS_UNSUPPORTED) }
+    }
+}
+
+@Composable
+private fun CredentialCard(kind: CredentialsKind, provider: ConnectableProvider, context: ProviderPageContext) {
+    val form = context.state.form?.takeIf { it.provider.id == provider.id }
+    val busy = context.state.busy
+    CardSurface(provider.id) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
+            CardMark(provider)
+            Column(modifier = Modifier.weight(1f)) {
+                CardTitle(provider.displayName)
+                if (provider.isConnected) ConnectedBadge()
+                CardDescription(kind.detail(provider))
+            }
+            if (form == null) CredentialAction(kind, provider, context)
+            if (provider.isConnected) RemoveButton(provider, enabled = !busy) { context.actions.management.onDisconnect(provider) }
+        }
+        if (form != null) InlineForm(kind, form, context)
+    }
+}
+
+/** "Add key" / "Replace key", "Add endpoint" / "Edit": an edit keeps the endpoint's base URL. */
+@Composable
+private fun CredentialAction(kind: CredentialsKind, provider: ConnectableProvider, context: ProviderPageContext) {
+    val connected = provider.isConnected
+    val editsEndpoint = connected && kind == CredentialsKind.ENDPOINTS
+    OutlinedButton(
+        onClick = { if (editsEndpoint) context.actions.onEdit(provider) else context.actions.management.onConnect(provider) },
+        enabled = !context.state.busy,
+        modifier = Modifier.testTag("${if (connected) ProviderSettingsTags.EDIT_PREFIX else ProviderSettingsTags.ADD_PREFIX}${provider.id}"),
+    ) { Text(if (connected) kind.replaceLabel else kind.addLabel) }
+}
+
+@Composable
+private fun InlineForm(kind: CredentialsKind, form: ProviderConnectForm, context: ProviderPageContext) {
+    val formActions = context.actions.management.form
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = LettaDimens.Space.md).testTag(ProviderSettingsTags.INLINE_FORM),
+        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
+        ProviderFormFields(form, formActions.onChange)
+        if (kind == CredentialsKind.ENDPOINTS && form.provider.isConnected) Hint(ModelControlStrings.ENDPOINT_KEY_HINT)
+        context.state.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        Row(horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
+            Button(
+                onClick = formActions.onSubmit,
+                enabled = form.canSubmit && !context.state.busy,
+                modifier = Modifier.testTag(ProviderPaneTags.SUBMIT),
+            ) { Text(if (kind == CredentialsKind.API_KEYS) ModelControlStrings.SAVE_AND_VERIFY else ModelControlStrings.SAVE) }
+            TextButton(onClick = formActions.onDismiss) { Text(ModelControlStrings.CANCEL) }
+        }
+    }
+}
+
+@Composable
+private fun ProviderCard(
+    provider: ConnectableProvider,
+    description: String,
+    busy: Boolean,
+    onClick: () -> Unit,
+    connected: Boolean = false,
+    onRemove: (() -> Unit)? = null,
+) {
+    val remove: (@Composable () -> Unit)? = onRemove?.let { { RemoveButton(provider, enabled = !busy, onClick = it) } }
+    val spec = CardSpec(provider.displayName, provider.id, description, connected, remove)
+    ProviderCard(spec, enabled = !busy, onClick = onClick) { CardMark(provider) }
+}
+
+/** What a list card says: its name, test tag suffix, line, whether it is connected, and its remove button. */
+private class CardSpec(
+    val title: String,
+    val tag: String,
+    val description: String,
+    val connected: Boolean,
+    val remove: (@Composable () -> Unit)? = null,
+)
+
+/** A list card: [mark], name, "✓ Connected", its line, then remove and the chevron. */
+@Composable
+private fun ProviderCard(spec: CardSpec, enabled: Boolean, onClick: () -> Unit, mark: @Composable () -> Unit) {
+    CardSurface(spec.tag, onClick = onClick, enabled = enabled) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
+            mark()
+            Column(modifier = Modifier.weight(1f)) {
+                CardTitle(spec.title)
+                if (spec.connected) ConnectedBadge()
+                CardDescription(spec.description)
+            }
+            spec.remove?.invoke()
+            // A navigation affordance (opens steps, a form or a page), not a disclosure.
+            LettaNavChevron()
+        }
+    }
+}
+
+@Composable
+private fun CardSurface(
+    tag: String,
+    onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val modifier = Modifier.fillMaxWidth().testTag("${ProviderSettingsTags.CARD_PREFIX}$tag")
+    val inner: @Composable () -> Unit = { Column(modifier = Modifier.padding(LettaDimens.Space.md)) { content() } }
+    if (onClick != null) {
+        LettaCard(onClick = onClick, modifier = modifier, enabled = enabled, content = inner)
+    } else {
+        LettaCard(modifier = modifier, content = inner)
+    }
+}
+
+/** The provider's logo tile, or its initial where the app has no logo for it. */
+@Composable
+private fun CardMark(provider: ConnectableProvider) {
+    ProviderIcon(provider = ProviderIdentity(provider.id, provider.displayName, provider.brandIds()), connected = provider.isConnected)
+}
+
+@Composable
+private fun CardTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun CardDescription(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** "✓ Connected" */
+@Composable
+private fun ConnectedBadge() {
+    LettaStatusLabel(ModelControlStrings.CONNECTED_BADGE, MaterialTheme.colorScheme.primary, icon = LettaIcons.Check)
+}
+
+@Composable
+private fun RemoveButton(provider: ConnectableProvider, enabled: Boolean, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.testTag("${ProviderSettingsTags.REMOVE_PREFIX}${provider.id}"),
+    ) {
+        Icon(LettaIcons.Delete, contentDescription = ModelControlStrings.removeLabel(provider.displayName))
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, subtitle: String? = null) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = LettaDimens.Space.md, bottom = LettaDimens.Space.xs),
+        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        subtitle?.let { Hint(it) }
+    }
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+private fun ProviderPageContext.methodLabel(provider: ConnectableProvider): String = when (methodOf(provider)) {
+    ProviderConnectMethod.SIGN_IN -> ModelControlStrings.METHOD_SIGN_IN
+    ProviderConnectMethod.TERMINAL_SIGN_IN -> ModelControlStrings.METHOD_TERMINAL
+    ProviderConnectMethod.ENDPOINT -> ModelControlStrings.PAGE_ENDPOINTS
+    ProviderConnectMethod.API_KEY, ProviderConnectMethod.NONE -> ModelControlStrings.METHOD_API_KEY
+}
+
+private fun ProviderPageContext.connectedDescription(provider: ConnectableProvider): String = when (methodOf(provider)) {
+    ProviderConnectMethod.SIGN_IN -> ModelControlStrings.METHOD_SIGN_IN_CONNECTED
+    ProviderConnectMethod.TERMINAL_SIGN_IN -> ModelControlStrings.METHOD_TERMINAL_CONNECTED
+    ProviderConnectMethod.ENDPOINT -> provider.connectedBaseUrl ?: ModelControlStrings.PAGE_ENDPOINTS
+    ProviderConnectMethod.API_KEY, ProviderConnectMethod.NONE -> ModelControlStrings.METHOD_API_KEY
+}
+
+/** How [provider] connects on this client: a sign-in row takes the terminal steps where the app can't run sign-ins. */
+private fun ProviderPageContext.methodOf(provider: ConnectableProvider): ProviderConnectMethod = provider.connectMethodOn(state.inAppSignIn)

@@ -1,8 +1,8 @@
 // On-device voice-call test harness. The app consumes this module only through debugImplementation,
 // so none of its code, receiver, or scripted audio is present in a release app.
 plugins {
-    id("com.letta.mobile.android.library")
-    id("com.letta.mobile.robolectric-deps")
+    id("ca.oculair.baken.android.library")
+    id("ca.oculair.baken.robolectric-deps")
     id("io.gitlab.arturbosch.detekt")
 }
 
@@ -13,7 +13,7 @@ detekt {
 }
 
 android {
-    namespace = "com.letta.mobile.voicetestharness"
+    namespace = "ca.oculair.baken.voicetestharness"
 
     testOptions {
         unitTests {

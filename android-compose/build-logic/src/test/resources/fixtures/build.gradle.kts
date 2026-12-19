@@ -1,5 +1,5 @@
 plugins {
-    id("com.letta.mobile.architecture-graph")
+    id("ca.oculair.baken.architecture-graph")
     java
 }
 

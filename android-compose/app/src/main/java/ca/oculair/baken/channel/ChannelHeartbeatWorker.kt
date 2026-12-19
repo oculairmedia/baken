@@ -1,0 +1,30 @@
+package ca.oculair.baken.channel
+
+import android.content.Context
+import ca.oculair.baken.platform.push.backgroundPushController
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+
+class ChannelHeartbeatWorker(
+    appContext: Context,
+    workerParams: WorkerParameters,
+) : CoroutineWorker(appContext, workerParams) {
+    override suspend fun doWork(): Result {
+        if (!applicationContext.backgroundPushController().needsFallback()) return Result.success()
+        val entryPoint = EntryPointAccessors.fromApplication(
+            applicationContext,
+            ChannelHeartbeatWorkerEntryPoint::class.java,
+        )
+        return entryPoint.channelHeartbeatSync().run()
+    }
+}
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface ChannelHeartbeatWorkerEntryPoint {
+    fun channelHeartbeatSync(): ChannelHeartbeatSync
+}

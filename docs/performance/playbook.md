@@ -201,8 +201,8 @@ whether to fix or rebaseline.
 cd android-compose
 ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=\
-com.letta.mobile.macrobenchmark.StartupBenchmark#coldStartupCompilationPartial,\
-com.letta.mobile.macrobenchmark.StartupBenchmark#warmStartup
+ca.oculair.baken.macrobenchmark.StartupBenchmark#coldStartupCompilationPartial,\
+ca.oculair.baken.macrobenchmark.StartupBenchmark#warmStartup
 ```
 
 Output JSON lands in

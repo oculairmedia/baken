@@ -1,0 +1,87 @@
+package ca.oculair.baken.data.feed.channel
+
+import ca.oculair.baken.data.feed.client.FeedLink
+import ca.oculair.baken.data.feed.client.FeedReply
+import ca.oculair.baken.data.feed.wire.ConversationFeedWire
+import ca.oculair.baken.data.transport.ChannelTransportState
+import ca.oculair.baken.data.transport.ServerFrame
+import ca.oculair.baken.data.transport.api.IChannelTransport
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.serialization.json.JsonObject
+
+/** The feed link over a session's channel transport: one `admin_rpc` per read, and the host's `feed_delta` pushes. */
+fun channelFeedLink(transport: IChannelTransport): FeedLink = ChannelFeedLink(transport)
+
+private class ChannelFeedLink(private val transport: IChannelTransport) : FeedLink {
+    override val hostCapabilities: Set<String> get() = transport.hostCapabilities
+
+    override val connection: Flow<String?> = flow {
+        emitAll(
+            transport.state.map { state ->
+                (state as? ChannelTransportState.Connected)?.let { "${it.sessionId}#${it.connectionEpoch}" }
+            },
+        )
+    }
+
+    override val pushes: Flow<JsonObject> = flow {
+        emitAll(
+            transport.events.mapNotNull { frame ->
+                (frame as? ServerFrame.Unknown)?.takeIf { it.type == ConversationFeedWire.FRAME_TYPE }?.raw
+            },
+        )
+    }
+
+    override suspend fun call(method: String, params: JsonObject): FeedReply =
+        transport.adminRpc(method = method, path = "", body = params.toString())
+            .let { FeedReply(success = it.success, result = it.result, error = it.error) }
+}
+
+/**
+ * The feed of [conversation] over [transport], or null when its host does not serve and push the feed: the caller then keeps
+ * the path it had. [conversation] is the id the client views the conversation by. The conversation's running turns are reported
+ * to [transport]'s turn owner, so a client attaching mid-turn shows the turn and can stop it.
+ */
+fun channelFeedTimelineSource(
+    transport: IChannelTransport,
+    agent: ca.oculair.baken.data.model.AgentId,
+    conversation: ca.oculair.baken.data.model.ConversationId,
+    scope: kotlinx.coroutines.CoroutineScope,
+    sink: suspend (ca.oculair.baken.data.model.LettaMessage) -> Unit = {},
+): ca.oculair.baken.data.feed.client.FeedTimelineSource? {
+    val link = channelFeedLink(transport)
+    return ca.oculair.baken.data.feed.client.FeedTimelineSource(
+        link, agent, conversation, scope, transport.activeTurnEvents, sink,
+    )
+        .takeIf { ca.oculair.baken.data.feed.client.FeedTimelineSource.isAvailable(link) }
+}
+
+/**
+ * The rows a chat presentation draws for [conversation] when [transport]'s host serves and pushes the feed, or null when it
+ * does not (the presentation then reads the ledger, unchanged). The source is built and started in the scope it is given
+ * (the presentation's own), so it stops when the presentation closes, and a conversation switch rebinds by opening a new one.
+ * It reports the conversation's running turns to [transport]'s turn owner.
+ */
+fun channelFeedRows(
+    transport: IChannelTransport,
+    agent: ca.oculair.baken.data.model.AgentId,
+    conversation: ca.oculair.baken.data.model.ConversationId,
+): ca.oculair.baken.data.feed.client.FeedRowsFactory? =
+    ca.oculair.baken.data.feed.client.FeedTimelineSource.rowsFor(
+        channelFeedLink(transport), agent, conversation, transport.activeTurnEvents,
+    )
+
+/** [channelFeedRows] for the conversation a ledger [scope] names, over [transport] when there is one; null keeps the ledger. */
+fun channelFeedRows(
+    transport: IChannelTransport?,
+    scope: ca.oculair.baken.data.timeline.snapshot.TimelineScope,
+): ca.oculair.baken.data.feed.client.FeedRowsFactory? {
+    val agent = scope.agentId ?: return null
+    transport ?: return null
+    return channelFeedRows(
+        transport, ca.oculair.baken.data.model.AgentId(agent), ca.oculair.baken.data.model.ConversationId(scope.conversationId),
+    )
+}

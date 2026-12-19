@@ -301,7 +301,7 @@ Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jv
 
 ## Admin ownership (210 methods)
 
-These are declared ownership decisions, not newly observed production execution. Method-registration parity remains enforced by [IrohAdminOwnershipMatrixTest](../../android-compose/sharedLogic/src/jvmTest/kotlin/com/letta/mobile/data/controller/node/iroh/IrohAdminOwnershipMatrixTest.kt); the generator does not parse Kotlin or replace that test.
+These are declared ownership decisions, not newly observed production execution. Method-registration parity remains enforced by [IrohAdminOwnershipMatrixTest](../../android-compose/sharedLogic/src/jvmTest/kotlin/ca/oculair/baken/data/controller/node/iroh/IrohAdminOwnershipMatrixTest.kt); the generator does not parse Kotlin or replace that test.
 
 | Owner | Method count |
 | --- | --- |
@@ -547,4 +547,4 @@ Calibration requires at least two fresh same-model points, strictly increasing p
 
 ## Interpretation and historical evidence
 
-An upstream discriminant is not proof that the Kotlin client adopts it or that a particular host permits it. The generated [Kotlin command API](https://oculairmedia.github.io/baken/api/sharedLogic/com.letta.mobile.data.transport.appserver/-app-server-command/index.html) describes the typed client surface. Architecture, retry semantics, state ownership rationale and dated captures remain in the [historical system audit](../architecture/app-server-v2-audit-spec.md), [migration ownership record](../architecture/iroh-admin-ownership-matrix.md) and [deployment runbook](../architecture/lettashim-retirement-deployment-runbook.md).
+An upstream discriminant is not proof that the Kotlin client adopts it or that a particular host permits it. The generated [Kotlin command API](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.transport.appserver/-app-server-command/index.html) describes the typed client surface. Architecture, retry semantics, state ownership rationale and dated captures remain in the [historical system audit](../architecture/app-server-v2-audit-spec.md), [migration ownership record](../architecture/iroh-admin-ownership-matrix.md) and [deployment runbook](../architecture/lettashim-retirement-deployment-runbook.md).

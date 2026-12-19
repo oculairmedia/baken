@@ -1,4 +1,4 @@
-import com.letta.mobile.kmp.hostNative
+import ca.oculair.baken.kmp.hostNative
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
@@ -10,10 +10,10 @@ import java.io.File
 import java.security.MessageDigest
 
 plugins {
-    id("com.letta.mobile.api-documentation")
+    id("ca.oculair.baken.api-documentation")
     id("org.jetbrains.kotlin.multiplatform")
     // jvmTarget 17 + catalog compileSdk/minSdk for the KMP targets (build-logic).
-    id("com.letta.mobile.kmp.library")
+    id("ca.oculair.baken.kmp.library")
     id("com.android.kotlin.multiplatform.library")
     id("org.jetbrains.kotlin.plugin.serialization")
     // Phase 3c: no Compose Gradle plugins here. Projection models still use
@@ -22,10 +22,10 @@ plugins {
     id("io.gitlab.arturbosch.detekt")
     id("org.jetbrains.kotlinx.kover")
     // The `brand` extension: the product name from branding/brand.properties.
-    id("com.letta.mobile.brand")
+    id("ca.oculair.baken.brand")
     // Consumer keep rules for the native bindings (Iroh, the Rust core, Automerge, JNA) from
     // build-logic's NativeBindingSurface: native-bindings.pro.
-    id("com.letta.mobile.native-bindings")
+    id("ca.oculair.baken.native-bindings")
     // Kotzilla plugin intentionally NOT applied here. The plugin generates
     // code into commonMain that pulls in JVM/Android-only SDK classes
     // (`io.kotzilla.sdk.*`), which breaks Kotlin/Native (hostNative) test
@@ -79,11 +79,11 @@ tasks.withType<Test>().configureEach {
     environment("LETTA_TOKEN", "letta-trust-test-planted-host-token")
 }
 
-// The runtime `Brand` object (com.letta.mobile.brand.Brand.NAME), generated from branding/brand.properties
+// The runtime `Brand` object (ca.oculair.baken.brand.Brand.NAME), generated from branding/brand.properties
 // so every client reads the product name from that one file. DisplayNames.PRODUCT is Brand.NAME.
-val generateBrandSource = tasks.register<com.letta.mobile.brand.GenerateBrandSourceTask>("generateBrandSource") {
-    packageName = "com.letta.mobile.brand"
-    source = brand.kotlinSource("com.letta.mobile.brand")
+val generateBrandSource = tasks.register<ca.oculair.baken.brand.GenerateBrandSourceTask>("generateBrandSource") {
+    packageName = "ca.oculair.baken.brand"
+    source = brand.kotlinSource("ca.oculair.baken.brand")
     outputDirectory = layout.buildDirectory.dir("generated/brand/commonMain/kotlin")
 }
 
@@ -144,7 +144,7 @@ val irohMdnsRuntime = stageIrohMdnsNativeFile?.let { stage ->
 
 kotlin {
     android {
-        namespace = "com.letta.mobile.sharedlogic"
+        namespace = "ca.oculair.baken.sharedlogic"
 
         withHostTestBuilder {}
     }
@@ -362,27 +362,27 @@ kotlin {
 
 // Embed canonical fixtures for common tests, including targets without a filesystem resource API.
 val contractTestFixtures = listOf(
-    Triple("VisibleRecents", "conversation.list/visible-recents-v1.json", "com.letta.mobile.data.transport.iroh"),
-    Triple("ObjectVerbs", "object-verbs/v1.json", "com.letta.mobile.data.objectverbs"),
-    Triple("ActiveTurn", "active-turn/v1.json", "com.letta.mobile.data.presence"),
-    Triple("CurrentFocus", "current-focus/v1.json", "com.letta.mobile.data.shell"),
-    Triple("VoiceSetupGet", "voice.setup.get/voice-endpoint-v1.json", "com.letta.mobile.data.voice.host"),
-    Triple("VoiceSetupSet", "voice.setup.set/voice-endpoint-v1.json", "com.letta.mobile.data.voice.host"),
-    Triple("VoiceSetupClear", "voice.setup.clear/voice-endpoint-v1.json", "com.letta.mobile.data.voice.host"),
-    Triple("VoiceSetupTest", "voice.setup.test/voice-endpoint-v1.json", "com.letta.mobile.data.voice.host"),
-    Triple("VoiceModelsList", "voice.models.list/voice-endpoint-v1.json", "com.letta.mobile.data.voice.host"),
-    Triple("VoiceTranscribe", "voice.transcribe/voice-endpoint-v1.json", "com.letta.mobile.data.voice.host"),
-    Triple("VoiceSpeech", "voice.speech/voice-endpoint-v1.json", "com.letta.mobile.data.voice.host"),
-    Triple("PinsGet", "pins.get/pins-v1.json", "com.letta.mobile.data.pins.shared"),
-    Triple("PinsSet", "pins.set/pins-v1.json", "com.letta.mobile.data.pins.shared"),
-    Triple("ShellStateGet", "shell.state.get/shell-state-v1.json", "com.letta.mobile.data.shellstate.shared"),
-    Triple("ShellStatePropose", "shell.state.propose/shell-state-v1.json", "com.letta.mobile.data.shellstate.shared"),
-    Triple("FeedSubscribe", "feed.subscribe/feed-v1.json", "com.letta.mobile.data.feed.wire"),
-    Triple("AgentListSlim", "agent.list/slim-list-v1.json", "com.letta.mobile.data.repository.iroh"),
-    Triple("FeedDelta", "feed-delta/v1.json", "com.letta.mobile.data.feed.wire"),
-    Triple("FeedOpenTurns", "feed-open-turns/v1.json", "com.letta.mobile.data.feed.client"),
-    Triple("RuntimeHost", "node/runtime-host-v1.json", "com.letta.mobile.data.node.placement"),
-    Triple("NodeCarrier", "node-carrier/v1.json", "com.letta.mobile.data.node.carrier"),
+    Triple("VisibleRecents", "conversation.list/visible-recents-v1.json", "ca.oculair.baken.data.transport.iroh"),
+    Triple("ObjectVerbs", "object-verbs/v1.json", "ca.oculair.baken.data.objectverbs"),
+    Triple("ActiveTurn", "active-turn/v1.json", "ca.oculair.baken.data.presence"),
+    Triple("CurrentFocus", "current-focus/v1.json", "ca.oculair.baken.data.shell"),
+    Triple("VoiceSetupGet", "voice.setup.get/voice-endpoint-v1.json", "ca.oculair.baken.data.voice.host"),
+    Triple("VoiceSetupSet", "voice.setup.set/voice-endpoint-v1.json", "ca.oculair.baken.data.voice.host"),
+    Triple("VoiceSetupClear", "voice.setup.clear/voice-endpoint-v1.json", "ca.oculair.baken.data.voice.host"),
+    Triple("VoiceSetupTest", "voice.setup.test/voice-endpoint-v1.json", "ca.oculair.baken.data.voice.host"),
+    Triple("VoiceModelsList", "voice.models.list/voice-endpoint-v1.json", "ca.oculair.baken.data.voice.host"),
+    Triple("VoiceTranscribe", "voice.transcribe/voice-endpoint-v1.json", "ca.oculair.baken.data.voice.host"),
+    Triple("VoiceSpeech", "voice.speech/voice-endpoint-v1.json", "ca.oculair.baken.data.voice.host"),
+    Triple("PinsGet", "pins.get/pins-v1.json", "ca.oculair.baken.data.pins.shared"),
+    Triple("PinsSet", "pins.set/pins-v1.json", "ca.oculair.baken.data.pins.shared"),
+    Triple("ShellStateGet", "shell.state.get/shell-state-v1.json", "ca.oculair.baken.data.shellstate.shared"),
+    Triple("ShellStatePropose", "shell.state.propose/shell-state-v1.json", "ca.oculair.baken.data.shellstate.shared"),
+    Triple("FeedSubscribe", "feed.subscribe/feed-v1.json", "ca.oculair.baken.data.feed.wire"),
+    Triple("AgentListSlim", "agent.list/slim-list-v1.json", "ca.oculair.baken.data.repository.iroh"),
+    Triple("FeedDelta", "feed-delta/v1.json", "ca.oculair.baken.data.feed.wire"),
+    Triple("FeedOpenTurns", "feed-open-turns/v1.json", "ca.oculair.baken.data.feed.client"),
+    Triple("RuntimeHost", "node/runtime-host-v1.json", "ca.oculair.baken.data.node.placement"),
+    Triple("NodeCarrier", "node-carrier/v1.json", "ca.oculair.baken.data.node.carrier"),
 )
 // Include the canonical method samples in common tests without a filesystem dependency on KMP.
 val nodeControlFixtures = tasks.register("generateNodeControlTestData") {
@@ -402,7 +402,7 @@ val nodeControlFixtures = tasks.register("generateNodeControlTestData") {
         val output = outputs.files.singleFile
         output.parentFile.mkdirs()
         val escaped = text.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$").replace("\r", "").replace("\n", "\\n")
-        output.writeText("package com.letta.mobile.data.node.control\n\ninternal val nodeControlContractText = \"$escaped\"\n")
+        output.writeText("package ca.oculair.baken.data.node.control\n\ninternal val nodeControlContractText = \"$escaped\"\n")
     }
 }
 kotlin.sourceSets.getByName("commonTest").kotlin.srcDir(nodeControlFixtures.map { it.outputs.files.singleFile.parentFile })
@@ -482,7 +482,7 @@ contractReferenceJvmTests.configure {
         .withPropertyName("wireContractDocuments").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("letta.contractReferenceDocs.mode", "check")
     filter {
-        excludeTestsMatching("com.letta.mobile.util.PaginationReplayFuzzCampaignRunnerTest")
+        excludeTestsMatching("ca.oculair.baken.util.PaginationReplayFuzzCampaignRunnerTest")
     }
 }
 
@@ -512,7 +512,7 @@ tasks.register<Test>("paginationReplayFuzzCampaign") {
     classpath = jvmTests.classpath
     workingDir = rootProject.projectDir
     filter {
-        includeTestsMatching("com.letta.mobile.util.PaginationReplayFuzzCampaignRunnerTest")
+        includeTestsMatching("ca.oculair.baken.util.PaginationReplayFuzzCampaignRunnerTest")
         isFailOnNoMatchingTests = true
     }
     inputs.property("fuzzCampaignSeedBase", fuzzCampaignSeedBase)
@@ -558,8 +558,8 @@ listOf("check" to "checkContractReferenceDocs", "write" to "writeContractReferen
         workingDir = project.projectDir
         systemProperty("letta.contractReferenceDocs.mode", mode)
         filter {
-            includeTestsMatching("com.letta.mobile.data.canvas.compose.CanvasComposeGuideDocTest")
-            includeTestsMatching("com.letta.mobile.data.plugin.wire.LcpWireDocTest")
+            includeTestsMatching("ca.oculair.baken.data.canvas.compose.CanvasComposeGuideDocTest")
+            includeTestsMatching("ca.oculair.baken.data.plugin.wire.LcpWireDocTest")
             isFailOnNoMatchingTests = true
         }
         inputs.files(contractReferenceDocuments).withPathSensitivity(PathSensitivity.RELATIVE)
@@ -577,7 +577,7 @@ listOf("check" to "checkContractReferenceDocs", "write" to "writeContractReferen
 tasks.register<JavaExec>("voiceSmoke") {
     group = "verification"
     description = "Records and plays back, or runs the voice-activity ear and endpoint mouth in a loop, on real devices."
-    mainClass.set("com.letta.mobile.data.voice.smoke.VoiceSmokeKt")
+    mainClass.set("ca.oculair.baken.data.voice.smoke.VoiceSmokeKt")
     val smoke = kotlin.jvm().compilations.getByName("test")
     classpath = files(listOfNotNull(smoke.output.allOutputs, smoke.runtimeDependencyFiles))
 }

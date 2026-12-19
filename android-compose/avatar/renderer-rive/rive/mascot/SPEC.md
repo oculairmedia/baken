@@ -211,7 +211,7 @@ Design revision: §9 is the human-touch numeric/path patch against `c6bea8dd7801
 | --- | --- |
 | Editor file | oculair / Shared Project / mascot / 2578084; not edited by this art-assets change |
 | Scope | SPEC.md + pure art SVGs only; no scene.rml/gen_scene.py/.riv changes; no CLI regeneration or rive push |
-| Gate after Fable integrates | `python ../../native/rivdump/check_contract.py . ../../src/commonMain/kotlin/com/letta/mobile/avatar/rive/RiveAvatarContract.kt` from this directory |
+| Gate after Fable integrates | `python ../../native/rivdump/check_contract.py . ../../src/commonMain/kotlin/ca/oculair/baken/avatar/rive/RiveAvatarContract.kt` from this directory |
 | Local gate availability | Current environment has no rive CLI; existing check_contract.py stops at missing /root/.rive/bin/rive.exe. This is not a passing runtime contract check. |
 | Static validation | Check SVG purity, all 8 body cubics/closure/handle symmetry, required files, exact state/shape keys against Kotlin, and reference IDs against scene.rml |
 

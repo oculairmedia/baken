@@ -124,7 +124,7 @@ def _assert_state_contract():
     expected_rows = [(s, f'glyph-{s}.svg', 'body-blob.svg') for s in STATES]
     assert [(r[0], r[1], r[2]) for r in states] == expected_rows
     assert len({r[0] for r in states}) == len(states)
-    contract = (PROJECT.parents[1] / 'src/commonMain/kotlin/com/letta/mobile/avatar/rive/RiveAvatarContract.kt').read_text()
+    contract = (PROJECT.parents[1] / 'src/commonMain/kotlin/ca/oculair/baken/avatar/rive/RiveAvatarContract.kt').read_text()
     pairs = re.findall(r'AvatarState\.(\w+) -> "(\w+)"', contract)
     assert len(pairs) == len(set(pairs))
     assert dict(pairs) == CONTRACT_STATE_KEYS

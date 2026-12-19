@@ -63,7 +63,7 @@ def inspect_launcher(root, entry):
     require(len(cfgs) == 1, 'Packaged launcher runtime binding missing or duplicated')
     cfg = cfgs[0]
     text = cfg.read_text()
-    require('app.mainclass=com.letta.mobile.desktop.MainKt' in text, 'Package is not the shared desktop app')
+    require('app.mainclass=ca.oculair.baken.desktop.MainKt' in text, 'Package is not the shared desktop app')
     app_version = re.search(r'(?m)^java-options=-Djpackage.app-version=(.+)$', text)
     require(app_version and entry.get('X-AppImage-Version') == app_version[1],
             'AppImage version does not match the packaged launcher')
@@ -346,7 +346,7 @@ def check_bundled_jvm(layout, work, env, javac):
     cfg = Path(layout['cfg'])
     backup = work / 'original.cfg'
     shutil.copyfile(cfg, backup)
-    patched = cfg.read_text().replace('app.mainclass=com.letta.mobile.desktop.MainKt', 'app.mainclass=PackagingNativeSmoke')
+    patched = cfg.read_text().replace('app.mainclass=ca.oculair.baken.desktop.MainKt', 'app.mainclass=PackagingNativeSmoke')
     patched, count = re.subn(r'(?m)^app.classpath=(.*)$',
                             lambda match: 'app.classpath=' + str(work) + os.pathsep + match[1], patched, count=1)
     require(count == 1, 'Launcher classpath missing')

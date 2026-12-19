@@ -37,7 +37,7 @@ class LinuxPackageFixtures(DesktopSmokeFixtures):
         write(self.runtime / 'node_modules/@letta-ai/letta-code/letta.js', '// fixture')
         write(self.runtime / 'node_modules/@letta-ai/letta-code/package.json', '{"version":"0.34.14"}')
         self.cfg = write(self.root / 'lib/app/Baken.cfg',
-                         'app.mainclass=com.letta.mobile.desktop.MainKt\napp.classpath=$APPDIR/natives.jar\n'
+                         'app.mainclass=ca.oculair.baken.desktop.MainKt\napp.classpath=$APPDIR/natives.jar\n'
                          'java-options=-Djpackage.app-version=0.26.0\n'
                          'java-options=-Dnucleus.app.id=Baken\n'
                          'java-options=-Dnucleus.app.id=ca.oculair.baken.desktop\n'

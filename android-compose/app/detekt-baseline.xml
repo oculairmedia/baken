@@ -41,7 +41,7 @@
     <ID>MaxLineLength:AndroidAgentCreatorTest.kt$AndroidAgentCreatorTest$private fun remoteConfig(): LettaConfig</ID>
     <ID>MaxLineLength:AndroidAgentCreatorTest.kt$AndroidAgentCreatorTest$val params = AgentCreateParams(name = "Remote", model = "openai/gpt-4o", toolIds = persistentListOf(ToolId("t1")), includeBaseTools = true)</ID>
     <ID>MaxLineLength:AndroidCanonicalTimelineRuntime.kt$AndroidCanonicalTimelineRuntime$check(!retired &amp;&amp; graphScope.coroutineContext[kotlinx.coroutines.Job]?.isActive == true &amp;&amp; scope.backendId == backendId) { "Stale canonical backend generation" }</ID>
-    <ID>MaxLineLength:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$json.encodeToString(com.letta.mobile.runtime.actions.MobileActionToolResponse.serializer(), mobileActionRegistry.handle(toolName, input, actionId))</ID>
+    <ID>MaxLineLength:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$json.encodeToString(ca.oculair.baken.runtime.actions.MobileActionToolResponse.serializer(), mobileActionRegistry.handle(toolName, input, actionId))</ID>
     <ID>MaxLineLength:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$socket.outputStream.writeJsonResponse(401, errorBody("unauthorized", "Android bridge authorization token is missing or invalid."))</ID>
     <ID>MaxLineLength:AndroidNetworkBridgeStreamingTest.kt$AndroidNetworkBridgeStreamingTest.&lt;no name provided&gt;$HardwareControlResponse("set_flashlight", HardwareControlStatus.UnsupportedHardware, false, "test", flashlight = caps.flashlight)</ID>
     <ID>MaxLineLength:AndroidNetworkBridgeStreamingTest.kt$AndroidNetworkBridgeStreamingTest.&lt;no name provided&gt;$audio = AudioStatus(HardwareControlStatus.Available, currentMusicVolume = 1, maxMusicVolume = 10, ringerMode = "normal", fixedVolume = false, reason = "test")</ID>
@@ -147,7 +147,7 @@
     <ID>MaxLineLength:ProductionSelectedChatRuntimeProvider.kt$SelectedRuntimeWriter$override suspend fun turnEnded(agentId: String?, conversationId: String, clean: Boolean)</ID>
     <ID>MaxLineLength:ProductionSelectedChatRuntimeProvider.kt$SelectedRuntimeWriter$override suspend fun turnStarted(agentId: String?, conversationId: String, runId: String?, turnId: String?)</ID>
     <ID>MaxLineLength:QrScanScreen.kt$.</ID>
-    <ID>MaxLineLength:ScheduleListViewModelTest.kt$ScheduleListViewModelTest.FakeAgentRepo$override suspend fun updateAgent(id: String, params: com.letta.mobile.data.model.AgentUpdateParams): Agent</ID>
+    <ID>MaxLineLength:ScheduleListViewModelTest.kt$ScheduleListViewModelTest.FakeAgentRepo$override suspend fun updateAgent(id: String, params: ca.oculair.baken.data.model.AgentUpdateParams): Agent</ID>
     <ID>MaxLineLength:ScreenCaptureTool.kt$ScreenCaptureTool$description = "Captures only the Letta app's current window hierarchy as a base64 PNG with width, height, and mimeType; full-screen or other-app capture requires future privileged MediaProjection/Shizuku escalation."</ID>
     <ID>MaxLineLength:ScreenCaptureTool.kt$ScreenCaptureTool$reason = "Own-window capture reads the app's visible view hierarchy without Android screen-capture permission; arbitrary system or other-app screen capture is intentionally out of scope for this slice."</ID>
     <ID>MaxLineLength:SettingsScreen.kt$onSuccess = { fileName -&gt; snackbar.dispatch(context.getString(R.string.screen_config_local_model_import_success, fileName)) }</ID>
@@ -157,7 +157,7 @@
     <ID>NestedBlockDepth:BoundedTranscriptReader.kt$BoundedTranscriptReader$fun readLines(file: File, maxInlineValueChars: Int = DEFAULT_MAX_INLINE_VALUE_CHARS): List&lt;BoundedLine&gt;</ID>
     <ID>NestedBlockDepth:BoundedTranscriptReader.kt$BoundedTranscriptReader$fun readSingleLineFull(file: File, targetLineIndex: Int): String?</ID>
     <ID>NestedBlockDepth:EmbeddedModelRepository.kt$AssetEmbeddedModelRepository$private suspend fun streamDownloadToFile( url: String, target: File, expectedTotalBytes: Long?, state: MutableStateFlow&lt;EmbeddedModelDownloadState&gt;, )</ID>
-    <ID>NewLineAtEndOfFile:ConversationsGraph.kt$com.letta.mobile.ui.navigation.ConversationsGraph.kt</ID>
+    <ID>NewLineAtEndOfFile:ConversationsGraph.kt$ca.oculair.baken.ui.navigation.ConversationsGraph.kt</ID>
     <ID>ReturnCount:AndroidNetworkBridge.kt$BridgeEgressGuard$fun isBlockedHost( host: String, resolve: (String) -&gt; List&lt;InetAddress&gt; = { InetAddress.getAllByName(it).toList() }, ): Boolean</ID>
     <ID>ReturnCount:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$private fun handleFetch(output: OutputStream, body: String)</ID>
     <ID>ReturnCount:AndroidNetworkBridge.kt$LocalAndroidNetworkBridge.BridgeServerSession$private fun handleSocket(socket: Socket)</ID>
@@ -197,21 +197,21 @@
     <ID>TooManyFunctions:OnDeviceToolCallProtocol.kt$OnDeviceToolCallProtocol</ID>
     <ID>TooManyFunctions:ProductionSelectedChatRuntimeProvider.kt$SelectedRuntimeWriter : TimelineExternalTransportWriter</ID>
     <ID>TooManyFunctions:RuntimeModule.kt$RuntimeModule</ID>
-    <ID>TooManyFunctions:SystemAccessDashboardScreen.kt$com.letta.mobile.ui.screens.systemaccess.SystemAccessDashboardScreen.kt</ID>
+    <ID>TooManyFunctions:SystemAccessDashboardScreen.kt$ca.oculair.baken.ui.screens.systemaccess.SystemAccessDashboardScreen.kt</ID>
     <ID>UnusedImports:AboutScreen.kt$import androidx.compose.ui.unit.dp</ID>
-    <ID>UnusedImports:AndroidMascotHost.kt$import com.letta.mobile.ui.mascot.MascotStillStore</ID>
-    <ID>UnusedImports:AndroidMascotHost.kt$import com.letta.mobile.ui.mascot.MascotStills</ID>
+    <ID>UnusedImports:AndroidMascotHost.kt$import ca.oculair.baken.ui.mascot.MascotStillStore</ID>
+    <ID>UnusedImports:AndroidMascotHost.kt$import ca.oculair.baken.ui.mascot.MascotStills</ID>
     <ID>UnusedImports:BackendSwitcherSheet.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:ChatPushAlarmSchedulerTest.kt$import android.content.Intent</ID>
-    <ID>UnusedImports:ChatPushService.kt$import com.letta.mobile.data.channel.CurrentConversationTracker</ID>
-    <ID>UnusedImports:ChatPushService.kt$import com.letta.mobile.data.repository.api.IAgentRepository</ID>
-    <ID>UnusedImports:ChatPushService.kt$import com.letta.mobile.data.transport.appserver.BackgroundStreamBudget</ID>
+    <ID>UnusedImports:ChatPushService.kt$import ca.oculair.baken.data.channel.CurrentConversationTracker</ID>
+    <ID>UnusedImports:ChatPushService.kt$import ca.oculair.baken.data.repository.api.IAgentRepository</ID>
+    <ID>UnusedImports:ChatPushService.kt$import ca.oculair.baken.data.transport.appserver.BackgroundStreamBudget</ID>
     <ID>UnusedImports:ChatPushService.kt$import kotlinx.coroutines.CoroutineScope</ID>
     <ID>UnusedImports:ChatPushService.kt$import kotlinx.coroutines.SupervisorJob</ID>
     <ID>UnusedImports:ConfigListScreen.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:RouteSerializationTest.kt$import org.junit.Assert.assertNotNull</ID>
     <ID>UnusedImports:RouteSerializationTest.kt$import org.junit.Assert.assertTrue</ID>
-    <ID>UnusedImports:ScheduleListViewModelTest.kt$import com.letta.mobile.data.local.AgentDao</ID>
+    <ID>UnusedImports:ScheduleListViewModelTest.kt$import ca.oculair.baken.data.local.AgentDao</ID>
     <ID>UnusedImports:TelemetryScreen.kt$import androidx.compose.ui.unit.dp</ID>
     <ID>UnusedImports:TelemetryScreen.kt$import androidx.compose.ui.unit.sp</ID>
     <ID>UnusedPrivateMember:AboutScreen.kt$@PreviewLightDark @Composable private fun AboutHeaderPreview()</ID>

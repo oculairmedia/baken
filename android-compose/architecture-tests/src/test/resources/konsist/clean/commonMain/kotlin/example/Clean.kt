@@ -1,3 +1,3 @@
-package com.letta.mobile.fixture
+package ca.oculair.baken.fixture
 
 class Clean

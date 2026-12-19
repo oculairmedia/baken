@@ -1,6 +1,6 @@
 plugins {
-    id("com.letta.mobile.android.library")
-    id("com.letta.mobile.robolectric-deps")
+    id("ca.oculair.baken.android.library")
+    id("ca.oculair.baken.robolectric-deps")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("org.jetbrains.kotlin.plugin.allopen")
     id("com.google.dagger.hilt.android")
@@ -33,7 +33,7 @@ detekt {
 }
 
 android {
-    namespace = "com.letta.mobile.core"
+    namespace = "ca.oculair.baken.core"
 
     buildFeatures {
         buildConfig = true

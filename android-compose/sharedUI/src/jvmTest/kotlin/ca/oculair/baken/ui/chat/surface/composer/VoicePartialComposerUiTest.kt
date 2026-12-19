@@ -1,0 +1,197 @@
+@file:OptIn(ExperimentalTestApi::class)
+
+package ca.oculair.baken.ui.chat.surface.composer
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import ca.oculair.baken.data.storage.InMemorySecureSettingsStore
+import ca.oculair.baken.data.transport.appserver.AppServerPermissionMode
+import ca.oculair.baken.data.voice.VoiceText
+import ca.oculair.baken.data.voice.VoiceUtterance
+import ca.oculair.baken.data.voice.engine.SpeechSegment
+import ca.oculair.baken.data.voice.engine.VoiceEar
+import ca.oculair.baken.data.voice.engine.VoiceEarEvent
+import ca.oculair.baken.data.voice.engine.VoiceMouth
+import ca.oculair.baken.data.voice.engine.VoiceMouthEvent
+import ca.oculair.baken.data.voice.engine.VoiceReply
+import ca.oculair.baken.data.voice.engine.VoiceResponder
+import ca.oculair.baken.data.voice.loop.VoiceEngines
+import ca.oculair.baken.data.voice.loop.VoiceLoopRuntime
+import ca.oculair.baken.data.voice.session.MicrophoneAccess
+import ca.oculair.baken.data.voice.session.VoiceChatSessions
+import ca.oculair.baken.data.voice.session.VoiceEngineFactory
+import ca.oculair.baken.data.voice.session.VoiceEngineSet
+import ca.oculair.baken.data.voice.session.VoiceModeController
+import ca.oculair.baken.data.voice.session.VoiceModeState
+import ca.oculair.baken.data.voice.session.VoiceSetupStore
+import ca.oculair.baken.ui.chat.session.ChatComposerUiState
+import ca.oculair.baken.ui.chat.session.ChatPermissionModeUiState
+import ca.oculair.baken.ui.chat.surface.RecordingChatActions
+import ca.oculair.baken.ui.chat.voice.LocalVoiceMode
+import ca.oculair.baken.ui.chat.voice.VoiceModeHandle
+import ca.oculair.baken.ui.chat.voice.VoiceModeTags
+import ca.oculair.baken.ui.host.LettaHost
+import ca.oculair.baken.ui.host.LettaInput
+import ca.oculair.baken.ui.host.LocalLettaHost
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** Engines that never run: the handle's state and words are pinned by the test. */
+private object QuietEngines : VoiceEar, VoiceMouth, VoiceResponder {
+    override fun listen(): Flow<VoiceEarEvent> = emptyFlow()
+
+    override fun commitTurn() = Unit
+
+    override val events: Flow<VoiceMouthEvent> = emptyFlow()
+
+    override fun speak(segment: SpeechSegment) = Unit
+
+    override fun flush() = Unit
+
+    override suspend fun stop() = Unit
+
+    override fun respond(utterance: VoiceUtterance): VoiceReply = error("no turn is taken in these tests")
+}
+
+/**
+ * The person's words so far, live in the voice card docked above the prompt while voice mode hears
+ * them (its header saying "Hearing you"), kept in view however long they get (the card holds at most a
+ * few lines and scrolls), never resizing the prompt or moving its controls and never typed into the
+ * draft. At the phone, tablet and desktop widths, on touch and with a pointer.
+ */
+class VoicePartialComposerUiTest {
+    private val empty = ChatComposerUiState(
+        text = "",
+        permissionMode = ChatPermissionModeUiState(selected = AppServerPermissionMode.Unrestricted),
+    )
+    private val words = MutableStateFlow<VoiceText?>(null)
+    private val actions = RecordingChatActions()
+
+    private fun ComposeUiTest.showComposer(width: Dp, style: LettaInput) = setContent {
+        val scope = rememberCoroutineScope()
+        val handle = remember {
+            val store = VoiceSetupStore(InMemorySecureSettingsStore(), null)
+            val engines = VoiceEngineFactory { VoiceEngineSet(VoiceEngines(QuietEngines, QuietEngines, QuietEngines)) {} }
+            val controller = VoiceModeController(
+                VoiceChatSessions { null },
+                store,
+                engines,
+                MicrophoneAccess.Granted,
+                VoiceLoopRuntime(scope, Dispatchers.Default),
+            )
+            VoiceModeHandle(controller, state = MutableStateFlow(VoiceModeState.Hearing), partialTranscript = words)
+        }
+        MaterialTheme {
+            CompositionLocalProvider(LocalLettaHost provides LettaHost(input = style), LocalVoiceMode provides handle) {
+                Box(Modifier.width(width).height(PageHeight), contentAlignment = Alignment.BottomCenter) {
+                    ChatComposerPanel(ComposerInputs(composer = empty, actions = actions))
+                }
+            }
+        }
+    }
+
+    private fun ComposeUiTest.bounds(tag: String): DpRect = onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+    private fun ComposeUiTest.inCard(text: String) =
+        onNode(hasText(text) and hasAnyAncestor(hasTestTag(VoiceModeTags.CARD)), useUnmergedTree = true)
+
+    private fun showsWordsInPlace(width: Dp, style: LettaInput, bar: String) = runComposeUiTest {
+        showComposer(width, style)
+        waitForIdle()
+        val where = "at $width ($style)"
+        val barBefore = bounds(bar)
+        val slotBefore = bounds(ComposerTestTags.TRAILING_ACTIONS)
+        val fieldBefore = bounds(ComposerTestTags.INPUT)
+        val touch = style == LettaInput.Touch
+        // The touch strip announces the status on its waveform; the pointer card prints it in its header.
+        val status = onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true)
+        if (touch) status.assert(hasContentDescription("Hearing you")) else status.assert(hasText("Hearing you"))
+
+        words.value = VoiceText("what time")
+        waitForIdle()
+        inCard("what time").assertExists()
+        val shortCard = bounds(VoiceModeTags.CARD)
+        words.value = VoiceText(LONG_WORDS)
+        waitForIdle()
+
+        val card = bounds(VoiceModeTags.CARD)
+        if (touch) {
+            // The touch strip lives inside the bar: the words grow the bar upward, never past the page.
+            assertTrue(bounds(bar).contains(card), "the strip and its words stay inside the prompt $where")
+            assertEquals(barBefore.bottom, bounds(bar).bottom, "the prompt keeps its bottom edge $where")
+        } else {
+            assertEquals(barBefore, bounds(bar), "the prompt keeps its size $where")
+            assertEquals(slotBefore, bounds(ComposerTestTags.TRAILING_ACTIONS), "the trailing controls stay put $where")
+            assertEquals(fieldBefore, bounds(ComposerTestTags.INPUT), "the field keeps its size $where")
+            assertTrue(card.top < barBefore.top && card.bottom > barBefore.top, "the card extends from the prompt, tucked under it $where")
+        }
+        assertTrue(card.right <= width + 1.dp && card.left >= (-1).dp, "the card stays inside the page $where")
+        assertTrue(card.height < shortCard.height * MAX_GROWTH, "long words scroll in the card rather than growing it without end $where")
+        inCard(LONG_WORDS).assertExists()
+        assertTrue(actions.texts.isEmpty(), "the words never become draft text $where")
+
+        words.value = null
+        waitForIdle()
+        inCard(LONG_WORDS).assertDoesNotExist()
+        if (touch) assertEquals(barBefore.bottom, bounds(bar).bottom, "the prompt keeps its bottom once the words clear $where")
+        else assertEquals(barBefore, bounds(bar), "the prompt is unchanged once the words clear $where")
+    }
+
+    @Test
+    fun thePhoneBarShowsTheWordsInPlaceAt360() = showsWordsInPlace(360.dp, LettaInput.Touch, ComposerTestTags.TOUCH_BAR)
+
+    @Test
+    fun theTouchBarShowsTheWordsInPlaceAt700() = showsWordsInPlace(700.dp, LettaInput.Touch, ComposerTestTags.TOUCH_BAR)
+
+    @Test
+    fun theTouchBarShowsTheWordsInPlaceAt760() = showsWordsInPlace(760.dp, LettaInput.Touch, ComposerTestTags.TOUCH_BAR)
+
+    @Test
+    fun theTouchBarShowsTheWordsInPlaceAt1200() = showsWordsInPlace(1200.dp, LettaInput.Touch, ComposerTestTags.TOUCH_BAR)
+
+    @Test
+    fun theCardShowsTheWordsInPlaceAt360() = showsWordsInPlace(360.dp, LettaInput.Pointer, ComposerTestTags.CARD)
+
+    @Test
+    fun theCardShowsTheWordsInPlaceAt700() = showsWordsInPlace(700.dp, LettaInput.Pointer, ComposerTestTags.CARD)
+
+    @Test
+    fun theCardShowsTheWordsInPlaceAt760() = showsWordsInPlace(760.dp, LettaInput.Pointer, ComposerTestTags.CARD)
+
+    @Test
+    fun theCardShowsTheWordsInPlaceAt1200() = showsWordsInPlace(1200.dp, LettaInput.Pointer, ComposerTestTags.CARD)
+
+    private companion object {
+        val PageHeight = 900.dp
+        val LONG_WORDS = "so what I was thinking is that we could " + "keep talking for a very long time ".repeat(12)
+
+        /** The card may grow to its few lines of words, but no further. */
+        const val MAX_GROWTH = 4
+    }
+}

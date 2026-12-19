@@ -5,8 +5,8 @@
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     // jvmTarget 17 + catalog compileSdk/minSdk for the KMP targets (build-logic).
-    id("com.letta.mobile.kmp.library")
-    id("com.letta.mobile.robolectric-deps")
+    id("ca.oculair.baken.kmp.library")
+    id("ca.oculair.baken.robolectric-deps")
     id("com.android.kotlin.multiplatform.library")
     id("org.jetbrains.compose")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -34,7 +34,7 @@ kotlin {
     }
 
     android {
-        namespace = "com.letta.mobile.pluginview"
+        namespace = "ca.oculair.baken.pluginview"
 
         // Robolectric host tests of the WebView host read the merged manifest and resources.
         withHostTestBuilder {}.configure {

@@ -1,7 +1,7 @@
 {
   "method": "voice.setup.set",
   "version": 1,
-  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/voice/VoiceSetupHandlers.kt",
+  "handler": "android-compose/sharedLogic/src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/voice/VoiceSetupHandlers.kt",
   "contract": "voice-endpoint",
   "capability": "voice_endpoint_v1",
   "required_capability": "admin.full",

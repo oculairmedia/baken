@@ -39,7 +39,7 @@ and are represented by Spec's stuttering steps (not an invented projection).
 No claim of unbounded proof, clock accuracy, parsing coverage, or arbitrary delivery.
 
 Code map (paths relative to android-compose/sharedLogic/src):
-commonMain/kotlin/com/letta/mobile/data/subagents/DurableSubagentRegistry.kt:
+commonMain/kotlin/ca/oculair/baken/data/subagents/DurableSubagentRegistry.kt:
   Dispatch / Receipt / RunningSnapshot: observeLocked, insertLocked; terminal guard
   canAdvanceTo; mergedWith updates lastSeen on accepted sightings EXCEPT while an early
   completion is held (keepingSilenceWhileCompletionPending). Receipt applies a held early
@@ -54,11 +54,11 @@ commonMain/kotlin/com/letta/mobile/data/subagents/DurableSubagentRegistry.kt:
   as one already-confirmed absence; reconcileSnapshot:446 has a grace window).
   Dismiss: dismiss; Evict: enforceCapacityLocked, evictionCandidates.
   ParentStop/Close do NOT terminate chips: markParentTurnEnded:537.
-commonMain/kotlin/com/letta/mobile/data/subagents/SubagentRegistryStore.kt:20,23:
+commonMain/kotlin/ca/oculair/baken/data/subagents/SubagentRegistryStore.kt:20,23:
   mutations below represent the synchronized registry transaction ending in a
   whole-snapshot save (persistLocked:673); Reconnect represents load/rehydrate:172.
   Crash between map mutation and save / I/O failures are outside this model.
-jvmAndAndroid/kotlin/com/letta/mobile/data/controller/node/iroh/
+jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/
 ControllerSubagentRegistrySource.kt:
   Dispatch: ParentStreamProjection.dispatchEntry:150;
   Receipt: receiptEntry:165 (requires existing dispatch);
@@ -67,11 +67,11 @@ ControllerSubagentRegistrySource.kt:
   persisted). Missing task id fails closed; titles never match.
   Lifecycle: ingestSubagentState:228/236 authoritative terminal observation.
   RunningSnapshot: same loop; ReconcileAbsent:251; Sweep: start:272/275.
-commonMain/kotlin/com/letta/mobile/data/runtime/AppServerTurnEngine.kt:
+commonMain/kotlin/ca/oculair/baken/data/runtime/AppServerTurnEngine.kt:
   ChildCall/ChildResult: processReceivedFrame:1113/1136 and suppressChildFrame:372
   reject subagent_id, NOT a delta's foreign own identity when that tag is absent.
   Assume generation/envelope/run gates admit this otherwise-valid shared stream.
-commonMain/kotlin/com/letta/mobile/data/runtime/TurnDraftProcessor.kt:
+commonMain/kotlin/ca/oculair/baken/data/runtime/TurnDraftProcessor.kt:
   ParentStop: bufferTail:165; Close: publishTerminal:187 and settle window:214;
   ParentCall/ParentResult: process:111/117/135 (track then emit);
   FailTurn: publishTerminal:187/188 (abnormal terminal settles pending tools).

@@ -10,7 +10,7 @@ set -euo pipefail
 apk="${1:-android-compose/app/build/outputs/apk/play/benchmark/app-play-benchmark.apk}"
 timeout_s="${2:-240}"
 package="ca.oculair.baken.benchmark"
-activity="com.letta.mobile.probes.NativeProbeActivity"
+activity="ca.oculair.baken.probes.NativeProbeActivity"
 tag="NativeProbe"
 
 [[ -f "$apk" ]] || { echo "error: missing APK: $apk" >&2; exit 2; }

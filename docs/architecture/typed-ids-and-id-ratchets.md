@@ -10,12 +10,12 @@ PR at a time.
 
 ## Where things live
 
-The generated [domain ID package](https://oculairmedia.github.io/baken/api/core/ids/com.letta.mobile.data.model/index.html), [IdFormats](https://oculairmedia.github.io/baken/api/core/ids/com.letta.mobile.data.model/-id-formats/index.html) and [runtime contracts](https://oculairmedia.github.io/baken/api/core/runtime/com.letta.mobile.runtime/index.html) are the declaration inventories. Sources are [DomainIds.kt](../../android-compose/core/ids/src/commonMain/kotlin/com/letta/mobile/data/model/DomainIds.kt), [IdFormats.kt](../../android-compose/core/ids/src/commonMain/kotlin/com/letta/mobile/data/model/IdFormats.kt) and [core/runtime](../../android-compose/core/runtime/src/commonMain/kotlin/com/letta/mobile/runtime/).
+The generated [domain ID package](https://oculairmedia.github.io/baken/api/core/ids/ca.oculair.baken.data.model/index.html), [IdFormats](https://oculairmedia.github.io/baken/api/core/ids/ca.oculair.baken.data.model/-id-formats/index.html) and [runtime contracts](https://oculairmedia.github.io/baken/api/core/runtime/ca.oculair.baken.runtime/index.html) are the declaration inventories. Sources are [DomainIds.kt](../../android-compose/core/ids/src/commonMain/kotlin/ca/oculair/baken/data/model/DomainIds.kt), [IdFormats.kt](../../android-compose/core/ids/src/commonMain/kotlin/ca/oculair/baken/data/model/IdFormats.kt) and [core/runtime](../../android-compose/core/runtime/src/commonMain/kotlin/ca/oculair/baken/runtime/).
 
 The scanners and baselines are separate tooling in [architecture-tests](../../android-compose/architecture-tests/): `TypedIdRepositoryArchitectureTest`, `IdRatchetScan`, `CountRatchetBaseline`, `id-literal-baseline.txt` and `raw-id-params-baseline.txt`. They are not part of the generated product API.
 
 `core/runtime` keeps its own `RunId` and `ConversationId` for the turn contracts. New data-layer
-code should take the `com.letta.mobile.data.model` types. Merging the two sets is follow-up work.
+code should take the `ca.oculair.baken.data.model` types. Merging the two sets is follow-up work.
 
 ## Adding a typed id
 

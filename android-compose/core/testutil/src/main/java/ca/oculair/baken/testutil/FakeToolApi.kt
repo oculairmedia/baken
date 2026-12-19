@@ -1,0 +1,135 @@
+package ca.oculair.baken.testutil
+
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.api.ApiException
+import ca.oculair.baken.data.repository.api.ToolRemoteSource
+import ca.oculair.baken.data.model.Tool
+import ca.oculair.baken.data.model.ToolCreateParams
+import ca.oculair.baken.data.model.ToolId
+import ca.oculair.baken.data.model.ToolSchemaGenerateParams
+import ca.oculair.baken.data.model.ToolUpdateParams
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+
+open class FakeToolApi : ToolRemoteSource {
+    var tools = mutableListOf<Tool>()
+    var agentTools = mutableMapOf<String, MutableList<Tool>>()
+    var shouldFail = false
+    val calls = mutableListOf<String>()
+
+    override suspend fun listTools(
+        tags: List<String>?,
+        limit: Int?,
+        offset: Int?
+    ): List<Tool> {
+        calls.add("listTools")
+        if (shouldFail) throw ApiException(500, "Server error")
+        var result = tools.toList()
+        if (offset != null) result = result.drop(offset)
+        if (limit != null) result = result.take(limit)
+        return result
+    }
+
+    override suspend fun attachTool(agentId: AgentId, toolId: ToolId) {
+        calls.add("attachTool:${agentId.value}:${toolId.value}")
+        if (shouldFail) throw ApiException(500, "Server error")
+        val tool = tools.find { it.id == toolId } ?: throw ApiException(404, "Tool not found")
+        agentTools.getOrPut(agentId.value) { mutableListOf() }.add(tool)
+    }
+
+    override suspend fun detachTool(agentId: AgentId, toolId: ToolId) {
+        calls.add("detachTool:${agentId.value}:${toolId.value}")
+        if (shouldFail) throw ApiException(500, "Server error")
+        agentTools[agentId.value]?.removeAll { it.id == toolId }
+    }
+
+    override suspend fun getTool(toolId: ToolId): Tool {
+        calls.add("getTool:${toolId.value}")
+        if (shouldFail) throw ApiException(500, "Server error")
+        return tools.find { it.id == toolId } ?: throw ApiException(404, "Not found")
+    }
+
+    override suspend fun countTools(): Int {
+        calls.add("countTools")
+        if (shouldFail) throw ApiException(500, "Server error")
+        return tools.size
+    }
+
+    override suspend fun updateTool(toolId: ToolId, params: ToolUpdateParams): Tool {
+        calls.add("updateTool:${toolId.value}")
+        if (shouldFail) throw ApiException(500, "Server error")
+        val index = tools.indexOfFirst { it.id == toolId }
+        if (index == -1) throw ApiException(404, "Not found")
+        val current = tools[index]
+        val updatedName = params.jsonSchema?.schemaName() ?: current.name
+        val updated = current.copy(
+            name = updatedName,
+            description = params.description ?: current.description,
+            sourceCode = params.sourceCode ?: current.sourceCode,
+            sourceType = params.sourceType ?: current.sourceType,
+            jsonSchema = params.jsonSchema ?: current.jsonSchema,
+            tags = params.tags ?: current.tags,
+        )
+        tools[index] = updated
+        return updated
+    }
+
+    override suspend fun deleteTool(toolId: ToolId) {
+        calls.add("deleteTool:${toolId.value}")
+        if (shouldFail) throw ApiException(500, "Server error")
+        if (tools.none { it.id == toolId }) throw ApiException(404, "Not found")
+        tools.removeAll { it.id == toolId }
+        agentTools.replaceAll { _, toolList -> toolList.filterNot { it.id == toolId }.toMutableList() }
+    }
+
+    override suspend fun upsertTool(params: ToolCreateParams): Tool {
+        val toolName = params.jsonSchema?.schemaName() ?: deriveToolName(params.sourceCode)
+        calls.add("upsertTool:$toolName")
+        if (shouldFail) throw ApiException(500, "Server error")
+        val existingIndex = tools.indexOfFirst { it.name == toolName }
+        val tool = Tool(
+            id = if (existingIndex >= 0) tools[existingIndex].id else ToolId("new-${tools.size}"),
+            name = toolName,
+            description = params.description,
+            sourceCode = params.sourceCode,
+            tags = params.tags ?: emptyList(),
+            toolType = if (existingIndex >= 0) tools[existingIndex].toolType else "custom",
+            sourceType = params.sourceType.ifBlank { if (existingIndex >= 0) tools[existingIndex].sourceType ?: "python" else "python" },
+            jsonSchema = params.jsonSchema ?: buildJsonObject { put("name", toolName) },
+        )
+        if (existingIndex >= 0) {
+            tools[existingIndex] = tool
+        } else {
+            tools.add(tool)
+        }
+        return tool
+    }
+
+    override suspend fun generateJsonSchema(params: ToolSchemaGenerateParams): JsonObject {
+        calls.add("generateJsonSchema:${params.sourceType}")
+        if (shouldFail) throw ApiException(500, "Server error")
+        val toolName = deriveToolName(params.code)
+        return buildJsonObject {
+            put("name", toolName)
+            put("description", "Generated schema for $toolName")
+        }
+    }
+
+    private fun JsonObject.schemaName(): String? = this["name"]?.jsonPrimitive?.content
+
+    private fun deriveToolName(sourceCode: String): String {
+        val pythonMatch = Regex("""def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(""").find(sourceCode)
+        if (pythonMatch != null) {
+            return pythonMatch.groupValues[1]
+        }
+
+        val typescriptMatch = Regex("""function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(""").find(sourceCode)
+        if (typescriptMatch != null) {
+            return typescriptMatch.groupValues[1]
+        }
+
+        return "generated_tool"
+    }
+}

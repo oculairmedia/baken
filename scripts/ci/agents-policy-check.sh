@@ -30,7 +30,7 @@ if [[ "${1:-}" == "--require-shared-search" ]]; then
 agents-policy-check: FAILED - the PR description has no "Shared implementation searched:" line.
   Owner rule (AGENTS.md, "No unshared frontend or logic"): before adding code, search sharedLogic/
   and sharedUI/ for an existing implementation and reuse it. Add one line to the PR description:
-    Shared implementation searched: sharedUI/src/commonMain/kotlin/com/letta/mobile/ui/<area>/, sharedLogic/src/commonMain/kotlin/com/letta/mobile/<area>/
+    Shared implementation searched: sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/<area>/, sharedLogic/src/commonMain/kotlin/ca/oculair/baken/<area>/
   naming the shared paths you searched (at least one path with a '/'), then re-run this job.
 MSG
   exit 1
