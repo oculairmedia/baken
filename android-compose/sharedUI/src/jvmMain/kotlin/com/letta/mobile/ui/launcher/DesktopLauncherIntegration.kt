@@ -81,8 +81,8 @@ private class NucleusDesktopLauncherIntegration(
         if (platform != Platform.Windows) return
         WindowsJumpListManager.setJumpList(
             tasks = listOf(
-                JumpListItem("Open conversations", "meridian://conversations", "Show $appName conversations"),
-                JumpListItem("Open settings", "meridian://settings", "Show $appName settings"),
+                JumpListItem("Open conversations", "baken://conversations", "Show $appName conversations"),
+                JumpListItem("Open settings", "baken://settings", "Show $appName settings"),
             ),
         )
     }
@@ -214,7 +214,7 @@ private class NucleusLinuxLauncher(
     private val onShow: () -> Unit,
     private val onOpenSettings: () -> Unit,
 ) : LinuxLauncherBackend {
-    private val quicklist = LinuxQuicklist("/ca/oculair/meridian/Menu")
+    private val quicklist = LinuxQuicklist("/ca/oculair/baken/Menu")
 
     override fun register(): Boolean = LinuxLauncherEntry.registerQueryHandler(appUri)
 

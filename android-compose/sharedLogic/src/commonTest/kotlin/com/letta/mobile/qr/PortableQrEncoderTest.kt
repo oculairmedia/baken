@@ -11,7 +11,7 @@ class PortableQrEncoderTest {
 
     @Test
     fun theModulesAreTheLevelMSymbolWithoutAQuietZone() {
-        val link = "meridian://pair?qr=letta-qr-v1.x1"
+        val link = "baken://pair?qr=letta-qr-v1.x1"
         val modules = PortableQrEncoder.encode(link)
         val matrix = assertIs<QrEncodeResult.Encoded>(QrCodeGenerator.encode(link, QrErrorCorrection.M)).matrix
         assertEquals(matrix.size, modules.size)

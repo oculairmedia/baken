@@ -539,7 +539,7 @@ nucleus.application {
     // Nucleus feeds `jvmArgs` to BOTH the `run` task and jpackage's
     // --java-options, so dev runs and installed builds stay in sync; verify a
     // packaged build with:
-    //   findstr add-opens "<install dir>\app\Meridian Desktop.cfg"
+    //   findstr add-opens "<install dir>\app\Baken.cfg"
     jvmArgs("--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED")
 
     if (isLinuxHost) {
@@ -550,7 +550,7 @@ nucleus.application {
         jvmArgs(
             // Nucleus uses this ID for MPRIS: a display name with spaces leaves its
             // native D-Bus registration waiting on the AWT event thread at startup.
-            "-Dnucleus.app.id=ca.oculair.meridian.desktop",
+            "-Dnucleus.app.id=ca.oculair.baken.desktop",
             "-Dletta.desktop.runtime.node=\$APPDIR/resources/letta-code-runtime/node",
             "-Dletta.desktop.runtime.lettaJs=\$APPDIR/resources/letta-code-runtime/node_modules/@letta-ai/letta-code/letta.js",
         )
@@ -598,7 +598,7 @@ nucleus.application {
     // configure the GraalVM toolchain.
     graalvm {
         isEnabled = providers.gradleProperty("nucleusGraalvm").orNull.toBoolean()
-        imageName = "letta-desktop"
+        imageName = "baken"
         javaLanguageVersion = 25
         // JNA resolves the platform's default code page by name (Cp1252 on Windows) when it loads.
         allCharsets = true
@@ -674,14 +674,15 @@ nucleus.application {
         // linked. -PnucleusAotCache=false skips the training run for a quicker local package.
         // Keep the Windows AOT behavior. Linux starts without a machine-specific training cache.
         enableAotCache = providers.gradleProperty("nucleusAotCache").orNull?.toBoolean() ?: !isLinuxHost
-        // letta-mobile-z0ftp: packageName is install IDENTITY, not display. It names the jpackage
-        // launcher and .cfg, electron-builder's appId (`com.app.<packageName>`, which derives the
-        // Windows NSIS install GUID), the npm name, the Windows Nucleus app id and so the
-        // single-instance lock. Renaming it would install Baken beside Meridian instead of upgrading
-        // it in place. appName is the display name: productName (installer, Start Menu, uninstall
-        // entry), the Linux .desktop Name= and the macOS bundle name. Display values come from the
-        // brand source (branding/brand.properties).
-        packageName = "Meridian Desktop"
+        // letta-mobile-j7trt: packageName is the install identity. It names the jpackage launcher
+        // (Baken.exe, bin/Baken) and its .cfg, the Windows install directory
+        // (%LOCALAPPDATA%\Programs\Baken), electron-builder's appId (`com.app.Baken`, from which the
+        // NSIS install GUID derives), the npm name and the Windows Nucleus app id. It was
+        // "Meridian Desktop" until 0.31: the NSIS installer retires that install through
+        // packaging/windows/retire-meridian-desktop.nsh, and the MSI upgrades in place through the
+        // unchanged upgradeUuid. appName is the display name: productName (installer, Start Menu,
+        // uninstall entry), the Linux .desktop Name= and the macOS bundle name.
+        packageName = "Baken"
         appName = brand.name
         packageVersion = computeDesktopPackageVersion().get()
         description = "${brand.name} desktop client."
@@ -690,7 +691,7 @@ nucleus.application {
         // File names only: the updater picks the installer by extension and arch from latest.yml.
         artifactName = $$"baken-${version}-${os}-${arch}.${ext}"
         // The scheme is identity (existing links and registrations); only its label is display.
-        protocol(brand.name, "meridian")
+        protocol(brand.name, "baken")
 
         publish {
             github {
@@ -711,10 +712,13 @@ nucleus.application {
             menu = true
             shortcut = true
             perUserInstall = true
+            // Unchanged since Letta Desktop: the MSI's UpgradeCode, so every MSI upgrades the last in place.
             upgradeUuid = "44e25263-67d4-443c-b85c-655a41118add"
             nsis {
                 createDesktopShortcut = true
                 createStartMenuShortcut = true
+                // Removes the "Meridian Desktop" install and registers baken:// (see the script).
+                includeScript.set(project.file("packaging/windows/retire-meridian-desktop.nsh"))
             }
             providers.environmentVariable("WINDOWS_SIGNING_CERTIFICATE").orNull?.let { certificate ->
                 signing {
@@ -728,7 +732,7 @@ nucleus.application {
         }
 
         macOS {
-            bundleID = "ca.oculair.meridian.desktop"
+            bundleID = "ca.oculair.baken.desktop"
             appCategory = "public.app-category.productivity"
             dockName = brand.name
             iconFile.set(rootProject.file(brand.iconIcns))
@@ -764,8 +768,10 @@ nucleus.application {
             // The app icon at 512 px from the brand source, used for the .desktop entry.
             iconFile.set(rootProject.file(brand.iconPng))
             appCategory = "Utility"
-            // Identity: ties running windows to the installed launcher entry.
-            startupWMClass = "Meridian Desktop"
+            // Ties running windows to the installed launcher entry (the WM class the app sets).
+            // The .desktop file is named after packageName, so the entry and the class are both baken.
+            packageName = "baken"
+            startupWMClass = "baken"
             // Inline chat audio and video play through the system's GStreamer (1.20+ with playbin3 and
             // the base, good, bad and libav plugins); Nucleus media does not bundle it and the AppImage
             // cannot declare it. Without it the cards say what to install instead of offering controls.

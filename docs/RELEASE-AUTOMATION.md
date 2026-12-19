@@ -11,7 +11,7 @@ instead of importing credentials.
 ## Preconditions
 
 - A connected adb device or emulator.
-- A **debug** install of the app (`run-as` must work for the selected package, normally `com.letta.mobile.dev`).
+- A **debug** install of the app (`run-as` must work for the selected package, normally `ca.oculair.baken.dev`).
 - A disposable non-production Letta identity.
 - Credentials exported in the shell environment — never in committed files,
   PR bodies, or commit messages.
@@ -55,8 +55,8 @@ cd android-compose
 cd ..
 export AUTOMATION_SERVER_URL="iroh://<endpoint id>@<host>:<port>"
 export AUTOMATION_ACCESS_TOKEN="<disposable-token>"
-APP_PACKAGE=com.letta.mobile.dev \
-  APP_COMPONENT=com.letta.mobile.dev/com.letta.mobile.MainActivity \
+APP_PACKAGE=ca.oculair.baken.dev \
+  APP_COMPONENT=ca.oculair.baken.dev/com.letta.mobile.MainActivity \
   scripts/release/inject-automation-creds.sh
 ```
 
@@ -96,7 +96,7 @@ make verify-device-ready \
 ```
 
 The underlying script is `scripts/release/bootstrap-device.sh`. It targets the benchmark build
-(`ca.oculair.meridian.benchmark`) because release ignores the automation launch extras; set
+(`ca.oculair.baken.benchmark`) because release ignores the automation launch extras; set
 `APP_PACKAGE` to point it at another build type that honours them.
 
 It performs these steps:

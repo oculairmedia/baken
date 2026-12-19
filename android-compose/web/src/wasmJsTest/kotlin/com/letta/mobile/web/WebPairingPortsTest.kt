@@ -19,7 +19,7 @@ class WebPairingPortsTest {
         val hostStore = WebPairedHostStore(mutableStateOf(config), WebSettingsStore(InMemorySecureSettingsStore()))
         val ports = WebPairingPorts(WebBackend(config), ShellWorkspaceState(), hostStore, adminRpc = null, scope = TestScope())
 
-        val grid = assertNotNull(ports.qrEncoder.encode("meridian://pair?qr=letta-qr-v1.x"))
+        val grid = assertNotNull(ports.qrEncoder.encode("baken://pair?qr=letta-qr-v1.x"))
         assertTrue(grid.size >= 21, "a QR grid is at least version 1 (21x21), was ${grid.size}")
     }
 }

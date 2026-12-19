@@ -92,7 +92,7 @@ data class MeridianError(
         fun hostUnavailable(reason: String): MeridianResponse = MeridianError(
             MeridianErrorCode.HOST_UNAVAILABLE,
             reason,
-            hint = "The Meridian host is not answering; retry in a few seconds.",
+            hint = "The ${com.letta.mobile.data.model.DisplayNames.PRODUCT} host is not answering; retry in a few seconds.",
         ).toResponse()
     }
 }

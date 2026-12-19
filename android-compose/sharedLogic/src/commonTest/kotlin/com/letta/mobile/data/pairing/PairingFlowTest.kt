@@ -94,8 +94,8 @@ class PairingFlowTest {
     }
 
     @Test
-    fun deepLinksOfBothSchemesNeverAutoConnect() = runTest {
-        listOf("meridian://pair?qr=", "letta://pair?qr=").forEach { prefix ->
+    fun deepLinksNeverAutoConnect() = runTest {
+        listOf("baken://pair?qr=", "baken://pair/?qr=").forEach { prefix ->
             val f = flow(::pairedOutcome)
             assertIs<PairingState.ConfirmHost>(f.submit(prefix + envelope()))
             f.cancel()

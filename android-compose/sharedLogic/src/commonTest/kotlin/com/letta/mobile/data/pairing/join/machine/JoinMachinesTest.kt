@@ -48,7 +48,7 @@ class JoinMachinesTest {
         val link = JoinRequestCodec.encode(request)
         val cases = mapOf(
             link to PhoneApproveState.Scanned(request),
-            "meridian://pair?qr=letta-qr-v1.x" to PhoneApproveState.Failed(ApproveFailure.NOT_A_JOIN_CODE),
+            "baken://pair?qr=letta-qr-v1.x" to PhoneApproveState.Failed(ApproveFailure.NOT_A_JOIN_CODE),
             JoinRequestCodec.encode(request.copy(createdAtSec = NOW_SEC - 1_000)) to PhoneApproveState.Failed(ApproveFailure.EXPIRED),
             JoinRequestCodec.encode(request.copy(createdAtSec = NOW_SEC + 1_000)) to PhoneApproveState.Failed(ApproveFailure.CLOCK_WRONG),
         )

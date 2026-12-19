@@ -14,8 +14,8 @@ import java.io.File
  *
  * Usage:
  *   adb shell am startservice \
- *     -n ca.oculair.meridian.dev/com.letta.mobile.runtime.sensors.DeviceSensorSelfTestService
- *   adb shell run-as ca.oculair.meridian.dev cat files/device-sensor-self-test.json
+ *     -n ca.oculair.baken.dev/com.letta.mobile.runtime.sensors.DeviceSensorSelfTestService
+ *   adb shell run-as ca.oculair.baken.dev cat files/device-sensor-self-test.json
  */
 class DeviceSensorSelfTestService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null

@@ -52,8 +52,8 @@ class ChatPushAlarmSchedulerTest {
 
         every { context.applicationContext } returns appContext
         every { appContext.getSystemService(Context.ALARM_SERVICE) } returns alarmManager
-        every { context.packageName } returns "ca.oculair.meridian"
-        every { appContext.packageName } returns "ca.oculair.meridian"
+        every { context.packageName } returns "ca.oculair.baken"
+        every { appContext.packageName } returns "ca.oculair.baken"
 
         mockkStatic(PendingIntent::class)
         every {

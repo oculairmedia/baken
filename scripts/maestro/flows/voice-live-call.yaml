@@ -19,7 +19,7 @@
 #
 # Flow: Home -> header menu -> voice-device-check orb (opens its last chat) -> voice button -> the voice card
 # appears (connecting) -> its live status. Every wait is required; the runner requires the screenshots voice-1..voice-4.
-appId: com.letta.mobile.dev
+appId: ca.oculair.baken.dev
 onFlowComplete:
   # Runs on pass and on fail: what the screen showed when the flow stopped.
   - takeScreenshot: voice-9-final

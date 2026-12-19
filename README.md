@@ -119,9 +119,10 @@ different name.
 This repository holds all three Baken clients, the agent-host wrapper and their shared code.
 Baken is a Kotlin Multiplatform project: one shared domain module (`sharedLogic`) and one shared
 Compose UI module (`sharedUI`) power Android, desktop and the browser, and each platform module is
-a thin host binding. Internal identifiers (the `com.letta.mobile` package, the `letta-mobile`
-repository and module paths, the `meridian` CLI and wrapper names, the `meridian://` link scheme)
-are unchanged on purpose: renaming them would orphan existing installs and break update paths.
+a thin host binding. Everything a person or the operating system sees says Baken: the Android
+application id `ca.oculair.baken`, the `baken://` link scheme and the desktop installers and
+launchers. Internal identifiers (the `com.letta.mobile` package, the `letta-mobile` repository and
+module paths, the `meridian` CLI and wrapper names) have not been renamed yet.
 The display name and icons come from one source, [`android-compose/branding/`](android-compose/branding/brand.properties).
 
 Documentation index and lifecycle conventions: [docs/README.md](docs/README.md).

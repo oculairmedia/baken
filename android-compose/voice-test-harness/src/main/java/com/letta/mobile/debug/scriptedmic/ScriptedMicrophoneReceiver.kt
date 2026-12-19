@@ -8,8 +8,8 @@ import android.util.Log
 /**
  * Debug-only switch for the scripted microphone, sent by the on-device voice check before it starts a call:
  *
- *   adb shell am broadcast -n com.letta.mobile.dev/com.letta.mobile.debug.scriptedmic.ScriptedMicrophoneReceiver --es clip code-word-from-chat
- *   adb shell am broadcast -n com.letta.mobile.dev/com.letta.mobile.debug.scriptedmic.ScriptedMicrophoneReceiver --ez disarm true
+ *   adb shell am broadcast -n ca.oculair.baken.dev/com.letta.mobile.debug.scriptedmic.ScriptedMicrophoneReceiver --es clip code-word-from-chat
+ *   adb shell am broadcast -n ca.oculair.baken.dev/com.letta.mobile.debug.scriptedmic.ScriptedMicrophoneReceiver --ez disarm true
  *
  * The clip is chosen by name from [ScriptedClips]; any other name is refused and nothing is armed. The next
  * call's microphone plays the clip once, then the switch is off again. Declared in the debug manifest only,

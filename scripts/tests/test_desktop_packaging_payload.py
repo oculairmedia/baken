@@ -144,7 +144,7 @@ class LinuxPackagePayloadTests(LinuxPackageFixtures, unittest.TestCase):
 
 
     def test_stale_outer_appimage_version_is_rejected(self):
-        entry = self.root / 'meridian.desktop'
+        entry = self.root / 'baken.desktop'
         entry.write_text(entry.read_text().replace('0.26.0', '0.25.0'))
         with self.assertRaisesRegex(ValueError, 'AppImage version does not match'):
             self.inspect()
@@ -152,7 +152,7 @@ class LinuxPackagePayloadTests(LinuxPackageFixtures, unittest.TestCase):
 
     def test_display_name_cannot_be_used_as_linux_app_id(self):
         self.cfg.write_text(self.cfg.read_text().replace(
-            'java-options=-Dnucleus.app.id=ca.oculair.meridian.desktop\n', ''))
+            'java-options=-Dnucleus.app.id=ca.oculair.baken.desktop\n', ''))
         with self.assertRaisesRegex(ValueError, 'valid MPRIS D-Bus name'):
             self.inspect()
 

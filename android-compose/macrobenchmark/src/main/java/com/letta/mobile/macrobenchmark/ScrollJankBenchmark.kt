@@ -71,7 +71,7 @@ class ScrollJankBenchmark {
     }
 
     private companion object {
-        const val TARGET_PACKAGE = "ca.oculair.meridian.benchmark"
+        const val TARGET_PACKAGE = "ca.oculair.baken.benchmark"
         const val DEFAULT_ITERATIONS = 5
         const val SCROLL_PASSES = 3
         const val SCROLL_IDLE_MS = 500L
@@ -84,7 +84,7 @@ internal fun benchmarkArgument(name: String): String =
     }
 
 internal fun MacrobenchmarkScope.launchSeededConversation(): UiObject2 {
-    device.executeShellCommand("pm grant ca.oculair.meridian.benchmark android.permission.RECORD_AUDIO")
+    device.executeShellCommand("pm grant ca.oculair.baken.benchmark android.permission.RECORD_AUDIO")
     startActivityAndWait {
         it.putExtra("com.letta.mobile.extra.AUTOMATION_CONFIG_PAYLOAD_BASE64", benchmarkArgument("configPayload"))
         it.putExtra("notification_agent_id", benchmarkArgument("agentId"))

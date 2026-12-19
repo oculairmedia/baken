@@ -19,11 +19,12 @@ import org.junit.jupiter.api.Test
  * values, the web title and manifest, and the generated runtime `Brand.NAME` all read it. These tests check
  * the values through that file and the wiring or generated output that carries them, not repeated literals.
  *
- * Identities that carry the old name stay as they are, because changing them breaks updates or loses data:
- * the Android applicationId, the desktop package/launcher name (`packageName`, which also derives the Windows
- * installer GUID and the single-instance lock), the Linux StartupWMClass, the macOS bundle id, the Windows MSI
- * UpgradeCode, the `meridian://` scheme and the host service names. They are lowercase or listed in
- * [KEPT_IDENTITY_LINES] with the reason, and the identity test below pins them so a display rename cannot move them.
+ * The install identities say Baken too (letta-mobile-j7trt): the Android applicationId `ca.oculair.baken`, the
+ * desktop packageName `Baken` (launcher, install directory, NSIS GUID), the Linux desktop entry and WM class
+ * `baken`, the macOS bundle id `ca.oculair.baken.desktop` and the `baken://` scheme. Only the Windows MSI
+ * UpgradeCode is kept, so an MSI upgrades the last one in place; the NSIS installer retires the old
+ * "Meridian Desktop" install through `packaging/windows/retire-meridian-desktop.nsh`. The identity tests below pin
+ * all of them. The host service names (`meridian-iroh-wrapper`) are server paths, not shipped client identity.
  */
 class ProductNameDisplayGuardTest {
     private val root: Path = Path.of(requireNotNull(System.getProperty("architecture.projectRoot")))
@@ -110,7 +111,7 @@ class ProductNameDisplayGuardTest {
         val gradle = compose.resolve("desktop/build.gradle.kts")
         val text = gradle.readText()
         assertEquals("Baken", brandName())
-        listOf("appName = brand.name", "dockName = brand.name", "menuGroup = brand.name", "protocol(brand.name, \"meridian\")")
+        listOf("appName = brand.name", "dockName = brand.name", "menuGroup = brand.name", "protocol(brand.name, \"baken\")")
             .forEach { check(it in text) { "desktop/build.gradle.kts must read the display name from the brand: `$it`" } }
         listOf("brand.iconIco", "brand.iconIcns", "brand.iconPng")
             .forEach { check("iconFile.set(rootProject.file($it))" in text) { "desktop installer icons come from $it" } }
@@ -118,7 +119,7 @@ class ProductNameDisplayGuardTest {
             "installer/AppImage file names must start with baken-, found ${text.gradleString("artifactName")}"
         }
         val hits = gradle.readLines().withIndex()
-            .filter { (_, line) -> line.trim() !in KEPT_IDENTITY_LINES && !line.isCommentLine() }
+            .filter { (_, line) -> !line.isCommentLine() }
             .filter { (_, line) -> STRING_LITERAL.findAll(line).any { OLD_NAME.containsMatchIn(it.value) } }
             .map { (index, line) -> "desktop/build.gradle.kts:${index + 1}: ${line.trim()}" }
         check(hits.isEmpty()) { "desktop packaging still displays Meridian: $hits" }
@@ -129,14 +130,39 @@ class ProductNameDisplayGuardTest {
     }
 
     @Test
-    fun `desktop install and update identities keep the old name`() {
+    fun `desktop install identities are Baken and the MSI UpgradeCode is kept`() {
         val text = compose.resolve("desktop/build.gradle.kts").readText()
-        assertEquals("Meridian Desktop", text.gradleString("packageName"))
-        assertEquals("Meridian Desktop", text.gradleString("startupWMClass"))
+        assertEquals("Baken", text.gradleString("packageName"))
+        check(Regex("""(?m)^\s*packageName = "baken"$""").containsMatchIn(text)) {
+            "the Linux packageName names the .desktop entry; it must be baken, like startupWMClass"
+        }
+        assertEquals("baken", text.gradleString("startupWMClass"))
         assertEquals("44e25263-67d4-443c-b85c-655a41118add", text.gradleString("upgradeUuid"))
-        assertEquals("ca.oculair.meridian.desktop", text.gradleString("bundleID"))
-        check("-Dnucleus.app.id=ca.oculair.meridian.desktop" in text) { "the Linux Nucleus app id must not move" }
-        check("protocol(brand.name, \"meridian\")" in text) { "the deep-link scheme stays meridian://" }
+        assertEquals("ca.oculair.baken.desktop", text.gradleString("bundleID"))
+        check("-Dnucleus.app.id=ca.oculair.baken.desktop" in text) { "the Linux Nucleus app id is ca.oculair.baken.desktop" }
+        check("protocol(brand.name, \"baken\")" in text) { "the deep-link scheme is baken://" }
+        check("includeScript.set(project.file(\"packaging/windows/retire-meridian-desktop.nsh\"))" in text) {
+            "the NSIS installer must retire the old Meridian Desktop install"
+        }
+        val retire = compose.resolve("desktop/packaging/windows/retire-meridian-desktop.nsh").readText()
+        check("e57a80aa-1fb8-551c-96f4-c79cf4b5c2d6" in retire) { "the retire step must name the old install's NSIS GUID" }
+        check("Software\\Classes\\baken" in retire) { "a custom NSIS include must register baken:// itself" }
+        check("!insertmacro nucleusPinAotJarTimestamps" in retire) { "a custom customInstall must keep the AOT pinning" }
+        check("ExecWait" !in retire) { "every wait in the retire step must be bounded (nsExec /TIMEOUT)" }
+        check(compose.resolve("desktop/packaging/windows/retire-old-installs.ps1").toFile().isFile) {
+            "the retire step's process and shortcut cleanup script must ship beside it"
+        }
+    }
+
+    @Test
+    fun `the Android application id is ca oculair baken and opens baken links only`() {
+        val gradle = compose.resolve("app/build.gradle.kts").readText()
+        assertEquals("ca.oculair.baken", gradle.gradleString("applicationId"))
+        val manifest = compose.resolve("app/src/main/AndroidManifest.xml").readText().withoutXmlComments()
+        check("android:scheme=\"baken\"" in manifest) { "the app opens baken:// links" }
+        check("android:scheme=\"meridian\"" !in manifest && "android:scheme=\"letta\"" !in manifest) {
+            "the retired meridian:// and letta:// schemes must not be registered"
+        }
     }
 
     private fun brand(key: String): String? =
@@ -204,13 +230,5 @@ class ProductNameDisplayGuardTest {
         }
 
         fun String.isCommentLine(): Boolean = trimStart().let { it.startsWith("//") || it.startsWith("*") || it.startsWith("/*") }
-
-        /** Identity, not display: renaming either orphans existing installs (see the class KDoc). */
-        val KEPT_IDENTITY_LINES = setOf(
-            // jpackage launcher/.cfg name, electron-builder appId (Windows NSIS install GUID), npm name, single-instance lock.
-            "packageName = \"Meridian Desktop\"",
-            // Ties running windows to the installed Linux launcher.
-            "startupWMClass = \"Meridian Desktop\"",
-        )
     }
 }

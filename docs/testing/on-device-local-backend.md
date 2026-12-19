@@ -32,7 +32,7 @@ Agents left by runs before that change stay in the store and are listed in the a
 once with [`scripts/dev/device-clean-local-backend.sh`](../../scripts/dev/device-clean-local-backend.sh):
 
 ```bash
-adb shell am force-stop com.letta.mobile.dev        # the script refuses while the app runs
+adb shell am force-stop ca.oculair.baken.dev        # the script refuses while the app runs
 scripts/dev/device-clean-local-backend.sh            # dry run: lists what would be removed
 scripts/dev/device-clean-local-backend.sh --yes      # deletes
 ```
@@ -49,10 +49,10 @@ Neither hook exists in a release build (`BuildConfig.DEBUG` gates both; `OnDevic
 - **Stop the runtime** (checklist item `forceRestart -> gaveUp`): Settings > Developer > "Stop runtime (restart app
   to recover)" calls `LocalAppServerHost.stopByUser`. The single-launch host gives up and the Local runtime card reads
   "On-device runtime stopped. Restart the app."; only a new app process runs node again.
-- **Compat trace** (checklist item `compat trace`): `adb shell run-as com.letta.mobile.dev touch
+- **Compat trace** (checklist item `compat trace`): `adb shell run-as ca.oculair.baken.dev touch
   files/embedded-lettacode/compat-trace`, then restart the app. The launch adds `LETTA_COMPAT_TRACE=1`, so
   `node18-compat.cjs` logs `[node18-compat] hit <shim>` lines; read them with
-  `adb shell run-as com.letta.mobile.dev cat files/embedded-lettacode/runtime-lifecycle.log`. Delete the file and
+  `adb shell run-as ca.oculair.baken.dev cat files/embedded-lettacode/runtime-lifecycle.log`. Delete the file and
   restart to turn it off.
 - **Transcript on disk**: `LocalAppServerDeviceSmokeTest` reads the conversation back through the lease and asserts
   the user message and assistant reply, then asserts `local-backend/conversations/*/messages.jsonl` holds both. Run

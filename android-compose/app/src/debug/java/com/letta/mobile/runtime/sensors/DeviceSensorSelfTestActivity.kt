@@ -12,8 +12,8 @@ import ca.oculair.meridian.BuildConfig
  *
  * Usage:
  *   adb shell am start \
- *     -n ca.oculair.meridian.dev/com.letta.mobile.runtime.sensors.DeviceSensorSelfTestActivity
- *   adb shell run-as ca.oculair.meridian.dev cat files/device-sensor-self-test.json
+ *     -n ca.oculair.baken.dev/com.letta.mobile.runtime.sensors.DeviceSensorSelfTestActivity
+ *   adb shell run-as ca.oculair.baken.dev cat files/device-sensor-self-test.json
  */
 class DeviceSensorSelfTestActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
-/** letta-mobile-ckmub.3.4: the canonical route form (the web's route model) and `meridian://` links. */
+/** letta-mobile-ckmub.3.4: the canonical route form (the web's route model) and `baken://` links. */
 class ShellRouteTest {
     @Test
     fun everyDestinationRoundTripsThroughItsRoute() {
@@ -22,7 +22,7 @@ class ShellRouteTest {
         assertEquals("skills?section=tools", ShellRoute.encode(ShellDestination.Skills(section = ShellSkillsSection.Tools)))
         assertEquals("skills", ShellRoute.encode(ShellDestination.Skills()))
         assertEquals("runs", ShellRoute.encode(ShellDestination.Runs))
-        assertEquals(ShellLink.Open(ShellDestination.Projects), ShellDeepLink.parse("meridian://projects"))
+        assertEquals(ShellLink.Open(ShellDestination.Projects), ShellDeepLink.parse("baken://projects"))
         assertEquals("chat?agent=a%20b&conversation=c%26d", ShellRoute.encode(ShellDestination.Chat("a b", "c&d")))
         assertEquals(ShellDestination.Chat("a b", "c&d"), ShellRoute.decode("chat?agent=a%20b&conversation=c%26d"))
     }
@@ -38,13 +38,13 @@ class ShellRouteTest {
 
     @Test
     fun legacyMeridianLinksKeepTheirMeaning() {
-        assertEquals(ShellLink.Open(ShellDestination.Chat()), ShellDeepLink.parse("meridian://conversations"))
-        assertEquals(ShellLink.Open(ShellDestination.Settings()), ShellDeepLink.parse("meridian://settings"))
+        assertEquals(ShellLink.Open(ShellDestination.Chat()), ShellDeepLink.parse("baken://conversations"))
+        assertEquals(ShellLink.Open(ShellDestination.Settings()), ShellDeepLink.parse("baken://settings"))
         assertEquals(
             ShellLink.Open(ShellDestination.Chat(conversationId = "conversation-42")),
-            ShellDeepLink.parse("meridian://conversation/conversation-42"),
+            ShellDeepLink.parse("baken://conversation/conversation-42"),
         )
-        assertEquals(ShellLink.Open(ShellDestination.Chat(agentId = "agent-7")), ShellDeepLink.parse("meridian://agent/agent-7"))
+        assertEquals(ShellLink.Open(ShellDestination.Chat(agentId = "agent-7")), ShellDeepLink.parse("baken://agent/agent-7"))
     }
 
     @Test
@@ -55,28 +55,34 @@ class ShellRouteTest {
         }
         assertEquals(
             ShellLink.Open(ShellDestination.Skills(section = ShellSkillsSection.Tools)),
-            ShellDeepLink.parse("meridian://skills?section=tools"),
+            ShellDeepLink.parse("baken://skills?section=tools"),
         )
     }
 
     @Test
     fun foreignOpaqueOrIncompleteLinksAreIgnored() {
         assertNull(ShellDeepLink.parse("https://settings"))
-        assertNull(ShellDeepLink.parse("meridian://conversation"))
-        assertNull(ShellDeepLink.parse("meridian://agent/"))
-        assertNull(ShellDeepLink.parse("meridian://unknown/value"))
-        assertNull(ShellDeepLink.parse("meridian:settings"))
-        assertNull(ShellDeepLink.parse("meridian:conversation/conversation-42"))
-        assertNull(ShellDeepLink.parse("meridian://pair?qr=not-an-envelope"))
+        assertNull(ShellDeepLink.parse("baken://conversation"))
+        assertNull(ShellDeepLink.parse("baken://agent/"))
+        assertNull(ShellDeepLink.parse("baken://unknown/value"))
+        assertNull(ShellDeepLink.parse("baken:settings"))
+        assertNull(ShellDeepLink.parse("baken:conversation/conversation-42"))
+        assertNull(ShellDeepLink.parse("baken://pair?qr=not-an-envelope"))
     }
 
     @Test
-    fun pairLinksInEitherSchemeAreRedacted() {
-        val meridian = "meridian://pair?qr=letta-qr-v1.eyJ2IjoxfQ&dial=203.0.113.7%3A4501"
-        val letta = "letta://pair?qr=letta-qr-v1.eyJ2IjoxfQ"
-        assertEquals(ShellLink.Pair(meridian), ShellDeepLink.parse(meridian))
-        assertEquals(ShellLink.Pair(letta), ShellDeepLink.parse(letta))
-        assertFalse("letta-qr-v1" in ShellLink.Pair(meridian).toString())
+    fun pairLinksAreRedacted() {
+        val link = "baken://pair?qr=letta-qr-v1.eyJ2IjoxfQ&dial=203.0.113.7%3A4501"
+        assertEquals(ShellLink.Pair(link), ShellDeepLink.parse(link))
+        assertFalse("letta-qr-v1" in ShellLink.Pair(link).toString())
+    }
+
+    @Test
+    fun theRetiredMeridianAndLettaSchemesOpenNothing() {
+        assertNull(ShellDeepLink.parse("meridian://settings"))
+        assertNull(ShellDeepLink.parse("meridian://conversation/conversation-42"))
+        assertNull(ShellDeepLink.parse("meridian://pair?qr=letta-qr-v1.eyJ2IjoxfQ"))
+        assertNull(ShellDeepLink.parse("letta://pair?qr=letta-qr-v1.eyJ2IjoxfQ"))
     }
 
     @Test

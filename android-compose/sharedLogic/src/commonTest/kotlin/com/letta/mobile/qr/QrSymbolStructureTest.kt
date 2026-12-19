@@ -89,7 +89,7 @@ class QrSymbolStructureTest {
 
     @Test
     fun aPairingLinkOfAbout150CharactersFitsVersionEightAtLevelM() {
-        val link = "meridian://join?t=letta-join-v1." + "eyJ2IjoxLCJuIjoiYWJjZGVmIn0".repeat(5).take(118)
+        val link = "baken://join?t=letta-join-v1." + "eyJ2IjoxLCJuIjoiYWJjZGVmIn0".repeat(5).take(121)
         assertEquals(150, link.length)
         assertEquals(8, encoded(link).version)
     }
@@ -105,7 +105,7 @@ class QrSymbolStructureTest {
 
     @Test
     fun theChosenMaskHasTheLowestPenalty() {
-        val text = "meridian://join?t=letta-join-v1.penalty"
+        val text = "baken://join?t=letta-join-v1.penalty"
         val chosen = encoded(text, QrErrorCorrection.L)
         val scores = (0..7).map { mask ->
             val matrix = assertIs<QrEncodeResult.Encoded>(QrCodeGenerator.encode(text, QrErrorCorrection.L, mask)).matrix

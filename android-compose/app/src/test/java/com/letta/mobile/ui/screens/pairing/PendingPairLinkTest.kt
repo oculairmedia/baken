@@ -8,7 +8,7 @@ import org.junit.Test
 
 /** letta-mobile-dpv7m.3: a deep-linked pairing link is handed over once, in memory. */
 class PendingPairLinkTest {
-    private val link = "meridian://pair?qr=letta-qr-v1.eyJ2IjoxfQ&dial=h%3A1"
+    private val link = "baken://pair?qr=letta-qr-v1.eyJ2IjoxfQ&dial=h%3A1"
 
     @Test
     fun aPairLinkIsTakenExactlyOnce() {
@@ -21,7 +21,8 @@ class PendingPairLinkTest {
 
     @Test
     fun otherDeepLinksAreNotTreatedAsPairing() {
-        assertFalse(PendingPairLink.offer("letta://agent/agent-1"))
+        assertFalse(PendingPairLink.offer("baken://agent/agent-1"))
+        assertFalse("the retired scheme", PendingPairLink.offer("meridian://pair?qr=letta-qr-v1.eyJ2IjoxfQ"))
         assertFalse(PendingPairLink.offer(null))
         assertNull(PendingPairLink.take())
     }

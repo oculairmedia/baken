@@ -104,25 +104,27 @@ user-writable directory, then launch its `AppRun` (keep the whole extracted tree
 mkdir -p "$HOME/.local/opt"
 # Updating: remove the previous extracted tree first, or mv nests the new one inside it
 # and the menu entry keeps launching the old AppRun.
-rm -rf "$HOME/.local/opt/letta-desktop"
-mv squashfs-root "$HOME/.local/opt/letta-desktop"
-"$HOME/.local/opt/letta-desktop/AppRun"
+rm -rf "$HOME/.local/opt/baken"
+mv squashfs-root "$HOME/.local/opt/baken"
+"$HOME/.local/opt/baken/AppRun"
 ```
 
-For menu integration, create `~/.local/share/applications/letta-desktop.desktop`
+For menu integration, create `~/.local/share/applications/baken.desktop`
 with the following content, replacing `/home/YOU` with your actual home path.
-The directory and entry file keep their `letta-desktop` names so an existing
-extracted install and its menu entry are replaced in place, not duplicated.
-Use the existing image's icon if desired; the minimal entry needs no icon:
+An install from before the Baken rename used `letta-desktop` for both: delete
+`~/.local/opt/letta-desktop` and `~/.local/share/applications/letta-desktop.desktop`
+so the menu shows one entry. Use the existing image's icon if desired; the minimal
+entry needs no icon:
 
 ```ini
 [Desktop Entry]
 Type=Application
 Name=Baken
-Exec="/home/YOU/.local/opt/letta-desktop/AppRun" %U
+Exec="/home/YOU/.local/opt/baken/AppRun" %U
 Terminal=false
 Categories=Utility;
-MimeType=x-scheme-handler/meridian;
+StartupWMClass=baken
+MimeType=x-scheme-handler/baken;
 ```
 
 Quit the running app before replacing an extracted installation. Keep the
@@ -264,8 +266,8 @@ property selects the variant:
 
 | Asset | Build | ABIs | Embedded letta-code runtime | LiteRT-LM on-device model | Size |
 |---|---|---|---|---|---|
-| `letta-mobile-<tag>-full.apk` | `-PembedLettaCodeNative=true -PembedLettaCodeAssets=true` | arm64-v8a | yes (libnode, git/bash/curl/node helpers, npm assets) | yes | ~95-105 MB (estimate from by4vm.107) |
-| `letta-mobile-<tag>-lite.apk` | no embed flags (the default) | arm64-v8a, armeabi-v7a, x86_64 | no | no | ~95 MB (measured 2026-10-16: `playBenchmark`, unstripped `.so`) |
+| `baken-<tag>-full.apk` | `-PembedLettaCodeNative=true -PembedLettaCodeAssets=true` | arm64-v8a | yes (libnode, git/bash/curl/node helpers, npm assets) | yes | ~95-105 MB (estimate from by4vm.107) |
+| `baken-<tag>-lite.apk` | no embed flags (the default) | arm64-v8a, armeabi-v7a, x86_64 | no | no | ~95 MB (measured 2026-10-16: `playBenchmark`, unstripped `.so`) |
 
 `lite` is what CI's `android.yml` builds (`root-debug` on PRs, `play-release` on `main`), so
 CI never pays for the runtime packaging; only `release.yml` builds `full`. With the runtime off,

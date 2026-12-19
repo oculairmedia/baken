@@ -9,7 +9,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * GraalVM native image's reachability metadata under the tracing agent, and smoke launches. It is
  * off unless the launch sets [PROPERTY] to the dwell per page in milliseconds. Every page kind is
  * visited (the `when` below makes a new kind a compile error until it is placed), Skills in both
- * sections and Settings at every section, each opened through its `meridian://` link so the walk
+ * sections and Settings at every section, each opened through its `baken://` link so the walk
  * takes the same route a deep link does.
  */
 object ShellRouteWalk {

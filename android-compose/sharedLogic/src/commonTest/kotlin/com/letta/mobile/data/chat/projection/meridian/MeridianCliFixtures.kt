@@ -16,7 +16,7 @@ object MeridianCliFixtures {
         """{"error":"denied","command":"$command","message":"$message"}"""
 
     const val HOST_UNAVAILABLE_JSON = """{"error":"host_unavailable","message":"connect /run/meridian/tools.sock: no such file"}"""
-    const val HOST_UNAVAILABLE = "$HOST_UNAVAILABLE_JSON\nThe Meridian host is not answering; retry in a few seconds."
+    const val HOST_UNAVAILABLE = "$HOST_UNAVAILABLE_JSON\nThe Baken host is not answering; retry in a few seconds."
 
     const val USAGE_JSON = """{"error":"usage","command":"canvas compose","message":"give the input on stdin or with --input-file, not both"}"""
     const val USAGE = "$USAGE_JSON\nRun: meridian canvas --help"

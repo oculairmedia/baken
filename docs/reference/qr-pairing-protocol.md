@@ -71,7 +71,7 @@ fields produce a format error; an unsupported version is reported separately.
 ### 5.3 Reachability
 
 The envelope has no address. `PairLink` wraps it as
-`meridian://pair?qr=<envelope>&dial=<percent-encoded hint>`. A hint can be a ticket,
+`baken://pair?qr=<envelope>&dial=<percent-encoded hint>`. A hint can be a ticket,
 node/address or host:port, but the redeemer must still target the envelope's node.
 `IrohPairingRedeemer` rejects an explicit hint naming a different node.
 
@@ -93,8 +93,9 @@ Do not assume that every restart purges invitations.
 
 The envelope is `letta-qr-v1.<base64url-json>`. The parser accepts optional
 base64url padding (`ABSENT_OPTIONAL`), not a requirement for missing padding to fail.
-`PairLink` accepts bare envelopes, `meridian://pair?…`, `letta://pair?…`, and
-those URI schemes with a slash before the query.
+`PairLink` accepts bare envelopes and `baken://pair?…`, with or without a slash before
+the query. The older `meridian://` and `letta://` schemes are no longer accepted
+(letta-mobile-j7trt): links are minted per invite and expire, so none outlive a release.
 
 ### 7.2 Confirmation
 

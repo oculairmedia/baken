@@ -170,7 +170,7 @@ class MainActivity : ComponentActivity() {
                 val payload = crash.sentryEventId
                     ?: "${crash.type}: ${crash.message}\n${crash.stackHead}"
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager
-                clipboard?.setPrimaryClip(ClipData.newPlainText("letta-mobile crash", payload))
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Baken crash", payload))
                 Toast.makeText(this@MainActivity, "Copied to clipboard", Toast.LENGTH_SHORT).show()
             }
             overlays.show(Overlay.Snackbar(summary, presentation = OverlayPresentation.Long, response = OverlayResponse(copy)))

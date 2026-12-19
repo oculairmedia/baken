@@ -70,7 +70,8 @@ class IrohConversationRecompileClient(private val transport: IrohAdminRpcLink) :
     }
 
     companion object {
-        const val HOST_NEEDS_UPDATE = "This host can't recompile yet: update its Letta Mobile wrapper."
+        const val HOST_NEEDS_UPDATE =
+            "This host can't recompile yet: update its ${com.letta.mobile.data.model.DisplayNames.PRODUCT} wrapper."
     }
 }
 

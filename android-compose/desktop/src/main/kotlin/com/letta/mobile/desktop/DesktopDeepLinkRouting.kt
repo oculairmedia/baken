@@ -15,7 +15,7 @@ internal data class DesktopDeepLinkRequest(val sequence: Long, val uri: URI) {
     override fun toString(): String = "DesktopDeepLinkRequest(sequence=$sequence, ${uri.scheme}://${uri.host})"
 }
 
-/** letta-mobile-ckmub.3.4: `meridian://` links are parsed by the shared [ShellDeepLink]. */
+/** letta-mobile-ckmub.3.4: `baken://` links are parsed by the shared [ShellDeepLink]. */
 internal fun parseDesktopDeepLink(uri: URI): ShellLink? = ShellDeepLink.parse(uri.toString())
 
 /** Where each kind of deep link goes; grouped so the routing functions stay small. */

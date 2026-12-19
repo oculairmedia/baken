@@ -156,7 +156,7 @@ class ComposerTypingBenchmark {
 
     private companion object {
         // Match the suffixed package from :app's `benchmark` buildType.
-        const val TARGET_PACKAGE = "ca.oculair.meridian.benchmark"
+        const val TARGET_PACKAGE = "ca.oculair.baken.benchmark"
         const val WORKING_MARGIN_MS = 5_000L
         const val WORKING_WINDOW_MS = 25_000L
         const val DEFAULT_ITERATIONS = 5

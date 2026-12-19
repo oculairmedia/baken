@@ -130,7 +130,7 @@ class PendingJoinsTest {
         val future = JoinFixtures.request.copy(createdAtSec = JoinFixtures.NOW_SEC + JoinPolicy.CLOCK_SKEW_SEC + 1)
         assertEquals(JoinRefusalCode.EXPIRED, refusal { host.joins.admit(link(expired), admin) }())
         assertEquals(JoinRefusalCode.CLOCK_WRONG, refusal { host.joins.admit(link(future), admin) }())
-        assertEquals(JoinRefusalCode.NOT_A_JOIN_CODE, refusal { host.joins.admit("meridian://pair?x", admin) }())
+        assertEquals(JoinRefusalCode.NOT_A_JOIN_CODE, refusal { host.joins.admit("baken://pair?x", admin) }())
     }
 
     @Test

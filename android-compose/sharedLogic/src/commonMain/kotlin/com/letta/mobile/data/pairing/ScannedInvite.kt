@@ -61,7 +61,7 @@ object ScannedInviteParser {
     private val json = Json { ignoreUnknownKeys = true }
     private val base64 = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT_OPTIONAL)
 
-    /** Accepts a pairing link (`meridian://pair?…`, `letta://pair?…`) or a bare `letta-qr-v1.` envelope. */
+    /** Accepts a pairing link (`baken://pair?…`) or a bare `letta-qr-v1.` envelope. */
     fun parse(raw: String): ParsedInvite {
         val link = PairLink.parse(raw) ?: return ParsedInvite.invalid(InviteFormatError.NOT_A_PAIRING_CODE)
         val body = decodeBody(link.qrInvite.removePrefix(PairLink.QR_SCHEME_PREFIX))

@@ -29,7 +29,7 @@ object PairingStrings {
     const val SCAN_WITH_CAMERA = "Scan with camera"
     const val PASTE_ONLY_HINT = "Paste the pairing link from the other device's \"Pair a device\" screen or the host's pair command."
     const val PASTE_LABEL = "Pairing link"
-    const val PASTE_HINT = "meridian://pair?…"
+    const val PASTE_HINT = "baken://pair?…"
     const val PASTE_ACTION = "Continue"
     const val TORCH_ON = "Turn flashlight off"
     const val TORCH_OFF = "Turn flashlight on"

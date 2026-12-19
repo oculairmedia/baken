@@ -35,7 +35,7 @@ from dataclasses import dataclass, replace
 import psutil
 
 MB = 1024 * 1024
-APP_ID = "ca.oculair.meridian.native-perf"
+APP_ID = "ca.oculair.baken.native-perf"
 # Memory samples taken when the report reaches each milestone.
 SAMPLES = {"settled": "start", "session-done": "session", "gc-done": "after_gc"}
 

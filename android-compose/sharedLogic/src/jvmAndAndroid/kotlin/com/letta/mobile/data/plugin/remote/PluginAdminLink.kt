@@ -51,7 +51,8 @@ fun interface PluginPackageUploader {
 val PluginAdminLink.supportsPlugins: Boolean get() = PluginAdminRpc.CAPABILITY in hostCapabilities
 
 /** The reason every call answers on a host without `plugins_v1`. */
-const val PLUGINS_UNSUPPORTED: String = "This host does not run plugins: turn them on, or update its Letta Mobile wrapper."
+const val PLUGINS_UNSUPPORTED: String =
+    "This host does not run plugins: turn them on, or update its ${com.letta.mobile.data.model.DisplayNames.PRODUCT} wrapper."
 
 /** One `plugins.*` call: the host's result, or its refusal (or the connection's failure) as the reason. */
 internal suspend fun PluginAdminLink.call(method: String, params: JsonObject = JsonObject(emptyMap())): PluginCatalogResult<JsonElement> {

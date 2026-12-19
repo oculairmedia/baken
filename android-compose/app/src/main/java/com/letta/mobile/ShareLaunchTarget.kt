@@ -81,7 +81,7 @@ data class ShareLaunchTarget(
             return if (length <= MAX_SHARED_TEXT_LENGTH) {
                 this
             } else {
-                take(MAX_SHARED_TEXT_LENGTH) + "\n\n[Shared content truncated for Letta Mobile.]"
+                take(MAX_SHARED_TEXT_LENGTH) + "\n\n[Shared content truncated for ${com.letta.mobile.data.model.DisplayNames.PRODUCT}.]"
             }
         }
     }

@@ -29,8 +29,8 @@ import kotlin.test.assertTrue
  */
 class QrCodeGeneratorZxingTest {
 
-    private val link = "meridian://join?t=letta-join-v1." +
-        "eyJ2IjoxLCJub2RlIjoiN2Y0YzJhOWUxYjNkIiwic2NvcGUiOiJjaGF0IiwiZXhwIjoxNzYzMDAwMDAwfQ.c2lnbmF0dXJlLWJ5dGVz".repeat(2).take(118)
+    private val link = "baken://join?t=letta-join-v1." +
+        "eyJ2IjoxLCJub2RlIjoiN2Y0YzJhOWUxYjNkIiwic2NvcGUiOiJjaGF0IiwiZXhwIjoxNzYzMDAwMDAwfQ.c2lnbmF0dXJlLWJ5dGVz".repeat(2).take(121)
 
     private val payloads: List<Pair<String, QrErrorCorrection>> by lazy { generatePayloads() }
 
@@ -191,7 +191,7 @@ class QrCodeGeneratorZxingTest {
             val text = when (i % 5) {
                 0 -> (1..length).map { urlChars.random(random) }.joinToString("")
                 1 -> (1..length).map { alnumChars.random(random) }.joinToString("")
-                2 -> "meridian://join?t=letta-join-v1." + (1..length).map { base64Chars.random(random) }.joinToString("")
+                2 -> "baken://join?t=letta-join-v1." + (1..length).map { base64Chars.random(random) }.joinToString("")
                 3 -> (1..length / 3 + 1).joinToString("") { unicode.random(random) }
                 else -> (1..length).map { Char(random.nextInt(32, 127)) }.joinToString("")
             }

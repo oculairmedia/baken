@@ -185,8 +185,8 @@ private fun PreparedLettaCodeProject.memfsEnvironment(toolInstaller: AndroidEmbe
     File(homeDirectory, ".gitconfig").writeText(
         """
         [user]
-            name = Letta Mobile
-            email = letta-mobile@localhost
+            name = Baken
+            email = baken@localhost
         [core]
             hooksPath = ${disabledHooksDirectory.absolutePath}
         [maintenance]

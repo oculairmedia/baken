@@ -762,7 +762,7 @@ class DefaultAppServerController(
 
         private val DEFAULT_CLIENT_INFO = AppServerRuntimeStartClientInfo(
             name = "letta-mobile-controller",
-            title = "Letta Mobile Controller",
+            title = "${com.letta.mobile.data.model.DisplayNames.PRODUCT} Controller",
             version = "0.2.0",
         )
 

@@ -6,7 +6,7 @@
 # Usage:
 #   scripts/capture-touch-stall.sh <adb-serial> [out-root]
 #
-#   PKG=com.letta.mobile.dev   app package to inspect (default shown)
+#   PKG=ca.oculair.baken.dev   app package to inspect (default shown)
 #   GETEVENT_SECONDS=10        how long to record raw touch events; tap the
 #                              stuck screen a few times while it records
 #
@@ -21,7 +21,7 @@ fi
 
 SERIAL="$1"
 OUT_ROOT="${2:-touch-stall-captures}"
-PKG="${PKG:-com.letta.mobile.dev}"
+PKG="${PKG:-ca.oculair.baken.dev}"
 GETEVENT_SECONDS="${GETEVENT_SECONDS:-10}"
 OUT="$OUT_ROOT/touch-stall-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$OUT"

@@ -44,7 +44,7 @@
 # plant a code word in its chat); touches only the Pixel 2 XL. Exit 0 only if every run passes PRE and items 1, 2, 3, 5 and 6.
 #
 # Env: RUNS (1) | CLIPS (all three, in the order above; run k of a sweep plays CLIPS[k]) | DEVICE_SERIAL (711KPAE0914240, anything
-#      else is refused) | PKG (com.letta.mobile.dev) | OUT_ROOT (/tmp/voice-device-check) | EXPECT_WRAPPER (local) |
+#      else is refused) | PKG (ca.oculair.baken.dev) | OUT_ROOT (/tmp/voice-device-check) | EXPECT_WRAPPER (local) |
 #      WRAPPER_LOGS (space-separated "local:<path>" or "ssh:<alias>:<path>" sources) | BUSY_WAIT_S (300) | FLOW_TIMEOUT_S (180) |
 #      FRAMES (1) | SCRATCH_AGENT (agent-local-4e5942e0-b867-4a17-88fa-41b37df5dbca, the only agent the phone may use) |
 #      SCRATCH_CONVERSATION (empty: a fresh conversation of the scratch agent is created per run, because the phone's agent orb opens the agent's newest chat and an old one fills with long replies, which makes screenshots too big for Maestro) | LETTA_BIN (letta)
@@ -52,7 +52,7 @@ set -uo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SERIAL="${DEVICE_SERIAL:-711KPAE0914240}"
-PKG="${PKG:-com.letta.mobile.dev}"
+PKG="${PKG:-ca.oculair.baken.dev}"
 RUNS="${RUNS:-1}"
 OUT_ROOT="${OUT_ROOT:-/tmp/voice-device-check}"
 EXPECT_WRAPPER="${EXPECT_WRAPPER:-local}"

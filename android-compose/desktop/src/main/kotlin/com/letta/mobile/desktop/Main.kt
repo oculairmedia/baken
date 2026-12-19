@@ -73,7 +73,7 @@ internal val CrashReportingExceptionHandlerFactory = desktopWindowExceptionHandl
     crashLogPath = DesktopCrashReporter::crashLogPath,
 )
 
-private const val LINUX_APP_ID = "ca.oculair.meridian.desktop"
+private const val LINUX_APP_ID = "ca.oculair.baken.desktop"
 internal const val DESKTOP_APP_NAME = com.letta.mobile.data.model.DisplayNames.PRODUCT
 
 /** How long packaging's AOT training run keeps the app open, so startup's loads finish too. */

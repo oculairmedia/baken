@@ -144,8 +144,8 @@ class BrowserQrLoginEndToEndTest {
 
     @Test
     fun aPairingInviteIsNotMistakenForABrowserCode() {
-        assertFalse(JoinApproval.isJoinCode("meridian://pair?q=letta-qr-v1.abc"))
-        assertTrue(JoinApproval.isJoinCode("  meridian://join?t=letta-join-v1.x"))
+        assertFalse(JoinApproval.isJoinCode("baken://pair?q=letta-qr-v1.abc"))
+        assertTrue(JoinApproval.isJoinCode("  baken://join?t=letta-join-v1.x"))
         assertTrue(JoinApproval.isJoinCode("letta-join-v1.x"))
     }
 }

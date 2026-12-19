@@ -4,7 +4,7 @@
 
 Baken is a Kotlin Multiplatform project that ships **three clients** from one `sharedLogic` codebase:
 
-- **Android app** (`ca.oculair.meridian` release / `com.letta.mobile.dev` debug) — Compose UI, Hilt, Room, Material 3, A2UI renderer.
+- **Android app** (`ca.oculair.baken` release / `ca.oculair.baken.dev` debug) — Compose UI, Hilt, Room, Material 3, A2UI renderer.
 - **Compose Desktop** — same `sharedLogic`, Skiko rendering, packaged CLI.
 - **Browser WASM** — shared domain and Compose UI, with browser host bindings.
 

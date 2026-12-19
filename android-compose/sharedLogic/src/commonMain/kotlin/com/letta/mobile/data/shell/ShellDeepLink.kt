@@ -9,7 +9,7 @@ sealed interface ShellLink {
     data class Open(val destination: ShellDestination) : ShellLink
 
     /**
-     * A scan-to-pair link (`meridian://pair?…` / `letta://pair?…`). It carries
+     * A scan-to-pair link (`baken://pair?…`). It carries
      * a one-time secret: hosts hand it over in memory and open their pairing surface; it is never
      * a route argument and never printed.
      */
@@ -19,17 +19,18 @@ sealed interface ShellLink {
 }
 
 /**
- * The one parser for `meridian://` links, shared by every client.
+ * The one parser for `baken://` links, shared by every client.
  *
- * - `meridian://pair?qr=…` (and the `letta://pair` alias) -> [ShellLink.Pair]
- * - `meridian://conversations` -> the chat page; `meridian://conversation/<id>` -> that conversation
- * - `meridian://agent/<id>` -> that agent's newest conversation; `meridian://settings` -> Settings
- * - `meridian://<canonical route>` (see [ShellRoute]), e.g. `meridian://skills?section=tools`
+ * - `baken://pair?qr=…` -> [ShellLink.Pair]
+ * - `baken://conversations` -> the chat page; `baken://conversation/<id>` -> that conversation
+ * - `baken://agent/<id>` -> that agent's newest conversation; `baken://settings` -> Settings
+ * - `baken://<canonical route>` (see [ShellRoute]), e.g. `baken://skills?section=tools`
  *
- * Anything else, including the opaque `meridian:settings` form, is null.
+ * Anything else, including the opaque `baken:settings` form and the retired `meridian://` and `letta://` schemes
+ * (dropped with the rename), is null.
  */
 object ShellDeepLink {
-    private const val SCHEME = "meridian://"
+    private const val SCHEME = "baken://"
 
     fun parse(raw: String): ShellLink? {
         val value = raw.trim()
@@ -49,6 +50,6 @@ object ShellDeepLink {
         return destination?.let(ShellLink::Open)
     }
 
-    /** The `meridian://` link that opens [destination]. */
+    /** The `baken://` link that opens [destination]. */
     fun linkTo(destination: ShellDestination): String = SCHEME + ShellRoute.encode(destination)
 }

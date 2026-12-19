@@ -170,9 +170,9 @@ class PairingSurfacesUiTest {
         onNodeWithTag(PairingTags.OPEN_SETTINGS).performClick()
         assertEquals(1, settings)
         onNodeWithTag(PairingTags.PASTE_TOGGLE).assertTextContains(PairingStrings.PASTE_INSTEAD).performClick()
-        onNodeWithTag(PairingTags.PASTE_FIELD).performTextInput("meridian://pair?qr=x")
+        onNodeWithTag(PairingTags.PASTE_FIELD).performTextInput("baken://pair?qr=x")
         onNodeWithTag(PairingTags.PASTE_SUBMIT).performClick()
-        assertEquals(listOf("meridian://pair?qr=x"), r.submitted)
+        assertEquals(listOf("baken://pair?qr=x"), r.submitted)
     }
 
     @Test
@@ -211,9 +211,9 @@ class PairingSurfacesUiTest {
         var submitted: String? = null
         setContent { MaterialTheme { PairCodeEntry(onSubmit = { submitted = it }) } }
         onNodeWithTag(PairingTags.PASTE_SUBMIT).assertIsNotEnabled()
-        onNodeWithTag(PairingTags.PASTE_FIELD).performTextInput("  meridian://pair?qr=letta-qr-v1.x  ")
+        onNodeWithTag(PairingTags.PASTE_FIELD).performTextInput("  baken://pair?qr=letta-qr-v1.x  ")
         onNodeWithTag(PairingTags.PASTE_SUBMIT).assertIsEnabled().performClick()
-        assertEquals("meridian://pair?qr=letta-qr-v1.x", submitted)
+        assertEquals("baken://pair?qr=letta-qr-v1.x", submitted)
     }
 }
 

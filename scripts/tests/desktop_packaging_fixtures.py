@@ -36,19 +36,19 @@ class LinuxPackageFixtures(DesktopSmokeFixtures):
         write(self.runtime / 'runtime-manifest.json', '{"node":"24.13.1","lettaCode":"0.34.14"}')
         write(self.runtime / 'node_modules/@letta-ai/letta-code/letta.js', '// fixture')
         write(self.runtime / 'node_modules/@letta-ai/letta-code/package.json', '{"version":"0.34.14"}')
-        self.cfg = write(self.root / 'lib/app/Meridian Desktop.cfg',
+        self.cfg = write(self.root / 'lib/app/Baken.cfg',
                          'app.mainclass=com.letta.mobile.desktop.MainKt\napp.classpath=$APPDIR/natives.jar\n'
                          'java-options=-Djpackage.app-version=0.26.0\n'
-                         'java-options=-Dnucleus.app.id=Meridian Desktop\n'
-                         'java-options=-Dnucleus.app.id=ca.oculair.meridian.desktop\n'
+                         'java-options=-Dnucleus.app.id=Baken\n'
+                         'java-options=-Dnucleus.app.id=ca.oculair.baken.desktop\n'
                          '-Dletta.desktop.runtime.node=$APPDIR/resources/letta-code-runtime/node\n'
                          '-Dletta.desktop.runtime.lettaJs=$APPDIR/resources/letta-code-runtime/node_modules/@letta-ai/letta-code/letta.js\n')
         write(self.root / 'lib/runtime/lib/server/libjvm.so', elf())
-        write(self.root / 'bin/Meridian Desktop', elf(), True)
+        write(self.root / 'bin/Baken', elf(), True)
         write(self.root / 'lib/runtime/release', 'JAVA_VERSION="25.0.4"\nOS_ARCH="x86_64"\n')
         write(self.root / 'AppRun', '#!/bin/sh\n', True)
-        write(self.root / 'meridian.desktop', '[Desktop Entry]\nType=Application\nName=Baken\nExec=meridian %U\nIcon=meridian\nX-AppImage-Version=0.26.0\n')
-        write(self.root / 'meridian.png', b'fixture')
+        write(self.root / 'baken.desktop', '[Desktop Entry]\nType=Application\nName=Baken\nExec=baken %U\nIcon=baken\nX-AppImage-Version=0.26.0\n')
+        write(self.root / 'baken.png', b'fixture')
         for name in ('libappindicator3.so.1', 'libindicator3.so.7'):
             write(self.root / 'usr/lib' / name, elf())
         self.rive = write(self.root / 'lib/app/resources/librive_desktop_bridge.so', elf())

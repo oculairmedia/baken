@@ -13,24 +13,30 @@ class PairLinkTest {
     fun encodeThenParseRoundTripsEnvelopeAndDial() {
         val link = PairLink(envelope, ticket)
         val encoded = link.encode()
-        assertEquals(true, encoded.startsWith("meridian://pair?qr="))
+        assertEquals(true, encoded.startsWith("baken://pair?qr="))
         assertEquals(link, PairLink.parse(encoded))
     }
 
     @Test
-    fun acceptsTheLettaAliasABareEnvelopeAndAMissingDial() {
-        assertEquals(PairLink(envelope, null), PairLink.parse("letta://pair?qr=$envelope"))
+    fun acceptsABareEnvelopeAMissingDialAndAnyCaseOfTheScheme() {
+        assertEquals(PairLink(envelope, null), PairLink.parse("baken://pair/?qr=$envelope"))
         assertEquals(PairLink(envelope, null), PairLink.parse("  $envelope "))
-        assertEquals(PairLink(envelope, "n@h:1"), PairLink.parse("MERIDIAN://pair?dial=n%40h%3A1&qr=$envelope"))
+        assertEquals(PairLink(envelope, "n@h:1"), PairLink.parse("BAKEN://pair?dial=n%40h%3A1&qr=$envelope"))
+    }
+
+    @Test
+    fun theRetiredMeridianAndLettaSchemesAreNoLongerPairingLinks() {
+        assertNull(PairLink.parse("meridian://pair?qr=$envelope"))
+        assertNull(PairLink.parse("letta://pair?qr=$envelope"))
     }
 
     @Test
     fun rejectsAnythingThatIsNotAPairingLink() {
         assertNull(PairLink.parse("https://example.com/?qr=$envelope"))
-        assertNull(PairLink.parse("meridian://pair?qr=not-an-envelope"))
-        assertNull(PairLink.parse("meridian://pair?qr=%ZZ"))
-        assertNull(PairLink.parse("meridian://conversation/abc"))
-        assertFalse(PairLink.isPairLink("letta://agent/abc"))
+        assertNull(PairLink.parse("baken://pair?qr=not-an-envelope"))
+        assertNull(PairLink.parse("baken://pair?qr=%ZZ"))
+        assertNull(PairLink.parse("baken://conversation/abc"))
+        assertFalse(PairLink.isPairLink("baken://agent/abc"))
     }
 
     @Test

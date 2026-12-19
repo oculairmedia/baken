@@ -86,7 +86,7 @@ object Main {
     }
 
     private val USAGE = """
-        meridian - drive Letta Mobile transport and timeline code paths headlessly.
+        meridian - drive Baken transport and timeline code paths headlessly.
 
         Usage:
           ./gradlew :cli:run -PcliArgs="<command> [options]"

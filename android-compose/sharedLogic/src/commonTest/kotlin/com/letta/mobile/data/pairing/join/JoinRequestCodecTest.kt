@@ -17,7 +17,7 @@ class JoinRequestCodecTest {
     @Test
     fun encodesTheDocumentedLinkExactly() {
         assertEquals(
-            "meridian://join?t=letta-join-v1.$node.$nonceText.$NOW_SEC.$chromeName",
+            "baken://join?t=letta-join-v1.$node.$nonceText.$NOW_SEC.$chromeName",
             JoinRequestCodec.encode(request),
         )
     }
@@ -25,7 +25,7 @@ class JoinRequestCodecTest {
     @Test
     fun roundTripsAndAcceptsTheBarePayloadAndAnUpperCaseScheme() {
         val link = JoinRequestCodec.encode(request)
-        listOf(link, link.removePrefix(JoinRequestCodec.LINK_PREFIX), "  MERIDIAN://JOIN?t=" + link.substringAfter("?t=") + " ")
+        listOf(link, link.removePrefix(JoinRequestCodec.LINK_PREFIX), "  BAKEN://JOIN?t=" + link.substringAfter("?t=") + " ")
             .forEach { assertEquals(ParsedJoin.Valid(request), JoinRequestCodec.parse(it), it) }
     }
 
@@ -33,7 +33,7 @@ class JoinRequestCodecTest {
     fun rejectsBadInputWithTheRightReason() {
         val cases = mapOf(
             "https://example.com/" to JoinFormatError.NOT_A_JOIN_CODE,
-            "meridian://pair?qr=letta-qr-v1.abc" to JoinFormatError.NOT_A_JOIN_CODE,
+            "baken://pair?qr=letta-qr-v1.abc" to JoinFormatError.NOT_A_JOIN_CODE,
             "letta-join-v2.$node.$nonceText.1.$chromeName" to JoinFormatError.NOT_A_JOIN_CODE,
             "letta-join-v1.$node.$nonceText.1" to JoinFormatError.MALFORMED,
             "letta-join-v1.$node.$nonceText.1.$chromeName.extra" to JoinFormatError.MALFORMED,
