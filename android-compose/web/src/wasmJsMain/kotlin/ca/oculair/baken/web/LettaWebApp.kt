@@ -20,6 +20,10 @@ import ca.oculair.baken.ui.mascot.rememberMascotRegistry
 import ca.oculair.baken.ui.shell.pages.ShellHomeBackendFleetEffect
 import ca.oculair.baken.ui.shell.pages.rememberShellLibraryControllers
 import ca.oculair.baken.ui.shell.rememberShellWorkspaceState
+import ca.oculair.baken.data.node.placement.remote.RemotePlacementViewBindings
+import ca.oculair.baken.data.node.placement.remote.RemotePlacementViewClient
+import ca.oculair.baken.ui.shell.execution.LocalExecutionPickers
+import ca.oculair.baken.ui.shell.placement.LocalAgentReplicationSource
 import ca.oculair.baken.ui.shell.workspace.LettaShellWorkspace
 import ca.oculair.baken.ui.shell.workspace.ReportCompositionPasses
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceHeaderBinding
@@ -72,7 +76,14 @@ fun LettaWebApp(telemetry: ca.oculair.baken.util.TelemetryRecorder) {
     val page = WebPageInputs(chat, connection, app.canvas, settings, WebPagesSession(graph, controllers, app.services, onRosterChanged))
     val header = rememberShellWorkspaceHeader(ShellWorkspaceHeaderBinding(shell.navigator, layout, webSearch(shell, page), chat.list::tab))
     val host = rememberShellWorkspaceHost(page, Triple(shell, chat.owner, chat.list.state)) { webWorkspaceHost(shell, it) }
-    CompositionLocalProvider(LocalHighContrastPreference provides highContrastPreference) {
+    val remotePlacement = remember(app.gateway.adminRpc) {
+        RemotePlacementViewBindings(RemotePlacementViewClient(app.gateway.adminRpc))
+    }
+    CompositionLocalProvider(
+        LocalHighContrastPreference provides highContrastPreference,
+        LocalAgentReplicationSource provides remotePlacement.replicationSource,
+        LocalExecutionPickers provides remotePlacement.executionPickers,
+    ) {
         HostAppearanceTheme(app.gateway.hostAppearance) {
             ProvideAdaptivePointerHost {
                 ProvideFrameMascots(remember { RiveCanvasRenderer() }, rememberMascotRegistry(backend.agents.value)) {
