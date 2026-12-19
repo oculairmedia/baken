@@ -116,35 +116,35 @@ class FirstOpenScreensRenderTest {
     }
 
     @Test
-    fun theCodeShowsAsTwoGroupsOfThree() = renderOnce { FirstOpenStepScreen(FirstOpenStep.CheckCode(code), inputs(), actions) }.run {
+    fun theCodeShowsAsTwoGroupsOfThree() = renderOnce { FirstOpenStepScreen(FirstOpenStep.CheckCode(code), inputs(), actions) }.check {
         onNodeWithTag(FirstOpenTags.CODE).assertTextContains(JoinStrings.spaced(code))
     }
 
     @Test
-    fun welcomesChoicesSayWhatTheyDo() = renderOnce { FirstOpenStepScreen(FirstOpenStep.Welcome, inputs(), actions) }.run {
+    fun welcomesChoicesSayWhatTheyDo() = renderOnce { FirstOpenStepScreen(FirstOpenStep.Welcome, inputs(), actions) }.check {
         onNodeWithTag(FirstOpenTags.ALREADY_USE).performClick()
         onNodeWithTag(FirstOpenTags.SET_UP_HERE).performClick()
-        assertEquals(listOf(FirstOpenEvent.AlreadyUseBaken, FirstOpenEvent.SetUpHere), events)
+        assertEquals<List<FirstOpenEvent>>(listOf(FirstOpenEvent.AlreadyUseBaken, FirstOpenEvent.SetUpHere), events.toList())
     }
 
     @Test
     fun theServerAddressIsOnlyUnderAdvanced() {
         for ((_, step, _) in screens.filter { it.second != FirstOpenStep.Advanced }) {
-            renderOnce { FirstOpenStepScreen(step, inputs(), actions) }.run {
+            renderOnce { FirstOpenStepScreen(step, inputs(), actions) }.check {
                 assertEquals(0, onAllNodesWithText(FirstOpenStrings.SERVER_ADDRESS).fetchSemanticsNodes().size, "$step")
             }
         }
     }
 
     @Test
-    fun connectWaitsForAnAddress() = renderOnce { FirstOpenStepScreen(FirstOpenStep.Advanced, inputs(), actions) }.run {
+    fun connectWaitsForAnAddress() = renderOnce { FirstOpenStepScreen(FirstOpenStep.Advanced, inputs(), actions) }.check {
         onNodeWithTag(FirstOpenTags.CONNECT).assertIsNotEnabled()
     }
 
     @Test
     fun aDeviceThatCannotRunBakenOffersOnlyItsOwnServer() = renderOnce {
         FirstOpenStepScreen(FirstOpenStep.SetUpHere, FirstOpenInputs(inputs().scan, 0L, "Phone", canSetUpHere = false), actions)
-    }.run {
+    }.check {
         assertEquals(0, onAllNodesWithText(FirstOpenStrings.CONTINUE).fetchSemanticsNodes().size)
         onNodeWithTag(FirstOpenTags.OWN_SERVER).assertIsDisplayed()
     }
@@ -153,20 +153,20 @@ class FirstOpenScreensRenderTest {
     fun eachFailureHasOneWayForward() {
         for (failure in FirstOpenFailure.entries) {
             events.clear()
-            renderOnce { FirstOpenStepScreen(FirstOpenStep.Failed(failure), inputs(), actions) }.run {
+            renderOnce { FirstOpenStepScreen(FirstOpenStep.Failed(failure), inputs(), actions) }.check {
                 onNodeWithTag(FirstOpenTags.FAILURE_ACTION).performClick()
             }
-            val expected = if (failure == FirstOpenFailure.CAMERA_OFF) emptyList() else listOf(FirstOpenEvent.Forward)
-            assertEquals(expected, events, "$failure")
+            val expected: List<FirstOpenEvent> = if (failure == FirstOpenFailure.CAMERA_OFF) emptyList() else listOf(FirstOpenEvent.Forward)
+            assertEquals(expected, events.toList(), "$failure")
         }
     }
 
     @Test
     fun theCameraOffScreenOffersSettingsAndPastingTheLink() = renderOnce {
         FirstOpenStepScreen(FirstOpenStep.Failed(FirstOpenFailure.CAMERA_OFF), inputs(CameraAccess.DENIED), actions)
-    }.run {
+    }.check {
         onNodeWithTag(FirstOpenTags.FAILURE_SECONDARY).performClick()
-        assertEquals(listOf(FirstOpenEvent.PasteInstead), events)
+        assertEquals<List<FirstOpenEvent>>(listOf(FirstOpenEvent.PasteInstead), events.toList())
     }
 
     // The device that already has access.
@@ -202,7 +202,7 @@ class FirstOpenScreensRenderTest {
     @Test
     fun theJoinCardShowsTheSameCodeAndDefaultsToEverything() = renderOnce {
         JoinRequestCardView(JoinRequestCard.Asking("Pixel 9 Pro", code), agents, cardActions)
-    }.run {
+    }.check {
         onNodeWithText(FirstOpenStrings.wantsToJoin("Pixel 9 Pro")).assertIsDisplayed()
         onNodeWithTag(FirstOpenTags.JOIN_CODE).assertTextContains(JoinStrings.spaced(code))
         val approve = bounds(FirstOpenTags.JOIN_APPROVE)
@@ -217,7 +217,7 @@ class FirstOpenScreensRenderTest {
     @Test
     fun pickAgentsNeedsAtLeastOneAgent() = renderOnce {
         JoinRequestCardView(JoinRequestCard.Asking("Pixel 9 Pro", code), agents, cardActions)
-    }.run {
+    }.check {
         onNodeWithTag(FirstOpenTags.JOIN_ACCESS + JoinAccessChoice.PICK_AGENTS.name).performClick()
         onNodeWithTag(FirstOpenTags.JOIN_APPROVE).assertIsNotEnabled()
         onNodeWithText("Meridian").performClick()
@@ -237,7 +237,7 @@ class FirstOpenScreensRenderTest {
     }
 
     /** Draws [content] [width] wide, writes it to build/first-open-renders/[name].png, then runs [checks]. */
-    private fun render(name: String, width: Dp, content: @Composable () -> Unit, checks: ComposeUiTest.() -> Unit) =
+    private fun render(name: String, width: Dp, content: @Composable () -> Unit, checks: ComposeUiTest.() -> Unit) {
         runDesktopComposeUiTest(width = WINDOW.value.toInt(), height = HEIGHT.value.toInt()) {
             show(width, content)
             val out = File("build/first-open-renders").apply { mkdirs() }.resolve("$name.png")
@@ -245,6 +245,7 @@ class FirstOpenScreensRenderTest {
             assertTrue(out.length() > 0)
             checks()
         }
+    }
 
     private fun ComposeUiTest.show(width: Dp, content: @Composable () -> Unit) {
         setContent {
@@ -258,9 +259,11 @@ class FirstOpenScreensRenderTest {
     private fun renderOnce(content: @Composable () -> Unit) = Deferred(content)
 
     private inner class Deferred(private val content: @Composable () -> Unit) {
-        fun run(block: ComposeUiTest.() -> Unit) = runDesktopComposeUiTest(width = 400, height = HEIGHT.value.toInt()) {
-            show(PHONE, content)
-            block()
+        fun check(block: ComposeUiTest.() -> Unit) {
+            runDesktopComposeUiTest(width = 400, height = HEIGHT.value.toInt()) {
+                show(PHONE, content)
+                block()
+            }
         }
     }
 

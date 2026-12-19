@@ -84,16 +84,19 @@ class NearbyJoinCoordinatorTest {
 
     @Test
     fun theApproverChoosesTheAccessAndItStaysCappedAtTheApproversOwn() = runTest {
-        // The requester asked for desktop; the approver picks chat (Chat only), then desktop (Everything) as an admin.
+        // The requester asked for desktop; the approver picks Chat only, or Everything (the desktop role).
+        val desktopApprover = IrohPeerCapabilities.DEFAULT_DESKTOP_ROLE + IrohPeerCapabilities.DEVICES_APPROVE
+        val chatApprover = IrohPeerCapabilities.CHAT_ROLE + IrohPeerCapabilities.DEVICES_APPROVE
         val cases = listOf(
-            Triple(IrohPeerCapabilities.DEVICES_APPROVE, JoinAccess.CHAT, IrohPeerCapabilities.CHAT_ROLE),
-            Triple(IrohPeerCapabilities.ADMIN_FULL, JoinAccess.DESKTOP, IrohPeerCapabilities.DEFAULT_DESKTOP_ROLE),
-            // A chat-only approver choosing Everything grants no more than it holds itself.
-            Triple(IrohPeerCapabilities.DEVICES_APPROVE, JoinAccess.DESKTOP, IrohPeerCapabilities.CHAT_ROLE),
+            Triple(desktopApprover, JoinAccess.CHAT, IrohPeerCapabilities.CHAT_ROLE),
+            Triple(desktopApprover, JoinAccess.DESKTOP, IrohPeerCapabilities.DEFAULT_DESKTOP_ROLE),
+            // Everything grants no more than the approver holds itself; a nearby join never lends admin.full.
+            Triple(chatApprover, JoinAccess.DESKTOP, IrohPeerCapabilities.CHAT_ROLE),
+            Triple(IrohPeerCapabilities.CHAT_ROLE + IrohPeerCapabilities.ADMIN_FULL, JoinAccess.DESKTOP, IrohPeerCapabilities.CHAT_ROLE),
         )
-        for ((authorization, chosen, granted) in cases) {
+        for ((approverGrant, chosen, granted) in cases) {
             val world = World(this)
-            world.pairing.setCapabilities(claimant.value, IrohPeerCapabilities.CHAT_ROLE + authorization)
+            world.pairing.setCapabilities(claimant.value, approverGrant)
             val requester = world.network.listen(JoinFixtures.browser)
             val id = world.enqueue().requestId
             val channel = requester.accept()
@@ -102,7 +105,7 @@ class NearbyJoinCoordinatorTest {
 
             val peer = world.coordinator.confirm(id, claimant, NearbyJoinCoordinator.Decision(nonce, chosen))
 
-            assertEquals(granted, peer.capabilities, "$authorization choosing $chosen")
+            assertEquals(granted, peer.capabilities, "$approverGrant choosing $chosen")
             assertEquals(JoinFrame.Admitted, JoinFrame.decode(checkNotNull(channel.receive())))
         }
     }
