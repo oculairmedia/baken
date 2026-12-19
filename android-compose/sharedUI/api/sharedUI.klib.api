@@ -7927,8 +7927,12 @@ final class ca.oculair.baken.ui.shell.palette/QuickQueryActions { // ca.oculair.
 }
 
 final class ca.oculair.baken.ui.shell.placement/ShellAgentReplication { // ca.oculair.baken.ui.shell.placement/ShellAgentReplication|null[0]
-    constructor <init>(ca.oculair.baken.data.node.placement/AgentReplication, kotlin/Function0<kotlin/Unit>?) // ca.oculair.baken.ui.shell.placement/ShellAgentReplication.<init>|<init>(ca.oculair.baken.data.node.placement.AgentReplication;kotlin.Function0<kotlin.Unit>?){}[0]
+    constructor <init>(ca.oculair.baken.data.node.placement/AgentReplication, kotlin/Function0<kotlin/Unit>?, kotlin/String? = ..., kotlin/Function0<kotlin/Unit>? = ...) // ca.oculair.baken.ui.shell.placement/ShellAgentReplication.<init>|<init>(ca.oculair.baken.data.node.placement.AgentReplication;kotlin.Function0<kotlin.Unit>?;kotlin.String?;kotlin.Function0<kotlin.Unit>?){}[0]
 
+    final val confirmedHostName // ca.oculair.baken.ui.shell.placement/ShellAgentReplication.confirmedHostName|{}confirmedHostName[0]
+        final fun <get-confirmedHostName>(): kotlin/String? // ca.oculair.baken.ui.shell.placement/ShellAgentReplication.confirmedHostName.<get-confirmedHostName>|<get-confirmedHostName>(){}[0]
+    final val openExecution // ca.oculair.baken.ui.shell.placement/ShellAgentReplication.openExecution|{}openExecution[0]
+        final fun <get-openExecution>(): kotlin/Function0<kotlin/Unit>? // ca.oculair.baken.ui.shell.placement/ShellAgentReplication.openExecution.<get-openExecution>|<get-openExecution>(){}[0]
     final val openMembers // ca.oculair.baken.ui.shell.placement/ShellAgentReplication.openMembers|{}openMembers[0]
         final fun <get-openMembers>(): kotlin/Function0<kotlin/Unit>? // ca.oculair.baken.ui.shell.placement/ShellAgentReplication.openMembers.<get-openMembers>|<get-openMembers>(){}[0]
     final val replication // ca.oculair.baken.ui.shell.placement/ShellAgentReplication.replication|{}replication[0]
@@ -12758,6 +12762,8 @@ final object ca.oculair.baken.ui.shell.palette/NewConversationPickerTags { // ca
 final object ca.oculair.baken.ui.shell.placement/ShellReplicationTags { // ca.oculair.baken.ui.shell.placement/ShellReplicationTags|null[0]
     final const val CHIP // ca.oculair.baken.ui.shell.placement/ShellReplicationTags.CHIP|{}CHIP[0]
         final fun <get-CHIP>(): kotlin/String // ca.oculair.baken.ui.shell.placement/ShellReplicationTags.CHIP.<get-CHIP>|<get-CHIP>(){}[0]
+    final const val HEADER_CHIP // ca.oculair.baken.ui.shell.placement/ShellReplicationTags.HEADER_CHIP|{}HEADER_CHIP[0]
+        final fun <get-HEADER_CHIP>(): kotlin/String // ca.oculair.baken.ui.shell.placement/ShellReplicationTags.HEADER_CHIP.<get-HEADER_CHIP>|<get-HEADER_CHIP>(){}[0]
 }
 
 final object ca.oculair.baken.ui.shell.rail/ShellAgentLibraryTags { // ca.oculair.baken.ui.shell.rail/ShellAgentLibraryTags|null[0]
@@ -16044,6 +16050,7 @@ final fun ca.oculair.baken.ui.shell.palette/ca_oculair_baken_ui_shell_palette_Pa
 final fun ca.oculair.baken.ui.shell.palette/ca_oculair_baken_ui_shell_palette_QuickQueryActions$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.shell.palette/ca_oculair_baken_ui_shell_palette_QuickQueryActions$stableprop_getter|ca_oculair_baken_ui_shell_palette_QuickQueryActions$stableprop_getter(){}[0]
 final fun ca.oculair.baken.ui.shell.palette/newConversationAgents(kotlin.collections/List<kotlin/Pair<kotlin/String, kotlin/String>>, kotlin.collections/List<ca.oculair.baken.data.model/Agent>, kotlin.collections/Map<kotlin/String, kotlin/Int>): kotlin.collections/List<ca.oculair.baken.ui.shell.palette/NewConversationAgent> // ca.oculair.baken.ui.shell.palette/newConversationAgents|newConversationAgents(kotlin.collections.List<kotlin.Pair<kotlin.String,kotlin.String>>;kotlin.collections.List<ca.oculair.baken.data.model.Agent>;kotlin.collections.Map<kotlin.String,kotlin.Int>){}[0]
 final fun ca.oculair.baken.ui.shell.palette/newConversationSections(ca.oculair.baken.ui.shell.palette/NewConversationDirectory): kotlin.collections/List<ca.oculair.baken.ui.components.picker/PickerSection<ca.oculair.baken.ui.shell.palette/NewConversationAgent>> // ca.oculair.baken.ui.shell.palette/newConversationSections|newConversationSections(ca.oculair.baken.ui.shell.palette.NewConversationDirectory){}[0]
+final fun ca.oculair.baken.ui.shell.placement/ShellHeaderHostChip(ca.oculair.baken.ui.shell.placement/ShellAgentReplication, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // ca.oculair.baken.ui.shell.placement/ShellHeaderHostChip|ShellHeaderHostChip(ca.oculair.baken.ui.shell.placement.ShellAgentReplication;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun ca.oculair.baken.ui.shell.placement/ShellReplicationChip(androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // ca.oculair.baken.ui.shell.placement/ShellReplicationChip|ShellReplicationChip(androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun ca.oculair.baken.ui.shell.placement/ShellReplicationChip(ca.oculair.baken.ui.shell.placement/ShellAgentReplication, androidx.compose.ui/Modifier?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // ca.oculair.baken.ui.shell.placement/ShellReplicationChip|ShellReplicationChip(ca.oculair.baken.ui.shell.placement.ShellAgentReplication;androidx.compose.ui.Modifier?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun ca.oculair.baken.ui.shell.placement/ca_oculair_baken_ui_shell_placement_ShellAgentReplication$stableprop_getter(): kotlin/Int // ca.oculair.baken.ui.shell.placement/ca_oculair_baken_ui_shell_placement_ShellAgentReplication$stableprop_getter|ca_oculair_baken_ui_shell_placement_ShellAgentReplication$stableprop_getter(){}[0]

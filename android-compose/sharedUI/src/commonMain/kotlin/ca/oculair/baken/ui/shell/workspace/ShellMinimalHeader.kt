@@ -28,7 +28,7 @@ import ca.oculair.baken.ui.shell.header.HeaderAction
 import ca.oculair.baken.ui.shell.header.HeaderControls
 import ca.oculair.baken.ui.shell.header.HeaderTitle
 import ca.oculair.baken.ui.shell.header.ShellHeaderWithPersistentControls
-import ca.oculair.baken.ui.shell.placement.ShellReplicationChip
+import ca.oculair.baken.ui.shell.placement.ShellHeaderHostChip
 import ca.oculair.baken.ui.shell.rail.ShellAgentRailActions
 import org.jetbrains.compose.resources.stringResource
 
@@ -63,9 +63,9 @@ internal fun ShellMinimalWorkspaceHeader(
                 search = state.search,
                 controls = HeaderControls(
                     actions = listOfNotNull(
-                        state.replication?.let { shown ->
+                        state.replication?.takeIf { it.confirmedHostName != null }?.let { shown ->
                             HeaderAction.Custom {
-                                Box(Modifier.widthIn(max = MAX_COMPACT_CHIP_WIDTH)) { ShellReplicationChip(shown) }
+                                Box(Modifier.widthIn(max = MAX_COMPACT_CHIP_WIDTH)) { ShellHeaderHostChip(shown) }
                             }
                         },
                         HeaderAction.Custom { ShellDrawerMenuButton(minimal.onOpenNavigation) },

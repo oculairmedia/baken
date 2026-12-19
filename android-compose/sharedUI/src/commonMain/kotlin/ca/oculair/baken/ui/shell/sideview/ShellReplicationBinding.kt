@@ -12,36 +12,53 @@ import ca.oculair.baken.data.shell.layout.edit.MembersPlacement
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.shell_replication_not_shown
 import ca.oculair.baken.sharedui.resources.shell_replication_side_lane_full
+import ca.oculair.baken.sharedui.resources.shell_replication_this_device
 import ca.oculair.baken.ui.shell.placement.LocalAgentReplicationSource
 import ca.oculair.baken.ui.shell.placement.LocalShellAgentReplication
 import ca.oculair.baken.ui.shell.placement.ShellAgentReplication
 import ca.oculair.baken.ui.shell.placement.ShellReplicationChip
+import ca.oculair.baken.ui.shell.placement.confirmedHostName
 import ca.oculair.baken.ui.shell.sidebar.LocalAgentPlacementBadge
+import ca.oculair.baken.ui.shell.sidebar.LocalExecutionToggle
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * Binds the open [agent]'s indicator from the host's [LocalAgentReplicationSource] for [content]: one core subscription
- * while the agent is in view, closed when it changes or leaves. Tapping shows the members view beside the page in
- * [members]' layout, never hiding it (the view's own close does that).
+ * while the agent is in view, closed when it changes or leaves. Tapping the agent panel chip shows the members view
+ * beside the page in [members]' layout; tapping the header chip opens the "Run [agent] on" picker via
+ * [LocalExecutionToggle].
  */
 @Composable
 internal fun ProvideShellReplication(agent: AgentId?, members: MembersWayIn, content: @Composable () -> Unit) {
     val source = LocalAgentReplicationSource.current
-    val replication by produceState<AgentReplication?>(initialValue = null, source, agent) {
-        value = null
-        if (source != null && agent != null) source.of(agent).collect { value = it }
+    val thisDevice = stringResource(Res.string.shell_replication_this_device)
+    val snapshot by produceState(initialValue = ReplicationSnapshot(null, null), source, agent, thisDevice) {
+        value = ReplicationSnapshot(null, null)
+        if (source != null && agent != null) {
+            source.of(agent).collect { next ->
+                value = ReplicationSnapshot(next, confirmedHostName(next, value.confirmedHost, thisDevice))
+            }
+        }
     }
     val full = stringResource(Res.string.shell_replication_side_lane_full, sideLaneSlots())
     val tell = rememberSideViewRefusalNotice(full, stringResource(Res.string.shell_replication_not_shown), REFUSAL_KEY)
-    val open = remember(members, tell) {
+    val openMembers = remember(members, tell) {
         members.layout()?.let { layout ->
             { if (!MembersPlacement.shown(layout.config.value)) toggleSideView(layout, MembersPlacement)?.let(tell) }
         }
     }
-    val provided = remember(replication, open) { replication?.let { ShellAgentReplication(it, open) } }
+    val executionToggle = LocalExecutionToggle.current
+    val openExecution = remember(executionToggle) {
+        executionToggle?.let { toggle -> { if (!toggle.shown) toggle.toggle() } }
+    }
+    val provided = remember(snapshot, openMembers, openExecution) {
+        snapshot.replication?.let { ShellAgentReplication(it, openMembers, snapshot.confirmedHost, openExecution) }
+    }
     val badge = remember(provided) { provided?.let { shown -> @Composable { ShellReplicationChip(shown) } } }
     CompositionLocalProvider(LocalShellAgentReplication provides provided, LocalAgentPlacementBadge provides badge, content = content)
 }
+
+private data class ReplicationSnapshot(val replication: AgentReplication?, val confirmedHost: String?)
 
 /**
  * Where tapping the indicator can open the members view: the workspace's layout [store], in a window that is not
