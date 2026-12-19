@@ -23,41 +23,42 @@ struct UdpCutProxy {
     stop: Arc<AtomicBool>,
 }
 
-fn forward_packet(
-    socket: &UdpSocket,
+struct ProxyWorker {
+    socket: UdpSocket,
     target: SocketAddr,
-    client: &mut Option<SocketAddr>,
-    from: SocketAddr,
-    payload: &[u8],
-) {
-    if from == target {
-        if let Some(peer) = *client {
-            let _ = socket.send_to(payload, peer);
-        }
-        return;
-    }
-    *client = Some(from);
-    let _ = socket.send_to(payload, target);
+    client: Option<SocketAddr>,
 }
 
-fn run_proxy_loop(socket: &UdpSocket, target: SocketAddr, forward: &AtomicBool, stop: &AtomicBool) {
-    let mut buf = vec![0_u8; 65_535];
-    let mut client: Option<SocketAddr> = None;
-    while !stop.load(Ordering::Relaxed) {
-        let (len, from) = match socket.recv_from(&mut buf) {
-            Ok(packet) => packet,
-            Err(err)
-                if matches!(
-                    err.kind(),
-                    ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted
-                ) =>
-            {
-                continue;
+impl ProxyWorker {
+    fn forward(&mut self, from: SocketAddr, payload: &[u8]) {
+        if from == self.target {
+            if let Some(peer) = self.client {
+                let _ = self.socket.send_to(payload, peer);
             }
-            Err(_) => break,
-        };
-        if forward.load(Ordering::Acquire) {
-            forward_packet(socket, target, &mut client, from, &buf[..len]);
+            return;
+        }
+        self.client = Some(from);
+        let _ = self.socket.send_to(payload, self.target);
+    }
+
+    fn run(mut self, forward: &AtomicBool, stop: &AtomicBool) {
+        let mut buf = vec![0_u8; 65_535];
+        while !stop.load(Ordering::Relaxed) {
+            let (len, from) = match self.socket.recv_from(&mut buf) {
+                Ok(packet) => packet,
+                Err(err)
+                    if matches!(
+                        err.kind(),
+                        ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted
+                    ) =>
+                {
+                    continue;
+                }
+                Err(_) => break,
+            };
+            if forward.load(Ordering::Acquire) {
+                self.forward(from, &buf[..len]);
+            }
         }
     }
 }
@@ -74,8 +75,13 @@ impl UdpCutProxy {
         let stop = Arc::new(AtomicBool::new(false));
         let thread_forward = Arc::clone(&forward);
         let thread_stop = Arc::clone(&stop);
+        let worker = ProxyWorker {
+            socket,
+            target,
+            client: None,
+        };
         std::thread::spawn(move || {
-            run_proxy_loop(&socket, target, &thread_forward, &thread_stop);
+            worker.run(&thread_forward, &thread_stop);
         });
         Self {
             addr,
