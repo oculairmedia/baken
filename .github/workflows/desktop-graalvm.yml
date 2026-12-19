@@ -195,12 +195,13 @@ jobs:
           fi
 
       # The native packaging refuses to run without the Rust core staged (desktop/build.gradle.kts,
-      # stageDesktopBakenCore), exactly like the JVM packaging in desktop.yml: same action, same env.
-      # Restore-only (default save-cache: false): desktop.yml's linux-desktop job owns the
-      # ubuntu-22.04 cache entry and saves it from main pushes; dispatch builds never save.
+      # stageDesktopBakenCore). This job owns the core cache for desktop builds now (the JVM desktop jobs
+      # that used to save it are gone): main pushes save it, dispatch and tag builds only restore.
       - name: Build the Rust core (host library, ffi-release)
         id: core
         uses: ./.github/actions/baken-core
+        with:
+          save-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Re-trace the reachability metadata (route walk under the agent)
         if: ${{ inputs.retrace }}

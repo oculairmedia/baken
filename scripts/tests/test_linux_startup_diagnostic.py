@@ -152,21 +152,5 @@ class LinuxStartupDiagnosticTests(DesktopSmokeFixtures, unittest.TestCase):
                               'Java_sun_awt_X11_XlibWrapper_XSetInputFocus2 thread=')
         self.assertTrue(diagnostic.diagnostic_summary(trace + '\n' + FAILURE).startswith('REPRODUCED:'))
 
-    def test_workflow_replay_cannot_replace_the_original_failure_or_rebuild(self):
-        import yaml
-        workflow = yaml.safe_load((REPO / '.github/workflows/desktop.yml').read_text())
-        steps = workflow['jobs']['linux-desktop']['steps']
-        original = next(step for step in steps if step.get('id') == 'linux-smoke')
-        replay = next(step for step in steps if step.get('name') == 'Diagnose failed Linux startup with GDB')
-        self.assertNotIn('continue-on-error', original)
-        self.assertIn("steps.linux-smoke.outcome == 'failure'", replay['if'])
-        self.assertIn('failure()', replay['if'])
-        self.assertEqual(replay['env']['APPIMAGE_PATH'], '${{ steps.linux-smoke.outputs.appimage }}')
-        self.assertEqual(replay['timeout-minutes'], 3)
-        self.assertNotIn('gradlew', replay['run'])
-        self.assertNotIn('|| true', original['run'])
-        self.assertTrue(replay['continue-on-error'])
-
-
 if __name__ == '__main__':
     unittest.main(verbosity=2)

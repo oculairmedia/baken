@@ -34,25 +34,18 @@ plugins used by in-app media playback.
 
 ## Linux x86-64 desktop (Omarchy / Arch)
 
-The JVM desktop artifact is `baken-<tag>-linux-x64-jvm.AppImage`, accompanied by
-`baken-<tag>-linux-x64-jvm.AppImage.sha256`. It runs the same shared Compose
-UI as Windows. It is separate from `meridian-iroh-wrapper-<tag>-linux-x64.tar`,
-which is a server CLI and cannot launch the desktop UI. This is a portable
-AppImage, not an Arch/pacman package; there is no validated PKGBUILD.
+The desktop artifact is `baken-<tag>-linux-x64.AppImage` (GraalVM native image), accompanied by
+`baken-<tag>-linux-x64.AppImage.sha256`. It runs the same shared Compose UI as Windows. It is separate
+from `meridian-iroh-wrapper-<tag>-linux-x64.tar`, which is a server CLI and cannot launch the desktop UI.
+This is a portable AppImage, not an Arch/pacman package; there is no validated PKGBUILD. No JVM
+desktop package is built or published any more (2026-12-19): every desktop deliverable is native.
 
-The AppImage bundles JBR **25.0.4 b508.27** (Jewel requires Java 25+), Node
-**24.13.1**, the pinned `@letta-ai/letta-code` runtime and its Linux x64 npm
-native dependencies. Neither a system JDK nor a system Node installation is
-needed. Mermaid and tablet JNI are built on Linux; Automerge and Iroh's Linux
-x64 JNI are carried by their upstream JARs. The Rive desktop renderer currently
-requires Windows/D3D11, so Linux uses the existing fallback mascot. Bundling the
-tablet JNI does not certify Surface pen, touch, keyboard, suspend or scaling.
 JCEF keeps its existing on-demand download/cache behavior; this is not an
 offline JCEF bundle.
 
 Build and smoke runners use Ubuntu **22.04 x86-64**. Nucleus 2.1.5 pins
 electron-builder 26.15.5, whose default `appimage-12.0.1` toolset injects GTK2
-`libappindicator.so.1` and `libindicator.so.7` even for this JVM application.
+`libappindicator.so.1` and `libindicator.so.7` even for this application.
 Packaging instead pins upstream [AppImage tools 1.0.3](https://github.com/electron-userland/electron-builder-binaries/releases/tag/appimage%401.0.3),
 verified against electron-builder's SHA-256
 `84021a78ee214ae6fd33a2d62a92ba25542dd10bc86bf117a9b2d0bba44e7665`.

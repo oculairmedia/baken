@@ -734,7 +734,8 @@ done < <(awk '/uses: gradle\/actions\/setup-gradle@/ { block=$0; active=1; next 
   active { block=block "\n" $0 }
   END { if (active) { gsub(/\n/, "|", block); print block } }' "$android_workflow")
 
-for optional_workflow in desktop android-perf iroh-probe pagination-replay-fuzz architecture-graph codecov api-contract-capture release iroh-mdns-binding; do
+# desktop.yml no longer runs Gradle itself (it only calls desktop-graalvm.yml); desktop-graalvm is checked instead.
+for optional_workflow in desktop-graalvm android-perf iroh-probe pagination-replay-fuzz architecture-graph codecov api-contract-capture release iroh-mdns-binding; do
   optional_text="$(<"$SOURCE_ROOT/.github/workflows/$optional_workflow.yml")"
   setup_count="$(grep -c 'uses: gradle/actions/setup-gradle@' <<<"$optional_text")"
   readonly_count="$(grep -c 'cache-read-only: true' <<<"$optional_text")"
@@ -1086,8 +1087,10 @@ assert_contains "$readme" '.exe'
 assert_contains "$readme" '.msi'
 release_workflow="$(<"$SOURCE_ROOT/.github/workflows/release.yml")"
 assert_contains "$release_workflow" 'release-assets/*.apk'
-assert_contains "$release_workflow" 'release-assets/exe/*.exe'
-assert_contains "$release_workflow" 'release-assets/msi/*.msi'
+# The release publishes the native desktop installers only (no JVM packages since 2026-12-19).
+assert_contains "$release_workflow" 'release-assets/native/*.exe'
+assert_contains "$release_workflow" 'release-assets/native/*.msi'
+assert_not_contains "$release_workflow" '-jvm'
 
 # Docs freshness: the real docs pass, and each source of truth the check reads
 # (settings.gradle.kts, branch-protection CHECKS, links) fails it when it drifts.
