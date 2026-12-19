@@ -7,8 +7,8 @@ from desktop_packaging_fixtures import LinuxPackageFixtures, REPO
 
 class DesktopPackagingContractTests(LinuxPackageFixtures, unittest.TestCase):
     def test_release_declares_native_hotkey_build_prerequisites(self):
-        release = (REPO / '.github/workflows/release.yml').read_text()
-        setup = release.split('name: Install Linux packaging and X11 smoke dependencies', 1)[1].split('\n      - name:', 1)[0]
+        native = (REPO / '.github/workflows/desktop-graalvm.yml').read_text()
+        setup = native.split('name: Install native-image, Rive and X11 smoke dependencies', 1)[1].split('\n      - name:', 1)[0]
         for dependency in ['gcc', 'pkg-config', 'patch', 'libx11-dev', 'libglib2.0-dev']:
             self.assertIn(dependency, setup)
 
@@ -73,11 +73,13 @@ class DesktopPackagingContractTests(LinuxPackageFixtures, unittest.TestCase):
                          'it.dir("$desktopRuntimePlatform/letta-code-runtime")']:
             self.assertIn(expected, build)
         release = (REPO / '.github/workflows/release.yml').read_text()
-        for asset in ['release-assets/exe/*.exe', 'release-assets/msi/*.msi', 'release-assets/*.yml',
-                      'release-assets/*.tar', 'release-assets/*.AppImage', 'release-assets/*.AppImage.sha256']:
+        for asset in ['release-assets/*.yml', 'release-assets/*.tar']:
             self.assertIn(asset, release)
-        self.assertIn('needs: [android-apk, desktop-native, desktop-installers, linux-desktop, server-wrapper]', release)
-        # The native installers are the release build and the only update targets; the JVM ones are the -jvm fallback.
+        # No JVM desktop packages are built or published (2026-12-19): every desktop deliverable is native.
+        for gone in ['desktop-installers:', 'linux-desktop:', '-jvm.AppImage', '-jvm.exe', '-jvm.msi', "+ '-jvm' +", 'release-assets/exe/*.exe', 'release-assets/msi/*.msi']:
+            self.assertNotIn(gone, release)
+        self.assertIn('needs: [android-apk, desktop-native, server-wrapper]', release)
+        # The native installers are the release build and the only update targets.
         for asset in ['release-assets/native/*.exe', 'release-assets/native/*.msi', 'release-assets/native/*.AppImage']:
             self.assertIn(asset, release)
         self.assertIn('uses: ./.github/workflows/desktop-graalvm.yml', release)
@@ -89,43 +91,10 @@ class DesktopPackagingContractTests(LinuxPackageFixtures, unittest.TestCase):
         self.assertIn('artifacts-path: update-input', release)
         self.assertIn('"$UPDATE_YML_PATH/$CHANNEL.yml" "$UPDATE_YML_PATH/$CHANNEL-linux.yml" release-assets/', release)
         self.assertIn('release-assets/native/*.exe.blockmap', release)
-        self.assertIn("$_.BaseName + '-jvm' + $_.Extension", release)
-        self.assertIn('baken-${ARTIFACT_TAG}-linux-x64-jvm.AppImage', release)
 
         native = (REPO / '.github/workflows/desktop-graalvm.yml').read_text()
         self.assertIn('$blockmap = "$($installer.FullName).blockmap"', native)
         self.assertIn('Copy-Item -LiteralPath $blockmap -Destination $out', native)
-        self.assertIn('dbus-run-session -- bash ../scripts/desktop/linux-package-smoke.sh', release)
-
-
-    def test_windows_smoke_retains_native_window_diagnostics(self):
-        workflow = (REPO / '.github/workflows/desktop.yml').read_text()
-        smoke = workflow.split('      - name: Smoke the packaged Windows app', 1)[1].split('\n      - name:', 1)[0]
-        script = (REPO / 'scripts/desktop/windows-package-smoke.ps1').read_text()
-        self.assertIn('windows-package-smoke.ps1', smoke)
-        self.assertIn('GetWindowThreadProcessId', script)
-        self.assertIn('IsWindowVisible', script)
-        self.assertIn('GetWindow(hwnd, 4)', script)
-        self.assertIn("Write-WindowSnapshot 'before-cleanup'", script)
-        self.assertIn("'desktop.png'", script)
-        self.assertIn('Get-EligibleFrame $App.Id $ImagePath $LauncherPath', script)
-        self.assertIn('Confirm-StableFrame $frame', script)
-        # Nucleus 3's tao runtime owns the app frame; AWT frames are gone.
-        self.assertIn("$AppFrameClass = 'Window Class'", script)
-        self.assertIn('$Window.Class -ne $AppFrameClass', script)
-        self.assertNotIn("'SunAwtFrame'", script)
-        self.assertIn('Test-PackagedChild $process $imagePrefix', script)
-        self.assertIn('Stopwatch]::StartNew()', script)
-        self.assertNotIn('if ($app.MainWindowHandle -ne 0)', script)
-        self.assertNotIn('MainWindowTitle -match', script)
-
-
-    def test_windows_smoke_isolates_before_first_bundled_probe(self):
-        smoke = (REPO / 'scripts/desktop/windows-package-smoke.ps1').read_text()
-        before_probes = smoke.split('$version = & $node --version', 1)[0]
-        for key in ['HOME', 'USERPROFILE', 'LETTA_HOME', 'APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME',
-                    'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_RUNTIME_DIR', 'JAVA_TOOL_OPTIONS']:
-            self.assertIn(f'$env:{key} = ', before_probes, key)
 
 
     def test_native_build_is_smoked_until_window_and_iroh_are_up(self):
@@ -140,7 +109,9 @@ class DesktopPackagingContractTests(LinuxPackageFixtures, unittest.TestCase):
         self.assertIn('MainWindowHandle -ne 0', windows)
         self.assertIn('xdotool search --onlyvisible --pid', linux)
         desktop = (REPO / '.github/workflows/desktop.yml').read_text()
-        self.assertIn('needs: [native, windows-installer, linux-desktop]', desktop)
+        self.assertIn('needs: [native]', desktop)
+        for gone in ['windows-installer:', 'linux-desktop:']:
+            self.assertNotIn(gone, desktop)
 
 
 if __name__ == '__main__':

@@ -263,259 +263,6 @@ jobs:
       linux_deb: ${{ inputs.linux_deb == true }}
       ref: ${{ github.event.inputs.tag || github.ref }}
 
-  # The JVM fallback installers, published beside the native ones with a -jvm suffix.
-  desktop-installers:
-    runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: android-compose
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-          fetch-depth: 0  # git describe --tags for versionName
-
-      - name: Setup Java 21 (Gradle daemon JVM)
-        # See desktop.yml: foojay dropped the pinned JDK 21 package id, so the
-        # Windows runner must provide JDK 21 itself for the daemon JVM.
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-
-      - name: Setup Java 26
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 26
-
-      - name: Expose JDK 21 to Gradle's daemon-JVM resolver
-        shell: bash
-        run: |
-          mkdir -p "$HOME/.gradle"
-          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64" >> "$HOME/.gradle/gradle.properties"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          # Tag/workflow-dispatch release build: read main's Gradle User Home,
-          # never write a competing snapshot (ci-speedup-pr2).
-          cache-read-only: true
-
-      - name: Restore Konan (Kotlin/Native) toolchain
-        id: konan
-        # Restore only: the per-OS saver (android.yml shared-multiplatform on
-        # Linux, api-contract-windows on Windows) owns this key on main pushes,
-        # so a job needing a toolchain subset never claims the exact key.
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.konan
-          key: ${{ runner.os }}-konan-v2-${{ hashFiles('android-compose/gradle/libs.versions.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-konan-
-
-      - name: Cache JetBrains Runtime (JBR 25.0.4) for packaged desktop runtime
-        # release.yml bundles JBR 25.0.4 in the EXE/MSI runtime image (see
-        # desktop/build.gradle.kts downloadDesktopJbr). The archive lands in
-        # the build downloads dir under D:\l. Cache the zip so subsequent
-        # release runs skip the ~180MB pull.
-        uses: actions/cache@v4
-        with:
-          path: D:\l\downloads
-          key: ${{ runner.os }}-jbr-${{ hashFiles('android-compose/desktop/build.gradle.kts') }}
-          restore-keys: |
-            ${{ runner.os }}-jbr-
-
-      - name: Cache rive-runtime build (desktop mascot renderer)
-        # build-bridge.sh keeps rive-runtime's headers and release libraries (~1.7 GB, mostly
-        # rive.lib) as D:\rb\work\sdk and reuses them at the pinned commit, so a hit skips the
-        # clone and the ~3 min library build; the bridge itself always recompiles.
-        uses: actions/cache@v4
-        with:
-          path: D:\rb\work\sdk
-          key: ${{ runner.os }}-rive-runtime-sdk-${{ hashFiles('android-compose/avatar/renderer-rive/native/desktop/rive-runtime.version', 'android-compose/avatar/renderer-rive/native/desktop/tools/**', 'android-compose/avatar/renderer-rive/native/desktop/build-bridge.sh') }}
-
-      - name: Build Rive desktop bridge (rive_desktop_bridge.dll)
-        # The mascot renderer. Packaging refuses to run without it (desktop/build.gradle.kts,
-        # stageDesktopRiveBridge), so a release installer can never silently ship orbs only.
-        # Without this step :desktop:createDistributable fails on Windows — that is what broke
-        # the v0.18.0 release run (#1563 added the fence and the desktop.yml step but not this one).
-        shell: bash
-        run: |
-          bash avatar/renderer-rive/native/desktop/build-bridge.sh /d/rb/work /d/rb/out
-          echo 'LETTA_RIVE_BRIDGE_DLL=D:\rb\out\rive_desktop_bridge.dll' >> "$GITHUB_ENV"
-
-      - name: Build the Rust core (baken_core.dll, ffi-release)
-        # Packaging refuses to run without it (desktop/build.gradle.kts, stageDesktopBakenCore).
-        # Skipped for a tag cut before the core shipped, as in the APK job.
-        id: core
-        if: hashFiles('.github/actions/baken-core/action.yml') != ''
-        uses: ./.github/actions/baken-core
-
-      - name: Build Windows EXE + MSI installers
-        env:
-          # Match desktop CI's drive-root workspace so WiX source paths stay
-          # below the Win32 MAX_PATH boundary in release packaging too.
-          LETTA_DESKTOP_BUILD_DIR: D:\l
-          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
-        # Output:
-        #   D:\l\compose\binaries\main\exe\*.exe
-        #   D:\l\compose\binaries\main\msi\*.msi
-        # Same packaging configuration-cache hole as desktop.yml.
-        run: ./gradlew --no-configuration-cache :desktop:packageDistributionForCurrentOS
-
-      - name: Verify the Rust core is in the app image
-        if: steps.core.outcome == 'success'
-        shell: pwsh
-        run: |
-          $dll = Get-ChildItem 'D:\l\compose\binaries\main\app\*\app\resources\baken_core.dll' -ErrorAction SilentlyContinue
-          if (-not $dll) { throw "baken_core.dll is missing from the packaged app resources" }
-          Write-Host "Packaged $($dll.FullName) ($($dll.Length) bytes)"
-
-      - name: Mark the JVM installers as the fallback
-        # Same electron-builder names as the native installers; the updater must only see those.
-        shell: pwsh
-        run: |
-          Get-ChildItem 'D:\l\compose\binaries\main\exe\*.exe', 'D:\l\compose\binaries\main\msi\*.msi' |
-            ForEach-Object { Rename-Item $_.FullName ($_.BaseName + '-jvm' + $_.Extension) }
-
-      - name: Upload desktop installers
-        uses: actions/upload-artifact@v4
-        with:
-          name: desktop-installers
-          path: |
-            D:\l\compose\binaries\main\exe\*.exe
-            D:\l\compose\binaries\main\msi\*.msi
-          if-no-files-found: error
-
-  # Portable shared Compose desktop app, built natively on Linux (not the server wrapper).
-  # electron-builder ships a GTK2 appindicator; Jammy provides its dbusmenu SONAME.
-  linux-desktop:
-    runs-on: ubuntu-22.04
-    defaults:
-      run:
-        working-directory: android-compose
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-          fetch-depth: 0
-
-      - name: Setup Java 21 (Gradle daemon JVM)
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-
-      - name: Setup Java 26 (build tools; the app bundles pinned JBR 25)
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 26
-
-      - name: Expose JDK 21 to Gradle's daemon-JVM resolver
-        run: |
-          mkdir -p "$HOME/.gradle"
-          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64" >> "$HOME/.gradle/gradle.properties"
-
-      - name: Cache the Node.js Nucleus downloads for packaging
-        uses: actions/cache@v4
-        with:
-          path: ~/.gradle/nucleus/nodejs
-          key: ${{ runner.os }}-nucleus-nodejs-${{ hashFiles('android-compose/gradle/libs.versions.toml') }}
-          restore-keys: |
-            ${{ runner.os }}-nucleus-nodejs-
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-        with:
-          # Release builds never write Gradle caches (ci-speedup-pr2): the
-          # pull_request-only expression evalated to read-write here because
-          # release.yml only runs on tag pushes and workflow_dispatch.
-          cache-read-only: true
-
-      - name: Install Linux packaging and X11 smoke dependencies
-        run: |
-          # A manually selected tag may predate the installer script; such a tree gets the plain install it shipped with.
-          installer="$GITHUB_WORKSPACE/scripts/ci/apt-install-retry.sh"
-          if [ -f "$installer" ]; then install=(bash "$installer"); else sudo apt-get update; install=(sudo apt-get install -y); fi
-          # Nucleus WebView uses the host's WebKitGTK 4.1, JavaScriptCore and libsoup 3,
-          # just as it uses host GTK3; the AppImage does not bundle these system libraries.
-          "${install[@]}" g++ clang make libegl1-mesa-dev libgl1-mesa-dev gcc pkg-config patch libx11-dev libglib2.0-dev binutils xvfb xauth xdotool x11-utils openbox dbus-x11 desktop-file-utils patchelf \
-            libgtk-3-0 libasound2 libdbusmenu-gtk3-4 libsystemd0 libx11-6 libxext6 libxi6 libxrender1 libxtst6 \
-            libfontconfig1 libfreetype6 libgl1 libegl1 libnss3 libgbm1 libxkbcommon0 \
-            libnotify4 libsecret-1-0 libdbus-glib-1-2 \
-            libwebkit2gtk-4.1-0 libjavascriptcoregtk-4.1-0 libsoup-3.0-0
-
-      - name: Packaging regression fixtures
-        working-directory: .
-        run: python3 scripts/tests/test_desktop_packaging.py
-
-      # No build cache here: a release artifact must be built from the pinned source, never from objects another run wrote.
-      - name: Build and render Linux Rive bridge
-        run: |
-          bash avatar/renderer-rive/native/desktop/build-bridge.sh "$RUNNER_TEMP/rive-linux" "$RUNNER_TEMP/rive-out"
-          echo "LETTA_RIVE_BRIDGE=$RUNNER_TEMP/rive-out/librive_desktop_bridge.so" >> "$GITHUB_ENV"
-          python3 avatar/renderer-rive/native/desktop/smoke-linux.py \
-            "$RUNNER_TEMP/rive-out/librive_desktop_bridge.so" avatar/renderer-rive/src/androidMain/res/raw/mascot.riv \
-            "$RUNNER_TEMP/linux-rive-smoke"
-
-      - name: Upload Linux Rive frames
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: linux-rive-frames-${{ github.run_number }}
-          path: ${{ runner.temp }}/linux-rive-smoke/
-          if-no-files-found: warn
-
-      - name: Build the Rust core (libbaken_core.so, ffi-release)
-        # Packaging refuses to run without it (desktop/build.gradle.kts, stageDesktopBakenCore). Same rule
-        # as the Rive bridge above: no restored build state for a release artifact. Skipped for a tag
-        # cut before the core shipped, as in the APK job.
-        id: core
-        if: hashFiles('.github/actions/baken-core/action.yml') != ''
-        uses: ./.github/actions/baken-core
-        with:
-          cache: 'false'
-
-      - name: Build Linux x86-64 AppImage
-        # Nucleus AppImage uses the real jpackage app image, JBR, Node and shared UI.
-        # Includes the native EGL/OpenGL Rive renderer; packaging rejects a missing bridge.
-        env:
-          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
-        run: ./gradlew --no-configuration-cache :desktop:packageDistributionForCurrentOS
-
-      - name: Verify and stage the shipped Linux desktop
-        env:
-          LETTA_PACKAGE_SMOKE_EVIDENCE: ${{ runner.temp }}/linux-desktop-smoke
-          ARTIFACT_TAG: ${{ github.event.inputs.tag || github.ref_name }}
-        run: |
-          set -euo pipefail
-          mapfile -d '' images < <(find desktop/build/compose/binaries/main/AppImage -maxdepth 1 -name '*.AppImage' -print0)
-          test "${#images[@]}" -eq 1
-          xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash ../scripts/desktop/linux-package-smoke.sh "${images[0]}"
-          mkdir -p desktop/build/linux-release
-          name="baken-${ARTIFACT_TAG}-linux-x64-jvm.AppImage"
-          cp -f "${images[0]}" "desktop/build/linux-release/$name"
-          cd desktop/build/linux-release
-          sha256sum "$name" > "$name.sha256"
-
-      - name: Upload Linux packaged smoke evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: linux-desktop-smoke-${{ github.run_number }}
-          path: ${{ runner.temp }}/linux-desktop-smoke/
-          if-no-files-found: warn
-
-      - name: Upload Linux desktop AppImage and checksum
-        uses: actions/upload-artifact@v4
-        with:
-          name: linux-desktop
-          path: android-compose/desktop/build/linux-release/*
-          if-no-files-found: error
-
   # ── Server: Linux Iroh wrapper CLI distribution ─────────────────────────
   server-wrapper:
     runs-on: ubuntu-latest
@@ -566,7 +313,7 @@ jobs:
   # ── Publish: gather Android, Windows, Linux desktop and wrapper assets ──
   publish:
     runs-on: ubuntu-latest
-    needs: [android-apk, desktop-native, desktop-installers, linux-desktop, server-wrapper]
+    needs: [android-apk, desktop-native, server-wrapper]
     steps:
       - name: Check out release tooling
         uses: actions/checkout@v4
@@ -578,11 +325,6 @@ jobs:
           merge-multiple: true
           path: release-assets
 
-      - name: Download desktop installers
-        uses: actions/download-artifact@v4
-        with:
-          name: desktop-installers
-          path: release-assets
 
       - name: Download native desktop installers
         uses: actions/download-artifact@v4
@@ -592,8 +334,7 @@ jobs:
           path: release-assets/native
 
       - name: Name the native Linux AppImage
-        # The native AppImage is the release build; it keeps the published name the JVM one used to have
-        # (ProductNameDisplayGuardTest), and the JVM fallback carries the -jvm suffix.
+        # The native AppImage is the release build and keeps the published name (ProductNameDisplayGuardTest).
         shell: bash
         env:
           ARTIFACT_TAG: ${{ needs.android-apk.outputs.tag }}
@@ -606,11 +347,6 @@ jobs:
           rm -f release-assets/native/*.AppImage.sha256
           (cd release-assets/native && sha256sum "$name" > "$name.sha256")
 
-      - name: Download Linux desktop AppImage
-        uses: actions/download-artifact@v4
-        with:
-          name: linux-desktop
-          path: release-assets
 
       - name: Download server wrapper dist
         uses: actions/download-artifact@v4
@@ -643,14 +379,27 @@ jobs:
           UPDATE_YML_PATH: ${{ steps.generate-update-metadata.outputs.update-yml-path }}
         run: cp -- "$UPDATE_YML_PATH/$CHANNEL.yml" "$UPDATE_YML_PATH/$CHANNEL-linux.yml" release-assets/
 
+      - name: Remove stale JVM assets from an earlier publication of this tag
+        # Releases before 2026-12-19 also attached -jvm desktop packages; a rerun of such a tag must not keep them.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.android-apk.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -- '-jvm' | while read -r asset; do
+              gh release delete-asset "$TAG" "$asset" --repo "$GITHUB_REPOSITORY" --yes
+            done || true
+          fi
+
       - name: Create release with auto-generated notes
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.android-apk.outputs.tag }}
           generate_release_notes: true
           fail_on_unmatched_files: true
-          # APK lands flat; EXE/MSI keep their exe/ and msi/ subdirs from the
-          # desktop artifact. Match both flat and nested so all three attach.
+          # APK and wrapper land flat; the native desktop installers land under native/.
           files: |
             release-assets/*.apk
             release-assets/native/*.exe
@@ -659,9 +408,5 @@ jobs:
             ${{ steps.update-metadata.outputs.deb_asset }}
             release-assets/native/*.AppImage
             release-assets/native/*.AppImage.sha256
-            release-assets/exe/*.exe
-            release-assets/msi/*.msi
-            release-assets/*.AppImage
-            release-assets/*.AppImage.sha256
             release-assets/*.tar
             release-assets/*.yml
